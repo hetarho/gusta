@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.17.10
+
+Released: 2026-11-30.
+
+- A task brief carries a referrer (a decision that points at a cited one) as
+  context: what it requires or delegates to is listed as unfollowed instead of
+  carried (`--deep` still follows it), so a hub decision's referrers no longer
+  drag their own dependencies in. The task budget (`size.budget.over`) counts
+  only what the task pulls in itself, not what global rules, the domain scope,
+  referrers or flow·constraints require, and `size.byKind` shows where a
+  brief's size comes from.
+- `vibe status` lists reserved task IDs that a local branch has committed but
+  the plan branch lacks (`unpublishedPlanning`) with the plan-push to run.
+  gusta-update-ssot publishes its planning commit even while a doing task cites
+  the changed SSOT, and reports the impact afterwards.
+- An ideation dropped whole (no [o] in explored or domains, each [x] with its
+  reason) converts without an adopted domain. A review finding adopted by the
+  planning commit alone closes with `→<ID>-n` or `→cfg:<key>` instead of a
+  task; lint checks that the target exists.
+- Init and update confirm that required checks map to ARCH tiers or named
+  plans from the execution summary, without running the full checks to validate
+  that mapping. Start reviews that plan and changed inputs, repairing only
+  missing or changed connections instead of repeating the project-rules audit.
+- A gate cancelled or timed out while waiting for the heavy verification lock
+  keeps that cause in its result. Shared integration retains earlier successful
+  receipts and reports cancellation or exhausted time instead of suggesting an
+  implementation repair.
+
 ## 0.17.9
 
 Released: 2026-11-19.
