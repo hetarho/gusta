@@ -247,6 +247,18 @@ test('unchecked CI (nobody can read it) neither stops the run nor queues a repai
   assert.match(report, /## next[\s\S]*- check CI later: \w+ https:\/\/github.com\/owner\/project\/commit\//)
 })
 
+test('a post-land check waits for the landed commit CI in the report next, not for the gate', async (t) => {
+  const { root } = await fixture(t)
+  const check = { id: 'T001-AC1', scenario: 'Browser suite passes on the land CI', steps: ['Watch the first land CI run'], expected: 'browser jobs pass', status: 'not-run', reason: 'Runs only in CI after the land push', stage: 'post-land' }
+  const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed,
+    execute: async (options, job) => { const done = await completeTask(root, job.brief.taskId, '// code\n'); return { ...done, result: { ...done.result, agentChecks: [check] } } },
+    check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: await git(root, 'rev-parse', 'HEAD') }),
+    ci: async ({ commit }) => ({ ok: true, outcome: 'success', commit, runUrl: 'https://example.test/run/2', jobs: [] }),
+  })
+  assert.equal(result.ok, true, result.error)
+  assert.match(await readFile(path.join(root, result.report), 'utf8'), /## next[\s\S]*- post-land check T001-AC1: Browser suite passes on the land CI — CI \w+ success https:\/\/example.test\/run\/2/)
+})
+
 test('a pending CI repair keeps priority when the same loop is restarted after a limit', async (t) => {
   const { root } = await fixture(t)
   const deps = { preflight: passed, check: async () => ({ ok: true }),

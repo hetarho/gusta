@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+- `vibe prune` keeps a session worktree whose HEAD land already holds while
+  it is still at work: a working or ready shared-integration participant, an
+  active work group's checkout (adopted or owner session) or unit workspace,
+  and any path the same sweep kept elsewhere stay, with the reason and the
+  withdraw command that releases a participant.
+- `work run` stops with outcome `target-lost` when its checkout disappears: each
+  worker's change is committed in its own workspace and the attempt stays
+  doing (directive `restored`) instead of freezing blocked, and
+  `targetLost.restore.command` names the branch and commit to restore before
+  rerunning.
+- `vibe integration finish --solo` verifies and lands land plus this session
+  alone; other live sessions are deferred with reason solo unless their changes
+  since the common commit, or the touches of the task they are doing, overlap
+  this session's changes (`solo-overlap`). Waits list what each working session
+  is doing and name the option, and `coordination-unknown` reports its cause
+  (`push-backoff`, `unpublished`, ...) instead of the whole coordination view.
+- Agent acceptance has a `post-land` stage for checks only the landed commit's
+  CI can show: the gate never waits for it, a landing returns it as
+  `postLand`, and the loop report's next lists it with that commit's CI result.
+- `vibe loop --review risky|all` (with `--reviewer-provider`/`--reviewer-model`)
+  sends each completed task's commits to a read-only reviewer on another tool
+  first before the next unit; P1/P2 findings become the next task (two fix
+  rounds per task, then parked), and a review that cannot run is reported as
+  not run.
+- `vibe loop --wait-event` waits for a run started in the background a moment
+  ago, carries a unit's judgment on its `unit-finished` line so a host waiting
+  for both reports that unit once, and leaves out inbox lines about tasks
+  another session owns.
+- A unit that ends with continue and leaves its work uncommitted keeps the
+  task's route for the next unit; the unit contract tells a unit with only the
+  closing left to close the task instead of continuing.
+
 ## 0.17.10
 
 Released: 2026-11-30.

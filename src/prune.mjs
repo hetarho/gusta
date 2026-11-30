@@ -1,7 +1,7 @@
 import { access, rm, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { git } from './workspace.mjs'
-import { readRuntime, transaction } from './work-runtime.mjs'
+import { readRuntime, transaction, runtimeRoot } from './work-runtime.mjs'
 import { readSetting } from './settings.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { mainSessionTasks } from './task-graph.mjs'
@@ -11,6 +11,7 @@ import { vibeSession, fetchBranch } from './vibe.mjs'
 import { coordView } from './vibe-coord.mjs'
 import { isStale } from './coord-doc.mjs'
 import { pruneReservations } from './vibe-plan.mjs'
+import { openIntegration } from './integration-gate.mjs'
 
 // prune-branches (spec/SETTINGS.md): once work ends, the CLI deletes what it created and nothing
 // still needs — worktrees, branches, checkpoint refs and wip/* snapshots. Anything holding commits
@@ -144,8 +145,10 @@ async function pruneWip(context, tag) {
 
 // Session worktrees (vibe session open: branch gusta-session-*) whose work already landed: the
 // worktree, its branch and that branch's remote copy go. One that is this checkout, has changes,
-// holds commits land lacks, still has a live session row or a running loop stays, with the reason.
-async function pruneSessions(context) {
+// holds commits land lacks, is held (a live integration participant, an active work group's
+// checkout, or a path this sweep kept elsewhere), still has a live session row or a running loop
+// stays, with the reason. A session whose HEAD land holds can still be at work.
+async function pruneSessions(context, held = new Map()) {
   const { root, remote } = context
   const pruned = [], kept = []
   const land = context.branches.land ?? context.branches.landTarget
@@ -155,17 +158,23 @@ async function pruneSessions(context) {
   const landRef = fetched ? tracking : `refs/heads/${land}`
   if (!(await commitOf(root, landRef))) return { pruned, kept }
   const view = await coordView(context, { fetch: false }).catch(() => null)
+  // Participants of the shared gate, as this clone last saw them: working or ready means a live session.
+  const shared = await openIntegration(context).then((store) => store.read({ fetch: false })).catch((error) => ({ ok: false, error: error.message }))
+  const live = new Map(shared.ok ? Object.values(shared.state.participants).filter((entry) => ['working', 'ready'].includes(entry.status)).map((entry) => [entry.branch, entry]) : [])
   const now = new Date().toISOString()
   for (const tree of context.workspace.git.worktrees) {
     if (!tree.path || !tree.branch?.startsWith('gusta-session-') || path.resolve(tree.path) === path.resolve(root)) continue
     const gitDir = (await git(tree.path, ['rev-parse', '--absolute-git-dir'], [128]).catch(() => null))?.trim()
     const tag = gitDir ? JSON.parse(await readFile(path.join(gitDir, 'gusta-session.json'), 'utf8').catch(() => '{}')).tag ?? null : null
+    const participant = live.get(tree.branch)
     const reason = !(await exists(tree.path)) ? null
       : (await git(tree.path, ['status', '--porcelain', '--untracked-files=all'], [128]))?.trim() ? '미커밋 변경이 있습니다.'
       : !(await contains(root, `refs/heads/${tree.branch}`, landRef)) ? `${land}에 없는 커밋이 있습니다.`
+      : held.get(path.resolve(tree.path)) ?? (!shared.ok ? `공동 통합 기록을 읽지 못해 보존합니다: ${shared.error ?? shared.reason}`
+      : participant ? `공동 통합 참여자(${participant.status})입니다. 그 세션이 끝났으면 소유자가 vibe integration withdraw --participant ${participant.id}로 닫습니다.`
       : view?.doc.active.some((row) => row.branch === tree.branch && !isStale(row, now)) ? '살아 있는 세션 행이 있습니다.'
       : tag && JSON.parse(await readFile(path.join(context.workspace.git.commonDir, 'gusta', 'v1', 'loops', tag, 'loop.json'), 'utf8').catch(() => '{}')).running ? '이 tag의 loop가 실행 중입니다.'
-      : null
+      : null)
     if (reason) { kept.push({ path: tree.path, branch: tree.branch, reason }); continue }
     if (await exists(tree.path)) await git(root, ['worktree', 'remove', '--force', tree.path])
     else await git(root, ['worktree', 'prune'])
@@ -173,6 +182,19 @@ async function pruneSessions(context) {
     if (remote && (await git(root, ['ls-remote', '--heads', remote, `refs/heads/${tree.branch}`], [2, 128]))?.trim() && await git(root, ['push', '--quiet', remote, '--delete', tree.branch], [1, 128]) !== null) pruned.push(`${remote}/${tree.branch}`)
   }
   return { pruned, kept }
+}
+
+// What an active work group still uses: its planning checkout (an adopted session worktree among
+// them), its owner session's checkout, and its units' workspaces. None of them is swept.
+async function heldByWork(context) {
+  const state = await readRuntime(runtimeRoot(context.workspace))
+  const held = new Map()
+  for (const group of Object.values(state.groups)) {
+    if (group.status !== 'active') continue
+    for (const where of [group.path, group.ownerSession?.root]) if (where) held.set(path.resolve(where), `활성 작업 묶음 ${group.id}이 쓰는 공간입니다.`)
+    for (const attempt of Object.values(state.attempts)) if (attempt.group === group.id && attempt.workspace && !attempt.cleanedAt) held.set(path.resolve(attempt.workspace), `작업 묶음 ${group.id}의 단위 ${attempt.id}가 쓰는 공간입니다.`)
+  }
+  return held
 }
 
 // vibe prune [--tag <tag>] [--work <slug>]: the end-of-session sweep. Reads prune-branches itself,
@@ -183,7 +205,10 @@ export async function vibePrune(options = {}) {
   const wip = options.tag ? await pruneWip(context, options.tag) : { pruned: [], kept: [] }
   const work = await pruneWork({ targetRoot: context.root, work: options.work, groups: true })
   const reservations = await pruneReservations({ targetRoot: context.root }).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/task-ids/*', reason: error.message }] }))
-  const sessions = await pruneSessions(context).catch((error) => ({ pruned: [], kept: [{ path: 'session worktrees', reason: error.message }] }))
+  // A path this sweep kept (a group's planning checkout) is never also removed as a session worktree.
+  const held = await heldByWork(context)
+  for (const entry of work.kept) if (entry.path && !held.has(path.resolve(entry.path))) held.set(path.resolve(entry.path), entry.reason)
+  const sessions = await pruneSessions(context, held).catch((error) => ({ pruned: [], kept: [{ path: 'session worktrees', reason: error.message }] }))
   const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept]
   return { schemaVersion: 1, ok: true, pruned: [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned], cleaned: work.cleaned, kept: kept.slice(0, 20), keptCount: kept.length }
 }

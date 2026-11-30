@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
-import { sections, tableRows, INBOX_LINE } from './spec-format.mjs'
+import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 
 export const processAlive = (pid) => {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false
@@ -121,10 +121,12 @@ export function requestedLoopConfig(options) {
 // moved it still carries), state the STATE text. Items are the decided/parked lines it added, the
 // open decisions ([?] count per SSOT row of STATE) it added, and a task it reported parked without
 // an inbox line. With an empty `before` it is everything awaiting judgment now.
-export function judgmentItems(before = {}, after = {}, result = null) {
+// foreign: task IDs another session owns; a line about those only came from that session meanwhile.
+export function judgmentItems(before = {}, after = {}, result = null, { foreign = new Set() } = {}) {
   const inbox = (view) => (view?.inbox ?? []).map((line) => line.trim().match(INBOX_LINE)).filter((entry) => entry && entry[2] !== 'suggest')
   const seen = new Set(inbox(before).map(([line]) => line))
-  const items = inbox(after).filter(([line]) => !seen.has(line))
+  const others = (refs) => refs.some((ref) => TASK_ID.test(ref)) && refs.filter((ref) => TASK_ID.test(ref)).every((ref) => foreign.has(ref))
+  const items = inbox(after).filter(([line, , , refs]) => !seen.has(line) && !others(refs.split(/\s+/)))
     .map(([, , kind, refs, text]) => ({ kind, refs: refs.split(/\s+/), text: text.length > 80 ? `${text.slice(0, 79)}…` : text }))
   const open = (view) => new Map(tableRows(sections(view?.state ?? '').get('ssot')).map(([id, , , , count]) => [id, Number(count) || 0]))
   const was = open(before)
@@ -132,6 +134,18 @@ export function judgmentItems(before = {}, after = {}, result = null) {
   const id = result?.outcome === 'parked' && result.id && result.id !== '-' ? result.id : null
   if (id && !items.some((item) => item.kind === 'parked' && item.refs.includes(id))) items.push({ kind: 'parked', refs: [id] })
   return items
+}
+// Tasks another session owns: its claim in STATE (doing@<date>.<tag>), its live row on the
+// coordination branch, or its finished copy waiting to land.
+export function foreignTasks(stateText, coordination = {}, tag) {
+  const owned = new Set()
+  for (const row of tableRows(sections(stateText ?? '').get('tasks'))) {
+    const claim = String(row[4] ?? '').match(/^doing@\d{6}\.([A-Za-z0-9]{2,8})$/)
+    if (claim && claim[1] !== tag) owned.add(row[0])
+  }
+  for (const row of coordination.active ?? []) if (row.tag !== tag && TASK_ID.test(row.doing ?? '')) owned.add(row.doing)
+  for (const entry of coordination.unlanded ?? []) if (entry.tag !== tag && TASK_ID.test(entry.id ?? '')) owned.add(entry.id)
+  return owned
 }
 const capped = (items) => ({ count: items.length, items: items.slice(0, NOTIFY_CAP), more: Math.max(0, items.length - NOTIFY_CAP) })
 
@@ -237,8 +251,12 @@ export const requestPath = (directory, request) => path.join(directory, 'request
 // the wait runs out. A host leaves it in the background and reports one line each time it returns,
 // then waits again from the returned cursor. Only one run's events count: --run, else the run
 // loop.json names now; an earlier run of the same tag is passed over (a restart waits for its own).
+// A unit's judgment rides on its unit-finished line, so a host waiting for both reports that unit once.
+// A run started in the background a moment ago may not have written loop.json yet (or still names
+// the run before it): without --run, the wait gives it START_GRACE_MS to appear.
 export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment'], finished: ['finished', 'stopped'], failed: ['failed'] }
-export async function waitLoopEvent(directory, root, options, { sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollMs = 1000 } = {}) {
+export const START_GRACE_MS = 120000
+export async function waitLoopEvent(directory, root, options, { sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollMs = 1000, graceMs = START_GRACE_MS } = {}) {
   const wanted = String(options.waitEvent).split(/[\s,|]+/).filter(Boolean)
   const unknown = wanted.filter((name) => !Object.hasOwn(WAIT_EVENTS, name))
   if (!wanted.length || unknown.length) throw new SkillPackageError(`--wait-event는 ${Object.keys(WAIT_EVENTS).join('|')} 중에서 쉼표로 고릅니다.`, unknown)
@@ -250,16 +268,20 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
   let cursor = options.after === undefined ? (await lines()).length : Number(options.after)
   if (!Number.isSafeInteger(cursor) || cursor < 0) throw new SkillPackageError('--after에는 이전 응답의 cursor가 필요합니다.')
   if (options.run !== undefined && (typeof options.run !== 'string' || !options.run.trim())) throw new SkillPackageError('--run에는 loop 시작 출력의 runId가 필요합니다.')
-  const until = Date.now() + waitMs
+  const until = Date.now() + waitMs, starting = Math.min(until, Date.now() + graceMs)
+  const initial = options.run === undefined ? (await readJSON(path.join(directory, 'loop.json')))?.runId ?? null : undefined
   const view = (state, run, extra) => ({ schemaVersion: 1, ok: true, cursor, runId: run, running: state.runId === run && Boolean(state.running), phase: state.runId === run ? state.phase ?? null : null, units: state.runId === run ? state.units ?? 0 : 0, reason: state.runId === run ? state.reason ?? null : null, report: state.report ?? null, ...extra })
   for (;;) {
+    if (Date.now() < starting && !(await readJSON(path.join(directory, 'loop.json')))) { await sleep(Math.min(pollMs, Math.max(1, starting - Date.now()))); continue }
+    // Lines before the state: a run writes loop.json before its first event, so every line read here
+    // belongs to a run the state already names (or an earlier one), never one it does not know yet.
+    const all = await lines()
     const state = await inspectLoop(directory, root)
     const run = options.run ?? state.runId
-    const all = await lines()
     for (let index = cursor; index < all.length; index++) {
       let event
       try { event = JSON.parse(all[index]) } catch { continue }
-      if (event.runId !== run || !types.has(event.type)) continue
+      if (event.runId !== run || !types.has(event.type) || (event.type === 'needs-judgment' && types.has('unit-finished'))) continue
       cursor = index + 1
       const { schemaVersion, id, runId, tag, ...detail } = event
       return view(state.runId === run ? await inspectLoop(directory, root) : state, run, { event: detail })
@@ -268,7 +290,9 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
     // A named run loop.json does not name has ended when it recorded its stop; until then it has not
     // started yet (loop.json still names the run before it), and is waited for.
     const ended = state.runId === run ? !state.running : all.some((line) => line.includes(`"runId":${JSON.stringify(run)}`) && line.includes('"type":"stopped"'))
-    if (ended) return view(state, run, { event: null, ended: true })
+    // The run named when the wait began has ended: a new one may be starting in the background.
+    const awaitingStart = Date.now() < starting && options.run === undefined && state.runId === initial
+    if (ended && !awaitingStart) return view(state, run, { event: null, ended: true })
     if (Date.now() >= until) return view(state, run, { event: null, timedOut: true })
     await sleep(Math.min(pollMs, Math.max(1, until - Date.now())))
   }

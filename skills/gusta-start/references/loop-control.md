@@ -31,10 +31,8 @@ npx @haeram/gusta vibe loop --tag <tag> --status --json
 ## 복구
 
 - 끝난 호스트의 보고서·메타데이터가 덜 정리됐으면(`metadata-error`) `vibe loop --tag <tag> --recover-metadata --json`. 기록과 정확히 일치하는 쓰기만 다시 적용할 뿐 모델·코드 복구·push·STOP 제거·예산 초기화는 없고, 성공해도 원래 실행·검증 실패가 해결된 것은 아니다. `.arbiter` 파일 때문에 거절되면 기록의 PID·host가 실제로 끝났는지 확인한 뒤 그 파일만 정리하고 다시 한다.
-- `land-conflict`: 새 하위 세션에서 그 land를 이 세션 브랜치에 merge해(rebase 금지) 충돌을 풀고 커밋한 뒤 loop를 다시 띄운다.
 - `claim-lost`: 다른 기기가 먼저 가져간 태스크다. 그 결과를 정본으로 따른다.
 - 시작 전 미커밋 변경은 `vibe checkpoint --tag <tag>`로 보존하고 이어갈 것만 커밋한 뒤 시작한다.
-- 끊긴 단위의 미커밋 변경은 `refs/gusta/units/<tag>/...`에 스냅샷되어 다음 단위가 잇는다. 남은 ref는 보고서 next에 있다.
 - spec 관문 거절(보고서 `rejected by spec gate`·`spec lint: fail`·`spec close: fail`)은 수리 단위가 한 번 돌고, 다시 어기면 parked다. 시작 대화가 실제 문서를 고쳤으면 호스트가 그 근거를 다시 확인하니 완료 보고를 새로 꾸미지 않는다.
 
 ## 알림

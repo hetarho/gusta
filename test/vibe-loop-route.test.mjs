@@ -109,6 +109,23 @@ test('내장 어댑터 단위는 route의 도구·모델·에포트로 실행된
   assert.deepEqual([flag('--model'), flag('--effort'), call.effort], ['opus', 'max', 'max'])
 })
 
+// A unit that did the work and handed the rest on (continue, its changes kept as the snapshot) is not stuck.
+test('a continue that leaves its work uncommitted keeps the task route for the next unit', async (t) => {
+  const { root } = await fixture(t, 1)
+  await plan(root, { T001: 'codex/terra@high' }, 'claude,codex')
+  const seen = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'route6', maxUnits: 3 }, { catalog: catalog(['claude', 'codex']), preflight: passed,
+    execute: async (options, job) => {
+      seen.push(job.route)
+      if (seen.length === 2) return complete(root, [])(options, job)
+      await writeFile(path.join(root, 'feature.txt'), 'implemented and checked\n')
+      return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'continue', pushed: false, next: 'check acceptance, fill result, vibe task done, commit', blocker: { dependency: '', resume: '' } } }
+    },
+  })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen.map((route) => `${route.tool}/${route.model}@${route.effort}`), ['codex/terra@high', 'codex/terra@high'])
+})
+
 // The same route kept failing one task with nothing to show while another tool could have run it.
 test('a task left unfinished with no commit or newly checked acceptance runs its next unit on another tool or a higher tier, recorded as decided', async (t) => {
   const { root } = await fixture(t, 1)

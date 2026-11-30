@@ -68,6 +68,15 @@ test('required unit acceptance is not silently dropped or turned into integratio
   assert.equal(await git(root, 'show', 'delivery:spec/SETTINGS.md').catch(() => ''), '')
 })
 
+test('a post-land check never holds the gate: the landing hands it on as work after landing', async (t) => {
+  const { root } = await project(t)
+  const result = await finalizeIntegration({ targetRoot: root, tag: 'postland', agentChecks: [agent({ id: 'ci-browser', stage: 'post-land', reason: 'Browser coverage runs only in CI after the land push' })] })
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(result.landed, result.gate.candidate)
+  assert.deepEqual(result.postLand, [{ id: 'ci-browser', scenario: 'Open the view', owner: 'host' }])
+  assert.match(result.postLandAction, /vibe ci wait/)
+})
+
 test('CI-only explicit plan has no synthesized local batch or browser execution', async (t) => {
   const { root } = await project(t, { plan: { schemaVersion: 1, checks: [{ id: 'compatibility', tier: 'ci', command: 'node --version' }] } })
   const result = await finalizeIntegration({ targetRoot: root, tag: 'cionly01' })
@@ -466,6 +475,62 @@ test('landing through the shared gate clears the unlanded rows it carries and re
   assert.ok(swept.pruned.includes(session.root) && swept.pruned.includes(session.branch), JSON.stringify(swept))
   assert.ok(swept.kept.some((entry) => entry.branch === other.branch && /없는 커밋/.test(entry.reason)), JSON.stringify(swept.kept))
   await assert.rejects(readFile(path.join(session.root, 'feature.txt')), { code: 'ENOENT' })
+})
+
+test('prune keeps a live session worktree whose HEAD land already holds, and the group that adopted it', async (t) => {
+  const { root } = await project(t)
+  await git(root, 'branch', '-f', 'delivery', 'HEAD')
+  // A self-improve session that has only planned so far: nothing land lacks, no session row, no loop.
+  const session = await openSessionWorkspace({ targetRoot: root, kind: 'self-improve', tag: 'live0001' })
+  const { vibePrune } = await import('../src/prune.mjs')
+  const first = await vibePrune({ targetRoot: root })
+  assert.ok(!first.pruned.includes(session.root), JSON.stringify(first))
+  assert.match(first.kept.find((entry) => entry.branch === session.branch)?.reason ?? '', /공동 통합 참여자\(working\).*withdraw --participant/)
+  // Its work group adopts the checkout: once the participant is closed, the group still holds it.
+  await startWork({ targetRoot: session.root, name: 'adopted-session', workspace: 'current' })
+  await (await openIntegration(await vibeSession({ targetRoot: session.root }))).withdraw({ tag: 'live0001' })
+  const second = await vibePrune({ targetRoot: root })
+  assert.ok(!second.pruned.includes(session.root), JSON.stringify(second))
+  assert.ok(second.kept.some((entry) => entry.branch === session.branch && /활성 작업 묶음 adopted-session/.test(entry.reason)), JSON.stringify(second.kept))
+  assert.equal(await readFile(path.join(session.root, 'spec/STATE.md'), 'utf8').then(Boolean), true)
+})
+
+test('finish --solo lands this session alone unless another live session changes or declares the same files', async (t) => {
+  const { root } = await project(t, { count: 1 })
+  // A live session doing T001 (touches src/) with nothing committed yet.
+  const busy = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'busy0001' })
+  await vibeTask({ targetRoot: busy.root, tag: 'busy0001', task: 'T001', step: 'start' })
+  const overlapping = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'solo0001' })
+  await writeFile(path.join(overlapping.root, 'src.txt'), 'not under src/\n')
+  await git(overlapping.root, 'add', '.'); await git(overlapping.root, 'commit', '-qm', 'outside src')
+  await import('node:fs/promises').then(({ mkdir }) => mkdir(path.join(overlapping.root, 'src')))
+  await writeFile(path.join(overlapping.root, 'src/app.js'), '// app\n')
+  await git(overlapping.root, 'add', '.'); await git(overlapping.root, 'commit', '-qm', 'app')
+  const waiting = await finalizeIntegration({ targetRoot: overlapping.root, tag: 'solo0001' })
+  assert.equal(waiting.waiting, true, JSON.stringify(waiting))
+  assert.match(waiting.nextAction, /--solo/)
+  const refused = await finalizeIntegration({ targetRoot: overlapping.root, tag: 'solo0001', solo: true })
+  assert.equal(refused.reason, 'solo-overlap', JSON.stringify(refused))
+  assert.deepEqual(refused.blocking.map(({ tag, doing, declared, overlap }) => [tag, doing, declared, overlap]), [['busy0001', 'T001', ['src/'], ['src/app.js']]])
+  // A session whose changes touch neither lands alone; the others keep their status for a later integration.
+  const disjoint = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'solo0002' })
+  await writeFile(path.join(disjoint.root, 'notes.txt'), 'notes\n')
+  await git(disjoint.root, 'add', '.'); await git(disjoint.root, 'commit', '-qm', 'notes')
+  const landed = await finalizeIntegration({ targetRoot: disjoint.root, tag: 'solo0002', solo: true })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['solo0002'])
+  assert.deepEqual(landed.gate.deferred.filter((entry) => entry.reason === 'solo').map((entry) => entry.tag).sort(), ['busy0001', 'solo0001'])
+  const state = (await (await openIntegration(await vibeSession({ targetRoot: root }))).read()).state
+  assert.deepEqual(Object.values(state.participants).map((entry) => [entry.tag, entry.status]).sort(), [['busy0001', 'working'], ['solo0001', 'ready'], ['solo0002', 'landed']])
+})
+
+test('coordination-unknown names its cause instead of carrying the whole coordination view', async (t) => {
+  const { root } = await project(t)
+  const view = async () => ({ doc: { active: [{ tag: 'x' }], inbox: ['- 261130 decided -: long'] }, branch: 'session-ledger', sync: { action: 'none' }, push: { enabled: true, backoff: { reason: 'timeout', until: '2026-11-30T10:30Z' } } })
+  const result = await finalizeIntegration({ targetRoot: root, tag: 'cause001' }, { view })
+  assert.deepEqual([result.reason, result.cause], ['coordination-unknown', 'push-backoff'], JSON.stringify(result))
+  assert.match(result.nextAction, /2026-11-30T10:30Z/)
+  assert.equal(result.coordination.doc, undefined)
 })
 
 test('a gate command the candidate does not have stops the gate as an environment failure', async (t) => {

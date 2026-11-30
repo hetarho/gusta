@@ -8,7 +8,8 @@
 
 - 사용자의 마감 시각은 시간대를 확인해 `--deadline '<ISO with Z or offset>'`으로 넘긴다. `--final-reserve-hours`는 마감 전 검증·수정·CI 예약 **길이**이며 마감 시각이 아니다(생략하면 CLI가 실측으로 정한다). 시작 응답/status의 실제 deadline·workDeadline·예약 시간을 확인한 뒤에만 마감이 설정됐다고 말한다.
 - 맡길 태스크는 `--tasks '<T### ...>'`로 넘긴다(next 줄에 기대지 않음, 끝나면 `scope-done`). 단위 상한은 `--timeout-ms`(기본 1시간, explore는 timebox+30분), `--permission-mode`는 사용자가 그 실행만 바꿀 때 넘긴다. 실제 실행 권한은 시작 probe로 확인한다.
-- 단위 배정은 CLI가 태스크 `run:`과 SETTINGS `agents`로 정한다. 시작 전 `--dry-run`의 `routing`(task·recommended·run·source)을 실행 정보로 보여 주고, `--provider`·`--model`·`--effort`는 사용자가 실행 전체를 고정할 때만 넘긴다. `needs-init`이면 gusta-init으로 보내고, `usage-limit`이면 `hint`의 도구·리셋 시각을 보고서·사용자에게 알린다(재실행은 리셋 뒤).
+- 단위 배정은 CLI가 태스크 `run:`과 SETTINGS `agents`로 정한다. 시작 전 `--dry-run`의 `routing`(task·recommended·run·source)을 실행 정보로 보여 주고, `--provider`·`--model`·`--effort`는 사용자가 실행 전체를 고정할 때만 넘긴다.
+- 지침이 작성 도구와 다른 리뷰를 요구하면 `--review risky|all`을 넘긴다.
 - 실행 중 마감·예약·push 설정 변경, 즉시 취소, 단위 완료 후 정지는 [실행 중 제어·복구](loop-control.md)를 따른다.
 
 보통 foreground loop를 도구/하네스 완료 대기로 기다리고 종료 영수증을 받아 이어간다. 모델의 sleep→status 반복은 하지 않는다. 진행 보고는 재촉을 기다리지 않는다: loop를 백그라운드로 띄웠으면 `vibe loop --tag <tag> --wait-event unit-finished,needs-judgment,finished --json`을 백그라운드로 걸어 두고, 돌아올 때마다 사건 한 줄(단위·태스크·결과, 판단 필요 항목)을 보고한 뒤 받은 `cursor`로 `--after <cursor>`를 붙여 다시 건다(현재 run 사건만 센다; detach면 출력의 `runId`·`cursor`를 `--run`·`--after`로). `ended`·finished면 종료 영수증으로 이어간다.

@@ -1,4 +1,4 @@
-import { readFile, readdir, rm, mkdir, open, writeFile } from 'node:fs/promises'
+import { access, readFile, readdir, rm, mkdir, open, writeFile } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -29,6 +29,8 @@ const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tie
 // up to this many times in a row; then a fresh one starts. A unit may file this many decisions.
 const MAX_RESUMES = 4
 const MAX_DECISIONS = 3
+// Directives that continue the unit's own work (a time or usage limit, a lost run checkout), not a planning change.
+const CONTINUED = ['timeout', 'limit', 'restored']
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const positive = (value, fallback, name) => {
   const number = Number(value ?? fallback)
@@ -63,6 +65,21 @@ async function taskRun(workspace, taskId) {
     const name = (await readdir(path.join(workspace, 'spec/tasks'))).find((entry) => entry.startsWith(`${taskId}.`) && entry.endsWith('.md'))
     return name ? runValue(quoteFields(quoteLine(await readFile(path.join(workspace, 'spec/tasks', name), 'utf8')) ?? '').get('run')) : null
   } catch { return null }
+}
+
+// What brings back a run checkout that vanished (another session's sweep, a manual removal): the
+// group's branch where it was, or — when the branch went with it — the newest commit the records name.
+async function restoreHint(context, groupId) {
+  const state = await readRuntime(context.root), group = state.groups[groupId], where = context.workspace.git.commonDir
+  const sha = async (name) => (await git(where, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], [1, 128]))?.trim() || null
+  const tip = await sha(`refs/heads/${group.branch}`)
+  let head = tip
+  if (!head) for (const commit of [group.baseCommit, ...Object.values(state.attempts).filter((entry) => entry.group === groupId).map((entry) => entry.integratedCommit)].filter(Boolean)) {
+    if (await sha(commit) && (!head || await git(where, ['merge-base', '--is-ancestor', head, commit], [1]) !== null)) head = commit
+  }
+  const quote = (value) => /^[\w./@:+-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`
+  return { path: group.path, branch: group.branch, head, branchExists: Boolean(tip),
+    command: tip ? `git worktree add ${quote(group.path)} ${quote(group.branch)}` : head ? `git worktree add -b ${quote(group.branch)} ${quote(group.path)} ${head}` : null }
 }
 
 // A run that names no tool (no --provider/--providers/adapter) routes every dispatch within SETTINGS
@@ -171,6 +188,9 @@ export async function runWork(options, deps = {}) {
   let lastActivity = Date.now()
   let decisionTimedOut = false
   let integrationStalled = false
+  // The run's checkout (the group's planning or adopted session worktree) disappeared under it.
+  let targetLost = null
+  const lostTarget = async () => { for (const where of new Set([context.cwd, group.path])) if (await access(where).then(() => false, () => true)) return true; return false }
   const outcomeFor = (board) => interrupted || heartbeatError ? 'interrupted' : board.tasks.length === 0 && !finishError ? 'completed'
     : board.tasks.every((task) => task.mainSession) && !finishError ? 'main-session' : limitStopped ?? (integrationStalled ? 'needs-attention' : dispatched >= config.maxDispatches ? 'dispatch-limit'
       : decisionTimedOut ? 'decision-wait' : 'needs-attention')
@@ -275,7 +295,7 @@ export async function runWork(options, deps = {}) {
     try {
       if (config.kind === 'builtin') await workInternals.requireClean(workspace)
       // An answered decision changed planning: bring the group branch (SSOT, inbox) in first.
-      if (role === 'worker' && current.directive && !['timeout', 'limit'].includes(current.directive.kind)) {
+      if (role === 'worker' && current.directive && !CONTINUED.includes(current.directive.kind)) {
         try { await git(workspace, [...await stateMergeArgs(workspace, context.root), 'merge', '--no-edit', '--quiet', `refs/heads/${group.branch}`]) } catch (error) {
           await git(workspace, ['merge', '--abort'], [128]).catch(() => {})
           fail(`기획 브랜치를 워커 공간에 합치지 못했습니다: ${(error.stderr || error.message).trim().slice(-400)}`)
@@ -326,7 +346,7 @@ export async function runWork(options, deps = {}) {
     const resume = role === 'worker' && current.session?.provider === provider && (current.resumes ?? 0) < MAX_RESUMES ? current.session.id : null
     const directive = role === 'worker' ? current.directive ?? null : null
     // An answered decision brings planning in and is not a retry; a time or usage limit's continuation is a run.
-    const answered = Boolean(directive) && !['timeout', 'limit'].includes(directive.kind)
+    const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
     const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
     await transaction(context.root, (state) => {
@@ -470,6 +490,18 @@ export async function runWork(options, deps = {}) {
       failures.push({ attempt: job.attempt, role: job.role, error: error.message })
       if (job.role === 'reviewer') {
         await releaseReview({ ...options, review: job.review.id, reason: error.message }).catch(() => {})
+      } else if (await lostTarget()) {
+        // Not the unit's failure: its work becomes a commit in its own workspace and it stays doing, so
+        // the run after a restore carries on from it. This run stops.
+        targetLost ??= { at: now(), error: error.message }
+        const commit = config.kind === 'builtin' ? await commitProgress(job.workspace, `WIP ${job.taskId}: kept when the run's checkout went missing`).catch(() => null) : null
+        await transaction(context.root, (state) => {
+          const entry = attemptOf(state, job.attempt)
+          if (!['doing', 'blocked'].includes(entry.status)) return
+          Object.assign(entry, { status: 'doing', reason: null, ...(commit ? { checkpoint: commit } : {}), directive: { kind: 'restored', at: now(),
+            note: `The run stopped because its checkout went missing before this work was submitted${commit ? `; your work so far is committed as ${commit}` : ''}. Check it, finish what remains and report completed.` } })
+        })
+        stop()
       } else {
         await transaction(context.root, (state) => {
           const entry = attemptOf(state, job.attempt)
@@ -504,6 +536,7 @@ export async function runWork(options, deps = {}) {
     while (!stopping) {
       for (const job of [...jobs.values()]) if (job.settled) await settle(job)
       if (stopping) break
+      if (await lostTarget()) { targetLost ??= { at: now(), error: `${group.path} is missing` }; stop(); break }
       let state = await readRuntime(context.root)
       const entries = () => Object.values(state.attempts).filter((entry) => entry.group === group.id)
       const approved = entries().find((entry) => entry.status === 'approved' && !integrationFailures.has(integrationKey(entry)))
@@ -605,6 +638,10 @@ export async function runWork(options, deps = {}) {
       }
       await Promise.race([...jobs.values()].map((job) => job.promise))
     }
+  } catch (error) {
+    if (!(await lostTarget())) throw error
+    targetLost ??= { at: now(), error: error.message }
+    stop()
   } finally {
     for (const job of jobs.values()) kill(job)
     await checkpoints
@@ -636,7 +673,7 @@ export async function runWork(options, deps = {}) {
     try {
       await transaction(context.root, (state) => {
         const current = groupOf(state, group.id)
-        if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(limitHits.length ? { limitHits } : {}), outcome: finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
+        if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
       })
     } finally {
       clearInterval(timer)
@@ -644,6 +681,11 @@ export async function runWork(options, deps = {}) {
       process.off('SIGINT', stop); process.off('SIGTERM', stop); options.stopSignal?.removeEventListener('abort', stop)
     }
     try { snapshot = await syncWork(options) } catch (error) { snapshotError = error.message; failures.push({ role: 'snapshot', error: error.message, details: error.details ?? [] }) }
+  }
+  if (targetLost) {
+    const restore = await restoreHint(context, group.id).catch((error) => ({ error: error.message }))
+    return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, pruneError, outcome: 'target-lost', targetLost: { ...targetLost, restore },
+      hint: `이 실행의 checkout(${group.path})이 사라져 멈췄습니다. 워커 작업은 각 공간에 커밋돼 doing으로 남았습니다. ${restore.command ? `${restore.command}로 되살린 뒤` : '그 경로·브랜치를 되살린 뒤'} 같은 work run을 다시 실행하면 이어받습니다.` }
   }
   const board = await workBoard(options)
   const status = await inspectWork(options)

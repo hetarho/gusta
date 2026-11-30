@@ -33,7 +33,7 @@ ARCH 단계별 명령으로 충분하면 그대로 쓴다. 독립 검사 여러 
 ## 공동 마감
 
 1. 세션 worktree에서 `vibe integration status --tag <tag>`로 공유 상태를 보고 `vibe integration ready --tag <tag>`로 제출한다. 보이지 않는 기기까지 안다고 주장하지 않고, 원격 불명·미발행·stale을 완료로 세지 않는다.
-2. loop·묶음 마감 또는 `vibe integration finish --tag <tag>`가 모두 ready인 참여자로 후보를 고정해 한 번 검수한다. 대기 응답의 세션별 원인과 `nextAction`대로 한다. 관문 밖에서 이미 반영됐거나 다시 제출하지 않을 세션은 소유자가 `vibe integration withdraw --participant <id>`로 닫는다(맡김은 withdraw하지 않는다).
+2. loop·묶음 마감 또는 `vibe integration finish --tag <tag>`가 모두 ready인 참여자로 후보를 고정해 한 번 검수한다. 대기 응답의 세션별 원인과 `nextAction`대로 한다(겹치지 않는 세션만 기다리면 `--solo`). 관문 밖에서 이미 반영됐거나 다시 제출하지 않을 세션은 소유자가 `vibe integration withdraw --participant <id>`로 닫는다(맡김은 withdraw하지 않는다).
 3. `waiting-agent`면 도구가 있는 시작/검증 세션이 영수증의 정확한 candidate에서 computer use로 관찰하고, token·candidate·checks JSON을 `vibe integration accept --file <JSON>`으로 낸 뒤 `vibe integration finish --tag <tag>`로 잇는다. 끝난 결정론적 검사는 다시 돌리지 않는다.
 4. 검수된 후보만 SETTINGS land·land-via·push대로 반영된다. 원래 checkout을 전환하거나 force push로 동시 변경을 덮지 않는다.
 

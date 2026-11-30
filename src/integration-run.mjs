@@ -1,4 +1,4 @@
-import { readFile, open } from 'node:fs/promises'
+import { readFile, readdir, open } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -18,6 +18,7 @@ import { lintSpec } from './spec-lint.mjs'
 import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { prepareWorkspace } from './workspace-prepare.mjs'
+import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
 
 const execute = promisify(execFile)
 // A failed gate's next step: an environment failure is fixed in the environment, not in code. A cause
@@ -118,6 +119,35 @@ async function settle(context, gate, landed) {
   return { coordination, cleanup }
 }
 
+// What a task declares it touches (null: unknown): its file in this checkout, else on the plan branch.
+async function declaredTouches(context, taskId) {
+  if (!TASK_ID.test(taskId ?? '')) return null
+  const read = (text) => {
+    const value = quoteFields(quoteLine(text) ?? '').get('touches')
+    return value === '-' ? [] : value ? value.split(/\s+/).filter(Boolean) : null
+  }
+  for (const directory of ['spec/tasks', 'spec/tasks/done']) {
+    const name = (await readdir(path.join(context.root, directory)).catch(() => [])).find((entry) => entry.startsWith(`${taskId}.`) && entry.endsWith('.md'))
+    if (name) return read(await readFile(path.join(context.root, directory, name), 'utf8'))
+  }
+  const plan = context.branches.plan
+  for (const ref of plan ? [`refs/heads/${plan}`, ...(context.remote ? [`refs/remotes/${context.remote}/${plan}`] : [])] : []) {
+    const listed = await git(context.root, ['ls-tree', '--name-only', ref, 'spec/tasks/', 'spec/tasks/done/'], [128]).catch(() => null)
+    const name = listed?.split('\n').find((entry) => path.basename(entry).startsWith(`${taskId}.`) && entry.endsWith('.md'))
+    if (name) return read(await git(context.root, ['show', `${ref}:${name}`]))
+  }
+  return null
+}
+
+// Why the coordination branch cannot vouch for the live sessions, without the whole view.
+function coordinationCause(peers) {
+  const cause = peers.error ? 'coordination-error' : peers.sync?.error ? 'sync-failed' : peers.push?.backoff ? 'push-backoff' : peers.push?.unpublished ? 'unpublished' : 'push-disabled'
+  return { cause, coordination: { branch: peers.branch ?? null, ...(peers.error ? { error: peers.error } : {}), sync: peers.sync, push: peers.push },
+    nextAction: { 'coordination-error': 'Fix the coordination error, then finish again.', 'sync-failed': 'The coordination branch could not be fetched: check the remote, then finish again.',
+      'push-backoff': `The remote is left alone until ${peers.push?.backoff?.until ?? 'the backoff ends'} (${peers.push?.backoff?.reason ?? 'a failure'}): finish again after it.`,
+      unpublished: 'This clone holds coordination writes the remote lacks; the next coordination event publishes them (vibe beat --tag <tag>), then finish again.', 'push-disabled': 'SETTINGS coord-push is false, so the remote cannot show every live session: set it to true, then finish again.' }[cause] }
+}
+
 export async function finalizeIntegration(options = {}, injected = {}) {
   const now = injected.now ?? Date.now, invocationDeadline = now() + Number(options.timeoutMs ?? 3600000)
   const context = await vibeSession(options)
@@ -141,8 +171,9 @@ export async function finalizeIntegration(options = {}, injected = {}) {
     if (!ready.ok) return { schemaVersion: 1, ...ready }
     if (ready.value.alreadyLanded) return { schemaVersion: 1, ok: true, verified: !ready.value.reconciled, alreadyLanded: true, landed: ready.value.landed, scope: ready.scope, pushed: null }
     const peers = await (injected.view ?? coordView)(context, { tag: options.tag })
-    if (peers.error || peers.sync?.error || peers.push?.backoff || context.remote && (peers.push?.unpublished || peers.push?.enabled === false)) return pending('coordination-unknown', null, { coordination: peers })
-    const claimed = await store.claim({ tag: options.tag, active: peers.doc?.active ?? peers.active ?? [], deadline: options.deadline ?? new Date(invocationDeadline).toISOString() })
+    if (peers.error || peers.sync?.error || peers.push?.backoff || context.remote && (peers.push?.unpublished || peers.push?.enabled === false)) return pending('coordination-unknown', null, coordinationCause(peers))
+    const claimed = await store.claim({ tag: options.tag, active: peers.doc?.active ?? peers.active ?? [], deadline: options.deadline ?? new Date(invocationDeadline).toISOString(),
+      ...(options.solo ? { solo: { touches: (task) => declaredTouches(context, task) } } : {}) })
     if (!claimed.ok) return { schemaVersion: 1, ...claimed }
     gate = claimed.value.gate; created = true
   }
@@ -251,7 +282,10 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   if (!completed.ok) return { schemaVersion: 1, ...completed }
   const settled = await settle(context, gate, gate.candidate)
   const held = Boolean(completed.value.held)
+  // What only the landed commit's CI can show: never waited for here, handed on as work after landing.
+  const postLand = validateAgentAcceptance(gate.cohort.flatMap((entry) => entry.agentChecks ?? []).filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')).map(({ id, scenario, owner }) => ({ id, scenario, owner }))
   return { schemaVersion: 1, ok: true, verified: true, gate: completed.value.gate, version: gate.version, landed: gate.candidate, pushed: context.remote && context.branches.push && !options.noPush ? gate.candidate : null, target: gate.land, scope: completed.scope, acceptance, ...settled,
+    ...(postLand.length ? { postLand, postLandAction: 'Observe each post-land check on the landed commit (vibe ci wait --commit <landed>) and record it in the report checks.' } : {}),
     ...(held ? { held: true, nextAction: `Landed on the local ${gate.land} only (--no-push). The next vibe integration finish or vibe push publishes it as verified.` } : {}),
     ...(gate.notRun?.length ? { notRun: gate.notRun } : {}),
     ...(gate.ciCommands?.length ? { ci: { ok: false, outcome: 'pending', commands: gate.ciCommands } } : {}) }

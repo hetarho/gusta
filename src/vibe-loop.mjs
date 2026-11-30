@@ -17,7 +17,7 @@ import { git, inspectWorkspace } from './workspace.mjs'
 import { designOf } from './interactive-state.mjs'
 import { readTimings, recordTiming, timingKey, measured, workingTree, taskCheckRows, taskCheckSummary } from './check-cache.mjs'
 import { inspectWork } from './work-groups.mjs'
-import { approvedTasks } from './work-policy.mjs'
+import { approvedTasks, overlaps, isTestPath } from './work-policy.mjs'
 import { taskRow, closeTasks, updateTaskNext } from './state-doc.mjs'
 import { SESSION_TAG, TASK_ID, EFFORTS } from './spec-format.mjs'
 import { sections, tableRows, quoteLine, quoteFields } from './spec-format.mjs'
@@ -25,11 +25,11 @@ import { lintSpec } from './spec-lint.mjs'
 import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { permissionMode, readSettings, SETTINGS, agentList } from './settings.mjs'
+import { permissionMode, readSettings, SETTINGS, agentList, AGENT_TOOLS } from './settings.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint } from './loop-control.mjs'
+import { acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint } from './loop-control.mjs'
 import { LoopMetadata, recoverLoopMetadata } from './loop-metadata.mjs'
 import { timeBreakdown, timeLine, taskCheckLine } from './loop-time.mjs'
 import { phaseGatePlan, runPhaseGate, phaseFailures, removePhaseWorktree } from './loop-phase.mjs'
@@ -69,6 +69,22 @@ export function closingReserve({ timings, commands, push = false, hours, timeout
 // A unit's time limit catches a stuck session; it does not end the run. A unit cut at the limit
 // (or by the output cap) hands its snapshot to a fresh unit: continue, then split, then park.
 const CUT = new Set(['unit-timeout', 'output-limit'])
+// --review: which completed task units a read-only reviewer sees before the next unit. risky: those
+// with a reason (loopReviewRisk); all: every one. A task's findings get at most this many fix rounds.
+export const REVIEW_POLICIES = ['risky', 'all']
+export const REVIEW_FIX_ROUNDS = 2
+// Why a completed task unit is risky: its size, files outside its declared touches, code without a
+// test change, or a decision it filed for the owner. files: [{ file, lines }] outside spec/.
+export function loopReviewRisk({ files = [], touches = [], decided = false, reviewLines = 300 } = {}) {
+  const lines = files.reduce((sum, entry) => sum + entry.lines, 0), names = files.map((entry) => entry.file), reasons = []
+  if (lines > reviewLines) reasons.push(`${lines} changed lines (limit ${reviewLines})`)
+  const outside = names.filter((file) => !overlaps([file], touches))
+  if (names.length && !touches.length) reasons.push('touches not declared')
+  else if (outside.length) reasons.push(`outside touches: ${outside.slice(0, 5).join(' ')}`)
+  if (names.length && !names.some(isTestPath)) reasons.push('no test file changed')
+  if (decided) reasons.push('autopilot decisions awaiting the owner')
+  return reasons
+}
 // The rung for a task whose unit ended unfinished: continue from the snapshot, then split it once
 // into tasks that fit a unit, then park it. A split restarts the count for the narrowed task.
 export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split && cuts === 2 ? 'split' : 'park'
@@ -215,7 +231,7 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
           try {
             const parsed = JSON.parse(output.trim().split('\n').at(-1)); usage = compactUsage(parsed.usage)
             // A command adapter's blocked with no outside dependency cannot be sent back: it is unfinished work.
-            try { result = validateAgentResult('unit', parsed) } catch (rejected) {
+            try { result = validateAgentResult(job.role === 'reviewer' ? 'reviewer' : 'unit', parsed) } catch (rejected) {
               if (!rejected.work) throw rejected
               result = { ...validateAgentResult('unit', { ...parsed, outcome: 'continue' }), repaired: rejected.message }
             }
@@ -259,6 +275,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) throw new SkillPackageError(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   if (options.permissionMode !== undefined && !SETTINGS['permission-mode'].accepts(options.permissionMode)) throw new SkillPackageError('--permission-mode는 bypass 또는 acceptEdits입니다.')
   if (options.notifyCommand !== undefined && (typeof options.notifyCommand !== 'string' || !options.notifyCommand.trim())) throw new SkillPackageError('--notify-command에는 실행 가능한 명령이 필요합니다.')
+  if (options.review !== undefined && !REVIEW_POLICIES.includes(options.review)) throw new SkillPackageError(`--review는 ${REVIEW_POLICIES.join('|')}입니다.`)
+  if (options.reviewerProvider !== undefined && !AGENT_TOOLS.includes(options.reviewerProvider)) throw new SkillPackageError(`--reviewer-provider는 ${AGENT_TOOLS.join('|')}입니다.`)
+  if ((options.reviewerProvider !== undefined || options.reviewerModel !== undefined) && options.review === undefined) throw new SkillPackageError('--reviewer-provider·--reviewer-model은 --review와 함께 씁니다.')
   const maxUnits = positive(options.maxUnits, 100, 'max-units', true)
   let hours = positive(options.maxHours, 8, 'max-hours')
   const batchSize = positive(options.batchSize, 3, 'batch-size', true), timeoutMs = positive(options.timeoutMs, 3600000, 'timeout-ms')
@@ -388,7 +407,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (reserve.ms >= hours * 3600000) throw new SkillPackageError(`마감 관문 실측(전체 검증 1회+영향 범위 수정 1회+CI)이 ${(reserve.ms / 3600000).toFixed(2)}시간이라 max-hours 안에 구현 시간이 없습니다. --max-hours를 늘리거나 --final-reserve-hours를 지정하세요.`)
   // Phase gates (loop-phase.mjs): the batch suite every batchSize completed tasks, beside units.
   const phaseGates = async (workMs) => phaseGatePlan({ timings: await readTimings(context.runtime), commands: batchVerify, every: batchSize, workMs })
-  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp,
+  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}) } } : {}),
     cwd: root, concurrency: state.concurrency, route: state.route, limits: { maxUnits, maxHours: hours, batchSize, timeoutMs, exploreExitMs: EXPLORE_EXIT_MS }, scope: scopeIds, reserve, phaseGates: await phaseGates(deadline - reserve.ms - MIN_UNIT_MS - start), verify, batchVerify, requiredVerificationTiers,
     deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), notification: notificationCapability(directory, options.notifyCommand),
     directory, stopFile, manifest, freshSessionPerUnit: true, pushEachUnit: Boolean(options.pushEachUnit), notifyCommand: options.notifyCommand ?? null }
@@ -481,7 +500,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // split. snapshots: the uncommitted work those units left.
   const ladder = new Map(recovery?.cuts ? [[recovery.taskId, { cuts: recovery.cuts, split: Boolean(recovery.split) }]] : [])
   const snapshots = recovery?.snapshot ? [{ ...recovery.snapshot, task: recovery.taskId }] : []
-  const dispatches = [], batches = []
+  // reviews: what --review did with each completed task unit (manifest, report checks).
+  const dispatches = [], batches = [], reviews = []
   const operationalErrors = [], configHistory = []
   const appliedConfig = { pushEachUnit: Boolean(options.pushEachUnit), ...(options.deadline === undefined ? {} : { deadline: new Date(deadline).toISOString() }), ...(optionHours === undefined ? {} : { finalReserveHours: optionHours }) }
   let requestedConfig = { ...appliedConfig }, phase = 'preflight', heartbeatAt = new Date().toISOString(), supervisor = null, closing = false
@@ -551,7 +571,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const snapshot = () => ({ ...plan, verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     ...(closing ? { endedAt: new Date().toISOString() } : {}),
-    report, pruned, publication, integration: integrationState, sessionWorkspace, units: count, dispatches, batches, phaseGates: { ...plan.phaseGates, runs: phaseCount, active: phaseRun && !phaseRun.settled ? { phase: phaseRun.phase, sha: phaseRun.sha } : null }, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), continuation: continuation(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
+    report, pruned, publication, integration: integrationState, sessionWorkspace, units: count, dispatches, batches, phaseGates: { ...plan.phaseGates, runs: phaseCount, active: phaseRun && !phaseRun.settled ? { phase: phaseRun.phase, sha: phaseRun.sha } : null }, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), continuation: continuation(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
   const save = () => {
     saving = saving.catch(() => {}).then(async () => {
@@ -613,6 +633,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const checks = batches.map((entry) => entry.ci ? `- CI ${entry.ci.commit ?? '-'}: ${entry.ci.outcome}${entry.ci.outcome === 'unchecked' ? ` (${entry.ci.reason})` : ''} ${entry.ci.runUrl ?? entry.ci.checkUrl ?? ''}`.trimEnd()
       : entry.phase ? `- ${entry.command}: ${entry.outcome} (${entry.log ?? '-'})`
       : entry.errors ? `- ${entry.command}: fail (${entry.errorCount} errors; first: ${entry.errors[0]})` : `- ${entry.command}: ${entry.cancelled ? 'cancelled' : entry.ok ? 'pass' : 'fail'} (${entry.log ?? '-'})`)
+      .concat(reviews.map((entry) => `- review ${entry.task} (unit ${entry.unit}): ${entry.verdict}${entry.route ? ` by ${entry.route}` : ''}${entry.findings?.length ? `, ${entry.findings.length} findings` : ''}${entry.fix ? ` → ${entry.fix}` : ''}${entry.parked ? ' → parked' : ''}${entry.reason ? ` (${entry.reason})` : entry.verdict === 'skipped' ? ' (not risky)' : ''}`))
       .filter((line) => !text.includes(line))
     if (checks.length) text = text.replace('\n## next', `${checks.join('\n')}\n\n## next`)
     const agentChecks = unitChecks(dispatches)
@@ -626,9 +647,13 @@ export async function vibeLoop(options = {}, injected = {}) {
     const kept = snapshots.filter((snapshot) => !snapshot.dropped).map((snapshot) => `- uncommitted work kept: ${snapshot.ref} (${snapshot.task ?? '-'}, ${snapshot.fileCount} files)\n`).join('')
     // CI the run could not read waits for the owner, not for the run.
     const ciLater = batches.filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => `- check CI later: ${entry.ci.commit ?? '-'} ${entry.ci.checkUrl ?? ''}`.trimEnd() + '\n').join('')
+    // Post-land checks wait for the landed commit's CI: its result, or that it has not run yet.
+    const ci = batches.filter((entry) => entry.ci).at(-1)?.ci
+    const afterLand = agentChecks.filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')
+      .map((entry) => `- post-land check ${entry.id}: ${entry.scenario} — ${ci ? `CI ${ci.commit ?? '-'} ${ci.outcome} ${ci.runUrl ?? ci.checkUrl ?? ''}`.trimEnd() : 'after the next land push'}\n`).join('')
     // Tasks another session holds are not this run's to finish: the owner sees who has them.
     const held = [...refused].map(([task, { owner, reason: why }]) => `- held by another session: ${task} (${owner ?? '-'}, ${why})\n`).join('')
-    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${held}${ciLater}${kept}`)
+    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${held}${ciLater}${afterLand}${kept}`)
     await metadata.writeReport(text)
   }
   const recordReport = (closing) => metadataStep('report-write', () => updateReport(closing))
@@ -706,21 +731,73 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A failed gate or CI run is work for the next unit, not a request for a person: persist a
   // concrete repair task with its evidence and keep it ahead of the normal queue, even though
   // its ID was allocated last. The fresh session needs no output from this conversation.
-  const queueRepair = async (slug, title, goal, notes) => {
+  // gate: a gate or CI repair (the closing window runs only it); otherwise just the next task.
+  const queueRepair = async (slug, title, goal, notes, { gate = true, acceptance = 'The failed checks pass with a regression test where appropriate.' } = {}) => {
     const file = path.join(root, 'spec/STATE.md')
     let text = await readFile(file, 'utf8')
     const names = [...await readdir(path.join(root, 'spec/tasks')).catch(() => []), ...await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])]
     const id = `T${String(Math.max(0, ...names.map((name) => Number(name.match(/^T(\d+)\./)?.[1] ?? 0))) + 1).padStart(3, '0')}`
     const rev = tableRows(sections(text).get('ssot')).find(([id]) => id === 'ARCH')?.[1] ?? '1'
     const taskPath = `spec/tasks/${id}.${slug}.md`
-    await writeFile(path.join(root, taskPath), `# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] The failed checks pass with a regression test where appropriate.\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
+    await writeFile(path.join(root, taskPath), `# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
     text = text.replace(/(## tasks\n[\s\S]*?)(?=\n## |$)/, (section) => `${section.trimEnd()}\n| ${id} | ${title} | ARCH | - | todo |\n`)
     text = closeTasks(text, [], { next: (lines) => updateTaskNext(lines, [], [`- gusta-implement-task ${id}`]) }).text
     await writeFile(file, text)
     await git(root, ['add', '--', file, taskPath])
     await git(root, ['commit', '--quiet', '--only', '-m', `gusta-create-task ${id}: ${title}`, '--', file, taskPath])
-    priorityTask = repairTask = id
+    priorityTask = id
+    if (gate) repairTask = id
     scope?.add(id)
+    return id
+  }
+  // --review: a completed task's commits go to a read-only reviewer (gusta-review-task, another tool
+  // first) before the next unit. P1/P2 findings become a fix task that runs next; a review that could
+  // not run is reported as not run, never as approved.
+  const reviewOrigin = new Map(), reviewRounds = new Map()
+  const reviewUnit = async ({ taskId, baseCommit, commit, workerRoute, status, brief, touches, decided }) => {
+    const origin = reviewOrigin.get(taskId) ?? taskId
+    const rows = (await git(root, ['-c', 'core.quotePath=false', 'diff', '--numstat', baseCommit, commit, '--', '.', ':(exclude)spec/'])).split('\n').filter(Boolean)
+    const files = rows.map((row) => { const [added, deleted, ...name] = row.split('\t'); return { file: name.join('\t'), lines: (Number(added) || 0) + (Number(deleted) || 0) } })
+    const reasons = loopReviewRisk({ files, touches, decided })
+    const record = { unit: count, task: taskId, base: baseCommit, commit, ...(reasons.length ? { reasons } : {}) }
+    if (options.review === 'risky' && !reasons.length) { reviews.push({ ...record, verdict: 'skipped' }); return }
+    // The closing window belongs to the gate and its repairs: a review there would only be cut.
+    if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
+    const routed = options.adapter ? null : await routeAgent({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, agents, catalog: await loadCatalog(),
+      explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(await heldLimits()), ...signedOut] })
+    const reviewRoute = routed ? routeRecord(routed) : null
+    if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }
+    const job = { schemaVersion: 1, role: 'reviewer', mode: 'autopilot', workspace: root, tag: options.tag, attempt: `loop-${options.tag}-${runId.slice(0, 8)}-${count}`, taskId, tasks: [taskId],
+      baseCommit, commit, ...(reasons.length ? { risk: { reasons } } : {}), brief, route: reviewRoute, cliCommand: [process.execPath, cli], permissionMode: 'acceptEdits', headlessMcp: mcp, hostManaged: true }
+    const started = deps.now()
+    const receipt = await deps.execute({ ...options, ...appliedConfig }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: Math.min(timeoutMs, Math.max(1, deadline - deps.now())) })
+    // A reviewer is read-only: anything it left in the tree is kept aside, not reviewed work.
+    await keepLeftover(taskId, 'review', '-review')
+    const route = reviewRoute ? runLabel(reviewRoute) : 'adapter'
+    if (receipt.exitCode !== 0 || !receipt.result?.verdict) {
+      reviews.push({ ...record, route, verdict: 'not-run', reason: receipt.stopped ?? receipt.error ?? 'no result', ms: deps.now() - started })
+      await event('unit-review', { unit: count, task: taskId, route, verdict: 'not-run', reason: receipt.stopped ?? receipt.error ?? 'no result' })
+      return
+    }
+    const blocking = (receipt.result.findings ?? []).filter((finding) => ['P1', 'P2'].includes(finding.priority))
+    const entry = { ...record, route, verdict: receipt.result.verdict, summary: receipt.result.summary, findings: receipt.result.findings ?? [], ms: deps.now() - started }
+    if (blocking.length) {
+      const round = (reviewRounds.get(origin) ?? 0) + 1
+      reviewRounds.set(origin, round)
+      if (round > REVIEW_FIX_ROUNDS) {
+        entry.parked = true
+        await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [origin], text: `${origin}: review findings remain after ${REVIEW_FIX_ROUNDS} fix rounds (${blocking.map((finding) => `${finding.priority} ${finding.where}`).join(', ').slice(0, 160)}); decide how to proceed` })
+          .catch((caught) => event('inbox-error', { error: caught.message }))
+      } else {
+        const notes = [`Review of ${taskId} (${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
+          ...blocking.map((finding) => `${finding.priority} ${finding.where}: ${String(finding.message).replace(/\s+/g, ' ')}`)]
+        entry.fix = await queueRepair(`review-${origin.toLowerCase()}`, `Fix review findings of ${taskId}`, `Fix the P1/P2 review findings of ${taskId}'s commits ${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}; keep its accepted behavior.`, notes,
+          { gate: false, acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
+        reviewOrigin.set(entry.fix, origin)
+      }
+    }
+    reviews.push(entry)
+    await event('unit-review', { unit: count, task: taskId, route, verdict: entry.verdict, findings: entry.findings.length, ...(entry.fix ? { fix: entry.fix } : {}), ...(entry.parked ? { parked: true } : {}) })
   }
   // A phase gate starts at a batch boundary when new code waits and it ends before the closing window,
   // runs beside the next units, and is collected at the next boundary or stopped before the close.
@@ -789,6 +866,14 @@ export async function vibeLoop(options = {}, injected = {}) {
     snapshots.push(snapshot)
     await event('unit-leftover', { unit: count, task, cause, ref, files: files.length })
     return snapshot
+  }
+  // A task file's declared touches (open or archived), [] when it declares none.
+  const touchesOf = async (id) => {
+    for (const folder of ['spec/tasks', 'spec/tasks/done']) {
+      const name = (await readdir(path.join(root, folder)).catch(() => [])).find((entry) => entry.startsWith(`${id}.`) && entry.endsWith('.md'))
+      if (name) return String(quoteFields(quoteLine(await readFile(path.join(root, folder, name), 'utf8')) ?? '').get('touches') ?? '').split(/\s+/).filter((entry) => entry && entry !== '-')
+    }
+    return []
   }
   // Checked acceptance of a task file (open or archived) in the working tree: a unit's progress on it.
   const acceptedOf = async (id) => {
@@ -1277,7 +1362,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       if (requeue) { await save(); continue }
       count++
-      const after = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: await inboxLines(), accepted: await acceptedOf(selected) }
+      const coordinated = await coordNow()
+      const after = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: inboxEntries(coordinated.doc.inbox).map((entry) => entry.line), coordination: coordinated.doc, accepted: await acceptedOf(selected) }
       const cut = CUT.has(receipt.stopped)
       const failed = receipt.exitCode !== 0 || !receipt.result
       const taskId = selected || receipt.result?.id || null
@@ -1291,7 +1377,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       const leftover = !ownReport && (!receipt.stopped || cut) ? await keepLeftover(taskId, receipt.stopped ?? (failed ? 'failed' : receipt.result.outcome)) : null
       // A unit that ended its task unfinished with no commit and no newly checked acceptance made no
       // progress on it: the next unit for that task runs on another tool or a higher tier (routeFor avoid).
-      const unfinished = failed || ['blocked', 'continue'].includes(receipt.result.outcome)
+      // A continue that leaves work (its snapshot) handed the rest on: the task keeps its route.
+      const unfinished = failed || receipt.result.outcome === 'blocked' || (receipt.result.outcome === 'continue' && !leftover)
       // Only checked acceptance or the task's close clears that: a planning recovery's commit does not
       // show the implementation route works, and a unit that commits but is unfinished keeps its route.
       if (TASK_ID.test(selected ?? '')) {
@@ -1347,6 +1434,10 @@ export async function vibeLoop(options = {}, injected = {}) {
           } else {
             specRejected.delete(id)
             for (const snapshot of snapshots) if (snapshot.task === id && snapshot.handed && !snapshot.dropped) { await git(root, ['update-ref', '-d', snapshot.ref]); snapshot.dropped = true }
+            if (options.review && before.head !== after.head && !stopped) {
+              const decided = inboxEntries((await coordNow()).doc.inbox).some((line) => line.kind === 'decided' && line.refs.includes(id) && !before.inbox.includes(line.line))
+              await reviewUnit({ taskId: id, baseCommit: before.head, commit: after.head, workerRoute: route, status, brief, touches: await touchesOf(id), decided })
+            }
           }
         }
       } else if ((cut || leftover || continuing) && /^T\d+$/.test(taskId ?? '')) {
@@ -1372,10 +1463,12 @@ export async function vibeLoop(options = {}, injected = {}) {
       noProgress = progressed ? 0 : noProgress + 1
       await save()
       // At most one notice per unit, only when it left the owner something to judge (after any park).
-      const judged = judgmentItems(before, { state: after.state, inbox: entry.parked ? await inboxLines() : after.inbox }, receipt.result)
-      if (judged.length) notify(() => loopEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, 'needs-judgment', judgmentNotice(count, taskId, judged)))
-      // One line a waiting host reports (vibe loop --wait-event unit-finished).
-      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ms: entry.ms, ...(entry.parked ? { parked: true } : {}) })
+      const judged = judgmentItems(before, { state: after.state, inbox: entry.parked ? await inboxLines() : after.inbox }, receipt.result, { foreign: foreignTasks(after.state, after.coordination, options.tag) })
+      const notice = judged.length ? judgmentNotice(count, taskId, judged) : null
+      if (notice) notify(() => loopEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, 'needs-judgment', notice))
+      // One line a waiting host reports (vibe loop --wait-event unit-finished); it carries the unit's judgment.
+      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ms: entry.ms, ...(entry.parked ? { parked: true } : {}),
+        ...(notice ? { judgment: { count: notice.count, items: notice.items, more: notice.more } } : {}) })
       if (cut) await event('unit-cut', { unit: count, task: taskId, cause: receipt.stopped, ms: entry.ms, snapshot: leftover?.ref ?? null, next: recovery?.taskId === taskId ? recovery.reason : entry.parked ? 'parked' : null })
       else if (receipt.stopped) {
         reason = receipt.stopped

@@ -5,12 +5,14 @@ const strings = (value) => Array.isArray(value) && value.every((entry) => typeof
 const sha = (value) => typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)
 // What the host compares a candidate with: one exact commit, never an abbreviation.
 export const CANDIDATE = 'Full 40- or 64-character lowercase hex SHA of the exact commit observed (git rev-parse HEAD), or null.'
+// post-land: observable only after the land push (a CI-only browser run); it never holds the gate.
+export const STAGES = ['unit', 'integration', 'post-land']
 const fields = ['id', 'scenario', 'steps', 'expected', 'observed', 'evidence', 'status', 'reason', 'replaces', 'stage', 'required', 'owner', 'candidate', 'duplicationReason']
 
 export const AGENT_CHECK_SCHEMA = { type: 'array', items: { type: 'object', additionalProperties: false, required: fields,
   properties: { id: { type: 'string' }, scenario: { type: 'string' }, steps: { type: 'array', items: { type: 'string' }, description: 'At least one step.' }, expected: { type: 'string' }, observed: { type: 'string' },
     evidence: { type: 'array', items: { type: 'string' } }, status: { type: 'string', enum: ['pass', 'fail', 'not-run'] }, reason: { type: 'string' }, replaces: { type: 'array', items: { type: 'string' } },
-    stage: { type: 'string', enum: ['unit', 'integration'] }, required: { type: 'boolean' }, owner: { type: 'string' }, candidate: { type: ['string', 'null'], description: CANDIDATE }, duplicationReason: { type: 'string' } } } }
+    stage: { type: 'string', enum: STAGES }, required: { type: 'boolean' }, owner: { type: 'string' }, candidate: { type: ['string', 'null'], description: CANDIDATE }, duplicationReason: { type: 'string' } } } }
 
 export function validateAgentAcceptance(value = []) {
   if (!Array.isArray(value)) fail('agentChecks는 인수검증 목록이어야 합니다.')
@@ -22,7 +24,7 @@ export function validateAgentAcceptance(value = []) {
     const stage = entry.stage ?? 'integration', required = entry.required ?? true, owner = entry.owner ?? 'host', candidate = entry.candidate ?? null
     const observed = entry.observed ?? '', evidence = entry.evidence ?? [], reason = entry.reason ?? '', replaces = entry.replaces ?? [], duplicationReason = entry.duplicationReason ?? ''
     // The field and the form it takes: a model can correct exactly that and nothing else.
-    const wrong = [[!['unit', 'integration'].includes(stage), 'stage', 'unit|integration'], [typeof required !== 'boolean', 'required', 'boolean'],
+    const wrong = [[!STAGES.includes(stage), 'stage', STAGES.join('|')], [typeof required !== 'boolean', 'required', 'boolean'],
       [typeof owner !== 'string' || !owner.trim(), 'owner', 'non-empty string'], [candidate !== null && !sha(candidate), 'candidate', CANDIDATE],
       [typeof observed !== 'string', 'observed', 'string'], [!strings(evidence), 'evidence', 'array of non-empty strings'], [typeof reason !== 'string', 'reason', 'string'],
       [!strings(replaces) || new Set(replaces).size !== replaces.length, 'replaces', 'array of distinct non-empty strings'], [typeof duplicationReason !== 'string', 'duplicationReason', 'string']].find(([bad]) => bad)
@@ -70,7 +72,7 @@ export function salvageAgentChecks(value) {
       if (entry?.required === false) continue
       checks.push(...validateAgentAcceptance([{ id, scenario: text('scenario', `agent check ${id}`), steps: strings(entry?.steps) && entry.steps.length ? entry.steps : ['(steps missing in the unit report)'],
         expected: text('expected', '(expected result missing in the unit report)'), status: 'not-run', reason: `reported in an invalid form (${error.message}); a capable host must observe it`,
-        replaces: strings(entry?.replaces) ? [...new Set(entry.replaces)] : [], stage: ['unit', 'integration'].includes(entry?.stage) ? entry.stage : 'integration', required: true, owner: 'host' }]))
+        replaces: strings(entry?.replaces) ? [...new Set(entry.replaces)] : [], stage: STAGES.includes(entry?.stage) ? entry.stage : 'integration', required: true, owner: 'host' }]))
     }
   }
   return { checks, issues }

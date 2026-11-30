@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture, git, execute, archiveTask } from './helpers/vibe-fixture.mjs'
 
-import { atomicJSON, readJSON, watchLoop, acquireLoop, releaseLoop, loopEvent, judgmentItems, finishedSummary, finishedEvent } from '../src/loop-control.mjs'
+import { atomicJSON, readJSON, watchLoop, acquireLoop, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, waitLoopEvent } from '../src/loop-control.mjs'
 import { appendInbox } from '../src/state-doc.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 
@@ -551,6 +551,45 @@ test('judgment items are only what a unit added for the owner: decided/parked li
   assert.equal(judgmentItems({}, { inbox: [`- 261111 decided X-1: ${'long '.repeat(40)}`] })[0].text.length, 80)
   // The inbox is read from the lines it is given, never from a `## inbox` in the STATE text.
   assert.deepEqual(judgmentItems({}, { state: '## inbox\n- 261111 parked T001: in STATE only\n' }), [])
+})
+
+test('judgment items leave out lines about tasks another session owns', () => {
+  const state = '# STATE\n\n## tasks\n| id | title | ssot | dep | st |\n|---|---|---|---|---|\n| T001 | mine | ARCH | - | doing@261130.mine01 |\n| T002 | theirs | ARCH | - | doing@261130.other1 |\n'
+  const foreign = foreignTasks(state, { active: [{ tag: 'other2', doing: 'T007' }, { tag: 'mine01', doing: 'T001' }], unlanded: [{ id: 'T008', tag: 'other3' }] }, 'mine01')
+  assert.deepEqual([...foreign].sort(), ['T002', 'T007', 'T008'])
+  const after = { inbox: ['- 261130 decided T001: kept the API', '- 261130 parked T002: theirs', '- 261130 decided T007 ARCH-1: theirs too', '- 261130 decided ARCH-1: shared'] }
+  assert.deepEqual(judgmentItems({}, after, null, { foreign }).map((item) => item.text), ['kept the API', 'shared'])
+})
+
+test('--wait-event: a run starting in the background is waited for, and a unit judgment arrives once, on its unit-finished line', async (t) => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-wait-'))), root = path.join(directory, 'checkout')
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const state = { runId: 'run-1', tag: 'wait01', cwd: root, running: true, pid: process.pid, host: os.hostname(), heartbeatAt: new Date().toISOString(), startedAt: new Date().toISOString() }
+  const line = (event) => JSON.stringify({ schemaVersion: 1, id: event.type, runId: 'run-1', tag: 'wait01', at: new Date().toISOString(), ...event }) + '\n'
+  // No loop.json yet: the host started the loop in the background a moment ago.
+  const waiting = waitLoopEvent(directory, root, { waitEvent: 'unit-finished,needs-judgment', waitMs: 5000 }, { pollMs: 5, graceMs: 5000 })
+  await pause(30)
+  await atomicJSON(path.join(directory, 'loop.json'), state)
+  const judgment = { count: 1, items: [{ kind: 'decided', refs: ['T001'], text: 'picked A' }], more: 0 }
+  await writeFile(path.join(directory, 'events.jsonl'), line({ type: 'needs-judgment', unit: 1, task: 'T001', ...judgment }) + line({ type: 'unit-finished', unit: 1, task: 'T001', outcome: 'completed', judgment }))
+  const first = await waiting
+  assert.deepEqual([first.event.type, first.event.unit, first.event.judgment.items[0].text], ['unit-finished', 1, 'picked A'], JSON.stringify(first))
+  const again = await waitLoopEvent(directory, root, { waitEvent: 'unit-finished,needs-judgment', after: String(first.cursor), waitMs: 20 }, { pollMs: 5 })
+  assert.deepEqual([again.event, again.timedOut], [null, true])
+  // A host that waits only for judgment still gets the needs-judgment line.
+  const only = await waitLoopEvent(directory, root, { waitEvent: 'needs-judgment', after: '0', waitMs: 0 }, { pollMs: 5 })
+  assert.equal(only.event.type, 'needs-judgment')
+  // An ended run is not reported ended while a new run may still be starting; the next run's events are.
+  await atomicJSON(path.join(directory, 'loop.json'), { ...state, running: false })
+  const restart = waitLoopEvent(directory, root, { waitEvent: 'unit-finished', waitMs: 5000 }, { pollMs: 5, graceMs: 5000 })
+  await pause(30)
+  await atomicJSON(path.join(directory, 'loop.json'), { ...state, runId: 'run-2' })
+  await writeFile(path.join(directory, 'events.jsonl'), line({ type: 'unit-finished', unit: 1, task: 'T002', outcome: 'completed' }).replace('"run-1"', '"run-2"'), { flag: 'a' })
+  const next = await restart
+  assert.deepEqual([next.runId, next.event?.task], ['run-2', 'T002'], JSON.stringify(next))
+  await atomicJSON(path.join(directory, 'loop.json'), { ...state, runId: 'run-2', running: false })
+  const over = await waitLoopEvent(directory, root, { waitEvent: 'unit-finished', waitMs: 5000 }, { pollMs: 5, graceMs: 20 })
+  assert.equal(over.ended, true)
 })
 
 test('finished summary: level, waiting judgment capped with IDs, parked count and publication', () => {
