@@ -257,6 +257,26 @@ export async function reserveTaskIds(options = {}) {
   return fail('태스크 번호를 예약하지 못했습니다(다른 기기가 계속 먼저 예약). 잠시 뒤 다시 실행하세요.')
 }
 
+// vibe status: this clone's reserved IDs whose task file a local branch has committed but the plan
+// branch (planCommit, as last fetched) does not — planning left unpublished. A reservation with no
+// committed file yet is planning still being written, not shown.
+export async function unpublishedPlanning(root, planCommit) {
+  const reserved = new Map()
+  for (const line of (await git(root, ['for-each-ref', '--format=%(refname)%00%(contents:subject)', RESERVATION_PREFIX])).split('\n').filter(Boolean)) {
+    const [ref, subject = ''] = line.split('\0')
+    const [, tag = null, at = null] = subject.match(/ for (\S+) at (\S+)$/) ?? []
+    reserved.set(ref.slice(RESERVATION_PREFIX.length), { id: ref.slice(RESERVATION_PREFIX.length), tag, reservedAt: at, branches: [] })
+  }
+  if (!reserved.size) return []
+  const idsIn = async (commit) => new Set((await git(root, ['ls-tree', '-r', '--name-only', commit, '--', 'spec/tasks'], [128]) ?? '').split('\n').map((file) => path.posix.basename(file).split('.')[0]))
+  if (planCommit) for (const id of await idsIn(planCommit)) reserved.delete(id)
+  if (!reserved.size) return []
+  for (const ref of (await git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads'])).split('\n').filter(Boolean)) {
+    for (const id of await idsIn(ref)) reserved.get(id)?.branches.push(ref.slice('refs/heads/'.length))
+  }
+  return [...reserved.values()].filter((entry) => entry.branches.length)
+}
+
 // prune: a reservation goes once the plan branch has that task (planned and published) or after a
 // week (a session that never planned it leaves only a gap in the numbering). Local and remote refs.
 export async function pruneReservations(options = {}) {

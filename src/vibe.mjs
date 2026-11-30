@@ -30,6 +30,7 @@ import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bum
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
+import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
 
 export { vibeSession }
@@ -606,6 +607,13 @@ export async function vibeStatus(options = {}, injected = {}) {
     result.orphanDoing = doing.filter((task) => task.tag !== options.tag && !live.has(task.tag))
     result.self = view.doc.active.find((entry) => entry.tag === options.tag) ?? null
     result.unlanded = await Promise.all(view.doc.unlanded.map(async (row) => ({ ...row, pushed: await commitOnRemote(context, row.commit, fetching && !fetchError) })))
+    // Planning committed here but never published to the plan branch (advisory: never fails status).
+    const plan = context.branches.plan
+    if (plan) {
+      const tracking = context.remote && await exists(root, `refs/remotes/${context.remote}/${plan}`) ? `refs/remotes/${context.remote}/${plan}` : `refs/heads/${plan}`
+      const tasks = await unpublishedPlanning(root, await exists(root, tracking) ? tracking : null).catch(() => [])
+      if (tasks.length) result.unpublishedPlanning = { plan, tasks, nextAction: `기획 브랜치 ${plan}에 없는 기획 커밋입니다. 그 커밋이 있는 checkout에서 바로 vibe plan-push하세요(다른 세션이 실행 중이어도 미루지 않음).` }
+    }
     // Tasks the land branch already archived (its remote copy as last fetched, and its local one):
     // a checkout that has not taken land in yet still shows them todo.
     const land = context.branches.land && await exists(root, `refs/heads/${context.branches.land}`) ? `refs/heads/${context.branches.land}` : null

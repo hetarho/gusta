@@ -373,6 +373,14 @@ test('ideation: 반영 누락·미정·열린 질문을 converted로 보관할 �
   }
 })
 
+test('ideation: 전부 폐기한 구상은 채택 domains 없이 converted로 닫는다', async () => {
+  const dropped = CONVERTED_IDEATION.replace('- [o] Write the foundation rules first', '- [x] Write the foundation rules first')
+    .replace('[o] ARCH: foundation rules →ARCH', '[x] ARCH: foundation rules ← not now')
+  await withFixture({ ideation: { 'done/outline.md': dropped } }, async (root) => {
+    assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])
+  })
+})
+
 test('ideation: 활성 매핑은 실제 SSOT를 가리키고 아카이브 매핑은 당시 기록이다', async () => {
   await withFixture({ state: IDEATION_STATE, ideation: { 'outline.md': IDEATION.replace('→ARCH', '→MISC') } }, async (root) => {
     assert.ok((await lintSpec({ targetRoot: root })).errors.some((e) => e.includes('→MISC') && e.includes('SSOT가 없습니다')))
@@ -440,6 +448,15 @@ test('리뷰 문서: converted인데 태스크 없는 [o] finding이 남으면 �
     const result = await lintSpec({ targetRoot: root })
     assert.ok(result.errors.some((e) => e.includes('converted인데') && e.includes('1개')))
   })
+  // adopted by the planning commit alone (a SSOT decision or STATE cfg): closed without a task
+  const f1 = '← one fix must be applied 3 times'
+  for (const [close, error] of [[' →ARCH-1', null], [' →cfg:level', null], [' →ARCH-9', '→ARCH-9가 SSOT 결정에 없습니다'], [' →cfg:nope', '→cfg:nope가 STATE cfg에 없습니다']]) {
+    await withFixture({ state: convertedState, review: { 'api-260906.md': converted.replace(f1, f1 + close) } }, async (root) => {
+      const { errors } = await lintSpec({ targetRoot: root })
+      if (error) assert.ok(errors.some((e) => e.includes(error)), errors.join('\n'))
+      else assert.deepEqual(errors, [])
+    })
+  }
   await withFixture(
     { state: REVIEW_STATE, review: { 'api-260906.md': REVIEW, 'stray-260906.md': REVIEW } },
     async (root) => {

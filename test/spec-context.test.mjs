@@ -420,12 +420,27 @@ test('default scope (no cfg brief) carries the current rules of every cited doma
   assert.ok(result.refs.unfollowed.some((entry) => entry.id === 'PAY-1'))
 })
 
-test('a decision that points at a cited one applies it elsewhere, so it is carried as a referrer', async (t) => {
+test('a decision that points at a cited one applies it elsewhere, so it is carried as a referrer — context that lists what it requires', async (t) => {
   const root = await project(t)
   const result = await brief(root, ['T004'])
-  // AUTH-1 is in as a referrer; its canonical owner SEC-1 comes with it and requires AUTH-1 back
-  assert.deepEqual(via(result, 'AUTH-1'), ['requires:SEC-1', 'referrer:AUTH-4'])
-  assert.ok(ids(result).includes('SEC-1'))
+  // AUTH-1 is in as a referrer; its canonical owner SEC-1 is listed, not carried (a hub's
+  // referrers would otherwise drag in everything they depend on)
+  assert.deepEqual(via(result, 'AUTH-1'), ['referrer:AUTH-4'])
+  assert.ok(!ids(result).includes('SEC-1'))
+  assert.ok(result.refs.unfollowed.some((entry) => entry.id === 'SEC-1' && entry.from.includes('AUTH-1')), JSON.stringify(result.refs))
+  assert.equal(result.complete, true, JSON.stringify(result.issues))
+  assert.ok(ids(await brief(root, ['T004'], { deep: true })).includes('SEC-1'))
+  // the size says where it comes from
+  assert.equal(Object.values(result.size.byKind).reduce((sum, size) => sum + size, 0), result.size.chars)
+  assert.equal(result.size.byKind.referrer, result.decisions.find((entry) => entry.id === 'AUTH-1').text.length)
+})
+
+test('the task budget counts what the task pulls in itself, not what a global rule requires', async (t) => {
+  const root = await project(t, { cfg: '- brief: cited\n- always: AUTH-1\n' })
+  const result = await vibeBrief({ targetRoot: root, task: 'T002' })
+  // the global AUTH-1 still brings what it requires and delegates to, as context
+  assert.ok(['AUTH-4', 'SEC-1', 'SEC-2'].every((id) => ids(result).includes(id)), ids(result).join(' '))
+  assert.equal(result.size.budget.taskChars, result.tasks[0].content.length + result.decisions.find((entry) => entry.id === 'AUTH-2').text.length)
 })
 
 test('an unknown cfg brief scope falls back to domain and makes the brief incomplete', async (t) => {

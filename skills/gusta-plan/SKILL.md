@@ -39,7 +39,7 @@ description: >-
 
 ## 4. 문서·태스크·push
 정한 해석표를 이 세션에서 이어서 문서로 옮긴다.
-- 새 도메인은 gusta-create-ssot, 기존 도메인은 gusta-update-ssot — 해석표에서 못 정한 공백만 묻는다. ideation 채택 범위를 옮겼으면 [전환 마감 절차](../gusta-create-ssot/references/ideation.md)로 닫는다.
+- 새 도메인은 gusta-create-ssot, 기존 도메인은 gusta-update-ssot — 해석표에서 못 정한 공백만 묻는다. ideation 채택 범위를 옮겼거나 사용자가 전부 버렸으면 [전환 마감 절차](../gusta-create-ssot/references/ideation.md)로 닫는다.
 - 이어서 gusta-create-task로 실행할 태스크까지 만든다(채택된 review는 SSOT 없이). 개발 질문도 여기서 받는다.
 - `vibe plan-push` 실패는 보고에 그대로 남긴다 — 올라가지 않은 것을 올렸다고 보고하지 않는다. 코드 반영(`vibe push`)은 하지 않는다.
 

@@ -18,11 +18,15 @@ const SCOPES = ['domain', 'cited']
 // Why a decision is in the brief, strongest first. Unclassified references are followed one hop
 // from a block the task itself depends on (cited, named, changed, or required by one of those).
 // A block that is in only through such a hop, or only because it is global, lists its own
-// unclassified references instead of pulling them in. Typed references always pull.
+// unclassified references instead of pulling them in. Typed references pull, except from a block
+// that is in only as a referrer: it applies a cited decision elsewhere, so it is context, not a
+// rule the task obeys, and lists every reference of its own (--deep follows them).
 const PRECEDENCE = ['cited', 'root', 'changed', 'always', 'canonical', 'requires', 'domain', 'referrer', 'mention', 'unclassified']
 const NO_HOP = new Set(['always', 'domain', 'referrer', 'mention', 'unclassified'])
 const KEEPS_REJECTED = new Set(['cited', 'root', 'changed', 'always', 'canonical', 'requires'])
 const TYPED = new Set(['requires', 'canonical'])
+// How far a block's own references were followed: none (context), typed only (weak), all (strong).
+const EXPANSION = ['context', 'weak', 'strong']
 
 function fail(message, details = []) { throw new SkillPackageError(message, details) }
 
@@ -204,12 +208,13 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   const drain = async () => {
     while (queue.length) {
       const entry = queue.shift()
-      const followWeak = deep || entry.strong
-      if (entry.expanded === 'strong' || (entry.expanded === 'weak' && !followWeak)) continue
-      entry.expanded = followWeak ? 'strong' : 'weak'
+      const level = deep || entry.strong ? 'strong' : entry.via.every((via) => via.kind === 'referrer') ? 'context' : 'weak'
+      if (entry.expanded && EXPANSION.indexOf(entry.expanded) >= EXPANSION.indexOf(level)) continue
+      entry.expanded = level
+      if (level === 'context') continue
       for (const ref of refsIn(entry.block.text, entry.id)) {
         if (TYPED.has(ref.kind)) await follow(ref, ref.kind, entry.id)
-        else if (ref.kind === 'unclassified' && followWeak && (ref.number !== null || deep)) await follow(ref, 'unclassified', entry.id)
+        else if (ref.kind === 'unclassified' && level === 'strong' && (ref.number !== null || deep)) await follow(ref, 'unclassified', entry.id)
       }
     }
   }
@@ -354,10 +359,10 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   const related = new Map()
   const unfollowed = new Map()
   const note = (map, id, from) => { if (!map.has(id)) map.set(id, new Set()); map.get(id).add(from) }
-  const leftOut = async (text, self, from) => {
+  const leftOut = async (text, self, from, typed = false) => {
     for (const ref of refsIn(text, self)) {
       const id = refId(ref)
-      if (included.has(id) || rejected.has(id) || absent.has(id) || !['related', 'unclassified'].includes(ref.kind)) continue
+      if (included.has(id) || rejected.has(id) || absent.has(id) || !(['related', 'unclassified'].includes(ref.kind) || (typed && TYPED.has(ref.kind)))) continue
       const target = await doc(ref.domain)
       if (ref.number === null && target && [...target.decisions.values()].every((block) => block.status === 'rejected' || included.has(block.id))) continue
       if (ref.number !== null && !target?.decisions.has(id)) { issue('warn', 'dangling-ref', `${from}: 참조 ${ref.raw}의 대상 ${id}가 없습니다.`); continue }
@@ -365,7 +370,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
       note(ref.kind === 'related' ? related : unfollowed, id, from)
     }
   }
-  for (const entry of included.values()) await leftOut(entry.block.text, entry.id, entry.id)
+  for (const entry of included.values()) await leftOut(entry.block.text, entry.id, entry.id, entry.expanded === 'context')
   for (const section of sectionList) await leftOut(section.text, null, `${section.domain} ${section.name}`)
   for (const task of tasks) await leftOut(task.body, null, task.id)
   const listed = (map) => [...map].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, from]) => ({ id, from: [...from].sort() }))
@@ -411,8 +416,12 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
 
   const domains = [...docs.values()].filter((target) => target && (decisions.some((entry) => entry.domain === target.id) || sectionList.some((entry) => entry.domain === target.id) || history.some((entry) => entry.domain === target.id)))
     .map((target) => ({ id: target.id, path: target.path, rev: target.rev, sha256: target.sha256 })).sort((a, b) => (a.id < b.id ? -1 : 1))
-  const chars = [...tasks.map((task) => task.content), ...decisions.map((entry) => entry.text), ...sectionList.map((entry) => entry.text), ...history.flatMap((entry) => entry.lines)]
-    .reduce((sum, text) => sum + text.length, 0)
+  // Where the size comes from: tasks, each decision under its strongest reason, sections, history.
+  const parts = [...tasks.map((task) => ['tasks', task.content]), ...decisions.map((entry) => [entry.via[0].kind, entry.text]),
+    ...sectionList.map((entry) => ['sections', entry.text]), ...history.flatMap((entry) => entry.lines.map((line) => ['history', line]))]
+  const byKind = {}
+  for (const [kind, text] of parts) byKind[kind] = (byKind[kind] ?? 0) + text.length
+  const chars = Object.values(byKind).reduce((sum, size) => sum + size, 0)
   return {
     schemaVersion: 1, roots: [...roots], deep, complete: !issues.some((entry) => entry.level === 'error'),
     source: { kind: source.kind, commit: source.commit, head: source.head, dirty: source.dirty, ...(inboxSource ? { inbox: inboxSource } : {}) }, scope: parsed.tasks.length ? scope : null,
@@ -421,7 +430,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     tasks: tasks.map(({ id, file, content, sha256: digest, archived }) => ({ id, file, content, sha256: digest, ...(archived ? { archived } : {}) })),
     decisions, sections: sectionList, domains, history,
     refs: { related: listed(related), unfollowed: listed(unfollowed), rejected: listed(rejected), changed: listed(new Map([...changed].filter(([id]) => !included.has(id)))) },
-    referrers, inbox, issues, size: { decisions: decisions.length, chars },
+    referrers, inbox, issues, size: { decisions: decisions.length, chars, byKind },
   }
 }
 

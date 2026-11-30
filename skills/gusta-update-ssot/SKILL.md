@@ -26,7 +26,7 @@ description: >-
 
 ## 2. 변경 분석
 - 요구를 결정 단위로 옮긴다: 어떤 `<ID>-n`이 + / ✎ / - 인가.
-- 파급: `vibe brief <ID>-n`의 referrers로 영향받는 결정·flow·constraints·활성 태스크를 찾는다. `→!`·`→=`로 가리키는 결정은 함께 영향받는다. doing 태스크(작업 묶음이면 STATE todo라도 `work board`의 활성 attempt)는 커밋 후 보고해 워커가 동기화·재검증하거나 재분해·재배정되게 한다.
+- 파급: `vibe brief <ID>-n`의 referrers로 영향받는 결정·flow·constraints·활성 태스크를 찾는다. `→!`·`→=`로 가리키는 결정은 함께 영향받는다. doing 태스크(작업 묶음이면 STATE todo라도 `work board`의 활성 attempt)가 있어도 기획 커밋·plan-push를 미루지 않고, 그 뒤 보고해 워커가 동기화·재검증하거나 재분해·재배정되게 한다.
 - 남은 기획 질문은 gusta-create-ssot 2단계 기준으로 level별 인터뷰한다(맡김에서 과금·데이터 삭제·개인정보·보안은 `[?]`·`parked`).
 - 사실상 새 도메인 규모면 gusta-create-ssot를 제안한다.
 

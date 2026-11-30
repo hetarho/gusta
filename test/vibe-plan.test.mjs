@@ -154,6 +154,24 @@ test('cfg plan이 -이면 아무것도 하지 않는다', async (t) => {
   assert.equal((await vibePlanPush({ targetRoot: one })).reason, 'plan-disabled')
 })
 
+test('vibe status shows reserved tasks committed here but never published to the plan branch, until plan-push', async (t) => {
+  const { one } = await project(t)
+  const { reserveTaskIds } = await import('../src/vibe-plan.mjs')
+  const { vibeStatus } = await import('../src/vibe.mjs')
+  const { ids } = await reserveTaskIds({ targetRoot: one, tag: 'aaaa' })
+  assert.deepEqual(ids, ['T002'])
+  // reserved, not committed yet: planning still being written
+  assert.equal((await vibeStatus({ targetRoot: one, tag: 'aaaa' })).unpublishedPlanning, undefined)
+  await planTask(one, 'T002', 'second')
+  const status = await vibeStatus({ targetRoot: one, tag: 'aaaa' })
+  assert.equal(status.unpublishedPlanning.plan, 'main')
+  assert.deepEqual(status.unpublishedPlanning.tasks.map(({ id, tag, branches }) => ({ id, tag, branches })), [{ id: 'T002', tag: 'aaaa', branches: ['feat-one'] }])
+  assert.match(status.unpublishedPlanning.tasks[0].reservedAt, /^\d{4}-\d\d-\d\dT/)
+  assert.match(status.unpublishedPlanning.nextAction, /plan-push/)
+  assert.ok((await vibePlanPush({ targetRoot: one })).pushed)
+  assert.equal((await vibeStatus({ targetRoot: one, tag: 'aaaa' })).unpublishedPlanning, undefined)
+})
+
 test('vibe task reserve hands each number out once: across devices through the remote, past this clone\'s unpublished tasks', async (t) => {
   const { a, b } = await machines(t)
   const { reserveTaskIds } = await import('../src/vibe-plan.mjs')

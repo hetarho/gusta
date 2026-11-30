@@ -156,7 +156,10 @@ function ideationChecks({ content, file, archived, ssotInfo, errors, warnings })
     }
   }
   if (converted) {
-    if (adopted === 0) errors.push(`${file}: converted인데 채택한 domains가 없습니다.`)
+    // Nothing adopted is an idea dropped whole: it closes at once, as long as explored adopted nothing either.
+    if (adopted === 0 && (parts.get('explored') ?? []).some((line) => /^\s*-\s+\[o\]/.test(line))) {
+      errors.push(`${file}: converted인데 채택한 domains가 없습니다 — explored의 [o]를 domains에 매핑하거나, 전부 폐기면 이유와 함께 [x]로 두세요.`)
+    }
     if (unmapped > 0) errors.push(`${file}: converted인데 SSOT 매핑 없는 채택 도메인이 ${unmapped}개 있습니다.`)
     if (['explored', 'domains'].some((name) => (parts.get(name) ?? []).some((line) => /^\s*-\s+\[\?\]/.test(line)))) {
       errors.push(`${file}: converted인데 [?] 미정 항목이 남아 있습니다 — 해결하거나 별도 활성 ideation으로 분리하세요.`)
@@ -651,10 +654,19 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       if (taskRef && !taskIds.has(taskRef[1]) && !doneIds.has(taskRef[1])) {
         errors.push(`review/${id}.md F${finding[1]}: →${taskRef[1]}가 tasks 표에도 tasks/done/에도 없습니다.`)
       }
-      if (finding[2] === 'o' && !taskRef) untasked += 1
+      // A finding the planning commit adopted by itself (a SSOT decision or STATE cfg, no code) ends
+      // with →<ID>-n or →cfg:<key> instead of a task.
+      const adoptedBy = trimmed.match(/(?:\s→(?:T\d{3,}|[A-Z]{2,6}-\d+|cfg:[\w-]+))+$/)?.[0].trim().split(/\s+/).map((token) => token.slice(1)).filter((target) => !TASK_ID.test(target)) ?? []
+      for (const target of adoptedBy) {
+        const decision = target.match(/^([A-Z]{2,6})-(\d+)$/)
+        if (decision ? !ssotInfo.get(decision[1])?.decisions.has(Number(decision[2])) : !cfg.has(target.slice(4))) {
+          errors.push(`review/${id}.md F${finding[1]}: →${target}가 ${decision ? 'SSOT 결정' : 'STATE cfg'}에 없습니다.`)
+        }
+      }
+      if (finding[2] === 'o' && !taskRef && !adoptedBy.length) untasked += 1
     }
     if ((st ?? '').startsWith('converted@') && untasked > 0) {
-      errors.push(`review ${id}: converted인데 →T### 없는 [o] finding이 ${untasked}개 있습니다.`)
+      errors.push(`review ${id}: converted인데 닫히지 않은 [o] finding이 ${untasked}개 있습니다 — 태스크면 →T###, 기획 커밋만으로 반영했으면 →<ID>-n 또는 →cfg:<key>.`)
     }
   }
   for (const file of reviewFiles) {
