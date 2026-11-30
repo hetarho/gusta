@@ -111,8 +111,8 @@ export async function withHeavyLock(runtime, label, run, { timeoutMs = 4 * 60 * 
   const deadline = Date.now() + timeoutMs
   let waited = false
   for (;;) {
-    if (signal?.aborted) throw new Error('heavy check stopped')
-    if (Date.now() >= deadline) throw new Error('heavy lock wait timed out')
+    if (signal?.aborted) throw Object.assign(new Error('heavy check stopped'), { cancelled: true })
+    if (Date.now() >= deadline) throw Object.assign(new Error('heavy lock wait timed out'), { timedOut: true })
     try {
       await mkdir(lock)
       await writeFile(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, host: os.hostname(), label, at: new Date().toISOString() }))
@@ -128,7 +128,7 @@ export async function withHeavyLock(runtime, label, run, { timeoutMs = 4 * 60 * 
         const stale = await stat(lock).then((info) => Date.now() - info.mtimeMs > 60000, () => false)
         if (stale) { await rm(lock, { recursive: true, force: true }); continue }
       }
-      if (Date.now() >= deadline) throw new Error(`heavy lock busy: ${owner?.label ?? 'unknown'} (pid ${owner?.pid ?? '?'})`)
+      if (Date.now() >= deadline) throw Object.assign(new Error(`heavy lock busy: ${owner?.label ?? 'unknown'} (pid ${owner?.pid ?? '?'})`), { timedOut: true })
       if (!waited) { waited = true; onWait?.(owner) }
       await sleep(Math.min(pollMs, Math.max(1, deadline - Date.now())))
     }

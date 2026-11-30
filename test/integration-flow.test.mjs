@@ -15,6 +15,7 @@ import { startWork, finishWork, inspectWork } from '../src/work-groups.mjs'
 import { runWork } from '../src/work-runner.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
+import { withHeavyLock } from '../src/check-cache.mjs'
 
 const shell = (value) => `'${value.replaceAll("'", "'\\''")}'`
 const node = (code) => `node -e ${shell(code)}`
@@ -404,6 +405,35 @@ for (const stopped of ['cancelled', 'timedOut']) test(`preparation ${stopped} is
   assert.equal(result.gate.checks[0][stopped], true)
   assert.equal(result.gate.checks[0].environment, false)
   assert.doesNotMatch(result.nextAction, /fix the environment|empty commit/)
+})
+
+for (const stopped of ['cancelled', 'timedOut']) test(`heavy-lock wait ${stopped} retains earlier receipts and stops without an implementation repair`, async (t) => {
+  const { root, temporary } = await project(t)
+  const file = path.join(root, 'spec/ssot/ARCH.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('  - batch: `node --version`.\n', '  - batch:\n    - `node --version`\n    - `node --help`\n    - `node --v8-options`\n'))
+  await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'three gate commands')
+  const controller = new AbortController()
+  let release, acquired, runs = 0
+  const ready = new Promise((resolve) => { acquired = resolve })
+  const holding = withHeavyLock(temporary, 'another owned check', () => new Promise((resolve) => { release = resolve; acquired() }))
+  await ready
+  try {
+    const result = await finalizeIntegration({ targetRoot: root, tag: 'waitstop', signal: controller.signal }, {
+      check: async () => ++runs === 1 ? { ok: true } : withHeavyLock(temporary, 'waiting gate', () => assert.fail('the other check still holds the lock'), {
+        timeoutMs: 30, pollMs: 5, signal: controller.signal,
+        onWait: () => { if (stopped === 'cancelled') controller.abort() },
+      }),
+    })
+    assert.equal(result.reason, 'integration-failed')
+    assert.equal(runs, 2, 'no later command starts after the lock wait stops')
+    assert.equal(result.gate.checks.length, 2)
+    assert.equal(result.gate.checks[0].ok, true)
+    assert.equal(result.gate.checks[1].ok, false)
+    assert.equal(result.gate.checks[1].status, 'not-run')
+    assert.equal(result.gate.checks[1][stopped], true)
+    assert.match(result.nextAction, stopped === 'cancelled' ? /cancelled.*latest user instruction/ : /time budget ended.*original deadline/)
+    assert.doesNotMatch(result.nextAction, /Repair only|commit, then vibe integration repair/)
+  } finally { release(); await holding }
 })
 
 test('landing through the shared gate clears the unlanded rows it carries and removes its own candidate', async (t) => {

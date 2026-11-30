@@ -212,7 +212,12 @@ export async function finalizeIntegration(options = {}, injected = {}) {
         }
         results.push({ command: command.command ?? `verification-plan:${command.plan}`, ...receipt, ...(missing || absent ? { environment: true } : {}), ...(absent ? { missingTarget: absent } : {}) })
         if (missing) break
-      } catch (error) { results.push({ ok: false, command: command.command ?? command.plan, error: error.message }) }
+      } catch (error) {
+        const cancelled = Boolean(error.cancelled || options.signal?.aborted), timedOut = Boolean(error.timedOut)
+        results.push({ ok: false, command: command.command ?? command.plan, error: error.message,
+          ...(cancelled || timedOut ? { status: 'not-run', cancelled, timedOut } : {}) })
+        if (cancelled || timedOut) break
+      }
     }
     const actual = (await git(prepared.root, ['rev-parse', 'HEAD'])).trim()
     if (actual !== gate.candidate || (await git(prepared.root, ['status', '--porcelain', '--untracked-files=all'])).trim()) results.push({ ok: false, stale: true, command: 'immutable candidate', error: 'Candidate changed during verification.' })
