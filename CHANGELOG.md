@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.17.11
+
+Released: 2026-11-30.
 
 - `vibe prune` keeps a session worktree whose HEAD land already holds while
   it is still at work: a working or ready shared-integration participant, an
