@@ -121,6 +121,11 @@ test('cancelling an owned plan stops the active process and explicitly leaves th
   assert.equal(receipt.checks[1].cancelled, true)
   assert.equal(await readFile(later, 'utf8').catch(() => null), null)
   assert.equal(receipt.gate, undefined, 'user cancellation is not a failed gate attempt')
+  // The shell forks the command: once killed it is reparented and may stay a zombie until init reaps it.
+  for (let n = 0; n < 200; n++) {
+    try { process.kill(Number(pid), 0) } catch (error) { if (error.code === 'ESRCH') break; throw error }
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
   assert.throws(() => process.kill(Number(pid), 0), /ESRCH/)
 })
 

@@ -16,7 +16,7 @@ test('bench runs the same task on every variant in rotating order, measures it a
   t.after(async () => { if (root) await abStop({ targetRoot: root, slug: 'split', remove: true }).catch(() => {}) })
   const made = await fixture(t)
   root = made.root
-  const started = await abStart({ targetRoot: root, slug: 'split', variants: 2, basePort: 4791 })
+  const started = await abStart({ targetRoot: root, slug: 'split', variants: 2, basePort: 4741 })
   const where = Object.fromEntries(started.variants.map((entry) => [entry.variant, entry.path]))
   const approach = path.join(made.temporary, 'b.md')
   await writeFile(approach, 'split the module')
