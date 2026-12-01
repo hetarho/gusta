@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.17.12
+
+Released: 2026-12-01.
+
+- SETTINGS `observe` (default false): while on, `vibe status` and loop
+  unit/work worker prompts carry one line asking sessions to note what looks
+  slow, costly or confusing with `vibe observe add` and move on, and the CLI
+  keeps one local time/token line per loop unit and work session. Off, nothing
+  is added to any prompt. `vibe observe show` summarizes notes, costly and
+  outlying sessions and slow task checks; gusta-self-improve scouts start from
+  it.
+- `/gusta-improve`: a user-invoked skill for large or risky improvements (what
+  gusta-self-improve parks for a person, or a directed refactor). It turns them
+  into hypothesis variants, screens them without a model, measures the same
+  task on each variant, and hands the one the person picks to gusta-plan.
+- `vibe ab bench <slug> --prompt-file <task>` runs one task on every variant in
+  rotating order, puts each worktree back to its last commit after every run,
+  and reports median, range, cv and the ratio to the first variant for tokens,
+  time and passing checks (`--command`).
+- Skill texts drop about 2 KB of repeated or CLI-enforced sentences.
+
 ## 0.17.11
 
 Released: 2026-11-30.
