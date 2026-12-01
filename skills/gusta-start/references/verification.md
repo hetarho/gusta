@@ -34,14 +34,14 @@ ARCH 단계별 명령으로 충분하면 그대로 쓴다. 독립 검사 여러 
 
 1. 세션 worktree에서 `vibe integration status --tag <tag>`로 공유 상태를 보고 `vibe integration ready --tag <tag>`로 제출한다. 보이지 않는 기기까지 안다고 주장하지 않고, 원격 불명·미발행·stale을 완료로 세지 않는다.
 2. loop·묶음 마감 또는 `vibe integration finish --tag <tag>`가 모두 ready인 참여자로 후보를 고정해 한 번 검수한다. 대기 응답의 세션별 원인과 `nextAction`대로 한다(겹치지 않는 세션만 기다리면 `--solo`). 관문 밖에서 이미 반영됐거나 다시 제출하지 않을 세션은 소유자가 `vibe integration withdraw --participant <id>`로 닫는다(맡김은 withdraw하지 않는다).
-3. `waiting-agent`면 도구가 있는 시작/검증 세션이 영수증의 정확한 candidate에서 computer use로 관찰하고, token·candidate·checks JSON을 `vibe integration accept --file <JSON>`으로 낸 뒤 `vibe integration finish --tag <tag>`로 잇는다. 끝난 결정론적 검사는 다시 돌리지 않는다.
+3. `waiting-agent`면 후보 SHA에서 computer use로 관찰하고 token·candidate·checks를 `vibe integration accept --file <JSON>`으로 낸다. 필수 실패면 후보 worktree에 수정 커밋을 만들고 `vibe integration repair`로 제출한다. 해당 SHA의 필수 검수를 마치면 `vibe integration finish --tag <tag>`로 잇는다.
 4. 검수된 후보만 SETTINGS land·land-via·push대로 반영된다. 원래 checkout을 전환하거나 force push로 동시 변경을 덮지 않는다.
 
 spec lint 경고는 막힘 사유가 아니라 할 일이다. 기준에 있던 경고는 단위 통합 결과의 `specWarnings`로 온다. 시작 대화는 ready 제출 전에 `gusta lint` 경고 정리를 한 조각(새 하위 세션)에 맡긴다 — 경고가 가리키는 문서의 소유 스킬대로(STATE·태스크 정합은 gusta-implement-task 마감, base<rev는 gusta-create-task, SSOT 참조·pending은 gusta-update-ssot, SSOT 형식은 gusta-doc-review) 고치고, 사람 판단이 필요한 것만 경고 원문과 함께 parked로 남긴다. 예산 안에 못 고친 수는 보고서 checks에 남긴다.
 
 ## 실패 뒤
 
-- 관문 실패는 결과 `next`대로 실패·영향·미실행 범위만 고친다. 고친 부분을 `vibe check --tier task --diff-base <관문 커밋>`으로 먼저 확인하고 같은 계획의 유효한 성공은 재사용한다. 전체 재실행은 실제 입력·정책 변경 같은 무효화 근거가 있을 때만 한다.
+- `nextAction`대로 실패·영향·미실행 범위만 다룬다. `vibe check --tier task --diff-base <관문 커밋>`으로 수정분을 확인하고 유효한 성공은 재사용한다. 입력·정책 변경 같은 무효화 근거가 있을 때만 전체를 재실행한다.
 - 실패 재현용 빌드·e2e는 `--heavy`로 한 번에 하나씩, 다른 검사와 동시에 돌리지 않는다.
 - 범위 밖 문제는 보고서 limits와 inbox(`suggest` 또는 다음 태스크)로 분리한다.
 - 밖에서 land가 움직였으면 반영을 보류·재조정하고 자동 병합·전체 검수 초기화를 반복하지 않는다.

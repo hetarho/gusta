@@ -56,10 +56,20 @@ export function participantSummary(result) {
     ...(result.value?.alreadyLanded ? { alreadyLanded: true } : {}), ...(result.value?.unchanged ? { unchanged: true } : {}), ...(result.ok ? {} : { reason: result.reason, ...(result.error ? { error: result.error } : {}) }) }
 }
 
+function checkedPhase(gate) {
+  if (gate.checks.some((check) => !check.ok)) return 'failed'
+  const required = gate.agentChecks.filter((check) => check.required !== false)
+  const acceptance = summarizeAgentAcceptance(required, { stage: 'integration', candidate: gate.candidate })
+  if (acceptance.failed) return 'failed'
+  return acceptance.verified ? 'verified' : 'waiting-agent'
+}
+
 function parse(text) {
   let value
   try { value = JSON.parse(text) } catch { fail('공유 통합 기록의 JSON을 읽을 수 없습니다.') }
   if (value?.schemaVersion !== VERSION || !value.participants || Array.isArray(value.participants) || typeof value.participants !== 'object' || !Array.isArray(value.history)) fail('공유 통합 기록의 형식을 지원하지 않습니다. 모든 참여 기기의 GUSTA 버전을 함께 맞추세요.')
+  // Older accept receipts could update the evidence without updating the active phase.
+  if (['waiting-agent', 'verified'].includes(value.gate?.phase)) value.gate.phase = checkedPhase(value.gate)
   return value
 }
 
@@ -403,7 +413,7 @@ export async function openIntegration(context, injected = {}) {
       gate.ciCommands = ciCommands
       if (notRun.length) gate.notRun = notRun
       else delete gate.notRun
-      gate.phase = receipt.every((entry) => entry.ok) ? agentChecks.some((entry) => entry.required !== false && (entry.status !== 'pass' || entry.candidate !== gate.candidate)) ? 'waiting-agent' : 'verified' : 'failed'
+      gate.phase = checkedPhase(gate)
       return { gate }
     })
   }
@@ -415,6 +425,9 @@ export async function openIntegration(context, injected = {}) {
       if (gate.phase !== 'failed') return wait('repair-requires-failed-receipt', { gate })
       if (gate.deadline && Date.parse(gate.deadline) <= Date.parse(now())) return wait('integration-deadline', { gate, nextAction: `The deadline passed: vibe integration finish moves this gate to history (expired) and claims a fresh candidate, reusing cached successes; vibe integration abandon --token ${gate.token} releases it explicitly.` })
       if (next === gate.candidate || !await ancestor(gate.candidate, next)) return wait('repair-needs-descendant-change', { gate })
+      // Keep the old SHA's observations with its deterministic receipts when the new round starts.
+      if (gate.agentChecks.length) gate.rounds.at(-1).agentChecks = gate.agentChecks
+      gate.agentChecks = []
       gate.candidate = next; gate.path = checkout; gate.branch = (await git(checkout, ['symbolic-ref', '--short', 'HEAD'])).trim()
       gate.phase = 'checking'; gate.executor = { host: os.hostname(), pid: process.pid }
       return { gate }
@@ -443,7 +456,7 @@ export async function openIntegration(context, injected = {}) {
         if (!original || ['scenario', 'steps', 'expected', 'replaces', 'stage', 'required'].some((field) => JSON.stringify(original[field]) !== JSON.stringify(check[field]))) return wait('acceptance-contract-mismatch')
       }
       gate.agentChecks = gate.agentChecks.map((entry) => values.has(entry.id) ? { ...entry, ...values.get(entry.id) } : entry)
-      if (gate.agentChecks.every((entry) => entry.required === false || (entry.status === 'pass' && entry.candidate === expected))) gate.phase = 'verified'
+      gate.phase = checkedPhase(gate)
       return { gate }
     })
   }

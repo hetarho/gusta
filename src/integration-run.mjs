@@ -29,7 +29,9 @@ const failedNext = (gate) => {
   if (checks.some((entry) => entry.cancelled)) return 'Verification was cancelled. Preserve the candidate and receipts, stop its owned processes and apply the latest user instruction before starting any further check.'
   if (checks.some((entry) => entry.timedOut)) return 'The verification time budget ended. Preserve successful receipts and report failed or not-run coverage and remaining work; further recovery keeps the original deadline instead of restarting the full gate to reset elapsed time.'
   const failed = checks.filter((entry) => !entry.ok), environment = failed.some((entry) => entry.environment)
-  const repair = `then vibe integration repair --token ${gate.token} --target ${gate.path ?? '<candidate worktree>'}. The same deadline and cohort remain.`
+  const target = gate.path ? `'${gate.path.replaceAll("'", "'\\''")}'` : '<candidate worktree>'
+  const repair = `then vibe integration repair --token ${gate.token} --target ${target}. The same deadline and cohort remain.`
+  if (!failed.length) return `Fix the failed required acceptance in the candidate worktree and commit, ${repair} Observe the required checks on the repaired candidate SHA.`
   return `${environment ? `The candidate environment failed (ARCH prepare, a command not found, or a missing script/package a command names): fix the environment or the prepare command there — not the implementation — commit (an empty commit when no file changed keeps every cached success), ${repair}${failed.every((entry) => entry.environment) ? '' : ' Repair other failed checks only in failed/affected inputs.'}`
     : `Repair only failed/affected inputs in the candidate worktree, commit, ${repair}`} If this cohort cannot fix it (a participant command that runs only on its own device): vibe integration abandon --token ${gate.token} moves the gate to history (finish does so after the deadline), withdraw that participant, then finish again.`
 }
@@ -185,7 +187,6 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   }
   // A second process cannot infer that a previous checker has exited. In particular it must
   // never replay the full gate merely because its receipt has not arrived yet.
-  if (!created && !repaired && ['preparing', 'checking', 'failed', 'conflict'].includes(gate.phase)) return pending(`integration-${gate.phase}`, gate, { nextAction: gate.phase === 'failed' ? failedNext(gate) : 'Inspect the owning process; absence or elapsed time never authorizes replay.' })
   if (created || repaired) {
     const prepared = repaired ? { ok: true, root: context.root, gate } : await store.candidate(gate.token)
     if (!prepared.ok) return { schemaVersion: 1, ...prepared }
@@ -261,9 +262,9 @@ export async function finalizeIntegration(options = {}, injected = {}) {
       gate = failed.value.gate
     }
   }
+  if (!['waiting-agent', 'verified'].includes(gate.phase)) return pending(`integration-${gate.phase}`, gate, { nextAction: gate.phase === 'failed' ? failedNext(gate) : 'Inspect the owning process; absence or elapsed time never authorizes replay.' })
   const acceptance = summarizeAgentAcceptance(gate.agentChecks, { stage: 'integration', candidate: gate.candidate })
   if (gate.phase === 'waiting-agent' || !acceptance.verified) return pending('waiting-agent', gate, { acceptance, nextAction: 'Run the listed acceptance checks with a capable computer-use host, submit exact-candidate observations with vibe integration accept --file <JSON>, then finish. Do not add another automated E2E suite.' })
-  if (gate.phase !== 'verified') return pending(`integration-${gate.phase}`, gate, gate.phase === 'failed' ? { nextAction: failedNext(gate) } : {})
   if (gate.via === 'pr' && options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'Verified; --no-push opens no pull request. Run vibe integration finish without --no-push to open it. Do not rerun full verification.' })
   if (gate.via === 'pr') {
     const merged = await store.settleMergedPR(gate.token)
@@ -321,7 +322,8 @@ export async function vibeIntegration(options = {}, injected = {}) {
     if (!current.ok || !gate || gate.token !== receipt.token || gate.candidate !== receipt.candidate) throw new SkillPackageError('인수검증 대상이 현재 고정 통합 후보와 다릅니다.')
     const verification = await readVerification(gate.path && gate.executor?.host === os.hostname() ? gate.path : context.root)
     validateAcceptanceAllocation(checks, verification.plan?.checks.map((entry) => entry.id) ?? [])
-    return { schemaVersion: 1, ...await store.accept({ ...receipt, checks }) }
+    const saved = await store.accept({ ...receipt, checks })
+    return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
   }
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
   throw new SkillPackageError('vibe integration status|ready|finish|close --tag <tag>, withdraw --participant <id>, repair|abandon --token <token>, 또는 accept --file <JSON>')

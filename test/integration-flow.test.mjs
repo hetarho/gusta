@@ -108,6 +108,91 @@ test('old candidate observations cannot be relabeled as the current candidate ev
   assert.equal((await store.read()).state.gate.phase, 'waiting-agent')
 })
 
+for (const legacy of [false, true]) test(`repair accepts a descendant after a required browser failure (${legacy ? 'saved waiting-agent record' : 'accept receipt'}) and requires evidence on its SHA`, async (t) => {
+  const { root, temporary } = await project(t)
+  const session = { targetRoot: root, tag: 'browser' }
+  const finish = () => vibeIntegration({ ...session, step: 'finish' })
+  const first = await vibeIntegration({ ...session, step: 'finish', agentChecks: [agent(), agent({ id: 'second-view' })] })
+  assert.equal(first.reason, 'waiting-agent')
+  const { gate } = first
+  const submit = async (candidate, checks) => {
+    const file = path.join(temporary, 'receipt.json')
+    await writeFile(file, JSON.stringify({ token: gate.token, candidate, checks }))
+    return vibeIntegration({ targetRoot: root, step: 'accept', file })
+  }
+  const failed = { ...gate.agentChecks[0], candidate: gate.candidate, status: 'fail', observed: 'View did not render', evidence: ['failure.png'], reason: '' }
+  const pending = { ...gate.agentChecks[1], candidate: gate.candidate }
+  if (legacy) {
+    const store = await openIntegration(await vibeSession(session))
+    await store.transaction((state) => { state.gate.agentChecks = [failed, pending] })
+    const raw = JSON.parse(await git(root, 'show', `${store.ref}:INTEGRATION.json`))
+    assert.equal(raw.gate.phase, 'waiting-agent')
+  } else {
+    const accepted = await submit(gate.candidate, [failed, pending])
+    assert.equal(accepted.ok, true)
+    assert.equal(accepted.value.gate.phase, 'failed')
+    assert.match(accepted.nextAction, new RegExp(`vibe integration repair --token ${gate.token}`))
+    const beforeRepair = await finish()
+    assert.equal(beforeRepair.reason, 'integration-failed')
+    assert.match(beforeRepair.nextAction, /vibe integration repair/)
+  }
+
+  await writeFile(path.join(gate.path, 'view.txt'), 'repaired\n')
+  await git(gate.path, 'add', 'view.txt')
+  await git(gate.path, 'commit', '-qm', 'repair the view')
+  const next = await git(gate.path, 'rev-parse', 'HEAD')
+  const repaired = await vibeIntegration({ targetRoot: gate.path, token: gate.token, step: 'repair' })
+  assert.equal(repaired.reason, 'waiting-agent')
+  assert.equal(repaired.gate.token, gate.token)
+  assert.equal(repaired.gate.candidate, next)
+  assert.equal(repaired.gate.deadline, gate.deadline)
+  assert.deepEqual(repaired.gate.rounds[0].agentChecks, [failed, pending])
+  await assert.rejects(submit(gate.candidate, [failed]), /현재 고정 통합 후보와 다릅니다/)
+
+  const pass = (entry) => ({ ...entry, candidate: next, status: 'pass', observed: 'View rendered', evidence: ['repaired.png'], reason: '' })
+  await submit(next, [pass(repaired.gate.agentChecks[0])])
+  const partial = await finish()
+  assert.equal(partial.reason, 'waiting-agent')
+  assert.equal(partial.acceptance.notRun, 1)
+  assert.equal(await git(root, 'rev-parse', 'delivery'), gate.base)
+  await submit(next, [pass(repaired.gate.agentChecks[1])])
+  const landed = await finish()
+  assert.equal(landed.landed, next)
+  assert.equal(await git(root, 'rev-parse', 'delivery'), next)
+  assert.ok(landed.gate.agentChecks.every((entry) => entry.candidate === next && entry.status === 'pass'))
+})
+
+test('pending required checks and an optional failure never authorize repair', async (t) => {
+  const { root } = await project(t)
+  const store = await openIntegration(await vibeSession({ targetRoot: root }))
+  const result = await finalizeIntegration({ targetRoot: root, tag: 'optional', agentChecks: [agent(), agent({ id: 'optional-view', required: false })] })
+  const { token, candidate, path: checkout, agentChecks } = result.gate
+  const repair = () => store.repair({ token, candidate, root: checkout })
+  assert.equal((await repair()).reason, 'repair-requires-failed-receipt')
+  const observation = { candidate, observed: 'Observed the view', evidence: ['view.png'], reason: '' }
+  const accept = (check) => store.accept({ token, candidate, checks: [{ ...check, ...observation }] })
+  assert.equal((await accept({ ...agentChecks[1], status: 'fail' })).value.gate.phase, 'waiting-agent')
+  assert.equal((await repair()).reason, 'repair-requires-failed-receipt')
+  assert.equal((await accept({ ...agentChecks[0], status: 'pass' })).value.gate.phase, 'verified')
+  assert.equal((await repair()).reason, 'repair-requires-failed-receipt')
+  assert.equal((await finalizeIntegration({ targetRoot: root, tag: 'optional' })).landed, candidate)
+})
+
+test('finish recognizes a required failure handed in for its exact SHA and waits on a stale failure after repair', async (t) => {
+  const { root } = await project(t)
+  const candidate = await git(root, 'rev-parse', 'HEAD')
+  const failed = agent({ status: 'fail', candidate, observed: 'Blank view', evidence: ['blank.png'] })
+  const first = await finalizeIntegration({ targetRoot: root, tag: 'handoff', agentChecks: [failed, agent({ id: 'pending' })] })
+  assert.equal(first.reason, 'integration-failed')
+  assert.match(first.nextAction, /vibe integration repair/)
+  const { gate } = first
+  await git(gate.path, 'commit', '--allow-empty', '-qm', 'new candidate')
+  const next = await vibeIntegration({ targetRoot: gate.path, token: gate.token, step: 'repair' })
+  assert.equal(next.reason, 'waiting-agent')
+  assert.equal(next.acceptance.stale, 1)
+  assert.equal(next.acceptance.failed, 0)
+})
+
 test('active idle display fields cannot impersonate the durable ready participant identity', async (t) => {
   const { root } = await project(t), context = await vibeSession({ targetRoot: root }), store = await openIntegration(context)
   const ready = await store.ready({ tag: 'owner001', host: 'same-host' }), participant = ready.state.participants[ready.value.id]
