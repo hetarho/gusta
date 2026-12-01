@@ -20,6 +20,7 @@ import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { permissionMode, readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
+import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
@@ -169,6 +170,7 @@ export async function runWork(options, deps = {}) {
     return structuredClone(group)
   })
   const measurementRun = usageRun(settings['usage-measurement'], context.root, run.id)
+  const observeLog = settings.observe ? { file: observeFile(context.root) } : null
   let measurement
   const limits = workLimits(group.limits)
   const jobs = new Map()
@@ -370,7 +372,7 @@ export async function runWork(options, deps = {}) {
       boardCommand: ['work', 'board', '--work', group.id, '--json'],
       verify, taskVerify, review: review ?? null, correction: attempt.correction ?? null, ...(role === 'worker' && current.agentChecks?.length ? { recordedAgentChecks: current.agentChecks } : {}),
       mode: autopilot ? 'autopilot' : 'pair', resume, directive, sessionFile: job.sessionFile, allowTools: role === 'worker' ? liveGroup.allowTools ?? [] : [], ...(role === 'worker' ? { permissionMode: mode } : {}), headlessMcp: mcp,
-      ...(measurementRun ? { usageMeasurement: measurementRun } : {}),
+      ...(measurementRun ? { usageMeasurement: measurementRun } : {}), ...(observeLog ? { observe: observeLog } : {}),
       brief: role === 'worker' ? await briefFor(context, liveGroup, current).catch(() => null) : null, risk: role === 'reviewer' ? current.risk ?? null : null,
       instruction: role === 'worker'
         ? 'Use gusta-implement-task. Implement only taskId (or fix review findings) in this workspace, run only affected checks, fill result, and commit. Full coverage runs once on the shared final candidate after all live participating sessions are ready. Return JSON {"outcome":"completed","summary":"..."} and agentChecks for replaced E2E acceptance (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only); without computer-use, preserve not-run with its reason for a capable host instead of adding E2E. The runner owns submit and dispatches the next lane task; do not submit, integrate, or claim another task. For a blocker return {"outcome":"blocked","summary":"reason"}; a planning decision may add decision with question/options/recommendation and committed partial work.'

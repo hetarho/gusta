@@ -26,6 +26,7 @@ import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { permissionMode, readSettings, SETTINGS, agentList, AGENT_TOOLS } from './settings.mjs'
+import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
@@ -453,6 +454,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   const runId = options.runId ?? randomUUID()
   const measurementRun = usageRun(settings?.['usage-measurement'], context.runtime, runId)
+  const observeLog = settings?.observe ? { file: observeFile(context.runtime) } : null
   let measurement
   await acquireLoop(lock, { pid: process.pid, host: os.hostname(), tag: options.tag, runId })
   const report = `spec/reports/${new Date(start).toISOString().slice(2, 10).replaceAll('-', '')}-${options.tag}.md`
@@ -1294,6 +1296,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const job = { schemaVersion: 1, role: 'unit', mode: 'autopilot', workspaceMode: 'single', workspace: root, tag: options.tag, report, status: unitStatus(status, selected, recovery), brief, route,
         cliCommand: [process.execPath, cli], allowTools: allowTool, permissionMode: mode, headlessMcp: mcp, diffBase: before.head, hostManaged: true,
         ...(measurementRun ? { usageMeasurement: measurementRun, unit: count + 1, ...(selected ? { taskId: selected } : {}) } : {}),
+        ...(observeLog ? { observe: observeLog, ...(selected ? { taskId: selected } : {}) } : {}),
         timeLimit: { minutes: Math.max(1, Math.round(limitMs / 60000)), cutAt: new Date(Date.now() + limitMs).toISOString() },
         ...(recovery ? { recovery } : {}) }
       // A continuation consumes its snapshot; once the task is done the ref is dropped.

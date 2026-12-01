@@ -13,13 +13,13 @@ description: >-
 - `vibe status --json`에 `design`이 있으면 디자인이 끝났는지 먼저 묻는다.
 - 이 checkout에서 `vibe loop`나 `work run`이 실행 중이면 끝난 뒤에 업데이트하라고 안내한다.
 - 맡김 세션에서는 업데이트하지 않고 `vibe inbox add --kind parked`로 남긴다.
-- 설치·이관·커밋 전에 land·deploy·plan·기본 브랜치 위라면 자기 소유 하위 브랜치로 옮긴다(다른 세션·미커밋 사용자 변경은 건드리지 않는다).
+- 설치·이관·커밋 전에 land·deploy·plan·기본 브랜치 위라면 자기 소유 하위 브랜치로 옮긴다(다른 세션은 건드리지 않는다).
 
 ## 2. 버전과 프로젝트 규칙
 - `gusta outdated`로 installed·latest·`changes`(installed 이후 CHANGELOG)를 본다. `error`면 레지스트리 조회 실패를 알리고 멈춘다.
 - 최신 버전이어도 설치·이관 전에 [프로젝트 규칙 대조](references/project-rules.md)(upgrade-context 전체 조사·테스트 감사·제품 지원 대조)를 끝낸다. 제품 단계가 미정이면 [제품 지원 정책](../gusta-create-architecture/references/product-support.md)의 최초 추천으로 연결한다.
 - package.json 의존성에 @haeram/gusta가 있으면 그 패키지 관리자로 올린다(예: `npm i -D @haeram/gusta@latest`, lockfile 포함).
-- `outdated`가 false면 설치 갱신은 건너뛰되 `gusta migrate --dry-run`과 규칙 대조를 끝내기 전에는 완료로 보고하지 않는다.
+- `outdated`가 false면 설치 갱신만 건너뛰고 이관 확인(`gusta migrate --dry-run`)은 한다.
 
 ## 3. 갱신과 이관
 - `gusta install --dry-run`에 충돌(로컬에서 고친 스킬 파일)이 있으면 목록을 보여 주고 `--force`로 덮어쓸지 묻는다. 그다음 `gusta install`, `gusta agent-block`, `gusta check` 순서로 실행한다.

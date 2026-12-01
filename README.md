@@ -95,6 +95,7 @@ Spec documents are written in compact English; interviews, questions and reports
 | `/gusta-showcase` | Builds 2–6 variants in real code in parallel, one port per variant (or benchmarks them); refines the main you pick in design mode with the others' strengths, then lands it and updates the docs |
 | `/gusta-self-improve` | Your session approves improvement proposals in a dedicated worktree/session branch and submits reviewed changes for shared candidate verification and integration — no PR |
 | `/gusta-self-improve-remote` | Within a scope and budget you delegate once, finds problems, measures, implements, gets an independent review and opens a PR |
+| `/gusta-improve` | Large or risky improvements (a big refactor, what self-improve parks for a person): turns them into hypothesis variants, runs the same task on each (`vibe ab bench`) to compare tokens, time and passing checks, and hands the one you pick to planning |
 | `/gusta-init` | Asks only the unset settings (branch strategy, automatic version bumps, the managed gusta block in CLAUDE.md/AGENTS.md) and saves them to `spec/SETTINGS.md` |
 | `/gusta-preference` | Shows `spec/SETTINGS.md` as a table and changes only the values you name |
 | `/gusta-update` | Checks for a new version, reinstalls the skills, migrates `spec/`, reconciles project rules, lints and commits |

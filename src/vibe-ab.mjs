@@ -581,6 +581,72 @@ export async function abExec(options = {}) {
   return { schemaVersion: 1, ok: variants.every((entry) => entry.exitCodes.every((code) => code === 0)), slug, command: options.command, repeat, variants }
 }
 
+// bench: one task, the same prompt, run on every variant in turn; the order rotates each round so no
+// variant always meets a cold prompt cache first. A run starts from the variant's last commit and the
+// host puts the worktree back there afterwards: a bench edit is a measurement, never part of the variant.
+const spread = (values) => {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b)
+  if (!sorted.length) return null
+  const mean = sorted.reduce((sum, value) => sum + value, 0) / sorted.length
+  const sd = Math.sqrt(sorted.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, sorted.length - 1))
+  return { median: sorted[Math.floor((sorted.length - 1) / 2)], min: sorted[0], max: sorted.at(-1), ...(sorted.length > 1 && mean > 0 ? { cv: Number((sd / mean).toFixed(2)) } : {}) }
+}
+const untracked = async (cwd) => new Set(fields(await git(cwd, ['ls-files', '--others', '--exclude-standard', '-z'])))
+async function restore(cwd, commit, before) {
+  await git(cwd, ['reset', '-q', '--hard', commit])
+  for (const file of await untracked(cwd)) if (!before.has(file)) await rm(path.join(cwd, file), { force: true })
+}
+async function benchRun(ctx, record, name, session, deps, { task, command, round, timeoutMs }) {
+  const variant = record.variants[name], cwd = variant.path
+  const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim(), before = await untracked(cwd)
+  const log = fileOf(ctx, record.slug, `${name}-bench-${round + 1}.log`), started = Date.now()
+  const measurementRun = usageRun(true, dirOf(ctx, record.slug))
+  const job = { schemaVersion: 1, role: 'bench', workspace: cwd, prompt: task, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, usageMeasurement: measurementRun }
+  const file = await open(log, 'w', 0o600)
+  let outcome = 'failed', error, passed = null, measurement = null
+  try {
+    try { outcome = (await deps.execute({ provider: session.provider, model: session.model, effort: session.effort ?? null, job, log: (text) => { try { writeSync(file.fd, text) } catch {} }, flags: session.flags })).outcome }
+    catch (caught) { error = String(caught.message).slice(0, 300) } finally { await file.close() }
+    const ms = Date.now() - started
+    if (command) passed = (await shell(command, cwd, { PORT: String(variant.port), GUSTA_AB_VARIANT: name }, log.replace(/\.log$/, '.check.log'), timeoutMs)).exitCode === 0
+    // Quiet: one usage line per run would bury the bench result; the numbers come back in it.
+    measurement = await finishUsageRun(measurementRun, 1, { report: () => {} }).catch(() => null)
+    const value = (key) => measurement?.totals?.[key]?.known ?? null
+    return { round: round + 1, outcome, ...(error ? { error } : {}), passed, ms, processedInput: value('processedInput'), output: value('output'), cacheRead: value('cacheRead'), cacheWrite: value('cacheWrite'), log }
+  } finally { await restore(cwd, commit, before) }
+}
+
+export async function abBench(options = {}, injected = {}) {
+  const deps = { inspect: inspectProviders, execute: executeAgentAdapter, ...injected }
+  const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
+  if (!options.promptFile) fail('--prompt-file이 필요합니다(모든 변형이 같은 작업을 받습니다).')
+  const task = await readFile(path.resolve(options.promptFile), 'utf8')
+  if (!task.trim()) fail('--prompt-file이 비었습니다.')
+  const names = pick(record, options), repeat = Number(options.repeat ?? 3), timeoutMs = Number(options.timeoutMs ?? 1800000)
+  if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) fail('repeat는 1~20입니다.')
+  // The host resets each worktree between runs: uncommitted work there would be lost.
+  for (const name of names) if ((await git(record.variants[name].path, ['status', '--porcelain'])).trim()) fail(`변형 ${name}에 커밋되지 않은 변경이 있습니다. 커밋하거나 치운 뒤 다시 실행하세요: ${record.variants[name].path}`)
+  const session = await sessionOptions(ctx, options, deps)
+  const samples = Object.fromEntries(names.map((name) => [name, []]))
+  const commits = Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await git(record.variants[name].path, ['rev-parse', 'HEAD'])).trim()])))
+  for (let round = 0; round < repeat; round++) {
+    const shift = round % names.length
+    for (const name of [...names.slice(shift), ...names.slice(0, shift)]) samples[name].push(await benchRun(ctx, record, name, session, deps, { task, command: options.command, round, timeoutMs }))
+  }
+  const variants = names.map((name) => {
+    const runs = samples[name], of = (key) => spread(runs.map((run) => run[key]))
+    return { variant: name, commit: commits[name], runs: runs.length, completed: runs.filter((run) => run.outcome === 'completed').length,
+      passed: options.command ? runs.filter((run) => run.passed).length : null, processedInput: of('processedInput'), output: of('output'), cacheRead: of('cacheRead'), cacheWrite: of('cacheWrite'), ms: of('ms'), samples: runs }
+  })
+  const first = variants[0], ratio = (entry, key) => entry[key]?.median && first[key]?.median ? Number((entry[key].median / first[key].median).toFixed(2)) : null
+  for (const entry of variants.slice(1)) entry.vsFirst = { processedInput: ratio(entry, 'processedInput'), output: ratio(entry, 'output'), ms: ratio(entry, 'ms') }
+  const at = new Date().toISOString()
+  await update(ctx, slug, (live) => { for (const entry of variants) if (live.variants[entry.variant]) live.variants[entry.variant].bench = { at, prompt: path.resolve(options.promptFile), repeat,
+    processedInput: entry.processedInput, ms: entry.ms, completed: entry.completed, passed: entry.passed } })
+  return { schemaVersion: 1, ok: variants.every((entry) => entry.completed === entry.runs && (entry.passed === null || entry.passed === entry.runs)), slug, repeat, command: options.command ?? null, variants,
+    note: 'Medians of provider-reported main-loop tokens per run; vsFirst compares each median with the first variant. cv above about 0.3 means few runs cannot separate small differences.' }
+}
+
 export async function abStatus(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
   const variants = []
@@ -877,4 +943,4 @@ export async function abPick(options = {}) {
     next: '메인은 이 checkout에 미커밋으로 들어왔고 디자인은 열려 있다. gusta-design-mode 마감: vibe design verify → 실패 수정 → vibe design end → 커밋 하나 → SSOT 반영 → vibe integration finish.' }
 }
 
-export const AB_STEPS = { start: abStart, run: abRun, serve: abServe, exec: abExec, status: abStatus, main: abMain, pick: abPick, stop: abStop }
+export const AB_STEPS = { start: abStart, run: abRun, serve: abServe, exec: abExec, bench: abBench, status: abStatus, main: abMain, pick: abPick, stop: abStop }

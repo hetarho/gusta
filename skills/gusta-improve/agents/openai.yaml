@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gusta Improve"
+  short_description: "큰 개선을 가설 변형으로 측정·비교해 고르게 함"
+  default_prompt: "Use $gusta-improve to turn a large improvement into hypothesis variants, measure them on the same task, and let me pick one to hand to planning."

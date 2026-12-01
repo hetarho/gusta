@@ -15,10 +15,10 @@ description: >-
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
 5. **읽기**: `vibe brief <ID> --summary`로 범위를 찾고 필요한 블록만 원문째 읽는다 — 출력의 complete·`next`가 덜 읽은 곳을 알려 준다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 요약·tail만 보고 전체는 파일로 남긴다.
 
-기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 기획 커밋 직후 `vibe plan-push`.
+기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`.
 
 ## 1. 시작
-- 스코프: 사용자가 준 경로·도메인·태스크(T###이면 그 변경 파일), 없으면 저장소 전체. slug=`<scope>-<YYMMDD>`(영문 kebab, 예 `auth-260906`). `vibe log --text 'gusta-review-code <slug> start'`.
+- 스코프: 사용자가 준 경로·도메인·태스크(T###이면 그 변경 파일), 없으면 저장소 전체. slug=`<scope>-<YYMMDD>`(영문 kebab). `vibe log --text 'gusta-review-code <slug> start'`.
 - 같은 스코프의 st:open 문서가 spec/review/에 있으면 이어 쓴다. 없으면 이 스킬 폴더의 assets/review.md를 `spec/review/<slug>.md`로 복사하고(at=`git rev-parse --short HEAD` 또는 `-`, base=현재 ARCH rev) STATE review 행 `<slug> | open@YYMMDD`를 쓴다(`## review`가 없으면 ssot 다음에 `| id | st |`로 만든다).
 
 ## 2. 기준 (읽는 순서)

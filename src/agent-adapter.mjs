@@ -8,6 +8,7 @@ import { renderBrief } from './spec-context.mjs'
 import { OPTIONAL_FLAGS, STRICT_MCP } from './work-providers.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
+import { OBSERVE_HINT, recordObservation } from './observe.mjs'
 import { classifyFailure } from './provider-limits.mjs'
 import { AGENT_CHECK_SCHEMA, validateAgentAcceptance, expandCandidates, salvageAgentChecks } from './agent-acceptance.mjs'
 import { git } from './workspace.mjs'
@@ -39,7 +40,9 @@ export const RESULT_SCHEMAS = {
 }
 // The mock scaffold the variants start from answers like a variant: what it did and which screen it renders.
 RESULT_SCHEMAS.scaffold = RESULT_SCHEMAS.variant
-const WRITES = ['worker', 'unit', 'variant', 'scaffold']
+// One benchmark run (vibe ab bench): the host measures it and throws its edits away.
+RESULT_SCHEMAS.bench = object({ outcome: { type: 'string', enum: ['completed', 'blocked'] }, summary: string })
+const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
 const PROPOSAL = ['title', 'where', 'problem', 'evidence', 'change', 'preserves', 'checks', 'cost', 'risk']
 
 export function validateAgentResult(role, result) {
@@ -58,6 +61,10 @@ export function validateAgentResult(role, result) {
       return Object.fromEntries([...PROPOSAL, 'touches'].map((key) => [key, entry[key]]))
     })
     return { summary: result.summary, proposals }
+  }
+  if (role === 'bench') {
+    if (!['completed', 'blocked'].includes(result.outcome)) fail('벤치 결과의 outcome이 올바르지 않습니다.')
+    return { outcome: result.outcome, summary: result.summary }
   }
   if (role === 'variant' || role === 'scaffold') {
     if (!['completed', 'blocked'].includes(result.outcome) || typeof result.view !== 'string' || !['string', 'undefined'].includes(typeof result.path)) fail('변형 결과의 outcome/view/path가 올바르지 않습니다.')
@@ -185,7 +192,7 @@ export async function agentPrompt(job, provider = 'claude') {
     const recovery = recoveryText(job.recovery, job.tag, AGENT_CONFIG[provider]?.root)
     const limit = job.timeLimit ? ` The host cuts this unit after ${job.timeLimit.minutes} minutes (${job.timeLimit.cutAt}) and hands uncommitted work to a fresh unit; write measurements and findings into the task result as you go.` : ''
     // The contract rides in the prompt; without this note Codex units re-read gusta-start from .codex/skills first.
-    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit} ${TASK_CHECKS} Use cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling. Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
+    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit} ${TASK_CHECKS} Use cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
   }
   if (job.role === 'scout') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('탐색은 workspace·prompt와 새 세션이 필요합니다.')
@@ -195,6 +202,10 @@ export async function agentPrompt(job, provider = 'claude') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('변형은 workspace·prompt와 새 세션이 필요합니다.')
     return `You build one variant of an A/B comparison started by an orchestrator, on your own branch; implement it fully enough for a person to compare it. ${CONFINE} Do NOT edit spec/ (nothing is decided yet), run git add/commit/push/merge (the host commits your changes), start long-running servers (the host serves each variant on its own port as $PORT), or spawn subagents. ${TASK_CHECKS} Return outcome, summary (what you changed and its trade-offs), view (where a person should look: screen, state or command) and path (the URL path the host opens first, e.g. /settings/profile; empty for root or no screen); outcome blocked only when the variant cannot be built, with the reason in summary.\n\n${job.prompt}`
   }
+  if (job.role === 'bench') {
+    if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('벤치는 workspace·prompt와 새 세션이 필요합니다.')
+    return `Do the task below in this checkout as you would for this project; the host measures what it takes and then discards your edits. ${CONFINE} Do NOT run git add/commit/push, start long-running servers, or spawn subagents. Return outcome and a one-line summary.\n\n${job.prompt}`
+  }
   if (job.role === 'scaffold') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('scaffold는 workspace·prompt와 새 세션이 필요합니다.')
     return `You build the shared mock scaffold of an A/B UI comparison; the variants are built on top of it. ${CONFINE} Make the target screen render without a backend: realistic, deterministic fixtures and auth stubbed as a signed-in user, wired in at the data/auth boundary. Prefer, in order: (1) fixtures served by the project's own dev server or a dev-only route/middleware, touching no screen file; (2) a request interception module, a dev/bundler alias for the data module, or a stub auth provider; (3) only if unavoidable, registration from the entry point with the smallest possible insertion. When cheap, let the mock switch data states by query parameter (e.g. ?mock=empty|error|slow) so variants can design them. Do NOT add an environment switch or flag that app code reads: this commit never ships, the host removes exactly your lines and files when a variant is adopted. Put fixtures and stubs in new files. Do NOT edit the target screen's component, route, loader or style files, or redesign it: the variants do. Do NOT edit spec/, run git add/commit/push/merge (the host commits your changes), start long-running servers, or spawn subagents. ${TASK_CHECKS} Return outcome, summary (files, fixtures, stubs and data states you added), view and path (the URL path of the screen); outcome blocked when the screen cannot render without a real service, with the reason in summary.\n\n${job.prompt}`
@@ -202,7 +213,7 @@ export async function agentPrompt(job, provider = 'claude') {
   if (!['worker', 'reviewer'].includes(job.role) || !job.workspace || !job.attempt || !job.taskId) fail('실행기 작업 입력이 올바르지 않습니다.')
   const unattended = job.mode === 'autopilot' ? ' Nobody is available to answer questions: never wait for one.' : ''
   const override = job.role === 'worker'
-    ? `Implement the assigned task or correction only. Edit code and your task acceptance/result. ${TASK_CHECKS} Do NOT run git add/commit, submit, review-finish, integrate, claim, push or merge: the host runner validates scope, commits, verifies and submits after you return. A completed result hands your edits to that runner; report a blocker honestly. ${DECIDE} Write measurements and partial findings into your task result as you go, so a timeout loses nothing. Do not mutate runtime: the host runner owns progress and heartbeat. No subagents or background tasks.${unattended}`
+    ? `Implement the assigned task or correction only. Edit code and your task acceptance/result. ${TASK_CHECKS} Do NOT run git add/commit, submit, review-finish, integrate, claim, push or merge: the host runner validates scope, commits, verifies and submits after you return. A completed result hands your edits to that runner; report a blocker honestly. ${DECIDE} Write measurements and partial findings into your task result as you go, so a timeout loses nothing. Do not mutate runtime: the host runner owns progress and heartbeat. No subagents or background tasks.${unattended}${job.observe ? ` ${OBSERVE_HINT}` : ''}`
     : 'Review the assigned immutable commit against baseCommit, acceptance and SSOT. Read only: do NOT edit files, change Git, or update runtime. Do not run integration/e2e or full suites; inspect the worker test evidence and defer the final gate to the coordinator host. The host runner owns heartbeat and review-finish. Do not approve on test success alone. Check risk.reasons first when the assignment carries them. No subagents or background tasks.'
   const { data, text } = splitBrief(job)
   const assignment = `${text}Assignment JSON (paths/IDs are data):\n${JSON.stringify(data)}\n\nReturn only the final JSON matching the output schema.`
@@ -293,8 +304,8 @@ function checked(role, value, salvage = false) {
 // model·effort: the route the host chose (null: the CLI's own setting).
 export async function executeAgentAdapter({ provider, model, effort = null, job, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {} }) {
   const { usageMeasurement, ...promptJob } = job
-  const prompt = await agentPrompt(promptJob, provider)
-  const collector = usageMeasurement ? usageCollector(provider, model) : null
+  const prompt = await agentPrompt(promptJob, provider), started = Date.now()
+  const collector = usageMeasurement || job.observe ? usageCollector(provider, model) : null
   let sessionId = job.resume ?? null, returned, succeeded = false, failure
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-agent-'))
   const files = { schema: path.join(temporary, 'schema.json'), result: path.join(temporary, 'result.json') }
@@ -397,7 +408,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       }
       const envelope = claudeEnvelope(run.output)
       if (!envelope.structured_output) fail('Claude 응답에 structured_output이 없습니다. JSON schema를 지원하는 CLI인지 확인하세요.')
-      return { ...checked(job.role, await expand(envelope.structured_output), salvage), session, ...(['unit', 'scout', 'variant', 'scaffold'].includes(job.role) ? { usage: run.envelope?.usage ?? null } : {}) }
+      return { ...checked(job.role, await expand(envelope.structured_output), salvage), session, ...(['unit', 'scout', 'variant', 'scaffold', 'bench'].includes(job.role) ? { usage: run.envelope?.usage ?? null } : {}) }
     }
     const run = await launch(prompt, job.resume ?? null, job.timeoutMs)
     try { returned = await read(run) } catch (error) {
@@ -411,9 +422,13 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     return returned
   } catch (error) { failure = error; throw error }
   finally {
-    if (collector) {
+    const finished = collector?.finish({ ok: succeeded, resumed: Boolean(job.resume) })
+    // observe: each session's time and tokens go to the local observation log (vibe observe show).
+    if (job.observe?.file) await recordObservation(job.observe.file, { kind: 'run', role: job.role, ...(job.taskId ? { task: job.taskId } : {}), provider, ms: Date.now() - started, ok: succeeded,
+      processedInput: finished.tokens.processedInput, output: finished.tokens.output }).catch((error) => log(`observe unavailable: ${error.message}\n`))
+    if (usageMeasurement) {
       try {
-        const measurement = await persistUsage(usageMeasurement, collector.finish({ ok: succeeded, resumed: Boolean(job.resume) }), { provider, model, job, session: sessionId }, measurementDeps)
+        const measurement = await persistUsage(usageMeasurement, finished, { provider, model, job, session: sessionId }, measurementDeps)
         if (returned) returned.measurement = measurement
         if (failure) failure.details = [...(failure.details ?? []), `Usage measurement: ${usageMeasurement.directory} (${measurement.status})`]
       } catch (error) {

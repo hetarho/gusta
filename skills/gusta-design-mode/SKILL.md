@@ -18,26 +18,25 @@ description: >-
 CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 
 ## 1. 시작
-- `vibe status --json`의 `design`이 있으면 그 tag·scope로 이어 하고 "디자인 이어서 합니다: <scope>"만 알린다. 없으면 세션 tag(영숫자 2-8자)를 정해 `vibe design start --tag <tag> --scope "<무엇을 디자인하는지 한 줄>"`.
-- `design.showcase`가 있으면 gusta-showcase 메인이다: 그 path(메인 변형 worktree)만 고친다. 서버·hub는 이미 떠 있고, 다른 변형은 `vibe ab status <slug> --json`으로 찾는다. 커밋·서버·scaffold는 건드리지 않는다.
+- `vibe status --json`의 `design`이 있으면 그 tag·scope로 이어 하고 "디자인 이어서 합니다: <scope>"만 알린다. 없으면 세션 tag를 정해 `vibe design start --tag <tag> --scope "<무엇을 디자인하는지 한 줄>"`.
+- `design.showcase`가 있으면 gusta-showcase 메인이다: 그 path(메인 변형 worktree)만 고친다. 서버·hub는 이미 떠 있고, 다른 변형은 `vibe ab status <slug> --json`으로 찾는다. scaffold는 건드리지 않는다.
 - 새로 시작할 때 미커밋 변경이 있으면(STATE 제외) 한 번만 묻는다: 지금 따로 커밋 / 디자인에 포함(마감 검사·커밋에 함께 들어간다).
 - 화면: 떠 있는 개발 서버(hot reload)를 재사용하고, 없으면 ARCH·package.json의 dev 명령을 백그라운드로 한 번 띄워 주소를 알린다(못 띄우면 명령만 알린다). 디자인 중 서버를 다시 시작하지 않는다.
 
 ## 2. 디자인 루프
-사용자 지시 → 바로 코드 수정 → 바꾼 곳 한두 줄 → 다음 지시를 기다린다. 확인 질문으로 수정을 미루지 않는다.
+사용자 지시 → 바로 코드 수정 → 바꾼 곳 한두 줄 → 다음 지시를 기다린다.
 - **하지 않는다**: 테스트·typecheck·lint·build·format 실행, 커밋·push, 태스크·SSOT·STATE 수정, 지시 밖 리팩토링. 예외: 내 수정으로 개발 서버가 컴파일·런타임 오류를 내면 그 출력만 보고 바로 고친다.
 - 모호한 지시는 가장 그럴듯한 해석으로 고쳐 보여 주고 "다르면 말해 주세요"만 붙인다. 대상(화면·컴포넌트)을 특정할 수 없을 때만 묻는다.
 - ARCH의 디자인 토큰·공용 컴포넌트·스타일 방식을 따르고, 토큰이 있으면 값을 하드코딩하지 않고 토큰을 고친다.
 - 디자인을 넘는 지시(동작·데이터·API, SSOT 결정과 어긋남)도 말한 대로 고치고, 마감 보고에 "SSOT 반영 필요"로 올린다.
 - 보고: expert는 바꾼 파일·위치만, mid는 위치+확인할 화면, novice는 어느 화면 어디를 보면 되는지 쉬운 말로.
-- 사용자가 원할 때만 `vibe checkpoint --tag <tag>`로 중간 저장한다.
 
 ## 3. 커밋·push 전 확인
-커밋·push가 필요해지는 모든 순간(사용자의 "커밋해줘/푸시해줘", 다른 스킬로 넘어가기, 대화 마감) 먼저 묻는다: **"디자인 끝났나요?"** — 끝났다(→ 4절) / 아직이다(→ 커밋하지 않고 2절) / 중간 저장만(→ `vibe checkpoint`, 디자인 계속). 사용자가 먼저 "디자인 끝"이라고 했으면 다시 묻지 않는다.
+커밋·push가 필요해지는 모든 순간(사용자의 "커밋해줘/푸시해줘", 다른 스킬로 넘어가기, 대화 마감) 먼저 묻는다: **"디자인 끝났나요?"** — 끝났다(→ 4절) / 아직이다(→ 커밋하지 않고 2절) / 중간 저장만(→ `vibe checkpoint --tag <tag>`, 디자인 계속). 사용자가 먼저 "디자인 끝"이라고 했으면 다시 묻지 않는다.
 
 ## 4. 마감
 0. **showcase 메인 옮기기**: `design.showcase`가 있으면 먼저 `vibe ab pick <slug> --approach '<영어 한 줄 접근>' --json`. scaffold 때문에 거절되면 메시지대로 메인 worktree에서 고쳐 다시 pick하고, 충돌이면 보고한다. `logError`면 `vibe log`로 다시 남긴다. 아래는 이 checkout에서 한다.
-1. **영향 검사**: `vibe design verify --json`(task 검사만, `finalVerified:false`). 결과의 `next`를 따르고 전체 스위트는 로컬에서 돌리지 않는다.
+1. **영향 검사**: `vibe design verify --json`. 결과의 `next`를 따르고 전체 스위트는 로컬에서 돌리지 않는다.
 2. **실패 처리**: 확정된 디자인 때문에 바뀐 기대값(문구·스냅샷·시각 기준·선택자)은 테스트를 디자인에 맞춘다. 기능이 깨졌으면 디자인을 유지한 채 코드를 고친다. 디자인을 바꿔야만 고칠 수 있으면 사용자에게 묻는다. ok가 될 때까지 verify를 다시 돌린다.
 3. **커밋**: `vibe design end` → 디자인 변경·테스트 수정을 커밋 하나로 → `vibe log --text 'design <area>: <what>'`. verify 뒤 파일이 바뀌었으면 커밋 전에 verify부터 다시.
 4. **SSOT**: "SSOT 반영 필요"가 있으면 gusta-update-ssot로 반영한다. showcase는 채택안이 바꾼 규칙도 — 대안=고르지 않은 변형, 이유=사용자 선택 근거. pick의 `todo`(실제 데이터 연결)는 gusta-create-task로.

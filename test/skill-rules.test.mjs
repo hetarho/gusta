@@ -44,9 +44,9 @@ test('메타 스킬 gusta-preference는 공통 규칙 없이 CLI(vibe settings)�
   assert.match(text, /`agent-block`을 바꿨으면 `npx @haeram\/gusta agent-block`\(false로 바꿨으면 `--remove`\)을 실행/)
 })
 
-test('spec 스킬은 gusta-plan·gusta-sketch·gusta-self-improve·gusta-showcase를 포함해 17종이고 모두 공통 규칙 5줄을 가진다', async () => {
+test('spec 스킬은 gusta-plan·gusta-sketch·gusta-self-improve·gusta-showcase·gusta-improve를 포함해 18종이고 모두 공통 규칙 5줄을 가진다', async () => {
   const rules = await commonRules()
-  assert.deepEqual([...rules.keys()].sort(), ['gusta-create-architecture', 'gusta-create-narrative', 'gusta-create-ssot', 'gusta-create-task', 'gusta-design-mode', 'gusta-doc-review', 'gusta-implement-task', 'gusta-manage-work', 'gusta-plan', 'gusta-review-code', 'gusta-review-task', 'gusta-self-improve', 'gusta-self-improve-remote', 'gusta-showcase', 'gusta-sketch', 'gusta-start', 'gusta-update-ssot'])
+  assert.deepEqual([...rules.keys()].sort(), ['gusta-create-architecture', 'gusta-create-narrative', 'gusta-create-ssot', 'gusta-create-task', 'gusta-design-mode', 'gusta-doc-review', 'gusta-implement-task', 'gusta-improve', 'gusta-manage-work', 'gusta-plan', 'gusta-review-code', 'gusta-review-task', 'gusta-self-improve', 'gusta-self-improve-remote', 'gusta-showcase', 'gusta-sketch', 'gusta-start', 'gusta-update-ssot'])
 })
 
 // gusta-plan is the spoken planning entry: requirements at once or by conversation end as pushed tasks.
@@ -172,4 +172,15 @@ test('검증 단계 계약: 태스크 영향 검사·공동 후보 전체 검수
   // The same contract reaches headless sessions through the CLI's prompt (a variant here: no skill files read).
   const { agentPrompt } = await import('../src/agent-adapter.mjs')
   assert.match(await agentPrompt({ role: 'variant', workspace: '/tmp/w', prompt: 'p' }), /task-tier checks of the changed scope [^.]*once, when the edits are done and before any commit, with vibe check --tier task[^;]*; never after each edit/)
+})
+
+// gusta-improve: the large improvements self-improve parks, measured as hypothesis variants; the person picks.
+test('gusta-improve: 사용자가 부를 때만, observe·review·parked에서 대상을 고르고 ab bench로 측정해 고른 안을 gusta-plan으로 넘긴다', async () => {
+  const text = await readFile(new URL('gusta-improve/SKILL.md', skillsRoot), 'utf8')
+  assert.match(text, /사용자가 직접 부를 때만/); assert.match(text, /맡김에서는 실행하지 않는다/)
+  assert.match(text, /vibe observe show --json/); assert.match(text, /inbox parked/)
+  assert.match(text, /vibe ab bench <slug> --prompt-file/); assert.match(text, /모델을 부르지 않는다/); assert.match(text, /--variant a/)
+  assert.match(text, /gusta-plan이 태스크화/); assert.match(text, /코드를 반영하지 않는다/)
+  const improve = await readFile(new URL('gusta-self-improve/SKILL.md', skillsRoot), 'utf8')
+  assert.match(improve, /vibe observe show --json/); assert.match(improve, /gusta-improve 후보/)
 })

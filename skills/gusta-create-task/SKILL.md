@@ -15,7 +15,7 @@ description: >-
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
 5. **읽기**: `vibe brief <ID> --summary`로 범위를 찾고 필요한 블록만 원문째 읽는다 — 출력의 complete·`next`가 덜 읽은 곳을 알려 준다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 요약·tail만 보고 전체는 파일로 남긴다.
 
-기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 기획 커밋 직후 `vibe plan-push`.
+기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`.
 
 ## 1. 스코프와 델타
 입력은 **SSOT 델타**와 **채택된 리뷰 finding**이다(지정이 없으면 둘 다). 리뷰 finding은 [리뷰 태스크](references/review.md)대로 처리한다.
@@ -23,7 +23,7 @@ description: >-
 - 델타는 `vibe brief <ID>@<tasked>`(tasked=0이면 `vibe brief <ID>`)로 읽고, 태스크가 따를 ARCH 결정도 읽는다. 인용줄 ssot에는 구현이 지킬 결정을 빠짐없이 넣는다 — 같은 도메인의 제약·예외·금지 결정도.
 - 코드 영향이 없는 델타(문구·컨벤션 서술 정리)는 태스크 없이 ssot `tasked=rev`·pending `-`, `vibe log --text '<ID> rN..rM no-op (no code impact)'`. 확실하지 않으면 태스크를 만든다.
 
-## 2. 개발 인터뷰 (필요한 것만)
+## 2. 개발 인터뷰
 ARCH·SSOT·코드에 답이 없는 것만 묻는다(스키마·인터페이스 계약·에러/엣지·기존 데이터 마이그레이션·성능/보안·테스트 범위).
 - **expert**: 설계 초안을 내고 세부를 확인("스키마 이 초안으로? 인덱스는? 소프트 딜리트?").
 - **mid**: 갈림길마다 선택지 + 트레이드오프 1줄.
@@ -34,7 +34,7 @@ ARCH·SSOT·코드에 답이 없는 것만 묻는다(스키마·인터페이스 
 - **실행 추천 `run:`**: `gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합을 쓴다. 설계 판단·여러 모듈 계약은 높은 score, 기계적 변경·문서는 낮은 score. 높은 조합이 필요해 보이면 먼저 쪼갤 수 있는지 보고, score 9 이상이면 impl notes에 이유 한 줄. `agents`가 미정이면 `run:-`으로 두고 inbox `suggest`로 gusta-init을 권한다.
 - **explore**: 측정해서 정하는 일(보정·튜닝·밸런스)은 `explore:<시간>`(예 `2h`) 태스크로 분리하고 acceptance에 `- [ ] exit: <시간이 다 되면 무엇을 기록하고 done인지>`를 둔다 — 끝은 기준 통과가 아니라 exit다. 규칙 변경이 필요하면 gusta-update-ssot 거리로 impl notes에 적고, lane에 넣지 않는다(후속 포함).
 - **lane**: 단독이면 `lane:-`. 여러 세션의 병렬 묶음을 설계할 때만 [기반 → 줄기 → 통합](references/lanes.md)을 읽는다.
-- **acceptance**: 관찰 가능한 동작·주 검증 방법·owner/stage를 템플릿 둘째 줄대로 적는다. acceptance·검증 줄에는 태스크 단계 영향 검사만 쓰고, 전체 검수는 공동 고정 후보, 지원 브라우저 호환 검사는 CI에 맡긴다(반영 뒤 CI에서만 관찰하는 AC는 stage `post-land`) — 전체 스위트 성공·integration 관찰 pass는 done 조건이 아니라 ARCH batch/묶음 최종 관문에 둔다(명령이 실제로 돌리는 범위를 확인한다). 저위험 문구·스타일, 소스 문자열/구현 추종 테스트를 의무로 만들지 않는다. 프로젝트가 명시한 더 엄격한 의무는 [규칙 대조](../gusta-update/references/project-rules.md)로 승인받기 전까지 보존한다(미승인·미지원이면 parked).
+- **acceptance**: 관찰 가능한 동작·주 검증 방법·owner/stage를 템플릿 둘째 줄대로 적는다. acceptance·검증 줄에는 태스크 단계 영향 검사만 쓰고, 전체 검수는 공동 고정 후보, 지원 브라우저 호환 검사는 CI에 맡긴다(integration 관찰 pass도 최종 관문 몫, 반영 뒤 CI에서만 관찰하는 AC는 stage `post-land`, 명령이 실제로 돌리는 범위를 확인한다). 저위험 문구·스타일, 소스 문자열/구현 추종 테스트를 의무로 만들지 않는다. 프로젝트가 명시한 더 엄격한 의무는 [규칙 대조](../gusta-update/references/project-rules.md)로 승인받기 전까지 보존한다(미승인·미지원이면 parked).
 - **전체 범위 결정**("모든" 화면·라우트·모듈): `rg`·라우트 목록으로 만든 대상 인벤토리를 마지막 태스크 impl notes에 두고, 항목마다 담당 태스크의 touches나 제외 이유가 있어야 분해가 끝난다. 제품 코드를 touches에 갖지 않은 감사 태스크는 준수를 체크하지 않고 빠진 항목을 inbox `suggest`로 올린다.
 - **경계**: ARCH 모듈 경계 안의 응집된 변경으로 만들고, 여러 모듈을 가로지르면 계약(타입·인터페이스) 태스크를 먼저 둔다. 바깥 의존(DB·네트워크·시간 등)의 주입 지점을 impl notes에 적는다.
 - **공용 코드**: 여러 태스크가 쓰는 helper·타입·검증·정규화는 처음 필요한 태스크가 공용 위치에 만들고(impl notes에 위치·이름, touches에 그 파일), 뒤 태스크는 그 이름으로 가리킨다(예 `normalize from validation.ts`).

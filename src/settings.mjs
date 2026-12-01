@@ -40,6 +40,8 @@ export const SETTINGS = {
     note: "MCP servers of the headless Claude sessions the CLI starts: isolate = none (no user, account or project .mcp.json servers); inherit = whatever the user's Claude setup loads, for projects whose headless sessions need MCP" },
   'usage-measurement': { default: false, ...oneOf(true, false),
     note: 'true = collect provider-reported CLI adapter usage and enable scoped native Claude start/report hooks; false = no measurement collection (preflight probes and unsupported hosts remain outside scope)' },
+  observe: { default: false, ...oneOf(true, false),
+    note: 'true = sessions note what looks slow, costly or confusing (vibe observe add) and the CLI records time and tokens of each loop unit and work session it runs, locally; gusta-self-improve and gusta-improve start from vibe observe show; false = nothing is noted' },
   'agent-block': { default: '?', required: true, ...oneOf('?', true, false),
     note: "true = gusta keeps its managed block (between the gusta:begin/gusta:end comments) in this project's CLAUDE.md/AGENTS.md — run gusta agent-block after setting it; false = it never writes those files (gusta agent-block --remove deletes an existing block)" },
   coord: { default: 'gusta', values: '<branch>', accepts: (value) => isBranch(value),

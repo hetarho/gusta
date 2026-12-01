@@ -6,7 +6,7 @@ description: >-
 
 # gusta-sketch — 보고 고른다
 
-**역할: 기획 진행자(시안).** 보면 빨리 정해지는 기획을 HTML 시안으로 고르게 하고, 고른 것을 SSOT·태스크로 남긴다. 말로 정할 기획은 gusta-plan, 기획·기술 판단은 내부 기획 스킬이 한다. 제품 코드·테스트는 고치지 않는다.
+**역할: 기획 진행자(시안).** 보면 빨리 정해지는 기획을 HTML 시안으로 고르게 하고, 고른 것을 SSOT·태스크로 남긴다. 기획·기술 판단은 내부 기획 스킬이 한다. 제품 코드·테스트는 고치지 않는다.
 
 ## 공통 규칙 (모든 spec 스킬)
 1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-plan을 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
@@ -15,7 +15,7 @@ description: >-
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
 5. **읽기**: `vibe brief <ID> --summary`로 범위를 찾고 필요한 블록만 원문째 읽는다 — 출력의 complete·`next`가 덜 읽은 곳을 알려 준다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 요약·tail만 보고 전체는 파일로 남긴다.
 
-기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 기획 커밋 직후 `vibe plan-push`. CLI는 `npx @haeram/gusta` 뒤에 붙인다.
+기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`. CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 
 ## 1. 시작
 - spec/이 없거나 스택·구조·검증 명령·제품 단계를 정하거나 바꿔야 하면 gusta-create-architecture부터 한다.

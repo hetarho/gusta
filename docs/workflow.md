@@ -47,6 +47,7 @@ GUSTA는 아이디어를 구현 가능한 스펙으로 발전시키고, **요구
 | `gusta-showcase` | 비교 진행자 | 문제 하나를 변형 2~6개로 실제 코드까지 병렬 구현(하위 세션·변형별 worktree, UI는 공용 mock scaffold 위) → 변형마다 포트 하나씩 띄워 비교 페이지(hub)에 나란히, 또는 같은 측정을 번갈아 → 메인으로 고른 변형을 디자인 모드로 다듬어 다른 변형의 장점을 합치고, 끝이면 scaffold를 뺀 메인을 디자인 마감으로 반영·문서도 맞춤 | `ab/<slug>/<v>` 브랜치, 채택 log 한 줄, 디자인 커밋 |
 | `gusta-self-improve-remote` | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review/task/report + 개선 PR |
 | `gusta-self-improve` | 호출 세션이 오케스트레이터 | 하위 탐색의 제안 → 오케스트레이터 승인 → 승인 범위 구현·독립 리뷰 → 현재 브랜치 통합 | 승인 기록 + 로컬 커밋·검증·보고서 |
+| `gusta-improve` | 큰 개선 진행자 | 대상(지시, 없으면 `vibe observe show`·보류 review finding·parked) → 가설 2~3개와 모델 없이 재는 지표로 거르기 → 기준선+가설 변형 worktree → 같은 작업을 번갈아 반복 실행(`vibe ab bench`) → 비교표, 고른 안은 review 문서에 근거와 함께 → gusta-plan 태스크화 | review 문서 + 측정 수치 |
 | `gusta-init` | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
 | `gusta-preference` | 설정 안내 | 이 프로젝트의 패키지 동작 설정(`spec/SETTINGS.md`)을 표로 보여 주고, 말한 값만 바꿈 | `spec/SETTINGS.md` |
 | `gusta-update` | 업데이트 담당 | npm 새 버전 확인 → 스킬 재설치 → spec/ 구조 이관(`migrate`)·FORMAT 병합 → lint → 커밋 | 설치·이관 커밋 |

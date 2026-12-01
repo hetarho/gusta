@@ -32,4 +32,4 @@ description: >-
 - 이번에 정한 미정 키(와 함께 승인받은 기존 값 변경)만 `vibe settings --set <key>=<value> ... --json`으로 쓴다(예: `vibe settings --set land=<approved-branch> --json`). 영향받는 활성 문서도 맞춘다(SSOT는 gusta-update-ssot).
 - `settings: branch strategy`로 커밋한다(spec 외 운영 문서는 따로). 프로젝트 정책과 합치할 때만 `vibe plan-push`하고, PR 필수 정책과 충돌하면 미지원 범위를 알려 선택받는다(`plan=-`로 우회하지 않는다).
 - agent-block이 true면 `npx @haeram/gusta agent-block`으로 적용하고(지침 파일을 직접 편집하지 않는다) `chore: add gusta agent block`으로 따로 커밋한다.
-- 정한 전략을 한 줄로 요약하고(예: "끝나면 next에 병합하고 push, '배포해줘'로 main 반영") 원래 스킬로 돌아간다.
+- 정한 전략을 한 줄로 요약하고 원래 스킬로 돌아간다.

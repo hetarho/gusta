@@ -24,7 +24,7 @@ description: >-
 
 spec/이 있으면 ARCH 개정 모드다: 진행·마감은 gusta-update-ssot 규칙(rev+1·chg·STATE pending·[?] 갱신)을 따르고, 작업 묶음의 활성 attempt에 주는 영향을 보고해 워커가 동기화·재검증하게 한다.
 
-기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 기획 커밋 직후 `vibe plan-push`.
+기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`.
 
 ## 1. 컨텍스트
 - 기획 SSOT가 있으면 읽고, 없으면 "무엇을 만드는지 한 줄"만 묻는다.
@@ -43,7 +43,7 @@ spec/이 있으면 ARCH 개정 모드다: 진행·마감은 gusta-update-ssot �
 gusta-create-ssot의 assets/ssot.md를 `spec/ssot/ARCH.md`로 복사한다(r1). ARCH-n 결정: 스택 / 폴더 구조(트리 압축) / 데이터 저장·스키마 원칙 / 코드 컨벤션(네이밍·상태관리·에러 처리) / 모듈 경계와 의존 방향 / 테스트 정책 / verify 명령 / CI/CD / 배포. ←는 트레이드오프가 있던 결정에만 붙이고, 항목이 여러 개인 결정은 결정 블록(2칸 들여쓴 하위 항목·표)으로 편다.
 - 제품 단계·지원 정책은 [기록 형식](references/product-support.md#arch-기록)대로 결정 한 블록에 쓴다.
 - 모듈 경계는 낮은 결합·높은 응집으로: 모듈마다 한 책임, 의존은 한 방향, 순수 로직과 I/O(DB·네트워크·파일·시간·난수)를 나누고 바깥 세계는 경계에서 주입한다.
-- 새 검증의 기본은 task(변경 영향의 작은 결정론적 검사·빠른 정적 검사, 커밋 직전 한 번) / batch(살아 있는 참여 세션이 모두 ready인 고정 통합 후보의 결정론적 전체 검수 한 번) / CI(최소 자동 E2E와 선언한 지원 브라우저 호환 검사)다. 채택한 단계는 `  - task, before each done commit: ` / `  - batch, before code push or final completion: ` / `  - CI, after code push: ` 뒤에 설명 없이 실행 가능한 백틱 명령·원격 관문으로 쓰고, 전체 스위트·브라우저는 task에 넣지 않는다. task 명령은 `$GUSTA_DIFF_BASE`(태스크 시작 SHA, CLI가 넘긴다)로 바뀐 범위를 고를 수 있다.
+- 새 검증의 기본은 task(변경 영향의 작은 결정론적 검사·빠른 정적 검사, 커밋 직전 한 번) / batch(살아 있는 참여 세션이 모두 ready인 고정 통합 후보의 결정론적 전체 검수 한 번) / CI(최소 자동 E2E와 선언한 지원 브라우저 호환 검사)다. 채택한 단계는 `  - task, before each done commit: ` / `  - batch, before code push or final completion: ` / `  - CI, after code push: ` 뒤에 설명 없이 실행 가능한 백틱 명령·원격 관문으로 쓴다. task 명령은 `$GUSTA_DIFF_BASE`(태스크 시작 SHA, CLI가 넘긴다)로 바뀐 범위를 고를 수 있다.
 - 새 worktree의 검사가 무시된 설치 폴더·생성 코드를 필요로 하면 같은 결정에 `prepare:` 하위 줄(lockfile 고정·offline 설치처럼 트리를 바꾸지 않는 명령)을 둔다.
 - AC 검증 주체·단계와 computer use의 E2E 대체는 [검증 절차](../gusta-start/references/verification.md)를 따른다. 새 웹 프로젝트는 별도 요구가 없으면 Chrome 하나를 추천한다.
 - 테스트 정책은 기존 테스트로 충분하면 재사용하고 실제 검증 공백에만 새 테스트를 더한다. 저위험 변경에 새 테스트나 소스 문자열·구현을 따라 하는 테스트를 의무로 두지 않되, 통합/e2e 인계를 검증 면제로 보지 않는다.

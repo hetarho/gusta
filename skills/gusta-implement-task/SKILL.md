@@ -36,11 +36,11 @@ brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. �
 - 검사 전에 `git diff $GUSTA_DIFF_BASE`를 한 번 훑어 3절 위반·읽히지 않는 설정/export·틀린 주석·반복을 고친다.
 - 결정론적 검사는 기존 증거를 재사용하고 실제 불변식 공백만 작은 fixture로 보완한다. 테스트 분류는 스크립트 이름이 아니라 격리 범위·의존성으로 한다.
 - agent 화면 AC는 실제 computer use로 관찰해 기록한다. 도구가 없거나 owner가 host·stage가 integration이면 not-run·이유·담당자(capable host)로 인계한다 — pass를 꾸미거나 E2E를 덧붙이지 않는다.
-- acceptance가 done 전 전체 스위트 성공을 요구하면 통과로 체크하지 말고, 최종 관문 인계로 바꾸는 안을 gusta-create-task(묶음은 조정자)로 승인받는다 — 승인된 예외는 따르고 미승인·미지원이면 parked.
+- acceptance가 done 전 전체 스위트 성공·관찰 pass를 요구하면 통과로 체크하지 말고, 최종 관문 인계로 바꾸는 안을 gusta-create-task(묶음은 조정자)로 승인받는다 — 승인된 예외는 따르고 미승인·미지원이면 parked.
 
 ## 5. 마감
 `vibe task start`로 선점한 단독 태스크는 이 순서로만 닫는다(st·아카이브·STATE를 손으로 고치지 않는다).
-1. 충족한 acceptance는 `[v]`로 체크한다(`[x]` 아님). 인계한 AC로 blocked하지 않고 닫는다. 관찰 pass를 done 조건으로 쓴 acceptance는 gusta-create-task로 인계 기준으로 고친다.
+1. 충족한 acceptance는 `[v]`로 체크한다(`[x]` 아님). 인계한 AC로 blocked하지 않고 닫는다.
 2. result 네 줄 `- outcome:` / `- at:` 검증 SHA / `- verified:` 실제로 돌린 검사 / `- limits:` 한계 또는 `-`와 `- agent-acceptance:`를 쓴다. 이후에도 지킬 계약은 result에 묻지 말고 gusta-update-ssot로 올린다.
 3. `vibe task done T### --tag <tag> [--at <sha>]`.
 4. 출력 files와 관련 변경만 커밋한다(gusta-start 밖에서는 요청받았을 때만, push는 gusta-start 몫).

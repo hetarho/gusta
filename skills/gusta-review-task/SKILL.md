@@ -32,4 +32,4 @@ P1=정확성·보안 또는 주요 기능을 막는 결함, P2=수정이 필요�
 {"verdict":"changes_requested","summary":"Retry drops the idempotency key.","findings":[{"priority":"P1","where":"src/payment.ts:42","message":"On timeout, retry omits the original key and can charge twice. Preserve the key and add a timeout regression test."}]}
 ```
 
-실행기가 결과 제출을 맡으면 JSON만 반환한다. 보고는 novice에게 가능해진 동작과 수정 이유, expert에게 finding·커밋·승인 여부를 간결하게.
+보고는 novice에게 가능해진 동작과 수정 이유, expert에게 finding·커밋·승인 여부를 간결하게.

@@ -32,6 +32,7 @@ import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
+import { OBSERVE_HINT } from './observe.mjs'
 
 export { vibeSession }
 const execute = promisify(execFile)
@@ -570,7 +571,8 @@ export async function vibeStatus(options = {}, injected = {}) {
   const context = workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true }) : null
   const settings = context?.settings ?? await readSettings({ root })
   const result = { schemaVersion: 1, tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
-    settings: { land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) } }
+    settings: { land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
+    ...(settings.values.observe ? { observe: OBSERVE_HINT } : {}) }
   if (options.section) {
     if (options.section !== 'inbox') fail('status --section은 inbox를 지원합니다.')
     const lines = context ? (await coordView(context, { fetch: options.fetch !== false, tag: options.tag, injected })).doc.inbox : null

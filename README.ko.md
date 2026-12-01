@@ -95,6 +95,7 @@ spec 문서는 영어 압축 표기로, 인터뷰·질문·보고는 사용자 �
 | `/gusta-showcase` | 변형 2~6개를 실제 코드로 병렬 구현해 변형마다 포트 하나씩 띄우거나(또는 같은 측정으로 비교) 메인을 디자인 모드로 다듬어 다른 안의 장점을 합치고 반영·문서 갱신 |
 | `/gusta-self-improve` | 전용 worktree·세션 브랜치에서 개선 제안을 승인하고 검토된 결과를 공동 후보로 검수·통합 — PR 없음 |
 | `/gusta-self-improve-remote` | 한 번 위임한 범위·예산 안에서 문제를 찾아 측정·구현·독립 검토 후 PR |
+| `/gusta-improve` | 큰 개선(대규모 리팩터링, self-improve가 사람 판단으로 미룬 일)을 가설 변형으로 만들어 같은 작업을 변형마다 돌려(`vibe ab bench`) 토큰·시간·검사 통과를 비교하고, 고른 안을 기획으로 넘김 |
 | `/gusta-init` | 미정인 설정(브랜치 전략, 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록)만 묻고 `spec/SETTINGS.md`에 저장 |
 | `/gusta-preference` | `spec/SETTINGS.md`를 표로 보여 주고, 말한 값만 바꿈 |
 | `/gusta-update` | 새 버전 확인 → 스킬 재설치 → `spec/` 이관 → 프로젝트 규칙 대조 → lint → 커밋 |
