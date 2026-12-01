@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.13
+
+Released: 2026-12-01.
+
+- Publishes the 0.17.12 changes below: 0.17.12's CI failed, so it never
+  reached npm.
+- Tests: the plan-cancellation test waits for the killed command to be reaped
+  (the shell forks it, so it can linger as a zombie on a loaded runner), and
+  `vibe ab bench` no longer shares a dev-server port with the A/B serve tests.
+
 ## 0.17.12
 
 Released: 2026-12-01.
