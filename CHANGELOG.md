@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.17.14
+
+Released: 2026-12-01.
+
+- `/gusta-update` now submits its installation and migration commits for
+  integration into the configured land branch. The project settings select
+  a remote push, local merge or pull request. The update reports the result.
+- A failed required browser check on the current candidate now puts the
+  integration gate in `failed`. `vibe integration accept` returns the repair
+  command. An existing `waiting-agent` gate with a saved required failure
+  accepts a descendant commit under the same token and original deadline.
+  The repaired SHA needs its own evidence. Pending required checks hold
+  landing, and optional failures do not require a repair.
+
 ## 0.17.13
 
 Released: 2026-12-01.
