@@ -79,6 +79,8 @@ test('메타 스킬 gusta-init·gusta-update는 CLI로 설정·이관하고 맡�
   assert.match(init, /vibe settings --set land=/); assert.match(init, /맡김/); assert.match(init, /migrate/)
   const update = await readFile(new URL('gusta-update/SKILL.md', skillsRoot), 'utf8')
   for (const pattern of [/gusta outdated/, /gusta install --dry-run/, /gusta migrate --dry-run/, /format\.missing/, /덮어쓰지 않는다/, /gusta-init/]) assert.match(update, pattern)
+  for (const pattern of [/vibe plan-push --commit <SHA>/, /vibe integration ready --tag <tag>/, /vibe integration finish --tag <tag>/, /land-via=pr/, /push=false.*--no-push/]) assert.match(update, pattern)
+  assert.doesNotMatch(update, /코드 반영\(`vibe push`\)은 하지 않는다/)
   // The managed block of CLAUDE.md/AGENTS.md is written by the CLI only, after the owner said yes once.
   for (const pattern of [/agent-block --check --json/, /`npx @haeram\/gusta agent-block`으로 적용/, /직접 편집하지 않는다/, /agent-block 미정이면 지침 파일을 쓰지 않고/]) assert.match(init, pattern)
   for (const pattern of [/`gusta install`, `gusta agent-block`, `gusta check` 순서/, /broken을 보고하면/, /승인받아/]) assert.match(update, pattern)

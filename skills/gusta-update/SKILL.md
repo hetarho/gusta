@@ -6,17 +6,17 @@ description: >-
 
 # gusta-update — 스킬셋 업데이트와 이관
 
-**역할: 업데이트 담당.** 버전 확인 → 프로젝트 규칙 조사 → 설치·이관 → 대조·검증 → 커밋. 제품 코드는 바꾸지 않고, 업데이트 요청을 프로젝트 정책 변경 승인으로 보지 않는다. 명령은 `npx @haeram/gusta@latest`로 실행한다(이하 `gusta`).
+제품 코드는 보존하고 정책 변경은 따로 승인받는다. 이하 `gusta`는 `npx @haeram/gusta@latest`다.
 
 ## 1. 시작 조건
-- 미커밋 변경이 있으면 멈추고 알린다(사용자 변경을 stash·커밋하지 않는다).
+- 미커밋 변경은 보존하고 멈춘다.
 - `vibe status --json`에 `design`이 있으면 디자인이 끝났는지 먼저 묻는다.
-- 이 checkout에서 `vibe loop`나 `work run`이 실행 중이면 끝난 뒤에 업데이트하라고 안내한다.
+- 이 checkout의 `vibe loop`·`work run`이 끝난 뒤 업데이트한다.
 - 맡김 세션에서는 업데이트하지 않고 `vibe inbox add --kind parked`로 남긴다.
-- 설치·이관·커밋 전에 land·deploy·plan·기본 브랜치 위라면 자기 소유 하위 브랜치로 옮긴다(다른 세션은 건드리지 않는다).
+- 최신 land에서 자기 소유 하위 브랜치를 만든다(land 미정·current면 현재 HEAD 기준). land 밖 커밋이 이 업데이트뿐인 작업 브랜치는 이어 쓴다.
 
 ## 2. 버전과 프로젝트 규칙
-- `gusta outdated`로 installed·latest·`changes`(installed 이후 CHANGELOG)를 본다. `error`면 레지스트리 조회 실패를 알리고 멈춘다.
+- `gusta outdated`의 installed·latest·`changes`를 본다. `error`면 조회 실패를 알리고 멈춘다.
 - 최신 버전이어도 설치·이관 전에 [프로젝트 규칙 대조](references/project-rules.md)(upgrade-context 전체 조사·테스트 감사·제품 지원 대조)를 끝낸다. 제품 단계가 미정이면 [제품 지원 정책](../gusta-create-architecture/references/product-support.md)의 최초 추천으로 연결한다.
 - package.json 의존성에 @haeram/gusta가 있으면 그 패키지 관리자로 올린다(예: `npm i -D @haeram/gusta@latest`, lockfile 포함).
 - `outdated`가 false면 설치 갱신만 건너뛰고 이관 확인(`gusta migrate --dry-run`)은 한다.
@@ -30,8 +30,10 @@ description: >-
 - `unset`이 있으면 gusta-init으로 정한다.
 - `gusta lint`로 이관이 더한 오류를 고치고 원래 있던 오류는 보고한다.
 
-## 4. 커밋·보고
-- 커밋을 나눈다: 설치(`.claude/`·`.codex/`·lock 파일·package.json·lockfile·블록이 갱신된 CLAUDE.md·AGENTS.md)는 `chore: update gusta <from> → <to>`, 이관(spec/만)은 `spec: migrate to gusta <to>`, 승인된 운영 문서는 그 경로의 지침대로 따로. 기획 발행은 프로젝트 지침과 SETTINGS plan의 충돌을 해결한 뒤에만 하고, 코드 반영(`vibe push`)은 하지 않는다.
+## 4. 커밋·반영·보고
+- 설치(스킬·의존성·lock·관리 블록)는 `chore: update gusta <from> → <to>`, 이관(spec/만)은 `spec: migrate to gusta <to>`, 승인된 운영 문서는 따로 커밋한다. 별도 plan에 발행할 때는 프로젝트 지침과의 충돌을 해결한 뒤 이관 커밋만 `vibe plan-push --commit <SHA>`로 올린다.
+- 미반영 업데이트가 있고 SETTINGS `land`가 브랜치면 `vibe integration ready --tag <tag>` 뒤 `vibe integration finish --tag <tag> --json`을 실행한다. `land-via=pr`이면 PR, merge는 `push=true`면 원격 land, `push=false`면 `--no-push`로 로컬 land에 반영한다. land 미정·current면 커밋만 남긴다.
+- [공동 마감](../gusta-start/references/verification.md)의 `nextAction`을 따르고 대상 브랜치·push SHA·PR·로컬 반영 또는 보류 사유를 보고한다.
 - 보고:
   - 버전(from → to)과 적용된 이관
   - 조사한 문서·범위와 제외·미확인, 해결한 충돌과 남은 판단, 보존한 프로젝트 규칙

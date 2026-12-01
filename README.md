@@ -98,7 +98,7 @@ Spec documents are written in compact English; interviews, questions and reports
 | `/gusta-improve` | Large or risky improvements (a big refactor, what self-improve parks for a person): turns them into hypothesis variants, runs the same task on each (`vibe ab bench`) to compare tokens, time and passing checks, and hands the one you pick to planning |
 | `/gusta-init` | Asks only the unset settings (branch strategy, automatic version bumps, the managed gusta block in CLAUDE.md/AGENTS.md) and saves them to `spec/SETTINGS.md` |
 | `/gusta-preference` | Shows `spec/SETTINGS.md` as a table and changes only the values you name |
-| `/gusta-update` | Checks for a new version, reinstalls the skills, migrates `spec/`, reconciles project rules, lints and commits |
+| `/gusta-update` | Reinstalls the skills, migrates `spec/`, checks project rules and lands the verified update according to the project's branch and push settings |
 | `/gusta-send-issue` | At the end of a session, reviews how GUSTA's skills and CLI behaved, shows the anonymized findings and, once you confirm, files them as an issue on [hetarho/gusta](https://github.com/hetarho/gusta/issues) |
 
 The other ten — `gusta-create-architecture`, `gusta-create-ssot`, `gusta-update-ssot`, `gusta-create-task`, `gusta-implement-task`, `gusta-review-code`, `gusta-doc-review`, `gusta-review-task`, `gusta-manage-work`, `gusta-create-narrative` — are internal: `/gusta-plan`, `/gusta-sketch` and `/gusta-start` call them. They are not hidden; the reviewers (`gusta-review-code`, `gusta-doc-review`) and `gusta-create-narrative` also answer a plain request such as "review the code for refactoring".

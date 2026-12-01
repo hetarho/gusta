@@ -98,7 +98,7 @@ spec 문서는 영어 압축 표기로, 인터뷰·질문·보고는 사용자 �
 | `/gusta-improve` | 큰 개선(대규모 리팩터링, self-improve가 사람 판단으로 미룬 일)을 가설 변형으로 만들어 같은 작업을 변형마다 돌려(`vibe ab bench`) 토큰·시간·검사 통과를 비교하고, 고른 안을 기획으로 넘김 |
 | `/gusta-init` | 미정인 설정(브랜치 전략, 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록)만 묻고 `spec/SETTINGS.md`에 저장 |
 | `/gusta-preference` | `spec/SETTINGS.md`를 표로 보여 주고, 말한 값만 바꿈 |
-| `/gusta-update` | 새 버전 확인 → 스킬 재설치 → `spec/` 이관 → 프로젝트 규칙 대조 → lint → 커밋 |
+| `/gusta-update` | 스킬 재설치와 `spec/` 이관을 검증하고 프로젝트의 브랜치·push 설정대로 반영 |
 | `/gusta-send-issue` | 세션 끝에 GUSTA 스킬·CLI가 어떻게 동작했는지 돌아보고, 익명화한 개선 사항을 보여 준 뒤 확인하면 [hetarho/gusta](https://github.com/hetarho/gusta/issues)에 이슈로 올림 |
 
 나머지 10종 — `gusta-create-architecture`, `gusta-create-ssot`, `gusta-update-ssot`, `gusta-create-task`, `gusta-implement-task`, `gusta-review-code`, `gusta-doc-review`, `gusta-review-task`, `gusta-manage-work`, `gusta-create-narrative` — 은 `/gusta-plan`·`/gusta-sketch`·`/gusta-start`가 부르는 내부 스킬입니다. 숨기지는 않아서, 리뷰 스킬(`gusta-review-code`·`gusta-doc-review`)과 `gusta-create-narrative`는 "리팩토링할 데 있는지 코드 점검해줘"처럼 말해도 동작합니다.
