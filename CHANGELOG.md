@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
+
+Released: 2026-12-02.
 
 - **Breaking**: `gusta-plan`, `gusta-sketch` and `gusta-showcase` are now one
   planning skill, `/gusta-sketch`. It shapes an idea in conversation through
