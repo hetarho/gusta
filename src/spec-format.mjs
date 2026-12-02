@@ -66,6 +66,15 @@ export const parseRun = (value) => {
   return match ? { tool: match[1], model: match[2], effort: match[3] } : null
 }
 
+// A Git branch name as SETTINGS and documents write it: the shape `git check-ref-format --branch`
+// accepts, checked without Git.
+const BRANCH = /^(?!-)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)[A-Za-z0-9._/-]+(?<![./])$/
+export const isBranch = (value) => typeof value === 'string' && BRANCH.test(value) && value !== 'HEAD' && !value.endsWith('.lock')
+// A task's `ref:` — the prototype branch gusta-sketch stage 3 kept (`sketch/<slug>`), read for
+// reference only. Lint checks the shape; `vibe prune` deletes a sketch/ branch once only done tasks cite it.
+export const refValue = (value) => value && value !== '-' ? value : null
+export const SKETCH_BRANCH = 'sketch/'
+
 // FORMAT date: YYMMDD in UTC.
 export const yymmdd = (date = new Date()) => date.toISOString().slice(2, 10).replaceAll('-', '')
 

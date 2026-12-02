@@ -1,6 +1,7 @@
-import { access, rm, readFile } from 'node:fs/promises'
+import { access, rm, readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { git } from './workspace.mjs'
+import { quoteLine, quoteFields, refValue, SKETCH_BRANCH } from './spec-format.mjs'
 import { readRuntime, transaction, runtimeRoot } from './work-runtime.mjs'
 import { readSetting } from './settings.mjs'
 import { readTaskBoard } from './task-board.mjs'
@@ -184,6 +185,40 @@ async function pruneSessions(context, held = new Map()) {
   return { pruned, kept }
 }
 
+// gusta-sketch stage 3 keeps the chosen prototype as a reference branch sketch/<slug>, pushed to the
+// remote, and tasks cite it in `ref:`. It goes — local and remote — once a task in spec/tasks/done/
+// cites it and none in spec/tasks/ does. One no task cites yet (kept before stage 4) stays.
+async function pruneSketches(context) {
+  const { root, remote } = context
+  const pruned = [], kept = []
+  const cited = async (directory) => {
+    const byBranch = new Map()
+    for (const file of (await readdir(path.join(root, directory)).catch(() => [])).filter((name) => /^T\d{3,}\..+\.md$/.test(name))) {
+      const ref = refValue(quoteFields(quoteLine(await readFile(path.join(root, directory, file), 'utf8').catch(() => '')) ?? '').get('ref'))
+      if (ref?.startsWith(SKETCH_BRANCH)) byBranch.set(ref, [...byBranch.get(ref) ?? [], file.split('.')[0]])
+    }
+    return byBranch
+  }
+  const [active, done] = [await cited('spec/tasks'), await cited('spec/tasks/done')]
+  const local = (await git(root, ['for-each-ref', '--format=%(refname:lstrip=2)', `refs/heads/${SKETCH_BRANCH}`])).split('\n').filter(Boolean)
+  for (const branch of local) {
+    if (active.has(branch)) kept.push({ ref: branch, reason: `활성 태스크 ${active.get(branch).join(' ')}가 ref로 인용합니다.` })
+    else if (!done.has(branch)) kept.push({ ref: branch, reason: '아직 이 시안을 ref로 인용한 태스크가 없습니다.' })
+  }
+  const gone = [...done.keys()].filter((branch) => !active.has(branch))
+  if (!gone.length) return { pruned, kept }
+  const onRemote = remote ? new Set(((await git(root, ['ls-remote', '--heads', remote, ...gone.map((branch) => `refs/heads/${branch}`)], [2, 128])) ?? '')
+    .split('\n').map((line) => line.split('\t')[1]?.slice('refs/heads/'.length)).filter(Boolean)) : new Set()
+  for (const branch of gone) {
+    if (local.includes(branch)) {
+      if (await git(root, ['branch', '-D', branch], [1]) === null) { kept.push({ ref: branch, reason: '다른 작업 공간이 사용 중이라 보존합니다.' }); continue }
+      pruned.push(branch)
+    }
+    if (onRemote.has(branch) && await git(root, ['push', '--quiet', remote, '--delete', branch], [1, 128]) !== null) pruned.push(`${remote}/${branch}`)
+  }
+  return { pruned, kept }
+}
+
 // What an active work group still uses: its planning checkout (an adopted session worktree among
 // them), its owner session's checkout, and its units' workspaces. None of them is swept.
 async function heldByWork(context) {
@@ -209,6 +244,7 @@ export async function vibePrune(options = {}) {
   const held = await heldByWork(context)
   for (const entry of work.kept) if (entry.path && !held.has(path.resolve(entry.path))) held.set(path.resolve(entry.path), entry.reason)
   const sessions = await pruneSessions(context, held).catch((error) => ({ pruned: [], kept: [{ path: 'session worktrees', reason: error.message }] }))
-  const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept]
-  return { schemaVersion: 1, ok: true, pruned: [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned], cleaned: work.cleaned, kept: kept.slice(0, 20), keptCount: kept.length }
+  const sketches = await pruneSketches(context).catch((error) => ({ pruned: [], kept: [{ ref: `${SKETCH_BRANCH}*`, reason: error.message }] }))
+  const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept, ...sketches.kept]
+  return { schemaVersion: 1, ok: true, pruned: [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...sketches.pruned], cleaned: work.cleaned, kept: kept.slice(0, 20), keptCount: kept.length }
 }
