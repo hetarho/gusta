@@ -1,0 +1,37 @@
+# 3단계 — 프로토타입
+
+서로 다른 안을 코드까지 만든 변형을 포트마다 띄우고 사용자가 하나를 고른다. 고른 변형은 참고 브랜치로만 남는다 — 이 checkout에 반영하지 않고, 4단계 태스크가 `ref:`로 그 브랜치를 참고해 구현한다.
+
+SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../../gusta-start/references/usage.md)로 이 단계 전 기준선을 시작하고 마감 응답(실패·주차 포함)에 summary·로컬 artifact를 붙인다.
+
+## 1. 변형 설계
+- 2단계에서 왔으면 남긴 안 하나가 변형 하나다: 그 와이어프레임(`spec/ideation/<slug>/<name>.html`)을 프로젝트 코드로 옮긴다. 1단계에서 왔으면 몇 안을 볼지 묻고(기본 2, 최대 6) 요청을 한 문장 목표와 비교 축(디자인·UX·UI·기능·성능)으로 정리한다. 7개 이상 남았으면 줄이자고 묻는다.
+- 변형마다 접근 하나: 목표·제약은 같고 방식은 확실히 다르게(사소한 차이 여럿보다 의미 있는 차이 하나). 사용자가 말한 안은 그대로 쓴다.
+- 변형은 spec/을 고치지 않고 기존 SSOT 결정·계약을 지킨다. 결정을 바꿔야 성립하는 안이면 변형 설명에 그 결정 ID를 적는다(4단계 gusta-update-ssot 재료).
+- UI 비교에 백엔드·인증·시드 데이터가 필요하면 있는 샌드박스(Storybook, ARCH의 mock 스위치)를 $PORT로 띄우고, 없으면 [scaffold](scaffold.md)를 읽고 쓴다.
+
+## 2. 준비
+`vibe ab start <slug> --variants <n> --shared-file <공통> [--scaffold-prompt <file> | --scaffold <ref>] [--setup '<의존성 설치>'] [--reuse <의존성 폴더> ...] [--copy <미추적 파일> ...] --json`
+- 미커밋 변경으로 거절되면 사용자 변경을 임의로 커밋하지 않고 묻는다.
+- shared: 변형 공통 글 — 목표·제약·지킬 결정(`vibe brief` 블록)·볼 화면·완료 기준.
+- setup은 lockfile대로 설치(`npm ci` 등). `--copy`는 `.env.local`처럼 git에 없지만 실행에 필요한 파일만. `--reuse node_modules`(모노레포는 폴더마다)는 설치 대신 복사한다 — 오래된 설치·절대 symlink·postinstall 결과에 기대면 쓰지 않는다.
+
+## 3. 병렬 구현 — 하위 세션
+변형마다 그 변형의 접근만 `<dir>/<v>.md`에 쓰고 동시에 띄운다:
+- 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번(`--provider`는 사용자가 고를 때만). 한 변형만은 `--variant <v> --prompt-file <file>`.
+- 결과에 scaffoldTouched·scaffoldResidue가 있으면 [scaffold](scaffold.md)대로 처리한다.
+- 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
+- 변형은 영향 단위 테스트와 빠른 검사만 돌린다.
+
+## 4. 보여 주고 고르기
+- 화면이 있으면 `vibe ab serve <slug> --command '<개발 서버, 포트는 $PORT>' --json`(ARCH·package.json의 dev 스크립트, 예 `npm run dev -- --port $PORT`). 준비 실패(5xx·무응답)는 로그 tail로 원인을 보고하고 URL이 있다고 말하지 않는다. 3xx·4xx면 그 status도 말한다.
+- 사용자에게는 hub URL 하나만 준다 — 변형이 나란히 보이고 메모·choose를 남길 수 있다고 한 줄로. hub가 null이면 serve를 다시 돌린다. 빈 프레임은 앱이 frame을 막는 것 — 새 탭 링크로.
+- 성능·동작 비교는 `vibe ab exec <slug> --command '<측정 명령>' --repeat 3 --json`. 실행 사이의 흔들림보다 작은 차이는 차이라고 하지 않는다.
+- 비교표 하나: 변형 | 접근 | 측정값 | 볼 곳(view) | 장단점·위험. 추천은 근거와 함께 한 줄만.
+- 특정 변형을 고쳐 보고 싶다면(말 또는 메모) `vibe ab run <slug> --variant <v> --follow-up-file <요청만>` 뒤 `vibe ab serve <slug> --variant <v> --command …`(hot reload가 없으면 `--restart`).
+- 사용자가 다 봤다고 하면 `vibe ab status <slug> --json`의 feedback(메모·chosen)을 읽는다. chosen은 의사 표시일 뿐 — 확인받고 고른다.
+
+## 5. 남기기
+- 고르면 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
+- `pushed:false`면 이유를 보고에 남긴다 — 다른 기기는 그 브랜치를 볼 수 없다. scaffoldIncluded·scaffoldResidue가 있으면 그 내용을 4단계 태스크 impl notes에 mock이라고 적는다. 실제 데이터 연결이 남았으면 4단계에서 태스크로 만든다.
+- 고르지 않고 끝내면 `vibe ab stop <slug> --remove`(미커밋 변경으로 거절되면 버릴지 묻는다). 나중에 보겠다면 서버·hub를 두고 `vibe ab status <slug>`의 hub URL을 다시 준다 — 이 단계는 저장되지 않는다.

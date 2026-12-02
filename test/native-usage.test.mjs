@@ -245,8 +245,9 @@ test('native concurrent starts cannot overwrite a tag while its first baseline i
 })
 
 test('all orchestration entrypoints gate native baseline and completion reporting on the setting', async () => {
-  for (const skill of ['gusta-start', 'gusta-manage-work', 'gusta-self-improve', 'gusta-self-improve-remote', 'gusta-showcase', 'gusta-improve']) {
-    const text = await readFile(new URL(`../skills/${skill}/SKILL.md`, import.meta.url), 'utf8')
+  // gusta-sketch spends headless sessions only in its prototype stage, so its gate lives in that reference.
+  for (const skill of ['gusta-start', 'gusta-manage-work', 'gusta-self-improve', 'gusta-self-improve-remote', 'gusta-sketch/references/prototype', 'gusta-improve']) {
+    const text = await readFile(new URL(`../skills/${skill.includes('/') ? `${skill}.md` : `${skill}/SKILL.md`}`, import.meta.url), 'utf8')
     assert.match(text, /usage-measurement.*true.*시작 대화/, skill)
     assert.match(text, /references\/usage\.md/, skill)
     assert.match(text, /summary.*artifact/, skill)

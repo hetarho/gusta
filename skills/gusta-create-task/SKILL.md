@@ -9,7 +9,7 @@ description: >-
 **역할: 엔지니어.** SSOT 결정은 재논의하지 않고, 모호·모순은 추측으로 메우지 말고 gusta-update-ssot로 올린다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-plan을 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
+1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
 2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
@@ -32,6 +32,7 @@ ARCH·SSOT·코드에 답이 없는 것만 묻는다(스키마·인터페이스 
 ## 3. 분해
 - 태스크 1개 = 구현 세션이 **추가 질문 없이** 완주하는 단위다(필요한 결정은 여기서 끝내 impl notes에). 상한: 관심사 하나·모듈 경계 하나, 테스트를 뺀 touches 5개 이하, 단위 상한(기본 60분) 안. 쓴 뒤 `vibe brief T### --json`의 `size.budget.over`가 비어 있지 않으면 도메인·모듈별로 쪼갠다. `contextChars`가 크면 쪼개지 말고 gusta-doc-review로 SSOT를 줄인다. 큰 파일은 impl notes에 읽을 범위를 적는다. 기준 창은 `gusta agents --json`의 `minContext`다(null이면 위 상한만).
 - **실행 추천 `run:`**: `gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합을 쓴다. 설계 판단·여러 모듈 계약은 높은 score, 기계적 변경·문서는 낮은 score. 높은 조합이 필요해 보이면 먼저 쪼갤 수 있는지 보고, score 9 이상이면 impl notes에 이유 한 줄. `agents`가 미정이면 `run:-`으로 두고 inbox `suggest`로 gusta-init을 권한다.
+- **참고 브랜치 `ref:`**: gusta-sketch가 넘긴 프로토타입 브랜치를 그 구현을 쓰는 태스크에 적는다(없으면 `-`). 브랜치에 남은 mock·scaffold는 impl notes에 적는다.
 - **explore**: 측정해서 정하는 일(보정·튜닝·밸런스)은 `explore:<시간>`(예 `2h`) 태스크로 분리하고 acceptance에 `- [ ] exit: <시간이 다 되면 무엇을 기록하고 done인지>`를 둔다 — 끝은 기준 통과가 아니라 exit다. 규칙 변경이 필요하면 gusta-update-ssot 거리로 impl notes에 적고, lane에 넣지 않는다(후속 포함).
 - **lane**: 단독이면 `lane:-`. 여러 세션의 병렬 묶음을 설계할 때만 [기반 → 줄기 → 통합](references/lanes.md)을 읽는다.
 - **acceptance**: 관찰 가능한 동작·주 검증 방법·owner/stage를 템플릿 둘째 줄대로 적는다. acceptance·검증 줄에는 태스크 단계 영향 검사만 쓰고, 전체 검수는 공동 고정 후보, 지원 브라우저 호환 검사는 CI에 맡긴다(integration 관찰 pass도 최종 관문 몫, 반영 뒤 CI에서만 관찰하는 AC는 stage `post-land`, 명령이 실제로 돌리는 범위를 확인한다). 저위험 문구·스타일, 소스 문자열/구현 추종 테스트를 의무로 만들지 않는다. 프로젝트가 명시한 더 엄격한 의무는 [규칙 대조](../gusta-update/references/project-rules.md)로 승인받기 전까지 보존한다(미승인·미지원이면 parked).

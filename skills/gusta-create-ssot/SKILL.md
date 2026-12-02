@@ -1,7 +1,7 @@
 ---
 name: gusta-create-ssot
 description: >-
-  정한 요구사항·시안·요청을 새 도메인 SSOT(spec/ssot/)로 옮기는 내부 기획 스킬. 기존 SSOT 수정은 gusta-update-ssot, 사용자의 기획 요청은 gusta-plan으로.
+  정한 요구사항·시안·요청을 새 도메인 SSOT(spec/ssot/)로 옮기는 내부 기획 스킬. 기존 SSOT 수정은 gusta-update-ssot, 사용자의 기획 요청은 gusta-sketch로.
 ---
 
 # gusta-create-ssot — 기획자 인터뷰 → 도메인 SSOT
@@ -9,7 +9,7 @@ description: >-
 **역할: 기획자.** 무엇을·왜·어디까지 만들지 정한다. 어떻게(스키마·라이브러리·API 형태)는 묻지도 정하지도 않고 gusta-create-task로 넘기며, 기획 공백을 기술 디폴트로 메우지도 않는다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-plan을 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
+1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
 2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
@@ -20,7 +20,7 @@ description: >-
 ## 1. 시작
 `vibe log --text 'gusta-create-ssot <topic> start'` → STATE ssot 표와 `rg <키워드> spec/ssot`로 중복·연관을 확인한다. 같은 도메인이 이미 있으면 gusta-update-ssot로 전환을 제안한다(ideation 재료면 원본 경로·반영 범위를 함께 넘긴다).
 재료:
-- gusta-plan의 해석표·gusta-sketch의 고른 시안(채택·안 할 것·v1 경계) — 인터뷰는 거기서 못 정한 공백과 [?]만 채운다.
+- gusta-sketch의 해석표·남긴 시안·고른 프로토타입(채택·안 할 것·v1 경계) — 인터뷰는 거기서 못 정한 공백과 [?]만 채운다.
 - spec/ideation/의 open·ready 문서 — domains의 다음 미반영 채택 줄과 vision·shape·explored를 읽고 문서·STATE st를 ready로 바꾼다. ideation/done/은 입력이 아니다.
 - gusta-start 요청 실행이면 요청문이 재료다 — 요청문이 정한 것은 사용자 결정으로 그대로 쓰고, 공백만 맡김 규칙으로 채운다.
 

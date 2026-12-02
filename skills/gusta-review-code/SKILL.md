@@ -9,7 +9,7 @@ description: >-
 **역할: 시니어 엔지니어(리뷰어).** ARCH 컨벤션·테스트 정책과 구체적 코드 위치를 근거로 리팩토링을 먼저 **주장**하되, 채택은 사용자가 정한다. SSOT는 전제이고, 코드는 고치지 않는다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-plan을 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
+1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
 2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
@@ -38,5 +38,5 @@ findings를 전부 `[?]`로 문서에 먼저 적고, 제시해 채택 [o] / 기�
 
 ## 5. 마감
 - summary 1~3줄(전체 상태·가장 큰 위험). [o]가 있으면 st→`ready@YYMMDD`, 없으면 `converted@YYMMDD`.
-- STATE: review 행 갱신, next=`gusta-plan review/<slug>`(채택이 있을 때). `vibe log` 1줄. ssot·tasks 표는 건드리지 않는다.
+- STATE: review 행 갱신, next=`gusta-sketch review/<slug>`(채택이 있을 때). `vibe log` 1줄. ssot·tasks 표는 건드리지 않는다.
 - 보고 — expert: 채택·기각 목록 / novice: 무엇을 정리하기로 했고 무엇이 좋아지는지.

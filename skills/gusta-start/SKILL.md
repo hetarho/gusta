@@ -9,7 +9,7 @@ description: >-
 **역할: 진행자.** 이미 구상된 태스크를 사람 없이 끝까지 실행시킨다 — 실행 순서·커밋·진행 표시·결정함·보고서를 지킨다. 기획·기술 판단은 고른 스킬이 한다. loop 단위 세션(`GUSTA_VIBE_UNIT=1`)은 이 스킬 대신 [단위 계약](references/unit.md)을 따른다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-plan을 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
+1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
 2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
@@ -22,7 +22,7 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 1. `vibe status --tag <tag> --json`을 본다. 원격이 앞서 있으면 깨끗한 트리에서 sync한다. 실행기 밖 초기화·선점이 필요할 때만 [세션 절차](references/session.md)를 읽는다.
 2. SETTINGS `usage-measurement`가 true인 시작 대화는 분기 전에 [사용량 기준선](references/usage.md)을 시작하고, 아래 조기 종료에도 5절의 Markdown 보고·채팅 요약/링크를 붙인다.
 3. 멈추는 경우 — 한 줄로 끝낸다:
-   - 기획 변경 요청 인자 없이 실행할 태스크가 없으면(route `sketch-first`): "실행할 태스크가 없습니다 — /gusta-plan으로 먼저 기획하고 태스크까지 만드세요". 미룬 구상·태스크로 안 쪼갠 SSOT 변경·채택 review가 있으면 목록을 붙인다.
+   - 기획 변경 요청 인자 없이 실행할 태스크가 없으면(route `sketch-first`): "실행할 태스크가 없습니다 — /gusta-sketch로 먼저 기획하고 태스크까지 만드세요". 미룬 구상·태스크로 안 쪼갠 SSOT 변경·채택 review가 있으면 목록을 붙인다.
    - route `design`: "디자인이 열려 있습니다 — /gusta-design-mode로 마감한 뒤 다시 실행하세요".
    - `settings.unset`에 `agents`: gusta-init으로 보낸다.
 4. 쓰기 전에 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다.
@@ -42,7 +42,7 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 | dep 충족 todo·자기 doing | `vibe loop` — 단위가 태스크 1개씩 gusta-implement-task로 |
 | 작은 버그·문구·스타일 수정 요청 | 아래 경량 경로 |
 | route repair(FORMAT 밖 st, 손으로 닫은 태스크) | 문서·STATE를 FORMAT에 맞게 복구하고 gusta-implement-task 5절로 마감 후 lint(정상 완료 기록 보존) |
-| inbox 정리 요청 | `vibe inbox list`에서 확인받은 것만 `vibe inbox resolve --id <id> --log '<한 줄>'`(결정을 바꾸는 요청은 /gusta-plan) |
+| inbox 정리 요청 | `vibe inbox list`에서 확인받은 것만 `vibe inbox resolve --id <id> --log '<한 줄>'`(결정을 바꾸는 요청은 /gusta-sketch) |
 | 원격에서 이어가기·상태 보존만 | 수정·반영 없이 `vibe checkpoint --handoff --tag <tag>` |
 | 일 없음·parked만 남음 | 미반영 CI 수정·해결 가능한 blocked부터. ARCH에 활성·기한 도래한 지속 개선 위임이 있으면 gusta-self-improve-remote 한 사이클, 없으면 마감 |
 

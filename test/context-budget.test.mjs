@@ -8,14 +8,14 @@ import { agentPrompt } from '../src/agent-adapter.mjs'
 const BUDGET = {
   description: 340, // each frontmatter description: rides in every target session
   descriptions: 5200, // all of them together
-  commonRules: 1600, // the five common rules, repeated in 17 spec skills
+  commonRules: 1600, // the five common rules, repeated in 15 spec skills
   skill: 11200, // one SKILL.md
-  skills: 130000, // every SKILL.md together
+  skills: 122000, // every SKILL.md together
   unitContract: 3800, // gusta-start/references/unit.md
   taskUnitPrompt: 12800, // the prompt of one loop unit with a task (contract + gusta-implement-task)
   unitPrompt: 6000, // the prompt of one loop unit without a task
   claudeMd: 11000, // this repository's CLAUDE.md, loaded in every development session
-  references: 124000, // every skills/*/references/*.md together: each is read on demand, then paid in full
+  references: 131400, // every skills/*/references/*.md together: each is read on demand, then paid in full
   verificationRef: 6800, // gusta-start/references/verification.md: linked from gusta-start's close and the implementation skills
   loopControlRef: 4900, // gusta-start/references/loop-control.md
   sessionRef: 5300, // gusta-start/references/session.md
@@ -62,8 +62,8 @@ test('SKILL.md 본문과 공통 규칙의 상한', async () => {
   for (const { name, text } of all) assert.ok(bytes(text) <= BUDGET.skill, over(`${name}/SKILL.md`, bytes(text), BUDGET.skill))
   const total = all.reduce((sum, { text }) => sum + bytes(text), 0)
   assert.ok(total <= BUDGET.skills, over('SKILL.md total', total, BUDGET.skills))
-  const plan = all.find(({ name }) => name === 'gusta-plan').text
-  const lines = plan.split('\n')
+  const sketch = all.find(({ name }) => name === 'gusta-sketch').text
+  const lines = sketch.split('\n')
   const rules = lines.slice(lines.indexOf('## 공통 규칙 (모든 spec 스킬)'), lines.indexOf('## 공통 규칙 (모든 spec 스킬)') + 6).join('\n')
   assert.ok(bytes(rules) <= BUDGET.commonRules, over('common rules', bytes(rules), BUDGET.commonRules))
 })

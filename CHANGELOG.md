@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking**: `gusta-plan`, `gusta-sketch` and `gusta-showcase` are now one
+  planning skill, `/gusta-sketch`. It shapes an idea in conversation through
+  four stages, and the user can skip any of them: 1 ideate, 2 visualize
+  (quick wireframes drawn with the project's own UI components), 3 prototype
+  (coded variants) and 4 document (SSOT and tasks). Each round shows the
+  stage progress. At the end of a stage the user continues, moves to the
+  next stage, skips ahead or stops. Updating removes the old `gusta-plan`
+  and `gusta-showcase` skill folders.
+- `/gusta-sketch` saves progress only when a stage ends. It writes the
+  ideation document's `stage:` and that stage's section (`## views`,
+  `## prototype`), then runs `vibe plan-push`. Another device runs
+  `vibe plan-sync` and `/gusta-sketch <slug>` to resume after the last
+  finished stage. An unfinished stage starts again. Kept wireframes are
+  committed under `spec/ideation/<slug>/` and deleted at conversion.
+- **Breaking**: `vibe ab main` and `vibe ab pick` are removed, and so is
+  gusta-design-mode's showcase path. A chosen prototype is no longer
+  adopted into the checkout. `vibe ab keep <slug> --variant <v>` keeps it as
+  a reference branch (`sketch/<slug>`, without the mock scaffold) and pushes
+  it when a remote exists. Stage-4 tasks cite the branch in a new optional
+  `ref:` task field, and the implementer reads it as a reference.
+  `vibe prune` deletes the branch once every task that cites it is done.
+
 ## 0.17.14
 
 Released: 2026-12-01.

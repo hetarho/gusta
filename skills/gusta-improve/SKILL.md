@@ -9,7 +9,7 @@ description: >-
 **역할: 큰 개선 진행자.** 넓거나 되돌리기 어려운 개선을 가설 변형으로 검증해 근거를 만들고, 고르는 것은 사용자다. 사용자가 직접 부를 때만 쓴다 — 맡김에서는 실행하지 않는다. 변형 구현은 하위 세션, 측정은 CLI가 한다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-plan을 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
+1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
 2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
@@ -26,11 +26,11 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../g
 - 모델 없이 재는 지표(대표 작업이 읽을 파일·바이트, 목표 코드까지 여는 파일 수, `vibe ab exec`의 검사 시간)로 먼저 거른다. 움직이지 않는 가설은 실행 측정 전에 버린다.
 
 ## 3. 변형과 측정
-- `vibe ab start <slug> --variants <가설 수+1> --json`: a는 손대지 않은 기준선, 나머지는 가설 하나씩. 준비·`vibe ab run`은 [gusta-showcase 2·3절](../gusta-showcase/SKILL.md)대로 하되 가설 검증에 필요한 만큼만 바꾸고 동작을 보존한다.
+- `vibe ab start <slug> --variants <가설 수+1> --json`: a는 손대지 않은 기준선, 나머지는 가설 하나씩. 준비·`vibe ab run`은 [gusta-sketch 프로토타입 2·3절](../gusta-sketch/references/prototype.md)대로 하되 가설 검증에 필요한 만큼만 바꾸고 동작을 보존한다.
 - 측정은 `vibe ab bench <slug> --prompt-file <대표 작업> --repeat <n> --command '<acceptance 검사>' --json`을 백그라운드로 한 번 돌리고 기다리는 동안 모델을 부르지 않는다. 처음이면 `--variant a`로 cv부터 본다.
 - 지표·임계값은 [실험 루프](../gusta-self-improve-remote/references/experiments.md)처럼 측정 전에 고정한다. cv보다 작은 차이, 검사 실패·미완료가 섞인 차이는 미확정이다 — 반복을 늘릴지는 예산 안에서 사용자가 정한다.
 
 ## 4. 고르기와 넘기기
 - 비교표 하나: 변형 | 가설 | 토큰 중앙값(vsFirst) | 시간 | 통과 | cv | 위험·되돌림. 추천은 근거와 한 줄.
-- 결과는 대상이 있던 review 문서(없으면 gusta-review-code 1절대로 새로)에 수치·변형 커밋과 함께 적는다. 고른 안 [o]는 gusta-plan이 태스크화하고 큰 변경은 lane으로 나눈다. 기각·미확정도 이유와 수치를 notes에 남긴다.
+- 결과는 대상이 있던 review 문서(없으면 gusta-review-code 1절대로 새로)에 수치·변형 커밋과 함께 적는다. 고른 안 [o]는 gusta-sketch가 태스크화하고 큰 변경은 lane으로 나눈다. 기각·미확정도 이유와 수치를 notes에 남긴다.
 - 마감은 `vibe ab stop <slug> --remove`. 이 스킬은 코드를 반영하지 않는다.

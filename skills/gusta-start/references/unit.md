@@ -4,7 +4,7 @@
 
 ## 할 일
 - 배정된 태스크 1개를 gusta-implement-task로 done까지 끝낸다. 또는 회복 지시가 요구한 **기획 한 조각**(gusta-update-ssot, 새 도메인이면 gusta-create-ssot, 이어서 gusta-create-task)을 같은 세션에서 끝낸다. 그 뒤 다른 일로 넘어가지 않는다.
-- 태스크로 안 쪼갠 SSOT 변경·review·ideation은 기획하지 않는다 — 사용자의 /gusta-plan 몫이다.
+- 태스크로 안 쪼갠 SSOT 변경·review·ideation은 기획하지 않는다 — 사용자의 /gusta-sketch 몫이다.
 - 기획 조각은 `vibe plan-sync`로 시작하고, spec/만 담은 기획 커밋 직후 `vibe plan-push`한다. ID 충돌로 거절되면 다시 채번해 올린다. 그래도 실패하면 parked로 남기고 그 태스크를 구현하지 않는다.
 - route repair(FORMAT 밖 st, 손으로 닫은 태스크)면 문서·STATE를 FORMAT에 맞게 복구하고 gusta-implement-task 5절로 마감한 뒤 lint한다. 정상 완료 기록은 보존한다.
 

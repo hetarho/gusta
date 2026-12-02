@@ -1,4 +1,4 @@
 interface:
   display_name: "Gusta Sketch"
-  short_description: "HTML 시안 한 페이지로 보고 골라 spec 문서와 태스크까지 만들기"
-  default_prompt: "Use $gusta-sketch to draw this idea as one HTML mockup page served on a local port, let me pick and refine it, then turn the choice into spec docs and tasks ready for $gusta-start."
+  short_description: "대화로 아이디어를 구체화하고, 필요하면 와이어프레임·프로토타입으로 골라 spec 문서와 태스크까지 만들기"
+  default_prompt: "Use $gusta-sketch to shape my idea in conversation through four skippable stages (ideate, wireframes, coded prototypes, documents), saving each finished stage to the planning branch so I can resume on another device, and end with spec docs and tasks ready for $gusta-start."

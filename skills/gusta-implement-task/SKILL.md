@@ -9,7 +9,7 @@ description: >-
 **역할: 엔지니어.** SSOT·ARCH대로 구현한다. 기획 공백은 gusta-update-ssot, 기술 결정 누락은 gusta-create-task로 올리고 코드로 정하지 않는다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-plan을 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
+1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
 2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
@@ -28,6 +28,7 @@ brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. �
 - **낮은 결합·높은 응집**: 한 모듈 한 책임, 바깥 세계(DB·네트워크·파일·시간·난수)는 경계에서 주입한다. 테스트가 무거워지면(실제 서비스·큰 fixture·timeout 상향) 테스트가 아니라 touches 안의 구조를 고쳐 순수 로직을 분리한다.
 - 새 함수·타입·상수 전에 `rg`로 기존 것을 찾아 재사용한다(impl notes의 공용 위치 우선). 조정 가능한 수치는 정의된 설정을 이름으로 읽고(impl notes에 숫자가 있어도), 새 설정은 실제로 읽히게 연결한다.
 - touches 밖은 고치지 않고 result limits에 남긴다 — 단독의 공용 helper 이동만 예외다(limits에 적는다). 결정을 적용해야 하는데 어느 태스크에도 없는 대상은 inbox `suggest`로 올리고 `[v]`로 체크하지 않는다.
+- 태스크 `ref:`가 브랜치면(gusta-sketch 프로토타입) 없을 때 원격에서 fetch해 `git diff HEAD...<ref>`를 참고한다 — 그대로 합치지 않고, touches·acceptance가 기준이다.
 - 단독 구현을 서브에이전트로 나누지 않는다.
 - explore는 시작 시각·timebox를 기록하고 측정값을 result에 쌓다가, 시간이 다 되면 exit대로 끝낸다.
 

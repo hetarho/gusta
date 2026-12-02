@@ -44,22 +44,31 @@ test('메타 스킬 gusta-preference는 공통 규칙 없이 CLI(vibe settings)�
   assert.match(text, /`agent-block`을 바꿨으면 `npx @haeram\/gusta agent-block`\(false로 바꿨으면 `--remove`\)을 실행/)
 })
 
-test('spec 스킬은 gusta-plan·gusta-sketch·gusta-self-improve·gusta-showcase·gusta-improve를 포함해 18종이고 모두 공통 규칙 5줄을 가진다', async () => {
+test('spec 스킬은 gusta-sketch·gusta-self-improve·gusta-improve를 포함해 16종이고 모두 공통 규칙 5줄을 가진다', async () => {
   const rules = await commonRules()
-  assert.deepEqual([...rules.keys()].sort(), ['gusta-create-architecture', 'gusta-create-narrative', 'gusta-create-ssot', 'gusta-create-task', 'gusta-design-mode', 'gusta-doc-review', 'gusta-implement-task', 'gusta-improve', 'gusta-manage-work', 'gusta-plan', 'gusta-review-code', 'gusta-review-task', 'gusta-self-improve', 'gusta-self-improve-remote', 'gusta-showcase', 'gusta-sketch', 'gusta-start', 'gusta-update-ssot'])
+  assert.deepEqual([...rules.keys()].sort(), ['gusta-create-architecture', 'gusta-create-narrative', 'gusta-create-ssot', 'gusta-create-task', 'gusta-design-mode', 'gusta-doc-review', 'gusta-implement-task', 'gusta-improve', 'gusta-manage-work', 'gusta-review-code', 'gusta-review-task', 'gusta-self-improve', 'gusta-self-improve-remote', 'gusta-sketch', 'gusta-start', 'gusta-update-ssot'])
 })
 
-// gusta-plan is the spoken planning entry: requirements at once or by conversation end as pushed tasks.
-test('gusta-plan: 해석표로 정하고 태스크까지 만들어 plan-push하며, 볼 것은 sketch·비교할 것은 showcase로 넘긴다', async () => {
+// gusta-sketch is the one planning entry: four skippable stages, each saved to the ideation document when it ends.
+test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서화)를 건너뛸 수 있고 마친 단계만 저장해 다른 기기에서 이어 간다', async () => {
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
-  const plan = await read('gusta-plan/SKILL.md')
-  for (const pattern of [/요구사항 묶음[^\n]*2절 해석표를 한 번에[^\n]*3절 대화부터/, /\*\*정함\*\*[^\n]*다시 묻지 않는다/, /\*\*민감\*\*[^\n]*`\[\?\]`/, /요구사항을 조용히 버리지 않는다/,
-    /gusta-create-task로 실행할 태스크까지/, /`vibe plan-push`/, /올라가지 않은 것을 올렸다고 보고하지 않는다/, /코드 반영\(`vibe push`\)은 하지 않는다/,
-    /\*\*볼 것\*\*[^\n]*gusta-sketch 2절/, /\*\*비교할 것\*\*[^\n]*\/gusta-showcase를 제안한다[^\n]*태스크로 만들지 않는다/, /\[미룬 구상 기록\]\(references\/ideation\.md\)/]) assert.match(plan, pattern)
-  // One ideation procedure and template, shared by both planning entries.
-  assert.match(await read('gusta-plan/references/ideation.md'), /\[템플릿\]\(\.\.\/assets\/ideation\.md\)/)
-  assert.match((await read('gusta-plan/assets/ideation.md')).split('\n')[0], /^# IDEATION <slug>$/)
-  assert.match(await read('gusta-sketch/SKILL.md'), /\[미룬 구상 기록\]\(\.\.\/gusta-plan\/references\/ideation\.md\)/)
+  const sketch = await read('gusta-sketch/SKILL.md')
+  for (const pattern of [/\| 1 아이디어 \|[^\n]*화면 배치는 아직 정하지 않는다/, /\| 2 시각화 \|/, /\| 3 프로토타입 \|/, /\| 4 문서화 \|/,
+    /진행 줄을 보인다/, /어느 단계든 건너뛸 수 있다/, /이 단계 계속 \/ 이 단계를 마치고 다음 단계[^\n]*여기서 멈춤/,
+    /\*\*단계 저장\*\*: 라운드마다가 아니라 단계를 마칠 때만[^\n]*`stage:`[^\n]*`vibe plan-push`/, /`stage:`\(마친 단계\) 다음 단계부터 이어 간다[^\n]*저장되지 않은 단계는 처음부터/,
+    /요구사항 묶음[^\n]*해석표를 한 번에/, /\*\*정함\*\*[^\n]*다시 묻지 않는다/, /\*\*민감\*\*[^\n]*`\[\?\]`/, /요구사항을 조용히 버리지 않는다/,
+    /\[시각화\]\(references\/visualize\.md\)/, /대상 프로젝트의 UI 컴포넌트/, /\[프로토타입\]\(references\/prototype\.md\)/, /`vibe ab keep`으로 참고 브랜치에만 남기고 이 checkout에 반영하지 않는다/,
+    /gusta-create-task로 실행할 태스크까지/, /`ref:`에 그 브랜치를 적는다/, /올라가지 않은 것을 올렸다고 보고하지 않는다/, /코드 반영\(`vibe push`\)은 하지 않는다/, /\[단계 기록\]\(references\/ideation\.md\)/]) assert.match(sketch, pattern)
+  const record = await read('gusta-sketch/references/ideation.md')
+  assert.match(record, /\[템플릿\]\(\.\.\/assets\/ideation\.md\)/); assert.match(record, /단계를 마칠 때만/); assert.match(record, /`vibe plan-push`/)
+  assert.match((await read('gusta-sketch/assets/ideation.md')).split('\n')[0], /^# IDEATION <slug>$/)
+  const visualize = await read('gusta-sketch/references/visualize.md')
+  for (const pattern of [/ARCH의 디자인 토큰·공용 컴포넌트/, /`vibe sketch serve <slug> --json`/, /`spec\/ideation\/<slug>\/`로 복사/]) assert.match(visualize, pattern)
+  const prototype = await read('gusta-sketch/references/prototype.md')
+  for (const pattern of [/이 checkout에 반영하지 않고/, /`vibe ab keep <slug> --variant <v>/, /`pushed:false`면 이유를 보고/, /\[scaffold\]\(scaffold\.md\)/]) assert.match(prototype, pattern)
+  assert.doesNotMatch(prototype + sketch, /ab main|ab pick/)
+  assert.match(await read('gusta-create-task/SKILL.md'), /\*\*참고 브랜치 `ref:`\*\*/)
+  assert.match(await read('gusta-implement-task/SKILL.md'), /`ref:`[^\n]*그대로 합치지 않고/)
 })
 
 test('공통 규칙 1번은 미정 설정(settings.unset)을 gusta-init으로 정하게 하고 맡김은 묻지 않는다', async () => {
@@ -177,12 +186,12 @@ test('검증 단계 계약: 태스크 영향 검사·공동 후보 전체 검수
 })
 
 // gusta-improve: the large improvements self-improve parks, measured as hypothesis variants; the person picks.
-test('gusta-improve: 사용자가 부를 때만, observe·review·parked에서 대상을 고르고 ab bench로 측정해 고른 안을 gusta-plan으로 넘긴다', async () => {
+test('gusta-improve: 사용자가 부를 때만, observe·review·parked에서 대상을 고르고 ab bench로 측정해 고른 안을 gusta-sketch로 넘긴다', async () => {
   const text = await readFile(new URL('gusta-improve/SKILL.md', skillsRoot), 'utf8')
   assert.match(text, /사용자가 직접 부를 때만/); assert.match(text, /맡김에서는 실행하지 않는다/)
   assert.match(text, /vibe observe show --json/); assert.match(text, /inbox parked/)
   assert.match(text, /vibe ab bench <slug> --prompt-file/); assert.match(text, /모델을 부르지 않는다/); assert.match(text, /--variant a/)
-  assert.match(text, /gusta-plan이 태스크화/); assert.match(text, /코드를 반영하지 않는다/)
+  assert.match(text, /gusta-sketch가 태스크화/); assert.match(text, /코드를 반영하지 않는다/)
   const improve = await readFile(new URL('gusta-self-improve/SKILL.md', skillsRoot), 'utf8')
   assert.match(improve, /vibe observe show --json/); assert.match(improve, /gusta-improve 후보/)
 })
