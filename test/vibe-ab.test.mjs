@@ -8,8 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
-import { abStart, abRun, abServe, abExec, abStatus, abMain, abPick, abStop, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
-import { vibeDesign } from '../src/vibe-design.mjs'
+import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
 import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain } from '../src/vibe-ab-hub.mjs'
 
 const exists = (file) => access(file).then(() => true, () => false)
@@ -34,8 +33,6 @@ const scaffolding = async ({ job, log }) => {
 }
 const capture = (jobs, fake) => async (input) => { jobs.push(input.job); return fake(input) }
 const noFlags = async () => []
-// The person makes a variant the main (design mode opens on its worktree) and says the design is done: pick moves it here.
-const adopt = async (options) => { await abMain({ tag: 'ab1', ...options }); return abPick(options) }
 // After hooks run in registration order: the stop goes in before the fixture's cleanup removes the
 // record, so a failed assertion cannot leak servers or the hub.
 async function project(t, ...slugs) {
@@ -93,37 +90,28 @@ test('variants get their own branch, worktree, port and host-made commit, then s
   // The hub shows each variant's latest measurement next to its frame.
   const measuredPage = await (await fetch(served.hub)).text()
   for (const entry of measured.variants) assert.ok(measuredPage.includes(`median ${entry.medianMs} ms · exit 0,0 · <code>${entry.tail.at(-1)}</code>`), entry.variant)
-  // Pick ends a design: without a main there is none.
-  await assert.rejects(abPick({ targetRoot: root, slug: 'hero' }), /vibe ab main hero/)
-  await assert.rejects(abMain({ targetRoot: root, slug: 'hero', variant: 'b' }), /세션 tag/)
-  // Making b the main opens design mode here (off the protected branch) on b's worktree; every server and the hub stay.
+  // Keep names the variant and runs from the checkout that started the comparison.
   const before = await git(root, 'rev-parse', 'HEAD'), b = started.variants[1].path
-  const main = await abMain({ targetRoot: root, slug: 'hero', variant: 'b', tag: 'k3f9' })
-  assert.deepEqual([main.resumed, main.main.variant, main.main.path, main.main.serving, main.hub, main.others.map((entry) => [entry.variant, entry.serving])], [false, 'b', b, true, served.hub, [['a', true]]])
-  assert.deepEqual(main.switched, { from: 'main', to: 'design/k3f9' }); assert.deepEqual(main.design.showcase, { slug: 'hero', variant: 'b', path: b })
-  assert.equal(main.design.scope, 'showcase hero'); assert.equal((await abStatus({ targetRoot: root, slug: 'hero' })).main, 'b')
-  assert.match(await (await fetch(served.hub)).text(), /data-variant="b" class="chosen main">\n<div class="head"><div class="row"><strong>b<\/strong><span class="badge">main · designing<\/span>/)
-  // The design edits the main's worktree by hand; a session no longer runs on it, and the design ends only through pick.
+  await assert.rejects(abKeep({ targetRoot: root, slug: 'hero' }), /--variant/)
+  await assert.rejects(abKeep({ targetRoot: b, slug: 'hero', variant: 'b' }), /비교를 시작한 checkout/)
+  await assert.rejects(abKeep({ targetRoot: root, slug: 'hero', variant: 'b', branch: 'bad..name' }), /올바르지 않습니다/)
+  // b's edits left in its worktree are committed to its branch and the reference is b's tip; this checkout stays as it was.
   await writeFile(path.join(b, 'app.js'), 'module.exports = "beta, with a\'s title"\n')
-  await assert.rejects(abRun({ targetRoot: root, slug: 'hero', variant: 'b', followUpFile: path.join(temporary, 'b.md') }), /디자인 모드에서 직접/)
-  for (const step of ['verify', 'end']) await assert.rejects(vibeDesign({ targetRoot: root, step }), /vibe ab pick hero/)
-  assert.equal((await abMain({ targetRoot: root, slug: 'hero', variant: 'b', tag: 'zz99' })).resumed, true)
-  await assert.rejects(abPick({ targetRoot: root, slug: 'hero', variant: 'a' }), /메인은 b/)
-  const adopted = await abPick({ targetRoot: root, slug: 'hero' })
-  assert.equal(adopted.adopted, 'b'); assert.equal(await readFile(path.join(root, 'app.js'), 'utf8'), 'module.exports = "beta, with a\'s title"\n')
-  // b with its design edits arrives uncommitted; the design stays open for its ending (verify → end → one commit).
-  assert.ok(adopted.files.includes('app.js')); assert.deepEqual(adopted.files, (await git(root, 'diff', '--cached', '--name-only')).split('\n'))
-  assert.equal(await git(root, 'rev-parse', 'HEAD'), before); assert.equal(await git(root, 'branch', '--show-current'), 'design/k3f9')
-  assert.deepEqual(adopted.design, { since: main.design.since, tag: 'k3f9', scope: 'showcase hero' }); assert.deepEqual((await vibeDesign({ targetRoot: root })).design, adopted.design)
-  // The adoption is logged on the coordination branch.
-  assert.match(adopted.logLine, /^- \d{6} ab hero: adopt b — Make it beta\.$/)
-  assert.deepEqual(readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).log, [adopted.logLine])
+  const kept = await abKeep({ targetRoot: root, slug: 'hero', variant: 'b' })
+  assert.deepEqual([kept.ok, kept.kept, kept.branch, kept.base, kept.pushed, kept.remote, kept.pushError], [true, 'b', 'sketch/hero', before, false, null, undefined])
+  assert.equal(await git(root, 'rev-parse', 'sketch/hero'), kept.commit); assert.equal(await git(root, 'log', '-1', '--format=%s', kept.commit), 'ab hero/b: pending edits')
+  assert.equal(await git(root, 'show', 'sketch/hero:app.js'), 'module.exports = "beta, with a\'s title"')
+  assert.equal(await git(root, 'rev-parse', 'HEAD'), before); assert.equal(await git(root, 'branch', '--show-current'), 'main'); assert.equal(await git(root, 'status', '--porcelain'), '')
+  assert.equal(kept.scaffoldIncluded, undefined); assert.match(kept.next, /## prototype/); assert.match(kept.next, /ref:sketch\/hero/)
+  // The keep is logged on the coordination branch.
+  assert.match(kept.logLine, /^- \d{6} ab hero: keep b as sketch\/hero — Make it beta\.$/)
+  assert.deepEqual(readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).log, [kept.logLine])
   for (const entry of started.variants) assert.equal(await exists(entry.path), false)
   // The emptied sibling worktree folders go; with pruning, so do the comparison's logs, feedback and prompts.
   assert.equal(await exists(path.join(temporary, '.gusta-worktrees')), false)
   assert.equal(await exists(path.dirname(measured.variants[0].log)), false)
-  // prune-branches defaults to true: no variant branch outlives the pick.
-  assert.deepEqual(adopted.branches, [])
+  // prune-branches defaults to true: no variant branch outlives the keep, only the reference.
+  assert.deepEqual(kept.branches, [])
   assert.equal(await git(root, 'branch', '--list', 'ab/hero/*'), '')
   await settle()
   await assert.rejects(fetch(served.variants[0].url))
@@ -131,32 +119,44 @@ test('variants get their own branch, worktree, port and host-made commit, then s
   await assert.rejects(abStatus({ targetRoot: root, slug: 'hero' }), /없습니다/)
 })
 
-test('another main takes over the design and keeps the previous main\'s edits on its branch; stop --remove ends the showcase design', async (t) => {
-  const { root, temporary } = await project(t, 'swap')
-  const started = await abStart({ targetRoot: root, slug: 'swap', variants: 2, basePort: 5101 })
-  const promptDir = path.join(temporary, 'prompts'); await mkdir(promptDir)
-  for (const name of 'ab') await writeFile(path.join(promptDir, `${name}.md`), `Approach ${name}.`)
-  await abRun({ targetRoot: root, slug: 'swap', all: true, promptDir }, { inspect: providers, flags: noFlags, execute: (input) => session(input.job.workspace.slice(-1))(input) })
-  // A design already open here, or the person's own uncommitted change, comes first.
-  await vibeDesign({ targetRoot: root, step: 'start', tag: 'dz1', scope: 'header' })
-  await assert.rejects(abMain({ targetRoot: root, slug: 'swap', variant: 'a', tag: 'sw1' }), /이미 디자인 중입니다\(header\)/)
-  await vibeDesign({ targetRoot: root, step: 'end' })
-  await writeFile(path.join(root, 'notes.txt'), 'mine\n')
-  await assert.rejects(abMain({ targetRoot: root, slug: 'swap', variant: 'a', tag: 'sw1' }), /미커밋/)
-  await rm(path.join(root, 'notes.txt'))
-  const [a, b] = started.variants.map((entry) => entry.path)
-  await abMain({ targetRoot: root, slug: 'swap', variant: 'a', tag: 'sw1' })
-  await writeFile(path.join(a, 'app.js'), 'module.exports = "a, edited"\n')
-  const swapped = await abMain({ targetRoot: root, slug: 'swap', variant: 'b' })
-  assert.deepEqual([swapped.resumed, swapped.design.tag, swapped.design.showcase, swapped.others.map((entry) => entry.variant)], [true, 'sw1', { slug: 'swap', variant: 'b', path: b }, ['a']])
-  assert.equal(await git(a, 'status', '--porcelain'), ''); assert.equal(await git(root, 'log', '-1', '--format=%s', 'ab/swap/a'), 'ab swap/a: design edits')
-  assert.equal(await git(root, 'show', 'ab/swap/a:app.js'), 'module.exports = "a, edited"')
-  // The main's pending edits keep the comparison until the person decides; dropped, the design ends with it.
-  await writeFile(path.join(b, 'app.js'), 'module.exports = "b, edited"\n')
-  await assert.rejects(abStop({ targetRoot: root, slug: 'swap', remove: true }), /메인의 디자인 편집은 vibe ab pick/)
-  await git(b, 'checkout', '--', 'app.js')
-  const stopped = await abStop({ targetRoot: root, slug: 'swap', remove: true })
-  assert.equal(stopped.designEnded, true); assert.equal((await vibeDesign({ targetRoot: root })).design, null)
+// A bare repository as this checkout's remote, as another device would fetch from.
+async function withRemote(root, temporary, name = 'origin') {
+  const bare = path.join(temporary, `${name}.git`)
+  await git(temporary, 'init', '-q', '--bare', bare)
+  await git(root, 'remote', 'add', name, bare)
+  return bare
+}
+
+test('keep refuses a branch taken here or on the remote and pushes the reference whatever SETTINGS push says', async (t) => {
+  const { root, temporary } = await project(t, 'ref')
+  const bare = await withRemote(root, temporary)
+  const started = await abStart({ targetRoot: root, slug: 'ref', variants: 2, basePort: 5101 })
+  const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Make it a.')
+  await abRun({ targetRoot: root, slug: 'ref', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: session('a') })
+  await git(root, 'branch', 'sketch/ref')
+  await assert.rejects(abKeep({ targetRoot: root, slug: 'ref', variant: 'a' }), /브랜치 sketch\/ref가 이미 있습니다\. --branch/)
+  await git(root, 'branch', '-D', 'sketch/ref'); await git(root, 'push', '-q', 'origin', 'HEAD:refs/heads/sketch/ref')
+  await assert.rejects(abKeep({ targetRoot: root, slug: 'ref', variant: 'a' }), /원격 origin에 브랜치 sketch\/ref가 이미 있습니다\. --branch/)
+  await assert.rejects(abKeep({ targetRoot: root, slug: 'ref', variant: 'a', remote: 'nowhere' }), /원격이 없습니다: nowhere/)
+  // Every refusal came first: the comparison and its worktrees are as they were.
+  assert.equal((await abStatus({ targetRoot: root, slug: 'ref' })).variants.length, 2)
+  const kept = await abKeep({ targetRoot: root, slug: 'ref', variant: 'a', branch: 'sketch/ref-a' })
+  assert.deepEqual([kept.branch, kept.pushed, kept.remote, kept.pushError], ['sketch/ref-a', true, 'origin', undefined])
+  assert.equal(await git(bare, 'rev-parse', 'refs/heads/sketch/ref-a'), kept.commit); assert.equal(await git(root, 'rev-parse', 'sketch/ref-a'), kept.commit)
+  for (const entry of started.variants) assert.equal(await exists(entry.path), false)
+  await assert.rejects(abStatus({ targetRoot: root, slug: 'ref' }), /없습니다/)
+})
+
+test('a push that fails is reported and does not undo the keep', async (t) => {
+  const { root, temporary } = await project(t, 'offline')
+  await git(root, 'remote', 'add', 'gone', path.join(temporary, 'missing.git'))
+  await abStart({ targetRoot: root, slug: 'offline', variants: 2, basePort: 5111 })
+  const promptFile = path.join(temporary, 'b.md'); await writeFile(promptFile, 'Make it b.')
+  await abRun({ targetRoot: root, slug: 'offline', variant: 'b', promptFile }, { inspect: providers, flags: noFlags, execute: session('b') })
+  const kept = await abKeep({ targetRoot: root, slug: 'offline', variant: 'b' })
+  assert.deepEqual([kept.ok, kept.pushed, kept.remote], [true, false, 'gone']); assert.ok(kept.pushError)
+  assert.equal(await git(root, 'rev-parse', 'sketch/offline'), kept.commit); assert.equal(await git(root, 'show', 'sketch/offline:app.js'), 'module.exports = "b"')
+  await assert.rejects(abStatus({ targetRoot: root, slug: 'offline' }), /없습니다/)
 })
 
 // A checkout with an ignored install matching the root lockfile at HEAD (the lockfile changed once before).
@@ -246,7 +246,7 @@ test('start refuses uncommitted user changes; stop --remove keeps branches when 
   await writeFile(path.join(started.variants[0].path, 'pending.txt'), 'unfinished')
   await assert.rejects(abStop({ targetRoot: root, slug: 'nav', remove: true }), /커밋되지 않은 변경/)
   await git(started.variants[0].path, 'add', 'pending.txt'); await git(started.variants[0].path, 'commit', '-q', '-m', 'wip')
-  await assert.rejects(abMain({ targetRoot: root, slug: 'nav', variant: 'b', tag: 'ab1' }), /커밋이 없습니다/)
+  await assert.rejects(abKeep({ targetRoot: root, slug: 'nav', variant: 'b' }), /커밋이 없습니다/)
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- prune-branches: false\n'); await git(root, 'add', 'spec/SETTINGS.md'); await git(root, 'commit', '-q', '-m', 'keep branches')
   const logs = path.dirname((await abExec({ targetRoot: root, slug: 'nav', variant: 'a', command: 'node -e 1' })).variants[0].log)
   const stopped = await abStop({ targetRoot: root, slug: 'nav', remove: true })
@@ -390,11 +390,9 @@ test('hub page escapes session text and frames each variant at URL plus view pat
   assert.deepEqual([model.variants[0].approach, model.variants[0].summary], ['Cards first', 'prices are bold now'])
   assert.ok(html.includes('>larger &lt;b&gt;</textarea>')); assert.match(html, /data-variant="b" class="chosen"/)
   assert.match(html, /target="_blank"/); assert.match(html, /data-width="390"/); assert.match(html, /not serving/); assert.match(html, /blocks framing/)
-  assert.match(html, /chosen: b — tell the session to make it the main/); assert.ok(!html.includes('main · designing'))
-  // The main is marked while its design runs; the choice that led to it no longer asks for one.
-  const designing = renderHub(hubModel({ slug: 'hero', main: 'a', variants: { a: { port: 1, runs: [] }, b: { port: 2, runs: [] } } }, { notes: {}, chosen: { variant: 'a', at: 'now' } }, () => false))
-  assert.match(designing, /<section data-variant="a" class="chosen main">\n<div class="head"><div class="row"><strong>a<\/strong><span class="badge">main · designing<\/span>/)
-  assert.match(designing, /<section data-variant="b">/); assert.match(designing, /<span id="chosen"><\/span>/)
+  assert.match(html, /<span id="chosen">chosen: b — tell the session to keep it<\/span>/)
+  const unchosen = renderHub(hubModel({ slug: 'hero', variants: { a: { port: 1, runs: [] } } }, { notes: {}, chosen: null }, () => false))
+  assert.match(unchosen, /<section data-variant="a">/); assert.match(unchosen, /<span id="chosen"><\/span>/)
 })
 
 test('hub records notes and a choice for known variants only, and ends with its comparison', async (t) => {
@@ -424,7 +422,7 @@ test('hub records notes and a choice for known variants only, and ends with its 
   assert.equal((await fetch(hub)).status, 410)
 })
 
-test('a scaffold session is the variants\' base, prompts share one prefix, follow-ups carry context, and pick drops the scaffold', async (t) => {
+test('a scaffold session is the variants\' base, prompts share one prefix, follow-ups carry context, and keep drops the scaffold', async (t) => {
   const { root, temporary } = await project(t, 'mock')
   await writeFile(path.join(root, 'data.js'), "module.exports = fetch('/api/user')\n"); await git(root, 'add', 'data.js'); await git(root, 'commit', '-q', '-m', 'data')
   const origin = await git(root, 'rev-parse', 'HEAD')
@@ -476,17 +474,18 @@ test('a scaffold session is the variants\' base, prompts share one prefix, follo
   const next = seen[0].prompt
   assert.ok(next.startsWith(prompts.a), 'follow-up keeps the first run prompt as its prefix')
   for (const part of [/Your last run's summary: alpha variant/, /note on this variant: bigger title/, /already contains this work/, /Make the title bigger\.$/]) assert.match(next, part)
-  // Adoption is a's net change on the start base, uncommitted, with every scaffold path as origin had it.
-  const adopted = await adopt({ targetRoot: root, slug: 'mock', variant: 'a' })
-  assert.equal(await git(root, 'rev-parse', 'HEAD'), origin); assert.equal(await git(root, 'diff', '--cached', '--name-only'), 'app.js')
-  assert.equal(await readFile(path.join(root, 'app.js'), 'utf8'), 'module.exports = "alpha2"\n')
-  assert.equal(await readFile(path.join(root, 'data.js'), 'utf8'), "module.exports = fetch('/api/user')\n")
-  assert.equal(await exists(path.join(root, 'fixtures.json')), false)
-  assert.equal(adopted.scaffold, scaffold); assert.deepEqual(adopted.scaffoldFiles, started.scaffoldFiles); assert.match(adopted.todo, /실제 데이터/)
+  // The reference is a's net change in one commit on origin, with every scaffold path as origin had it.
+  const kept = await abKeep({ targetRoot: root, slug: 'mock', variant: 'a' })
+  assert.equal(kept.base, origin); assert.equal(await git(root, 'rev-parse', `${kept.commit}^@`), origin)
+  assert.equal(await git(root, 'diff', '--name-only', origin, 'sketch/mock'), 'app.js')
+  assert.equal(await git(root, 'show', 'sketch/mock:app.js'), 'module.exports = "alpha2"')
+  assert.equal(await git(root, 'show', 'sketch/mock:data.js'), "module.exports = fetch('/api/user')")
+  assert.equal(await git(root, 'rev-parse', 'HEAD'), origin); assert.equal(await git(root, 'status', '--porcelain'), '')
+  assert.equal(kept.scaffold, scaffold); assert.deepEqual(kept.scaffoldFiles, started.scaffoldFiles); assert.match(kept.next, /실제 데이터/)
   assert.equal(await git(root, 'branch', '--list', 'ab/mock/*'), '')
 })
 
-test('a scaffold that deletes an existing file or turns it into a directory gets it back in the adopted commit', async (t) => {
+test('a scaffold that deletes an existing file or turns it into a directory gets it back in the reference commit', async (t) => {
   const { root, temporary } = await project(t, 'gone')
   await writeFile(path.join(root, 'middleware.js'), 'module.exports = redirectToLogin\n'); await writeFile(path.join(root, 'session.js'), 'module.exports = realSession\n')
   await git(root, 'add', 'middleware.js', 'session.js'); await git(root, 'commit', '-q', '-m', 'auth')
@@ -503,11 +502,11 @@ test('a scaffold that deletes an existing file or turns it into a directory gets
   const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Make it kept.')
   await abRun({ targetRoot: root, slug: 'gone', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: session('kept') })
   const before = await git(root, 'rev-parse', 'HEAD')
-  const adopted = await adopt({ targetRoot: root, slug: 'gone', variant: 'a' })
-  assert.deepEqual(adopted.scaffoldFiles, started.scaffoldFiles)
-  assert.equal(await git(root, 'rev-parse', 'HEAD'), before); assert.equal(await git(root, 'diff', '--cached', '--name-only'), 'app.js')
-  assert.equal(await readFile(path.join(root, 'middleware.js'), 'utf8'), 'module.exports = redirectToLogin\n')
-  assert.equal(await readFile(path.join(root, 'session.js'), 'utf8'), 'module.exports = realSession\n')
+  const kept = await abKeep({ targetRoot: root, slug: 'gone', variant: 'a' })
+  assert.deepEqual(kept.scaffoldFiles, started.scaffoldFiles)
+  assert.equal(await git(root, 'rev-parse', 'HEAD'), before); assert.equal(await git(root, 'diff', '--name-only', before, kept.commit), 'app.js')
+  assert.equal(await git(root, 'show', `${kept.commit}:middleware.js`), 'module.exports = redirectToLogin')
+  assert.equal(await git(root, 'show', `${kept.commit}:session.js`), 'module.exports = realSession')
 })
 
 // A page whose entry the scaffold had to edit: one mock <script> line (line 7), the rest of the file the variants' to change.
@@ -526,7 +525,7 @@ const edit = (parts, extra = {}) => async ({ job }) => {
 }
 const AROUND = { head: '<style>.card{display:grid}</style>\n', body: '<body class="cards">', after: '<p>footer</p>\n' }
 
-test('the scaffold lock is per line: edits with an unchanged line between adopt; edits on or next to its line and copies of it are refused', async (t) => {
+test('the scaffold lock is per line: edits with an unchanged line between are kept without it; edits on or next to its line and copies of it are flagged', async (t) => {
   const { root, temporary } = await project(t, 'lines')
   await writeFile(path.join(root, 'index.html'), page()); await writeFile(path.join(root, 'util.js'), "export const ready = true\nimport { ready } from '../util.js'\n")
   await git(root, 'add', 'index.html', 'util.js'); await git(root, 'commit', '-q', '-m', 'page')
@@ -556,15 +555,10 @@ test('the scaffold lock is per line: edits with an unchanged line between adopt;
   assert.deepEqual(result.e.scaffoldResidue, [{ file: 'boot.js', line: "import './mocks/mock.js'" }, { file: 'index.html', line: MOCK.trim() }]); assert.equal(result.e.scaffoldTouched, undefined)
   for (const name of 'af') assert.equal(result[name].scaffoldResidue, undefined, name)
   assert.match(jobs.find((job) => job.workspace.endsWith('a')).prompt, /Read-only: mocks\/mock\.js\. You may edit index\.html except the scaffold's lines and the lines right around them \(index\.html: 7\)\./)
-  const head = await git(root, 'rev-parse', 'HEAD')
-  for (const name of 'bcd') await assert.rejects(adopt({ targetRoot: root, slug: 'lines', variant: name }), (error) => /scaffold의 줄·파일을 바꿨거나 그 줄에 너무 붙여/.test(error.message) && error.details.join() === 'index.html', name)
-  await assert.rejects(adopt({ targetRoot: root, slug: 'lines', variant: 'e' }), (error) => /mock 줄·경로/.test(error.message) && error.details.join('|') === `boot.js: import './mocks/mock.js'|index.html: ${MOCK.trim()}`)
-  // Every refusal came before anything stopped or moved.
-  assert.equal(await git(root, 'rev-parse', 'HEAD'), head); assert.equal((await abStatus({ targetRoot: root, slug: 'lines' })).variants.length, 6)
-  await adopt({ targetRoot: root, slug: 'lines', variant: 'a' })
-  assert.equal(await git(root, 'rev-parse', 'HEAD'), origin)
-  assert.equal(await readFile(path.join(root, 'index.html'), 'utf8'), page(AROUND))
-  assert.equal(await exists(path.join(root, 'mocks')), false); assert.equal(await git(root, 'diff', '--cached', '--name-only'), 'index.html')
+  const kept = await abKeep({ targetRoot: root, slug: 'lines', variant: 'a' })
+  assert.equal(kept.scaffoldIncluded, undefined); assert.equal(kept.scaffoldResidue, undefined)
+  assert.equal(await git(root, 'show', 'sketch/lines:index.html'), page(AROUND).trimEnd())
+  assert.equal(await git(root, 'ls-tree', 'sketch/lines', 'mocks'), ''); assert.equal(await git(root, 'diff', '--name-only', origin, 'sketch/lines'), 'index.html')
 })
 
 // An app with real modules next to the scaffold's mock ones: residue marks must tell them apart.
@@ -616,13 +610,12 @@ test('residue marks the scaffold\'s wiring and paths, not imports of real module
   for (const mark of ['mocks/handlers', 'mocks/api/client', 'mocks/data/index', 'fixtures', 'mocks']) assert.ok(texts.includes(mark), mark)
   for (const mark of ['api/client', 'data/index', 'data', 'index', 'handlers']) assert.ok(!texts.includes(mark), mark)
   assert.deepEqual(marks.paths.filter((mark) => mark.quoted).map((mark) => mark.text), ['fixtures.json', 'fixtures', 'mocks'])
-  await assert.rejects(adopt({ targetRoot: root, slug: 'marks', variant: 'c' }), /--accept-residue/)
-  await adopt({ targetRoot: root, slug: 'marks', variant: 'a' })
-  assert.equal(await readFile(path.join(root, 'src/main.js'), 'utf8'), APP['src/main.js']); assert.equal(await exists(path.join(root, 'src/mocks')), false)
-  assert.equal(await git(root, 'diff', '--cached', '--name-only'), 'src/components/Profile.jsx\nsrc/feed.js')
+  await abKeep({ targetRoot: root, slug: 'marks', variant: 'a' })
+  assert.equal(await git(root, 'show', 'sketch/marks:src/main.js'), APP['src/main.js'].trimEnd()); assert.equal(await git(root, 'ls-tree', 'sketch/marks', 'src/mocks'), '')
+  assert.equal(await git(root, 'diff', '--name-only', 'HEAD', 'sketch/marks'), 'src/components/Profile.jsx\nsrc/feed.js')
 })
 
-test('pick --accept-residue adopts a variant despite residue the person accepted and lists it', async (t) => {
+test('keep never refuses for residue: the reference keeps the lines and lists them', async (t) => {
   const { root, temporary } = await project(t, 'accept')
   await mockBranch(root)
   await abStart({ targetRoot: root, slug: 'accept', variants: 2, basePort: 5081, scaffold: 'mock-data' }, { inspect: never, execute: never })
@@ -630,13 +623,12 @@ test('pick --accept-residue adopts a variant despite residue the person accepted
   const run = await abRun({ targetRoot: root, slug: 'accept', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: writing({ 'app.js': "module.exports = require('./fixtures.json')\n" }) })
   const residue = [{ file: 'app.js', line: "module.exports = require('./fixtures.json')" }]
   assert.equal(run.ok, false); assert.deepEqual(run.scaffoldResidue, residue)
-  await assert.rejects(adopt({ targetRoot: root, slug: 'accept', variant: 'a' }), (error) => error.details.join() === `app.js: ${residue[0].line}`)
-  const adopted = await adopt({ targetRoot: root, slug: 'accept', variant: 'a', acceptResidue: true })
-  assert.deepEqual(adopted.scaffoldResidue, residue); assert.equal(await readFile(path.join(root, 'app.js'), 'utf8'), "module.exports = require('./fixtures.json')\n")
-  assert.equal(await exists(path.join(root, 'fixtures.json')), false)
+  const kept = await abKeep({ targetRoot: root, slug: 'accept', variant: 'a' })
+  assert.deepEqual(kept.scaffoldResidue, residue); assert.equal(await git(root, 'show', 'sketch/accept:app.js'), "module.exports = require('./fixtures.json')")
+  assert.equal(await git(root, 'ls-tree', 'sketch/accept', 'fixtures.json'), '')
 })
 
-test('a binary scaffold file comes back byte for byte; renaming a scaffold-modified file is refused', async (t) => {
+test('a binary scaffold file comes back byte for byte; renaming a scaffold-modified file is flagged', async (t) => {
   const { root, temporary } = await project(t, 'bin')
   const logo = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 0, 255])
   await writeFile(path.join(root, 'logo.png'), logo); await writeFile(path.join(root, 'index.html'), page())
@@ -659,10 +651,10 @@ test('a binary scaffold file comes back byte for byte; renaming a scaffold-modif
     return { outcome: 'completed', summary: 'renamed the page', view: 'home', path: '' }
   }
   assert.deepEqual((await abRun({ targetRoot: root, slug: 'bin', variant: 'b', promptFile }, { inspect: providers, flags: noFlags, execute: moved })).scaffoldTouched, ['index.html'])
-  await assert.rejects(adopt({ targetRoot: root, slug: 'bin', variant: 'b' }), (error) => error.details.join() === 'index.html')
-  await adopt({ targetRoot: root, slug: 'bin', variant: 'a' })
-  assert.deepEqual(await readFile(path.join(root, 'logo.png')), logo); assert.equal(await readFile(path.join(root, 'index.html'), 'utf8'), page())
-  assert.equal(await exists(path.join(root, 'mocks')), false); assert.equal(await git(root, 'diff', '--cached', '--name-only'), 'app.js')
+  const kept = await abKeep({ targetRoot: root, slug: 'bin', variant: 'a' })
+  assert.equal(await git(root, 'rev-parse', `${kept.commit}:logo.png`), await git(root, 'rev-parse', 'HEAD:logo.png'))
+  assert.deepEqual(await readFile(path.join(root, 'logo.png')), logo); assert.equal(await git(root, 'show', `${kept.commit}:index.html`), page().trimEnd())
+  assert.equal(await git(root, 'ls-tree', kept.commit, 'mocks'), ''); assert.equal(await git(root, 'diff', '--name-only', 'HEAD', kept.commit), 'app.js')
 })
 
 test('scaffoldWarnings names modified files that look like UI or screen files', () => {
@@ -690,7 +682,7 @@ const restore = async ({ job }) => {
 }
 const never = async () => { throw new Error('no session for a reused scaffold') }
 
-test('a reused --scaffold skips the session; a scaffold edit is flagged by run and refused by pick before anything stops', async (t) => {
+test('a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold', async (t) => {
   const { root, temporary } = await project(t, 'reuse')
   const origin = await git(root, 'rev-parse', 'HEAD'), mock = await mockBranch(root)
   await assert.rejects(abStart({ targetRoot: root, slug: 'reuse', scaffold: 'main' }, { inspect: never, execute: never }), /기준.*위의 커밋/)
@@ -705,19 +697,20 @@ test('a reused --scaffold skips the session; a scaffold edit is flagged by run a
   const served = await abServe({ targetRoot: root, slug: 'reuse', command: PLAIN, readyTimeoutMs: 20000 })
   assert.equal(served.ok, true, JSON.stringify(served))
   const head = await git(root, 'rev-parse', 'HEAD'), tip = await git(root, 'rev-parse', 'ab/reuse/a')
-  await assert.rejects(adopt({ targetRoot: root, slug: 'reuse', variant: 'a' }), (error) => /scaffold의 줄·파일/.test(error.message) && error.details.includes('fixtures.json'))
-  // The refusal came first: servers and the hub still show the comparison, both branches are as they were.
-  const status = await abStatus({ targetRoot: root, slug: 'reuse' })
-  assert.equal(status.hub, served.hub); assert.ok(status.variants.every((entry) => entry.serving))
+  // The scaffold cannot come out: the reference is the variant's tip, scaffold included and named.
+  const kept = await abKeep({ targetRoot: root, slug: 'reuse', variant: 'a' })
+  assert.equal(kept.commit, tip); assert.equal(kept.base, origin); assert.equal(kept.scaffold, undefined)
+  assert.deepEqual(kept.scaffoldIncluded, { commit: mock, files: ['fixtures.json'], conflicts: ['fixtures.json'] }); assert.match(kept.next, /scaffoldIncluded/)
+  assert.equal(await git(root, 'show', 'sketch/reuse:fixtures.json'), '{"user":"Grace"}')
   assert.equal(await git(root, 'rev-parse', 'HEAD'), head); assert.equal(await git(root, 'status', '--porcelain'), '')
-  assert.equal(await git(root, 'rev-parse', 'ab/reuse/a'), tip)
-  // stop --remove prunes what the comparison made; the reused scaffold ref belongs to the caller.
-  await abStop({ targetRoot: root, slug: 'reuse', remove: true })
+  // Servers and the hub stop; keep prunes what the comparison made, and the reused scaffold ref belongs to the caller.
+  await settle()
+  await assert.rejects(fetch(served.hub)); await assert.rejects(fetch(served.variants[0].url))
   assert.equal(await git(root, 'branch', '--list', 'ab/reuse/*'), '')
   assert.equal(await git(root, 'rev-parse', 'mock-data'), mock)
 })
 
-test('a scaffold edit reverted by a follow-up adopts cleanly; a merge conflict leaves the current branch and the comparison', async (t) => {
+test('a scaffold edit reverted by a follow-up is kept without the scaffold, whatever this checkout committed since', async (t) => {
   const { root, temporary } = await project(t, 'revert')
   const origin = await git(root, 'rev-parse', 'HEAD')
   await mockBranch(root)
@@ -727,18 +720,14 @@ test('a scaffold edit reverted by a follow-up adopts cleanly; a merge conflict l
   assert.deepEqual((await abRun({ targetRoot: root, slug: 'revert', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: tamper('first') })).scaffoldTouched, ['fixtures.json'])
   const reverted = await abRun({ targetRoot: root, slug: 'revert', variant: 'a', followUpFile }, { inspect: providers, flags: noFlags, execute: restore })
   assert.equal(reverted.ok, true); assert.equal(reverted.scaffoldTouched, undefined)
-  // The current branch moved on and wrote app.js too: the adopt merge conflicts and is undone.
+  // The current branch moved on and wrote app.js too: a reference never merges, so neither side changes the other.
   await writeFile(path.join(root, 'app.js'), 'module.exports = "main"\n'); await git(root, 'add', 'app.js'); await git(root, 'commit', '-q', '-m', 'main app')
-  const head = await git(root, 'rev-parse', 'HEAD'), tip = await git(root, 'rev-parse', 'ab/revert/a')
-  await assert.rejects(adopt({ targetRoot: root, slug: 'revert', variant: 'a' }), /충돌/)
-  assert.equal(await git(root, 'rev-parse', 'HEAD'), head); assert.equal(await git(root, 'status', '--porcelain'), '')
-  assert.equal(await git(root, 'rev-parse', 'ab/revert/a'), tip)
+  const head = await git(root, 'rev-parse', 'HEAD')
   assert.equal((await abStatus({ targetRoot: root, slug: 'revert' })).variants[0].commits, 2)
-  await git(root, 'reset', '-q', '--hard', 'HEAD~1')
-  await abPick({ targetRoot: root, slug: 'revert' })
-  assert.equal(await git(root, 'rev-parse', 'HEAD'), origin); assert.equal(await git(root, 'diff', '--cached', '--name-only'), 'app.js')
-  assert.equal(await readFile(path.join(root, 'app.js'), 'utf8'), 'module.exports = "first"\n')
-  assert.equal(await exists(path.join(root, 'fixtures.json')), false)
+  const kept = await abKeep({ targetRoot: root, slug: 'revert', variant: 'a' })
+  assert.equal(await git(root, 'rev-parse', `${kept.commit}^@`), origin); assert.equal(await git(root, 'diff', '--name-only', origin, kept.commit), 'app.js')
+  assert.equal(await git(root, 'show', `${kept.commit}:app.js`), 'module.exports = "first"')
+  assert.equal(await git(root, 'rev-parse', 'HEAD'), head); assert.equal(await readFile(path.join(root, 'app.js'), 'utf8'), 'module.exports = "main"\n')
 })
 
 test('a scaffold that does not finish creates no variants; stop --remove cleans its branch and discards a thrown session\'s mock work', async (t) => {
@@ -779,7 +768,7 @@ test('records from before shared prompts keep working: plain prompt, follow-up w
   assert.equal((await abStatus({ targetRoot: root, slug: 'old' })).variants[0].commits, 2)
 })
 
-test('pick logs the adoption on the coordination branch — a log still in STATE is left as it is — and logs nothing without spec/', async (t) => {
+test('keep logs the reference on the coordination branch — a log still in STATE is left as it is — and logs nothing without spec/', async (t) => {
   const { root, temporary } = await project(t, 'logged', 'bare')
   const state = await readFile(path.join(root, 'spec/STATE.md'), 'utf8')
   // A project that has not moved its log yet: STATE's stays untouched, the new line goes to the branch.
@@ -794,18 +783,16 @@ test('pick logs the adoption on the coordination branch — a log still in STATE
     await abRun({ targetRoot: root, slug, variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: session(slug) })
     if (slug === 'bare') { await git(root, 'rm', '-q', '-r', 'spec'); await git(root, 'commit', '-q', '-m', 'no spec') }
     // An English --approach wins over the stored one and is cut to about 100 characters.
-    const adopted = await adopt({ targetRoot: root, slug, variant: 'a', tag: `${slug.slice(0, 3)}1`, ...(slug === 'logged' ? { approach: `Cards first, ${'very '.repeat(30)}clear` } : {}) })
-    assert.deepEqual(adopted.files, ['app.js'])
-    // The design's ending commits the adoption.
-    await vibeDesign({ targetRoot: root, step: 'end' }); await git(root, 'commit', '-q', '-m', `design ${slug}`)
+    const kept = await abKeep({ targetRoot: root, slug, variant: 'a', ...(slug === 'logged' ? { approach: `Cards first, ${'very '.repeat(30)}clear` } : {}) })
+    assert.equal(kept.branch, `sketch/${slug}`)
     if (slug === 'bare') {
-      assert.equal(adopted.logLine, null); assert.equal(await exists(path.join(root, 'spec/STATE.md')), false)
+      assert.equal(kept.logLine, null); assert.equal(await exists(path.join(root, 'spec/STATE.md')), false)
       assert.deepEqual(await logged(), [line])
       continue
     }
-    line = adopted.logLine
+    line = kept.logLine
     const approach = line.split(' — ')[1]
-    assert.match(line, /^- \d{6} ab logged: adopt a — Cards first, very /); assert.equal(approach.length, 100); assert.ok(approach.endsWith('…'))
+    assert.match(line, /^- \d{6} ab logged: keep a as sketch\/logged — Cards first, very /); assert.equal(approach.length, 100); assert.ok(approach.endsWith('…'))
     assert.deepEqual(await logged(), [line])
     assert.equal(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), legacy)
   }

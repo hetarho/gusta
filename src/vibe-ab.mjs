@@ -16,8 +16,7 @@ import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { vibeLog } from './vibe-inbox.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
-import { readInteractive, writeInteractive } from './interactive-state.mjs'
-import { openDesign } from './vibe-design.mjs'
+import { vibeSession } from './vibe-session.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
 // port. Sessions build the variants; this host owns the mechanical parts a model should not
@@ -289,7 +288,7 @@ async function scaffoldLines(root, record, file) {
 }
 // What the scaffold commit added and which existing files it modified or deleted. A variant may edit a
 // modified text file (editable: where the scaffold's lines are) but not those lines; every other scaffold
-// path is read-only. Pick removes exactly the scaffold's lines and files.
+// path is read-only. Keep removes exactly the scaffold's lines and files.
 async function scaffoldFiles(root, record) {
   const added = [], modified = [], edited = [], editable = {}
   if (record.scaffold) {
@@ -374,7 +373,7 @@ export async function abStart(options = {}, injected = {}) {
 function scaffoldRule(record, files) {
   if (!files.all.length) return ''
   const editable = Object.entries(files.editable), readOnly = files.all.filter((file) => !files.editable[file])
-  return ['Shared mock scaffold: adopting a variant removes exactly its lines and files.', readOnly.length && `Read-only: ${readOnly.join(', ')}.`,
+  return ['Shared mock scaffold: keeping a variant removes exactly its lines and files.', readOnly.length && `Read-only: ${readOnly.join(', ')}.`,
     editable.length && `You may edit ${editable.map(([file]) => file).join(', ')} except the scaffold's lines and the lines right around them (${editable.map(([file, lines]) => `${file}: ${lines.join(', ')}`).join('; ')}).`,
     record.scaffoldRun?.summary && `Scaffold notes: ${record.scaffoldRun.summary.trim()}`,
     'If it offers data states (e.g. ?mock=empty), design them too and name them in view. If you need different data, say so in summary.'].filter(Boolean).join(' ')
@@ -404,9 +403,9 @@ async function runVariant(ctx, record, name, session, deps, { approach, followUp
   const run = await headless(deps.execute, session, { role: 'variant', cwd: variant.path, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}` })
   if (followUp !== undefined) run.followUp = true
   const live = await update(ctx, slug, (current) => { current.variants[name].runs.push(run); if (approach !== undefined) current.variants[name].approach = approach })
-  // A scaffold-line edit or copy is caught here, before the person compares: pick would refuse this variant.
-  const adopted = record.scaffold ? await withoutScaffold(ctx, record, run.commit, files) : {}
-  const touched = adopted.conflicts ?? [], residue = adopted.residue ?? []
+  // A scaffold-line edit or copy is caught here, before the person compares: keep could not take the scaffold out cleanly.
+  const kept = record.scaffold ? await withoutScaffold(ctx, record, run.commit, files) : {}
+  const touched = kept.conflicts ?? [], residue = kept.residue ?? []
   return { ok: run.outcome === 'completed' && !touched.length && !residue.length, variant: name, url: urlOf(live.variants[name]), ...run,
     ...(touched.length ? { scaffoldTouched: touched } : {}), ...(residue.length ? { scaffoldResidue: residue } : {}) }
 }
@@ -418,7 +417,6 @@ export async function abRun(options = {}, injected = {}) {
   if (options.promptDir) fail('--prompt-dir는 --all과 함께 씁니다.')
   if (!options.variant) fail('--variant가 필요합니다(모든 변형을 한 번에: --all --prompt-dir <dir>).')
   const [name] = pick(record, options), variant = record.variants[name]
-  if (record.main === name) fail(`메인 ${name}은 디자인 모드에서 직접 고칩니다(worktree: ${variant.path}).`)
   if (Boolean(options.promptFile) === Boolean(options.followUpFile)) fail('--prompt-file(이 변형의 접근) 또는 --follow-up-file(이어 고칠 요청) 중 하나가 필요합니다.')
   if (options.followUpFile && !variant.runs.length) fail(`변형 ${name}은 아직 실행되지 않았습니다. 먼저 --prompt-file로 실행하세요.`)
   const approach = options.promptFile ? await readFile(path.resolve(options.promptFile), 'utf8') : undefined
@@ -655,9 +653,9 @@ export async function abStatus(options = {}) {
     const serving = Boolean(variant.server?.pid && processAlive(variant.server.pid))
     variants.push({ variant: name, branch: variant.branch, path: variant.path, url: urlOf(variant), serving, commits: ahead, last: variant.runs.at(-1) ? { outcome: variant.runs.at(-1).outcome, summary: variant.runs.at(-1).summary, view: variant.runs.at(-1).view } : null })
   }
-  // The hub's notes and choice are what the person said; a choice is intent, adopting stays pick.
+  // The hub's notes and choice are what the person said; a choice is intent, keeping stays `ab keep`.
   const hub = record.hub?.url && processAlive(record.hub.pid) ? record.hub.url : null
-  return { schemaVersion: 1, ok: true, slug, base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), createdAt: record.createdAt, main: record.main ?? null, hub, feedback: await readFeedback(fileOf(ctx, slug, 'feedback.json')), variants }
+  return { schemaVersion: 1, ok: true, slug, base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), createdAt: record.createdAt, hub, feedback: await readFeedback(fileOf(ctx, slug, 'feedback.json')), variants }
 }
 
 // Every worktree and branch the comparison made: the variants and the branch its scaffold session
@@ -669,7 +667,7 @@ const dirty = async (tree) => Boolean(tree.path) && (await git(tree.path, ['stat
 async function checkClean(trees) {
   const names = []
   for (const [name, tree] of trees) if (name !== BASE && await dirty(tree)) names.push(name)
-  if (names.length) fail(`커밋되지 않은 변경이 있는 변형: ${names.join(', ')}. 메인의 디자인 편집은 vibe ab pick으로 옮기고, 그 밖은 vibe ab run으로 끝내거나 직접 정리하세요.`)
+  if (names.length) fail(`커밋되지 않은 변경이 있는 변형: ${names.join(', ')}. vibe ab run으로 끝내거나 직접 커밋·정리하세요.`)
 }
 async function removeWorktrees(ctx, trees) {
   await checkClean(trees)
@@ -685,10 +683,10 @@ async function removeWorktrees(ctx, trees) {
 async function pruneBranches(ctx, trees) {
   for (const [, tree] of trees) await git(ctx.root, ['branch', '-D', tree.branch]).catch(() => {})
 }
-// Once a variant is picked or the comparison is dropped no variant branch is used again:
+// Once a variant is kept or the comparison is dropped no variant branch is used again:
 // they go by default (spec/SETTINGS.md prune-branches); --prune-branches forces it when that is false.
 const pruning = async (ctx, options) => options.pruneBranches || await readSetting({ root: ctx.root }, 'prune-branches')
-// After pick or stop --remove: the sibling folders the worktrees lived in go once empty (rmdir removes only
+// After keep or stop --remove: the sibling folders the worktrees lived in go once empty (rmdir removes only
 // an empty one), and under the same pruning rule the comparison's runtime folder (logs, feedback, prompts).
 async function tidy(ctx, slug, trees, prune) {
   for (const dir of new Set(trees.filter(([, tree]) => tree.path).map(([, tree]) => path.dirname(tree.path)))) {
@@ -697,22 +695,19 @@ async function tidy(ctx, slug, trees, prune) {
   if (prune) await rm(dirOf(ctx, slug), { recursive: true, force: true })
 }
 
-// Dropping the comparison also ends its showcase design here: no main is left to design.
 export async function abStop(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await update(ctx, slug, stopAll)
   const trees = made(record)
   const prune = options.remove && await pruning(ctx, options)
-  let discarded = false, designEnded = false
+  let discarded = false
   if (options.remove) {
     discarded = await removeWorktrees(ctx, trees)
     if (prune) await pruneBranches(ctx, trees)
     await rm(recordFile(ctx, slug), { force: true })
     await tidy(ctx, slug, trees, prune)
-    const state = await readInteractive(ctx.workspace)
-    if (state.design?.showcase?.slug === slug) { await writeInteractive(ctx.workspace, { ...state, design: undefined }); designEnded = true }
   }
   return { schemaVersion: 1, ok: true, slug, stopped: Object.keys(record.variants), removed: Boolean(options.remove), branches: prune ? [] : trees.map(([, tree]) => tree.branch),
-    ...(designEnded ? { designEnded } : {}), ...(discarded ? { note: '실패한 scaffold 세션이 남긴 미커밋 mock 변경은 버렸습니다.' } : {}) }
+    ...(discarded ? { note: '실패한 scaffold 세션이 남긴 미커밋 mock 변경은 버렸습니다.' } : {}) }
 }
 
 // git with a private index file, so a tree is built without touching any worktree or the real index.
@@ -806,9 +801,9 @@ async function scaffoldMarks(ctx, record, files) {
 }
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const markPattern = ({ text, quoted }) => new RegExp(quoted ? `(?<=['"\`/])${escaped(text)}(?=['"\`])` : `(?<![\\w-])${escaped(text)}(?![\\w-])`)
-// Scaffold residue in an adopted tree: lines it adds over origin that repeat a scaffold wiring line or name a
-// file the scaffold added (its mock <script> copied elsewhere, an import of its handlers). Adopted, that
-// wiring would ship pointing at a deleted file.
+// Scaffold residue in a kept tree: lines it adds over origin that repeat a scaffold wiring line or name a
+// file the scaffold added (its mock <script> copied elsewhere, an import of its handlers). Implemented as it
+// is, that wiring would ship pointing at a deleted file.
 async function scaffoldResidue(ctx, record, files, tree) {
   const marks = await scaffoldMarks(ctx, record, files)
   if (!marks.lines.length && !marks.paths.length) return []
@@ -819,14 +814,14 @@ async function scaffoldResidue(ctx, record, files, tree) {
   }
   return [...found.values()].slice(0, 20)
 }
-// A scaffold never ships: the adopted tree is the variant's with the scaffold's reverse patch applied in a
+// A scaffold never ships: the kept tree is the variant's with the scaffold's reverse patch applied in a
 // private index, so exactly the scaffold's lines go. Its new files are deleted, files it deleted come back,
 // and a file it modified keeps the variant's other edits. Direct apply first, then 3-way (an edit a few lines
 // away changes the patch's context but still merges; `apply --cached --3way` needs Git 2.32+, and older Git
 // refuses such edits too). Returns { tree, residue }, or { conflicts }: the scaffold paths the variant
 // changed, or edited too close to the scaffold's lines, whose part of the patch no longer applies.
 async function withoutScaffold(ctx, record, commit, files) {
-  const index = fileOf(ctx, record.slug, `adopt-${randomUUID()}.index`)
+  const index = fileOf(ctx, record.slug, `keep-${randomUUID()}.index`)
   await mkdir(path.dirname(index), { recursive: true })
   const applies = async (patch) => {
     await indexGit(ctx.root, index, ['read-tree', commit])
@@ -851,96 +846,61 @@ async function withoutScaffold(ctx, record, commit, files) {
 
 const STATE = 'spec/STATE.md'
 const commits = async (ctx, record, variant) => Number((await git(ctx.root, ['rev-list', '--count', `${record.base}..${variant.branch}`])).trim())
-// The design's pending edits in a variant's worktree, committed to its branch by the host.
+// Edits left in a variant's worktree, committed to its branch by the host.
 async function commitPending(variant, message) {
   if (!(await dirty(variant))) return false
   await git(variant.path, ['add', '-A'])
   await git(variant.path, ['commit', '-q', '-m', message])
   return true
 }
-const others = (record, main) => Object.entries(record.variants).filter(([name]) => name !== main)
-  .map(([name, variant]) => ({ variant: name, branch: variant.branch, path: variant.path, url: urlOf(variant), serving: Boolean(variant.server?.pid && processAlive(variant.server.pid)) }))
 
-// The main variant is the one the person refines. Design mode opens on this checkout (moving to
-// design/<tag> off a protected branch) and edits the main's worktree, whose server keeps reloading next to
-// the other variants in the hub: their strengths are carried into it by hand. Another main takes over a
-// running design; the previous main's pending edits are committed to its branch, so the hub still shows them.
-export async function abMain(options = {}) {
+// Keep ends a comparison without touching this checkout: the chosen variant, its pending edits committed,
+// becomes a reference branch (default sketch/<slug>) that the tasks made from it cite. With a scaffold the
+// reference is the variant without it on top of origin; a scaffold it cannot take out stays in and is
+// reported, and so is residue: a reference is read, never merged. The branch is pushed whenever there is a
+// remote, whatever SETTINGS push says, since it exists for other devices. A failed push or log is reported, not undone.
+export async function abKeep(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
-  if (!options.variant) fail('--variant가 필요합니다(메인으로 다듬을 변형).')
-  const [name] = pick(record, options), variant = record.variants[name]
-  if (Object.values(record.variants).some((entry) => entry.path === ctx.root)) fail('변형 worktree가 아니라 비교를 시작한 checkout에서 실행하세요.')
-  if (await commits(ctx, record, variant) === 0) fail(`변형 ${name}에 커밋이 없습니다.`)
-  const state = await readInteractive(ctx.workspace), design = state.design ?? null
-  if (design && design.showcase?.slug !== slug) fail(`이 checkout은 이미 디자인 중입니다(${design.scope}). 그 디자인을 마감한 뒤 메인을 고르세요.`)
-  const showcase = { slug, variant: name, path: variant.path }
-  let opened
-  if (!design) {
-    if ((await git(ctx.root, ['status', '--porcelain'])).trim()) fail('이 checkout에 미커밋 변경이 있습니다. 메인은 pick 때 이 checkout으로 옮겨지므로 사용자 변경을 먼저 정리하세요.')
-    opened = await openDesign(ctx.workspace, state, { tag: options.tag, scope: options.scope?.replace(/\s+/g, ' ').trim() || `showcase ${slug}`, showcase })
-  } else {
-    const previous = design.showcase.variant
-    if (previous !== name && record.variants[previous]) await commitPending(record.variants[previous], `ab ${slug}/${previous}: design edits`)
-    opened = { design: { ...design, showcase } }
-    if (previous !== name) await writeInteractive(ctx.workspace, { ...state, design: opened.design })
-  }
-  const live = await update(ctx, slug, (current) => { current.main = name })
-  const hub = live.hub?.url && processAlive(live.hub.pid) ? live.hub.url : null
-  return { schemaVersion: 1, ok: true, slug, resumed: Boolean(design), base: record.base, ...(record.scaffold ? { scaffold: record.scaffold } : {}), hub,
-    main: { variant: name, branch: variant.branch, path: variant.path, url: urlOf(live.variants[name]), serving: Boolean(live.variants[name].server?.pid && processAlive(live.variants[name].server.pid)) },
-    others: others(live, name), ...opened }
-}
-
-// Pick ends a showcase design: the main, with the design's pending edits committed to its branch, comes
-// into this checkout as uncommitted changes without its mock scaffold, and the comparison is cleaned up.
-// The design stays open here, so its ending (verify → end → one commit) is the adoption's and the scaffold
-// never enters this checkout's history. The adoption is logged on the coordination branch; a log that could
-// not be written is reported (logError). gusta-update-ssot, when the choice changed a rule, stays with the skill.
-export async function abPick(options = {}) {
-  const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
-  const state = await readInteractive(ctx.workspace), design = state.design ?? null
-  if (design?.showcase?.slug !== slug) fail(`메인을 먼저 고르세요: vibe ab main ${slug} --variant <v> --tag <tag>. 디자인 모드로 다듬고 사용자가 끝났다고 하면 pick합니다.`)
-  const name = design.showcase.variant
-  if (options.variant && options.variant !== name) fail(`메인은 ${name}입니다. ${options.variant}을 고르려면 먼저 vibe ab main ${slug} --variant ${options.variant}.`)
-  pick(record, { variant: name })
-  const trees = made(record), winner = record.variants[name]
+  if (!options.variant) fail('--variant가 필요합니다(참고 브랜치로 남길 변형).')
+  const [name] = pick(record, options), trees = made(record), winner = record.variants[name]
   if (Object.values(record.variants).some((variant) => variant.path === ctx.root)) fail('변형 worktree가 아니라 비교를 시작한 checkout에서 실행하세요.')
-  if ((await git(ctx.root, ['status', '--porcelain'])).trim()) fail('합칠 checkout에 미커밋 변경이 있습니다.')
-  // Every check below sees the design's edits; a refusal keeps them on the main's branch.
-  await commitPending(winner, `ab ${slug}/${name}: design edits`)
+  const branch = options.branch ?? `sketch/${slug}`, ref = `refs/heads/${branch}`
+  if (await git(ctx.root, ['check-ref-format', '--branch', branch]).then(() => false, () => true)) fail(`브랜치 이름이 올바르지 않습니다: ${branch}`)
+  const { remote } = await vibeSession({ ...options, inspection: ctx.workspace })
+  if ((await git(ctx.root, ['rev-parse', '--verify', '--quiet', ref], [1]))?.trim()) fail(`브랜치 ${branch}가 이미 있습니다. --branch로 다른 이름을 주세요.`)
+  // An unreachable remote is no answer: the create-only push below still never overwrites its branch.
+  if (remote && (await git(ctx.root, ['ls-remote', '--heads', remote, ref]).catch(() => '')).trim()) fail(`원격 ${remote}에 브랜치 ${branch}가 이미 있습니다. --branch로 다른 이름을 주세요.`)
+  await commitPending(winner, `ab ${slug}/${name}: pending edits`)
   // Predictable refusals come before servers and the hub stop, so the comparison stays on screen.
   if (await commits(ctx, record, winner) === 0) fail(`변형 ${name}에 커밋이 없습니다.`)
-  const tip = (await git(ctx.root, ['rev-parse', `${winner.branch}^{commit}`])).trim(), files = await scaffoldFiles(ctx.root, record)
-  const adopted = record.scaffold ? await withoutScaffold(ctx, record, tip, files) : null
-  if (adopted?.conflicts) fail(`변형 ${name}이 scaffold의 줄·파일을 바꿨거나 그 줄에 너무 붙여 고쳐 scaffold를 뺄 수 없습니다 — 메인 worktree에서 되돌린 뒤 다시 pick하세요. 현재 브랜치와 변형 브랜치는 그대로입니다.`, adopted.conflicts)
-  // --accept-residue is the person's call after seeing the lines: they are adopted and listed in the result.
-  if (adopted?.residue.length && !options.acceptResidue) fail(`변형 ${name}에 scaffold의 mock 줄·경로가 옮겨져 남습니다(합치면 지워진 파일을 가리킴) — 메인 worktree에서 지운 뒤 다시 pick하세요(사용자가 그 줄을 보고 받아들이면 --accept-residue). 현재 브랜치와 변형 브랜치는 그대로입니다.`, adopted.residue.map(({ file, line }) => `${file}: ${line}`))
-  if (adopted && adopted.tree === (await git(ctx.root, ['rev-parse', `${record.origin}^{tree}`])).trim()) fail(`변형 ${name}에 scaffold 밖 변경이 없습니다.`)
   await checkClean(trees)
-  // The adopted commit (scaffold removed, on top of origin) is built before anything stops: an unexpected Git
-  // failure leaves the comparison running.
+  const tip = (await git(ctx.root, ['rev-parse', `${winner.branch}^{commit}`])).trim(), files = await scaffoldFiles(ctx.root, record)
+  const kept = record.scaffold ? await withoutScaffold(ctx, record, tip, files) : {}
+  if (kept.tree && kept.tree === (await git(ctx.root, ['rev-parse', `${record.origin}^{tree}`])).trim()) fail(`변형 ${name}에 scaffold 밖 변경이 없습니다.`)
   const summary = winner.runs.at(-1)?.summary.split('\n')[0].slice(0, 72) ?? ''
-  const head = adopted ? (await git(ctx.root, ['commit-tree', adopted.tree, '-p', record.origin, '-m', `ab ${slug}/${name} without its mock scaffold${summary ? `: ${summary}` : ''}`])).trim() : tip
+  const commit = kept.tree ? (await git(ctx.root, ['commit-tree', kept.tree, '-p', record.origin, '-m', `ab ${slug}/${name} without its mock scaffold${summary ? `: ${summary}` : ''}`])).trim() : tip
+  await git(ctx.root, ['branch', '--no-track', branch, commit])
   await update(ctx, slug, stopAll)
-  try { await git(ctx.root, ['merge', '--squash', head]) } catch (error) {
-    await git(ctx.root, ['reset', '--quiet', '--merge']).catch(() => {})
-    fail(`변형 ${name}을 합치지 못했습니다(충돌). 현재 브랜치는 그대로입니다.`, [String(error.stderr ?? error.message).slice(-2000)])
+  let pushed = false, pushError = null
+  if (remote) {
+    try { await git(ctx.root, ['push', '--quiet', `--force-with-lease=${ref}:`, remote, `${commit}:${ref}`]); pushed = true }
+    catch (error) { pushError = String(error.stderr || error.message).trim().slice(-2000) }
   }
-  const changed = fields(await git(ctx.root, ['diff', '--cached', '--name-only', '-z']))
   await removeWorktrees(ctx, trees)
   const prune = await pruning(ctx, options)
   if (prune) await pruneBranches(ctx, trees)
   await rm(recordFile(ctx, slug), { force: true })
-  const { showcase, ...rest } = design
-  await writeInteractive(ctx.workspace, { ...(await readInteractive(ctx.workspace)), design: rest })
   const tracked = await exists(path.join(ctx.root, STATE)), approach = approachLine(options.approach ?? winner.approach ?? winner.runs.at(-1)?.summary)
-  const logged = !tracked ? null : await vibeLog({ targetRoot: ctx.root, text: `ab ${slug}: adopt ${name}${approach ? ` — ${approach}` : ''}`.replace(/\s+/g, ' ') }).catch((error) => ({ error: error.message }))
-  const logLine = logged?.line ?? null
+  const logged = !tracked ? null : await vibeLog({ targetRoot: ctx.root, remote: options.remote, text: `ab ${slug}: keep ${name} as ${branch}${approach ? ` — ${approach}` : ''}`.replace(/\s+/g, ' ') }).catch((error) => ({ error: error.message }))
   await tidy(ctx, slug, trees, prune)
-  return { schemaVersion: 1, ok: true, slug, adopted: name, design: rest, files: changed, logLine, ...(logged?.error ? { logError: logged.error } : {}), summary: winner.runs.at(-1)?.summary ?? null, branches: prune ? [] : trees.map(([, tree]) => tree.branch),
-    ...(adopted?.residue.length ? { scaffoldResidue: adopted.residue } : {}),
-    ...(record.scaffold ? { scaffold: record.scaffold, scaffoldFiles: { added: files.added, modified: files.modified }, todo: '채택한 UI는 mock 데이터 위에서 만들어졌습니다(scaffold는 빠짐). 실제 데이터 연결이 남았습니다.' } : {}),
-    next: '메인은 이 checkout에 미커밋으로 들어왔고 디자인은 열려 있다. gusta-design-mode 마감: vibe design verify → 실패 수정 → vibe design end → 커밋 하나 → SSOT 반영 → vibe integration finish.' }
+  const residue = kept.residue ?? []
+  return { schemaVersion: 1, ok: true, slug, kept: name, branch, commit, base: record.origin ?? record.base, pushed, remote, ...(pushError ? { pushError } : {}),
+    logLine: logged?.line ?? null, ...(logged?.error ? { logError: logged.error } : {}), summary: winner.runs.at(-1)?.summary ?? null, branches: prune ? [] : trees.map(([, tree]) => tree.branch),
+    ...(kept.tree ? { scaffold: record.scaffold, scaffoldFiles: { added: files.added, modified: files.modified } } : {}),
+    ...(kept.conflicts ? { scaffoldIncluded: { commit: record.scaffold, files: files.all, conflicts: kept.conflicts } } : {}),
+    ...(residue.length ? { scaffoldResidue: residue } : {}),
+    next: [`아이디어 문서 ## prototype에 ${branch}를 적고, 4단계 태스크 헤더에 ref:${branch}로 인용한다.`,
+      record.scaffold && `mock 데이터 위에서 만든 화면이다${kept.conflicts ? '(scaffold가 브랜치에 남음: scaffoldIncluded 파일은 참고만)' : ''}. 실제 데이터 연결을 태스크에 남긴다.`].filter(Boolean).join(' ') }
 }
 
-export const AB_STEPS = { start: abStart, run: abRun, serve: abServe, exec: abExec, bench: abBench, status: abStatus, main: abMain, pick: abPick, stop: abStop }
+export const AB_STEPS = { start: abStart, run: abRun, serve: abServe, exec: abExec, bench: abBench, status: abStatus, keep: abKeep, stop: abStop }
