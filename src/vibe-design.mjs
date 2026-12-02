@@ -1,4 +1,3 @@
-import { access } from 'node:fs/promises'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { readInteractive, writeInteractive } from './interactive-state.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
@@ -22,14 +21,8 @@ export async function vibeDesign(options = {}) {
   const state = await readInteractive(workspace)
   const design = state.design ?? null
   if (step === 'status') return { schemaVersion: 1, ok: true, design }
-  // A showcase design edits the main variant's worktree: its edits reach this checkout only through vibe ab pick.
-  const showcase = design?.showcase && await access(design.showcase.path).then(() => design.showcase, () => null)
-  if (step === 'verify') {
-    if (showcase) fail(`showcase 디자인은 vibe ab pick ${showcase.slug}로 메인 ${showcase.variant}을 이 checkout에 옮긴 뒤 검사합니다.`)
-    return verifyDesign(options, root, design)
-  }
+  if (step === 'verify') return verifyDesign(options, root, design)
   if (step === 'end') {
-    if (showcase) fail(`showcase 디자인은 vibe ab pick ${showcase.slug}(메인을 옮김) 또는 vibe ab stop ${showcase.slug} --remove(버림) 뒤에 끝냅니다.`)
     if (design) await writeInteractive(workspace, { ...state, design: undefined })
     return { schemaVersion: 1, ok: true, ended: Boolean(design), design }
   }
@@ -46,9 +39,8 @@ export async function vibeDesign(options = {}) {
 
 // Opens a design on this checkout. Design edits never sit on land, deploy, plan or the default branch:
 // a checkout there moves to design/<tag> first (git switch carries the uncommitted edits along; the dev
-// server keeps its path). `showcase` names the main variant whose worktree the design edits (vibe ab main).
-export async function openDesign(workspace, state, { tag, scope, showcase }) {
-  if (!SESSION_TAG.test(tag ?? '')) fail('--tag에는 영숫자 2-8자의 세션 tag가 필요합니다.')
+// server keeps its path).
+async function openDesign(workspace, state, { tag, scope }) {
   const root = workspace.git.root
   const policy = await sessionWorkspacePolicy({ targetRoot: root, workspace })
   let switched = null
@@ -58,7 +50,7 @@ export async function openDesign(workspace, state, { tag, scope, showcase }) {
     await git(root, ['switch', '--quiet', '-c', branch])
     switched = { from: workspace.git.branch, to: branch }
   }
-  const entry = { since: minuteNow(), tag, scope: scope ?? '-', ...(showcase ? { showcase } : {}) }
+  const entry = { since: minuteNow(), tag, scope: scope ?? '-' }
   await writeInteractive(workspace, { ...state, design: entry })
   return { design: entry, ...(switched ? { switched } : {}) }
 }
