@@ -108,6 +108,17 @@ test('board는 오래된 STATE를 경고하고 파일의 st·dep을 보여준다
   assert.equal(board.warnings.filter((warning) => warning.includes('다릅니다')).length, 2)
 })
 
+test('board는 태스크의 ref(gusta-sketch가 남긴 시안 브랜치)를 보여 주고 형식만 검사한다', async (t) => {
+  const { root } = await fixture(t)
+  const withRef = (id, value) => task(id).replace('dep:-', `dep:- | ref:${value}`)
+  await writeTasks(root, { 'T001.base.md': withRef('T001', 'sketch/outline'), 'T002.api.md': withRef('T002', '-'), 'T003.web.md': task('T003') })
+  const board = await readTaskBoard({ targetRoot: root })
+  assert.deepEqual(board.errors, [])
+  assert.deepEqual(board.tasks.map((entry) => [entry.id, entry.ref]), [['T001', 'sketch/outline'], ['T002', null], ['T003', null]])
+  await writeTasks(root, { 'T002.api.md': withRef('T002', 'sketch/../x') })
+  assert.deepEqual((await readTaskBoard({ targetRoot: root })).errors, ['T002.api.md: ref 형식 오류: sketch/../x'])
+})
+
 test('board는 순환·누락 dep·중복 ID를 오류로 표시하고 준비 판정을 하지 않는다', async (t) => {
   const { root } = await fixture(t)
   await writeTasks(root, {

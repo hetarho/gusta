@@ -1,5 +1,5 @@
 # IDEATION <slug>
-> st:open@<YYMMDD> | <one-line want>
+> st:open@<YYMMDD> | stage:<last finished stage> | <one-line want>
 
 ## vision
 <problem · target · core value>
@@ -12,6 +12,14 @@
 ## shape
 - flow: <A> → <B> → <C>
 - v1: <in> / not: <out>
+
+## views
+- [o] <name>: <summary> → <slug>/<name>.html
+- [x] <name>: <summary> ← <why not>
+
+## prototype
+- [o] <variant>: <approach> → sketch/<slug>
+- [x] <variant>: <approach> ← <why not>
 
 ## domains
 - [o] <SSOT ID candidate>: <material summary>

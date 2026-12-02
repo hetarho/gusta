@@ -426,6 +426,111 @@ test('ideation: 활성 파일·STATE 누락과 상태 불일치를 진단한다'
   })
 })
 
+// gusta-sketch의 단계 기록: 3단계까지 끝낸 문서와 남긴 화면 파일.
+const STAGED_IDEATION = IDEATION.replace('| clarify', '| stage:3 | clarify').replace('## domains', `## views
+- [o] home: dashboard first → outline/home.html
+- [x] wizard: step by step ← too slow for repeat use
+
+## prototype
+- [o] cards: card grid with inline edit → sketch/outline
+- [x] table: dense table ← hides the status
+
+## domains`)
+const VIEWS = { 'outline/home.html': '<main>home</main>\n', 'outline/style.css': 'main {}\n', 'outline/icons/logo.svg': '<svg/>\n' }
+
+test('ideation 단계 기록: stage·views·prototype을 지키면 통과하고 형식·파일을 검사한다', async () => {
+  await withFixture({ state: IDEATION_STATE, ideation: { 'outline.md': STAGED_IDEATION, ...VIEWS } }, async (root) => {
+    const result = await lintSpec({ targetRoot: root })
+    assert.deepEqual(result.errors, [])
+    assert.ok(!result.warnings.some((w) => w.includes('ideation')), result.warnings.join('\n'))
+  })
+  const cases = [
+    [STAGED_IDEATION.replace('stage:3', 'stage:4'), VIEWS, 'stage 형식 오류: 4'],
+    [STAGED_IDEATION, { 'outline/style.css': 'main {}\n' }, 'views의 [o] home 파일 ideation/outline/home.html이 없습니다'],
+    [STAGED_IDEATION.replace('→ outline/home.html', '→ other/home.html'), VIEWS, 'views의 [o] home 파일 경로 오류: other/home.html'],
+    [STAGED_IDEATION.replace('→ outline/home.html', ''), VIEWS, 'views의 [o] home 파일 경로 오류: (없음)'],
+    [STAGED_IDEATION.replace(' ← too slow for repeat use', ''), VIEWS, 'views의 [x] wizard에 버린 이유'],
+    [STAGED_IDEATION.replace('- [x] wizard', '- [?] wizard'), VIEWS, 'views 줄 형식 오류'],
+    [STAGED_IDEATION.replace('→ sketch/outline', '→ sketch/../outline'), VIEWS, 'prototype의 [o] cards 브랜치 형식 오류'],
+    [STAGED_IDEATION.replace('- [x] table: dense table ← hides the status', '- [o] table: dense table → sketch/outline-table'), VIEWS, 'prototype의 [o]는 하나뿐입니다 (2개)'],
+    [STAGED_IDEATION, { ...VIEWS, 'outline/notes.md': 'draft\n' }, 'ideation/outline/notes.md: 화면 폴더에는 html·css·svg만'],
+  ]
+  for (const [content, views, expected] of cases) {
+    await withFixture({ state: IDEATION_STATE, ideation: { 'outline.md': content, ...views } }, async (root) => {
+      const { errors } = await lintSpec({ targetRoot: root })
+      assert.ok(errors.some((e) => e.includes(expected)), `${expected}: ${errors.join('\n')}`)
+    })
+  }
+  // 단계를 끝내기 전에 채운 섹션, 버린 화면 파일은 경고다. stage 없는 기존 문서는 1단계로 읽는다.
+  const warned = [
+    [STAGED_IDEATION.replace('stage:3', 'stage:2'), VIEWS, 'stage 2인데 ## prototype가 채워져 있습니다'],
+    [STAGED_IDEATION.replace(' | stage:3', ''), VIEWS, 'stage 1인데 ## views가 채워져 있습니다'],
+    [STAGED_IDEATION, { ...VIEWS, 'outline/wizard.html': '<main/>\n' }, 'ideation/outline/wizard.html: views의 [o] 줄이 가리키지 않는 화면'],
+  ]
+  for (const [content, views, expected] of warned) {
+    await withFixture({ state: IDEATION_STATE, ideation: { 'outline.md': content, ...views } }, async (root) => {
+      const result = await lintSpec({ targetRoot: root })
+      assert.deepEqual(result.errors, [])
+      assert.ok(result.warnings.some((w) => w.includes(expected)), `${expected}: ${result.warnings.join('\n')}`)
+    })
+  }
+})
+
+test('ideation 화면 폴더는 활성 문서에만 있고 전환 때 사라진다: slug done은 금지', async () => {
+  const archived = STAGED_IDEATION.replace('st:ready@', 'st:converted@')
+  // 전환된 문서의 views 줄은 당시 기록이라 파일을 찾지 않는다.
+  await withFixture({ ideation: { 'done/outline.md': archived } }, async (root) => assert.deepEqual((await lintSpec({ targetRoot: root })).errors, []))
+  const errorCases = [
+    [{}, { 'done/outline.md': archived, ...VIEWS }, 'ideation/outline/: 전환된 ideation의 화면 폴더'],
+    [{ state: IDEATION_STATE.replace('ready@', 'converted@') }, { 'outline.md': archived, ...VIEWS }, 'ideation/outline/: converted 문서의 화면 폴더'],
+    [{}, { 'done/outline.md': archived, 'done/outline/home.html': '<main/>\n' }, 'ideation/done/outline/: 아카이브에는 화면 폴더를'],
+    [{ state: IDEATION_STATE.replaceAll('outline', 'done') }, { 'done.md': IDEATION.replace('IDEATION outline', 'IDEATION done') }, 'slug done은'],
+  ]
+  for (const [overrides, ideation, expected] of errorCases) {
+    await withFixture({ ...overrides, ideation }, async (root) => {
+      const { errors } = await lintSpec({ targetRoot: root })
+      assert.ok(errors.some((e) => e.includes(expected)), `${expected}: ${errors.join('\n')}`)
+    })
+  }
+  await withFixture({ state: IDEATION_STATE, ideation: { 'outline.md': IDEATION, 'stray/home.html': '<main/>\n' } }, async (root) => {
+    const result = await lintSpec({ targetRoot: root })
+    assert.deepEqual(result.errors, [])
+    assert.ok(result.warnings.some((w) => w.includes('ideation/stray/: 활성 ideation 문서(ideation/stray.md)가 없는 폴더')), result.warnings.join('\n'))
+  })
+})
+
+test('ideation 골격은 FORMAT·템플릿·lint가 같이 말한다: views·prototype은 shape 뒤의 선택 섹션 (CLAUDE.md 원칙 4)', async () => {
+  const asset = (file) => readFile(new URL(`../skills/${file}`, import.meta.url), 'utf8')
+  const [format, template] = [await asset('gusta-create-architecture/assets/FORMAT.md'), await asset('gusta-sketch/assets/ideation.md')]
+  const line = format.split('\n').find((entry) => entry.startsWith('- ideation: '))
+  const skeleton = [...line.matchAll(/`## ([\w-]+)`(\(opt)?/g)].map((found) => ({ name: found[1], optional: Boolean(found[2]) }))
+  assert.deepEqual(skeleton.map((entry) => entry.name), ['vision', 'explored', 'shape', 'views', 'prototype', 'domains', 'open'])
+  assert.deepEqual(skeleton.filter((entry) => entry.optional).map((entry) => entry.name), ['views', 'prototype'])
+  assert.match(line, /`> st:\.\. \| stage:<n>\(opt\) \| <one-line want>`/)
+  // 템플릿은 선택 섹션까지 골격 순서대로 보여 주고, 인용줄에 stage를 둔다.
+  assert.deepEqual([...template.matchAll(/^## (.+)$/gm)].map((found) => found[1]), skeleton.map((entry) => entry.name))
+  assert.match(template.split('\n')[1], /^> st:open@<YYMMDD> \| stage:<[^>|]+> \| <one-line want>$/)
+  // lint는 필수 섹션만 요구한다.
+  const required = skeleton.filter((entry) => !entry.optional).map((entry) => entry.name)
+  await withFixture({ ideation: { 'done/outline.md': '# IDEATION outline\n> st:converted@260906 | x\n' } }, async (root) => {
+    const { errors } = await lintSpec({ targetRoot: root })
+    assert.deepEqual(errors.filter((e) => e.includes('섹션이 없습니다')), required.map((name) => `ideation/done/outline.md: ## ${name} 섹션이 없습니다.`))
+  })
+})
+
+test('태스크 ref는 형식만 오류로 보고한다(필드 없음·-·done 아카이브는 통과)', async () => {
+  const withRef = (value) => T002.replace('dep:T001', `dep:T001 | ref:${value}`)
+  for (const value of ['sketch/outline', 'sketch/outline-v2', 'feature/x.y', '-']) {
+    await withFixture({ tasks: { 'T002.api.md': withRef(value) } }, async (root) => assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [], value))
+  }
+  for (const value of ['sketch/../x', '-sketch', 'sketch/x.lock', 'sketch//x', 'sketch/x/', 'HEAD', 'a@{1}']) {
+    await withFixture({ tasks: { 'T002.api.md': withRef(value) } }, async (root) => {
+      assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [`tasks/T002.api.md: ref 형식 오류: ${value} (<branch>|-)`], value)
+    })
+  }
+  await withFixture({ done: { 'T001.scaffold.md': T001.replace('dep:-', 'dep:- | ref:not a branch') } }, async (root) => assert.deepEqual((await lintSpec({ targetRoot: root })).errors, []))
+})
+
 test('리뷰 문서: 규칙을 지키면 통과하고, →T### 참조와 finding 형식을 검사한다', async () => {
   await withFixture({ state: REVIEW_STATE, review: { 'api-260906.md': REVIEW } }, async (root) => {
     const result = await lintSpec({ targetRoot: root })

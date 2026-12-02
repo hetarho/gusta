@@ -1,14 +1,12 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
-import { sections } from './spec-format.mjs'
+import { sections, isBranch } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
 // A missing file or key means the default, so projects need no migration when a key is added.
 // `?` marks a choice nobody made yet: gusta-init asks for it before work starts.
-const BRANCH = /^(?!-)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)[A-Za-z0-9._/-]+(?<![./])$/
-const isBranch = (value) => typeof value === 'string' && BRANCH.test(value) && value !== 'HEAD' && !value.endsWith('.lock')
 const oneOf = (...values) => ({ values: values.join('|'), accepts: (value) => values.includes(value) })
 const branchOr = (...special) => ({ values: `${special.join('|')}|<branch>`, accepts: (value) => special.includes(value) || (isBranch(value) && !['true', 'false'].includes(value)) })
 // The AI tools gusta may run, in fallback order: `claude,codex`. null = undecided or invalid.
@@ -21,7 +19,7 @@ export function agentList(value) {
 
 export const SETTINGS = {
   'prune-branches': { default: true, ...oneOf(true, false),
-    note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged; false = keep them' },
+    note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged, and sketch/* reference branches once only done tasks cite them; false = keep them' },
   land: { default: '?', required: true, ...branchOr('?', 'current'),
     note: 'branch finished work lands on (gusta-start session end, gusta-self-improve-remote, work groups); current = stay on the branch the work was done on' },
   'land-via': { default: 'merge', ...oneOf('merge', 'pr'),

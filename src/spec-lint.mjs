@@ -2,7 +2,7 @@ import { verificationTiers } from './vibe-brief.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { sections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
+import { sections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
 import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
 import { parseSettings } from './settings.mjs'
@@ -11,6 +11,10 @@ const DOMAIN_ID = /^[A-Z]{2,6}$/
 const DOC_ST = /^(open|ready|converted)@\d{6}$/ // ideation · review
 const IDEATION_SECTIONS = ['vision', 'explored', 'shape', 'domains', 'open']
 const IDEATION_DOMAIN = /^-\s+(?:\[(o|x|\?)\]\s+)?([A-Z]{2,6}):\s+\S/
+// gusta-sketch의 단계 기록: stage = 마지막으로 끝낸 단계, views(2단계)·prototype(3단계)은 [o] 남김 / [x] 버림.
+const IDEATION_STAGES = { views: 2, prototype: 3 }
+const IDEATION_KEPT = /^-\s+\[(o|x)\]\s+([^\s:]+):\s+\S/
+const VIEW_FILE = /\.(html|css|svg)$/
 const FINDING_LINE = /^-\s+F(\d+)\s+\[(o|x|\?)\]\s+P[123]\s+\S/
 const LEVELS = new Set(['expert', 'mid', 'novice', '?'])
 const SSOT_SECTIONS = ['decisions', 'flow', 'constraints', 'chg']
@@ -107,9 +111,9 @@ async function readIfExists(filePath) {
   }
 }
 
-async function listIfExists(dirPath) {
+async function listIfExists(dirPath, options) {
   try {
-    return await readdir(dirPath)
+    return await readdir(dirPath, options)
   } catch (error) {
     if (error?.code === 'ENOENT') return []
     throw error
@@ -125,8 +129,25 @@ function cfgValues(lines = []) {
   return map
 }
 
-function ideationChecks({ content, file, archived, ssotInfo, errors, warnings }) {
-  const st = quoteFields(quoteLine(content) ?? '').get('st')
+// views·prototype 줄: [o] 남긴 것은 → 대상, [x] 버린 것은 ← 이유. 남긴 대상들을 돌려준다.
+function keptLines({ lines = [], section, file, errors }) {
+  const kept = []
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed || ['-', '- -'].includes(trimmed)) continue
+    const entry = trimmed.match(IDEATION_KEPT)
+    if (!entry) errors.push(`${file}: ${section} 줄 형식 오류: "${trimmed.slice(0, 60)}" (- [o] name: summary → target | - [x] name: summary ← reason)`)
+    else if (entry[1] === 'x' && !/←\s*\S/.test(trimmed)) errors.push(`${file}: ${section}의 [x] ${entry[2]}에 버린 이유(←)가 없습니다.`)
+    else if (entry[1] === 'o') kept.push({ name: entry[2], target: trimmed.match(/→\s*(\S+)$/)?.[1] ?? null })
+  }
+  return kept
+}
+
+// folder: ideation/<slug>/ 안 파일의 상대 경로(없으면 null). 남긴 화면 파일은 활성 문서일 때만 확인한다 —
+// 전환하면 폴더째 지운다.
+function ideationChecks({ content, file, slug, archived, folder = null, ssotInfo, errors, warnings }) {
+  const fields = quoteFields(quoteLine(content) ?? '')
+  const st = fields.get('st')
   const converted = /^converted@\d{6}$/.test(st ?? '')
   if (!DOC_ST.test(st ?? '')) errors.push(`${file}: st 형식 오류: ${st ?? '(없음)'} (open|ready|converted@날짜)`)
   if (archived && !converted) errors.push(`${file}: 아카이브된 ideation의 st가 converted@가 아닙니다.`)
@@ -135,6 +156,30 @@ function ideationChecks({ content, file, archived, ssotInfo, errors, warnings })
   for (const name of IDEATION_SECTIONS) {
     if (!parts.has(name)) errors.push(`${file}: ## ${name} 섹션이 없습니다.`)
   }
+  // stage 없음 = 단계 기록 이전 문서(1단계).
+  const stage = fields.get('stage')
+  if (stage !== undefined && !/^[123]$/.test(stage)) errors.push(`${file}: stage 형식 오류: ${stage} (1|2|3 — 마지막으로 끝낸 단계)`)
+  const reached = /^[123]$/.test(stage ?? '') ? Number(stage) : 1
+  const kept = {}
+  for (const [name, needs] of Object.entries(IDEATION_STAGES)) {
+    kept[name] = keptLines({ lines: parts.get(name), section: name, file, errors })
+    const filled = (parts.get(name) ?? []).some((line) => IDEATION_KEPT.test(line.trim()))
+    if (filled && reached < needs) warnings.push(`${file}: stage ${reached}인데 ## ${name}가 채워져 있습니다 — ${needs}단계를 끝냈으면 stage:${needs}로 올립니다.`)
+  }
+  const shown = new Set()
+  for (const { name, target } of kept.views) {
+    const view = target?.startsWith(`${slug}/`) ? target.slice(slug.length + 1) : null
+    if (!view || !/^\w[\w.-]*\.html$/.test(view)) errors.push(`${file}: views의 [o] ${name} 파일 경로 오류: ${target ?? '(없음)'} (→ ${slug}/<name>.html)`)
+    else if (!archived && !converted && !folder?.has(view)) errors.push(`${file}: views의 [o] ${name} 파일 ideation/${target}이 없습니다.`)
+    else shown.add(view)
+  }
+  if (!archived && !converted) for (const view of folder ?? []) {
+    if (view.endsWith('.html') && !shown.has(view)) warnings.push(`ideation/${slug}/${view}: views의 [o] 줄이 가리키지 않는 화면입니다 — 버린 화면이면 지웁니다.`)
+  }
+  for (const { name, target } of kept.prototype) {
+    if (!isBranch(target)) errors.push(`${file}: prototype의 [o] ${name} 브랜치 형식 오류: ${target ?? '(없음)'} (→ sketch/<slug>)`)
+  }
+  if (kept.prototype.length > 1) errors.push(`${file}: prototype의 [o]는 하나뿐입니다 (${kept.prototype.length}개).`)
   let adopted = 0, unmapped = 0
   for (const line of parts.get('domains') ?? []) {
     if (!line.trim() || ['-', '- -'].includes(line.trim())) continue
@@ -519,6 +564,9 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     // 실행 추천은 형식만 본다 — 그 모델이 있는지는 기기마다 다르다(gusta agents).
     const run = runValue(fields.get('run'))
     if (run && !RUN.test(run)) errors.push(`tasks/${file}: run 형식 오류: ${run} (<claude|codex>/<model>@<${EFFORTS.join('|')}>|-)`)
+    // 시안 참조도 형식만 본다 — 그 브랜치가 있는지는 원격·기기마다 다르다.
+    const ref = refValue(fields.get('ref'))
+    if (ref && !isBranch(ref)) errors.push(`tasks/${file}: ref 형식 오류: ${ref} (<branch>|-)`)
     const codeTouches = splitRefs(fields.get('touches')).filter((item) => !isTestPath(item)).length
     if (st === 'todo' && codeTouches > TASK_BUDGET.touches) reviewHints.push(`tasks/${file}: 테스트 아닌 touches ${codeTouches}개(기준 ${TASK_BUDGET.touches}) — 한 세션에 넘치면 관심사·모듈 경계로 쪼갭니다(gusta-create-task 3절).`)
     for (const ref of splitRefs(fields.get('ssot'))) {
@@ -585,8 +633,21 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   // ideation (optional)
   const ideationRows = stateSections.has('ideation') ? tableRows(stateSections.get('ideation')) : []
   const ideationIds = new Set(ideationRows.map((row) => row[0]))
-  const ideationFiles = (await listIfExists(path.join(specRoot, 'ideation'))).filter((f) => f.endsWith('.md'))
-  const ideationDoneFiles = (await listIfExists(path.join(specRoot, 'ideation', 'done'))).filter((f) => f.endsWith('.md'))
+  // ideation/에는 문서(<slug>.md), 남긴 화면 폴더(<slug>/), 아카이브(done/)만 있다.
+  const ideationEntries = await listIfExists(path.join(specRoot, 'ideation'), { withFileTypes: true })
+  const ideationDoneEntries = await listIfExists(path.join(specRoot, 'ideation', 'done'), { withFileTypes: true })
+  const ideationFiles = ideationEntries.filter((entry) => entry.isFile() && entry.name.endsWith('.md')).map((entry) => entry.name)
+  const ideationDoneFiles = ideationDoneEntries.filter((entry) => entry.isFile() && entry.name.endsWith('.md')).map((entry) => entry.name)
+  const ideationFolders = new Map()
+  for (const entry of ideationEntries.filter((item) => item.isDirectory() && item.name !== 'done')) {
+    const folder = path.join(specRoot, 'ideation', entry.name)
+    const files = (await listIfExists(folder, { withFileTypes: true, recursive: true })).filter((item) => !item.isDirectory())
+      .map((item) => path.relative(folder, path.join(item.parentPath ?? item.path, item.name)).split(path.sep).join('/'))
+    ideationFolders.set(entry.name, new Set(files))
+    for (const file of files) if (!VIEW_FILE.test(file)) errors.push(`ideation/${entry.name}/${file}: 화면 폴더에는 html·css·svg만 둡니다.`)
+  }
+  for (const entry of ideationDoneEntries.filter((item) => item.isDirectory())) errors.push(`ideation/done/${entry.name}/: 아카이브에는 화면 폴더를 두지 않습니다 — 전환 때 지웁니다.`)
+  if ([...ideationFiles, ...ideationDoneFiles].includes('done.md')) errors.push('ideation slug done은 아카이브 폴더 이름이라 쓸 수 없습니다.')
   const ideationState = new Map(ideationRows.map(([id, st]) => [id, st]))
   for (const row of ideationRows) {
     const [id, st] = row
@@ -600,15 +661,21 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       target.push(`ideation/${file}이 STATE ideation 표에 없습니다.`)
     }
     const content = await readFile(path.join(specRoot, 'ideation', file), 'utf8')
-    const st = ideationChecks({ content, file: `ideation/${file}`, archived: false, ssotInfo, errors, warnings })
+    const st = ideationChecks({ content, file: `ideation/${file}`, slug: id, archived: false, folder: ideationFolders.get(id), ssotInfo, errors, warnings })
     if (ideationState.has(id) && ideationState.get(id) !== st) warnings.push(`ideation ${id}: 파일 st(${st})와 STATE st(${ideationState.get(id)})가 다릅니다.`)
+    if (ideationFolders.has(id) && /^converted@/.test(st ?? '')) errors.push(`ideation/${id}/: converted 문서의 화면 폴더가 남아 있습니다 — 전환 때 지웁니다.`)
+  }
+  for (const slug of ideationFolders.keys()) {
+    if (ideationFiles.includes(`${slug}.md`)) continue
+    if (ideationDoneFiles.includes(`${slug}.md`)) errors.push(`ideation/${slug}/: 전환된 ideation의 화면 폴더가 남아 있습니다 — 전환 때 지웁니다.`)
+    else warnings.push(`ideation/${slug}/: 활성 ideation 문서(ideation/${slug}.md)가 없는 폴더입니다 — 남길 화면이 아니면 지웁니다.`)
   }
   for (const file of ideationDoneFiles) {
     const id = file.replace(/\.md$/, '')
     if (ideationIds.has(id)) errors.push(`ideation ${id}: done/ 아카이브와 STATE ideation 표에 동시에 있습니다 — 완료 행은 삭제하세요.`)
     if (ideationFiles.includes(file)) errors.push(`ideation ${id}: ideation/과 ideation/done/에 파일이 모두 있습니다.`)
     const content = await readFile(path.join(specRoot, 'ideation', 'done', file), 'utf8')
-    ideationChecks({ content, file: `ideation/done/${file}`, archived: true, ssotInfo, errors, warnings })
+    ideationChecks({ content, file: `ideation/done/${file}`, slug: id, archived: true, ssotInfo, errors, warnings })
   }
 
   // review (optional)
