@@ -31,9 +31,11 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 
 ```text
 이 프로젝트에 GUSTA 스킬셋을 설치해줘. 의존성으로 추가하지 말고 npx로 실행해줘.
-먼저 `npx -y @haeram/gusta@latest install --dry-run`으로 설치 계획과 충돌 여부를 확인하고,
+먼저 프로젝트의 실제 스킬 폴더를 대상으로 `npx -y @haeram/gusta@latest install --dry-run`을 실행해 설치 계획과 충돌 여부를 확인해줘.
 기존 스킬과 충돌하면 덮어쓰지 말고 나에게 알려줘.
 문제 없으면 `npx -y @haeram/gusta@latest install`로 설치한 뒤 `npx -y @haeram/gusta@latest check`로 검증해줘.
+샌드박스가 npm 접속이나 `.codex` 같은 스킬 폴더 접근을 막으면 해당 명령의 실행 승인을 요청하고 재시도해줘.
+승인이 불가능하면 로컬 터미널에서 프로젝트 루트로 이동해 실행할 명령 세 개를 알려줘.
 ```
 
 **2. 새 세션을 시작합니다.** 설치된 스킬이 발견되도록 세션을 다시 엽니다.

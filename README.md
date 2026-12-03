@@ -31,9 +31,11 @@ Or open the project in Claude Code or Codex and paste:
 
 ```text
 Install the GUSTA skill set in this project. Don't add it as a dependency; run it with npx.
-First check the plan and conflicts with `npx -y @haeram/gusta@latest install --dry-run`.
+First check the plan and conflicts with `npx -y @haeram/gusta@latest install --dry-run` against the project's actual skill directories.
 If it conflicts with existing skills, don't overwrite them — tell me.
 Otherwise install with `npx -y @haeram/gusta@latest install`, then verify with `npx -y @haeram/gusta@latest check`.
+If the sandbox blocks npm or access to skill directories such as `.codex`, request approval for the affected command and retry.
+If approval is unavailable, give me the three commands to run from the project root in my local terminal.
 ```
 
 **2. Start a new session** so the agent discovers the installed skills.
