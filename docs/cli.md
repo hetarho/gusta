@@ -106,6 +106,7 @@ npx @haeram/gusta vibe log --text 'fix settings: typo'  # 활동 기록 한 줄 
 npx @haeram/gusta vibe checkpoint --tag k3f9    # 작업 트리 스냅샷을 wip/k3f9로 (현재 브랜치는 그대로)
 npx @haeram/gusta vibe checkpoint --tag k3f9 --handoff --next 'continue pending verification' --json
 npx @haeram/gusta vibe integration abandon --token <token>  # 이 cohort로 고칠 수 없는 실패 관문을 기록으로 옮김(영수증·성공 캐시 유지) — 마감이 지나면 다음 finish·plan-push가 expired로 옮긴다
+npx @haeram/gusta vibe integration finish --tag <tag> --token <token>  # 끝난 세션의 검수된 관문: 후보가 이미 land에 있으면 landed로 기록, land가 후보에 없는 커밋으로 움직였으면 기록으로 옮김
 npx @haeram/gusta vibe design start --tag d7 --scope "landing hero"  # 이 checkout만 디자인 중으로 (STATE·다른 worktree는 그대로)
 npx @haeram/gusta vibe design verify            # 디자인 마감: ARCH task 검사를 미커밋 트리에서 (batch·CI는 공동 통합으로 미룸)
 npx @haeram/gusta vibe design end               # 디자인 중 표시 해제 — 이어서 커밋 하나

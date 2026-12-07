@@ -105,18 +105,49 @@ test('candidate combines exact announced heads; a later branch tip is not substi
   assert.equal((await first.read()).state.gate, null)
 })
 
-test('outside target movement refuses publication and keeps checked candidate without a second full run', async (t) => {
-  const { stores: [first, second], contexts } = await setup(t)
+async function verifiedGate(t) {
+  const fixture = await setup(t), [first, second] = fixture.stores
   await first.ready({ tag: 'aaaa' }); await second.ready({ tag: 'bbbb' })
   const claimed = await first.claim({ tag: 'aaaa' }), candidate = await first.candidate(claimed.value.gate.token)
   await first.checked(candidate.gate.token, [{ ok: true, command: 'once' }])
+  const remoteTip = async () => (await git(fixture.contexts[0].root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0]
+  return { ...fixture, first, gate: candidate.gate, remoteTip }
+}
+
+test('land that moved to a commit the verified candidate holds still fast-forwards to it', async (t) => {
+  const { first, gate, contexts, remoteTip } = await verifiedGate(t)
   await git(contexts[1].root, 'push', '-q', 'origin', 'HEAD:delivery')
-  const completed = await first.complete({ token: candidate.gate.token, candidate: candidate.gate.candidate })
-  assert.equal(completed.reason, 'land-moved')
-  assert.equal(completed.automaticRecheck, false)
-  const after = await first.read()
-  assert.equal(after.state.gate.phase, 'verified')
-  assert.equal(after.state.gate.checks.length, 1)
+  const completed = await first.complete({ token: gate.token, candidate: gate.candidate })
+  assert.equal(completed.ok, true, JSON.stringify(completed))
+  assert.equal(await remoteTip(), gate.candidate)
+})
+
+test('land that moved to a commit the verified candidate lacks releases the gate with its receipts; the next claim starts from that land', async (t) => {
+  const { first, gate, contexts, remoteTip } = await verifiedGate(t), a = contexts[0].root
+  const outside = await git(a, 'commit-tree', 'delivery^{tree}', '-p', 'delivery', '-m', 'outside the gate')
+  await git(a, 'push', '-q', 'origin', `${outside}:refs/heads/delivery`)
+  const moved = await first.complete({ token: gate.token, candidate: gate.candidate })
+  assert.deepEqual([moved.reason, moved.released, moved.actual, moved.automaticRecheck], ['land-moved', gate.token, outside, false])
+  assert.match(moved.nextAction, /vibe integration finish claims a fresh candidate/)
+  const after = (await first.read()).state
+  assert.equal(after.gate, null)
+  assert.deepEqual([after.history[0].token, after.history[0].phase, after.history[0].from, after.history[0].moved, after.history[0].checks.length], [gate.token, 'land-moved', 'verified', outside, 1])
+  assert.equal(await remoteTip(), outside)
+  const fresh = await first.claim({ tag: 'aaaa' })
+  assert.equal(fresh.ok, true, JSON.stringify(fresh))
+  assert.notEqual(fresh.value.gate.token, gate.token)
+  assert.equal(fresh.value.gate.base, outside)
+})
+
+test('a verified candidate land already holds is recorded landed without another publication', async (t) => {
+  const { first, gate, contexts, remoteTip } = await verifiedGate(t)
+  await git(contexts[0].root, 'push', '-q', 'origin', `${gate.candidate}:refs/heads/delivery`)
+  const completed = await first.complete({ token: gate.token, candidate: gate.candidate })
+  assert.deepEqual([completed.ok, completed.value.landed, completed.value.contained], [true, gate.candidate, gate.candidate])
+  const after = (await first.read()).state
+  assert.deepEqual([after.gate, after.history[0].phase, after.history[0].contained], [null, 'landed', gate.candidate])
+  assert.deepEqual(gate.cohort.map((entry) => after.participants[entry.id].status), ['landed', 'landed'])
+  assert.equal(await remoteTip(), gate.candidate)
 })
 
 test('full deterministic coverage is retained while exact-candidate computer-use acceptance is handed to a capable host', async (t) => {

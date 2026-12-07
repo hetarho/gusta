@@ -44,7 +44,7 @@ const retire = (state, phase, reason, at) => {
 const expire = (state, at) => gateExpired(state.gate, Date.parse(at)) ? retire(state, 'expired', 'deadline-passed', at) : null
 // Work land already holds, recorded without the gate: landed outside it, unverified.
 const landOutside = (entry, base, reason, at) => Object.assign(entry, { status: 'landed', landed: base, reconciled: { at, from: entry.status, reason, verified: false }, at })
-const FROZEN_NEXT = 'It is frozen in the current gate until that gate lands, is repaired, or is released: vibe integration abandon --token <token> for a failed gate (finish does it after the deadline).'
+const FROZEN_NEXT = 'It is frozen in the current gate until that gate lands, is repaired, or is released: vibe integration abandon --token <token> for a failed gate (finish does it after the deadline); vibe integration finish --token <token> for a verified one (it lands it, records it landed when land already holds it, or releases it when land moved past it).'
 
 // What a session command reports about its participant: never the whole shared record (its gate
 // receipts carry check output), only who it is, where it stands and why not.
@@ -159,6 +159,25 @@ export async function openIntegration(context, injected = {}) {
     if (!shared) return sha(`refs/heads/${land}`)
     return (await remoteGit(['ls-remote', '--heads', remote, `refs/heads/${land}`])).trim().split(/\s/)[0] || null
   }
+  // A gate's base is the land it advances (tip). push: false with a remote advances this clone's
+  // land branch, which may hold landings the remote lacks; what the remote land gained meanwhile (a
+  // planning push) joins the candidate as upstream. Otherwise: the remote (or only) land.
+  const localLanding = shared && !context.branches.push && context.branches.via !== 'pr'
+  const landBase = async (land) => {
+    const published = await remoteLand(land)
+    if (shared && published && !await sha(published)) await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${land}`])
+    if (!localLanding) return { base: published, tip: published }
+    const local = await sha(`refs/heads/${land}`)
+    if (!local || published && await ancestor(local, published)) return { base: published, tip: local }
+    if (!published || await ancestor(published, local)) return { base: local, tip: local }
+    return { base: local, upstream: published, tip: local }
+  }
+  // The land tip (base or upstream) that already holds commit, or null.
+  const holder = async (commit, { base, upstream } = {}) => {
+    if (!await sha(commit)) return null
+    for (const tip of [base, upstream]) if (tip && await sha(tip) && await ancestor(commit, tip)) return tip
+    return null
+  }
   const own = (state, token) => {
     if (!state.gate || state.gate.token !== token) return wait('integration-owner-changed', { automaticRecheck: false })
     return state.gate
@@ -233,19 +252,16 @@ export async function openIntegration(context, injected = {}) {
     const id = participant ?? (tag ? participantKey({ owner: await ownerId(), tag, branch: context.branch }) : null)
     if (!id) return wait('participant-required')
     const land = context.branches.land ?? context.branches.landTarget
-    let base = null
-    try {
-      base = land ? await remoteLand(land) : null
-      if (base && !await sha(base) && shared) await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${land}`])
-    } catch { base = null }
+    let held = {}
+    try { held = land ? await landBase(land) : {} } catch { held = {} }
     return transaction(async (state, at) => {
       const entry = state.participants[id]
       if (!entry) return wait('participant-unknown', { participant: id })
       const expired = expire(state, at.now)
-      if (state.gate?.cohort.some((member) => member.id === id)) return wait('candidate-frozen', { token: state.gate.token, phase: state.gate.phase, nextAction: FROZEN_NEXT.replace('<token>', state.gate.token) })
+      if (state.gate?.cohort.some((member) => member.id === id)) return wait('candidate-frozen', { token: state.gate.token, phase: state.gate.phase, nextAction: FROZEN_NEXT.replaceAll('<token>', state.gate.token) })
       if (terminal.has(entry.status)) return { id, status: entry.status, unchanged: true }
       if (!await sha(entry.head) && shared) await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${entry.branch}`]).catch(() => {})
-      const contained = Boolean(base && entry.land === land && await sha(base) && await sha(entry.head) && await ancestor(entry.head, base))
+      const base = entry.land === land ? await holder(entry.head, held) : null, contained = Boolean(base)
       if (contained) landOutside(entry, base, reason, at.now)
       else Object.assign(entry, { status: 'withdrawn', reason, withdrawn: { at: at.now, from: entry.status }, at: at.now })
       return { id, tag: entry.tag, branch: entry.branch, head: entry.head, status: entry.status, contained, rejoin: `vibe integration ready --tag ${entry.tag} (from ${entry.branch})`, ...(expired ? { expired: expired.token } : {}) }
@@ -274,26 +290,27 @@ export async function openIntegration(context, injected = {}) {
     }
     const land = context.branches.land ?? context.branches.landTarget
     if (!land) return wait('land-unset')
-    let base
-    try {
-      base = await remoteLand(land)
-      if (base && !await sha(base) && shared) await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${land}`])
-    } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
+    let held
+    try { held = await landBase(land) } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
+    const { base, upstream } = held, inLand = async (head) => Boolean(await holder(head, held))
     if (!base || !await sha(base)) return wait('land-base-unavailable', { land })
     // Another session's ready work that land already holds (it reached land outside the gate) needs
     // no gate: it is recorded landed, unverified, and never joins the cohort, so its commands do not
     // run here. This and an expired gate's release persist even when the claim below still waits.
     const self = participantKey({ owner: await ownerId(), tag, branch: context.branch }), contained = []
-    for (const entry of pending) if (entry.id !== self && entry.status === 'ready' && entry.land === land && !unavailable.has(entry.id) && await ancestor(entry.head, base)) contained.push(entry)
+    for (const entry of pending) {
+      const tip = entry.id !== self && entry.status === 'ready' && entry.land === land && !unavailable.has(entry.id) ? await holder(entry.head, held) : null
+      if (tip) contained.push({ id: entry.id, head: entry.head, tip })
+    }
     let tidy = {}
     if (contained.length || gateExpired(seen.state.gate)) {
       const tidied = await transaction((state, at) => {
         const expired = expire(state, at.now), reconciled = []
-        for (const { id, head } of contained) {
+        for (const { id, head, tip } of contained) {
           const entry = state.participants[id]
           if (entry?.status !== 'ready' || entry.head !== head || state.gate?.cohort.some((member) => member.id === id)) continue
-          landOutside(entry, base, 'head-in-land', at.now)
-          reconciled.push({ id, tag: entry.tag, host: entry.host, head, landed: base })
+          landOutside(entry, tip, 'head-in-land', at.now)
+          reconciled.push({ id, tag: entry.tag, host: entry.host, head, landed: tip })
         }
         return { ...(expired ? { expired: { token: expired.token, from: expired.from } } : {}), ...(reconciled.length ? { reconciled } : {}) }
       })
@@ -365,11 +382,12 @@ export async function openIntegration(context, injected = {}) {
       const working = cohort.filter((entry) => entry.status !== 'ready')
       if (working.length) return wait('sessions-working', { participants: await Promise.all(working.map(async ({ id, tag, branch, host, status, head, reason, at }) => ({ id, tag, branch, host, status, ...(reason ? { reason } : {}), at,
         ...(rowFor({ id, tag, branch })?.doing && rowFor({ id, tag, branch }).doing !== '-' ? { doing: rowFor({ id, tag, branch }).doing } : {}),
-        landed: await sha(head) ? await ancestor(head, base) : null }))), ...away, nextAction: WAIT_NEXT })
+        landed: await sha(head) ? await inLand(head) : null }))), ...away, nextAction: WAIT_NEXT })
       if (!cohort.length) return wait('no-ready-sessions', away)
       if (cohort.some((entry) => !pending.some((known) => known.id === entry.id && known.head === entry.head))) return wait('participants-changed')
-      if (await remoteLand(land) !== base) return wait('land-base-moved', { automaticRecheck: false })
-      state.gate = { token: uuid(), owner: tag, via: context.branches.via === 'pr' || cohort.some((entry) => entry.publication === 'pr') ? 'pr' : 'merge', executor: { host: os.hostname(), pid: process.pid }, phase: 'preparing', land, base, cohort: cohort.map(({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication }) => ({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication })), ...away, ...(tidy.reconciled ? { reconciled: tidy.reconciled } : {}), at: at.now, deadline, candidate: null, checks: [], agentChecks: [], rounds: [] }
+      const again = await landBase(land)
+      if (again.base !== base || again.upstream !== upstream) return wait('land-base-moved', { automaticRecheck: false })
+      state.gate = { token: uuid(), owner: tag, via: context.branches.via === 'pr' || cohort.some((entry) => entry.publication === 'pr') ? 'pr' : 'merge', executor: { host: os.hostname(), pid: process.pid }, phase: 'preparing', land, base, ...(upstream ? { upstream } : {}), cohort: cohort.map(({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication }) => ({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication })), ...away, ...(tidy.reconciled ? { reconciled: tidy.reconciled } : {}), at: at.now, deadline, candidate: null, checks: [], agentChecks: [], rounds: [] }
       return { gate: state.gate }
     })
     return { ...claimed, ...tidy }
@@ -391,7 +409,7 @@ export async function openIntegration(context, injected = {}) {
     const candidateBranch = `integration/${token}`
     await git(root, ['worktree', 'add', '--quiet', '-b', candidateBranch, directory, gate.base])
     try {
-      for (const entry of gate.cohort) if (!await ancestor(entry.head, (await git(directory, ['rev-parse', 'HEAD'])).trim())) await git(directory, [...await stateMergeArgs(directory, context.runtime), 'merge', '--no-edit', '--quiet', entry.head])
+      for (const head of [...gate.upstream ? [gate.upstream] : [], ...gate.cohort.map((entry) => entry.head)]) if (!await ancestor(head, (await git(directory, ['rev-parse', 'HEAD'])).trim())) await git(directory, [...await stateMergeArgs(directory, context.runtime), 'merge', '--no-edit', '--quiet', head])
       const prepared = await injected.prepareCandidate?.(directory, gate)
       const head = (await git(directory, ['rev-parse', 'HEAD'])).trim()
       const saved = await mutateGate(token, (entry) => { if (entry.phase !== 'preparing') return wait('integration-phase-changed'); entry.candidate = head; entry.path = directory; entry.branch = candidateBranch; entry.phase = 'checking'; if (prepared) entry.version = prepared; return { gate: entry } })
@@ -460,8 +478,31 @@ export async function openIntegration(context, injected = {}) {
       return { gate }
     })
   }
+  // Land already holds a verified candidate (work landed outside the gate, or a landing stopped
+  // before its record): its cohort is landed, whoever records it.
+  async function recordContained(token, expected, tip) {
+    return transaction((state, at) => {
+      const past = state.history.find((entry) => entry.token === token && entry.phase === 'landed')
+      if (past && state.gate?.token !== token) return { gate: past, landed: expected, contained: past.contained ?? tip, unchanged: true }
+      const owned = own(state, token)
+      if (owned.ok === false) return owned
+      if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')
+      for (const entry of owned.cohort) if (state.participants[entry.id]?.head === entry.head) { state.participants[entry.id].status = 'landed'; state.participants[entry.id].landed = expected }
+      state.history = [{ ...owned, phase: 'landed', contained: tip, at: at.now }, ...state.history].slice(0, 20)
+      state.gate = null
+      return { gate: { ...owned, phase: 'landed', contained: tip }, landed: expected, contained: tip }
+    })
+  }
+  async function settleContained(gate) {
+    if (gate?.phase !== 'verified' || !gate.candidate) return { ok: true, value: { none: true } }
+    let tip
+    try { tip = await holder(gate.candidate, await landBase(gate.land)) } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
+    return tip ? recordContained(gate.token, gate.candidate, tip) : { ok: true, value: { none: true } }
+  }
   // hold (--no-push): the verified candidate lands on the local land branch only; the shared record
-  // keeps it as a held landing that a later finish publishes (publishHeld).
+  // keeps it as a held landing that a later finish publishes (publishHeld). A land that moved to a
+  // commit the candidate lacks can never fast-forward to it: the gate goes to history with its
+  // receipts, and the next finish claims a fresh candidate on that land (cached successes stay).
   async function complete({ token, candidate: expected }, { localLand, hold = false } = {}) {
     const current = await read()
     if (!current.ok) return current
@@ -469,11 +510,25 @@ export async function openIntegration(context, injected = {}) {
     if (gate.ok === false) return gate
     if (gate.phase !== 'verified' || gate.candidate !== expected) return wait(gate.phase === 'waiting-agent' ? 'waiting-agent' : 'candidate-not-verified', { gate })
     if (gate.via === 'pr' || context.branches.via === 'pr') return wait('pr-required', { gate, verified: true })
-    if (gate.executor?.host === os.hostname() && ((await git(gate.path, ['rev-parse', 'HEAD'])).trim() !== expected || (await git(gate.path, ['status', '--porcelain', '--untracked-files=all'])).trim())) return wait('candidate-changed', { gate, automaticRecheck: false })
-    const actual = await remoteLand(gate.land).catch(() => null)
-    if (actual !== gate.base) return wait('land-moved', { expected: gate.base, actual, candidate: expected, automaticRecheck: false })
-    if (!await ancestor(gate.base, expected)) return wait('candidate-not-fast-forward')
+    let land
+    try { land = await landBase(gate.land) } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
+    const tip = await holder(expected, land)
+    if (tip) return recordContained(token, expected, tip)
     const publishes = shared && context.branches.push && context.branches.via !== 'pr'
+    if (land.tip && !await ancestor(land.tip, expected)) {
+      const released = await transaction((state, at) => {
+        const owned = own(state, token)
+        if (owned.ok === false) return owned
+        if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')
+        return { gate: Object.assign(retire(state, 'land-moved', 'land-moved', at.now), { moved: land.tip }) }
+      })
+      if (!released.ok) return released
+      return wait('land-moved', { expected: gate.base, actual: land.tip, candidate: expected, released: token, automaticRecheck: false,
+        nextAction: `${gate.land} moved to a commit this verified candidate lacks, so it can never fast-forward: the gate and its receipts are in history. vibe integration finish claims a fresh candidate on the current ${gate.land}, reusing cached successes. Do not force-push.` })
+    }
+    if (!land.tip && publishes) return wait('land-base-unavailable', { land: gate.land })
+    if (gate.executor?.host === os.hostname() && ((await git(gate.path, ['rev-parse', 'HEAD'])).trim() !== expected || (await git(gate.path, ['status', '--porcelain', '--untracked-files=all'])).trim())) return wait('candidate-changed', { gate, automaticRecheck: false })
+    if (!await ancestor(gate.base, expected)) return wait('candidate-not-fast-forward')
     if (!publishes || hold) {
       if (!localLand) return wait(context.branches.via === 'pr' ? 'pr-required' : 'local-land-required', { gate })
       const landed = await localLand(gate)
@@ -488,7 +543,7 @@ export async function openIntegration(context, injected = {}) {
       state.history = [{ ...owned, phase: 'landed', ...(held ? { held: true } : {}), at: now() }, ...state.history].slice(0, 20)
       state.gate = null
       return { gate: { ...owned, phase: 'landed' }, landed: expected, ...(held ? { held: true } : {}) }
-    }, { publication: publishes && !hold ? { land: gate.land, base: gate.base, candidate: expected } : null })
+    }, { publication: publishes && !hold ? { land: gate.land, base: land.tip, candidate: expected } : null })
   }
   // A landing held with --no-push goes out as it was verified, and only as a fast-forward of the
   // remote land to exactly that candidate. A remote land that moved past it is reported, never merged.
@@ -581,7 +636,7 @@ export async function openIntegration(context, injected = {}) {
       return { published: next, publication }
     })
   }
-  return { branch, ref, scope: shared ? 'remote' : 'clone', read, transaction, register, ready, close, end, withdraw, claim, candidate, checked, repair, abandon, accept, complete, publishHeld, settleMergedPR, publishPlanning, remoteLand }
+  return { branch, ref, scope: shared ? 'remote' : 'clone', read, transaction, register, ready, close, end, withdraw, claim, candidate, checked, repair, abandon, accept, complete, publishHeld, settleMergedPR, settleContained, publishPlanning, remoteLand }
 }
 
 export async function assertIntegrationCandidate(context, options = {}, injected = {}) {

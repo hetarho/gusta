@@ -87,14 +87,15 @@ async function prepareVersion(root, gate) {
 
 async function localLand(context, gate) {
   const ref = `refs/heads/${gate.land}`
-  // The local land branch may trail the remote base (push: true, --no-push): it still fast-forwards.
-  const tip = (await git(context.root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim()
-  if (!tip || (tip !== gate.base && (await git(context.root, ['merge-base', '--is-ancestor', tip, gate.base], [1])) === null)) return pending('land-moved', gate)
-  const holder = context.workspace.git.worktrees.find((entry) => entry.branch === gate.land)
+  // Only a fast-forward to the verified candidate; the local land may trail the remote base (push: true, --no-push).
+  const tip = (await git(context.root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim() || null
+  if (tip === gate.candidate) return { ok: true, landed: gate.candidate, mode: 'local' }
+  if (tip && (await git(context.root, ['merge-base', '--is-ancestor', tip, gate.candidate], [1])) === null) return pending('land-moved', gate)
+  const holder = tip && context.workspace.git.worktrees.find((entry) => entry.branch === gate.land)
   if (holder) {
     if ((await git(holder.path, ['status', '--porcelain', '--untracked-files=all'])).trim()) return pending('land-checkout-dirty', gate)
     await git(holder.path, ['merge', '--ff-only', '--quiet', gate.candidate])
-  } else await git(context.root, ['update-ref', ref, gate.candidate, tip])
+  } else await git(context.root, ['update-ref', ref, gate.candidate, tip ?? '0'.repeat(gate.candidate.length)])
   return { ok: true, landed: gate.candidate, mode: 'local' }
 }
 
@@ -168,6 +169,16 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   let gate = status.state.gate, created = false, repaired = false
   // A failed gate past its deadline cannot be repaired: the claim below moves it to history (expired).
   if (gate && !options.repair && gateExpired(gate)) gate = null
+  // A verified gate whose candidate land already holds is landed, whoever finishes; then this session claims its own.
+  if (gate?.phase === 'verified' && !options.repair) {
+    const contained = await store.settleContained(gate)
+    if (!contained.ok) return { schemaVersion: 1, ...contained }
+    if (!contained.value.none) {
+      const settled = await settle(context, gate, contained.value.contained)
+      if (gate.owner === options.tag || gate.token === options.token) return { schemaVersion: 1, ok: true, verified: true, gate: contained.value.gate, landed: gate.candidate, contained: contained.value.contained, pushed: null, target: gate.land, scope: contained.scope, ...settled }
+      gate = null
+    }
+  }
   if (!gate) {
     const ready = await store.ready({ tag: options.tag, ...(options.agentChecks === undefined ? {} : { agentChecks: validateAgentAcceptance(options.agentChecks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) })
     if (!ready.ok) return { schemaVersion: 1, ...ready }
@@ -281,11 +292,12 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   if (context.remote && !context.branches.push && !options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'The candidate is verified; code publication is disabled. Preserve it and publish only when authorized. Do not rerun full verification.' })
   const completed = await store.complete({ token: gate.token, candidate: gate.candidate }, { localLand: (entry) => (injected.localLand ?? localLand)(context, entry), hold: Boolean(options.noPush) })
   if (!completed.ok) return { schemaVersion: 1, ...completed }
-  const settled = await settle(context, gate, gate.candidate)
+  const contained = completed.value.contained ?? null
+  const settled = await settle(context, gate, contained ?? gate.candidate)
   const held = Boolean(completed.value.held)
   // What only the landed commit's CI can show: never waited for here, handed on as work after landing.
   const postLand = validateAgentAcceptance(gate.cohort.flatMap((entry) => entry.agentChecks ?? []).filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')).map(({ id, scenario, owner }) => ({ id, scenario, owner }))
-  return { schemaVersion: 1, ok: true, verified: true, gate: completed.value.gate, version: gate.version, landed: gate.candidate, pushed: context.remote && context.branches.push && !options.noPush ? gate.candidate : null, target: gate.land, scope: completed.scope, acceptance, ...settled,
+  return { schemaVersion: 1, ok: true, verified: true, gate: completed.value.gate, version: gate.version, landed: gate.candidate, pushed: context.remote && context.branches.push && !options.noPush && !contained ? gate.candidate : null, ...(contained ? { contained } : {}), target: gate.land, scope: completed.scope, acceptance, ...settled,
     ...(postLand.length ? { postLand, postLandAction: 'Observe each post-land check on the landed commit (vibe ci wait --commit <landed>) and record it in the report checks.' } : {}),
     ...(held ? { held: true, nextAction: `Landed on the local ${gate.land} only (--no-push). The next vibe integration finish or vibe push publishes it as verified.` } : {}),
     ...(gate.notRun?.length ? { notRun: gate.notRun } : {}),

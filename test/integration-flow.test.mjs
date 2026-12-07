@@ -654,6 +654,60 @@ test('finish --no-push lands the verified candidate on the local land only; the 
 const commitIn = async (root, file) => { await writeFile(path.join(root, file), `${file}\n`); await git(root, 'add', '.'); await git(root, 'commit', '-qm', file); return git(root, 'rev-parse', 'HEAD') }
 const sessionStore = async (root) => openIntegration(await vibeSession({ targetRoot: root }))
 
+// push: false with a remote lands on this clone's land branch, which the remote land does not follow.
+async function localLandingProject(t) {
+  const value = await project(t), { root, temporary } = value, remote = path.join(temporary, 'local-origin.git')
+  await execute('git', ['init', '--bare', '-q', remote]); await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', 'delivery')
+  const remoteTip = async () => (await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0]
+  // A push from another device (a planning push): the remote land gains a commit this clone's land lacks.
+  const planningPush = async (name) => {
+    const tree = path.join(temporary, `planning-${name}`), tip = await remoteTip()
+    await git(root, 'fetch', '-q', 'origin', 'delivery'); await git(root, 'worktree', 'add', '-q', '--detach', tree, tip)
+    const commit = await commitIn(tree, `${name}.txt`)
+    await git(root, 'push', '-q', 'origin', `${commit}:refs/heads/delivery`); await git(root, 'worktree', 'remove', '--force', tree)
+    return commit
+  }
+  return { ...value, remoteTip, planningPush }
+}
+
+test('with push false and a remote, a gate builds on the land this clone advanced and merges what the remote land gained', async (t) => {
+  const { root, remoteTip, planningPush } = await localLandingProject(t)
+  // Both sessions start from the same land, so the second does not hold the first one's landing.
+  const first = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'local001' }), second = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'local002' })
+  await commitIn(first.root, 'first.txt')
+  const published = await remoteTip()
+  const one = await finalizeIntegration({ targetRoot: first.root, tag: 'local001', noPush: true, solo: true })
+  assert.equal(one.ok, true, JSON.stringify(one))
+  assert.deepEqual([(await git(root, 'rev-parse', 'delivery')), await remoteTip()], [one.landed, published])
+  const planning = await planningPush('next')
+  const head = await commitIn(second.root, 'second.txt')
+  const two = await finalizeIntegration({ targetRoot: second.root, tag: 'local002', noPush: true, solo: true })
+  assert.equal(two.ok, true, JSON.stringify(two))
+  assert.deepEqual([two.gate.base, two.gate.upstream], [one.landed, planning])
+  const land = await git(root, 'rev-parse', 'delivery')
+  for (const commit of [one.landed, planning, head]) await git(root, 'merge-base', '--is-ancestor', commit, land)
+  assert.equal(await remoteTip(), planning)
+})
+
+test('a verified gate land already holds is recorded landed by another session\'s finish, which then lands its own work', async (t) => {
+  const { root, remoteTip } = await localLandingProject(t)
+  const stuck = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'stuck001' })
+  await commitIn(stuck.root, 'stuck.txt')
+  const waiting = await finalizeIntegration({ targetRoot: stuck.root, tag: 'stuck001', solo: true })
+  assert.deepEqual([waiting.reason, waiting.gate.phase], ['waiting-publication', 'verified'])
+  // Its owner ended; the work reached land outside the gate (merged and pushed by hand).
+  await git(root, 'push', '-q', 'origin', `${waiting.gate.candidate}:refs/heads/delivery`)
+  const other = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'other001' })
+  await commitIn(other.root, 'other.txt')
+  const landed = await finalizeIntegration({ targetRoot: other.root, tag: 'other001', noPush: true, solo: true })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['other001'])
+  const history = (await sessionStore(root).then((store) => store.read())).state.history
+  const settled = history.find((entry) => entry.token === waiting.gate.token)
+  assert.deepEqual([settled.phase, settled.contained], ['landed', await remoteTip()])
+})
+
 test('a --verify command naming one device\'s paths is refused; one an older version recorded on another device is reported not run', async (t) => {
   const { root } = await project(t)
   const npx = 'node /home/someone/.npm/_npx/0a1b2c/node_modules/@haeram/gusta/bin/gusta.mjs lint'

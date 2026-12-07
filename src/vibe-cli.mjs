@@ -25,6 +25,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 살아 있는 참여 세션의 준비 뒤 고정 후보에서 전체 검수 한 번. 늦은 세션은 다음 통합.
                                                 head가 이미 land에 있는 다른 ready 세션은 landed(관문 밖·미검증)로 기록하고 검수에서 뺀다.
                                                 finish --no-push: 검수 뒤 로컬 land에만 반영(held). 다음 finish·push가 검증된 그대로 발행
+                                                push: false(원격 있음)면 기준점은 이 clone의 land이고, 원격 land에만 있는 커밋은 후보에 함께 merge
+                                                검수된 관문: 후보가 이미 land에 있으면 누구의 finish든 landed로 기록, land가 후보에 없는 커밋으로
+                                                움직였으면 소유자(--token)의 finish가 기록으로 옮기고 다음 finish가 새 후보를 잡는다
                                                 finish --solo: 후보=land+이 세션. 다른 세션의 변경·doing 태스크 touches와 겹치면 solo-overlap으로 대기
                                                 --verify: 후보에서 함께 돌릴 이 세션의 명령. 이 기기에만 있는 경로(홈·임시·npx 캐시)는 거절,
                                                 저장소 기준 상대 경로나 설치된 명령으로. 대상 스크립트·패키지가 없으면 환경 실패

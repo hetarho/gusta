@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- With `push: false` and a remote, an integration gate now starts from this
+  clone's land branch, which already holds earlier local landings. Commits
+  that only the remote land has, such as a planning push from another
+  device, are merged into the candidate. Before this change the gate
+  started from the remote land. After one local landing, every later
+  landing in that clone stopped at `land-moved` until someone pushed land.
+- A verified gate no longer stays stuck. If land already holds its
+  candidate (it was merged outside the gate, or a landing stopped before
+  its record), any session's `vibe integration finish` records it as
+  landed and then integrates its own work. If land moved to a commit the
+  candidate lacks, the owner's finish (or `--token <token>`) moves the gate
+  and its receipts to history. The next finish claims a fresh candidate
+  and reuses cached successes. If land moved to a commit that the
+  candidate already contains, the candidate still lands as a fast-forward.
+
 ## 0.18.0
 
 Released: 2026-12-02.
