@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.18.1
+
+Released: 2026-12-07.
 
 - With `push: false` and a remote, an integration gate now starts from this
   clone's land branch, which already holds earlier local landings. Commits
