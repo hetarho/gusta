@@ -204,3 +204,28 @@ test('a parked line with a checkable cause is unparked by the host when the caus
   assert.equal(done.integration?.ok, true, JSON.stringify({ reason: done.reason, error: done.error }))
   assert.ok((await events(done)).some((entry) => entry.type === 'wait-over' && entry.kind === 'parked' && entry.task === 'T001'))
 })
+
+test('a loop whose gate waits on a human-only check notifies the owner once, and one approve command lands it within the same run', async (t) => {
+  const { root } = await project(t)
+  const look = { id: 'look', scenario: 'Open the board', steps: ['Open the candidate view at 390 wide'], expected: 'The board looks right', status: 'not-run', reason: 'Only a person can judge the look', owner: 'human' }
+  let polls = 0, approved = null
+  const result = await vibeLoop({ targetRoot: root, tag: 'look0001', provider: 'codex', maxUnits: 1, integrationPollMs: 1 }, { ...base,
+    execute: async (options, job) => ({ ...(await complete(options, job)), result: { kind: 'task', id: job.brief.taskId, outcome: 'completed', pushed: false, next: '', agentChecks: [look] } }),
+    // The owner reads the notice, fills in the generated accept file and pastes one command.
+    sleep: async () => {
+      if (++polls !== 2) return
+      const pending = await vibeIntegration({ targetRoot: root, step: 'pending' })
+      const file = JSON.parse(await readFile(pending.acceptFile, 'utf8'))
+      Object.assign(file.checks[0], { status: 'pass', observed: 'The board looks right at 390 wide', evidence: ['look-390.png'] })
+      await writeFile(pending.acceptFile, JSON.stringify(file))
+      approved = await vibeIntegration({ targetRoot: root, step: 'approve', file: pending.acceptFile })
+    } })
+  assert.equal(approved?.ok, true, JSON.stringify(approved))
+  assert.equal(result.integration?.ok, true, JSON.stringify({ reason: result.reason, error: result.error, integration: result.integration }))
+  assert.equal(await remoteHead(root, 'delivery'), approved.landed ?? result.integration.landed)
+  const log = await events(result)
+  const notices = log.filter((entry) => entry.type === 'integration-attention')
+  assert.equal(notices.length, 1)
+  assert.deepEqual(notices[0].attention[0].checks.map(({ id, owner }) => [id, owner]), [['look', 'human']])
+  assert.match(notices[0].attention[0].commands.join('\n'), /vibe integration approve --token \S+ --file <accept file>/)
+})
