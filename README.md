@@ -84,6 +84,7 @@ A run never waits for you. It parks only billing, data deletion, privacy and sec
 | `tasks/` | Remaining tasks; `done/` archives finished ones as history |
 | `review/` | Optional code and self-improvement findings |
 | `reports/` | Optional `/gusta-start` run reports |
+| `kits/` | Optional installed toolkits: the install record, the answers fixed at install and the kit's files |
 
 Running sessions and their claims, the decision inbox, finished tasks not landed yet and the log are not in `spec/`: they live in `SESSIONS.md` on a coordination branch of its own (named `gusta` by default). It shares no history with the code, is never merged into a working branch, and only the `vibe` commands read and write it. Worktrees of one clone see each other at once; with a remote the CLI pushes that branch alone, so another machine sees work whose code is not pushed yet ([coordination branch](docs/branching.md#조정-브랜치)).
 
@@ -123,6 +124,21 @@ npx @haeram/gusta work run --work feature --json  # parallel workers with a revi
 ```
 
 Usage measurement adds no model calls. Enabled adapter runs print a completion summary and save local JSON; unknown usage stays unknown. Host/native sessions require a separate scoped report. Cache hits alone do not establish savings, and reported USD is not subscription quota. See [measurement scope and accounting](docs/usage-measurement.md).
+
+### Toolkits
+
+A toolkit is a folder with a `toolkit.json` manifest and task templates without IDs — a packaged piece of work that `/gusta-start` runs unattended once it is installed.
+
+```bash
+npx @haeram/gusta toolkit add ./sample-kit --answers answers.json   # install: tasks, spec/kits/<name>/, one planning commit
+npx @haeram/gusta toolkit status                  # versions, each task's state, outputs, secrets present, spend against cap
+npx @haeram/gusta toolkit update ./sample-kit     # a newer version: only tasks not started are rewritten
+npx @haeram/gusta toolkit remove sample-kit       # drop its not-started tasks, keep started and finished ones
+npx @haeram/gusta toolkit lint ./sample-kit       # author: manifest, templates, placeholders
+npx @haeram/gusta toolkit verify ./sample-kit     # author: install into a copy of the kit's sample project and run it to the end
+```
+
+`add` asks the kit's intake questions once — at a terminal, or from `--answers` — and fixes the answers in `spec/kits/<name>/INTAKE.md`, so unattended sessions read them instead of asking. Task numbers come from the planning branch's reservation, never from the local maximum. Secret values never enter the repository: they stay on the device in `<config home>/gusta/secrets/<project key>/<name>.env`, and the spec records only each variable's name and whether it is provided. Selling, payment and licensing are not GUSTA's: the manifest's `commerce` is shown as written, and an optional `hooks.license-check` command may refuse the install (`gusta toolkit --help`).
 
 ## Docs
 

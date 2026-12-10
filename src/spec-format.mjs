@@ -75,6 +75,16 @@ export const isBranch = (value) => typeof value === 'string' && BRANCH.test(valu
 export const refValue = (value) => value && value !== '-' ? value : null
 export const SKETCH_BRANCH = 'sketch/'
 
+// A task's `kit:` — the toolkit template its text came from (`<name>@<semver>`), written by
+// `gusta toolkit`. Lint checks the shape only: the record is spec/kits/<name>/KIT.md.
+export const KIT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+export const kitValue = (value) => value && value !== '-' ? value : null
+export const parseKitRef = (value) => {
+  const [name, version, ...rest] = (kitValue(value) ?? '').split('@')
+  return !rest.length && KIT_NAME.test(name ?? '') && SEMVER.test(version ?? '') ? { name, version } : null
+}
+
 // FORMAT date: YYMMDD in UTC.
 export const yymmdd = (date = new Date()) => date.toISOString().slice(2, 10).replaceAll('-', '')
 
