@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
+
+Released: 2026-12-10.
 
 - **Open gate acceptance has an executor, an owner path and an expiry.** A
   check's `owner` is `unit`, `runner`, `host` or `human`, decided when the
