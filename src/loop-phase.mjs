@@ -31,7 +31,9 @@ export const phaseFailures = (entries) => entries.filter((entry) => !entry.check
 
 // runs: [{ command } | { plan }]. check(options, command) is the loop's batch check bound to this
 // phase; tree is what the previous phase left ({ prepareKey, preparedAt }). Never throws for a
-// failing check: the outcome is pass | flaky | fail | environment | cancelled | timed-out.
+// failing check: the outcome is pass | flaky | fail | timeouts | environment | cancelled | timed-out.
+// timeouts: both runs failed only by tests running out of time beside the units — the load's, not
+// the commit's; the closing gate, which runs alone, decides.
 export async function runPhaseGate({ root, directory, sha, runs, prepare = [], tree = null, signal, deadline, check, prepareWorkspace, now = Date.now }) {
   const created = !await registered(root, directory)
   if (created) {
@@ -55,14 +57,16 @@ export async function runPhaseGate({ root, directory, sha, runs, prepare = [], t
         entries.push({ command: item.command ?? `verification-plan:${item.plan}#batch`, index: item.index ?? index, checked: { ok: false, status: 'not-run', ...(signal?.aborted ? { cancelled: true } : { timedOut: true }) } })
         continue
       }
-      const checked = await check({ targetRoot: directory, timeoutMs: remaining, signal, ...(item.plan ? { plan: item.plan } : {}) }, item.command)
+      // This gate's own second round is the rerun.
+      const checked = await check({ targetRoot: directory, timeoutMs: remaining, signal, rerun: false, ...(item.plan ? { plan: item.plan } : {}) }, item.command)
       if (item.plan && Array.isArray(checked.checks)) {
         for (const [i, entry] of checked.checks.entries()) entries.push({ command: entry.command, id: entry.id, index: i, checked: { ...entry, cancelled: checked.cancelled || entry.cancelled, timedOut: checked.timedOut || entry.timedOut } })
       } else entries.push({ command: item.command ?? `verification-plan:${item.plan}#batch`, index: item.index ?? index, checked })
     }
     return entries
   }
-  const result = (outcome, first, final) => ({ ok: ['pass', 'flaky'].includes(outcome), outcome, created, prepared, first, round: final, tree: state })
+  const onlyTimeouts = (entries) => entries.length > 0 && entries.every(({ checked }) => checked.failure === 'timeout')
+  const result = (outcome, first, final) => ({ ok: ['pass', 'flaky'].includes(outcome), outcome, created, prepared, first, round: final, tree: state, ...(onlyTimeouts(phaseFailures(first)) ? { timeoutOnly: true } : {}) })
   const stopped = () => signal?.aborted ? 'cancelled' : 'timed-out'
   const first = await round(runs), failed = phaseFailures(first)
   if (!failed.length) return result(first.some(inconclusive) ? stopped() : 'pass', first, first)
@@ -73,7 +77,8 @@ export async function runPhaseGate({ root, directory, sha, runs, prepare = [], t
   await moveTo(directory, sha)
   const again = await round(planned ? runs : failed.map(({ command, index }) => ({ command, index })))
   const final = planned ? again : first.map((entry) => again.find((retry) => retry.index === entry.index) ?? entry)
-  if (phaseFailures(again).length) return result('fail', first, final)
+  const repeated = phaseFailures(again)
+  if (repeated.length) return result(onlyTimeouts(failed) && onlyTimeouts(repeated) ? 'timeouts' : 'fail', first, final)
   return result(again.some(inconclusive) ? stopped() : 'flaky', first, final)
 }
 

@@ -34,6 +34,8 @@ const failedNext = (gate) => {
   const target = gate.path ? `'${gate.path.replaceAll("'", "'\\''")}'` : '<candidate worktree>'
   const repair = `then vibe integration repair --token ${gate.token} --target ${target}. The same deadline and cohort remain.`
   if (!failed.length) return `Fix the failed required acceptance in the candidate worktree and commit, ${repair} Observe the required checks on the repaired candidate SHA.`
+  // Tests that only ran out of time, twice: load or a slow test, with no assertion to repair.
+  if (failed.every((entry) => entry.failure === 'timeout')) return `Only test timeouts failed, again when the command ran once more alone (no assertion failed): ${failed.map((entry) => entry.command).join('; ')}. On a loaded machine, wait for it to quiet, make an empty commit in the candidate worktree, ${repair} Only the failed command runs again. A test that is slow by itself gets its time budget fixed there instead.`
   return `${environment ? `The candidate environment failed (ARCH prepare, a command not found, or a missing script/package a command names): fix the environment or the prepare command there — not the implementation — commit (an empty commit when no file changed keeps every cached success), ${repair}${failed.every((entry) => entry.environment) ? '' : ' Repair other failed checks only in failed/affected inputs.'}`
     : `Repair only failed/affected inputs in the candidate worktree, commit, ${repair}`} If this cohort cannot fix it (a participant command that runs only on its own device): vibe integration abandon --token ${gate.token} moves the gate to history (finish does so after the deadline), withdraw that participant, then finish again.`
 }

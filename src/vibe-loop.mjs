@@ -70,6 +70,12 @@ export function closingReserve({ timings, commands, push = false, hours, timeout
 }
 // A unit's time limit catches a stuck session; it does not end the run. A unit cut at the limit
 // (or by the output cap) hands its snapshot to a fresh unit: continue, then split, then park.
+// A check's result as the report names it: a timeout-only failure is not an assertion failure, and a
+// pass that needed the second run says so.
+const flakyNote = (flaky) => `flaky: ${flaky.reduce((sum, entry) => sum + (entry.failedTests?.length ?? 0), 0) || 'some'} timed-out test(s) passed when run again alone, first log ${flaky[0].log ?? '-'}`
+export const checkOutcome = (entry) => entry.cancelled ? 'cancelled' : entry.ok ? entry.flaky?.length ? `pass (${flakyNote(entry.flaky)})` : 'pass'
+  : entry.timedOut ? 'fail (the command reached its time budget)' : entry.failure === 'timeout' ? `fail (test timeouts only${entry.reran ? ', again when run alone' : ''}; no assertion failed)` : entry.failure === 'assertion' ? 'fail (assertion or error)' : 'fail'
+const flakyLines = (checks = []) => (checks ?? []).filter((entry) => entry.flaky?.length).map((entry) => `- shared gate ${entry.command}: pass (${flakyNote(entry.flaky)})`)
 const CUT = new Set(['unit-timeout', 'output-limit'])
 // --review: which completed task units a read-only reviewer sees before the next unit. risky: those
 // with a reason (loopReviewRisk); all: every one. A task's findings get at most this many fix rounds.
@@ -635,8 +641,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (fresh.length) text = text.replace(`\n## ${next}`, `${fresh.join('\n')}\n\n## ${next}`)
     }
     const checks = batches.map((entry) => entry.ci ? `- CI ${entry.ci.commit ?? '-'}: ${entry.ci.outcome}${entry.ci.outcome === 'unchecked' ? ` (${entry.ci.reason})` : ''} ${entry.ci.runUrl ?? entry.ci.checkUrl ?? ''}`.trimEnd()
-      : entry.phase ? `- ${entry.command}: ${entry.outcome} (${entry.log ?? '-'})`
-      : entry.errors ? `- ${entry.command}: fail (${entry.errorCount} errors; first: ${entry.errors[0]})` : `- ${entry.command}: ${entry.cancelled ? 'cancelled' : entry.ok ? 'pass' : 'fail'} (${entry.log ?? '-'})`)
+      : entry.phase ? `- ${entry.command}: ${entry.outcome === 'timeouts' ? 'test timeouts only, twice beside units — no assertion failed; the closing gate decides' : entry.outcome === 'flaky' && entry.timeoutOnly ? 'flaky (test timeouts, passed on the second run)' : entry.outcome} (${entry.log ?? '-'})`
+      : entry.errors ? `- ${entry.command}: fail (${entry.errorCount} errors; first: ${entry.errors[0]})` : `- ${entry.command}: ${checkOutcome(entry)} (${entry.log ?? '-'})`)
+      .concat(flakyLines(integrationState?.gate?.checks))
       .concat(reviews.map((entry) => `- review ${entry.task} (unit ${entry.unit}): ${entry.verdict}${entry.route ? ` by ${entry.route}` : ''}${entry.findings?.length ? `, ${entry.findings.length} findings` : ''}${entry.fix ? ` → ${entry.fix}` : ''}${entry.parked ? ' → parked' : ''}${entry.reason ? ` (${entry.reason})` : entry.verdict === 'skipped' ? ' (not risky)' : ''}`))
       .filter((line) => !text.includes(line))
     if (checks.length) text = text.replace('\n## next', `${checks.join('\n')}\n\n## next`)
@@ -833,17 +840,17 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (!phaseRun?.settled) return
     const { phase, sha, result } = phaseRun
     phaseRun = null; phaseTree = result.tree
-    const failed = result.outcome === 'fail' ? phaseFailures(result.round) : []
+    const failed = ['fail', 'timeouts'].includes(result.outcome) ? phaseFailures(result.round) : []
     const failedTests = failed.flatMap(({ checked }) => checked.failedTests ?? []).slice(0, 20)
-    batches.push({ phase, command: `phase gate ${phase} ${sha.slice(0, 8)}`, sha, ok: result.ok, outcome: result.outcome, ms: result.ms, log: failed[0]?.checked.log ?? null,
+    batches.push({ phase, command: `phase gate ${phase} ${sha.slice(0, 8)}`, sha, ok: result.ok, outcome: result.outcome, ms: result.ms, log: failed[0]?.checked.log ?? null, ...(result.timeoutOnly ? { timeoutOnly: true } : {}),
       ...(failed.length ? { failedCommands: failed.map(({ command, id }) => ({ command, ...(id ? { id } : {}) })), failedTests } : {}), ...(result.error ? { error: result.error } : {}) })
     let queued = null
-    if (failed.length && queue && !repairTask) {
+    if (result.outcome === 'fail' && failed.length && queue && !repairTask) {
       await queueRepair('fix-gate', `Fix phase ${phase} gate failure`, `The batch checks below failed twice on ${sha} (phase gate ${phase}); later commits may have changed that. First run only the named failing tests on HEAD: if they pass, record that in the result and close this task without code changes. Otherwise make them pass; preserve existing contracts.`,
         [`Phase: ${phase}`, `Candidate: ${sha}`, ...failed.flatMap(({ command, checked }) => [`Command: ${command}`, `Log: ${checked.log ?? '-'}`, `Failed tests: ${JSON.stringify(checked.failedTests ?? [])}`, `Tail: ${JSON.stringify(checked.tail ?? [])}`])])
       queued = repairTask
     }
-    await event('phase-gate-result', { phase, sha, outcome: result.outcome, ok: result.ok, ms: result.ms, failedTests, repairTask: queued })
+    await event('phase-gate-result', { phase, sha, outcome: result.outcome, ok: result.ok, ms: result.ms, failedTests, repairTask: queued, ...(result.timeoutOnly ? { timeoutOnly: true } : {}) })
     await save()
   }
   // Lifecycle, not lock policy: the run in flight ends (its checks killed) before the close or a stop.

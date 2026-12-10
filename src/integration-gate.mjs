@@ -789,7 +789,7 @@ export function integrationAttention(state, { now = Date.now() } = {}) {
           ...(open.some((entry) => entry.conflict) ? [`${approve} --decide <id>=pass|fail    # choose a side of a conflict`] : []), `${approve} --waive <id>    # demote a required check you accept as not run`] })
   } else if (gate && RELEASABLE.has(gate.phase)) {
     items.push({ kind: 'gate-failed', token: gate.token, phase: gate.phase, owner: gate.owner, land: gate.land, candidate: gate.candidate, deadline: gate.deadline, overdue: overdue(gate),
-      failed: (gate.checks ?? []).filter((entry) => !entry.ok).map((entry) => entry.command ?? 'check').slice(0, 5), ...(gate.error ? { error: String(gate.error).slice(0, 300) } : {}),
+      failed: (gate.checks ?? []).filter((entry) => !entry.ok).map((entry) => `${entry.command ?? 'check'}${entry.failure ? ` (${entry.failure === 'timeout' ? 'test timeouts only' : entry.failure})` : ''}`).slice(0, 5), ...(gate.error ? { error: String(gate.error).slice(0, 300) } : {}),
       commands: overdue(gate) ? ['vibe integration finish --tag <tag>    # the deadline passed: this releases the gate and claims a fresh candidate']
         : [`vibe integration repair --token ${gate.token} --target <candidate worktree>    # after a fix commit there`, `vibe integration abandon --token ${gate.token}    # this cohort cannot fix it`] })
   }

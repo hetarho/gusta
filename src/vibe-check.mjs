@@ -17,6 +17,22 @@ import { assertIntegrationCandidate } from './integration-gate.mjs'
 // A task check is the affected unit tests: minutes, not the suite. Longer runs are flagged.
 export const TASK_SLOW_MS = 5 * 60000
 const normalized = (command) => command.trim().replace(/\s+/g, ' ')
+// A test that ran out of time says so in its runner's words; anything else that names an error or a
+// compared value is a failure a second run must not excuse.
+const TIMEOUT_LINE = /\btimed out\b|\btimeout\b[ (>]*(?:of )?\(?>?\d[\d.,]*\s*m?s\b|exceeded (?:the )?timeout|\bTimeoutError\b|\bETIMEDOUT\b/i
+const OTHER_FAILURE_LINE = /\b(?:[A-Z][A-Za-z]*)?(?:Error|Exception)\b\s*[:[(]|\bAssertionError\b|\bERR_ASSERTION\b|\bassertion failed\b|^\s*[-+]?\s*(?:Expected|Received|Actual)\b|^E\s+assert\b|\bpanic:/
+// What a failed check's output says about why: timeout (tests ran out of time, nothing else failed),
+// assertion (an error or a compared value is named) or unclassified. Pure.
+export function failureKind({ timeouts = 0, others = 0 } = {}) {
+  return others ? 'assertion' : timeouts ? 'timeout' : 'unclassified'
+}
+export function failureEvidence(text, evidence = { timeouts: 0, others: 0 }) {
+  for (const line of String(text).split('\n')) {
+    if (TIMEOUT_LINE.test(line)) evidence.timeouts++
+    else if (OTHER_FAILURE_LINE.test(line)) evidence.others++
+  }
+  return evidence
+}
 const OUTSIDE = 'A problem found outside this failure is not fixed now: put it in the report limits and vibe inbox add --kind suggest.'
 
 // What a failed full gate leaves the coordinator: the failed command as run (its inner steps are
@@ -24,6 +40,7 @@ const OUTSIDE = 'A problem found outside this failure is not fixed now: put it i
 function failureNext(result, command, tag) {
   const what = result.stale ? 'Code or HEAD changed while the gate ran, so it verified nothing: commit the candidate first and change nothing while a gate runs.'
     : result.timedOut ? `Timed out: ${command}. Log: ${result.log}`
+    : result.failure === 'timeout' ? `Tests only ran out of time${result.reran ? ', again when the command ran once more alone' : ''} (no assertion failed): ${command}. Failing lines: failedTests. Log: ${result.log}`
     : result.failedTests.length ? `Failed (exit ${result.exitCode}): ${command}. Failing lines: failedTests. Log: ${result.log}`
     : `Failed (exit ${result.exitCode}): ${command}. No failing step identified; read the log: ${result.log}`
   return [what, `Fix only what failed and confirm it first with vibe check --tier task --diff-base ${result.commit} -- <the affected tests>; reproduce a build or e2e failure with --heavy, one run at a time and never alongside another check.`,
@@ -116,22 +133,38 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
         results.push({ ...metadata, ok: false, status: 'not-run', cached: false, timedOut: true, reason: stopped })
         continue
       }
-      const log = path.join(directory, `check-${randomUUID()}.log`), stepStart = Date.now()
-      const ran = await executeCheck({ command: check.command, root, env, timeout: remaining, signal: options.signal, log })
-      const ms = Date.now() - stepStart
-      const stepCancelled = ran.cancelled || Boolean(options.signal?.aborted), inspect = !stepCancelled && !ran.timedOut
-      const sameTree = inspect && await workingTree(root) === tree && (!final || (await git(root, ['rev-parse', 'HEAD'])).trim() === commit)
-      const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, check, { scope, env }) : null
-      const sameInputs = plan ? inspect && identity.key === current.key : sameTree
-      const stale = inspect && (final ? !sameTree : Boolean(plan && !sameInputs))
-      const ok = ran.code === 0 && !stale && !stepCancelled && !ran.timedOut
+      const attempt = async (timeoutMs, extra = {}) => {
+        const log = path.join(directory, `check-${randomUUID()}.log`), stepStart = Date.now()
+        const ran = await executeCheck({ command: check.command, root, env: { ...env, ...extra }, timeout: timeoutMs, signal: options.signal, log })
+        const ms = Date.now() - stepStart
+        const stepCancelled = ran.cancelled || Boolean(options.signal?.aborted), inspect = !stepCancelled && !ran.timedOut
+        const sameTree = inspect && await workingTree(root) === tree && (!final || (await git(root, ['rev-parse', 'HEAD'])).trim() === commit)
+        const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, check, { scope, env }) : null
+        const sameInputs = plan ? inspect && identity.key === current.key : sameTree
+        const stale = inspect && (final ? !sameTree : Boolean(plan && !sameInputs))
+        const ok = ran.code === 0 && !stale && !stepCancelled && !ran.timedOut
+        return { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok, failure: !ok && inspect && !stale ? failureKind(ran.evidence) : null }
+      }
+      let run = await attempt(remaining), flaky = null, reran = false
+      // A loop's phase gate runs beside units: its samples never size the closing reserve.
+      if ((final || scope.TIER === 'task') && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? options.phase ? 'phase' : 'final' : 'task', check.command), run.ms)
+      // Tests that only ran out of time (load, not a failed assertion) get one more run of the
+      // command, alone under this lock: the project may narrow it by GUSTA_RERUN/GUSTA_FAILED_TESTS.
+      // A pass there is the candidate's result, recorded flaky; a second failure stands.
+      if (final && options.rerun !== false && run.failure === 'timeout' && deadline - now() > 0) {
+        const first = run
+        run = await attempt(deadline - now(), { GUSTA_RERUN: 'timeout', GUSTA_FAILED_TESTS: first.ran.failedTests.join('\n') })
+        reran = true
+        if (run.ok) flaky = { kind: 'timeout', failedTests: first.ran.failedTests, log: first.log, ms: first.ms }
+        run.ms += first.ms
+      }
+      const { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok } = run
       if (plan && ok) observed.set(check.id, identity.key)
       if (ok && sameInputs && (!final || sameTree)) await recordPass(runtime, identity.key, { command: check.command, ...(plan ? { id: check.id, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}), tree, scope, log, ms })
-      // A loop's phase gate runs beside units: its samples never size the closing reserve.
-      if ((final || scope.TIER === 'task') && !stepCancelled && !ran.timedOut) await recordTiming(runtime, timingKey(final ? options.phase ? 'phase' : 'final' : 'task', check.command), ms)
       const slow = scope.TIER === 'task' && ms > TASK_SLOW_MS
       results.push({ ...metadata, ok, status: ok ? 'passed' : 'failed', exitCode: stale || stepCancelled ? ran.code || 1 : ran.code, cached: false, timedOut: ran.timedOut, cancelled: stepCancelled, stale, ms, log,
         failedTests: ran.failedTests, tail: ran.tail, cleanup: ran.cleanup,
+        ...(flaky ? { flaky } : {}), ...(run.failure ? { failure: run.failure, ...(reran ? { reran: true } : {}) } : {}),
         ...(slow ? { slow: true, hint: 'task check exceeded 5 min: run only the unit tests affected since GUSTA_DIFF_BASE; move integration/e2e/full suites to the batch gate.' } : {}) })
       if (stepCancelled || ran.timedOut || stale) stopped = stepCancelled ? 'cancelled' : ran.timedOut ? 'timeout' : 'stale'
     }
@@ -161,6 +194,8 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
     const result = { schemaVersion: 1, ok, exitCode: ok ? 0 : first.exitCode || 1, cached: results.every((entry) => entry.cached), timedOut, cancelled, stale, ms, scope, commit, tree,
       log: first.log ?? null, tail: first.tail ?? [], failedTests: results.flatMap((entry) => entry.failedTests ?? []).slice(0, 20),
       ...(plan ? { plan: { source: plan.source, checks: checks.map(({ id }) => id) }, checks: results, failedCheckIds: results.filter((entry) => entry.status === 'failed').map(({ id }) => id) } : {}),
+      ...(first.failure ? { failure: first.failure, ...(first.reran ? { reran: true } : {}) } : {}),
+      ...(results.some((entry) => entry.flaky) ? { flaky: results.filter((entry) => entry.flaky).map((entry) => ({ command: entry.command ?? label, ...entry.flaky })) } : {}),
       ...(first.slow ? { slow: true, hint: first.hint } : {}), ...(first.cleanup ? { cleanup: first.cleanup } : {}) }
     // The loop and the shared integration queue their own repair.
     if (!final || result.ok || cancelled || options.host) return result
@@ -180,12 +215,16 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
 async function executeCheck({ command, root, env, timeout, signal, log }) {
   const file = await open(log, 'w', 0o600)
   let tail = '', partial = '', failedTests = new Set()
+  const evidence = { timeouts: 0, others: 0 }
   const collect = (chunk) => {
     writeSync(file.fd, chunk)
     const text = chunk.toString().replace(/\x1b\[[0-9;]*m/g, '')
     tail = (tail + text).slice(-4000)
     const lines = (partial + text).split('\n'); partial = lines.pop().slice(-1000)
-    for (const line of lines) if (/^\s*(?:FAIL\b|FAILED\b|✕|×|not ok\b|\d+\)\s*\[)/.test(line) && failedTests.size < 20) failedTests.add(line.trim().slice(0, 250))
+    for (const line of lines) {
+      if (/^\s*(?:FAIL\b|FAILED\b|✕|×|not ok\b|\d+\)\s*\[)/.test(line) && failedTests.size < 20) failedTests.add(line.trim().slice(0, 250))
+      failureEvidence(line, evidence)
+    }
   }
   try {
     return await new Promise((resolve) => {
@@ -212,7 +251,8 @@ async function executeCheck({ command, root, env, timeout, signal, log }) {
         kill('SIGKILL')
         clearTimeout(timer); clearTimeout(forced)
         process.off('SIGINT', stop); process.off('SIGTERM', stop); signal?.removeEventListener('abort', stop)
-        resolve({ code: cancelled || timedOut ? code || 1 : code, timedOut, cancelled, cleanup, failedTests: [...failedTests], tail: tail.trimEnd().split('\n').slice(-8) })
+        failureEvidence(partial, evidence)
+        resolve({ code: cancelled || timedOut ? code || 1 : code, timedOut, cancelled, cleanup, failedTests: [...failedTests], evidence, tail: tail.trimEnd().split('\n').slice(-8) })
       }
       child.on('error', () => finish(127))
       child.on('close', (code) => finish(code ?? 1))
