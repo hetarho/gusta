@@ -212,7 +212,7 @@ async function writeAcceptFile(context, gate, target = null) {
 }
 const waitingAgent = async (context, gate, extra = {}) => {
   const [attention] = integrationAttention({ gate, participants: {} }), acceptFile = await writeAcceptFile(context, gate).catch(() => null)
-  return pending('waiting-agent', gate, { ...extra, attention, ...(acceptFile ? { acceptFile } : {}),
+  return pending('waiting-agent', gate, { ...extra, attention: [attention], ...(acceptFile ? { acceptFile } : {}),
     nextAction: `Required acceptance is still open on candidate ${gate.candidate}. A session that can observe it submits its own observation with vibe integration propose --tag <tag> --file <JSON> (the gate owner: vibe integration accept --file <JSON>); the owner then runs ${attention?.commands?.[0]?.split('    #')[0] ?? `vibe integration approve --token ${gate.token}`}. ${gate.agentExpiry === 'exclude' ? `At the deadline (${gate.deadline}) the sessions with open checks are held out and the rest lands.` : 'SETTINGS agent-check-expiry is hold: the gate waits for the owner.'} Do not add another automated E2E suite.` })
 }
 // The candidate commit as a worktree on this machine: the gate's own, or (another device's gate) a

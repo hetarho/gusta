@@ -56,7 +56,7 @@ test('a human-only check: status shows what to do first, and one approve command
   const waiting = await finalizeIntegration({ targetRoot: work, tag: 'human001', agentChecks: [check('auto-view', { owner: 'runner' }), check('look', { owner: 'human', reason: 'Only a person can judge the look' })] })
   assert.equal(waiting.reason, 'waiting-agent', JSON.stringify(waiting))
   // The runner did its part; only the human check is open, and it was never handed to the runner.
-  assert.deepEqual(waiting.attention.checks.map(({ id, owner, status }) => [id, owner, status]), [['look', 'human', 'not-run']])
+  assert.deepEqual(waiting.attention[0].checks.map(({ id, owner, status }) => [id, owner, status]), [['look', 'human', 'not-run']])
   assert.deepEqual(waiting.gate.runner.attempted, ['auto-view'])
   const status = await vibeStatus({ targetRoot: root })
   assert.equal(Object.keys(status)[1], 'attention')

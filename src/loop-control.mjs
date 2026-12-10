@@ -78,7 +78,7 @@ export async function releaseLoop(lock, runId) {
 
 // Events that reach the owner, by level: failure (something broke) · attention (a judgment waits) ·
 // info (the run ended, nothing waits). `finished` carries its own level. No per-unit or heartbeat notice.
-export const NOTIFY_LEVELS = { failed: 'failure', 'host-lost': 'failure', 'heartbeat-stale': 'failure', 'metadata-error': 'failure', 'supervisor-error': 'failure', 'needs-judgment': 'attention', finished: 'info' }
+export const NOTIFY_LEVELS = { failed: 'failure', 'host-lost': 'failure', 'heartbeat-stale': 'failure', 'metadata-error': 'failure', 'supervisor-error': 'failure', 'needs-judgment': 'attention', 'integration-attention': 'attention', finished: 'info' }
 export const NOTIFY_CAP = 10
 // What the owner does next after a stop reason that only a person can resolve (report, notice, result).
 // needs-sketch: nothing runnable while untasked SSOT deltas, reviews or ideation remain.
@@ -254,7 +254,7 @@ export const requestPath = (directory, request) => path.join(directory, 'request
 // A unit's judgment rides on its unit-finished line, so a host waiting for both reports that unit once.
 // A run started in the background a moment ago may not have written loop.json yet (or still names
 // the run before it): without --run, the wait gives it START_GRACE_MS to appear.
-export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment'], finished: ['finished', 'stopped'], failed: ['failed'] }
+export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment', 'integration-attention'], finished: ['finished', 'stopped'], failed: ['failed'] }
 export const START_GRACE_MS = 120000
 export async function waitLoopEvent(directory, root, options, { sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollMs = 1000, graceMs = START_GRACE_MS } = {}) {
   const wanted = String(options.waitEvent).split(/[\s,|]+/).filter(Boolean)
