@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "name": "sample-kit",
+  "version": "1.0.0",
+  "title": "Sample kit",
+  "description": "Three chained tasks that write a small report.",
+  "license": { "spdx": "MIT", "terms": "TERMS.md" },
+  "commerce": { "vendor": "alpha-vendor", "url": "https://example.invalid/sample-kit", "sku": "SK-1", "notes": "shown at install, never interpreted" },
+  "requires": { "gusta": ">=0.18.0" },
+  "intake": [
+    { "id": "label", "question": "Label printed at the top of the report?", "type": "text", "required": true },
+    { "id": "mode", "question": "Which mode?", "type": "choice", "options": ["alpha", "beta"], "default": "alpha" },
+    { "id": "tune", "question": "Is the tuning budget fixed?", "type": "boolean", "default": false },
+    { "id": "budget", "question": "Tuning budget note?", "type": "text", "required": true, "when": { "tune": true } }
+  ],
+  "secrets": [
+    { "id": "api", "env": "SAMPLE_KIT_API_KEY", "description": "key of the metered service the build calls", "required": true,
+      "spendCap": { "amount": 5, "currency": "USD", "meter": "out/meter.json" } },
+    { "id": "extra", "env": "SAMPLE_KIT_EXTRA", "description": "second key, beta mode only", "when": { "mode": "beta" } }
+  ],
+  "touches": ["out/", "src/sample/"],
+  "tasks": [
+    { "key": "prepare", "template": "templates/prepare.md", "judgment": "low", "touches": ["out/"] },
+    { "key": "build", "template": "templates/build.md", "dep": ["prepare"], "judgment": "high" },
+    { "key": "tune", "template": "templates/tune.md", "dep": ["build"], "explore": "30m" }
+  ],
+  "files": [
+    { "from": "assets/guide.md", "to": "guide.md" },
+    { "from": "assets/data", "to": "data" }
+  ],
+  "outputs": [
+    { "id": "report", "path": "out/report.txt", "kind": "text report" }
+  ],
+  "verify": {
+    "commands": ["node -e \"require('node:fs').accessSync('out/report.txt')\""],
+    "answers": { "label": "verify" },
+    "sample": "sample"
+  }
+}

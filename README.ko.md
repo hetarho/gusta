@@ -84,6 +84,7 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 | `tasks/` | 남은 태스크 — `done/`은 완료 태스크를 역사 기록으로 보관 |
 | `review/` | (선택) 코드·자율 개선 finding |
 | `reports/` | (선택) `/gusta-start` 실행 보고서 |
+| `kits/` | (선택) 설치한 툴킷: 설치 기록·설치 때 고정한 답·툴킷 파일 |
 
 실행 중 세션과 선점·결정함·아직 반영 안 된 완료 태스크·log는 `spec/`이 아니라 조정 전용 브랜치(기본 이름 `gusta`)의 `SESSIONS.md`에 있습니다. 코드와 히스토리를 공유하지 않고 작업 브랜치에 병합되지 않으며, `vibe` 명령만 읽고 씁니다. 같은 clone의 worktree끼리는 즉시 보이고, 원격이 있으면 CLI가 그 브랜치만 올려서 다른 기기의 아직 push 안 된 진행까지 보입니다([조정 브랜치](docs/branching.md#조정-브랜치)).
 
@@ -123,6 +124,21 @@ npx @haeram/gusta work run --work feature --json  # 병렬 워커와 리뷰어, 
 ```
 
 측정을 켜면 추가 모델 호출 없이 로컬 JSON과 완료 요약을 남깁니다. 네이티브 Claude 대화는 정확한 세션의 시작/마감 훅으로 별도 측정하며, 알 수 없는 값은 unknown으로 표시합니다. 캐시 적중률만으로 절감을 입증할 수 없고 USD는 구독 한도가 아닙니다. [측정 범위와 집계 규칙](docs/usage-measurement.md)을 확인하세요.
+
+### 툴킷
+
+툴킷은 `toolkit.json` 매니페스트와 ID 없는 태스크 템플릿을 담은 폴더입니다. 설치하면 `/gusta-start`가 맡아 실행하는 일 묶음이 됩니다.
+
+```bash
+npx @haeram/gusta toolkit add ./sample-kit --answers answers.json   # 설치: 태스크, spec/kits/<name>/, 기획 커밋 1개
+npx @haeram/gusta toolkit status                  # 버전·태스크별 상태·산출물·secret 유무·사용액/상한
+npx @haeram/gusta toolkit update ./sample-kit     # 새 버전: 시작하지 않은 태스크만 다시 씀
+npx @haeram/gusta toolkit remove sample-kit       # 시작하지 않은 태스크 제거, 시작·완료한 것은 보존
+npx @haeram/gusta toolkit lint ./sample-kit       # 제작자: 매니페스트·템플릿·자리표시자 검사
+npx @haeram/gusta toolkit verify ./sample-kit     # 제작자: 표본 프로젝트 사본에 설치해 끝까지 실행
+```
+
+`add`는 툴킷의 intake 질문을 한 번만 묻고(터미널, 또는 `--answers`) 답을 `spec/kits/<name>/INTAKE.md`에 고정합니다. 맡긴 세션은 묻지 않고 그 답을 읽습니다. 태스크 번호는 로컬 최댓값이 아니라 기획 브랜치의 예약에서 받습니다. secret 값은 저장소에 들어가지 않습니다: 기기의 `<config home>/gusta/secrets/<project key>/<name>.env`에만 두고, spec에는 변수 이름과 제공 여부만 남깁니다. 판매·결제·라이선스 발급은 GUSTA가 하지 않습니다: 매니페스트의 `commerce`는 적힌 대로 보여 주기만 하고, 선택 항목인 `hooks.license-check` 명령이 설치를 거절할 수 있습니다(`gusta toolkit --help`).
 
 ## 문서
 

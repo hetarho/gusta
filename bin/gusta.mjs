@@ -4,6 +4,7 @@ import { agentBlock, checkSkills, discoverSkills, installSkills, lintSpec, inspe
 import { getPackageInfo } from '../src/package-info.mjs'
 import { runWorkCLI } from '../src/work-cli.mjs'
 import { runVibeCLI } from '../src/vibe-cli.mjs'
+import { runToolkitCLI } from '../src/toolkit-cli.mjs'
 import { inspectWork } from '../src/work-groups.mjs'
 import { migrateSpec, packageVersions } from '../src/migrate.mjs'
 import { upgradeContext, saveUpgradeContext } from '../src/upgrade-context.mjs'
@@ -34,6 +35,8 @@ A Spec-Driven Development (SDD) framework for code curators.
   gusta work <start|claim|status|board|update|submit|integrate|release|cleanup|recover|unlock> ...
   gusta work --help
   gusta vibe <status|sync|plan-sync|plan-push|push|beat|claim|inbox|log|checkpoint|design|preflight|awake|check> ...  (gusta-start·gusta-design-mode 세션 도구, vibe --help)
+  gusta toolkit <add|update|remove|status|lint|verify> ...
+                                 묶어 둔 태스크 템플릿(toolkit.json + 템플릿) 설치·갱신·제거·상태, 제작자용 lint·verify (toolkit --help)
 
 옵션:
   --target <path>  설치·검사·조회할 프로젝트 (기본값: 현재 폴더)
@@ -129,6 +132,7 @@ async function main() {
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
   if (command === 'work') return runWorkCLI(rawArgs)
   if (command === 'vibe') return runVibeCLI(rawArgs)
+  if (command === 'toolkit') return runToolkitCLI(rawArgs)
   const options = parseOptions(rawArgs, command)
 
   if (options.version || command === 'version') {

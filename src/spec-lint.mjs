@@ -2,10 +2,11 @@ import { verificationTiers } from './vibe-brief.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { sections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
+import { sections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
 import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
 import { parseSettings } from './settings.mjs'
+import { lintKits } from './toolkit-doc.mjs'
 
 const DOMAIN_ID = /^[A-Z]{2,6}$/
 const DOC_ST = /^(open|ready|converted)@\d{6}$/ // ideation · review
@@ -567,6 +568,9 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     // 시안 참조도 형식만 본다 — 그 브랜치가 있는지는 원격·기기마다 다르다.
     const ref = refValue(fields.get('ref'))
     if (ref && !isBranch(ref)) errors.push(`tasks/${file}: ref 형식 오류: ${ref} (<branch>|-)`)
+    // Toolkit provenance: shape only — the install record kits/<name>/KIT.md is linted on its own.
+    const kit = kitValue(fields.get('kit'))
+    if (kit && !parseKitRef(kit)) errors.push(`tasks/${file}: kit 형식 오류: ${kit} (<name>@<version>|-)`)
     const codeTouches = splitRefs(fields.get('touches')).filter((item) => !isTestPath(item)).length
     if (st === 'todo' && codeTouches > TASK_BUDGET.touches) reviewHints.push(`tasks/${file}: 테스트 아닌 touches ${codeTouches}개(기준 ${TASK_BUDGET.touches}) — 한 세션에 넘치면 관심사·모듈 경계로 쪼갭니다(gusta-create-task 3절).`)
     for (const ref of splitRefs(fields.get('ssot'))) {
@@ -797,6 +801,11 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       } else errors.push(`inbox: 알 수 없는 참조: ${ref} (<ID>-n|T###|review/<slug>|ideation/<slug>|-)`)
     }
   }
+
+  // kits (optional): the install record (KIT.md) and fixed answers (INTAKE.md) `gusta toolkit` writes — skeleton and task rows only.
+  const kits = await lintKits({ specRoot, taskIds, doneIds, decisionExists: (id) => { const [domain, number] = id.split('-'); return Boolean(ssotInfo.get(domain)?.decisions.has(Number(number))) } })
+  errors.push(...kits.errors)
+  warnings.push(...kits.warnings)
 
   // reports (optional): 맡김 세션마다 owner가 읽는 보고서. 골격만 검사한다(본문은 cfg.lang 산문).
   for (const file of (await listIfExists(path.join(specRoot, 'reports'))).filter((f) => f.endsWith('.md'))) {
