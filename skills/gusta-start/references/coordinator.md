@@ -25,7 +25,7 @@ SKILL.md 2절의 조건일 때만 쓴다. 아래 `work ...`·`vibe ...`는 `npx 
   - 통합 순서 같은 의존 관계는 태스크 deps(`dep:`)에 반영해 함께 커밋하고 메모로 넘긴다. 실제 순서를 맞추는 일은 실행기와 runtime이 맡는다.
   - 같은 도메인을 참조하는 다른 진행 중 단위는 다음 제출에서 SSOT가 달라졌다며 blocked로 돌아온다. 그 태스크도 base를 올리고 `work update --status doing --note '<rev> 동기화'`로 재개하면 실행기가 같은 방식으로 합쳐 이어 간다.
 - `wait`: 그대로 다시 호출한다.
-- 공동 통합이 waiting/waiting-agent이면 다른 세션·후보·미관찰 AC의 실제 근거를 보고하고 [공유 검증 절차](verification.md)로 이어간다. agent 도구가 있는 시작 세션이 확인·accept·finish하며 끝난 결정론적 전체 검수를 반복하지 않는다.
+- 공동 통합이 대기면 응답의 `attention`·`nextAction`을 보고하고 [공유 검증 절차](verification.md)로 잇는다.
 - `complete`: 보고서에 묶음 브랜치·검증 커밋(push했다면 그 결과)을 남기고 마감한다. 끝난 단위의 worktree·브랜치는 실행기가 이미 정리했다. 묶음 브랜치는 기준 브랜치에 합쳐진 뒤 세션 마감의 `vibe prune`이 지운다.
 - `main-session`: 묶음에서 할 일은 끝났다. 남은 explore 태스크와 그 후속을 메인 세션에서 단독으로 진행한다(먼저 `vibe sync`).
 - `stalled`: 원인을 inbox `parked`·보고서에 남기고 묶음 밖의 다른 일로 간다 — 기다리지 않는다.

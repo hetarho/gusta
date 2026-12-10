@@ -21,4 +21,4 @@
 
 ## 마감
 
-마감 때 구현·태스크 결과와 agent AC를 ready로 제출하고 [공유 검증 절차](verification.md)를 따른다. 작업이 끝난 세션이 다른 기기를 idle로 추정해 전체 검사·push하지 않는다. 모두 ready인 묶음의 한 소유자만 고정 후보를 반영하며 waiting-agent이면 capable host가 실제 후보에서 관찰·기록한 뒤 기존 검수 증거로 재개한다. 보고서는 기존 checks에 AC 결과를 모으고 기준의 누락/오류에 대한 사용자 피드백을 요청한다. 마지막 `vibe prune --tag <tag>`는 합쳐진 소유 공간만 정리하고, 아직 제출·검증 중인 세션 worktree는 보존한다.
+마감 때 구현·태스크 결과와 agent AC를 ready로 제출하고 [공유 검증 절차](verification.md)를 따른다. 작업이 끝난 세션이 다른 기기를 idle로 추정해 전체 검사·push하지 않는다. 모두 ready인 묶음의 한 소유자만 고정 후보를 반영한다. 마지막 `vibe prune --tag <tag>`는 합쳐진 소유 공간만 정리하고, 아직 제출·검증 중인 세션 worktree는 보존한다.

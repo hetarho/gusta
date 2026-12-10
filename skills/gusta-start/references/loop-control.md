@@ -26,7 +26,7 @@ npx @haeram/gusta vibe loop --tag <tag> --status --json
 ```
 
 - 접수 응답(`applied:false`·`request.status:pending`)은 확인이 아니다. `requests/<id>.json`이 `status:applied`이고 `actual`의 push·deadline·workDeadline·예약 값을 확인한 뒤에만 설정됐다고 말한다. `--wait-ms` 시간 초과는 취소도 적용도 아니다.
-- `--push-each-unit|--no-push-each-unit`은 의도만 바꾸고 발행은 공동 마감으로 모은다. SETTINGS push의 게시 권한을 대신하지 않으며, 실제 발행은 push 영수증으로 확인한다.
+- `--push-each-unit`은 단위마다 세션 브랜치만 원격에 올리고(land 반영은 공동 마감 한 번) SETTINGS push의 게시 권한을 대신하지 않는다. 실제 발행은 결과의 `sessionBranch`·push 영수증으로 확인한다.
 
 ## 복구
 

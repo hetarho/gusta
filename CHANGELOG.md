@@ -1,5 +1,46 @@
 # Changelog
 
+## Unreleased
+
+- **Open gate acceptance has an executor, an owner path and an expiry.** A
+  check's `owner` is `unit`, `runner`, `host` or `human`, decided when the
+  check is written. An ARCH verification decision may declare
+  `agent-runner: \`<command>\``; the gate owner runs it on the candidate, so
+  runner-executable checks finish with nobody present. Other sessions offer
+  their own observation with `vibe integration propose`, and only the owner
+  settles with `vibe integration approve` (`--file`, `--decide <id>=pass|fail`,
+  `--waive <id>`), which lands a verified gate in the same call. `vibe status`
+  shows what waits first (`attention`) with paste-ready commands and an
+  accept file. After the gate deadline, SETTINGS `agent-check-expiry`
+  (`exclude` by default, or `hold`) holds only the sessions whose required
+  checks stayed unobserved and lets the rest land; `vibe integration ready
+  --rejoin` brings a held session back.
+- A waiting-agent or verified gate whose owner is gone is taken over by the
+  next `vibe integration finish`, which then lands its own work. A gate whose
+  executor process on the same machine is gone is released.
+- `finish --solo` no longer counts `spec/STATE.md` and `spec/reports/` as
+  overlap.
+- `vibe loop` holds a waiting closing gate until it lands or the run's
+  deadline, retrying when the shared records move (no model calls), and the
+  closing report says why a landing still waits and which commands to paste.
+- **Changed**: `--push-each-unit` now pushes the session's own branch after
+  every unit (never land), where SETTINGS allows code push. A loop that ends
+  without landing pushes its session branch and closing report too.
+- A parked task is given back (`todo`), and a loop's row names no task at
+  the close, so a session no longer blocks its own gate.
+- A final check whose tests only timed out runs once more alone
+  (`GUSTA_RERUN=timeout`, `GUSTA_FAILED_TESTS`); a pass is recorded `flaky`.
+  Reports say timeout or assertion. A phase gate that fails twice by
+  timeouts alone queues no repair.
+- Work outside any session: a unit may end `blocked` with `blocker.until`,
+  the command that exits 0 when the work is over. The host records an inbox
+  `waiting` line, checks the command itself and continues the task, in the
+  same run or the next. `vibe inbox add --kind parked --until '<command>'`
+  unparks a task when its cause is gone.
+- **Changed**: `vibe ci wait` splits `unchecked` into `actions-not-run`,
+  `no-run-on-public-page`, `no-auth` and `transport-failed` (these replace
+  `no-run-within-grace` and `no-ci-access`), with `tried` and `hint`.
+
 ## 0.18.1
 
 Released: 2026-12-07.
