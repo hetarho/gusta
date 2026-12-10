@@ -647,7 +647,8 @@ export async function vibeStatus(options = {}, injected = {}) {
   const executable = implementation.todo.length + implementation.resume.length + implementation.blocked.length > 0
   const untasked = sketch.pending.length + sketch.reviews.length + sketch.ideation.length > 0
   const inbox = view ? inboxEntries(view.doc.inbox) : local.inbox
-  const parked = new Set(inbox.filter((entry) => entry.kind === 'parked').flatMap((entry) => entry.refs))
+  // parked for the owner, or waiting on work outside any session: neither is started.
+  const parked = new Set(inbox.filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap((entry) => entry.refs))
   const doneFiles = await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])
   const done = new Set(doneFiles.map((file) => file.split('.')[0]))
   // held: remaining tasks this session must not start — another live session is doing them
@@ -677,7 +678,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   return { ...result, ...(coordination ? { coordination, held } : {}), ...(integration ? { integration } : {}), ...(taskChecks ? { taskChecks } : {}),
     concurrency: (result.others ?? []).some((row) => !row.stale) || (result.orphanDoing ?? []).length > 0 ? 'strict' : 'solo',
     next: (sections(text).get('next') ?? []).filter((line) => line.startsWith('- ')).slice(0, 3),
-    counts: { inbox: inbox.length, parked: inbox.filter((entry) => entry.kind === 'parked').length, remaining: local.tasks.length },
+    counts: { inbox: inbox.length, parked: inbox.filter((entry) => entry.kind === 'parked').length, waiting: inbox.filter((entry) => entry.kind === 'waiting').length, remaining: local.tasks.length },
     // run: the planned tool/model@effort, only where the task file names one (format checked by lint).
     remaining: local.tasks.map((task) => { const run = runValue(fields.get(task.id)?.get('run')); return { ...task, title: task.title.slice(0, 120), ...(run ? { run } : {}) } }), runnable: runnable.map((task) => task.id),
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).

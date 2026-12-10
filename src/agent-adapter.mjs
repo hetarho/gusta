@@ -20,12 +20,12 @@ const string = { type: 'string' }
 export const UNIT_OUTCOMES = ['completed', 'continue', 'parked', 'blocked', 'no_work']
 // A blocked unit names what outside it the task waits on and when to resume; without both it is
 // unfinished work, and the same session is sent back to it (executeAgentAdapter).
-const BLOCKER_RULE = 'outcome blocked needs blocker.dependency (what outside this unit the task waits on: access, an authorization, another session\'s work) and blocker.resume (the condition to resume). Unfinished work, a check to rerun or a document to close is not a blocker, and an agent check owned by the host or the integration stage is never one: record it not-run and close the task'
+const BLOCKER_RULE = 'outcome blocked needs blocker.dependency (what outside this unit the task waits on: access, an authorization, another session\'s work, a long job this unit started outside the session) and blocker.resume (the condition to resume); blocker.until is the shell command that exits 0 on this machine once that condition holds, when one exists (the host then waits and resumes the task itself), else empty. Unfinished work, a check to rerun or a document to close is not a blocker, and an agent check owned by the host or the integration stage is never one: record it not-run and close the task'
 export const RESULT_SCHEMAS = {
   // blocker is always present so strict structured output accepts it; empty fields unless blocked.
   unit: object({ kind: { type: 'string', enum: ['task', 'planning', 'inbox', 'fix', 'none'] }, id: string,
     outcome: { type: 'string', enum: UNIT_OUTCOMES }, pushed: { type: 'boolean' }, next: string,
-    blocker: object({ dependency: string, resume: string }), agentChecks: AGENT_CHECK_SCHEMA }),
+    blocker: object({ dependency: string, resume: string, until: string }), agentChecks: AGENT_CHECK_SCHEMA }),
   // decision is always present so strict structured output accepts it; an empty question means none.
   worker: object({ outcome: { type: 'string', enum: ['completed', 'blocked'] }, summary: string,
     decision: object({ question: string, options: { type: 'array', items: string }, recommendation: string }), agentChecks: AGENT_CHECK_SCHEMA }),
@@ -48,7 +48,8 @@ const PROPOSAL = ['title', 'where', 'problem', 'evidence', 'change', 'preserves'
 export function validateAgentResult(role, result) {
   if (role === 'unit') {
     if (!result || !['task', 'planning', 'inbox', 'fix', 'none'].includes(result.kind) || !UNIT_OUTCOMES.includes(result.outcome) || typeof result.id !== 'string' || typeof result.pushed !== 'boolean' || typeof result.next !== 'string') fail('단위 결과의 kind/id/outcome/pushed/next가 올바르지 않습니다.')
-    const blocker = result.outcome === 'blocked' ? { dependency: String(result.blocker?.dependency ?? '').trim(), resume: String(result.blocker?.resume ?? '').trim() } : null
+    const until = String(result.blocker?.until ?? '').trim()
+    const blocker = result.outcome === 'blocked' ? { dependency: String(result.blocker?.dependency ?? '').trim(), resume: String(result.blocker?.resume ?? '').trim(), ...(until ? { until } : {}) } : null
     if (blocker && (!blocker.dependency || !blocker.resume)) throw Object.assign(new SkillPackageError(`단위 결과 blocked에 외부 의존성과 재개 조건이 없습니다: ${BLOCKER_RULE}.`), { work: true })
     return { kind: result.kind, id: result.id, outcome: result.outcome, pushed: result.pushed, next: result.next, ...(blocker ? { blocker } : {}),
       ...(result.agentChecks !== undefined ? { agentChecks: validateAgentAcceptance(result.agentChecks) } : {}) }

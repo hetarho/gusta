@@ -226,7 +226,7 @@ const EVENTS = {
   // `line`, or kind·refs·text·now to build it. A line already there is not added twice.
   'inbox-add'(text, { line, kind, refs, text: note, now }) {
     const entry = line ?? `- ${dated(now)} ${kind} ${[refs].flat().join(' ') || '-'}: ${note}`
-    need(INBOX_LINE.test(entry) && !/[\r\n]/.test(entry), 'inbox 줄 형식 오류 (- YYMMDD decided|parked|suggest <refs>: <text>)', [entry])
+    need(INBOX_LINE.test(entry) && !/[\r\n]/.test(entry), 'inbox 줄 형식 오류 (- YYMMDD decided|parked|suggest|waiting <refs>: <text>)', [entry])
     if (readSessions(text).inbox.includes(entry)) return { text, changed: false }
     return { text: appendInbox(text, entry), changed: true }
   },

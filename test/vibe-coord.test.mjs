@@ -713,7 +713,7 @@ test('vibe inbox add --file takes a whole FORMAT line as that line; --kind with 
   assert.deepEqual([added.ok, added.line], [true, '- 261012 suggest T001: split "the" fixture | later'])
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', file }, at), /이미 완성된 inbox 줄/)
   await writeFile(file, 'just a body\n')
-  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', file }, at), /--kind는 decided\|parked\|suggest입니다. 완성된 줄/)
+  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', file }, at), /--kind는 decided\|parked\|suggest\|waiting입니다. 완성된 줄/)
   const cliRun = await execute(process.execPath, [cli, 'vibe', 'lint', '--target', root], { encoding: 'utf8' }).catch((error) => error)
   assert.equal(cliRun.code, 1); assert.match(cliRun.stderr, /lint은\(는\) vibe 하위 명령이 아닙니다: gusta lint/)
 })

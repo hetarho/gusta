@@ -82,14 +82,15 @@ export async function publishSessionBranch(context, injected = {}) {
 }
 
 // A parked task goes back to todo (task file and STATE row) when this session's tag holds it, so the
-// work that lands does not carry a claim nobody is working on. Returns the files to commit, or null.
-export async function releaseTaskFiles(root, id, tag) {
+// work that lands does not carry a claim nobody is working on. blocked: a task whose wait is over is
+// reopened the same way. Returns the files to commit, or null.
+export async function releaseTaskFiles(root, id, tag, { blocked = false } = {}) {
   if (!TASK_ID.test(id ?? '')) return null
   const name = (await readdir(path.join(root, 'spec/tasks')).catch(() => [])).find((file) => file.startsWith(`${id}.`) && file.endsWith('.md'))
   if (!name) return null
   const file = path.join('spec/tasks', name), text = await readFile(path.join(root, file), 'utf8')
   const st = quoteFields(quoteLine(text) ?? '').get('st') ?? ''
-  if (!st.startsWith('doing@') || st.split('.')[1] !== tag) return null
+  if (!(st.startsWith('doing@') && st.split('.')[1] === tag) && !(blocked && st.startsWith('blocked@'))) return null
   const stateFile = 'spec/STATE.md', state = await readFile(path.join(root, stateFile), 'utf8')
   const next = setTaskSt(state, id, 'todo')
   await writeFile(path.join(root, file), withSt(text, 'todo'))

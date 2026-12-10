@@ -779,7 +779,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     if (trimmed === '') continue
     const entry = trimmed.match(INBOX_LINE)
     if (!entry) {
-      errors.push(`inbox 줄 형식 오류: "${trimmed.slice(0, 60)}" (- YYMMDD decided|parked|suggest <refs>: <text>)`)
+      errors.push(`inbox 줄 형식 오류: "${trimmed.slice(0, 60)}" (- YYMMDD decided|parked|suggest|waiting <refs>: <text>)`)
       continue
     }
     const refs = splitRefs(entry[3])

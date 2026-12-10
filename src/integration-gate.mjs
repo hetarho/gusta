@@ -386,7 +386,7 @@ export async function openIntegration(context, injected = {}) {
       const rowFor = (entry) => active.find((row) => row.session === entry.id && row.tag === entry.tag && row.branch === entry.branch)
       const deferred = [], cohort = []
       for (const entry of Object.values(state.participants).filter((item) => !terminal.has(item.status) && item.land === land)) {
-        const reason = entry.status === 'ready' && unavailable.has(entry.id) ? 'head-unavailable' : entry.hold ? 'agent-checks-held' : entry.status === 'paused' ? 'session-ended'
+        const reason = entry.status === 'ready' && unavailable.has(entry.id) ? 'head-unavailable' : entry.hold ? 'agent-checks-held' : entry.status === 'paused' ? entry.reason === 'external-wait' ? 'external-wait' : 'session-ended'
           : entry.status === 'working' && !recent(entry.at) && !recent(rowFor(entry)?.at) ? 'no-signal' : null
         if (reason) deferred.push({ id: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, status: entry.status, at: rowFor(entry)?.at && recent(rowFor(entry).at) ? rowFor(entry).at : entry.at, reason, ...(entry.hold ? { checks: entry.hold.checks } : {}) })
         else cohort.push(entry)

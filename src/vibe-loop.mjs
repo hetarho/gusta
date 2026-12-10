@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckpoint, vibeSync, syncLand, vibeClaim, vibeBeat, specCloseIssues } from './vibe.mjs'
 import { vibeInbox } from './vibe-inbox.mjs'
-import { coordView } from './vibe-coord.mjs'
+import { coordView, hostName } from './vibe-coord.mjs'
 import { inboxEntries, ClaimError, REFRESH_MINUTES } from './coord-doc.mjs'
 import { vibePrune } from './prune.mjs'
 import { readVerification, vibeBrief } from './vibe-brief.mjs'
@@ -42,6 +42,7 @@ import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance, renderAgentAcceptance } from './agent-acceptance.mjs'
 import { holdIntegration, integrationTips, publishSessionBranch, releaseTaskFiles } from './loop-integration.mjs'
+import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const present = (file) => access(file).then(() => true, () => false)
@@ -317,7 +318,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: (ms, signal) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true }) }),
-    tips: integrationTips, publishSession: publishSessionBranch,
+    tips: integrationTips, publishSession: publishSessionBranch, waitOver,
+    pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: settings.agents }), ...injected }
   // What each installed tool can run, read once per run (no model call) and only when agents is set:
   // without it an explicit --provider or a command adapter runs the task's run: as written. A wait for
@@ -470,7 +472,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // since: where this run's own changes start — the session's start, or the land commit last merged in.
   let since = context.workspace.git.head, landConflict = null
   const lostSeen = new Set()
-  let initialized = false, awake = false, stopped = false, reason = null, error = null, base = context.workspace.git.head, pending = [], failureStreak = 0, noProgress = 0, count = 0, codePushed = false, pruned = null, publication = null, integrationState = null, sessionBranch = null, sessionBranchSkip = null
+  let initialized = false, awake = false, stopped = false, reason = null, error = null, base = context.workspace.git.head, pending = [], failureStreak = 0, noProgress = 0, count = 0, codePushed = false, pruned = null, publication = null, integrationState = null, sessionBranch = null, sessionBranchSkip = null, externalWait = null
   let lastBatchPlan = batchIdentity()
   let lastBatchInputs = await batchInputs()
   // Usage limits this run met: every hit (limit-hit event, manifest), the notes a unit's done line carries
@@ -581,7 +583,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const snapshot = () => ({ ...plan, verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     ...(closing ? { endedAt: new Date().toISOString() } : {}),
-    report, pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), sessionWorkspace, units: count, dispatches, batches, phaseGates: { ...plan.phaseGates, runs: phaseCount, active: phaseRun && !phaseRun.settled ? { phase: phaseRun.phase, sha: phaseRun.sha } : null }, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), continuation: continuation(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
+    report, pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), sessionWorkspace, units: count, dispatches, batches, phaseGates: { ...plan.phaseGates, runs: phaseCount, active: phaseRun && !phaseRun.settled ? { phase: phaseRun.phase, sha: phaseRun.sha } : null }, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), continuation: continuation(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
   const save = () => {
     saving = saving.catch(() => {}).then(async () => {
@@ -631,7 +633,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     // Each unit names the combination that ran (recommended → actual when routing moved it).
     // A unit moved off a limited combination says which and until when: (← claude limit, resets 15:45).
     const moved = (entry) => entry.fallback?.length ? ` (← ${entry.fallback.map((hit) => fallbackNote(hit, deps.now())).join('; ')})` : ''
-    const lines = pending.map((entry) => `- ${entry.result?.kind ?? 'session'} ${entry.result?.id ?? entry.task ?? '-'}: ${outcome(entry)}${entry.leftover ? ` · uncommitted work → ${entry.leftover.ref}` : ''}${entry.parked ? ' · parked' : ''}${entry.route ? ` · ${routeLabel(entry.route)}${moved(entry)}` : ''} (${entry.head.slice(0, 12)})`).filter((line) => !text.includes(line))
+    const lines = pending.map((entry) => `- ${entry.result?.kind ?? 'session'} ${entry.result?.id ?? entry.task ?? '-'}: ${outcome(entry)}${entry.leftover ? ` · uncommitted work → ${entry.leftover.ref}` : ''}${entry.parked ? ' · parked' : ''}${entry.waiting ? ' · waiting on outside work' : ''}${entry.route ? ` · ${routeLabel(entry.route)}${moved(entry)}` : ''} (${entry.head.slice(0, 12)})`).filter((line) => !text.includes(line))
     if (lines.length) text = text.replace('\n## decided', `${lines.join('\n')}\n\n## decided`)
     const inbox = await inboxNow()
     for (const kind of ['decided', 'parked']) {
@@ -665,10 +667,11 @@ export async function vibeLoop(options = {}, injected = {}) {
     // Tasks another session holds are not this run's to finish: the owner sees who has them.
     const held = [...refused].map(([task, { owner, reason: why }]) => `- held by another session: ${task} (${owner ?? '-'}, ${why})\n`).join('')
     // A gate that did not land says why and what the owner pastes; the work itself is named with where it is.
+    const outside = closing ? hostWaits(await inboxNow().catch(() => []), here).filter((wait) => wait.kind === 'waiting').map((wait) => `- waits on outside work: ${wait.refs.join(' ')} — ${wait.what}; the next run on ${wait.host} resumes it once \`${wait.command}\` exits 0\n`).join('') : ''
     const waitingGate = integrationState && !integrationState.ok
     const landing = waitingGate ? `- landing waits: ${integrationState.reason}${integrationState.gate?.token ? ` (gate ${integrationState.gate.token})` : ''}${integrationState.nextAction ? ` — ${String(integrationState.nextAction).replace(/\s+/g, ' ').slice(0, 500)}` : ''}\n${(integrationState.attention ?? []).flatMap((item) => item.commands ?? []).slice(0, 5).map((command) => `  - ${command}\n`).join('')}` : ''
     const remoteCopy = sessionBranch ? `- session branch on ${context.remote}: ${sessionBranch.branch}\n` : waitingGate && context.remote ? `- session branch not on ${context.remote}: ${sessionBranchSkip ?? 'not pushed'}\n` : ''
-    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${landing}${remoteCopy}${held}${ciLater}${afterLand}${kept}`)
+    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${landing}${remoteCopy}${outside}${held}${ciLater}${afterLand}${kept}`)
     await metadata.writeReport(text)
   }
   const recordReport = (closing) => metadataStep('report-write', () => updateReport(closing))
@@ -945,6 +948,64 @@ export async function vibeLoop(options = {}, injected = {}) {
       await deps.beat({ targetRoot: root, tag: options.tag, doing: '-' })
     } catch (caught) { await event('task-release-error', { task: id, error: caught.message }) }
   }
+  // Tasks nobody starts now: parked for the owner, or waiting on work outside any session.
+  const heldRefs = async () => new Set((await inboxNow()).filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap((entry) => entry.refs))
+  const here = hostName()
+  // A unit left its task waiting on work outside the session (blocker.until): the wait goes to the
+  // inbox with its completion command and the task is given back; no recovery unit is spent on it.
+  const startWait = async (id, blocker) => {
+    await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'waiting', ref: [id], text: waitText(`${blocker.dependency}; resume: ${blocker.resume}`, blocker.until, here) })
+    await event('external-wait', { task: id, what: blocker.dependency, until: blocker.until })
+    await releaseTask(id)
+  }
+  // Every wait this machine can check is checked, with no model: one that is over is resolved (the
+  // log line says so) and its task reopened ahead of the queue, to be continued from where it stopped.
+  const recheckWaits = async () => {
+    let over = 0
+    for (const wait of hostWaits(await inboxNow(), here)) {
+      const checked = await deps.waitOver(wait, { cwd: root, signal: controller.signal })
+      if (!checked.over) continue
+      over++
+      const task = wait.refs.find((ref) => TASK_ID.test(ref))
+      await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: [wait.id], log: `${wait.refs.join(' ')} ${wait.kind === 'waiting' ? 'wait over' : 'parked cause gone'}: ${wait.what}`.slice(0, 240) })
+      await event('wait-over', { task: task ?? null, kind: wait.kind, what: wait.what })
+      if (!task || !inScope(task)) continue
+      const files = await releaseTaskFiles(root, task, options.tag, { blocked: true }).catch(() => null)
+      if (files) {
+        await git(root, ['add', '--', ...files])
+        await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${task} (wait over)`, '--', ...files])
+      }
+      ladder.delete(task); refused.delete(task)
+      priorityTask ??= task
+      if (!recovery) recovery = { reason: 'interrupted', taskId: task, cause: wait.kind === 'waiting' ? 'it waited on work outside the session, which is now over' : 'the cause it was parked for is gone', next: wait.what }
+    }
+    return over
+  }
+  // Nothing else is runnable and work this machine started outside a session is still going: the
+  // host waits for it inside the work window, checking the completion commands. Other sessions land
+  // without this one meanwhile (its participant is paused), and a stop or the window ends the wait.
+  const idleForWaits = async () => {
+    if (options.externalWait === false) return false
+    const waits = hostWaits(await inboxNow(), here).filter((wait) => wait.kind === 'waiting' && wait.refs.some((ref) => TASK_ID.test(ref) && inScope(ref)))
+    const until = deadline - reserve.ms - MIN_UNIT_MS
+    if (!waits.length || deps.now() >= until) return false
+    externalWait = { until: new Date(until).toISOString(), waits: waits.map(({ refs, what, command }) => ({ refs, what, until: command })) }
+    phase = 'external-wait'
+    await save()
+    await event('external-wait-idle', externalWait)
+    if (deps.integration) await deps.pauseIntegration(context, options.tag).catch((caught) => event('integration-pause-error', { error: caught.message }))
+    try {
+      while (deps.now() < until) {
+        await deps.sleep(Math.min(Number(options.waitPollMs ?? WAIT_POLL_MS), until - deps.now()), controller.signal)
+        if (stopped) return false
+        if (await present(stopFile)) { if ((await readFile(stopFile, 'utf8')).trim() !== 'stop-after-unit') stop('stop-file'); return false }
+        await applyRequests()
+        if (reason) return false
+        if (await recheckWaits()) return true
+      }
+      return false
+    } finally { externalWait = null }
+  }
   // push-each-unit: the session branch reaches the remote now (never land); a failure is reported, not fatal.
   const publishSession = async (at) => {
     const sent = await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
@@ -1204,6 +1265,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       } else if (!landed.ok) await event('land-sync-error', { reason: landed.reason, error: landed.error ?? null })
       // A phase gate that finished meanwhile: its repair joins the status read next.
       await harvestPhase()
+      await recheckWaits().catch((caught) => event('wait-check-error', { error: caught.message }))
       const status = await deps.status({ ...options, targetRoot: root, tag: options.tag })
       if (status.git?.fetchError) throw new SkillPackageError('원격 판정 실패', [status.git.fetchError])
       // A design opened in this checkout meanwhile: its edits wait for the user, not for units.
@@ -1233,7 +1295,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       // An st outside FORMAT (a hand close from before this run) is repaired like a rejected close:
       // one repair unit, then parked. The closing lint still reports what stays broken.
       if (!recovery && status.issues?.length) {
-        const parked = new Set((await inboxNow()).filter((entry) => entry.kind === 'parked').flatMap((entry) => entry.refs))
+        const parked = await heldRefs()
         let issue
         for (const id of new Set(status.issues.filter((entry) => !parked.has(entry.id) && !refused.has(entry.id) && inScope(entry.id)).map((entry) => entry.id))) {
           if (!await specRepairOwner(root, id, options.tag, status)) { issue = status.issues.find((entry) => entry.id === id); break }
@@ -1244,7 +1306,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         }
       }
       if (!recovery && status.implementation?.blocked?.length) {
-        const parked = new Set((await inboxNow()).filter((entry) => entry.kind === 'parked').flatMap((entry) => entry.refs))
+        const parked = await heldRefs()
         const taskId = status.implementation.blocked.find((id) => !parked.has(id) && !refused.has(id) && inScope(id))
         if (taskId) { recovery = { reason: 'blocked-task', taskId }; priorityTask = taskId }
       }
@@ -1274,7 +1336,11 @@ export async function vibeLoop(options = {}, injected = {}) {
         // Publish before deciding there is no more work: CI can add a repair task.
         const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
         if (head !== base && head !== lintBlocked) { await flush(false, true); if (priorityTask || recovery) continue }
-        reason = finished; break
+        if (await idleForWaits()) continue
+        if (reason) break
+        // What only waits on outside work says so: the next run checks the condition and carries on.
+        reason = finished === 'parked-only' && (await inboxNow()).some((entry) => entry.kind === 'waiting') && !(await inboxNow()).some((entry) => entry.kind === 'parked' && entry.refs.some((ref) => TASK_ID.test(ref) && inScope(ref))) ? 'external-wait' : finished
+        break
       }
       // A unit ends inside the work window. An explore unit needs its whole timebox, so it starts
       // only when the timebox still fits; any other task fits and is cut at the window if need be.
@@ -1438,7 +1504,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       // A unit that ended its task unfinished with no commit and no newly checked acceptance made no
       // progress on it: the next unit for that task runs on another tool or a higher tier (routeFor avoid).
       // A continue that leaves work (its snapshot) handed the rest on: the task keeps its route.
-      const unfinished = failed || receipt.result.outcome === 'blocked' || (receipt.result.outcome === 'continue' && !leftover)
+      // A blocked unit that names a completion command left a wait the host checks, not a stall.
+      const waitFor = !failed && receipt.result.outcome === 'blocked' && receipt.result.blocker?.until && TASK_ID.test(taskId ?? '') ? receipt.result.blocker : null
+      const unfinished = failed || (receipt.result.outcome === 'blocked' && !waitFor) || (receipt.result.outcome === 'continue' && !leftover)
       // Only checked acceptance or the task's close clears that: a planning recovery's commit does not
       // show the implementation route works, and a unit that commits but is unfinished keeps its route.
       if (TASK_ID.test(selected ?? '')) {
@@ -1469,9 +1537,11 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (!failed && !continuing) {
         // A unit owns planning as well as implementation. Give a blocked task a
         // fresh planning unit even if its STATE row is no longer runnable.
-        recovery = receipt.result.outcome === 'blocked' && /^T\d+$/.test(taskId ?? '')
+        const waiting = waitFor ? await startWait(taskId, waitFor).then(() => true, async (caught) => { await event('external-wait-error', { task: taskId, error: caught.message }); return false }) : false
+        recovery = receipt.result.outcome === 'blocked' && !waiting && /^T\d+$/.test(taskId ?? '')
           ? { reason: 'blocked-task', taskId, previousResult: receipt.result, ...(leftover ? { snapshot: kept(leftover) } : {}) } : null
         if (recovery) priorityTask = taskId
+        if (waiting) { entry.waiting = true; if (priorityTask === taskId) priorityTask = null }
         if (receipt.result.outcome === 'parked' && taskId === priorityTask) priorityTask = null
         if (receipt.result.outcome === 'parked' && TASK_ID.test(taskId ?? '')) await releaseTask(taskId)
         // A completed split narrows the task: its count restarts, and it is not split again.

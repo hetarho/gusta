@@ -11,11 +11,12 @@ import { readSessions, applyEvent, inboxEntries, lineId } from './coord-doc.mjs'
 import { vibeSession } from './vibe.mjs'
 import { coordWrite, coordView, assertCoordinator, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { waitText, waitOf } from './external-wait.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
-const KINDS = ['decided', 'parked', 'suggest']
+const KINDS = ['decided', 'parked', 'suggest', 'waiting']
 const STATE = 'spec/STATE.md'
-const USAGE = 'vibe inbox add --kind decided|parked|suggest [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] (--text <text> | --file <path>) | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox list [--kind <kind>] [--ref <ref>]'
+const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] (--text <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox list [--kind <kind>] [--ref <ref>]'
 
 async function readOptional(file) {
   try { return await readFile(file, 'utf8') } catch (error) {
@@ -107,7 +108,12 @@ export async function vibeInbox(options = {}, injected = {}) {
     const complete = given !== null && INBOX_LINE.test(given)
     if (complete && (options.kind !== undefined || options.ref !== undefined)) fail('본문이 이미 완성된 inbox 줄입니다 — --kind·--ref 없이 그 줄만 넘기세요.', [given])
     const whole = options.line?.trim() ?? (complete ? given : undefined)
-    const text = whole === undefined ? given : null
+    // --until: the command that exits 0, on this machine, once the cause is gone; the loop host
+    // checks it and resolves the line. A waiting line is nothing but such a wait.
+    if (options.until !== undefined && (whole !== undefined || !['parked', 'waiting'].includes(options.kind))) fail('--until은 --kind parked|waiting의 --text·--file 본문에만 붙입니다.')
+    if (options.until !== undefined && !`${options.until}`.trim()) fail('--until에는 끝났을 때 0으로 끝나는 명령이 필요합니다.')
+    const text = whole === undefined ? options.until === undefined ? given : waitText(given, `${options.until}`) : null
+    if ((whole === undefined ? options.kind === 'waiting' : / waiting /.test(whole.slice(0, 20))) && !waitOf({ text: text ?? whole })) fail('waiting 줄에는 완료 조건이 필요합니다: --until <끝났을 때 0으로 끝나는 명령>. 사람만 풀 수 있으면 --kind parked입니다.')
     // --ref takes one reference or a list (spaces or commas), like a task header's ssot: field.
     const refs = whole === undefined ? [options.ref ?? []].flat().flatMap((ref) => `${ref}`.split(/[\s,]+/)).filter(Boolean) : (whole.match(INBOX_LINE)?.[3] ?? '').split(/\s+/).filter((ref) => ref && ref !== '-')
     if (whole === undefined && !KINDS.includes(options.kind)) fail(`--kind는 ${KINDS.join('|')}입니다. 완성된 줄(- YYMMDD kind refs: text)은 --line이나 그 한 줄만 담은 --file로 넘깁니다.`, [USAGE])
@@ -117,7 +123,7 @@ export async function vibeInbox(options = {}, injected = {}) {
     let line = whole
     const written = await target.write((current, { now }) => {
       line = whole ?? `- ${yymmdd(new Date(now))} ${options.kind} ${refs.join(' ') || '-'}: ${text}`
-      if (!INBOX_LINE.test(line) || /[\r\n]/.test(line)) fail('inbox 줄 형식 오류 (- YYMMDD decided|parked|suggest <refs>: <text>)', [line])
+      if (!INBOX_LINE.test(line) || /[\r\n]/.test(line)) fail('inbox 줄 형식 오류 (- YYMMDD decided|parked|suggest|waiting <refs>: <text>)', [line])
       return applyEvent(current, { type: 'inbox-add', line })
     }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox ${options.kind ?? 'line'}` })
     return { schemaVersion: 1, ok: true, added: written.changed, id: lineId(line), line, coordination: written.coordination }

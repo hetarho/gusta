@@ -10,6 +10,7 @@ import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { holdIntegration, waitIntegrationChange, publishSessionBranch } from '../src/loop-integration.mjs'
+import { recoveryText } from '../src/agent-adapter.mjs'
 
 // A project that publishes: land `delivery` on a bare remote, push true.
 async function project(t, count = 1) {
@@ -132,4 +133,74 @@ test('the session branch is never published where code push is off or the branch
   assert.deepEqual(await publishSessionBranch(context('gusta/start/x', { push: false })), { pushed: false, reason: 'push-disabled' })
   assert.deepEqual(await publishSessionBranch(context('delivery')), { pushed: false, reason: 'not-a-session-branch', branch: 'delivery' })
   assert.deepEqual(await publishSessionBranch({ ...context('gusta/start/x'), remote: null }), { pushed: false, reason: 'no-remote' })
+})
+
+// A unit that starts a long job outside the session and leaves the task waiting on it.
+const startsOutsideJob = (artifact) => async (options, job) => {
+  const id = job.brief.taskId, source = options.targetRoot
+  await vibeTask({ targetRoot: source, tag: options.tag, task: id, step: 'start' })
+  await writeFile(path.join(source, 'launch.txt'), 'job launched\n')
+  await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} launch the job`)
+  return { exitCode: 0, result: { kind: 'task', id, outcome: 'blocked', pushed: false, next: '', blocker: { dependency: 'the training job (8 checkpoints expected)', resume: 'collect the checkpoints and close the task', until: `test -f ${artifact}` } } }
+}
+
+test('a task waiting on outside work costs no session: the host checks its completion command, resumes the task and lands it in the same run', async (t) => {
+  const { root, temporary } = await project(t), artifact = path.join(temporary, 'job.done')
+  const units = []
+  let polls = 0
+  const result = await vibeLoop({ targetRoot: root, tag: 'wait0001', provider: 'codex', maxUnits: 3, waitPollMs: 1, integrationPollMs: 1 }, { ...base,
+    execute: async (options, job) => {
+      units.push(job.recovery?.reason ?? 'first')
+      if (units.length === 1) return startsOutsideJob(artifact)(options, job)
+      // The resumed unit is told what it waited for; it continues instead of starting over.
+      assert.match(recoveryText(job.recovery), /Continuation unit for T001: the previous unit ended before finishing it \(it waited on work outside the session, which is now over\)\. It said what remains: the training job/)
+      return complete(options, job)
+    },
+    // The job finishes while the host waits (third poll); no unit runs meanwhile.
+    sleep: async () => { if (++polls === 3) await writeFile(artifact, 'done\n') } })
+  assert.deepEqual(units, ['first', 'interrupted'])
+  assert.equal(result.integration?.ok, true, JSON.stringify({ reason: result.reason, error: result.error, integration: result.integration }))
+  const log = await events(result)
+  assert.deepEqual(log.filter((entry) => ['external-wait', 'external-wait-idle', 'wait-over'].includes(entry.type)).map((entry) => entry.type), ['external-wait', 'external-wait-idle', 'wait-over'])
+  // No recovery unit was spent on the blocked task, and nothing asked the owner for a judgment.
+  assert.equal(log.filter((entry) => entry.type === 'needs-judgment').length, 0)
+  assert.equal((await vibeInbox({ targetRoot: root, step: 'list' })).inbox.length, 0)
+  // The task is closed on land: archived under tasks/done by the unit that resumed it.
+  assert.match(await git(root, 'ls-tree', '-r', '--name-only', await remoteHead(root, 'delivery')), /spec\/tasks\/done\/T001\./)
+})
+
+test('outside work that outlasts the run: the run ends saying so, and the next run resumes the task by itself', async (t) => {
+  const { root, temporary } = await project(t), artifact = path.join(temporary, 'job.done')
+  const first = await vibeLoop({ targetRoot: root, tag: 'wait0002', provider: 'codex', maxUnits: 2, externalWait: false, integrationPollMs: 1 }, { ...base, execute: startsOutsideJob(artifact) })
+  assert.equal(first.reason, 'external-wait', JSON.stringify({ reason: first.reason, error: first.error }))
+  assert.equal(first.units, 1)
+  assert.match(first.hint, /다시 실행하면 완료 조건을 확인해/)
+  const report = await readFile(path.join(first.sessionWorkspace.root, first.report), 'utf8')
+  assert.match(report, /- waits on outside work: T001 — the training job \(8 checkpoints expected\); resume: collect the checkpoints and close the task; the next run on \S+ resumes it once `test -f .*job\.done` exits 0/)
+  const waiting = (await vibeInbox({ targetRoot: root, step: 'list' })).inbox
+  assert.deepEqual(waiting.map((entry) => [entry.kind, entry.refs]), [['waiting', ['T001']]])
+  // Still running: a second run starts nothing for it.
+  const idle = await vibeLoop({ targetRoot: root, tag: 'wait0003', provider: 'codex', maxUnits: 2, externalWait: false, integrationPollMs: 1 }, { ...base, execute: () => assert.fail('no unit while the job runs') })
+  assert.equal(idle.reason, 'external-wait')
+  // The job ended: the next run reopens the task and finishes it, with nobody resolving anything by hand.
+  await writeFile(artifact, 'done\n')
+  const recoveries = []
+  const resumed = await vibeLoop({ targetRoot: root, tag: 'wait0004', provider: 'codex', maxUnits: 2, integrationPollMs: 1 }, { ...base, execute: async (options, job) => { recoveries.push(job.recovery); return complete(options, job) } })
+  assert.equal(recoveries.length, 1)
+  assert.match(recoveryText(recoveries[0]), /Continuation unit for T001/)
+  assert.equal(resumed.integration?.ok, true, JSON.stringify({ reason: resumed.reason, error: resumed.error, integration: resumed.integration }))
+  assert.equal((await vibeInbox({ targetRoot: root, step: 'list' })).inbox.length, 0)
+})
+
+test('a parked line with a checkable cause is unparked by the host when the cause is gone; a waiting line needs its command', async (t) => {
+  const { root, temporary } = await project(t), cause = path.join(temporary, 'credential')
+  await vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ref: ['T001'], text: 'needs the staging credential file', until: `test -f ${cause}` })
+  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', kind: 'waiting', ref: ['T001'], text: 'a job' }), /waiting 줄에는 완료 조건이 필요합니다/)
+  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['T001'], text: 'a → b', until: 'true' }), /--until은 --kind parked\|waiting/)
+  const parked = await vibeLoop({ targetRoot: root, tag: 'park0002', provider: 'codex', maxUnits: 1, integrationPollMs: 1 }, { ...base, execute: () => assert.fail('parked: no unit') })
+  assert.equal(parked.reason, 'parked-only')
+  await writeFile(cause, 'present\n')
+  const done = await vibeLoop({ targetRoot: root, tag: 'park0003', provider: 'codex', maxUnits: 1, integrationPollMs: 1 }, { ...base, execute: complete })
+  assert.equal(done.integration?.ok, true, JSON.stringify({ reason: done.reason, error: done.error }))
+  assert.ok((await events(done)).some((entry) => entry.type === 'wait-over' && entry.kind === 'parked' && entry.task === 'T001'))
 })

@@ -96,7 +96,7 @@ export function openChecks(content) {
 // Session presence and the owner's inbox (SESSIONS ## active · ## inbox, and a STATE that has not moved them).
 export const SESSION_TAG = /^[A-Za-z0-9]{2,8}$/
 export const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z$/
-export const INBOX_LINE = /^- (\d{6}) (decided|parked|suggest) ([^:]+?): (\S.*)$/
+export const INBOX_LINE = /^- (\d{6}) (decided|parked|suggest|waiting) ([^:]+?): (\S.*)$/
 export const REPORT_FILE = /^(\d{6}-[A-Za-z0-9]{2,8})\.md$/
 export const REPORT_SECTIONS = ['done', 'decided', 'parked', 'checks', 'next']
 
