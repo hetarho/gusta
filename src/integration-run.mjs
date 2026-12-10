@@ -1,4 +1,4 @@
-import { readFile, readdir, open } from 'node:fs/promises'
+import { readFile, readdir, open, mkdir, writeFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -8,8 +8,8 @@ import { git } from './workspace.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView, recordLanded } from './vibe-coord.mjs'
 import { readSetting } from './settings.mjs'
-import { openIntegration, participantSummary, gateExpired, hostName } from './integration-gate.mjs'
-import { readVerification } from './vibe-brief.mjs'
+import { openIntegration, participantSummary, gateExpired, executorGone, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
+import { readVerification, verificationTiers } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { bumpGate, versionBump } from './version-bump.mjs'
 import { validateAgentAcceptance, validateAcceptanceAllocation, summarizeAgentAcceptance } from './agent-acceptance.mjs'
@@ -17,7 +17,9 @@ import { SkillPackageError } from './errors.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
-import { prepareWorkspace } from './workspace-prepare.mjs'
+import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
+import { STALE_MINUTES } from './coord-doc.mjs'
+import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
 
 const execute = promisify(execFile)
@@ -151,6 +153,80 @@ function coordinationCause(peers) {
       unpublished: 'This clone holds coordination writes the remote lacks; the next coordination event publishes them (vibe beat --tag <tag>), then finish again.', 'push-disabled': 'SETTINGS coord-push is false, so the remote cannot show every live session: set it to true, then finish again.' }[cause] }
 }
 
+// ARCH agent-runner: the project's own command that executes agent acceptance on the candidate with
+// nobody present (a browser script, a headless agent with browser tools). It reads the open checks
+// (GUSTA_AGENT_CHECKS), writes what it observed (GUSTA_AGENT_RESULTS: {checks:[{id,status,observed,
+// evidence}]}) and keeps its captures under GUSTA_AGENT_EVIDENCE. The gate owner records only what
+// it reports as observed; a check it leaves out stays not-run for a host or the owner.
+export async function runAgentRunner({ context, store, gate, root, command, deadline = Infinity, signal }, injected = {}) {
+  const now = injected.now ?? Date.now
+  const todo = acceptanceView(gate).filter((entry) => entry.open && !entry.conflict && !['human', 'unit'].includes(entry.kind) && !(gate.runner?.attempted ?? []).includes(entry.id))
+  if (!command || !todo.length) return { gate, ran: false }
+  const directory = path.join(context.runtime, 'integration', gate.token), evidence = path.join(directory, 'evidence')
+  await mkdir(evidence, { recursive: true })
+  const input = path.join(directory, 'agent-checks.json'), output = path.join(directory, 'agent-results.json'), log = path.join(directory, 'agent-runner.log')
+  const definitions = gate.agentChecks.filter((entry) => todo.some((item) => item.id === entry.id))
+  await writeFile(input, `${JSON.stringify({ schemaVersion: 1, token: gate.token, candidate: gate.candidate, land: gate.land, checks: definitions }, null, 2)}\n`)
+  await rm(output, { force: true })
+  let failure = null, out = {}
+  const remaining = deadline - now()
+  if (remaining <= 0) failure = { timedOut: true, message: 'integration deadline' }
+  else try { out = await (injected.run ?? runCheckCommand)(command, { cwd: root, env: { ...process.env, GUSTA_TIER: 'agent-runner', GUSTA_AGENT_CHECKS: input, GUSTA_AGENT_RESULTS: output, GUSTA_AGENT_EVIDENCE: evidence, GUSTA_CANDIDATE: gate.candidate }, timeout: Number.isFinite(remaining) ? remaining : 0, signal }) }
+  catch (error) { failure = error; out = error }
+  await writeFile(log, `${out.stdout ?? ''}\n${out.stderr ?? ''}`).catch(() => {})
+  const reported = await readFile(output, 'utf8').then(JSON.parse).catch(() => null)
+  const accepted = [], problems = []
+  if ((await git(root, ['rev-parse', 'HEAD'])).trim() !== gate.candidate || (await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim()) problems.push('the runner changed files the candidate tracks or does not ignore, so what it saw is not the candidate')
+  else for (const item of Array.isArray(reported?.checks) ? reported.checks : []) {
+    const definition = definitions.find((entry) => entry.id === item?.id)
+    if (!definition || !['pass', 'fail'].includes(item.status)) continue
+    try { accepted.push(...validateAgentAcceptance([{ ...definition, status: item.status, observed: item.observed, evidence: item.evidence, reason: '', candidate: gate.candidate }])) }
+    catch (error) { problems.push(`${item.id}: ${error.message}`) }
+  }
+  if (!reported && !problems.length) problems.push(failure?.timedOut ? 'the runner reached the gate deadline' : failure?.cancelled ? 'the runner was cancelled' : failure ? `the runner failed without results: ${String(failure.message).slice(0, 200)}` : 'the runner wrote no results (GUSTA_AGENT_RESULTS)')
+  let current = gate
+  if (accepted.length) {
+    const saved = await store.accept({ token: gate.token, candidate: gate.candidate, checks: accepted })
+    if (!saved.ok) return { gate, ran: true, error: saved.reason }
+    current = saved.value.gate
+  }
+  // A cancelled run was not an attempt: the next finish gives the runner the same checks again.
+  const noted = await store.noteRunner(gate.token, { command, at: new Date(now()).toISOString(), ok: !problems.length, attempted: failure?.cancelled ? [] : todo.map((entry) => entry.id), observed: accepted.map(({ id, status }) => ({ id, status })), log, ...(problems.length ? { error: problems.join('; ').slice(0, 600) } : {}) })
+  return { gate: noted.ok ? noted.value.gate : current, ran: true }
+}
+
+// The accept file an owner fills in for what is still open: every open check with its definition, the
+// exact candidate and the observations other sessions proposed. Outside the tree (runtime), so the
+// checkout stays clean for finish.
+async function writeAcceptFile(context, gate, target = null) {
+  const open = acceptanceView(gate).filter((entry) => entry.open)
+  if (!open.length) return null
+  const file = target ? path.resolve(target) : path.join(context.runtime, 'integration', gate.token, 'accept.json')
+  await mkdir(path.dirname(file), { recursive: true })
+  const checks = gate.agentChecks.filter((entry) => open.some((item) => item.id === entry.id)).map((entry) => {
+    const seen = open.find((item) => item.id === entry.id)
+    return { ...entry, status: 'not-run', observed: '', evidence: [], candidate: gate.candidate, reason: entry.reason || 'fill in status (pass|fail), observed and evidence', ...(seen.proposals.length ? { proposals: seen.proposals.map(({ status, observed, evidence, by }) => ({ status, observed, evidence, by: by.tag })) } : {}) }
+  })
+  await writeFile(file, `${JSON.stringify({ token: gate.token, candidate: gate.candidate, checks }, null, 2)}\n`)
+  return file
+}
+const waitingAgent = async (context, gate, extra = {}) => {
+  const [attention] = integrationAttention({ gate, participants: {} }), acceptFile = await writeAcceptFile(context, gate).catch(() => null)
+  return pending('waiting-agent', gate, { ...extra, attention, ...(acceptFile ? { acceptFile } : {}),
+    nextAction: `Required acceptance is still open on candidate ${gate.candidate}. A session that can observe it submits its own observation with vibe integration propose --tag <tag> --file <JSON> (the gate owner: vibe integration accept --file <JSON>); the owner then runs ${attention?.commands?.[0]?.split('    #')[0] ?? `vibe integration approve --token ${gate.token}`}. ${gate.agentExpiry === 'exclude' ? `At the deadline (${gate.deadline}) the sessions with open checks are held out and the rest lands.` : 'SETTINGS agent-check-expiry is hold: the gate waits for the owner.'} Do not add another automated E2E suite.` })
+}
+// The candidate commit as a worktree on this machine: the gate's own, or (another device's gate) a
+// detached checkout of its published candidate. null when the commit cannot be had here.
+async function candidateHere(context, gate) {
+  if (gate.path && gate.executor?.host === os.hostname() && existsSync(gate.path) && (await git(gate.path, ['rev-parse', 'HEAD'], [128]))?.trim() === gate.candidate) return { root: gate.path, temporary: false }
+  const has = async () => Boolean((await git(context.root, ['rev-parse', '--verify', '--quiet', `${gate.candidate}^{commit}`], [1, 128]))?.trim())
+  if (!await has() && context.remote && gate.branch) await git(context.root, ['fetch', '--quiet', '--no-tags', context.remote, `refs/heads/${gate.branch}`], [1, 128]).catch(() => {})
+  if (!await has()) return null
+  const directory = await canonicalDestination(path.join(worktreeHome(context.workspace, context.root), `integration-${gate.token}-observe`))
+  if (!existsSync(directory)) await git(context.root, ['worktree', 'add', '--quiet', '--detach', directory, gate.candidate])
+  return { root: directory, temporary: true }
+}
+
 export async function finalizeIntegration(options = {}, injected = {}) {
   const now = injected.now ?? Date.now, invocationDeadline = now() + Number(options.timeoutMs ?? 3600000)
   const context = await vibeSession(options)
@@ -166,9 +242,13 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   }
   const status = await store.read()
   if (!status.ok) return { schemaVersion: 1, ...status }
-  let gate = status.state.gate, created = false, repaired = false
-  // A failed gate past its deadline cannot be repaired: the claim below moves it to history (expired).
-  if (gate && !options.repair && gateExpired(gate)) gate = null
+  let gate = status.state.gate, created = false, repaired = false, adopted = null, heldSelf = null
+  // A gate past its deadline (failed, or waiting on acceptance nobody ran) or whose checker on this
+  // machine is gone is released by the registration and claim below (history: expired, abandoned).
+  if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive))) gate = null
+  let peers = null
+  const view = async () => peers ??= await (injected.view ?? coordView)(context, { tag: options.tag })
+  const unknown = (seen) => seen.error || seen.sync?.error || seen.push?.backoff || context.remote && (seen.push?.unpublished || seen.push?.enabled === false)
   // A verified gate whose candidate land already holds is landed, whoever finishes; then this session claims its own.
   if (gate?.phase === 'verified' && !options.repair) {
     const contained = await store.settleContained(gate)
@@ -179,18 +259,34 @@ export async function finalizeIntegration(options = {}, injected = {}) {
       gate = null
     }
   }
+  // A waiting or verified gate whose owner session is gone (no live row) is taken over by the session
+  // finishing now: the last one to finish carries the waiting cohort to land instead of queueing behind it.
+  if (gate && !options.repair && options.tag && gate.owner !== options.tag && gate.token !== options.token && ['waiting-agent', 'verified'].includes(gate.phase)) {
+    const seen = await view()
+    const live = unknown(seen) || (seen.doc?.active ?? seen.active ?? []).some((row) => (gate.ownerId && row.session ? row.session === gate.ownerId : row.tag === gate.owner) && now() - Date.parse(row.at) < STALE_MINUTES * 60000)
+    if (!live) {
+      const taken = await store.adopt({ token: gate.token, tag: options.tag, participant: await store.participantId(options.tag) })
+      if (taken.ok) { adopted = { from: gate.owner, token: gate.token }; gate = taken.value.gate }
+    }
+  }
   if (!gate) {
-    const ready = await store.ready({ tag: options.tag, ...(options.agentChecks === undefined ? {} : { agentChecks: validateAgentAcceptance(options.agentChecks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) })
-    if (!ready.ok) return { schemaVersion: 1, ...ready }
-    if (ready.value.alreadyLanded) return { schemaVersion: 1, ok: true, verified: !ready.value.reconciled, alreadyLanded: true, landed: ready.value.landed, scope: ready.scope, pushed: null }
-    const peers = await (injected.view ?? coordView)(context, { tag: options.tag })
-    if (peers.error || peers.sync?.error || peers.push?.backoff || context.remote && (peers.push?.unpublished || peers.push?.enabled === false)) return pending('coordination-unknown', null, coordinationCause(peers))
-    const claimed = await store.claim({ tag: options.tag, active: peers.doc?.active ?? peers.active ?? [], deadline: options.deadline ?? new Date(invocationDeadline).toISOString(),
+    // A held session returns on its own only when the project now declares a runner that has not tried its checks.
+    const runner = (await readVerification(context.root).catch(() => null))?.runner?.length
+    const ready = await store.ready({ tag: options.tag, rejoin: options.rejoin ? true : runner ? 'runner' : false, ...(options.agentChecks === undefined ? {} : { agentChecks: validateAgentAcceptance(options.agentChecks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) })
+    // Held for acceptance nobody observed: this finish still claims for the sessions that are ready.
+    if (!ready.ok && ready.reason === 'agent-checks-held') heldSelf = { participant: ready.participant, ...ready.hold }
+    else if (!ready.ok) return { schemaVersion: 1, ...ready }
+    else if (ready.value.alreadyLanded) return { schemaVersion: 1, ok: true, verified: !ready.value.reconciled, alreadyLanded: true, landed: ready.value.landed, scope: ready.scope, pushed: null }
+    const seen = await view()
+    if (unknown(seen)) return pending('coordination-unknown', null, coordinationCause(seen))
+    const claimed = await store.claim({ tag: options.tag, active: seen.doc?.active ?? seen.active ?? [], deadline: options.deadline ?? new Date(invocationDeadline).toISOString(),
       ...(options.solo ? { solo: { touches: (task) => declaredTouches(context, task) } } : {}) })
-    if (!claimed.ok) return { schemaVersion: 1, ...claimed }
+    const held = heldSelf ? { held: heldSelf, attention: integrationAttention(claimed.state ?? (await store.read({ fetch: false })).state ?? {}) } : {}
+    if (!claimed.ok) return { schemaVersion: 1, ...claimed, ...(heldSelf && claimed.reason === 'no-ready-sessions' ? { reason: 'agent-checks-held' } : {}), ...held,
+      ...(claimed.gate ? { attention: integrationAttention({ gate: claimed.gate, participants: {} }) } : {}) }
     gate = claimed.value.gate; created = true
   }
-  if (gate.owner !== options.tag && gate.token !== options.token) return pending('integration-owned', gate)
+  if (gate.owner !== options.tag && gate.token !== options.token) return pending('integration-owned', gate, { attention: integrationAttention({ gate, participants: {} }) })
   if (options.repair) {
     const changed = await store.repair({ token: gate.token, candidate: (await git(context.root, ['rev-parse', 'HEAD'])).trim(), root: context.root })
     if (!changed.ok) return { schemaVersion: 1, ...changed }
@@ -273,9 +369,25 @@ export async function finalizeIntegration(options = {}, injected = {}) {
       gate = failed.value.gate
     }
   }
+  // Open acceptance the project's runner can execute is executed here, by the gate's owner, once per check.
+  if (gate.phase === 'waiting-agent') {
+    const arch = await git(context.root, ['show', `${gate.candidate}:spec/ssot/ARCH.md`], [128]).catch(() => null)
+    let declared = null
+    try { declared = arch ? verificationTiers(arch) : null } catch { /* an unreadable verification decision declares no runner */ }
+    const here = declared?.runner?.length ? await candidateHere(context, gate).catch(() => null) : null
+    if (here) {
+      const deadline = Math.min(invocationDeadline, gate.deadline ? Date.parse(gate.deadline) : Infinity)
+      try {
+        if (here.temporary) await (injected.prepareWorkspace ?? prepareWorkspace)(here.root, declared.prepare, { signal: options.signal, deadline })
+        gate = (await runAgentRunner({ context, store, gate, root: here.root, command: declared.runner[0], deadline, signal: options.signal }, { now, run: injected.runner })).gate
+      } finally { if (here.temporary) await git(context.root, ['worktree', 'remove', '--force', here.root], [1, 128]).catch(() => {}) }
+    }
+  }
   if (!['waiting-agent', 'verified'].includes(gate.phase)) return pending(`integration-${gate.phase}`, gate, { nextAction: gate.phase === 'failed' ? failedNext(gate) : 'Inspect the owning process; absence or elapsed time never authorizes replay.' })
   const acceptance = summarizeAgentAcceptance(gate.agentChecks, { stage: 'integration', candidate: gate.candidate })
-  if (gate.phase === 'waiting-agent' || !acceptance.verified) return pending('waiting-agent', gate, { acceptance, nextAction: 'Run the listed acceptance checks with a capable computer-use host, submit exact-candidate observations with vibe integration accept --file <JSON>, then finish. Do not add another automated E2E suite.' })
+  if (gate.phase === 'waiting-agent' || !acceptance.verified) return waitingAgent(context, gate, { acceptance, ...(adopted ? { adopted } : {}), ...(heldSelf ? { held: heldSelf } : {}) })
+  // Another device's candidate must be here before this clone can land it.
+  if (!(await git(context.root, ['rev-parse', '--verify', '--quiet', `${gate.candidate}^{commit}`], [1, 128]))?.trim() && context.remote && gate.branch) await git(context.root, ['fetch', '--quiet', '--no-tags', context.remote, `refs/heads/${gate.branch}`], [1, 128]).catch(() => {})
   if (gate.via === 'pr' && options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'Verified; --no-push opens no pull request. Run vibe integration finish without --no-push to open it. Do not rerun full verification.' })
   if (gate.via === 'pr') {
     const merged = await store.settleMergedPR(gate.token)
@@ -295,10 +407,18 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   const contained = completed.value.contained ?? null
   const settled = await settle(context, gate, contained ?? gate.candidate)
   const held = Boolean(completed.value.held)
+  // A gate this session took over landed someone else's cohort: its own work goes through its own gate next.
+  const took = gate.adopted?.findLast((entry) => entry.by === options.tag)
+  if (took && !options.continued && !heldSelf && !gate.cohort.some((entry) => entry.tag === options.tag) && (await git(context.root, ['merge-base', '--is-ancestor', 'HEAD', contained ?? gate.candidate], [1])) === null) {
+    const own = await finalizeIntegration({ ...options, token: undefined, continued: true }, injected)
+    return { ...own, adoptedLanding: { from: took.from, token: gate.token, landed: gate.candidate, cohort: gate.cohort.map(({ tag, host }) => ({ tag, host })), ...settled } }
+  }
   // What only the landed commit's CI can show: never waited for here, handed on as work after landing.
   const postLand = validateAgentAcceptance(gate.cohort.flatMap((entry) => entry.agentChecks ?? []).filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')).map(({ id, scenario, owner }) => ({ id, scenario, owner }))
   return { schemaVersion: 1, ok: true, verified: true, gate: completed.value.gate, version: gate.version, landed: gate.candidate, pushed: context.remote && context.branches.push && !options.noPush && !contained ? gate.candidate : null, ...(contained ? { contained } : {}), target: gate.land, scope: completed.scope, acceptance, ...settled,
     ...(postLand.length ? { postLand, postLandAction: 'Observe each post-land check on the landed commit (vibe ci wait --commit <landed>) and record it in the report checks.' } : {}),
+    ...(adopted ? { adopted } : {}), ...(heldSelf ? { heldSession: heldSelf } : {}), ...(gate.runner ? { runner: { ok: gate.runner.ok, observed: gate.runner.observed, ...(gate.runner.error ? { error: gate.runner.error } : {}) } } : {}),
+    ...(gate.waived?.length ? { waived: gate.waived } : {}),
     ...(held ? { held: true, nextAction: `Landed on the local ${gate.land} only (--no-push). The next vibe integration finish or vibe push publishes it as verified.` } : {}),
     ...(gate.notRun?.length ? { notRun: gate.notRun } : {}),
     ...(gate.ciCommands?.length ? { ci: { ok: false, outcome: 'pending', commands: gate.ciCommands } } : {}) }
@@ -308,7 +428,50 @@ export async function vibeIntegration(options = {}, injected = {}) {
   const machine = (options.verify ?? []).flatMap((command) => machinePaths(command, { exists: existsSync }))
   if (machine.length) throw new SkillPackageError('--verify 명령에 이 기기에만 있는 경로가 있습니다. 공유 통합 후보는 다른 기기·worktree에서 검사하므로 저장소 기준 상대 경로나 PATH의 설치된 명령(예: gusta lint)으로 바꾸세요.', machine)
   const context = await vibeSession(options), store = await openIntegration(context, injected.store)
-  if (options.step === 'status') return { schemaVersion: 1, ...await store.read() }
+  if (options.step === 'status') {
+    const seen = await store.read(), attention = seen.ok ? integrationAttention(seen.state) : []
+    return { schemaVersion: 1, ...(attention.length ? { attention } : {}), ...seen }
+  }
+  // The gate as its owner must act on it: the open checks, what other sessions proposed, the commands,
+  // and an accept file to fill in (--write <path>, else under the Git runtime — never in the tree).
+  if (options.step === 'pending') {
+    const seen = await store.read()
+    if (!seen.ok) return { schemaVersion: 1, ...seen }
+    const gate = seen.state.gate, attention = integrationAttention(seen.state)
+    if (options.token && gate?.token !== options.token) return { schemaVersion: 1, ok: false, reason: 'integration-owner-changed', attention }
+    const acceptFile = gate?.phase === 'waiting-agent' ? await writeAcceptFile(context, gate, options.write) : null
+    return { schemaVersion: 1, ok: true, attention, ...(gate ? { gate: { token: gate.token, phase: gate.phase, owner: gate.owner, land: gate.land, candidate: gate.candidate, deadline: gate.deadline } } : {}), ...(acceptFile ? { acceptFile,
+      nextAction: `Observe each check on candidate ${gate.candidate}, set status (pass|fail), observed and evidence in ${acceptFile}, then: vibe integration approve --token ${gate.token} --file ${acceptFile}` } : {}) }
+  }
+  // A session's own observation of the frozen candidate, for the owner to approve: it records what this
+  // session saw and changes nobody's accepted result.
+  if (options.step === 'propose') {
+    if (!options.tag || !options.file) throw new SkillPackageError('vibe integration propose --tag <tag> --file <JSON {token,candidate,checks:[{id,status,observed,evidence}]}>')
+    const receipt = JSON.parse(await readFile(path.resolve(options.file), 'utf8'))
+    const gate = (await store.read()).state?.gate
+    if (!gate || receipt.token && receipt.token !== gate.token || receipt.candidate !== gate.candidate) throw new SkillPackageError('제안은 현재 고정 통합 후보를 직접 관찰한 것이어야 합니다: file의 candidate에 관찰한 커밋의 전체 SHA를 적으세요.', [`gate candidate: ${gate?.candidate ?? '(no gate)'}`])
+    const saved = await store.propose({ token: gate.token, candidate: gate.candidate, checks: receipt.checks, by: { tag: options.tag, host: hostName(), participant: await store.participantId(options.tag) } })
+    if (!saved.ok) return { schemaVersion: 1, ...saved }
+    return { schemaVersion: 1, ok: true, proposed: saved.value.proposed, conflicts: saved.value.conflicts, phase: saved.value.gate.phase, scope: saved.scope,
+      nextAction: `Recorded as this session's observation. The owner decides: vibe integration approve --token ${gate.token}.` }
+  }
+  // The owner's one command: accept what the observations agree on (and --file own observations,
+  // --decide a conflict, --waive a check), then land the verified candidate in the same call.
+  if (options.step === 'approve') {
+    const seen = await store.read(), gate = seen.state?.gate
+    if (!seen.ok) return { schemaVersion: 1, ...seen }
+    if (!gate || options.token && gate.token !== options.token) throw new SkillPackageError('승인할 관문이 없습니다. vibe integration pending으로 현재 관문을 확인하세요.', [`gate: ${gate?.token ?? '(none)'}`])
+    const receipt = options.file ? JSON.parse(await readFile(path.resolve(options.file), 'utf8')) : null
+    if (receipt && (receipt.token !== gate.token || receipt.candidate !== gate.candidate)) throw new SkillPackageError('accept 파일이 현재 고정 통합 후보와 다릅니다. vibe integration pending으로 다시 만드세요.')
+    const decide = Object.fromEntries((options.decide ?? []).map((entry) => { const [id, side] = [entry.slice(0, entry.lastIndexOf('=')), entry.slice(entry.lastIndexOf('=') + 1)]; if (!id || !['pass', 'fail', 'waive'].includes(side)) throw new SkillPackageError('--decide <id>=pass|fail|waive'); return [id, side] }))
+    const checks = (receipt?.checks ?? []).filter((entry) => ['pass', 'fail'].includes(entry?.status)).map(({ proposals, ...entry }) => ({ ...entry, reason: '', candidate: entry.candidate ?? gate.candidate }))
+    const saved = await store.approve({ token: gate.token, candidate: gate.candidate, decide, waive: options.waive ?? [], checks, ...(options.reason ? { reason: options.reason } : {}) })
+    if (!saved.ok) return { schemaVersion: 1, ...saved }
+    const { applied, waived, conflicts, open } = saved.value, approval = { applied, waived, conflicts, open }, next = saved.value.gate
+    if (next.phase === 'verified') return { ...await finalizeIntegration({ ...options, step: 'finish', token: gate.token }, injected), approval }
+    if (next.phase === 'failed') return { schemaVersion: 1, ok: false, reason: 'integration-failed', approval, gate: next, nextAction: failedNext(next) }
+    return { ...await waitingAgent(context, next), approval }
+  }
   if (options.step === 'close') return { schemaVersion: 1, ...await store.end({ tag: options.tag, reason: options.reason ?? 'session-closed' }) }
   if (options.step === 'withdraw') {
     if (!options.participant && !options.tag) throw new SkillPackageError('vibe integration withdraw --participant <id> (vibe integration status의 id) 또는 이 checkout 세션의 --tag <tag>')
@@ -316,7 +479,7 @@ export async function vibeIntegration(options = {}, injected = {}) {
   }
   if (options.step === 'ready') {
     const value = options.file ? JSON.parse(await readFile(path.resolve(options.file), 'utf8')) : options.agentChecks
-    return { schemaVersion: 1, ...await store.ready({ tag: options.tag, ...(value === undefined ? {} : { agentChecks: validateAgentAcceptance(Array.isArray(value) ? value : value.checks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) }) }
+    return { schemaVersion: 1, ...await store.ready({ tag: options.tag, rejoin: Boolean(options.rejoin), ...(value === undefined ? {} : { agentChecks: validateAgentAcceptance(Array.isArray(value) ? value : value.checks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) }) }
   }
   if (options.step === 'abandon') {
     if (!options.token) throw new SkillPackageError('vibe integration abandon --token <token> (vibe integration status의 gate.token) [--reason <text>]')
@@ -338,5 +501,5 @@ export async function vibeIntegration(options = {}, injected = {}) {
     return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
   }
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
-  throw new SkillPackageError('vibe integration status|ready|finish|close --tag <tag>, withdraw --participant <id>, repair|abandon --token <token>, 또는 accept --file <JSON>')
+  throw new SkillPackageError('vibe integration status|pending|ready|finish|close --tag <tag>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
 }

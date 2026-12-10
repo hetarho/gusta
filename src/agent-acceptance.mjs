@@ -7,6 +7,14 @@ const sha = (value) => typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{6
 export const CANDIDATE = 'Full 40- or 64-character lowercase hex SHA of the exact commit observed (git rev-parse HEAD), or null.'
 // post-land: observable only after the land push (a CI-only browser run); it never holds the gate.
 export const STAGES = ['unit', 'integration', 'post-land']
+// Who can execute a check: the unit that reports it, the gate's declared runner command (ARCH
+// agent-runner), a session with computer-use tools, or a person only. The owner field stays free
+// text (older records say "capable host"); anything unrecognized is a host's.
+export const OWNER_KINDS = ['unit', 'runner', 'host', 'human']
+export const ownerKind = (owner) => {
+  const value = String(owner ?? '').trim().toLowerCase()
+  return /^(?:human|person|user|owner)\b/.test(value) ? 'human' : /^(?:runner|gate)\b/.test(value) ? 'runner' : /^unit\b/.test(value) ? 'unit' : 'host'
+}
 const fields = ['id', 'scenario', 'steps', 'expected', 'observed', 'evidence', 'status', 'reason', 'replaces', 'stage', 'required', 'owner', 'candidate', 'duplicationReason']
 
 export const AGENT_CHECK_SCHEMA = { type: 'array', items: { type: 'object', additionalProperties: false, required: fields,

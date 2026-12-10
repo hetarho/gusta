@@ -46,6 +46,8 @@ export const SETTINGS = {
     note: 'coordination branch: an orphan branch holding SESSIONS.md alone (running sessions and their claims, inbox, log, finished tasks not landed yet); the CLI reads and writes it with Git plumbing — never check it out, merge it or use it for code' },
   'coord-push': { default: true, ...oneOf(true, false),
     note: 'true = with a remote, push the coordination branch at every event (claim, release, inbox, task done, landed, checkpoint, session start and end) so other machines see work that is not pushed yet; false = this clone only, the remote is neither fetched nor pushed' },
+  'agent-check-expiry': { default: 'exclude', ...oneOf('exclude', 'hold'),
+    note: 'a shared gate whose required agent acceptance nobody observed by its deadline: exclude = the sessions those checks belong to are held out (vibe integration ready --rejoin returns them) and the rest of the cohort lands; hold = the gate waits for the owner (vibe integration approve)' },
   agents: { default: '?', required: true, values: '?|<claude,codex in fallback order>', accepts: (value) => value === '?' || agentList(value) !== null,
     note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
 }

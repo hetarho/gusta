@@ -10,7 +10,7 @@ import { git as runGit, gitInput as runInput } from './workspace.mjs'
 import { remoteEnv, REMOTE_TIMEOUT_MS } from './coord-branch.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { validateAgentAcceptance, summarizeAgentAcceptance, mergeAgentAcceptance } from './agent-acceptance.mjs'
+import { validateAgentAcceptance, summarizeAgentAcceptance, mergeAgentAcceptance, ownerKind } from './agent-acceptance.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { STALE_MINUTES } from './coord-doc.mjs'
 import { overlaps } from './work-policy.mjs'
@@ -35,13 +35,59 @@ export const hostName = () => os.hostname().replace(/\.local$/, '').replace(/[|\
 // and a fresh claim can start. A gate still preparing or checking never expires: elapsed time never
 // authorizes replay. History keeps its receipts and the check cache keeps every success.
 const RELEASABLE = new Set(['failed', 'conflict'])
-export const gateExpired = (gate, now = Date.now()) => Boolean(gate && RELEASABLE.has(gate.phase) && gate.deadline && Date.parse(gate.deadline) <= now)
+// A gate whose required acceptance nobody observed (waiting-agent) is released at its deadline too,
+// unless SETTINGS agent-check-expiry is hold (the gate records the policy it was claimed under): the
+// sessions those checks belong to are held out of later cohorts and the rest of the cohort lands.
+export const AGENT_EXPIRY = ['exclude', 'hold']
+export const gateExpired = (gate, now = Date.now()) => Boolean(gate && gate.deadline && Date.parse(gate.deadline) <= now
+  && (RELEASABLE.has(gate.phase) || gate.phase === 'waiting-agent' && gate.agentExpiry === 'exclude'))
 const retire = (state, phase, reason, at) => {
   state.history = [{ ...state.gate, phase, from: state.gate.phase, reason, at }, ...state.history].slice(0, 20)
   state.gate = null
   return state.history[0]
 }
-const expire = (state, at) => gateExpired(state.gate, Date.parse(at)) ? retire(state, 'expired', 'deadline-passed', at) : null
+// One required integration check of a gate as its owner sees it: what stands accepted at the candidate,
+// what other sessions observed (proposals) and whether those disagree.
+export function acceptanceView(gate) {
+  const waived = new Set((gate.waived ?? []).map((entry) => entry.id))
+  return (gate.agentChecks ?? []).map((entry) => {
+    const proposals = (gate.proposals ?? []).filter((proposal) => proposal.id === entry.id)
+    const current = entry.candidate === gate.candidate && entry.status !== 'not-run' ? entry.status : 'not-run'
+    const votes = new Set([...proposals.map((proposal) => proposal.status), ...(current === 'not-run' ? [] : [current])])
+    const conflict = votes.size > 1
+    return { id: entry.id, scenario: entry.scenario, owner: entry.owner, kind: ownerKind(entry.owner), required: entry.required !== false, status: current, ...(waived.has(entry.id) ? { waived: true } : {}),
+      ...(current === 'not-run' && entry.reason ? { reason: entry.reason } : {}), proposals: proposals.map(({ status, observed, evidence, by, at }) => ({ status, observed, evidence, by, at })), conflict,
+      open: entry.required !== false && (current !== 'pass' || conflict) }
+  })
+}
+const openChecks = (gate) => acceptanceView(gate).filter((entry) => entry.open)
+// The participants of a released waiting-agent gate whose required checks stayed open are held: left
+// out of later cohorts (their branch and head stay) until ready --rejoin, so the rest can land.
+function holdOpen(state, gate, at) {
+  const open = new Set(openChecks(gate).map((entry) => entry.id)), held = []
+  for (const member of gate.cohort) {
+    const ids = (member.agentChecks ?? []).filter((entry) => (entry.stage ?? 'integration') === 'integration' && open.has(entry.id)).map((entry) => entry.id)
+    const entry = state.participants[member.id]
+    if (!ids.length || !entry || entry.head !== member.head || terminal.has(entry.status)) continue
+    const human = acceptanceView(gate).some((check) => ids.includes(check.id) && check.kind === 'human')
+    Object.assign(entry, { status: 'paused', reason: 'agent-checks-not-run', hold: { token: gate.token, checks: ids, at, ...(gate.runner ? { runner: true } : {}), ...(human ? { human: true } : {}) }, at })
+    held.push({ id: member.id, tag: member.tag, host: member.host, branch: member.branch, checks: ids })
+  }
+  return held
+}
+const expire = (state, at) => {
+  if (!gateExpired(state.gate, Date.parse(at))) return null
+  if (state.gate.phase !== 'waiting-agent') return retire(state, 'expired', 'deadline-passed', at)
+  const gate = state.gate, held = holdOpen(state, gate, at)
+  return Object.assign(retire(state, 'expired', 'agent-checks-not-run', at), { held, unresolved: openChecks(gate).map(({ id, owner, status, conflict }) => ({ id, owner, status, ...(conflict ? { conflict: true } : {}) })) })
+}
+const alive = (pid) => { try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' } }
+// The process that was preparing or checking a candidate on this machine is gone: a fact, not elapsed time.
+export const executorGone = (gate, isAlive = alive) => Boolean(gate && ['preparing', 'checking'].includes(gate.phase) && gate.executor?.host === os.hostname() && Number.isInteger(gate.executor.pid) && !isAlive(gate.executor.pid))
+// Shared records every task session edits: they merge by section (STATE) or are one file per run
+// (reports), so two sessions changing them do not make their work overlap.
+const SHARED_RECORDS = ['spec/STATE.md', 'spec/reports/']
+const sharedRecord = (file) => SHARED_RECORDS.some((entry) => entry.endsWith('/') ? file.startsWith(entry) : file === entry)
 // Work land already holds, recorded without the gate: landed outside it, unverified.
 const landOutside = (entry, base, reason, at) => Object.assign(entry, { status: 'landed', landed: base, reconciled: { at, from: entry.status, reason, verified: false }, at })
 const FROZEN_NEXT = 'It is frozen in the current gate until that gate lands, is repaired, or is released: vibe integration abandon --token <token> for a failed gate (finish does it after the deadline); vibe integration finish --token <token> for a verified one (it lands it, records it landed when land already holds it, or releases it when land moved past it).'
@@ -61,7 +107,8 @@ function checkedPhase(gate) {
   const required = gate.agentChecks.filter((check) => check.required !== false)
   const acceptance = summarizeAgentAcceptance(required, { stage: 'integration', candidate: gate.candidate })
   if (acceptance.failed) return 'failed'
-  return acceptance.verified ? 'verified' : 'waiting-agent'
+  // An accepted pass another session's observation contradicts waits for the owner like an unobserved check.
+  return acceptance.verified && !openChecks(gate).length ? 'verified' : 'waiting-agent'
 }
 
 function parse(text) {
@@ -91,6 +138,7 @@ export async function openIntegration(context, injected = {}) {
     return owner
   })()
   const shared = Boolean(remote)
+  const agentExpiry = AGENT_EXPIRY.includes(context.settings?.values?.['agent-check-expiry']) ? context.settings.values['agent-check-expiry'] : 'exclude'
   const tracking = remote ? `refs/remotes/${remote}/${branch}` : ref
   const remoteGit = injected.remote ?? (async (args) => (await execute('git', ['-C', root, ...args], {
     encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS, env: remoteEnv(process.env, (await git(root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()),
@@ -182,7 +230,8 @@ export async function openIntegration(context, injected = {}) {
     if (!state.gate || state.gate.token !== token) return wait('integration-owner-changed', { automaticRecheck: false })
     return state.gate
   }
-  async function register({ tag, host, branch: sessionBranch = context.branch, head, agentChecks, verificationCommands, kind }) {
+  // rejoin: the owner's (or a capable host's) explicit return of a participant held for open acceptance.
+  async function register({ tag, host, branch: sessionBranch = context.branch, head, agentChecks, verificationCommands, kind, rejoin = false }) {
     if (!tag || !validRef(sessionBranch)) return wait('session-branch-required')
     head ??= await sha('HEAD')
     if (!validHead(head)) return wait('session-head-required')
@@ -190,13 +239,19 @@ export async function openIntegration(context, injected = {}) {
     const owner = await ownerId(), id = participantKey({ owner, tag, branch: sessionBranch })
     if (kind === undefined && context.workspace?.git.gitDir) kind = await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then((text) => JSON.parse(text).kind).catch(() => null)
     const result = await transaction((state, at) => {
-      const previous = state.participants[id]
+      // A gate past its deadline (or whose checker on this machine is gone) no longer freezes its cohort.
+      if (!expire(state, at.now) && executorGone(state.gate, injected.alive)) retire(state, 'abandoned', 'executor-exited', at.now)
+      let previous = state.participants[id]
+      // rejoin 'runner': only a hold the declared runner has not tried and could execute (no human-owned check).
+      if (rejoin === 'runner') rejoin = Boolean(previous?.hold && !previous.hold.runner && !previous.hold.human)
       if (previous?.status === 'landed' && previous.head === head) return { id, alreadyLanded: true, landed: previous.landed, ...(previous.reconciled ? { reconciled: true } : {}) }
       // A frozen participant cannot quietly replace the input under an existing gate.
       if (state.gate?.cohort.some((entry) => entry.id === id) && previous?.head !== head) return wait('candidate-frozen', { token: state.gate.token })
       if (previous && previous.owner !== owner) return wait('participant-owner-changed')
+      const held = previous?.hold && !rejoin ? previous.hold : null
+      if (previous?.hold && rejoin) { previous = { ...previous }; delete previous.hold; if (previous.reason === 'agent-checks-not-run') delete previous.reason }
       state.participants[id] = { ...previous, id, owner, tag, kind: kind ?? previous?.kind ?? 'implementation', publication: previous?.publication === 'pr' || kind === 'self-improve-remote' || context.branches.via === 'pr' ? 'pr' : 'merge', host: host ?? previous?.host ?? hostName(), device: hostName(), branch: sessionBranch, head, land: context.branches.land ?? context.branches.landTarget ?? null,
-        status: previous?.status === 'ready' && previous.head === head ? 'ready' : 'working', at: at.now, agentChecks: agentChecks === undefined ? previous?.agentChecks ?? [] : mergeAgentAcceptance(previous?.agentChecks ?? [], agentChecks),
+        status: held ? 'paused' : previous?.status === 'ready' && previous.head === head ? 'ready' : 'working', at: at.now, agentChecks: agentChecks === undefined ? previous?.agentChecks ?? [] : mergeAgentAcceptance(previous?.agentChecks ?? [], agentChecks),
         verificationCommands: [...new Set([...(previous?.verificationCommands ?? []), ...(verificationCommands ?? [])])] }
       return { id }
     })
@@ -206,7 +261,9 @@ export async function openIntegration(context, injected = {}) {
     const recorded = await register(options)
     if (!recorded.ok) return recorded
     if (recorded.value.alreadyLanded) return recorded
-    const id = recorded.value.id
+    const id = recorded.value.id, hold = recorded.state.participants[id].hold
+    if (hold) return wait('agent-checks-held', { participant: id, hold, state: recorded.state, scope: recorded.scope,
+      nextAction: `This session's required acceptance (${hold.checks.join(', ')}) stayed unobserved until gate ${hold.token} reached its deadline, so it is held out of integration while the rest lands. When someone can observe them on the candidate (a capable host, the ARCH agent-runner or the owner): vibe integration ready --tag ${options.tag} --rejoin, then vibe integration finish --tag ${options.tag}.` })
     const unitAcceptance = summarizeAgentAcceptance(recorded.state.participants[id].agentChecks ?? [], { stage: 'unit' })
     if (!unitAcceptance.verified) return wait('waiting-unit-agent', { checks: recorded.state.participants[id].agentChecks, candidate: recorded.state.participants[id].head, acceptance: unitAcceptance,
       nextAction: 'A capable host must complete required unit acceptance in this worktree, then submit ready --file <checks JSON>. Integration-stage not-run handoff remains allowed.' })
@@ -303,16 +360,16 @@ export async function openIntegration(context, injected = {}) {
       if (tip) contained.push({ id: entry.id, head: entry.head, tip })
     }
     let tidy = {}
-    if (contained.length || gateExpired(seen.state.gate)) {
+    if (contained.length || gateExpired(seen.state.gate) || executorGone(seen.state.gate, injected.alive)) {
       const tidied = await transaction((state, at) => {
-        const expired = expire(state, at.now), reconciled = []
+        const expired = expire(state, at.now) ?? (executorGone(state.gate, injected.alive) ? retire(state, 'abandoned', 'executor-exited', at.now) : null), reconciled = []
         for (const { id, head, tip } of contained) {
           const entry = state.participants[id]
           if (entry?.status !== 'ready' || entry.head !== head || state.gate?.cohort.some((member) => member.id === id)) continue
           landOutside(entry, tip, 'head-in-land', at.now)
           reconciled.push({ id, tag: entry.tag, host: entry.host, head, landed: tip })
         }
-        return { ...(expired ? { expired: { token: expired.token, from: expired.from } } : {}), ...(reconciled.length ? { reconciled } : {}) }
+        return { ...(expired ? { expired: { token: expired.token, from: expired.from, reason: expired.reason, ...(expired.held?.length ? { held: expired.held } : {}) } } : {}), ...(reconciled.length ? { reconciled } : {}) }
       })
       if (!tidied.ok) return tidied
       tidy = tidied.value ?? {}
@@ -329,9 +386,9 @@ export async function openIntegration(context, injected = {}) {
       const rowFor = (entry) => active.find((row) => row.session === entry.id && row.tag === entry.tag && row.branch === entry.branch)
       const deferred = [], cohort = []
       for (const entry of Object.values(state.participants).filter((item) => !terminal.has(item.status) && item.land === land)) {
-        const reason = entry.status === 'ready' && unavailable.has(entry.id) ? 'head-unavailable' : entry.status === 'paused' ? 'session-ended'
+        const reason = entry.status === 'ready' && unavailable.has(entry.id) ? 'head-unavailable' : entry.hold ? 'agent-checks-held' : entry.status === 'paused' ? 'session-ended'
           : entry.status === 'working' && !recent(entry.at) && !recent(rowFor(entry)?.at) ? 'no-signal' : null
-        if (reason) deferred.push({ id: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, status: entry.status, at: rowFor(entry)?.at && recent(rowFor(entry).at) ? rowFor(entry).at : entry.at, reason })
+        if (reason) deferred.push({ id: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, status: entry.status, at: rowFor(entry)?.at && recent(rowFor(entry).at) ? rowFor(entry).at : entry.at, reason, ...(entry.hold ? { checks: entry.hold.checks } : {}) })
         else cohort.push(entry)
       }
       const unregistered = [], unregisteredRows = []
@@ -355,7 +412,8 @@ export async function openIntegration(context, injected = {}) {
       if (solo) {
         const me = cohort.find((entry) => entry.id === self)
         if (me?.status !== 'ready') return wait('solo-not-ready', { nextAction: 'Submit this session first: vibe integration ready --tag <tag>.' })
-        const mine = await changedSince(me.head, base)
+        // Shared records (STATE, reports) never make two sessions overlap: they merge by section.
+        const mine = (await changedSince(me.head, base)).filter((file) => !sharedRecord(file))
         // Everyone else: the other participants (with what their row is doing) and live rows with no participant.
         const doingOf = (entry) => rowFor(entry)?.doing ?? unregisteredRows.find(({ row }) => row.session === entry.id)?.row.doing
         const left = [...cohort.filter((entry) => entry.id !== self).map((entry) => ({ entry: { id: entry.id, tag: entry.tag, branch: entry.branch, host: entry.host, status: entry.status }, head: entry.head, doing: doingOf(entry) })),
@@ -366,8 +424,8 @@ export async function openIntegration(context, injected = {}) {
           const task = doing && doing !== '-' ? doing : null, declared = task ? await solo.touches?.(task) ?? null : null
           // Pairwise: what each side changed since their common commit; a head not here has only its declaration.
           const here = validHead(head) && Boolean(await sha(head))
-          const touches = [...new Set([...(here ? await changedSince(head, me.head) : []), ...(declared ?? [])])]
-          const shared = (here ? await changedSince(me.head, head) : mine).filter((file) => overlaps([file], touches))
+          const touches = [...new Set([...(here ? await changedSince(head, me.head) : []), ...(declared ?? [])])].filter((file) => !sharedRecord(file))
+          const shared = (here ? (await changedSince(me.head, head)).filter((file) => !sharedRecord(file)) : mine).filter((file) => overlaps([file], touches))
           const view = { ...entry, ...(task ? { doing: task, declared } : {}), touches: touches.slice(0, 20) }
           if (shared.length) blocking.push({ ...view, overlap: shared.slice(0, 10) })
           else known.push(view)
@@ -387,7 +445,7 @@ export async function openIntegration(context, injected = {}) {
       if (cohort.some((entry) => !pending.some((known) => known.id === entry.id && known.head === entry.head))) return wait('participants-changed')
       const again = await landBase(land)
       if (again.base !== base || again.upstream !== upstream) return wait('land-base-moved', { automaticRecheck: false })
-      state.gate = { token: uuid(), owner: tag, via: context.branches.via === 'pr' || cohort.some((entry) => entry.publication === 'pr') ? 'pr' : 'merge', executor: { host: os.hostname(), pid: process.pid }, phase: 'preparing', land, base, ...(upstream ? { upstream } : {}), cohort: cohort.map(({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication }) => ({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication })), ...away, ...(tidy.reconciled ? { reconciled: tidy.reconciled } : {}), at: at.now, deadline, candidate: null, checks: [], agentChecks: [], rounds: [] }
+      state.gate = { token: uuid(), owner: tag, ownerId: self, agentExpiry, via: context.branches.via === 'pr' || cohort.some((entry) => entry.publication === 'pr') ? 'pr' : 'merge', executor: { host: os.hostname(), pid: process.pid }, phase: 'preparing', land, base, ...(upstream ? { upstream } : {}), cohort: cohort.map(({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication }) => ({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication })), ...away, ...(tidy.reconciled ? { reconciled: tidy.reconciled } : {}), at: at.now, deadline, candidate: null, checks: [], agentChecks: [], rounds: [] }
       return { gate: state.gate }
     })
     return { ...claimed, ...tidy }
@@ -428,6 +486,7 @@ export async function openIntegration(context, injected = {}) {
       gate.checks = receipt
       gate.rounds = [...gate.rounds, { candidate: gate.candidate, checks: receipt, at: now() }]
       gate.agentChecks = validateAgentAcceptance(agentChecks)
+      delete gate.proposals; delete gate.waived; delete gate.runner
       gate.ciCommands = ciCommands
       if (notRun.length) gate.notRun = notRun
       else delete gate.notRun
@@ -445,7 +504,8 @@ export async function openIntegration(context, injected = {}) {
       if (next === gate.candidate || !await ancestor(gate.candidate, next)) return wait('repair-needs-descendant-change', { gate })
       // Keep the old SHA's observations with its deterministic receipts when the new round starts.
       if (gate.agentChecks.length) gate.rounds.at(-1).agentChecks = gate.agentChecks
-      gate.agentChecks = []
+      if (gate.proposals?.length) gate.rounds.at(-1).proposals = gate.proposals
+      gate.agentChecks = []; delete gate.proposals; delete gate.waived; delete gate.runner
       gate.candidate = next; gate.path = checkout; gate.branch = (await git(checkout, ['symbolic-ref', '--short', 'HEAD'])).trim()
       gate.phase = 'checking'; gate.executor = { host: os.hostname(), pid: process.pid }
       return { gate }
@@ -475,6 +535,76 @@ export async function openIntegration(context, injected = {}) {
       }
       gate.agentChecks = gate.agentChecks.map((entry) => values.has(entry.id) ? { ...entry, ...values.get(entry.id) } : entry)
       gate.phase = checkedPhase(gate)
+      return { gate }
+    })
+  }
+  // Any session's own observation of the frozen candidate, offered to the owner: it changes no
+  // accepted status. One that contradicts an accepted pass (or another proposal) is a conflict the
+  // gate shows and waits on; approve applies what the owner decides.
+  async function propose({ token, candidate: expected, checks, by }) {
+    if (!by?.tag) return wait('proposer-required')
+    if (!Array.isArray(checks) || !checks.length) return wait('proposal-empty')
+    return mutateGate(token, (gate, state, at) => {
+      if (!['waiting-agent', 'verified'].includes(gate.phase) || gate.candidate !== expected) return wait('acceptance-candidate-mismatch', { phase: gate.phase, candidate: gate.candidate })
+      const key = `${by.host ?? ''}/${by.tag}`, added = []
+      for (const check of checks) {
+        if (!gate.agentChecks.some((entry) => entry.id === check?.id)) return wait('proposal-unknown-check', { id: check?.id ?? null, known: gate.agentChecks.map((entry) => entry.id) })
+        if (!['pass', 'fail'].includes(check.status) || typeof check.observed !== 'string' || !check.observed.trim() || !Array.isArray(check.evidence) || !check.evidence.length || check.evidence.some((item) => typeof item !== 'string' || !item.trim())) return wait('proposal-needs-observation', { id: check.id, nextAction: 'A proposal is an actual observation of the candidate: status pass|fail, observed and at least one evidence item.' })
+        added.push({ id: check.id, status: check.status, observed: check.observed, evidence: [...check.evidence], by: { tag: by.tag, ...(by.host ? { host: by.host } : {}), ...(by.participant ? { participant: by.participant } : {}),
+          ...(gate.cohort.some((member) => member.id === by.participant && (member.agentChecks ?? []).some((entry) => entry.id === check.id)) ? { implementer: true } : {}) }, key, at: at.now })
+      }
+      gate.proposals = [...(gate.proposals ?? []).filter((entry) => !added.some((next) => next.id === entry.id && next.key === entry.key)), ...added]
+      gate.phase = checkedPhase(gate)
+      return { gate, proposed: added.map(({ id, status }) => ({ id, status })), conflicts: acceptanceView(gate).filter((entry) => entry.conflict).map((entry) => entry.id) }
+    })
+  }
+  // The owner's one decision over what the gate still waits on: every check whose observations agree
+  // takes that result, decide names the side of a conflict (pass|fail), waive demotes a required
+  // check to optional (reason recorded), checks are the owner's own exact-candidate observations.
+  async function approve({ token, candidate: expected, decide = {}, waive = [], checks = [], reason = 'waived-by-owner' } = {}) {
+    checks = validateAgentAcceptance(checks)
+    if (checks.some((entry) => entry.status === 'not-run' || entry.candidate !== expected)) return wait('acceptance-candidate-mismatch')
+    return mutateGate(token, (gate, state, at) => {
+      if (!['waiting-agent', 'verified'].includes(gate.phase) || gate.candidate !== expected) return wait('acceptance-candidate-mismatch', { phase: gate.phase, candidate: gate.candidate })
+      const known = new Set(gate.agentChecks.map((entry) => entry.id)), unknown = [...Object.keys(decide), ...waive, ...checks.map((entry) => entry.id)].filter((id) => !known.has(id))
+      if (unknown.length) return wait('approval-unknown-check', { ids: unknown, known: [...known] })
+      const own = new Map(checks.map((entry) => [entry.id, entry])), applied = [], waived = [], conflicts = [], open = []
+      for (const [id, entry] of own) {
+        const original = gate.agentChecks.find((item) => item.id === id)
+        if (['scenario', 'steps', 'expected', 'replaces', 'stage', 'required'].some((field) => JSON.stringify(original[field]) !== JSON.stringify(entry[field]))) return wait('acceptance-contract-mismatch', { id })
+      }
+      const view = new Map(acceptanceView(gate).map((entry) => [entry.id, entry]))
+      gate.agentChecks = gate.agentChecks.map((entry) => {
+        const seen = view.get(entry.id), mine = own.get(entry.id)
+        if (waive.includes(entry.id) || decide[entry.id] === 'waive') { waived.push(entry.id); return { ...entry, required: false } }
+        if (mine) { applied.push({ id: entry.id, status: mine.status, from: 'owner' }); return { ...entry, ...mine } }
+        const pick = decide[entry.id] ?? (seen.conflict ? null : seen.proposals[0]?.status ?? null)
+        if (!pick) { if (seen.conflict) conflicts.push(entry.id); else if (seen.open) open.push(entry.id); return entry }
+        const source = seen.proposals.find((proposal) => proposal.status === pick)
+        if (!source) { if (seen.status !== pick) open.push(entry.id); else applied.push({ id: entry.id, status: pick, from: 'accepted' }); return entry }
+        applied.push({ id: entry.id, status: pick, from: source.by.tag })
+        return { ...entry, status: pick, observed: source.observed, evidence: [...source.evidence], reason: '', candidate: gate.candidate }
+      })
+      const settled = new Set([...applied.map((entry) => entry.id), ...waived])
+      if (waived.length) gate.waived = [...(gate.waived ?? []), ...waived.map((id) => ({ id, reason, at: at.now }))]
+      const resolved = (gate.proposals ?? []).filter((entry) => settled.has(entry.id))
+      if (resolved.length) gate.resolved = [...(gate.resolved ?? []), ...resolved.map((entry) => ({ ...entry, resolvedAt: at.now }))].slice(-50)
+      gate.proposals = (gate.proposals ?? []).filter((entry) => !settled.has(entry.id))
+      if (!gate.proposals.length) delete gate.proposals
+      gate.phase = checkedPhase(gate)
+      return { gate, applied, waived, conflicts, open }
+    })
+  }
+  // What the gate's runner command did (ARCH agent-runner): the checks it was given are not given again.
+  const noteRunner = (token, record) => mutateGate(token, (gate) => { gate.runner = { ...record, attempted: [...new Set([...(gate.runner?.attempted ?? []), ...(record.attempted ?? [])])] }; return { gate } })
+  // A session that finishes while a waiting or verified gate's owner is gone takes the gate over
+  // (same token, cohort, candidate and receipts): it observes, records and lands as the owner.
+  async function adopt({ token, tag, participant = null }) {
+    return mutateGate(token, (gate, state, at) => {
+      if (!['waiting-agent', 'verified'].includes(gate.phase)) return wait('integration-not-adoptable', { phase: gate.phase })
+      if (gate.owner === tag) return { gate, unchanged: true }
+      gate.adopted = [...(gate.adopted ?? []), { from: gate.owner, by: tag, at: at.now }]
+      gate.owner = tag; gate.ownerId = participant
       return { gate }
     })
   }
@@ -636,7 +766,39 @@ export async function openIntegration(context, injected = {}) {
       return { published: next, publication }
     })
   }
-  return { branch, ref, scope: shared ? 'remote' : 'clone', read, transaction, register, ready, close, end, withdraw, claim, candidate, checked, repair, abandon, accept, complete, publishHeld, settleMergedPR, settleContained, publishPlanning, remoteLand }
+  const participantId = async (tag, sessionBranch = context.branch) => participantKey({ owner: await ownerId(), tag, branch: sessionBranch })
+  return { branch, ref, scope: shared ? 'remote' : 'clone', agentExpiry, participantId, read, transaction, register, ready, close, end, withdraw, claim, candidate, checked, repair, abandon, accept, propose, approve, noteRunner, adopt, complete, publishHeld, settleMergedPR, settleContained, publishPlanning, remoteLand }
+}
+
+// What a person must do about the shared gate, first in every status: a gate waiting on acceptance
+// nobody is running, a failed gate, and sessions held out after an unobserved deadline. Each item
+// carries the commands to paste; nothing here is inferred from elapsed time except overdue.
+export function integrationAttention(state, { now = Date.now() } = {}) {
+  const items = [], gate = state?.gate ?? null
+  const overdue = (entry) => Boolean(entry.deadline && Date.parse(entry.deadline) <= now)
+  if (gate?.phase === 'waiting-agent') {
+    const open = openChecks(gate), settled = open.every((entry) => !entry.conflict && entry.proposals.length)
+    const approve = `vibe integration approve --token ${gate.token}`
+    items.push({ kind: 'gate-waiting-agent', token: gate.token, owner: gate.owner, land: gate.land, candidate: gate.candidate, since: gate.at, deadline: gate.deadline, overdue: overdue(gate), expiry: gate.agentExpiry ?? 'hold',
+      waiting: gate.cohort.map(({ tag, host }) => `${tag}@${host}`),
+      checks: open.map(({ id, owner, kind, scenario, status, reason, proposals, conflict }) => ({ id, owner: kind === 'host' ? owner : kind, scenario, status, ...(reason ? { reason } : {}), ...(conflict ? { conflict: true } : {}),
+        ...(proposals.length ? { proposals: proposals.map((proposal) => `${proposal.status} by ${proposal.by.tag}${proposal.by.implementer ? ' (implementer)' : ''}: ${proposal.observed}`) } : {}) })),
+      ...(gate.runner ? { runner: { ok: gate.runner.ok, ...(gate.runner.error ? { error: gate.runner.error } : {}), attempted: gate.runner.attempted } } : {}),
+      commands: settled ? [`${approve}    # accept the agreeing observations and land`]
+        : [`vibe integration pending --token ${gate.token}    # the open checks and an accept file to fill in`, `${approve} --file <accept file>    # your own observations, then land`,
+          ...(open.some((entry) => entry.conflict) ? [`${approve} --decide <id>=pass|fail    # choose a side of a conflict`] : []), `${approve} --waive <id>    # demote a required check you accept as not run`] })
+  } else if (gate && RELEASABLE.has(gate.phase)) {
+    items.push({ kind: 'gate-failed', token: gate.token, phase: gate.phase, owner: gate.owner, land: gate.land, candidate: gate.candidate, deadline: gate.deadline, overdue: overdue(gate),
+      failed: (gate.checks ?? []).filter((entry) => !entry.ok).map((entry) => entry.command ?? 'check').slice(0, 5), ...(gate.error ? { error: String(gate.error).slice(0, 300) } : {}),
+      commands: overdue(gate) ? ['vibe integration finish --tag <tag>    # the deadline passed: this releases the gate and claims a fresh candidate']
+        : [`vibe integration repair --token ${gate.token} --target <candidate worktree>    # after a fix commit there`, `vibe integration abandon --token ${gate.token}    # this cohort cannot fix it`] })
+  }
+  for (const entry of Object.values(state?.participants ?? {})) {
+    if (!entry.hold || terminal.has(entry.status)) continue
+    items.push({ kind: 'acceptance-held', participant: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, head: entry.head, since: entry.hold.at, checks: entry.hold.checks,
+      commands: [`vibe integration ready --tag ${entry.tag} --rejoin    # from ${entry.branch}, when someone can observe these checks`, `vibe integration finish --tag ${entry.tag}`] })
+  }
+  return items
 }
 
 export async function assertIntegrationCandidate(context, options = {}, injected = {}) {

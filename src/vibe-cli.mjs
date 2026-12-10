@@ -37,6 +37,15 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 소유자의 명시적 참여 중단(끝났지만 ready를 내지 않을 세션, 관문 밖에서 반영된 세션). 브랜치·head는 그대로,
                                                 head가 이미 land에 있으면 landed(관문 밖·미검증)로 기록. 그 worktree의 ready가 다시 참여시킨다
   vibe integration accept --file <JSON>       computer-use 호스트의 정확한 후보별 AC 관측·증거 제출; finish는 전체 검수 없이 재개
+  vibe integration pending [--token <token>] [--write <file>]
+                                                열린 필수 검수·다른 세션의 제안·상충과 붙여 넣을 명령, 채워 넣을 accept 파일(기본: Git runtime, 트리 밖)
+  vibe integration propose --tag <tag> --file <JSON {candidate,checks:[{id,status,observed,evidence}]}>
+                                                이 세션이 고정 후보에서 직접 관찰한 것을 제안으로 제출(남의 검수를 대신 기록하지 않는다). 같은 check의
+                                                pass·fail이 갈리면 상충으로 표시되고 주인의 approve를 기다린다
+  vibe integration approve [--token <token>] [--file <accept JSON>] [--decide <id>=pass|fail ...] [--waive <id> ...]
+                                                주인의 한 번 승인: 일치하는 제안을 받아들이고(--file 직접 관찰, --decide 상충 선택, --waive 필수 해제)
+                                                검수가 끝나면 같은 호출에서 반영(landed)까지 간다
+  vibe integration ready --tag <tag> --rejoin   마감까지 관찰되지 않은 검수로 보류(agent-checks-held)된 세션을 다시 참여시킨다
   vibe integration repair --token <token> --target <candidate worktree>
                                                 실패·영향 범위만 수정해 커밋한 후보. 원래 cohort·마감과 성공 캐시 유지
   vibe integration abandon --token <token> [--reason <text>]
@@ -182,7 +191,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 `
 
 const allowed = {
-  session: ['kind', 'tag', 'branch', 'base', 'path'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant'],
+  session: ['kind', 'tag', 'branch', 'base', 'path'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write'],
   loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
@@ -192,7 +201,7 @@ const allowed = {
   ab: ['variants', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   sketch: ['port', 'ttl-ms'],
 }
-const flags = { session: ['from-head'], integration: ['no-push', 'solo'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'] }
+const flags = { session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'] }
 const actions = { session: (options) => { if (options.step !== 'open') throw new SkillPackageError('vibe session open --kind <kind> --tag <tag>'); return openSessionWorkspace(options) }, integration: vibeIntegration, loop: vibeLoop, ci: vibeCIWait, brief: vibeBrief, format: vibeFormat, status: vibeStatus, sync: vibeSync, 'plan-sync': vibePlanSync, 'plan-push': vibePlanPush, push: vibePush, deploy: vibeDeploy, claim: vibeClaim, beat: vibeBeat, task: vibeTask, inbox: vibeInbox, log: vibeLog, checkpoint: vibeCheckpoint, prune: vibePrune, settings: vibeSettings, usage: vibeUsage, observe: vibeObserve, preflight: vibePreflight, awake: vibeAwake, design: vibeDesign,
   ab: (options) => { if (!Object.hasOwn(AB_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe ab <${Object.keys(AB_STEPS).join('|')}> <slug>`); return AB_STEPS[options.step](options) },
   sketch: (options) => { if (!Object.hasOwn(SKETCH_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe sketch <${Object.keys(SKETCH_STEPS).join('|')}>`); return SKETCH_STEPS[options.step](options) } }
@@ -252,7 +261,7 @@ export async function runVibeCLI(args) {
     const value = equals === -1 ? args.shift() : argument.slice(equals + 1)
     if (value === undefined || (value.startsWith('--') && name !== 'probe')) throw new SkillPackageError(`${argument} 값이 필요합니다.`)
     const field = name === 'target' ? 'targetRoot' : name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
-    if (['allow-tool', 'verify', 'copy', 'reuse', 'set'].includes(name) || (action === 'plan-push' && name === 'commit') || (action === 'inbox' && ['ref', 'id'].includes(name))) (options[field] ??= []).push(value)
+    if (['allow-tool', 'verify', 'copy', 'reuse', 'set', 'decide', 'waive'].includes(name) || (action === 'plan-push' && name === 'commit') || (action === 'inbox' && ['ref', 'id'].includes(name))) (options[field] ??= []).push(value)
     else options[field] = value
   }
   if (action === 'check') {

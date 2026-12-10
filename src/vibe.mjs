@@ -29,7 +29,7 @@ import { loopHint } from './loop-control.mjs'
 import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
-import { openIntegration } from './integration-gate.mjs'
+import { openIntegration, integrationAttention } from './integration-gate.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
@@ -570,7 +570,9 @@ export async function vibeStatus(options = {}, injected = {}) {
   // A repository without a commit yet has one (an orphan needs no HEAD).
   const context = workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true }) : null
   const settings = context?.settings ?? await readSettings({ root })
-  const result = { schemaVersion: 1, tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
+  // What waits on a person at the shared gate comes first, with the commands to paste.
+  const attention = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).then((seen) => seen.ok ? integrationAttention(seen.state) : [], () => []) : []
+  const result = { schemaVersion: 1, ...(attention.length ? { attention } : {}), tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
     settings: { land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
     ...(settings.values.observe ? { observe: OBSERVE_HINT } : {}) }
   if (options.section) {

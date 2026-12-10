@@ -65,7 +65,8 @@ export function verificationTiers(markdown) {
 
 function scanTiers(lines, withGate) {
   // prepare: what a fresh worktree runs once before any check (an offline install); not a tier.
-  const result = { task: [], batch: [], ci: [], prepare: [], guidance: [], declared: false }
+  // runner: the command that executes agent acceptance on the integration candidate (agent-runner); not a tier.
+  const result = { task: [], batch: [], ci: [], prepare: [], runner: [], guidance: [], declared: false }
   const excluded = []
   const blocks = []
   for (const line of lines) {
@@ -94,10 +95,10 @@ function scanTiers(lines, withGate) {
         continue
       }
       // A gate-only block is prose for the reader: its lines never become tier commands.
-      const label = verification && line.match(/^\s*-\s*(task|batch|CI|prepare|태스크|묶음|준비|push 전)(?=[,:\s])/i)
+      const label = verification && line.match(/^\s*-\s*(task|batch|CI|prepare|agent-runner|태스크|묶음|준비|push 전)(?=[,:\s])/i)
       if (label) {
-        tier = /^(task|태스크)$/i.test(label[1]) ? 'task' : /^(ci)$/i.test(label[1]) ? 'ci' : /^(prepare|준비)$/i.test(label[1]) ? 'prepare' : 'batch'
-        if (tier !== 'prepare') labels.add(tier)
+        tier = /^(task|태스크)$/i.test(label[1]) ? 'task' : /^(ci)$/i.test(label[1]) ? 'ci' : /^(prepare|준비)$/i.test(label[1]) ? 'prepare' : /^agent-runner$/i.test(label[1]) ? 'runner' : 'batch'
+        if (!['prepare', 'runner'].includes(tier)) labels.add(tier)
         if (id) labelled.push(id)
         const colon = line.indexOf(':', label[0].length)
         if (colon >= 0 && tier !== 'ci') {
@@ -115,7 +116,7 @@ function scanTiers(lines, withGate) {
   result.partial = labels.size > 0 && !result.declared
   result.excluded = excluded
   result.decision = labelled[0] ?? decisions[0] ?? null
-  for (const name of ['task', 'batch', 'ci', 'prepare']) result[name] = [...new Set(result[name])]
+  for (const name of ['task', 'batch', 'ci', 'prepare', 'runner']) result[name] = [...new Set(result[name])]
   return result
 }
 
