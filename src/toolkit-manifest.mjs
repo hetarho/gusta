@@ -2,7 +2,7 @@
 // This module reads and judges the package alone (`gusta toolkit lint`) — the manifest's shape,
 // every path it names, each template as a task document, placeholders. No target project is read.
 // commerce is the seller's: gusta validates only that it is an object and never interprets it.
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { sections, resultLines, EXPLORE, EXIT_LINE, KIT_NAME, SEMVER, TASK_ID } from './spec-format.mjs'
 import { touchesErrors } from './work-policy.mjs'
@@ -276,6 +276,14 @@ export async function inspectToolkit(packagePath) {
     return { root, manifest: null, templates, warnings, errors: [error.code === 'ENOENT' || error.code === 'ENOTDIR' ? `${MANIFEST}이 없습니다: ${root}` : `${MANIFEST}을 읽을 수 없습니다: ${error.message}`] }
   }
   errors.push(...validateManifest(manifest))
+  if (errors.length) return { root, manifest, templates, errors, warnings }
+  // Whatever the installer reads is the package's own: a link that leads out of the package would
+  // carry a file of this device into the project.
+  const home = await realpath(root)
+  const outside = async (file) => { const real = await realpath(path.join(root, file)).catch(() => null); return real !== null && real !== home && !real.startsWith(`${home}${path.sep}`) }
+  for (const [label, file] of [...manifest.tasks.map((task) => [`tasks ${task.key}`, task.template]), ['license.terms', manifest.license?.terms], ['verify.sample', manifest.verify?.sample], ...(manifest.files ?? []).map((entry, index) => [`files[${index}].from`, entry.from])]) {
+    if (file && await outside(file)) errors.push(`${label}: 패키지 밖을 가리키는 링크입니다: ${file}`)
+  }
   if (errors.length) return { root, manifest, templates, errors, warnings }
   for (const task of manifest.tasks) {
     const text = await readFile(path.join(root, task.template), 'utf8').catch(() => null)

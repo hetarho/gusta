@@ -9,6 +9,7 @@ import { OPTIONAL_FLAGS, STRICT_MCP } from './work-providers.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
 import { OBSERVE_HINT, recordObservation } from './observe.mjs'
+import { secretHint } from './secret-guard.mjs'
 import { classifyFailure } from './provider-limits.mjs'
 import { AGENT_CHECK_SCHEMA, validateAgentAcceptance, expandCandidates, salvageAgentChecks } from './agent-acceptance.mjs'
 import { git } from './workspace.mjs'
@@ -193,7 +194,7 @@ export async function agentPrompt(job, provider = 'claude') {
     const recovery = recoveryText(job.recovery, job.tag, AGENT_CONFIG[provider]?.root)
     const limit = job.timeLimit ? ` The host cuts this unit after ${job.timeLimit.minutes} minutes (${job.timeLimit.cutAt}) and hands uncommitted work to a fresh unit; write measurements and findings into the task result as you go.` : ''
     // The contract rides in the prompt; without this note Codex units re-read gusta-start from .codex/skills first.
-    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit} ${TASK_CHECKS} Use cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
+    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit} ${TASK_CHECKS} Use cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
   }
   if (job.role === 'scout') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('탐색은 workspace·prompt와 새 세션이 필요합니다.')

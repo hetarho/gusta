@@ -12,6 +12,7 @@ import { vibeSession } from './vibe.mjs'
 import { coordWrite, coordView, assertCoordinator, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { waitText, waitOf } from './external-wait.mjs'
+import { refuseSecrets } from './secret-guard.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
@@ -120,6 +121,8 @@ export async function vibeInbox(options = {}, injected = {}) {
     if (refs.some((ref) => /[\s:|]/.test(ref) || ref === '-')) fail('--ref에는 참조 하나씩 씁니다(없으면 생략).', refs)
     const problems = await missingRefs(target.root, refs)
     if (problems.length) fail('inbox 참조가 이 checkout에 없습니다. 기록하지 않았습니다.', problems)
+    // The inbox is pushed with the coordination branch: a secret value never goes into a line.
+    await refuseSecrets(target.root, whole ?? text, 'inbox 줄')
     let line = whole
     const written = await target.write((current, { now }) => {
       line = whole ?? `- ${yymmdd(new Date(now))} ${options.kind} ${refs.join(' ') || '-'}: ${text}`
@@ -134,6 +137,7 @@ export async function vibeInbox(options = {}, injected = {}) {
   const given = options.line !== undefined ? [options.line.trim()] : options.file !== undefined ? (await body({ file: options.file })).split('\n').map((line) => line.trim()).filter(Boolean) : []
   if (!ids.length && !given.length) fail('해소할 줄을 --id <id>(vibe inbox list의 id), --line 또는 --file로 지정하세요.', [USAGE])
   const note = options.log === undefined ? null : oneLine(`${options.log}`.trim(), 'log')
+  if (note) await refuseSecrets(target.root, note, 'log 줄')
   const wanted = (line) => ids.includes(lineId(line)) || given.includes(line.trim())
   let resolved = []
   const written = await target.write((current, { now }) => {
@@ -163,6 +167,7 @@ export async function vibeLog(options = {}, injected = {}) {
     return { schemaVersion: 1, ok: true, log: doc.log, coordination }
   }
   const note = oneLine(text, 'log')
+  await refuseSecrets(target.root, note, 'log 줄')
   let line
   const written = await target.write((current, { now }) => {
     line = `- ${yymmdd(new Date(now))} ${note}`

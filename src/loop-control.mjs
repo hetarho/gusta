@@ -78,7 +78,7 @@ export async function releaseLoop(lock, runId) {
 
 // Events that reach the owner, by level: failure (something broke) · attention (a judgment waits) ·
 // info (the run ended, nothing waits). `finished` carries its own level. No per-unit or heartbeat notice.
-export const NOTIFY_LEVELS = { failed: 'failure', 'host-lost': 'failure', 'heartbeat-stale': 'failure', 'metadata-error': 'failure', 'supervisor-error': 'failure', 'needs-judgment': 'attention', 'integration-attention': 'attention', finished: 'info' }
+export const NOTIFY_LEVELS = { failed: 'failure', 'host-lost': 'failure', 'heartbeat-stale': 'failure', 'metadata-error': 'failure', 'supervisor-error': 'failure', 'needs-judgment': 'attention', 'integration-attention': 'attention', 'secret-leak': 'attention', finished: 'info' }
 export const NOTIFY_CAP = 10
 // What the owner does next after a stop reason that only a person can resolve (report, notice, result).
 // needs-sketch: nothing runnable while untasked SSOT deltas, reviews or ideation remain.
@@ -87,6 +87,7 @@ export const NOTIFY_CAP = 10
 // reset times in its own hint). needs-login: the tools left failed sign-in.
 export const LOOP_HINTS = { 'needs-sketch': '/gusta-sketch로 태스크까지 만든 뒤 다시 실행하세요', 'needs-init': '/gusta-init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요',
   'usage-limit': 'AI 도구 사용량 한도 — 리셋 시각 뒤 다시 실행하세요', 'needs-login': 'agents의 도구에 로그인한 뒤(gusta agents로 확인) 다시 실행하세요',
+  'secret-leak': '단위가 secret 값을 저장소에 썼습니다 — 그 작업은 이 기기의 로컬 ref로 떼어 두었고 아무것도 내보내지 않았습니다. 보고서의 secret leak 줄을 확인하세요',
   'integration-waiting': '공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요',
   'external-wait': '세션 밖에서 도는 작업을 기다리는 태스크가 남았습니다 — 끝난 뒤 다시 실행하면 완료 조건을 확인해 이어서 합니다',
   'land-conflict': '그사이 land에 반영된 변경과 충돌합니다 — 이 세션 worktree에서 landConflict.land를 merge해 충돌을 풀고 커밋한 뒤(rebase 금지) 다시 실행하세요' }
@@ -191,7 +192,7 @@ export async function loopEvent(directory, state, type, detail = {}, { id = rand
     const receiptPath = path.join(directory, 'notifications', `${event.id}.json`)
     let receipt = { ...event, transport: state.notifyCommand ? 'command' : 'local-file', delivery: state.notifyCommand ? 'pending' : 'recorded-locally', deliveredToHook: false, externalDelivered: false }
     await atomicJSON(receiptPath, receipt)
-    const summary = type === 'needs-judgment' ? `${detail.count} item(s)` : type === 'finished' ? `${detail.status} (${detail.reason})${detail.hint ? ` — ${detail.hint}` : ''}` : detail.error ?? detail.reason ?? ''
+    const summary = type === 'needs-judgment' ? `${detail.count} item(s)` : type === 'finished' ? `${detail.status} (${detail.reason})${detail.hint ? ` — ${detail.hint}` : ''}` : type === 'secret-leak' ? `${detail.task ?? `unit ${detail.unit}`} wrote ${(detail.secrets ?? []).join(', ') || 'a secret value'}${detail.ref ? `, set aside at ${detail.ref}` : ''}` : detail.error ?? detail.reason ?? ''
     process.stderr.write(`vibe loop ${state.tag}: ${type}: ${summary} (${directory})\n`)
     if (state.notifyCommand) {
       const log = await open(path.join(directory, 'notification.log'), 'a', 0o600)

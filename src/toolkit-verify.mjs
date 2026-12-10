@@ -3,7 +3,7 @@
 // unattended loop runs the kit's tasks, and the result is judged from what is on disk: every task
 // done, every output present, every verify command passing. Nothing can be pushed — the copy has
 // no remote and its settings forbid it — and the copy is deleted unless --keep.
-import { cp, mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { git } from './workspace.mjs'
@@ -46,8 +46,10 @@ export async function toolkitVerify(options = {}, injected = {}) {
     if (!options.adapter && !agentList((await readSettings({ root: project })).values.agents)) fail('표본 프로젝트의 SETTINGS agents가 정해져 있지 않습니다 — 표본에 agents를 정하거나 --adapter <json>을 주세요.')
     const added = await deps.add({ path: kit.root, targetRoot: project, answersValue: manifest.verify?.answers ?? {}, secret: options.secret }, { ...deps.addInjected, env, ask: null })
     const ids = added.tasks.map((task) => task.id)
-    // Units get the temporary config home only: they read the kit's secrets from there, like a real host.
-    const loop = await deps.loop({ targetRoot: project, tag: VERIFY_TAG, tasks: ids, env: { GUSTA_SECRETS_HOME: secretsHome }, ...(options.adapter ? { adapter: path.resolve(options.adapter) } : {}), ...(maxHours ? { maxHours } : {}) }, deps.loopInjected)
+    // The host reads the kit's secrets from the temporary config home only and hands them to its units;
+    // the rest of the environment is the caller's (the loop's preflight looks its commands up in it).
+    // A command adapter is the whole session: no AI tool is probed for permissions it will not use.
+    const loop = await deps.loop({ targetRoot: project, tag: VERIFY_TAG, tasks: ids, env, ...(options.adapter ? { adapter: path.resolve(options.adapter), probe: false } : {}), ...(maxHours ? { maxHours } : {}) }, deps.loopInjected)
     // The session's own checkout holds what its tasks left (it is kept: prune-branches false).
     const session = loop.cwd && await present(path.join(loop.cwd, STATE)) ? loop.cwd : project
     const index = await taskIndex(session), tasks = []
@@ -60,6 +62,8 @@ export async function toolkitVerify(options = {}, injected = {}) {
       commands.push({ command, code: run.code, ok: run.code === 0, ...(run.code === 0 ? {} : { tail: run.tail }) })
     }
     const report = loop.report && await present(path.join(session, loop.report)) ? loop.report : null
+    // A run refused at its preflight says which checks failed (the loop keeps them next to its manifest).
+    const refused = loop.error && loop.manifest ? await readFile(path.join(path.dirname(loop.manifest), 'preflight.json'), 'utf8').then((text) => JSON.parse(text).checks.filter((check) => !check.ok).map((check) => `${check.name}: ${check.detail}`), () => []) : []
     let out = null
     if (options.out) {
       out = path.resolve(options.out)
@@ -68,7 +72,7 @@ export async function toolkitVerify(options = {}, injected = {}) {
     }
     const ok = tasks.every((task) => task.st.startsWith('done')) && outputs.every((output) => output.present) && commands.every((command) => command.ok)
     return { schemaVersion: 1, ok, kit: { name: manifest.name, version: manifest.version }, tasks, outputs, commands, report: report && out ? path.join(out, 'reports', path.basename(report)) : report,
-      loop: { reason: loop.reason ?? null, units: loop.units ?? 0, ...(loop.error ? { error: loop.error } : {}) }, ...(out ? { out } : {}), ...(options.keep ? { project, session } : {}) }
+      loop: { reason: loop.reason ?? null, units: loop.units ?? 0, ...(loop.error ? { error: loop.error } : {}), ...(refused.length ? { details: refused } : {}) }, ...(out ? { out } : {}), ...(options.keep ? { project, session } : {}) }
   } finally {
     // Secret values never outlive the run, kept project or not.
     await rm(secretsHome, { recursive: true, force: true })

@@ -138,7 +138,7 @@ npx @haeram/gusta toolkit lint ./sample-kit       # 제작자: 매니페스트·
 npx @haeram/gusta toolkit verify ./sample-kit     # 제작자: 표본 프로젝트 사본에 설치해 끝까지 실행
 ```
 
-`add`는 툴킷의 intake 질문을 한 번만 묻고(터미널, 또는 `--answers`) 답을 `spec/kits/<name>/INTAKE.md`에 고정합니다. 맡긴 세션은 묻지 않고 그 답을 읽습니다. 태스크 번호는 로컬 최댓값이 아니라 기획 브랜치의 예약에서 받습니다. secret 값은 저장소에 들어가지 않습니다: 기기의 `<config home>/gusta/secrets/<project key>/<name>.env`에만 두고, spec에는 변수 이름과 제공 여부만 남깁니다. 판매·결제·라이선스 발급은 GUSTA가 하지 않습니다: 매니페스트의 `commerce`는 적힌 대로 보여 주기만 하고, 선택 항목인 `hooks.license-check` 명령이 설치를 거절할 수 있습니다(`gusta toolkit --help`).
+`add`는 툴킷의 intake 질문을 한 번만 묻고(터미널, 또는 `--answers`) 답을 `spec/kits/<name>/INTAKE.md`에 고정합니다. 맡긴 세션은 묻지 않고 그 답을 읽습니다. 태스크 번호는 로컬 최댓값이 아니라 기획 브랜치의 예약에서 받습니다. secret 값은 저장소에 들어가지 않습니다: 기기의 `<config home>/gusta/secrets/<project key>/<name>.env`에만 두고, spec에는 변수 이름과 제공 여부만 남깁니다. 맡긴 loop는 그 값을 단위 세션의 환경변수로만 넘기고, 단위가 값을 저장소에 쓰면(커밋이든 아니든) 그 작업을 이 기기의 로컬 ref로 떼어 내고 태스크를 주차합니다 — 아무것도 push·반영되지 않습니다. 지출 상한(`spendCap`)에 닿은 툴킷의 태스크는 더 시작하지 않습니다. 판매·결제·라이선스 발급은 GUSTA가 하지 않습니다: 매니페스트의 `commerce`는 적힌 대로 보여 주기만 하고, 선택 항목인 `hooks.license-check` 명령이 설치를 거절할 수 있습니다(`gusta toolkit --help`).
 
 ## 문서
 

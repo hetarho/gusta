@@ -43,6 +43,7 @@ import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance, renderAgentAcceptance } from './agent-acceptance.mjs'
 import { holdIntegration, integrationTips, publishSessionBranch, releaseTaskFiles } from './loop-integration.mjs'
 import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
+import { openSecretGuard } from './secret-guard.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const present = (file) => access(file).then(() => true, () => false)
@@ -318,7 +319,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: (ms, signal) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true }) }),
-    tips: integrationTips, publishSession: publishSessionBranch, waitOver,
+    tips: integrationTips, publishSession: publishSessionBranch, waitOver, secrets: openSecretGuard,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: settings.agents }), ...injected }
   // What each installed tool can run, read once per run (no model call) and only when agents is set:
@@ -472,7 +473,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // since: where this run's own changes start — the session's start, or the land commit last merged in.
   let since = context.workspace.git.head, landConflict = null
   const lostSeen = new Set()
-  let initialized = false, awake = false, stopped = false, reason = null, error = null, base = context.workspace.git.head, pending = [], failureStreak = 0, noProgress = 0, count = 0, codePushed = false, pruned = null, publication = null, integrationState = null, sessionBranch = null, sessionBranchSkip = null, externalWait = null
+  let initialized = false, awake = false, stopped = false, reason = null, error = null, base = context.workspace.git.head, pending = [], failureStreak = 0, noProgress = 0, count = 0, codePushed = false, pruned = null, publication = null, integrationState = null, sessionBranch = null, sessionBranchSkip = null, externalWait = null, secretLeak = null, secretGuard = null, secretLeaks = []
   let lastBatchPlan = batchIdentity()
   let lastBatchInputs = await batchInputs()
   // Usage limits this run met: every hit (limit-hit event, manifest), the notes a unit's done line carries
@@ -532,7 +533,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       .catch((caught) => event('coord-beat-error', { error: caught.message })).finally(() => { beating = null })
   }
   const event = async (type, detail = {}) => {
-    try { await loopEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, type, detail) }
+    try { await loopEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, type, secretGuard?.names.length ? JSON.parse(secretGuard.redact(JSON.stringify(detail))) : detail) }
     catch (caught) { operationalErrors.push({ operation: 'event-write', error: caught.message }); process.stderr.write(`loop event-write failed: ${caught.message}\n`) }
   }
   // Notices for the owner (judgment waiting, run finished) never hold up or fail the run: the hook
@@ -583,7 +584,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const snapshot = () => ({ ...plan, verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     ...(closing ? { endedAt: new Date().toISOString() } : {}),
-    report, pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), sessionWorkspace, units: count, dispatches, batches, phaseGates: { ...plan.phaseGates, runs: phaseCount, active: phaseRun && !phaseRun.settled ? { phase: phaseRun.phase, sha: phaseRun.sha } : null }, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), continuation: continuation(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
+    report, pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), sessionWorkspace, units: count, dispatches, batches, phaseGates: { ...plan.phaseGates, runs: phaseCount, active: phaseRun && !phaseRun.settled ? { phase: phaseRun.phase, sha: phaseRun.sha } : null }, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), continuation: continuation(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
   const save = () => {
     saving = saving.catch(() => {}).then(async () => {
@@ -657,7 +658,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const tasks = closing ? taskChecks() : null
     if (tasks?.runs) text = text.replace(/^- task checks: .*\n/m, '').replace('\n## next', `${taskCheckLine(tasks)}\n\n## next`)
     if (closing && measurement?.summary) text = text.replace(/^- usage: .*\n/m, '').replace('\n## next', `- usage: ${measurement.summary} ${measurement.reportLink ?? 'Human-readable usage report unavailable.'}\n\n## next`)
-    const kept = snapshots.filter((snapshot) => !snapshot.dropped).map((snapshot) => `- uncommitted work kept: ${snapshot.ref} (${snapshot.task ?? '-'}, ${snapshot.fileCount} files)\n`).join('')
+    const kept = snapshots.filter((snapshot) => !snapshot.dropped && snapshot.cause !== 'secret-leak').map((snapshot) => `- uncommitted work kept: ${snapshot.ref} (${snapshot.task ?? '-'}, ${snapshot.fileCount} files)\n`).join('')
     // CI the run could not read waits for the owner, not for the run.
     const ciLater = batches.filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => `${`- check CI later: ${entry.ci.commit ?? '-'} ${entry.ci.checkUrl ?? ''}`.trimEnd()}${entry.ci.hint ? ` — ${entry.ci.hint}` : ''}\n`).join('')
     // Post-land checks wait for the landed commit's CI: its result, or that it has not run yet.
@@ -668,11 +669,13 @@ export async function vibeLoop(options = {}, injected = {}) {
     const held = [...refused].map(([task, { owner, reason: why }]) => `- held by another session: ${task} (${owner ?? '-'}, ${why})\n`).join('')
     // A gate that did not land says why and what the owner pastes; the work itself is named with where it is.
     const outside = closing ? hostWaits(await inboxNow().catch(() => []), here).filter((wait) => wait.kind === 'waiting').map((wait) => `- waits on outside work: ${wait.refs.join(' ')} — ${wait.what}; the next run on ${wait.host} resumes it once \`${wait.command}\` exits 0\n`).join('') : ''
+    const leak = secretLeaks.map((entry) => `- secret leak set aside: unit ${entry.unit}${entry.task ? ` (${entry.task}${entry.parked ? ', parked' : ''})` : ''} wrote ${entry.secrets.join(', ')} into ${entry.files.slice(0, 3).join(', ') || 'a commit message'}${entry.fileCount > 3 ? ` and ${entry.fileCount - 3} more` : ''}; kept on this device at ${entry.ref}, nothing published\n`).join('')
+      + (secretLeak ? `- secret leak: unit ${secretLeak.unit}${secretLeak.task ? ` (${secretLeak.task})` : ''} left a secret value${secretLeak.branch ? ` on ${secretLeak.branch}` : ''} and it could not be set aside (${secretLeak.error}); nothing was submitted or pushed — remove that work before the next run\n` : '')
     const waitingGate = integrationState && !integrationState.ok
     const landing = waitingGate ? `- landing waits: ${integrationState.reason}${integrationState.gate?.token ? ` (gate ${integrationState.gate.token})` : ''}${integrationState.nextAction ? ` — ${String(integrationState.nextAction).replace(/\s+/g, ' ').slice(0, 500)}` : ''}\n${(integrationState.attention ?? []).flatMap((item) => item.commands ?? []).slice(0, 5).map((command) => `  - ${command}\n`).join('')}` : ''
     const remoteCopy = sessionBranch ? `- session branch on ${context.remote}: ${sessionBranch.branch}\n` : waitingGate && context.remote ? `- session branch not on ${context.remote}: ${sessionBranchSkip ?? 'not pushed'}\n` : ''
-    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${landing}${remoteCopy}${outside}${held}${ciLater}${afterLand}${kept}`)
-    await metadata.writeReport(text)
+    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${leak}${landing}${remoteCopy}${outside}${held}${ciLater}${afterLand}${kept}`)
+    await metadata.writeReport(secretGuard ? secretGuard.redact(text) : text)
   }
   const recordReport = (closing) => metadataStep('report-write', () => updateReport(closing))
   const ensureActive = async () => {
@@ -885,6 +888,28 @@ export async function vibeLoop(options = {}, injected = {}) {
     await event('unit-leftover', { unit: count, task, cause, ref, files: files.length })
     return snapshot
   }
+  // A unit that wrote a secret value into the repository — committed or not — keeps none of it on the
+  // branch: everything it left goes to one local ref (never pushed), the branch returns to where the
+  // unit started, and its task waits for the owner while the run goes on with the others.
+  const setAsideLeak = async (from, task) => {
+    const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
+    const commits = await secretGuard.commits(from, head), files = await secretGuard.files()
+    if (!commits.length && !files.length) return null
+    const leftover = await keepLeftover(task, 'secret-leak', '-leak')
+    const ref = leftover?.ref ?? `refs/gusta/units/${options.tag}/${runId.slice(0, 8)}-${count}-leak`
+    if (!leftover) await git(root, ['update-ref', ref, head])
+    if (head !== from) await git(root, ['reset', '--hard', '--quiet', from])
+    if ((await secretGuard.files()).length || (await git(root, ['rev-parse', 'HEAD'])).trim() !== from) throw new SkillPackageError('secret 값을 쓴 작업을 브랜치에서 떼어 내지 못했습니다.', [ref])
+    const where = [...new Set([...commits.flatMap((entry) => entry.files), ...files.map((entry) => entry.file)])]
+    const record = { unit: count, task, secrets: [...new Set([...commits, ...files].flatMap((entry) => entry.ids))], commits: commits.length, files: where.slice(0, 20), fileCount: where.length, ref, parked: false }
+    secretLeaks.push(record)
+    await event('secret-leak', record)
+    if (task) {
+      await parkTask(task, null, `a unit wrote the value of secret ${record.secrets.join(', ')} into the repository (${where.slice(0, 3).join(', ') || 'a commit message'}${where.length > 3 ? ` and ${where.length - 3} more` : ''}); its work was set aside on this device at ${ref} and nothing was published. Check how the task uses the secret, then resolve this line to run it again.`)
+      record.parked = true
+    }
+    return record
+  }
   // A task file's declared touches (open or archived), [] when it declares none.
   const touchesOf = async (id) => {
     for (const folder of ['spec/tasks', 'spec/tasks/done']) {
@@ -951,6 +976,24 @@ export async function vibeLoop(options = {}, injected = {}) {
   // Tasks nobody starts now: parked for the owner, or waiting on work outside any session.
   const heldRefs = async () => new Set((await inboxNow()).filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap((entry) => entry.refs))
   const here = hostName()
+  // A kit that has spent a secret's cap starts no more of its tasks: they are parked once, with the
+  // numbers, for the owner to raise the cap or reset the meter.
+  const cappedKits = new Set()
+  const parkCapped = async () => {
+    for (const entry of secretGuard ? await secretGuard.exceeded() : []) {
+      if (cappedKits.has(entry.kit)) continue
+      cappedKits.add(entry.kit)
+      const tasks = []
+      for (const name of (await readdir(path.join(root, 'spec/tasks')).catch(() => [])).filter((file) => TASK_ID.test(file.split('.')[0]) && file.endsWith('.md'))) {
+        const kit = quoteFields(quoteLine(await readFile(path.join(root, 'spec/tasks', name), 'utf8')) ?? '').get('kit') ?? ''
+        if (kit.split('@')[0] === entry.kit) tasks.push(name.split('.')[0])
+      }
+      const held = await heldRefs(), open = tasks.filter((id) => !held.has(id))
+      await event('spend-cap', { kit: entry.kit, secret: entry.id, spent: entry.spent, cap: entry.cap, tasks: open })
+      if (open.length) await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: open,
+        text: `toolkit ${entry.kit} reached the spend cap of secret ${entry.id} (${entry.spent ?? 'meter unreadable'} of ${entry.cap.amount} ${entry.cap.currency}, ${entry.meter}): its tasks start again after the owner raises the cap or resets the meter and resolves this line` })
+    }
+  }
   // A unit left its task waiting on work outside the session (blocker.until): the wait goes to the
   // inbox with its completion command and the task is given back; no recovery unit is spent on it.
   const startWait = async (id, blocker) => {
@@ -1008,6 +1051,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   // push-each-unit: the session branch reaches the remote now (never land); a failure is reported, not fatal.
   const publishSession = async (at) => {
+    if (secretLeak) return { pushed: false, reason: 'secret-leak' }
     const sent = await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
     if (sent.pushed) sessionBranch = { branch: sent.branch, head: sent.head, at: new Date(deps.now()).toISOString() }
     if (sent.pushed || sent.reason === 'push-failed') await event(sent.pushed ? 'session-branch-pushed' : 'session-branch-push-failed', { at, unit: count, branch: sent.branch ?? null, head: sent.head ?? null, ...(sent.error ? { error: sent.error } : {}) })
@@ -1266,6 +1310,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       // A phase gate that finished meanwhile: its repair joins the status read next.
       await harvestPhase()
       await recheckWaits().catch((caught) => event('wait-check-error', { error: caught.message }))
+      // Kits and their secrets as this checkout has them now (a planning sync may have added one).
+      secretGuard = await deps.secrets(root, { env: { ...process.env, ...options.env } }).catch(async (caught) => { await event('secret-guard-error', { error: caught.message }); return secretGuard })
+      await parkCapped().catch((caught) => event('spend-cap-error', { error: caught.message }))
       const status = await deps.status({ ...options, targetRoot: root, tag: options.tag })
       if (status.git?.fetchError) throw new SkillPackageError('원격 판정 실패', [status.git.fetchError])
       // A design opened in this checkout meanwhile: its edits wait for the user, not for units.
@@ -1420,6 +1467,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         cliCommand: [process.execPath, cli], allowTools: allowTool, permissionMode: mode, headlessMcp: mcp, diffBase: before.head, hostManaged: true,
         ...(measurementRun ? { usageMeasurement: measurementRun, unit: count + 1, ...(selected ? { taskId: selected } : {}) } : {}),
         ...(observeLog ? { observe: observeLog, ...(selected ? { taskId: selected } : {}) } : {}),
+        ...(secretGuard?.names.length ? { secrets: secretGuard.names } : {}),
         timeLimit: { minutes: Math.max(1, Math.round(limitMs / 60000)), cutAt: new Date(Date.now() + limitMs).toISOString() },
         ...(recovery ? { recovery } : {}) }
       // A continuation consumes its snapshot; once the task is done the ref is dropped.
@@ -1435,7 +1483,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         phase = 'unit'; await save()
         await event('unit-route', { unit: count + 1, task: selected, route })
         unitStart = deps.now()
-        receipt = await deps.execute({ ...options, ...appliedConfig }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: limitMs })
+        receipt = await deps.execute({ ...options, ...appliedConfig, ...(secretGuard?.names.length ? { env: { ...options.env, ...secretGuard.env } } : {}) }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: limitMs })
         const failure = !options.adapter && !receipt.stopped && receipt.exitCode !== 0 && LIMIT_KINDS.includes(receipt.failure?.kind) ? { ...receipt.failure, tool: receipt.failure.tool || route.tool } : null
         if (!failure || stopped) break
         let next = route
@@ -1488,6 +1536,23 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       if (requeue) { await save(); continue }
       count++
+      // What the unit left is checked before anything can leave this machine: the log the host keeps
+      // and the unit's own words are redacted, and work holding a secret value is set aside.
+      let leaked = null
+      if (secretGuard?.names.length) {
+        await secretGuard.redactFile(receipt.log).catch(() => {})
+        receipt = secretGuard.scrub(receipt)
+        const leakTask = selected || receipt.result?.id || null
+        try { leaked = await setAsideLeak(before.head, TASK_ID.test(leakTask ?? '') ? leakTask : null) } catch (caught) {
+          // The branch could not be cleaned: nothing of this run is submitted or pushed.
+          secretLeak = { unit: count, task: leakTask, branch: context.workspace.git.branch ?? null, error: caught.message }
+          dispatches.push({ ...receipt, result: null, unit: count, task: leakTask, route, at: new Date(deps.now()).toISOString(), ms: deps.now() - unitStart, secretLeak: true })
+          await event('secret-leak', secretLeak)
+          reason = 'secret-leak'; break
+        }
+        // Nothing the unit reported stands: its work is off the branch.
+        if (leaked) receipt = { ...receipt, exitCode: receipt.exitCode || 1, result: null, error: `secret-leak: ${leaked.secrets.join(', ')}` }
+      }
       const coordinated = await coordNow()
       const after = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: inboxEntries(coordinated.doc.inbox).map((entry) => entry.line), coordination: coordinated.doc, accepted: await acceptedOf(selected) }
       const cut = CUT.has(receipt.stopped)
@@ -1571,7 +1636,7 @@ export async function vibeLoop(options = {}, injected = {}) {
             }
           }
         }
-      } else if ((cut || leftover || continuing) && /^T\d+$/.test(taskId ?? '')) {
+      } else if (!leaked && (cut || leftover || continuing) && /^T\d+$/.test(taskId ?? '')) {
         // An unfinished unit is work for the next fresh unit, not the end of the run.
         const rung = { ...(ladder.get(taskId) ?? { cuts: 0, split: false }) }
         rung.cuts++
@@ -1586,6 +1651,11 @@ export async function vibeLoop(options = {}, injected = {}) {
           recovery = { reason: step, cause: receipt.stopped ?? (continuing ? 'continue' : 'failed'), taskId, cuts: rung.cuts, split: rung.split, ...(snapshot ? { snapshot } : {}), ...(continuing && receipt.result.next ? { next: receipt.result.next } : {}) }
           priorityTask = taskId
         }
+      }
+      if (leaked) {
+        Object.assign(entry, { secretLeak: leaked, ...(leaked.parked ? { parked: true } : {}) })
+        if (recovery?.taskId === leaked.task) recovery = null
+        if (priorityTask === leaked.task) priorityTask = null
       }
       // A unit cut while it was changing things was working, not failing: only an idle cut counts.
       // An inbox line counts too: a unit that only parked or decided something wrote nothing to the tree.
@@ -1609,6 +1679,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       if (await present(stopFile)) stop('stop-file')
       if (stopped) { reason = stopReason; break }
+      if (leaked && !leaked.parked) { reason = 'secret-leak'; break }
       // The full boundary is host-owned: receipt -> metadata -> config -> next unit.
       phase = 'boundary'
       await recordReport(false)
@@ -1640,7 +1711,8 @@ export async function vibeLoop(options = {}, injected = {}) {
         phase = 'finalizing'
         // Failed units left nothing behind (keepLeftover), so the work earlier units committed
         // still goes through the gate and out. Only a host error or a cancellation skips it.
-        if (!error && !controller.signal.aborted && deps.now() < deadline) await flush(true)
+        // A commit that carries a secret value is never submitted, landed or pushed.
+        if (!error && !controller.signal.aborted && !secretLeak && deps.now() < deadline) await flush(true)
       } catch (caught) {
         if (controller.signal.aborted || stopReason) reason = stopReason ?? reason
         else { error ??= caught.message; reason = 'failed'; await event('failed', { error: caught.message }) }
@@ -1703,6 +1775,6 @@ export async function vibeLoop(options = {}, injected = {}) {
     await notify(async () => finishedEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, finishedSummary(closed, waiting)))
   }
   const terminalEvent = await readJSON(plan.notification.terminalEvent).catch(() => null)
-  return { ...plan, verify, batchVerify, requiredVerificationTiers, sessionWorkspace, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), limits: { ...plan.limits, maxHours: hours }, deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, gate: gateState(), objectiveComplete: false, continuation: continuation(), notification: { ...plan.notification, ...(terminalEvent?.runId === runId ? { delivery: terminalEvent.delivery, deliveredToHook: terminalEvent.deliveredToHook, receipt: terminalEvent.receipt } : {}) }, runId, ok: !error && !operationalErrors.length && reason !== 'session-failures', reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, appliedConfig, configHistory, units: count, report, pruned, codePushed, priorityTask, recovery, manifest,
+  return { ...plan, verify, batchVerify, requiredVerificationTiers, sessionWorkspace, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), limits: { ...plan.limits, maxHours: hours }, deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, gate: gateState(), objectiveComplete: false, continuation: continuation(), notification: { ...plan.notification, ...(terminalEvent?.runId === runId ? { delivery: terminalEvent.delivery, deliveredToHook: terminalEvent.deliveredToHook, receipt: terminalEvent.receipt } : {}) }, runId, ok: !error && !operationalErrors.length && reason !== 'session-failures', reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, appliedConfig, configHistory, units: count, report, pruned, codePushed, priorityTask, recovery, manifest, ...(secretLeaks.length ? { secretLeaks } : {}), ...(secretLeak ? { secretLeak } : {}),
     time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(taskChecks().runs ? { taskChecks: taskChecks() } : {}), ...(measurement ? { measurement } : {}), ...(limitHits.length ? { usageLimits: limitHits } : {}) }
 }

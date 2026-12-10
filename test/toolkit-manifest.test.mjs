@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile, realpath } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile, realpath, symlink } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -118,6 +118,20 @@ test('package files the manifest names must exist with the right kind', async (t
   assert.ok(errors.some((error) => /license\.terms: 패키지에 파일이 없습니다: NOPE\.md/.test(error)))
   assert.ok(errors.some((error) => /verify\.sample: 패키지에 디렉터리가 없습니다: TERMS\.md/.test(error)))
   assert.ok(errors.some((error) => /files\[2\]\.from: 패키지에 파일이 없습니다: assets\/nope/.test(error)))
+})
+
+test('a package path that links out of the package is refused: nothing of this device is carried into a project', async (t) => {
+  const temporary = await scratch(t), elsewhere = path.join(temporary, 'elsewhere')
+  await mkdir(path.join(elsewhere, 'private'), { recursive: true }); await writeFile(path.join(elsewhere, 'private/credentials'), 'not the package\'s\n'); await writeFile(path.join(elsewhere, 'task.md'), template('Outside'))
+  const kit = await kitCopy(temporary, 'linked', (m) => { m.files.push({ from: 'assets/creds', to: 'creds' }, { from: 'assets/home', to: 'home' }); m.tasks[0].template = 'templates/linked.md' })
+  await symlink(path.join(elsewhere, 'private/credentials'), path.join(kit, 'assets/creds')); await symlink(path.join(elsewhere, 'private'), path.join(kit, 'assets/home')); await symlink(path.join(elsewhere, 'task.md'), path.join(kit, 'templates/linked.md'))
+  // A link that stays inside the package is the package's own file.
+  await symlink('guide.md', path.join(kit, 'assets/guide-link.md'))
+  const result = await lintToolkit({ path: kit })
+  assert.deepEqual(result.errors, ['tasks prepare: 패키지 밖을 가리키는 링크입니다: templates/linked.md', 'files[2].from: 패키지 밖을 가리키는 링크입니다: assets/creds', 'files[3].from: 패키지 밖을 가리키는 링크입니다: assets/home'])
+  const inside = await kitCopy(temporary, 'inside', (m) => { m.files.push({ from: 'assets/guide-link.md', to: 'guide-copy.md' }) })
+  await symlink('guide.md', path.join(inside, 'assets/guide-link.md'))
+  assert.deepEqual((await lintToolkit({ path: inside })).errors, [])
 })
 
 test('a kit without outputs or a sample lints with warnings: verify cannot judge it alone', async (t) => {

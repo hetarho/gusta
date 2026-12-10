@@ -8,6 +8,7 @@ import { stateMergeArgs } from './git-merge.mjs'
 import { TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { openIntegration, gateExpired } from './integration-gate.mjs'
+import { refuseSecrets } from './secret-guard.mjs'
 
 // Planning documents have one home: the SETTINGS plan branch (unset: land, else the repository
 // default branch). Every checkout merges
@@ -136,6 +137,8 @@ export async function vibePlanPush(options = {}) {
     const outside = (await git(root, ['diff', '--name-only', '--no-renames', parents[0], commit])).split('\n').filter((file) => file && !file.startsWith('spec/'))
     if (outside.length) fail('기획 커밋에 spec/ 밖 변경이 있습니다. 코드와 기획 문서를 나눠 커밋하세요.', outside)
     commits.push({ commit, parent: parents[0] })
+    // A planning commit goes straight to the shared planning branch: no secret value rides in it.
+    await refuseSecrets(root, await git(root, ['show', '--format=%B', '--no-color', '--text', commit]), `기획 커밋 ${commit.slice(0, 12)}`)
   }
   // A plan branch distinct from land retains its independent canonical numbering flow.
   // When they resolve to the same branch, planning must share the integration CAS fence.

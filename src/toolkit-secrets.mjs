@@ -96,16 +96,23 @@ export async function readKitSecrets(root, { env = process.env } = {}) {
   return secrets
 }
 
-const guarded = (secrets) => secrets.filter((secret) => typeof secret.value === 'string' && secret.value.length >= SECRET_MIN_LENGTH)
+// How a value shows up in what a session writes: as it is, inside a JSON string, base64 and
+// percent-encoded. [] for a value too short to tell from ordinary text.
+export function secretForms(value) {
+  if (typeof value !== 'string' || value.length < SECRET_MIN_LENGTH) return []
+  const base64 = Buffer.from(value).toString('base64')
+  return [...new Set([value, JSON.stringify(value).slice(1, -1), base64, base64.replace(/=+$/, ''), encodeURIComponent(value)])]
+}
+const guarded = (secrets) => secrets.flatMap((secret) => secretForms(secret.value).map((form) => ({ id: secret.id, form })))
 
-// The ids whose value appears in text (a commit diff, a report, a log).
+// The ids whose value appears in text (a commit message, a report, a log).
 export function findSecretLeaks(text, secrets) {
-  return [...new Set(guarded(secrets).filter((secret) => String(text).includes(secret.value)).map((secret) => secret.id))]
+  return [...new Set(guarded(secrets).filter(({ form }) => String(text).includes(form)).map(({ id }) => id))]
 }
 
 // Longest first, so a value containing another is replaced whole.
 export function redactSecrets(text, secrets) {
-  return guarded(secrets).sort((a, b) => b.value.length - a.value.length).reduce((result, secret) => result.replaceAll(secret.value, `[secret:${secret.id}]`), String(text))
+  return guarded(secrets).sort((a, b) => b.form.length - a.form.length).reduce((result, { id, form }) => result.replaceAll(form, `[secret:${id}]`), String(text))
 }
 
 // Per capped secret: what its kit's meter file ({ "spent": <number> }, written by the kit's own

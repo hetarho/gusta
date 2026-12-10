@@ -27,8 +27,8 @@
 - spec 문서: `spec-format`(참조 문법)·`spec-lint`·`spec-context`(brief 조립기)·`state-doc`·`task-doc`.
 - 설정: `src/settings.mjs` 레지스트리가 SETTINGS 키·기본값·뜻의 정본이다. 브랜치 전략은 `branchPlan`이 해석한다 — 스킬·CLI에 브랜치 이름(`main` 등)을 고정하지 않는다.
 - 세션 조정: `coord-doc`·`coord-branch`·`vibe-coord` — 조정 전용 orphan 브랜치의 SESSIONS.md를 CLI만 쓴다.
-- 실행: `vibe-loop`·`loop-phase`(단계 검사)·`loop-control`·`loop-metadata`·`provider-limits`(loop), `work-*`(작업 묶음), `agent-catalog`·`agent-route`(도구·모델 선택).
-- 그 밖: `agent-block`(대상 CLAUDE.md·AGENTS.md 관리 블록), `migrate`(spec/ 구조 이관 — 구조를 바꾸면 이관 하나를 추가), `prune`, `version-bump`, `verification-plan`, `workspace-prepare`, `vibe-ab*`·`vibe-sketch`·`vibe-design`.
+- 실행: `vibe-loop`·`loop-*`(단계 검사 등)·`external-wait`·`secret-guard`·`provider-limits`, `work-*`(작업 묶음), `agent-catalog`·`agent-route`(도구·모델 선택).
+- 그 밖: `agent-block`(대상 CLAUDE.md·AGENTS.md 관리 블록), `migrate`(spec/ 구조 이관 — 구조를 바꾸면 이관 하나를 추가), `prune`, `version-bump`, `verification-plan`, `workspace-prepare`, `toolkit*`, `vibe-ab*`·`vibe-sketch`·`vibe-design`.
 - 모듈별 설계 결정과 그 이유: [docs/design-notes.md](docs/design-notes.md) — 그 모듈을 바꿀 때만 해당 절을 읽는다.
 
 ## 스킬 설계 원칙 (수정 시 유지할 것)

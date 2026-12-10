@@ -1,0 +1,106 @@
+// What keeps a toolkit's secret values on the device that holds them. Sessions get the values in
+// their environment only; everything that leaves a session — commits, uncommitted files, inbox and
+// log lines, planning pushes, the host's own logs and report — is checked or redacted against those
+// values here. A value is recognised as written and in its usual encodings (secretForms), not after
+// any other transformation.
+import { spawn } from 'node:child_process'
+import { createReadStream } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { git } from './workspace.mjs'
+import { readKitSecrets, findSecretLeaks, redactSecrets, spendStatus, secretForms } from './toolkit-secrets.mjs'
+import { SkillPackageError } from './errors.mjs'
+
+// One line in a unit's prompt, only when its environment carries secrets (no kit, no cost).
+export const secretHint = (names) => `Toolkit secrets are in this session's environment (${names.join(', ')}): use them only through those variables — never print, log, write into a repository file, put in an inbox line or commit a value. The host checks every commit and file a unit leaves: work that holds a value is set aside and its task parked.`
+
+// The secrets of the installed kits whose value this device holds ([] without kits).
+export async function heldSecrets(root, options = {}) {
+  try { return (await readKitSecrets(root, options)).filter((secret) => typeof secret.value === 'string' && secret.value) } catch { return [] }
+}
+
+// Refuses text about to leave the session (an inbox or log line, a planning commit) that holds a value.
+export async function refuseSecrets(root, text, what, options = {}) {
+  const leaked = findSecretLeaks(text, await heldSecrets(root, options))
+  if (leaked.length) throw new SkillPackageError(`${what}에 secret 값이 들어 있어 내보내지 않았습니다 — 값 대신 환경변수 이름으로 쓰세요.`, leaked.map((id) => `secret ${id}`))
+}
+
+const needlesOf = (secrets) => secrets.flatMap((secret) => secretForms(secret.value).map((form) => ({ id: secret.id, bytes: Buffer.from(form) })))
+
+// The ids whose value is in a byte stream of any size (a blob, a file): chunks overlap by the longest value.
+function streamIds(stream, needles) {
+  const keep = Math.max(0, ...needles.map((needle) => needle.bytes.length)) - 1, found = new Set()
+  let tail = Buffer.alloc(0)
+  return new Promise((resolve) => {
+    stream.on('data', (chunk) => {
+      const window = tail.length ? Buffer.concat([tail, chunk]) : chunk
+      for (const needle of needles) if (!found.has(needle.id) && window.includes(needle.bytes)) found.add(needle.id)
+      tail = keep > 0 ? window.subarray(Math.max(0, window.length - keep)) : Buffer.alloc(0)
+    })
+    stream.on('error', () => resolve([...found]))
+    stream.on('close', () => resolve([...found]))
+  })
+}
+// A path of a commit that is not a blob (deleted there, a submodule) has no content to hold a value.
+function blobIds(root, spec, needles) {
+  const child = spawn('git', ['-C', root, 'cat-file', 'blob', spec], { stdio: ['ignore', 'pipe', 'ignore'] })
+  child.on('error', () => {})
+  return streamIds(child.stdout, needles)
+}
+const names = (text) => text.split('\0').filter(Boolean)
+
+// Commits of from..to that carry a value in their message or in a file they changed: [{ commit, ids, files }].
+// A merge is read by what it changed against every parent's version (its own resolution).
+export async function leakedCommits(root, from, to, secrets) {
+  const needles = needlesOf(secrets)
+  if (!needles.length || from === to) return []
+  const found = []
+  for (const commit of (await git(root, ['rev-list', '--reverse', `${from}..${to}`])).split('\n').filter(Boolean)) {
+    const ids = new Set(findSecretLeaks(await git(root, ['log', '-1', '--format=%B', commit]), secrets)), files = []
+    for (const file of names(await git(root, ['diff-tree', '-r', '-c', '--root', '--no-commit-id', '--name-only', '-z', commit]))) {
+      const hit = await blobIds(root, `${commit}:${file}`, needles)
+      if (hit.length) { files.push(file); for (const id of hit) ids.add(id) }
+    }
+    if (ids.size) found.push({ commit, ids: [...ids], files })
+  }
+  return found
+}
+
+// Uncommitted files of the working tree (tracked or not, never ignored ones) that hold a value: [{ file, ids }].
+export async function leakedFiles(root, secrets) {
+  const needles = needlesOf(secrets)
+  if (!needles.length) return []
+  const found = []
+  const entries = names(await git(root, ['status', '--porcelain', '-z', '--untracked-files=all']))
+  for (let index = 0; index < entries.length; index += 1) {
+    const file = entries[index].slice(3)
+    // A rename's old path follows as its own entry: it is gone from the tree.
+    if (/^[RC]/.test(entries[index])) index += 1
+    const ids = await streamIds(createReadStream(path.join(root, file)), needles)
+    if (ids.length) found.push({ file, ids })
+  }
+  return found
+}
+
+// The host's guard for one run. env: what a unit's environment adds; the rest reads what a unit left.
+export async function openSecretGuard(root, options = {}) {
+  const secrets = await heldSecrets(root, options)
+  const redact = (text) => secrets.length ? redactSecrets(text, secrets) : text
+  return {
+    names: secrets.map((secret) => secret.env), env: Object.fromEntries(secrets.map((secret) => [secret.env, secret.value])), redact,
+    // A JSON value a unit returned (its result, a failure text), with every value replaced.
+    scrub: (value) => secrets.length && value !== undefined ? JSON.parse(redact(JSON.stringify(value))) : value,
+    commits: (from, to) => leakedCommits(root, from, to, secrets),
+    files: () => leakedFiles(root, secrets),
+    async redactFile(file) {
+      if (!secrets.length || !file) return false
+      const text = await readFile(file, 'utf8').catch(() => null)
+      if (text === null) return false
+      const clean = redact(text)
+      if (clean !== text) await writeFile(file, clean)
+      return clean !== text
+    },
+    // Capped secrets whose kit has spent its cap (or whose meter cannot be read): [{ kit, id, cap, meter, spent }].
+    exceeded: async () => (await spendStatus(root, options).catch(() => [])).filter((entry) => entry.exceeded),
+  }
+}

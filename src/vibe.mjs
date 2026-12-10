@@ -33,6 +33,7 @@ import { openIntegration, integrationAttention } from './integration-gate.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
+import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 
 export { vibeSession }
 const execute = promisify(execFile)
@@ -477,6 +478,9 @@ export async function vibeCheckpoint(options = {}, injected = {}) {
   for (const ref of [local, tracking].filter(Boolean)) if (await exists(root, ref)) known.push(await sha(root, ref))
   let previous = known[0] ?? null
   if (known.length === 2 && known[0] !== known[1] && await ancestor(root, known[0], known[1])) previous = known[1]
+  // A snapshot carries uncommitted files off this device: none of them may hold a toolkit secret's value.
+  const leaked = await leakedFiles(root, await heldSecrets(root))
+  if (leaked.length) fail('커밋하지 않은 파일에 secret 값이 있어 스냅샷을 만들지 않았습니다 — 그 값을 파일에서 지우세요.', leaked.map(({ file, ids }) => `${file} (secret ${ids.join(', ')})`))
   const tree = await workingTree(root)
   const head = await sha(root, 'HEAD')
   const changed = !(previous && (await git(root, ['rev-parse', `${previous}^{tree}`])).trim() === tree && await ancestor(root, head, previous))

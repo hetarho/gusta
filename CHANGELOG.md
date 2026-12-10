@@ -40,6 +40,31 @@
 - **Changed**: `vibe ci wait` splits `unchecked` into `actions-not-run`,
   `no-run-on-public-page`, `no-auth` and `transport-failed` (these replace
   `no-run-within-grace` and `no-ci-access`), with `tried` and `hint`.
+- **Toolkits**: `gusta toolkit add|update|remove|status|lint|verify`. A
+  toolkit is a folder with a `toolkit.json` manifest and task templates
+  without IDs. `add` checks the package, runs its optional
+  `hooks.license-check`, merges the planning branch, settles the intake once
+  (answers fixed in `spec/kits/<name>/INTAKE.md`), takes task numbers from
+  the shared reservation, writes the tasks with `kit:<name>@<version>`, the
+  install record `spec/kits/<name>/KIT.md` and the payload, lints, and makes
+  one planning commit that it pushes to the planning branch. `update`
+  rewrites only tasks nobody started; `remove` keeps started and finished
+  ones. `verify` installs the kit into a copy of a sample project and runs
+  the real unattended loop to done tasks, present outputs and passing
+  commands; with `--adapter` no AI tool is probed. Selling, payment and
+  licensing stay with the seller: `commerce` is shown as written.
+  `vibe format --section kit` prints the notation.
+- **Toolkit secrets stay on the device.** Values live in
+  `<config home>/gusta/secrets/<project key>/<kit>.env`; the repository
+  holds names only. A loop hands them to its units as environment variables.
+  After every unit the host redacts the unit log and result and reads the
+  unit's commits and uncommitted files for a value (as written, JSON-escaped,
+  base64 or percent-encoded). Work that holds one is moved to a local ref,
+  the branch returns to where the unit started, the task is parked and the
+  run goes on; nothing of it is pushed or landed. Inbox and log lines,
+  `plan-push` commits and `vibe checkpoint` snapshots that carry a value are
+  refused. Once a kit's meter reaches a secret's `spendCap`, its open tasks
+  are parked.
 
 ## 0.18.1
 

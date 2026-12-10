@@ -22,7 +22,9 @@ const HELP = `툴킷 (묶어 둔 태스크 템플릿을 프로젝트에 설치�
 공통: --target <path>(기본 현재 폴더), --json.
 secret 값은 저장소 밖 <config home>/gusta/secrets/<project key>/<name>.env(0600)에만 둔다(config home = $GUSTA_SECRETS_HOME, 없으면
 $XDG_CONFIG_HOME 또는 ~/.config). 저장소와 출력에는 환경변수 이름과 provided|missing만 남는다. 셸 기록에 값이 남지 않게 하려면
---secret 대신 그 환경변수를 설정한 채 실행한다.
+--secret 대신 그 환경변수를 설정한 채 실행한다. 맡김 loop는 그 값을 단위 세션의 환경변수로만 넘긴다. 단위가 값을 저장소에 쓰면
+그 작업을 로컬 ref로 떼어 내고 태스크를 주차하며(아무것도 push·반영하지 않음), spendCap에 닿은 툴킷의 태스크는 시작하지 않는다.
+toolkit.json의 files·템플릿은 패키지 안의 파일이어야 한다(패키지 밖을 가리키는 링크는 거절).
 판매·결제·라이선스 발급은 gusta가 하지 않는다: toolkit.json의 commerce는 보여 주기만 하고, hooks.license-check 명령이 0이 아닌
 종료 코드를 내면 설치를 거절한다.
 `

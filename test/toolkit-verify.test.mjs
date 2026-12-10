@@ -19,7 +19,7 @@ const environment = { ...process.env, SAMPLE_KIT_API_KEY: '', SAMPLE_KIT_EXTRA: 
 
 // A unit as a command adapter: it does what an implementing session does for its task — start it,
 // write the output, check the acceptance, fill the result, close it through the CLI, commit — and
-// notes whether it could read the kit's secret (never the value).
+// notes whether the host put the kit's secret in its environment (never the value).
 async function fakeAdapter(temporary) {
   const provider = path.join(temporary, 'fake-provider.cjs'), config = path.join(temporary, 'adapter.json')
   await writeFile(provider, `const fs=require('node:fs'),cp=require('node:child_process');let input='';process.stdin.on('data',x=>input+=x);process.stdin.on('end',async()=>{const job=JSON.parse(input);
@@ -29,7 +29,7 @@ async function fakeAdapter(temporary) {
     const {readKitSecrets}=await import(${JSON.stringify(`file://${SECRETS_MODULE}`)});
     const key=(await readKitSecrets(process.cwd())).find(secret=>secret.id==='api');
     const label=fs.readFileSync('spec/kits/sample-kit/INTAKE.md','utf8').match(/^- label: (.*)$/m)[1];
-    fs.mkdirSync('out',{recursive:true});fs.appendFileSync('out/report.txt',label+' '+id+' key:'+(key&&key.value?'present':'absent')+'\\n');
+    fs.mkdirSync('out',{recursive:true});fs.appendFileSync('out/report.txt',label+' '+id+' key:'+(key&&key.value&&process.env.SAMPLE_KIT_API_KEY===key.value?'in-env':'absent')+'\\n');
     fs.writeFileSync('spec/tasks/'+name,fs.readFileSync('spec/tasks/'+name,'utf8').replaceAll('- [ ]','- [v]').replace(/## result\\n*$/,'## result\\n- outcome: report line written\\n- at: -\\n- verified: node --version\\n- limits: -\\n'));
     task('done',id);
     cp.execFileSync('git',['add','-A']);cp.execFileSync('git',['commit','-q','-m',id+' done']);
@@ -41,9 +41,9 @@ async function fakeAdapter(temporary) {
 test('verify installs the kit into a copy of its sample and runs the real unattended loop to done tasks and present outputs', async (t) => {
   const temporary = await scratch(t), out = path.join(temporary, 'result'), work = path.join(temporary, 'work')
   await mkdir(work)
-  // Only the provider probe is replaced: the session workspace, claims, spec gate and integration are the loop's own.
-  const result = await toolkitVerify({ path: KIT, adapter: await fakeAdapter(temporary), out, secret: [`SAMPLE_KIT_API_KEY=${SECRET}`], keep: true },
-    { tmpdir: work, env: environment, loopInjected: { preflight: async () => ({ ok: true, checks: [] }) } })
+  // Nothing of the loop is replaced: preflight, the session workspace, claims, spec gate and integration are its own.
+  // With a command adapter no AI tool is probed, so an author needs none installed.
+  const result = await toolkitVerify({ path: KIT, adapter: await fakeAdapter(temporary), out, secret: [`SAMPLE_KIT_API_KEY=${SECRET}`], keep: true }, { tmpdir: work, env: environment })
   assert.equal(result.ok, true, JSON.stringify(result))
   assert.deepEqual(result.kit, { name: 'sample-kit', version: '1.0.0' })
   assert.deepEqual(result.tasks.map(({ key, id, st }) => `${key} ${id} ${st.replace(/\d{6}/, 'DATE')}`), ['prepare T001 done@DATE', 'build T002 done@DATE', 'tune T003 done@DATE'])
@@ -53,8 +53,8 @@ test('verify installs the kit into a copy of its sample and runs the real unatte
 
   // --out: the outputs and the run report.
   assert.equal(result.out, out)
-  // The answers came from verify.answers; each unit read the secret from the temporary config home.
-  assert.equal(await readFile(path.join(out, 'outputs/out/report.txt'), 'utf8'), 'verify T001 key:present\nverify T002 key:present\nverify T003 key:present\n')
+  // The answers came from verify.answers; the host handed each unit the secret of the temporary config home in its environment.
+  assert.equal(await readFile(path.join(out, 'outputs/out/report.txt'), 'utf8'), 'verify T001 key:in-env\nverify T002 key:in-env\nverify T003 key:in-env\n')
   assert.equal(path.dirname(result.report), path.join(out, 'reports'))
   assert.match(await readFile(result.report, 'utf8'), new RegExp(`^# REPORT \\d{6}-${VERIFY_TAG}\\n[\\s\\S]*- task T001: completed[\\s\\S]*- task T003: completed`))
 
@@ -68,6 +68,18 @@ test('verify installs the kit into a copy of its sample and runs the real unatte
   assert.deepEqual(await grepRepo(work, SECRET), []); assert.deepEqual(await grepRepo(out, SECRET), [])
   assert.ok(!JSON.stringify(result).includes(SECRET))
   assert.equal(await present(path.join(path.dirname(result.project), 'secrets')), false)
+})
+
+test('a run the loop refuses at its preflight is not ok and names the failed checks', async (t) => {
+  const temporary = await scratch(t), work = path.join(temporary, 'work')
+  await mkdir(work)
+  // The sample's verification names a command this device does not have.
+  const kit = await kitCopy(temporary, 'unrunnable', () => {}, { 'sample/spec/ssot/ARCH.md': (await readFile(path.join(KIT, 'sample/spec/ssot/ARCH.md'), 'utf8')).replace('task, before done: `node --version`', 'task, before done: `no-such-verifier-tool --check`') })
+  const result = await toolkitVerify({ path: kit, adapter: await fakeAdapter(temporary), secret: [`SAMPLE_KIT_API_KEY=${SECRET}`] }, { tmpdir: work, env: environment })
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.loop, { reason: 'failed', units: 0, error: '맡김 preflight 실패', details: ['verification: missing commands: no-such-verifier-tool'] })
+  assert.deepEqual(result.tasks.map((task) => task.st), ['todo', 'todo', 'todo'])
+  assert.deepEqual(await readdir(work), [])
 })
 
 // The loop replaced by a function: what toolkit verify does around it, without running sessions.
@@ -85,8 +97,9 @@ test('verify judges from what is on disk: undone tasks, a missing output or a fa
   const good = await run(async (options) => { seen = options; await finishAll()(options) })
   assert.equal(good.ok, true, JSON.stringify(good))
   // The loop is asked for the kit's tasks only, under the fixed tag, with the adapter passed through.
-  assert.deepEqual(seen.tasks, ['T001', 'T002', 'T003']); assert.equal(seen.tag, 'kitv'); assert.equal(seen.adapter, path.join(temporary, 'unused.json'))
-  assert.deepEqual(Object.keys(seen.env), ['GUSTA_SECRETS_HOME'])
+  assert.deepEqual(seen.tasks, ['T001', 'T002', 'T003']); assert.equal(seen.tag, 'kitv'); assert.equal(seen.adapter, path.join(temporary, 'unused.json')); assert.equal(seen.probe, false)
+  // The loop gets the caller's environment with the config home replaced by the temporary one.
+  assert.equal(path.dirname(seen.env.GUSTA_SECRETS_HOME), path.dirname(seen.targetRoot)); assert.equal(seen.env.PATH, process.env.PATH)
   // Without --keep nothing is left behind.
   assert.deepEqual(await readdir(work), []); assert.ok(!('project' in good))
 
