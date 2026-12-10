@@ -15,6 +15,19 @@ const pause = (ms, signal) => new Promise((resolve) => {
 const terminal = new Set(['success', 'failure', 'cancelled', 'skipped', 'neutral', 'timed_out', 'action_required', 'stale', 'startup_failure'])
 const success = new Set(['success', 'skipped', 'neutral'])
 const PUBLIC_NO_RUN_MS = 10 * 60 * 1000
+// Why CI stayed unchecked, and what the owner does about each: Actions did not run, the read had no
+// authentication, or no transport worked.
+export const UNCHECKED_HINT = {
+  'no-github-repo': 'The remote is not a GitHub repository: CI is not read from here.',
+  'actions-not-run': 'GitHub answered an authenticated read and has no workflow run for this commit: Actions did not start (a trigger or branch filter, Actions disabled, or a queue delay longer than the wait).',
+  'no-run-on-public-page': 'Read without authentication: the public Actions page listed no run for this commit, so whether Actions ran is unknown. gh auth login or GITHUB_TOKEN gives an authoritative read.',
+  'no-auth': 'No authenticated transport (gh login or GITHUB_TOKEN) and the public Actions page is closed: CI of this repository cannot be read from here until one is set up.',
+  'transport-failed': 'Every transport failed before CI was read (a network or tool error, see lastError): check again later.',
+}
+const ghProblem = (error) => error.code === 'ENOENT' ? 'not-installed'
+  : /auth login|not logged in|authentication|HTTP 401|Bad credentials/i.test(`${error.stderr ?? ''} ${error.message ?? ''}`) ? 'not-authenticated'
+  : /HTTP 40[34]|Not Found/i.test(`${error.stderr ?? ''} ${error.message ?? ''}`) ? 'no-access' : 'failed'
+const httpProblem = (message) => /HTTP 40[13]\b/.test(message) ? 'rejected' : /HTTP 404\b/.test(message) ? 'no-access' : 'failed'
 const decode = (text) => text.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
 
 export function githubRepository(url) {
@@ -122,7 +135,7 @@ export async function vibeCIWait(options = {}, injected = {}) {
   const url = options.repo ? null : await deps.git(root, ['remote', 'get-url', options.remote ?? 'origin']).catch(() => null)
   const repo = options.repo ?? githubRepository(url)
   // CI nobody can read never holds the work: no GitHub repository means unchecked, reported for later.
-  if (!options.repo && !repo) return { schemaVersion: 1, ok: true, outcome: 'unchecked', reason: 'no-github-repo', commit, polls: 0, jobs: [], runs: [], runUrl: null, checkUrl: null }
+  if (!options.repo && !repo) return { schemaVersion: 1, ok: true, outcome: 'unchecked', reason: 'no-github-repo', hint: UNCHECKED_HINT['no-github-repo'], commit, polls: 0, jobs: [], runs: [], runUrl: null, checkUrl: null }
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '')) throw new SkillPackageError('GitHub owner/repo를 판정하지 못했습니다. --repo로 지정하세요.')
   const timeout = Number(options.timeoutMs ?? 3600000), grace = Number(options.noRunMs ?? 120000)
   let interval = Number(options.pollMs ?? 15000)
@@ -131,6 +144,9 @@ export async function vibeCIWait(options = {}, injected = {}) {
   const env = options.env ?? process.env
   let transport = 'gh', polls = 0, lastError = null, runs = [], jobs = [], discovered = false, filtered = false, readable = false
   const token = env.GITHUB_TOKEN ?? env.GH_TOKEN ?? env.GITHUB_API_TOKEN
+  // What each transport answered: gh ok|not-installed|not-authenticated|no-access|failed,
+  // token ok|absent|rejected|no-access|failed, public ok|closed|failed.
+  const tried = {}
   const request = async (address, auth = false) => {
     const timeoutSignal = AbortSignal.timeout(Math.min(30000, Math.max(1, deadline - deps.now())))
     const response = await deps.fetch(address, { headers: { Accept: auth ? 'application/vnd.github+json' : 'text/html', ...(auth ? { Authorization: `Bearer ${token}` } : {}) }, signal: options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal })
@@ -139,19 +155,22 @@ export async function vibeCIWait(options = {}, injected = {}) {
   }
   const api = async (endpoint) => {
     if (transport === 'gh') {
-      try { return JSON.parse((await deps.execute('gh', ['api', endpoint], { cwd: root, env, timeout: 30000, maxBuffer: 4 * 1024 * 1024 })).stdout) }
-      catch { transport = token ? 'token' : 'public-html' }
+      try { const data = JSON.parse((await deps.execute('gh', ['api', endpoint], { cwd: root, env, timeout: 30000, maxBuffer: 4 * 1024 * 1024 })).stdout); tried.gh = 'ok'; return data }
+      catch (error) { tried.gh = ghProblem(error); transport = token ? 'token' : 'public-html'; if (!token) tried.token = 'absent' }
     }
     if (transport === 'token') {
-      try { return await request(`https://api.github.com/${endpoint}`, true) }
-      catch (error) { lastError = error.message; transport = 'public-html' }
+      try { const data = await request(`https://api.github.com/${endpoint}`, true); tried.token = 'ok'; return data }
+      catch (error) { lastError = error.message; tried.token = httpProblem(error.message); transport = 'public-html' }
     }
     return null
   }
-  // unchecked: no transport could read CI (no gh, no token, the public page closed). The work goes
-  // on (ok) and the caller reports checkUrl for the owner to look at later; it is never a pass.
+  // unchecked: CI was not read to a result. The work goes on (ok) and the caller reports checkUrl and
+  // the reason's hint for the owner; it is never a pass.
   const result = (outcome, reason) => ({ schemaVersion: 1, ok: success.has(outcome) || outcome === 'unchecked', outcome, reason, commit, repo, transport, polls, ms: deps.now() - started,
-    runUrl: runs[0]?.url ?? null, checkUrl: `https://github.com/${repo}/commit/${commit}`, runs, jobs, ...(lastError ? { lastError } : {}) })
+    runUrl: runs[0]?.url ?? null, checkUrl: `https://github.com/${repo}/commit/${commit}`, runs, jobs, tried, ...(outcome === 'unchecked' ? { hint: UNCHECKED_HINT[reason] } : {}), ...(lastError ? { lastError } : {}) })
+  // Nothing was read: without any authentication and with the public page closed that is the cause;
+  // otherwise a transport that should have worked did not.
+  const unread = () => tried.public === 'closed' && ['not-installed', 'not-authenticated', 'no-access'].includes(tried.gh) && ['absent', 'rejected', 'no-access'].includes(tried.token ?? 'absent') ? 'no-auth' : 'transport-failed'
   try {
     const base = options.diffBase ?? `${commit}^`
     const files = (await deps.git(root, ['diff', '--name-only', base, commit])).trim().split('\n').filter(Boolean)
@@ -186,7 +205,8 @@ export async function vibeCIWait(options = {}, injected = {}) {
       }
       if (transport === 'public-html') {
         const html = await request(`https://github.com/${repo}/actions?query=${encodeURIComponent(`branch:${branch ?? ''}`)}`)
-        readable = true
+          .catch((error) => { tried.public = /HTTP 404\b/.test(error.message) ? 'closed' : 'failed'; throw error })
+        readable = true; tried.public = 'ok'
         const links = [...new Set([...html.matchAll(/href=["']([^"']*\/actions\/runs\/\d+)["']/g)].map((match) => new URL(match[1], 'https://github.com')).filter((url) => url.origin === 'https://github.com' && url.pathname.startsWith(`/${repo}/actions/runs/`)).map((url) => url.href))].slice(0, 12)
         runs = []; jobs = []
         for (const link of links) {
@@ -209,18 +229,18 @@ export async function vibeCIWait(options = {}, injected = {}) {
       }
       // No run seen is not a pass: reported unchecked (check later) like CI nobody can read. The public
       // page lists a run minutes late and is polled a minute apart, so its default wait is longer.
-      if (!discovered && deps.now() - started >= (options.noRunMs === undefined && transport === 'public-html' ? Math.max(grace, PUBLIC_NO_RUN_MS) : grace)) return result('unchecked', 'no-run-within-grace')
+      if (!discovered && deps.now() - started >= (options.noRunMs === undefined && transport === 'public-html' ? Math.max(grace, PUBLIC_NO_RUN_MS) : grace)) return result('unchecked', transport === 'public-html' ? 'no-run-on-public-page' : 'actions-not-run')
     } catch (error) {
       lastError = error.message
       // Never read within the grace: retrying until the deadline would hold the work for nothing.
       // A CI that was read once keeps being waited for — its outage is not a pass.
-      if (!readable && deps.now() - started >= grace) return result('unchecked', 'no-ci-access')
+      if (!readable && deps.now() - started >= grace) return result('unchecked', unread())
     }
     // HTML has no API rate limit. All transports still back off; never use an
     // unauthenticated API request (60/hour) as a fallback.
     await deps.sleep(Math.min(transport === 'public-html' ? Math.max(interval, 60000) : interval, Math.max(0, deadline - deps.now())), options.signal)
     interval = Math.min(interval * 1.7, 120000)
   }
-  if (!readable) return result('unchecked', 'no-ci-access')
+  if (!readable) return result('unchecked', unread())
   return result('timed_out', lastError ? 'query-error-or-timeout' : 'timeout')
 }

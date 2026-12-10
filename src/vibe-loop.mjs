@@ -657,7 +657,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (closing && measurement?.summary) text = text.replace(/^- usage: .*\n/m, '').replace('\n## next', `- usage: ${measurement.summary} ${measurement.reportLink ?? 'Human-readable usage report unavailable.'}\n\n## next`)
     const kept = snapshots.filter((snapshot) => !snapshot.dropped).map((snapshot) => `- uncommitted work kept: ${snapshot.ref} (${snapshot.task ?? '-'}, ${snapshot.fileCount} files)\n`).join('')
     // CI the run could not read waits for the owner, not for the run.
-    const ciLater = batches.filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => `- check CI later: ${entry.ci.commit ?? '-'} ${entry.ci.checkUrl ?? ''}`.trimEnd() + '\n').join('')
+    const ciLater = batches.filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => `${`- check CI later: ${entry.ci.commit ?? '-'} ${entry.ci.checkUrl ?? ''}`.trimEnd()}${entry.ci.hint ? ` — ${entry.ci.hint}` : ''}\n`).join('')
     // Post-land checks wait for the landed commit's CI: its result, or that it has not run yet.
     const ci = batches.filter((entry) => entry.ci).at(-1)?.ci
     const afterLand = agentChecks.filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')

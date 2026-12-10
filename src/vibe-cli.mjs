@@ -81,7 +81,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe loop --tag <tag> --recover-metadata     종료된 호스트의 정확히 소유한 메타데이터만 복구; 작업 재시작 없음
   vibe ci wait [--commit HEAD] [--branch <branch>] [--repo owner/repo]
     [--diff-base <sha>] [--timeout-ms 3600000] [--no-run-ms 120000] [--poll-ms 15000]
-                                                실행이 보이지 않으면 통과가 아니라 unchecked(no-run-within-grace). 공개 페이지로만 읽으면 기본 대기 10분
+                                                확인하지 못하면 통과가 아니라 unchecked: reason이 actions-not-run(인증된 조회에 실행 없음)·no-run-on-public-page(인증 없이
+                                                공개 페이지에 없음, 기본 대기 10분)·no-auth(인증 없음, 페이지 닫힘)·transport-failed(전송 실패)로 갈리고 hint·tried가 붙는다
   vibe brief <T###|ID-n|ID|ID@rev ...> [--ref <commit>] [--deep] [--diff-base <task-start-sha>] [--json]
     [--summary | --section tasks|decisions|sections|history|refs|referrers|inbox|issues|guidance] [--offset <n>] [--limit 20] [--snapshot <sha256>]
                                                 결정 원문 블록·필수 의존·전역 규칙·flow·constraints·stale base 이후 chg.

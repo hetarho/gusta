@@ -62,8 +62,32 @@ test('public HTML failure extracts a failed step without reading authenticated l
 test('no run within the grace is unchecked, not a pass; a stale run for another SHA is not success', async (t) => {
   const { root } = await fixture(t); const time = clock()
   const result = await vibeCIWait(options(root), { ...time, git: fakeGit, execute: async () => { throw new Error('missing') }, fetch: async (url) => response(url.endsWith('/runs/1') ? `${'b'.repeat(40)}` : '<a href="/owner/project/actions/runs/1">old</a>') })
-  assert.equal(result.outcome, 'unchecked'); assert.equal(result.reason, 'no-run-within-grace'); assert.equal(result.ok, true)
+  assert.equal(result.outcome, 'unchecked'); assert.equal(result.reason, 'no-run-on-public-page'); assert.equal(result.ok, true)
   assert.equal(result.polls, 2); assert.deepEqual(time.sleeps, [60000])
+  // The read had no authentication: whether Actions ran is unknown, and the result says so.
+  assert.deepEqual(result.tried, { gh: 'failed', token: 'absent', public: 'ok' })
+  assert.match(result.hint, /without authentication/)
+})
+
+test('unchecked names its cause: Actions did not run, no authentication, or a failed transport', async (t) => {
+  const { root } = await fixture(t)
+  const missing = async () => { throw Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' }) }
+  const loggedOut = async () => { throw Object.assign(new Error('Command failed'), { stderr: 'To get started with GitHub CLI, please run:  gh auth login' }) }
+  const run = (injected, extra = {}) => vibeCIWait({ ...options(root), ...extra }, { ...clock(), git: fakeGit, ...injected })
+  // An authenticated read answered and has no run for the commit: Actions did not start.
+  const notRun = await run({ execute: async () => ({ stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) }), fetch: () => assert.fail('no page read') })
+  assert.deepEqual([notRun.outcome, notRun.reason, notRun.tried], ['unchecked', 'actions-not-run', { gh: 'ok' }])
+  assert.match(notRun.hint, /Actions did not start/)
+  // No gh login, no token, and the public page is closed (a private repository).
+  const noAuth = await run({ execute: loggedOut, fetch: async () => response('not found', 404) })
+  assert.deepEqual([noAuth.outcome, noAuth.reason, noAuth.tried], ['unchecked', 'no-auth', { gh: 'not-authenticated', token: 'absent', public: 'closed' }])
+  const rejected = await run({ execute: missing, fetch: async (url) => response('no', url.includes('api.github.com') ? 401 : 404) }, { env: { GITHUB_TOKEN: 'placeholder' } })
+  assert.deepEqual([rejected.reason, rejected.tried], ['no-auth', { gh: 'not-installed', token: 'rejected', public: 'closed' }])
+  // The network is the problem: nothing answered.
+  const down = await run({ execute: missing, fetch: async () => { throw new Error('getaddrinfo EAI_AGAIN github.com') } })
+  assert.deepEqual([down.outcome, down.reason, down.tried], ['unchecked', 'transport-failed', { gh: 'not-installed', token: 'absent', public: 'failed' }])
+  assert.match(down.lastError, /EAI_AGAIN/)
+  for (const result of [notRun, noAuth, rejected, down]) assert.equal(result.ok, true)
 })
 
 test('workflow paths-ignore skips before making any HTTP/API call', async (t) => {
@@ -76,8 +100,8 @@ test('workflow paths-ignore skips before making any HTTP/API call', async (t) =>
 
 test('CI nobody can read (no gh, no token, page closed) ends unchecked after the grace instead of holding the work', async (t) => {
   const { root } = await fixture(t); const time = clock()
-  const result = await vibeCIWait({ ...options(root), timeoutMs: 3600000 }, { ...time, git: fakeGit, execute: async () => { throw new Error('missing') }, fetch: async () => response('not found', 404) })
-  assert.equal(result.outcome, 'unchecked'); assert.equal(result.reason, 'no-ci-access'); assert.equal(result.ok, true)
+  const result = await vibeCIWait({ ...options(root), timeoutMs: 3600000 }, { ...time, git: fakeGit, execute: async () => { throw Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' }) }, fetch: async () => response('not found', 404) })
+  assert.equal(result.outcome, 'unchecked'); assert.equal(result.reason, 'no-auth'); assert.equal(result.ok, true)
   assert.equal(result.checkUrl, `https://github.com/owner/project/commit/${sha}`)
   assert.equal(result.polls, 2); assert.deepEqual(time.sleeps, [60000])
 })

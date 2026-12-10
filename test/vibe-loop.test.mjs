@@ -238,12 +238,13 @@ test('unchecked CI (nobody can read it) neither stops the run nor queues a repai
   const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed,
     execute: async (options, job) => { return completeTask(root, job.brief.taskId, '// code\n') },
     check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: await git(root, 'rev-parse', 'HEAD') }),
-    ci: async ({ commit }) => ({ ok: true, outcome: 'unchecked', reason: 'no-ci-access', commit, runUrl: null, checkUrl: `https://github.com/owner/project/commit/${commit}`, jobs: [] }),
+    ci: async ({ commit }) => ({ ok: true, outcome: 'unchecked', reason: 'no-auth', hint: 'No authenticated transport.', commit, runUrl: null, checkUrl: `https://github.com/owner/project/commit/${commit}`, jobs: [] }),
   })
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'max-units'); assert.equal(result.priorityTask, null)
   assert.ok(!(await readdir(path.join(root, 'spec/tasks'))).some((name) => name.includes('fix-ci')))
   const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /- CI \w+: unchecked \(no-ci-access\) https:\/\/github.com\/owner\/project\/commit\//)
+  assert.match(report, /- CI \w+: unchecked \(no-auth\) https:\/\/github.com\/owner\/project\/commit\//)
+  assert.match(report, /- check CI later: \w+ https:\/\/github.com\/owner\/project\/commit\/\w+ — No authenticated transport\./)
   assert.match(report, /## next[\s\S]*- check CI later: \w+ https:\/\/github.com\/owner\/project\/commit\//)
 })
 
