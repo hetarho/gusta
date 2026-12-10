@@ -65,6 +65,7 @@ GUSTA는 아이디어를 구현 가능한 스펙으로 발전시키고, **요구
 | 요청 시 | `gusta-review-code` | 리뷰어 | 코드를 ARCH 컨벤션·개발 관점에서 점검해 우선순위 붙은 리팩토링 finding을 제안, 사용자가 채택(채택분은 `/gusta-sketch`가 태스크로) | `spec/review/<slug>.md` |
 | 요청 시 | `gusta-doc-review` | 편집자 | 기존 SSOT를 의미 보존 원칙 아래 정리 — 복합 결정 분해, 과거 흔적·중복 제거. 정책이 바뀌어야 하는 문제는 `gusta-update-ssot`로 넘김 | 다듬어진 `spec/ssot/*.md` (rev 불변) |
 | 요청 시 | `gusta-create-narrative` | 작가 | spec 전체를 사람이 읽기 좋은 한국어 이야기로 엮음 | `spec/NARRATIVE.md` |
+| 요청 시 | `gusta-create-toolkit` | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
 
 ## `spec/` 구조
 

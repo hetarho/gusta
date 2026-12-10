@@ -33,7 +33,7 @@ ARCH·SSOT·코드에 답이 없는 것만 묻는다(스키마·인터페이스 
 - 태스크 1개 = 구현 세션이 **추가 질문 없이** 완주하는 단위다(필요한 결정은 여기서 끝내 impl notes에). 상한: 관심사 하나·모듈 경계 하나, 테스트를 뺀 touches 5개 이하, 단위 상한(기본 60분) 안. 쓴 뒤 `vibe brief T### --json`의 `size.budget.over`가 비어 있지 않으면 도메인·모듈별로 쪼갠다. `contextChars`가 크면 쪼개지 말고 gusta-doc-review로 SSOT를 줄인다. 큰 파일은 impl notes에 읽을 범위를 적는다. 기준 창은 `gusta agents --json`의 `minContext`다(null이면 위 상한만).
 - **실행 추천 `run:`**: `gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합을 쓴다. 설계 판단·여러 모듈 계약은 높은 score, 기계적 변경·문서는 낮은 score. 높은 조합이 필요해 보이면 먼저 쪼갤 수 있는지 보고, score 9 이상이면 impl notes에 이유 한 줄. `agents`가 미정이면 `run:-`으로 두고 inbox `suggest`로 gusta-init을 권한다.
 - **참고 브랜치 `ref:`**: gusta-sketch가 넘긴 프로토타입 브랜치를 그 구현을 쓰는 태스크에 적는다(없으면 `-`). 브랜치에 남은 mock·scaffold는 impl notes에 적는다.
-- **explore**: 측정해서 정하는 일(보정·튜닝·밸런스)은 `explore:<시간>`(예 `2h`) 태스크로 분리하고 acceptance에 `- [ ] exit: <시간이 다 되면 무엇을 기록하고 done인지>`를 둔다 — 끝은 기준 통과가 아니라 exit다. 규칙 변경이 필요하면 gusta-update-ssot 거리로 impl notes에 적고, lane에 넣지 않는다(후속 포함).
+- **explore**: 측정해서 정하는 일(보정·튜닝·밸런스)은 `explore:<시간>`(예 `2h`) 태스크로 분리하고 acceptance에 `- [ ] exit: <시간이 다 되면 무엇을 기록하고 done인지>`를 둔다. 규칙 변경이 필요하면 gusta-update-ssot 거리로 impl notes에 적고, lane에 넣지 않는다(후속 포함).
 - **lane**: 단독이면 `lane:-`. 여러 세션의 병렬 묶음을 설계할 때만 [기반 → 줄기 → 통합](references/lanes.md)을 읽는다.
 - **acceptance**: 관찰 가능한 동작·주 검증 방법·owner/stage를 템플릿 둘째 줄대로 적는다(agent AC의 owner는 실제로 실행할 수 있는 쪽 — [기록 형식](../gusta-start/references/agent-checks.md)). acceptance·검증 줄에는 태스크 단계 영향 검사만 쓰고, 전체 검수는 공동 고정 후보, 지원 브라우저 호환 검사는 CI에 맡긴다(integration 관찰 pass도 최종 관문 몫, 반영 뒤 CI에서만 관찰하는 AC는 stage `post-land`, 명령이 실제로 돌리는 범위를 확인한다). 저위험 문구·스타일, 소스 문자열/구현 추종 테스트를 의무로 만들지 않는다. 프로젝트가 명시한 더 엄격한 의무는 [규칙 대조](../gusta-update/references/project-rules.md)로 승인받기 전까지 보존한다(미승인·미지원이면 parked).
 - **전체 범위 결정**("모든" 화면·라우트·모듈): `rg`·라우트 목록으로 만든 대상 인벤토리를 마지막 태스크 impl notes에 두고, 항목마다 담당 태스크의 touches나 제외 이유가 있어야 분해가 끝난다. 제품 코드를 touches에 갖지 않은 감사 태스크는 준수를 체크하지 않고 빠진 항목을 inbox `suggest`로 올린다.
@@ -41,7 +41,7 @@ ARCH·SSOT·코드에 답이 없는 것만 묻는다(스키마·인터페이스 
 - **공용 코드**: 여러 태스크가 쓰는 helper·타입·검증·정규화는 처음 필요한 태스크가 공용 위치에 만들고(impl notes에 위치·이름, touches에 그 파일), 뒤 태스크는 그 이름으로 가리킨다(예 `normalize from validation.ts`).
 - **수치**: 조정할 값은 설정 이름으로 적고(예 `RETRY_CONFIG.maxAttempts`, `3` 아님) 숫자는 그 설정을 정의하는 태스크에만 둔다.
 - 이후 변경도 지킬 계약(공개 API 형태·저장 포맷·호환성)은 태스크에만 두지 않고 gusta-update-ssot(또는 ARCH 개정)를 제안한다.
-- **dep·채번**: dep(인용줄과 STATE에 같게)은 활성 태스크나 `tasks/done/` 완료 태스크(파일명만 본다)를 가리킨다. 번호는 `vibe plan-sync` 직후 `vibe task reserve --tag <tag> --count <n>`이 준 것을 쓴다. 기존 todo와 겹치면 todo를 고치고(base 갱신), doing·done(묶음이면 `work board`의 활성 attempt 포함)은 두고 후속 태스크로 만든다.
+- **dep·채번**: dep(인용줄과 STATE에 같게)은 활성 태스크나 `tasks/done/` 완료 태스크(파일명만 본다)를 가리킨다. 번호는 `vibe task reserve --tag <tag> --count <n>`이 준 것을 쓴다. 기존 todo와 겹치면 todo를 고치고(base 갱신), doing·done(묶음이면 `work board`의 활성 attempt 포함)은 두고 후속 태스크로 만든다.
 
 ## 4. 마감
 - 태스크마다 이 스킬 폴더의 assets/task.md를 복사해 `tasks/T###.<slug>.md`로 채운다(`<...>` 전부 교체) → STATE: tasks 행 추가, next=`gusta-implement-task T###`(dep상 첫 것). `vibe log` 1줄.

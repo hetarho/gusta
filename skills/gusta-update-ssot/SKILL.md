@@ -42,7 +42,7 @@ description: >-
 - 섹션은 FORMAT 골격(decisions·flow·constraints·chg)뿐, chg는 `- rN YYMMDD 요약` 한 줄씩(✎는 old→new만), `<...>` 자리표시·빈 (opt) 섹션 없음.
 
 ## 4. 마감
-- STATE: ssot rev 갱신 + pending에 델타(`AUTH-2✎ AUTH-5+`, tasked=0이면 `all` 유지) + [?] 수, next에 `gusta-create-task <ID>`. `vibe log` 1줄(영향권에 doing 태스크가 있으면 경고 1줄 더).
+- STATE: ssot rev 갱신 + pending에 델타(`AUTH-2✎ AUTH-5+`) + [?] 수, next에 `gusta-create-task <ID>`. `vibe log` 1줄(영향권에 doing 태스크가 있으면 경고 1줄 더).
 - 코드가 먼저 바뀐 변경(gusta-design-mode 마감)을 문서에 맞추는 개정이면 태스크를 만들지 않는다: pending 없이 tasked=rev로 두고 `vibe log`에 구현 커밋 SHA를 남긴다.
 - ideation에서 시작했으면 [전환 마감 절차](../gusta-create-ssot/references/ideation.md)를 수행한다.
 - 보고(level별): 바뀐 결정, 파급 범위, 다음 단계.

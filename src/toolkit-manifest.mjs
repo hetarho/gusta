@@ -12,7 +12,58 @@ export const MANIFEST = 'toolkit.json'
 export const TEMPLATE_SECTIONS = ['goal', 'acceptance', 'impl notes', 'result']
 export const ENV_NAME = /^[A-Z][A-Z0-9_]*$/
 const ITEM_ID = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/
-const TOP_KEYS = ['schemaVersion', 'name', 'version', 'title', 'description', 'license', 'commerce', 'hooks', 'requires', 'intake', 'secrets', 'touches', 'serial', 'tasks', 'files', 'outputs', 'verify']
+// Every key a package may carry, by place. MANIFEST_GUIDE below names each of them: the two move together.
+export const KEYS = {
+  top: ['schemaVersion', 'name', 'version', 'title', 'description', 'license', 'commerce', 'hooks', 'requires', 'intake', 'secrets', 'touches', 'serial', 'tasks', 'files', 'outputs', 'verify'],
+  license: ['spdx', 'terms'], hooks: ['license-check'], requires: ['gusta'],
+  intake: ['id', 'question', 'type', 'options', 'default', 'required', 'when'],
+  secret: ['id', 'env', 'description', 'required', 'when', 'spendCap'], spendCap: ['amount', 'currency', 'meter'],
+  task: ['key', 'template', 'dep', 'judgment', 'explore', 'touches'], file: ['from', 'to'], output: ['id', 'path', 'kind'], verify: ['commands', 'answers', 'sample'],
+}
+const TOP_KEYS = KEYS.top
+// A slot of the authoring scaffold nobody filled in.
+export const UNFILLED = /<fill:[^>\n]*>?/
+
+// gusta toolkit manifest: what an author writes. Rules lint enforces are stated once, here.
+export const MANIFEST_GUIDE = `툴킷 패키지 = toolkit.json + 태스크 템플릿(.md) + 실어 보낼 파일. 모르는 키는 거절한다.
+
+toolkit.json
+  schemaVersion  1
+  name           kebab-case. 설치하면 spec/kits/<name>/이 된다
+  version        semver. update는 시작하지 않은 태스크만 새 버전으로 다시 쓴다
+  title, description   한 줄씩. 설치할 때 보여 준다
+  requires       { "gusta": ">=x.y.z" }
+  license        { "spdx", "terms": <패키지 안 파일> } · commerce { … } 보여 주기만 함 · hooks { "license-check": "<명령>" } 0이 아니면 설치 거절
+  intake[]       설치할 때 한 번 묻고 답을 고정한다(맡김 세션은 묻지 않고 그 답을 읽는다)
+                 { id, question, type: text|choice|boolean, options: [choice의 선택지], default, required, when: { <앞 질문 id>: <값> } }
+                 템플릿은 {{intake.<id>}}로 받는다 — 답을 글자 그대로 넣고, 묻지 않은 질문(when 불일치·답 없음)은 "-"
+  secrets[]      { id, env: UPPER_SNAKE, description, required, when, spendCap: { amount, currency, meter: <프로젝트 안 .json> } }
+                 값은 저장소 밖에만 있다. 템플릿은 {{secret.<id>.env}}로 변수 이름만 가리킨다
+  touches[]      이 툴킷의 태스크가 고칠 프로젝트 경로(태스크의 touches 기본값; 태스크별 touches는 그 안이어야 한다). 생략할 수 있다 —
+                 경로가 프로젝트마다 다르면 선언하지 않고 템플릿에서 {{intake.<id>}}로 받는다
+  serial         true면 나열 순서대로 하나씩만 실행한다(각 태스크가 바로 앞 태스크를 기다림)
+  tasks[]        { key: kebab-case, template: <패키지 안 .md>, dep: [<다른 key>], judgment: high|low, explore: <N>m|<N>h, touches: [..] }
+                 judgment = 그 태스크를 맡길 모델: high는 프로젝트가 허용한 것 중 가장 좋은 것, low는 가장 싼 것, 없으면 프로젝트 기본
+                 explore = 시간 상자로 끝나는 측정·조사 태스크. 그 템플릿의 acceptance에 \`- [ ] exit: <시간이 다 되면 무엇을 기록하고 끝나는지>\`가 필요하다
+                 조건부 태스크는 없다: 답에 따라 할 일이 달라지면 템플릿 본문에서 {{intake.<id>}}로 갈라 쓴다
+  files[]        { from: <패키지 안 파일·폴더>, to: <이름> } — spec/kits/<name>/files/<to>로 설치되고 템플릿은 {{kit.files}}/<to>로 가리킨다
+  outputs[]      { id, path: <프로젝트 경로>, kind: <무엇인지 한 줄, 자유 문구> } — 다 끝나면 있어야 하는 것. status와 verify가 존재를 본다
+  verify         { commands: ["<끝난 프로젝트에서 종료 코드 0이어야 하는 명령>"], answers: { <intake id>: <값> }, sample: <패키지 안 폴더> }
+                 sample = 이 툴킷이 얹힐 가장 작은 프로젝트. toolkit verify가 그 사본에 answers로 설치해 맡김 loop로 끝까지 돌리고 commands를 실행한다
+                 들어갈 것: spec/STATE.md·spec/ssot/ARCH.md(런타임과 검증 단계 결정)·spec/FORMAT.md(gusta 프로젝트의 것을 복사)와,
+                 태스크가 읽거나 부르는 "프로젝트가 이미 가진 것"의 가장 작은 대역
+  toolkit.json 안의 값은 고정이다(자리표시자가 풀리지 않는다): verify.commands·outputs.path·touches는 sample에서 통하는 값을 쓰고,
+  프로젝트마다 다른 명령·경로는 intake로 물어 템플릿에서 받는다
+
+템플릿 (tasks[].template)
+  # <제목>            태스크 번호를 쓰지 않는다(설치할 때 붙는다)
+  ## goal / ## acceptance / ## impl notes / ## result   이 순서 그대로. acceptance는 \`- [ ]\` 항목, result는 비워 둔다
+  acceptance 한 줄 = 관찰할 결과 + 그것을 가리는 방법(명령·수치). 태스크 단계의 항목은 바뀐 범위의 작은 결정론적 검사로 쓴다 —
+  전체 스위트나 사람의 관찰이 있어야 가려지는 것은 태스크를 닫는 조건으로 쓰지 않는다
+  자리표시자(템플릿 안에서만 풀린다): {{kit.name}} {{kit.version}} {{kit.files}} · {{intake.<id>}} · {{task.<key>}} → 설치된 태스크 번호(앞·뒤 어느
+  태스크든 가리킬 수 있다. 실행 순서는 dep이 정한다) · {{secret.<id>.env}}
+  골격의 <fill: …> 자리는 모두 채운다 — 남아 있으면 lint가 거절한다
+`
 const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g
 // Literals that look like a credential. A template names a secret by `{{secret.<id>.env}}` only.
 // Key-shaped values must carry a digit, so hyphenated prose after "token:" is not one.
@@ -67,7 +118,7 @@ export function validateManifest(manifest) {
   if (manifest.license !== undefined) {
     if (!isObject(manifest.license)) errors.push('license: 객체가 필요합니다.')
     else {
-      unknown(manifest.license, ['spdx', 'terms'], 'license', errors)
+      unknown(manifest.license, KEYS.license, 'license', errors)
       if (manifest.license.spdx !== undefined && !isText(manifest.license.spdx)) errors.push('license.spdx: 문자열이 필요합니다.')
       if (manifest.license.terms !== undefined && !relativePath(manifest.license.terms)) errors.push('license.terms: 패키지 기준 상대 파일 경로가 필요합니다.')
     }
@@ -76,14 +127,14 @@ export function validateManifest(manifest) {
   if (manifest.hooks !== undefined) {
     if (!isObject(manifest.hooks)) errors.push('hooks: 객체가 필요합니다.')
     else {
-      unknown(manifest.hooks, ['license-check'], 'hooks', errors)
+      unknown(manifest.hooks, KEYS.hooks, 'hooks', errors)
       if (manifest.hooks['license-check'] !== undefined && !isText(manifest.hooks['license-check'])) errors.push('hooks.license-check: 실행할 명령 문자열이 필요합니다.')
     }
   }
   if (manifest.requires !== undefined) {
     if (!isObject(manifest.requires)) errors.push('requires: 객체가 필요합니다.')
     else {
-      unknown(manifest.requires, ['gusta'], 'requires', errors)
+      unknown(manifest.requires, KEYS.requires, 'requires', errors)
       if (manifest.requires.gusta !== undefined && !SEMVER.test(String(manifest.requires.gusta).match(/^>=\s*(\S+)$/)?.[1] ?? '')) errors.push('requires.gusta: >=x.y.z 형식만 지원합니다.')
     }
   }
@@ -114,7 +165,7 @@ export function validateManifest(manifest) {
   const intake = list('intake'), questions = new Map()
   ids(intake, 'id', ITEM_ID, '소문자로 시작하는 id가 필요합니다.')
   for (const { entry, where } of intake) {
-    unknown(entry, ['id', 'question', 'type', 'options', 'default', 'required', 'when'], where, errors)
+    unknown(entry, KEYS.intake, where, errors)
     if (!isText(entry.question)) errors.push(`${where}.question: 질문 문장이 필요합니다.`)
     const typed = ['text', 'choice', 'boolean'].includes(entry.type)
     if (!typed) errors.push(`${where}.type: text|choice|boolean 중 하나입니다.`)
@@ -132,13 +183,13 @@ export function validateManifest(manifest) {
   const secretIds = ids(secrets, 'id', ITEM_ID, '소문자로 시작하는 id가 필요합니다.')
   ids(secrets, 'env', ENV_NAME, '환경변수 이름은 UPPER_SNAKE입니다.')
   for (const { entry, where } of secrets) {
-    unknown(entry, ['id', 'env', 'description', 'required', 'when', 'spendCap'], where, errors)
+    unknown(entry, KEYS.secret, where, errors)
     if (!isText(entry.description)) errors.push(`${where}.description: 무엇에 쓰는 값인지 한 줄이 필요합니다.`)
     if (entry.required !== undefined && typeof entry.required !== 'boolean') errors.push(`${where}.required: true|false`)
     whenErrors(entry.when, where, questions)
     if (entry.spendCap === undefined) continue
     if (!isObject(entry.spendCap)) { errors.push(`${where}.spendCap: { amount, currency, meter } 객체가 필요합니다.`); continue }
-    unknown(entry.spendCap, ['amount', 'currency', 'meter'], `${where}.spendCap`, errors)
+    unknown(entry.spendCap, KEYS.spendCap, `${where}.spendCap`, errors)
     if (typeof entry.spendCap.amount !== 'number' || !Number.isFinite(entry.spendCap.amount) || entry.spendCap.amount <= 0) errors.push(`${where}.spendCap.amount: 0보다 큰 수가 필요합니다.`)
     if (!/^[A-Z]{3}$/.test(entry.spendCap.currency ?? '')) errors.push(`${where}.spendCap.currency: 대문자 3자 통화 코드가 필요합니다.`)
     if (!projectPath(entry.spendCap.meter) || !entry.spendCap.meter.endsWith('.json')) errors.push(`${where}.spendCap.meter: 프로젝트 기준 상대 JSON 경로가 필요합니다.`)
@@ -153,7 +204,7 @@ export function validateManifest(manifest) {
   const keys = ids(tasks, 'key', KIT_NAME, 'kebab-case key가 필요합니다.')
   const order = tasks.map(({ entry }) => entry.key)
   for (const [index, { entry, where }] of tasks.entries()) {
-    unknown(entry, ['key', 'template', 'dep', 'judgment', 'explore', 'touches'], where, errors)
+    unknown(entry, KEYS.task, where, errors)
     if (!relativePath(entry.template) || !entry.template.endsWith('.md')) errors.push(`${where}.template: 패키지 기준 상대 .md 경로가 필요합니다.`)
     if (entry.judgment !== undefined && !['high', 'low'].includes(entry.judgment)) errors.push(`${where}.judgment: high|low`)
     if (entry.explore !== undefined && !EXPLORE.test(entry.explore)) errors.push(`${where}.explore: <N>m|<N>h`)
@@ -180,16 +231,22 @@ export function validateManifest(manifest) {
     state.set(key, 'done')
   }
   for (const key of graph.keys()) visit(key, [])
+  const slots = (value, where) => {
+    if (typeof value === 'string') { if (UNFILLED.test(value)) errors.push(`${where}: 채우지 않은 골격 자리가 남아 있습니다 (${value.match(UNFILLED)[0]})`) }
+    else if (Array.isArray(value)) value.forEach((item, index) => slots(item, `${where}[${index}]`))
+    else if (isObject(value)) for (const [key, item] of Object.entries(value)) slots(item, where === 'toolkit.json' ? key : `${where}.${key}`)
+  }
+  slots(manifest, 'toolkit.json')
 
   const files = list('files')
   for (const { entry, where } of files) {
-    unknown(entry, ['from', 'to'], where, errors)
+    unknown(entry, KEYS.file, where, errors)
     for (const key of ['from', 'to']) if (!relativePath(entry[key])) errors.push(`${where}.${key}: 상대 경로가 필요합니다(절대 경로·.. 금지).`)
   }
   const outputs = list('outputs')
   ids(outputs, 'id', ITEM_ID, '소문자로 시작하는 id가 필요합니다.')
   for (const { entry, where } of outputs) {
-    unknown(entry, ['id', 'path', 'kind'], where, errors)
+    unknown(entry, KEYS.output, where, errors)
     if (!projectPath(entry.path)) errors.push(`${where}.path: 프로젝트 기준 상대 경로가 필요합니다.`)
     if (!isText(entry.kind) || /[\r\n()]/.test(entry.kind)) errors.push(`${where}.kind: 한 줄 문자열이 필요합니다(괄호 제외).`)
   }
@@ -197,7 +254,7 @@ export function validateManifest(manifest) {
     const verify = manifest.verify
     if (!isObject(verify)) errors.push('verify: 객체가 필요합니다.')
     else {
-      unknown(verify, ['commands', 'answers', 'sample'], 'verify', errors)
+      unknown(verify, KEYS.verify, 'verify', errors)
       if (verify.commands !== undefined && (!Array.isArray(verify.commands) || !verify.commands.every((command) => isText(command) && !/[`\r\n]/.test(command)))) errors.push('verify.commands: 백틱·줄바꿈 없는 명령 문자열 배열이 필요합니다.')
       if (verify.sample !== undefined && !relativePath(verify.sample)) errors.push('verify.sample: 패키지 기준 상대 디렉터리 경로가 필요합니다.')
       if (verify.answers !== undefined && !isObject(verify.answers)) errors.push('verify.answers: { <intake id>: <value> } 객체가 필요합니다.')
@@ -248,6 +305,11 @@ export function templateErrors(text, task, manifest) {
   const known = knownOf(manifest)
   for (const [raw, name] of text.matchAll(PLACEHOLDER)) if (!placeholder(name, known)) errors.push(`풀 수 없는 자리표시자 ${raw}`)
   if (/\{\{|\}\}/.test(text.replace(PLACEHOLDER, ''))) errors.push('닫히지 않은 자리표시자({{ 또는 }})가 있습니다.')
+  const unfilled = text.split(/\r?\n/).map((line) => line.match(UNFILLED)?.[0]).filter(Boolean)
+  if (unfilled.length) errors.push(`채우지 않은 골격 자리가 ${unfilled.length}곳 남아 있습니다 (${unfilled[0]})`)
+  // A number here would name whatever task holds it in the project the kit is installed into.
+  const raw = [...new Set(text.match(/\bT\d{3,}\b/g) ?? [])]
+  if (raw.length) errors.push(`태스크 번호를 직접 쓰지 않습니다(${raw.slice(0, 5).join(' ')}) — 번호는 설치할 때 정해집니다. 같은 툴킷의 태스크는 {{task.<key>}}로 가리킵니다.`)
   for (const pattern of SECRET_LITERALS) {
     const found = text.match(pattern)
     if (found) errors.push(`비밀값처럼 보이는 리터럴이 있습니다: ${found[0].slice(0, 6)}… — 값은 템플릿에 쓰지 않고 {{secret.<id>.env}}로 변수 이름만 가리킵니다.`)

@@ -1,0 +1,2 @@
+# Rules
+<fill: first the premise — what a project must already have for this kit to fit. Then the rules, values and baselines the tasks obey, restated in plain sentences with every term of the source project explained. Each carries its reason and, where a value changed on the way, the value that works now. Say which values are starting points the installed project retunes and which task recomputes what depends on them. Never the name, paths, wording or IDs of the project it was learned in.>

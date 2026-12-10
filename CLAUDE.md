@@ -17,7 +17,7 @@
 ## 이 저장소
 스펙 주도 개발(SDD) 스킬셋 GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 모두 `gusta-` 접두어.
 
-스킬 20종 = spec 스킬 16 + 메타 스킬 4(gusta-send-issue·gusta-preference·gusta-init·gusta-update — 공통 규칙 없음). 진입점은 gusta-sketch(기획) → gusta-start(실행)다. gusta-design-mode·gusta-improve는 사용자가 직접 부를 때만 쓴다. 나머지는 진입점이 부르는 내부 스킬이다(이름으로 부를 수는 있다).
+스킬 21종 = spec 16 + 공통 규칙 없는 5(메타 gusta-send-issue·gusta-preference·gusta-init·gusta-update와 gusta-create-toolkit). 진입점은 gusta-sketch(기획) → gusta-start(실행)다. gusta-design-mode·gusta-improve·gusta-create-toolkit은 직접 부를 때만 쓴다. 나머지는 진입점이 부른다.
 
 ## 지도
 - `skills/<name>/`: `SKILL.md`(frontmatter `name`=폴더명·`description`), `references/`(필요할 때만 읽는 상세), `assets/`(템플릿), `agents/openai.yaml`(Codex 전용).
@@ -32,7 +32,7 @@
 - 모듈별 설계 결정과 그 이유: [docs/design-notes.md](docs/design-notes.md) — 그 모듈을 바꿀 때만 해당 절을 읽는다.
 
 ## 스킬 설계 원칙 (수정 시 유지할 것)
-1. **역할 분리**: 스킬마다 역할 하나이고, 서로의 영역을 침범하는 지시를 넣지 않는다. gusta-sketch=기획 진행자(대화로 단계별 구체화, 제품 코드는 고치지 않음), gusta-start=맡김 실행자(만든 태스크를 묻지 않고 실행, 요청 인자는 기획 한 조각으로), gusta-design-mode=말한 대로 코드만 고치는 디자인 진행자, gusta-improve=큰 개선 진행자(고르는 것은 사용자), gusta-create-ssot·gusta-update-ssot=기획자, gusta-create-task·gusta-implement-task=엔지니어, gusta-review-task=제출 커밋 리뷰어, gusta-review-code=리팩토링 제안자(채택은 사용자), gusta-doc-review=의미 보존 편집자, gusta-create-narrative=작가, gusta-manage-work=작업 묶음 조정자, gusta-self-improve·gusta-self-improve-remote=개선 조정자(로컬 공동 통합 / PR). 제안→전환: review-code 채택 → gusta-sketch가 태스크화, doc-review의 정책 변경 → gusta-update-ssot.
+1. **역할 분리**: 스킬마다 역할 하나이고, 서로의 영역을 침범하는 지시를 넣지 않는다. gusta-sketch=기획 진행자(대화로 단계별 구체화, 제품 코드는 고치지 않음), gusta-start=맡김 실행자(만든 태스크를 묻지 않고 실행, 요청 인자는 기획 한 조각으로), gusta-design-mode=말한 대로 코드만 고치는 디자인 진행자, gusta-improve=큰 개선 진행자(고르는 것은 사용자), gusta-create-ssot·gusta-update-ssot=기획자, gusta-create-task·gusta-implement-task=엔지니어, gusta-review-task=제출 커밋 리뷰어, gusta-review-code=리팩토링 제안자(채택은 사용자), gusta-doc-review=의미 보존 편집자, gusta-create-narrative=작가, gusta-create-toolkit=툴킷 저작자, gusta-manage-work=작업 묶음 조정자, gusta-self-improve·gusta-self-improve-remote=개선 조정자(로컬 공동 통합 / PR). 제안→전환: review-code 채택 → gusta-sketch가 태스크화, doc-review의 정책 변경 → gusta-update-ssot.
 2. **문서 먼저**: 문서 상태는 `spec/STATE.md`에, 세션 기록은 `vibe` 명령으로만 조정 브랜치 SESSIONS.md에 쓴다. 사용자와 지금 상호작용 중인 상태(디자인 중)는 그 checkout의 Git 디렉터리에 둔다(`src/interactive-state.mjs`).
 3. **공통 규칙**: spec 스킬 16개에 같은 5줄이 있다(예외는 gusta-create-architecture 1번). 바꾸면 전부 바꾼다 — `test/skill-rules.test.mjs`가 강제한다. cfg.level(expert/mid/novice)별 질문 방식은 각 스킬에 둔다.
 4. **표기 정본은 FORMAT**: 문서 골격은 FORMAT 골격 줄·assets 템플릿·`src/spec-lint.mjs`가 함께 움직인다. SETTINGS는 레지스트리가, SESSIONS는 `coord-doc` 파서와 쓰는 시점 검증이 함께 움직인다. 결정은 한 줄이 아니라 결정 블록(머리줄+들여쓴 하위 항목·표)이다.

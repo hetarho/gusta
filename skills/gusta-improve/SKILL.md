@@ -16,7 +16,7 @@ description: >-
 5. **읽기**: `vibe brief <ID> --summary`로 범위를 찾고 필요한 블록만 원문째 읽는다 — 출력의 complete·`next`가 덜 읽은 곳을 알려 준다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 요약·tail만 보고 전체는 파일로 남긴다.
 
 ## 1. 대상과 예산
-SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작하고 마감 응답(실패·주차 포함)에 summary·로컬 artifact를 붙인다(false면 실행하지 않음).
+SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작하고 마감 응답(실패·주차 포함)에 summary·로컬 artifact를 붙인다.
 - 대상은 사용자 지시. 없으면 `vibe observe show --json`, spec/review/의 보류 [?] finding, inbox parked(self-improve의 사람 판단)에서 후보를 보여 주고 하나를 고르게 한다.
 - 시작 전에 실행 수(변형 × 반복)와 시간 상한을 정한다. 다 쓰면 새 실행을 멈추고 그때까지의 수치로 보고한다.
 

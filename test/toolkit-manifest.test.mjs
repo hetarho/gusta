@@ -163,6 +163,7 @@ const TEMPLATES = [
   ['a secret is named by its env only', template('Build it', { notes: '- key {{secret.api.value}}' }), task, /풀 수 없는 자리표시자 \{\{secret\.api\.value\}\}/],
   ['an unknown secret placeholder', template('Build it', { notes: '- key {{secret.other.env}}' }), task, /풀 수 없는 자리표시자 \{\{secret\.other\.env\}\}/],
   ['an unclosed placeholder', template('Build it', { goal: 'Use {{intake.label.' }), task, /닫히지 않은 자리표시자/],
+  ['a raw task number names another project\'s task', template('Build it', { notes: '- as T204 did, reuse the helper' }), task, /태스크 번호를 직접 쓰지 않습니다\(T204\)[^\n]*\{\{task\.<key>\}\}/],
   ['every known placeholder resolves', template('Build {{kit.name}}', { goal: '{{intake.label}} {{intake.mode}} {{task.prepare}} {{kit.version}} {{kit.files}} {{ secret.api.env }}' }), task, null],
   ['a private key block is a secret literal', template('Build it', { notes: '- -----BEGIN RSA PRIVATE KEY-----' }), task, /비밀값처럼 보이는 리터럴/],
   ['a provider-style key is a secret literal', template('Build it', { notes: `- use sk-${'a1B2c3D4'.repeat(4)}` }), task, /비밀값처럼 보이는 리터럴/],

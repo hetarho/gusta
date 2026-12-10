@@ -8,7 +8,7 @@ import { agentPrompt } from '../src/agent-adapter.mjs'
 const BUDGET = {
   description: 340, // each frontmatter description: rides in every target session
   descriptions: 5200, // all of them together
-  commonRules: 1600, // the five common rules, repeated in 15 spec skills
+  commonRules: 1600, // the five common rules, repeated in every spec skill
   skill: 11200, // one SKILL.md
   skills: 122000, // every SKILL.md together
   unitContract: 3800, // gusta-start/references/unit.md

@@ -7,8 +7,9 @@ const HEADING = '## 공통 규칙 (모든 spec 스킬)'
 const MODE = '맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.'
 // The same five rules everywhere; only the bootstrap skill words rule 1 for a missing spec/.
 const EXCEPTIONS = { 1: ['gusta-create-architecture'] }
-// Meta skills review this skill set itself; they write no spec documents and carry no common rules.
-const META = ['gusta-send-issue', 'gusta-preference', 'gusta-init', 'gusta-update']
+// Skills that write no spec documents carry no common rules: the four meta skills work on this skill set itself,
+// and the toolkit author reads a project to write a package outside it.
+const META = ['gusta-send-issue', 'gusta-preference', 'gusta-init', 'gusta-update', 'gusta-create-toolkit']
 
 async function commonRules() {
   const result = new Map()
@@ -42,6 +43,25 @@ test('메타 스킬 gusta-preference는 공통 규칙 없이 CLI(vibe settings)�
   const text = await readFile(new URL('gusta-preference/SKILL.md', skillsRoot), 'utf8')
   assert.ok(!text.includes(HEADING)); assert.match(text, /vibe settings --json/); assert.match(text, /vibe settings --set/); assert.match(text, /직접 편집하지 않는다/)
   assert.match(text, /`agent-block`을 바꿨으면 `npx @haeram\/gusta agent-block`\(false로 바꿨으면 `--remove`\)을 실행/)
+})
+
+test('gusta-create-toolkit은 공통 규칙 없이 읽기 전용으로 근거를 모아 교훈을 고르게 하고, lint·새 세션 읽기·verify로 확인한다', async () => {
+  const read = (file) => readFile(new URL(`gusta-create-toolkit/${file}`, skillsRoot), 'utf8')
+  const text = await read('SKILL.md')
+  assert.ok(!text.includes(HEADING))
+  for (const pattern of [/완료 태스크를 옮기지 않는다/, /읽기 전용이다 — 코드·spec·STATE를 바꾸지 않는다/, /사용자가 직접 부를 때만/, /`vibe status --no-fetch --json`의 cfg\.lang·cfg\.level/, /`gusta`는 `npx @haeram\/gusta`/,
+    /`gusta toolkit harvest --match <낱말>`[^\n]*`--ref <결정 ID>`[^\n]*그 `다음`대로 읽는다/, /40개를 넘으면 결정별로 새 세션에 맡기고 교훈만 받는다/, /\[교훈 기록\]\(assets\/lessons\.md\)/,
+    /뺄 것·더할 것을 받는다/, /이 프로젝트의 코드를 실을지도 묻는다/, /\[골격\]\(assets\/kit\/\)[^\n]*`<fill: …>` 자리를 모두 채우고, 교훈마다 `home`을 적는다[^\n]*`gusta toolkit manifest`/,
+    /겪은 순서가 아니라 최종 구조의 의존 순서/, /태스크가 아니라 `Not:` 한 줄/, /앞 태스크로 올린다/, /이름·경로는 싣지 않고, 이 프로젝트만의 용어는 뜻을 풀어 쓴다/,
+    /`gusta toolkit lint <path> --source \.`를 통과시킨다\. 경고는 없애거나 남긴 이유를 보고한다/, /\[읽기 지시\]\(assets\/reader\.md\)와 패키지 폴더만 새 세션에 주고, 막는 지적이 없을 때까지 고친다\(최대 3회\)\. 남은 지적은 보고한다/,
+    /`gusta toolkit verify <path>`[^\n]*골격의 `sample\/`[^\n]*물어본 뒤 백그라운드[^\n]*돌리지 못했다고 보고한다/, /미해결로 실은 것, 직접 정한 기준/]) assert.match(text, pattern)
+  const lessons = await read('assets/lessons.md')
+  for (const pattern of [/^> fits: /m, /^- tried: [^\n]*one line per attempt/m, /^- failed: /m, /^- works: [^\n]*`open`[^\n]*`untested`/m, /^- check: [^\n]*`mine: <threshold>`/m, /^- evidence: [^\n]*`\(alt: …\)`/m, /^- home: <filled when the tasks are written/m,
+    /No evidence, no lesson/, /an intake question, never a fixed value/, /^## carried$/m, /^## dropped$/m]) assert.match(lessons, pattern)
+  // The reader is told what blocks an implementing session, and nothing about the source.
+  const reader = await read('assets/reader.md')
+  for (const pattern of [/You know nothing else about where it came from/, /`npx @haeram\/gusta toolkit manifest`/, /in dependency order/, /with the answers of `verify\.answers`/, /counts as given only where the package says so/, /^1\. missing input/m, /^2\. contradiction/m, /^3\. cannot follow[^\n]*a rule open to two readings on which a check or a later task depends/m,
+    /as conditional, and say which/, /`file:line`/, /If nothing blocks, say so in the first line/, /at most ten lines/]) assert.match(reader, pattern)
 })
 
 test('spec 스킬은 gusta-sketch·gusta-self-improve·gusta-improve를 포함해 16종이고 모두 공통 규칙 5줄을 가진다', async () => {

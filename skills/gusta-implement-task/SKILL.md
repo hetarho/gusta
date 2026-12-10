@@ -28,7 +28,7 @@ brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. �
 - **낮은 결합·높은 응집**: 한 모듈 한 책임, 바깥 세계(DB·네트워크·파일·시간·난수)는 경계에서 주입한다. 테스트가 무거워지면(실제 서비스·큰 fixture·timeout 상향) 테스트가 아니라 touches 안의 구조를 고쳐 순수 로직을 분리한다.
 - 새 함수·타입·상수 전에 `rg`로 기존 것을 찾아 재사용한다(impl notes의 공용 위치 우선). 조정 가능한 수치는 정의된 설정을 이름으로 읽고(impl notes에 숫자가 있어도), 새 설정은 실제로 읽히게 연결한다.
 - touches 밖은 고치지 않고 result limits에 남긴다 — 단독의 공용 helper 이동만 예외다(limits에 적는다). 결정을 적용해야 하는데 어느 태스크에도 없는 대상은 inbox `suggest`로 올리고 `[v]`로 체크하지 않는다.
-- 태스크 `ref:`가 브랜치면(gusta-sketch 프로토타입) 없을 때 원격에서 fetch해 `git diff HEAD...<ref>`를 참고한다 — 그대로 합치지 않고, touches·acceptance가 기준이다.
+- 태스크 `ref:`가 브랜치면 없을 때 원격에서 fetch해 `git diff HEAD...<ref>`를 참고한다 — 그대로 합치지 않고, touches·acceptance가 기준이다.
 - 단독 구현을 서브에이전트로 나누지 않는다.
 - explore는 시작 시각·timebox를 기록하고 측정값을 result에 쌓다가, 시간이 다 되면 exit대로 끝낸다.
 

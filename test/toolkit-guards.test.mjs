@@ -199,7 +199,7 @@ test('CLI: lint reports every violation and exits 1; unknown commands and option
   assert.equal(failed.code, 1); assert.match(failed.stderr, /오류: 툴킷 패키지가 규칙을 위반합니다\.\n  - toolkit\.json: 알 수 없는 키 price\n  - tasks\[0\]\.judgment: high\|low\n/)
   const json = await cli(['lint', bad, '--json'])
   assert.equal(json.code, 1); assert.equal(JSON.parse(json.stdout).errors.length, 2)
-  assert.equal((await cli(['lint', KIT])).stdout, '통과: sample-kit@1.0.0 — 태스크 3개\n')
+  assert.match((await cli(['lint', KIT])).stdout, /^통과: sample-kit@1\.0\.0 — 태스크 3개\n다음: [^\n]*gusta toolkit verify [^\n]*\n$/)
   assert.match((await cli(['install', KIT])).stderr, /알 수 없는 toolkit 명령: install/)
   assert.match((await cli(['lint'])).stderr, /toolkit lint <path>이 필요합니다/)
   assert.match((await cli(['lint', KIT, '--bind', 'ARCH-1'])).stderr, /지원하지 않는 옵션: --bind/)

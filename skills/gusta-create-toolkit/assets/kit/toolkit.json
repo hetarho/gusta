@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "name": "kit-name",
+  "version": "0.1.0",
+  "title": "<fill: what a project has once this kit has run>",
+  "description": "<fill: one line — what it builds, and what a project must already have for it to fit>",
+  "requires": { "gusta": ">=0.19.0" },
+  "intake": [
+    { "id": "target", "question": "<fill: something the tasks need that differs per project — a choice no lesson settles, or where the project keeps what the tasks read or call?>", "type": "text", "required": true }
+  ],
+  "tasks": [
+    { "key": "foundation", "template": "tasks/foundation.md", "judgment": "low" },
+    { "key": "first-slice", "template": "tasks/first-slice.md", "dep": ["foundation"], "judgment": "high" },
+    { "key": "wire-in", "template": "tasks/wire-in.md", "dep": ["first-slice"], "judgment": "high" }
+  ],
+  "files": [
+    { "from": "files/rules.md", "to": "rules.md" }
+  ],
+  "outputs": [
+    { "id": "result", "path": "out/result", "kind": "<fill: what the last task leaves behind, at the path above>" }
+  ],
+  "verify": {
+    "commands": ["<fill: a command that exits 0 in the sample project only when the finished kit works>"],
+    "answers": { "target": "sample" },
+    "sample": "sample"
+  }
+}

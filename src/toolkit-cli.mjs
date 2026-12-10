@@ -1,8 +1,9 @@
-// gusta toolkit <add|update|remove|status|lint|verify>: argument parsing, the terminal interview
+// gusta toolkit <add|update|remove|status|harvest|manifest|lint|verify>: argument parsing, the terminal interview
 // and what a person reads. No output ever carries a secret value: results hold names and states only.
 import { createInterface } from 'node:readline/promises'
 import { toolkitAdd, toolkitUpdate, toolkitRemove, toolkitStatus } from './toolkit.mjs'
-import { lintToolkit } from './toolkit-manifest.mjs'
+import { toolkitHarvest, toolkitLint } from './toolkit-author.mjs'
+import { MANIFEST_GUIDE } from './toolkit-manifest.mjs'
 import { toolkitVerify } from './toolkit-verify.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -14,7 +15,16 @@ const HELP = `툴킷 (묶어 둔 태스크 템플릿을 프로젝트에 설치�
   toolkit remove <name> [--purge-secrets] [--dry-run]
                                     todo 태스크와 STATE 행 제거, 시작·완료한 태스크는 보존. secret 값은 --purge-secrets일 때만 삭제
   toolkit status                    설치된 툴킷·버전, 태스크별 현재 st, 산출물 유무, secret 유무, 사용액/상한
-  toolkit lint <path>               (제작자) toolkit.json 규칙·템플릿·자리표시자·touches·secret 리터럴 검사
+  toolkit harvest [--match <낱말> ...] [--ref <도메인|결정 ID> ...] [--tasks <T###|T###..T###> ...] [--paths <경로 접두어> ...] [--top <n>]
+                                    (제작자) 이 프로젝트에서 고쳐 쓴 흔적을 읽기 전용으로 모은다: 범위의 태스크, 나중 태스크가 goal에서 다시 부른 태스크와
+                                    기대는 태스크, 범위의 결정과 그 old→new 변경, 기각·삭제된 결정, 맡김이 정하며 버린 대안(세션 보고서·결정함), 건드린
+                                    경로와 없어진 경로를 옮긴 태스크, 이 기기가 다시 돌린 단위. 범위 없이 실행하면 도메인별 요약만 낸다. --match는
+                                    제목·goal의 낱말로 태스크를, 본문의 낱말로 결정을 찾는다. 종류가 다른 범위는 모두 만족하는 태스크만 남긴다.
+                                    출력은 --top으로 묶은 읽을 목록이고 잘리지 않은 전체(결정 전문 포함)는 --json
+  toolkit manifest                  (제작자) toolkit.json의 항목과 템플릿·자리표시자 규칙
+  toolkit lint <path> [--source <프로젝트 경로>]
+                                    (제작자) toolkit.json 규칙·템플릿·자리표시자·touches·secret 리터럴·채우지 않은 골격 자리 검사. --source를 주면 그
+                                    프로젝트의 태스크·결정 ID가 남았는지(오류), 경로·이름이 남았는지(경고)도 본다 — verify.sample 폴더 제외
   toolkit verify <path> [--sample <project dir>] [--out <dir>] [--adapter <json>] [--max-hours <n>] [--keep] [--secret <ENV>=<값> ...]
                                     (제작자) 표본 프로젝트 사본에 설치하고 맡김 loop로 끝까지 돌려 판정(JSON): 태스크 전부 done·outputs 존재·
                                     verify.commands 종료 코드 0. 원격 없는 임시 저장소에서만 돌고 push하지 않으며 --keep이 없으면 지운다
@@ -30,11 +40,14 @@ toolkit.json의 files·템플릿은 패키지 안의 파일이어야 한다(패�
 `
 
 const allowed = {
-  add: ['answers', 'bind', 'secret'], update: ['answers', 'bind', 'secret'], remove: [], status: [], lint: [],
+  add: ['answers', 'bind', 'secret'], update: ['answers', 'bind', 'secret'], remove: [], status: [], lint: ['source'],
+  harvest: ['match', 'ref', 'tasks', 'paths', 'top'], manifest: [],
   verify: ['sample', 'out', 'adapter', 'max-hours', 'secret'],
 }
-const flags = { add: ['dry-run'], update: ['dry-run'], remove: ['dry-run', 'purge-secrets'], status: [], lint: [], verify: ['keep'] }
-const actions = { add: toolkitAdd, update: toolkitUpdate, remove: toolkitRemove, status: toolkitStatus, lint: lintToolkit, verify: toolkitVerify }
+const flags = { add: ['dry-run'], update: ['dry-run'], remove: ['dry-run', 'purge-secrets'], status: [], harvest: [], manifest: [], lint: [], verify: ['keep'] }
+// Options a command takes more than once.
+const repeated = ['secret', 'match', 'ref', 'tasks', 'paths']
+const actions = { add: toolkitAdd, update: toolkitUpdate, remove: toolkitRemove, status: toolkitStatus, harvest: toolkitHarvest, manifest: async () => ({ schemaVersion: 1, ok: true, guide: MANIFEST_GUIDE }), lint: toolkitLint, verify: toolkitVerify }
 const camel = (key) => key.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
 
 // A value typed at the terminal without echo (a secret): raw mode, nothing written back.
@@ -68,6 +81,7 @@ function terminalAsk() {
 const out = (line = '') => process.stdout.write(`${line}\n`)
 // Text a package supplied, as one terminal line: its control characters are not ours to replay.
 const plain = (value) => String(value).replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ')
+const short = (value, size) => { const line = plain(value); return line.length > size ? `${line.slice(0, size - 1)}…` : line }
 const secretLine = (secret) => `  ${secret.env}: ${secret.state ?? (secret.present ? 'provided' : 'missing')}${secret.required ? ' (필수)' : ''}`
 
 function printInstall(result) {
@@ -114,16 +128,80 @@ function printLint(result) {
   for (const warning of result.warnings) out(`경고: ${warning}`)
   if (!result.ok) throw new SkillPackageError('툴킷 패키지가 규칙을 위반합니다.', result.errors)
   out(`통과: ${result.name}@${result.version} — 태스크 ${result.tasks}개`)
+  if (result.next) out(`다음: ${result.next}`)
 }
 
-const printers = { add: printInstall, update: printInstall, remove: printRemove, status: printStatus, lint: printLint }
+// What the author reads first, bounded by --top: the result itself (--json) is the whole record.
+const LISTED = 40
+export function harvestLines(result) {
+  const lines = [], out = (line) => lines.push(line)
+  if (!result.scope) {
+    out(`끝난 태스크 ${result.done}개 — 도메인별 (태스크 · 나중 태스크가 goal에서 다시 부른 태스크 · 결정 · 바뀐 횟수 ✎ · 기각):`)
+    for (const row of result.domains) out(`  ${row.domain}: ${row.tasks} · ${row.named} · ${row.decisions} · ✎${row.modified} · ${row.rejected}`)
+    out(`다음: ${result.next}`)
+    return lines
+  }
+  const { scope, top } = result, more = (list) => list.length > top ? [`  … 외 ${list.length - top}개 (--top <n> 또는 --json)`] : []
+  const given = [...scope.match, ...scope.ref, ...scope.tasks, ...scope.paths]
+  out(`범위: 끝난 태스크 ${scope.count}개 (${scope.first}–${scope.last}${scope.from ? `, ${scope.from}–${scope.to}` : ''})${given.length ? ` · ${given.join(' ')}` : ''}`)
+  const byId = new Map(result.tasks.map((task) => [task.id, task])), corrected = new Set(result.corrected), reused = new Set(result.reused)
+  // The scope itself is the reading list while it is small enough to read.
+  if (scope.count <= LISTED) for (const task of result.tasks) out(`  ${task.id} ${task.done ?? '-'} ${short(plain(task.title), 100)}${corrected.has(task.id) ? ' [고침]' : ''}${reused.has(task.id) ? ' [기댐]' : ''}${task.explore ? ' [explore]' : ''}`)
+  else out(`  (태스크가 ${LISTED}개를 넘어 목록을 생략합니다 — 범위를 좁히거나 --json)`)
+  if (result.matched.length) {
+    out('이 낱말이 있는 결정 (첫 줄이 먼저 말하는 순 · 인용한 끝난 태스크 수) — 그 기능의 결정이면 --ref로 범위를 다시 잡는다:')
+    for (const decision of result.matched.slice(0, top)) out(`  ${decision.id}${decision.status === 'rejected' ? ' [x]' : ''} · ${decision.tasks} — ${short(decision.head, 150)}`)
+    for (const line of more(result.matched)) out(line)
+  }
+  const tasks = (ids, goal) => {
+    for (const task of ids.slice(0, top).map((id) => byId.get(id))) {
+      const seen = [task.commits ? `커밋 ${task.commits}` : null, task.units ? `단위 ${task.units}${task.failed ? ` (실패 ${task.failed})` : ''} ${task.minutes}분` : null].filter(Boolean).join(' · ')
+      out(`  ${task.id} ${plain(task.title)}${seen ? ` · ${seen}` : ''}`)
+      const namings = task.namedBy.filter((naming) => ['title', 'goal'].includes(naming.where) === goal)
+      for (const naming of namings.slice(0, 2)) out(`    ${naming.by}${naming.inScope ? '' : ' (범위 밖)'} ${naming.where}: ${short(naming.text, 190)}`)
+      if (namings.length > 2) out(`    … 외 ${namings.length - 2}개 태스크`)
+    }
+    for (const line of more(ids)) out(line)
+  }
+  out(result.corrected.length ? '다시 고친 태스크 (나중 태스크가 goal에서 부르거나 이 기기가 다시 돌림; 범위 안에서 부른 것 먼저):' : '나중 태스크가 goal에서 다시 부르거나 이 기기가 다시 돌린 태스크가 없습니다.')
+  tasks(result.corrected, true)
+  if (result.reused.length) { out('나중 태스크들이 기대는 태스크 (앞 태스크로 올릴 후보; 범위 안에서 부른 것 먼저):'); tasks(result.reused, false) }
+  out('이 범위의 결정 (이 범위의 것일수록 먼저 · 범위 태스크/전체 인용 · 범위 동안 바뀐 횟수 ✎):')
+  for (const decision of result.decisions.slice(0, top)) {
+    out(`  ${decision.id}${decision.status === 'rejected' ? ' [x]' : decision.status === 'decided' ? '' : ` (${decision.status})`} · ${decision.tasks}/${decision.of} · ✎${decision.during}${decision.modified > decision.during ? ` (전체 ${decision.modified})` : ''}${decision.head ? ` — ${short(decision.head, 130)}` : ''}`)
+    for (const change of decision.changes.filter((entry) => entry.during).slice(0, 2)) out(`    r${change.rev} ${change.date} ${short(change.summary, 170)}`)
+  }
+  for (const line of more(result.decisions)) out(line)
+  if (result.rejected.length + result.removed.length) out('기각·삭제된 결정 (가 본 길):')
+  for (const decision of result.rejected.slice(0, top)) out(`  ${decision.id} [x] ${short(decision.head, 200)}`)
+  for (const decision of result.removed.slice(0, top)) out(`  ${decision.id} 삭제 r${decision.rev} ${decision.date} ${short(decision.summary, 170)}`)
+  for (const line of more(result.rejected)) out(line)
+  // First the lines about this scope's own decisions, and among them those naming the options not taken: paths nobody has to try again.
+  const about = new Set(result.decisions.filter((decision) => decision.tasks * 2 >= decision.of).map((decision) => decision.id))
+  const rank = (line) => (line.refs.some((ref) => about.has(ref)) ? 2 : 0) + (/\(alt:/.test(line.text) ? 1 : 0)
+  const left = [...result.reports, ...result.inbox].sort((a, b) => rank(b) - rank(a))
+  if (left.length) out('맡김이 정한 것과 버린 대안·남긴 일 (세션 보고서 spec/reports/·결정함):')
+  for (const line of left.slice(0, top)) out(`  ${line.date} ${line.kind} ${line.file ? '' : `${line.refs.join(' ')}: `}${short(line.text, 230)}${line.file ? ` [${line.file.replace('spec/reports/', '')}]` : ''}`)
+  for (const line of more(left)) out(line)
+  const place = (entry) => `${entry.path} (${entry.tasks}${entry.exists === false ? `, 없음${entry.lastLater.length ? ` → ${entry.lastLater.join(' ')}` : ''}` : ''})`
+  if (result.paths.length) out(`건드린 경로 (태스크 수): ${result.paths.slice(0, 8).map(place).join(' · ')}${result.paths.length > 8 ? ` … 외 ${result.paths.length - 8}곳` : ''}`)
+  if (result.explore.length) out('explore 태스크 (측정·조사 결과가 acceptance·result에 있음):')
+  for (const task of result.explore.slice(0, top)) out(`  ${task.id} ${plain(task.title)} — ${short(task.outcome ?? '', 170)}`)
+  if (result.notes.length) out('이 기기의 관찰 메모:')
+  for (const note of result.notes.slice(0, top)) out(`  ${note.date} ${short(note.text, 200)}`)
+  if (!result.device.observed) out('(이 기기에는 이 범위의 단위 실행 기록·관찰 메모가 없습니다 — 다시 돌린 단위는 문서에 남은 흔적으로만 보입니다.)')
+  out(`다음: ${result.next}`)
+  return lines
+}
+
+const printers = { add: printInstall, update: printInstall, remove: printRemove, status: printStatus, harvest: (result) => { for (const line of harvestLines(result)) out(line) }, manifest: (result) => process.stdout.write(result.guide), lint: printLint }
 
 async function dispatch(args) {
   if (!args.length || args.includes('--help') || args.includes('-h')) { process.stdout.write(HELP); return }
   const action = args.shift()
   if (!Object.hasOwn(actions, action)) throw new SkillPackageError(`알 수 없는 toolkit 명령: ${action}`)
   const options = {}
-  if (action !== 'status') {
+  if (!['status', 'harvest', 'manifest'].includes(action)) {
     if (!args[0] || args[0].startsWith('-')) throw new SkillPackageError(`toolkit ${action} ${action === 'remove' ? '<name>' : '<path>'}이 필요합니다.`)
     options[action === 'remove' ? 'name' : 'path'] = args.shift()
   }
@@ -136,7 +214,7 @@ async function dispatch(args) {
     if (!argument.startsWith('--') || !['target', ...allowed[action]].includes(key)) throw new SkillPackageError(`지원하지 않는 옵션: ${argument.split('=')[0]}`)
     const value = equals === -1 ? args.shift() : argument.slice(equals + 1)
     if (!value || (equals === -1 && value.startsWith('--'))) throw new SkillPackageError(`--${key} 값이 필요합니다.`)
-    if (key === 'secret') (options.secret ??= []).push(value)
+    if (repeated.includes(key)) (options[key] ??= []).push(value)
     else options[key === 'target' ? 'targetRoot' : camel(key)] = value
   }
   const interactive = ['add', 'update'].includes(action) && !options.json && !options.dryRun && process.stdin.isTTY

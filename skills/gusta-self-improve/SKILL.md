@@ -16,7 +16,7 @@ description: >-
 5. **읽기**: `vibe brief <ID> --summary`로 범위를 찾고 필요한 블록만 원문째 읽는다 — 출력의 complete·`next`가 덜 읽은 곳을 알려 준다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 요약·tail만 보고 전체는 파일로 남긴다.
 
 ## 1. 호출과 실행 준비
-SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작한다. 최상위 대화는 마감(할 일 없음·실패·주차 포함)에 Markdown 파일을 저장하고 최종 **채팅**에 summary·reportFile 링크를 전달한다(JSON artifact만으로 끝내지 않음, false면 실행하지 않음).
+SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작한다. 최상위 대화는 마감(할 일 없음·실패·주차 포함)에 Markdown 파일을 저장하고 최종 **채팅**에 summary·reportFile 링크를 전달한다(JSON artifact만으로 끝내지 않음).
 
 호출은 이번 범위의 동작 보존 개선을 채택해 로컬에 통합하라는 위임이다 — 후보마다 사람에게 묻지 않는다. 지속 정책이 있으면 범위·예산을 이어받고, 없으면 이번 범위·예산·권한을 review notes와 보고서에 기록한다. 호출만으로 상시 스케줄·큰 변화·원격 발행 권한이 생기지 않는다. 예산(시간)이 다 되면 새 채택을 멈추고 완료·남은 일·남은 일의 ETA를 한 메시지로 먼저 보고한다 — 기본은 이미 제출된 레인만 마치고, 그 이상은 사용자가 정한다.
 

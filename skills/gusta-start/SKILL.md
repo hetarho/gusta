@@ -27,9 +27,9 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
    - `settings.unset`에 `agents`: gusta-init으로 보낸다.
 4. 쓰기 전에 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다.
 5. 규칙·동작을 바꾸는 요청이면 [요청 실행](references/request.md)을 읽는다.
-6. 실행 정보를 한 번 보여 주고 답을 기다리지 않고 시작한다: 맨 위에 `vibe status`의 `attention`(반영을 기다리는 관문·보류된 세션과 붙여 넣을 명령), 대상 태스크(ID·제목), dep 순서·병렬(lane), 마감, 검증 단계(`phaseGates` 포함), 반영 설정(land·land-via·push), 단위별 배정(`vibe loop --dry-run`의 `routing`), 다른 세션·기기의 진행(`others` — `pushed:false`는 "아직 push 안 됨")과 건너뛸 태스크(`held`·`unlanded`), 결정함 미확인 수, 완료 알림 연결 여부, ARCH의 [제품 지원](../gusta-create-architecture/references/product-support.md) 단계(미정이면 최초 기획 연결부터 한다).
+6. 실행 정보를 한 번 보여 주고 답을 기다리지 않고 시작한다: 맨 위에 `vibe status`의 `attention`(붙여 넣을 명령까지), 대상 태스크(ID·제목), dep 순서·병렬(lane), 마감, 검증 단계(`phaseGates` 포함), 반영 설정(land·land-via·push), 단위별 배정(`vibe loop --dry-run`의 `routing`), 다른 세션·기기의 진행(`others` — `pushed:false`는 "아직 push 안 됨")과 건너뛸 태스크(`held`·`unlanded`), 결정함 미확인 수, 완료 알림 연결 여부, ARCH의 [제품 지원](../gusta-create-architecture/references/product-support.md) 단계(미정이면 최초 기획 연결부터 한다).
 7. 위 dry-run의 `verify`(`declared`·`partial`·계획)와 변경된 입력만 확인한다. 미연결·달라진 범위만 [검증 절차](references/verification.md)대로 보완하고, init/update에서 연결한 지침 전체를 다시 조사하지 않는다.
-8. preflight가 사람만 고칠 수 있는 문제(needsUser: 권한 규칙·인증·원격)로 실패하면 목록과 고칠 방법을 한 번 묻는다 — 실행 중 유일한 질문이다. 고쳐지지 않으면 멈춘다.
+8. preflight가 사람만 고칠 수 있는 문제(needsUser: 권한 규칙·인증·원격)로 실패하면 목록과 고칠 방법을 한 번 묻는다. 고쳐지지 않으면 멈춘다.
 
 ## 2. 실행 — 이 대화가 오케스트레이터
 - `vibe loop --tag <tag> --json`이 단위마다 새 세션을 띄운다(`--provider`를 붙이지 않는다). loop 옵션(마감·`--tasks`·단위 상한·권한 모드)과 실행 중 설정 변경·취소·정지는 [세션 절차](references/session.md)를 먼저 읽는다.
@@ -39,7 +39,7 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 
 | 상황 | 다음 |
 |---|---|
-| dep 충족 todo·자기 doing | `vibe loop` — 단위가 태스크 1개씩 gusta-implement-task로 |
+| dep 충족 todo·자기 doing | `vibe loop` |
 | 작은 버그·문구·스타일 수정 요청 | 아래 경량 경로 |
 | route repair(FORMAT 밖 st, 손으로 닫은 태스크) | 문서·STATE를 FORMAT에 맞게 복구하고 gusta-implement-task 5절로 마감 후 lint(정상 완료 기록 보존) |
 | inbox 정리 요청 | `vibe inbox list`에서 확인받은 것만 `vibe inbox resolve --id <id> --log '<한 줄>'`(결정을 바꾸는 요청은 /gusta-sketch) |
@@ -66,4 +66,4 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 ## 5. 마감
 - 측정을 시작한 최상위 대화는 [사용량 보고](references/usage.md)로 Markdown을 저장하고 최종 채팅에 summary·reportFile 링크를 전달한다(할 일 없음·실패·주차도 동일, JSON artifact만으로 끝내지 않는다).
 - 종료 영수증으로 목표 완료나 실제 중단 사유를 확인한 뒤 보고한다: 검증 실패·시도 횟수, 남은 수정 태스크, push 여부·원격 SHA, 보고서, agent acceptance의 수행/실패/미실행. 기준에서 빠진 시나리오가 있는지 사용자에게 확인을 요청하되 답을 기다리지 않는다.
-- 돌아온 사용자는 새 대화에서 `/gusta-start`로 잇는다 — 상태는 보고서·결정함·loop.json에 남아 있다.
+- 돌아온 사용자는 새 대화에서 `/gusta-start`로 잇는다.

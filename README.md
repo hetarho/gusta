@@ -100,6 +100,7 @@ Spec documents are written in compact English; interviews, questions and reports
 | `/gusta-self-improve` | Your session approves improvement proposals in a dedicated worktree/session branch and submits reviewed changes for shared candidate verification and integration — no PR |
 | `/gusta-self-improve-remote` | Within a scope and budget you delegate once, finds problems, measures, implements, gets an independent review and opens a PR |
 | `/gusta-improve` | Large or risky improvements (a big refactor, what self-improve parks for a person): turns them into hypothesis variants, runs the same task on each (`vibe ab bench`) to compare tokens, time and passing checks, and hands the one you pick to planning |
+| `/gusta-create-toolkit` | Writes a toolkit package from what this project learned the hard way — tasks a later task had to correct, decisions that changed or were rejected, options an unattended session did not take — so another project implements the same thing in one pass. You pick which lessons go in; this project is only read |
 | `/gusta-init` | Asks only the unset settings (branch strategy, automatic version bumps, the managed gusta block in CLAUDE.md/AGENTS.md) and saves them to `spec/SETTINGS.md` |
 | `/gusta-preference` | Shows `spec/SETTINGS.md` as a table and changes only the values you name |
 | `/gusta-update` | Reinstalls the skills, migrates `spec/`, checks project rules and lands the verified update according to the project's branch and push settings |
@@ -134,9 +135,13 @@ npx @haeram/gusta toolkit add ./sample-kit --answers answers.json   # install: t
 npx @haeram/gusta toolkit status                  # versions, each task's state, outputs, secrets present, spend against cap
 npx @haeram/gusta toolkit update ./sample-kit     # a newer version: only tasks not started are rewritten
 npx @haeram/gusta toolkit remove sample-kit       # drop its not-started tasks, keep started and finished ones
-npx @haeram/gusta toolkit lint ./sample-kit       # author: manifest, templates, placeholders
+npx @haeram/gusta toolkit harvest --match <word>  # author: where this project's finished work was corrected or leaned on, and what its sessions decided against (read-only); --ref <decision ID> once you know it, no scope = one row per domain
+npx @haeram/gusta toolkit manifest                 # author: every toolkit.json key, the template sections and the placeholders
+npx @haeram/gusta toolkit lint ./sample-kit --source .   # author: manifest, templates, placeholders, unfilled scaffold slots, and nothing of the source project (IDs, paths, name) left in the package
 npx @haeram/gusta toolkit verify ./sample-kit     # author: install into a copy of the kit's sample project and run it to the end
 ```
+
+A toolkit is written with `/gusta-create-toolkit`. It does not copy finished tasks: it turns the trial and error into lessons — what was tried first, why it failed, what works now, the check that catches the mistake — and writes new tasks a first-time session can follow without repeating it. Lint reads each file alone, so a draft that passes is then read by a fresh session that has only the package, until nothing blocks an implementing session (a missing input, two places that disagree, an instruction that cannot be followed); `toolkit verify` is the real run, in the sample project the package carries.
 
 `add` asks the kit's intake questions once — at a terminal, or from `--answers` — and fixes the answers in `spec/kits/<name>/INTAKE.md`, so unattended sessions read them instead of asking. Task numbers come from the planning branch's reservation, never from the local maximum. Secret values never enter the repository: they stay on the device in `<config home>/gusta/secrets/<project key>/<name>.env`, and the spec records only each variable's name and whether it is provided. An unattended loop hands the value to its unit sessions as an environment variable only; when a unit writes the value into the repository, committed or not, that work is set aside on a local ref of this device and its task is parked — nothing of it is pushed or landed. Once a kit reaches a secret's `spendCap`, no more of its tasks start. Selling, payment and licensing are not GUSTA's: the manifest's `commerce` is shown as written, and an optional `hooks.license-check` command may refuse the install (`gusta toolkit --help`).
 

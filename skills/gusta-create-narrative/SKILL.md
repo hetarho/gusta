@@ -37,6 +37,6 @@ description: >-
 스펙에서 핵심 발췌 → 독자의 언어로 요약 → 이야기로 연결 순서로 쓴다. references/korean-style.md 규칙집을 적용하고 완성 후 그 '퇴고' 절차대로 두 번 퇴고한다.
 
 ## 5. 작성·마감
-- `spec/NARRATIVE.md` 첫 줄에 낡음 감지용 스탬프: `> as of ARCH@2 BM@3 | 260905 | 독자: 팀 동료`
+- `spec/NARRATIVE.md` 첫 줄에 스탬프: `> as of ARCH@2 BM@3 | 260905 | 독자: 팀 동료`
 - 초안을 보여 주고 피드백을 1회 반영한다.
 - `vibe log` 1줄. STATE의 ssot·tasks 표와 next는 건드리지 않는다.

@@ -100,6 +100,7 @@ spec 문서는 영어 압축 표기로, 인터뷰·질문·보고는 사용자 �
 | `/gusta-self-improve` | 전용 worktree·세션 브랜치에서 개선 제안을 승인하고 검토된 결과를 공동 후보로 검수·통합 — PR 없음 |
 | `/gusta-self-improve-remote` | 한 번 위임한 범위·예산 안에서 문제를 찾아 측정·구현·독립 검토 후 PR |
 | `/gusta-improve` | 큰 개선(대규모 리팩터링, self-improve가 사람 판단으로 미룬 일)을 가설 변형으로 만들어 같은 작업을 변형마다 돌려(`vibe ab bench`) 토큰·시간·검사 통과를 비교하고, 고른 안을 기획으로 넘김 |
+| `/gusta-create-toolkit` | 이 프로젝트가 헤매며 알아낸 것(나중 태스크가 다시 고친 태스크, 바뀌거나 기각된 결정, 맡김이 정하며 버린 대안)을 근거로, 다른 프로젝트가 같은 것을 한 번에 구현할 태스크 묶음(툴킷 패키지)을 새로 씀. 실을 교훈은 사용자가 고르고, 이 프로젝트는 읽기만 함 |
 | `/gusta-init` | 미정인 설정(브랜치 전략, 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록)만 묻고 `spec/SETTINGS.md`에 저장 |
 | `/gusta-preference` | `spec/SETTINGS.md`를 표로 보여 주고, 말한 값만 바꿈 |
 | `/gusta-update` | 스킬 재설치와 `spec/` 이관을 검증하고 프로젝트의 브랜치·push 설정대로 반영 |
@@ -134,9 +135,13 @@ npx @haeram/gusta toolkit add ./sample-kit --answers answers.json   # 설치: �
 npx @haeram/gusta toolkit status                  # 버전·태스크별 상태·산출물·secret 유무·사용액/상한
 npx @haeram/gusta toolkit update ./sample-kit     # 새 버전: 시작하지 않은 태스크만 다시 씀
 npx @haeram/gusta toolkit remove sample-kit       # 시작하지 않은 태스크 제거, 시작·완료한 것은 보존
-npx @haeram/gusta toolkit lint ./sample-kit       # 제작자: 매니페스트·템플릿·자리표시자 검사
+npx @haeram/gusta toolkit harvest --match <낱말>   # 제작자: 이 프로젝트에서 고쳐 쓰고 기댄 흔적과 맡김이 버린 대안(읽기 전용) — 결정을 알면 --ref <결정 ID>, 범위 없이 실행하면 도메인별 요약
+npx @haeram/gusta toolkit manifest                 # 제작자: toolkit.json의 모든 항목, 템플릿 섹션, 자리표시자
+npx @haeram/gusta toolkit lint ./sample-kit --source .   # 제작자: 매니페스트·템플릿·자리표시자·채우지 않은 골격 자리 검사, 원본 프로젝트의 것(ID·경로·이름)이 남았는지
 npx @haeram/gusta toolkit verify ./sample-kit     # 제작자: 표본 프로젝트 사본에 설치해 끝까지 실행
 ```
+
+툴킷은 `/gusta-create-toolkit`으로 만듭니다. 완료 태스크를 옮기는 것이 아니라, 겪은 시행착오를 "먼저 한 것 → 왜 틀렸나 → 지금 되는 방식 → 그 실수를 잡는 검사"로 정리해 처음 하는 세션이 같은 곳에서 헤매지 않을 태스크를 새로 씁니다. lint는 파일을 하나씩만 보므로, 통과한 초안은 패키지만 받은 새 세션이 읽어 구현을 막는 것(어디서도 주지 않는 입력, 서로 어긋나는 두 곳, 따를 수 없는 지시)이 없을 때까지 고칩니다. 실제 실행은 패키지에 든 표본 프로젝트에서 도는 `toolkit verify`입니다.
 
 `add`는 툴킷의 intake 질문을 한 번만 묻고(터미널, 또는 `--answers`) 답을 `spec/kits/<name>/INTAKE.md`에 고정합니다. 맡긴 세션은 묻지 않고 그 답을 읽습니다. 태스크 번호는 로컬 최댓값이 아니라 기획 브랜치의 예약에서 받습니다. secret 값은 저장소에 들어가지 않습니다: 기기의 `<config home>/gusta/secrets/<project key>/<name>.env`에만 두고, spec에는 변수 이름과 제공 여부만 남깁니다. 맡긴 loop는 그 값을 단위 세션의 환경변수로만 넘기고, 단위가 값을 저장소에 쓰면(커밋이든 아니든) 그 작업을 이 기기의 로컬 ref로 떼어 내고 태스크를 주차합니다 — 아무것도 push·반영되지 않습니다. 지출 상한(`spendCap`)에 닿은 툴킷의 태스크는 더 시작하지 않습니다. 판매·결제·라이선스 발급은 GUSTA가 하지 않습니다: 매니페스트의 `commerce`는 적힌 대로 보여 주기만 하고, 선택 항목인 `hooks.license-check` 명령이 설치를 거절할 수 있습니다(`gusta toolkit --help`).
 

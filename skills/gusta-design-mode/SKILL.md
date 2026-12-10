@@ -38,5 +38,5 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 2. **실패 처리**: 확정된 디자인 때문에 바뀐 기대값(문구·스냅샷·시각 기준·선택자)은 테스트를 디자인에 맞춘다. 기능이 깨졌으면 디자인을 유지한 채 코드를 고친다. 디자인을 바꿔야만 고칠 수 있으면 사용자에게 묻는다. ok가 될 때까지 verify를 다시 돌린다.
 3. **커밋**: `vibe design end` → 디자인 변경·테스트 수정을 커밋 하나로 → `vibe log --text 'design <area>: <what>'`. verify 뒤 파일이 바뀌었으면 커밋 전에 verify부터 다시.
 4. **SSOT**: "SSOT 반영 필요"가 있으면 gusta-update-ssot로 반영한다.
-5. **공동 마감**: 소유 세션의 작업이 모두 끝났으면 `vibe integration finish --tag <tag> --json`(verify에 준 `--verify`도 넘긴다). push 없이 병합만 원하면 `--no-push` — land에 직접 merge하지 않는다. 로컬 task 통과를 전체 검증으로 주장하지 않고, 기다리는 중이면 후보·보류 이유를 보고한다.
+5. **공동 마감**: 소유 세션의 작업이 모두 끝났으면 `vibe integration finish --tag <tag> --json`. push 없이 병합만 원하면 `--no-push` — land에 직접 merge하지 않는다. 로컬 task 통과를 전체 검증으로 주장하지 않고, 기다리는 중이면 후보·보류 이유를 보고한다.
 6. **보고**: 바꾼 것·돌린 검사·커밋 SHA·SSOT 개정·push 여부, 개발 서버를 띄운 채 둔다는 것.

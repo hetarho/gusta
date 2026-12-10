@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- **A toolkit is written from what a project learned the hard way.**
+  `/gusta-create-toolkit` turns a project's trial and error into a record of
+  lessons — what was tried first, why it failed, what works now, the check
+  that catches the mistake, the evidence — lets the owner pick which go in,
+  and writes new task templates in the dependency order of the final
+  structure. Finished tasks are not copied: a dropped path becomes one
+  `Not:` line, what several tasks leaned on moves into an earlier task, and
+  a problem the source never fixed is carried as open, not as a remedy. The
+  scaffold asks for what a first draft leaves out: how the tasks get what
+  the project already has (and a stand-in to check against), the task that
+  connects the result to the project's real entry point, and the smallest
+  sample project the kit fits. The skill only reads the project and carries
+  no common rules.
+- `gusta toolkit harvest [--match <word>] [--ref <ID>] [--tasks
+  <T###..T###>] [--paths <prefix>]` gathers that evidence without changing
+  anything: the scope's tasks, those a later goal names again (corrected)
+  apart from those later ones lean on, every decision the scope's tasks cite
+  ordered by how much it is the scope's own with the `old→new` changes made
+  while the work went on, rejected and removed decisions, what unattended
+  sessions decided with the options they did not take (session reports and
+  the inbox), touched paths with the later tasks that moved the ones now
+  gone, explore tasks, and what this device saw (units run again, failed
+  units, notes). `--match` finds a feature by a word: its tasks by title or
+  goal, its decisions by their text. The command prints a bounded reading
+  list; `--json` is the whole record, each decision's full text included.
+  Without a scope it prints one row per domain.
+- `gusta toolkit manifest` prints what an author writes: every
+  `toolkit.json` key, the template sections and the placeholders.
+- `gusta toolkit lint` reads every file the package ships and refuses a
+  scaffold slot (`<fill: …>`) nobody filled. With `--source <project>` it
+  also refuses the source project's task and decision IDs and warns of its
+  paths and name. A template that names a task by number (`T###`) is an
+  error everywhere: a kit's own tasks are named with `{{task.<key>}}`. A
+  passing lint names the next gate — a read by a fresh session that has only
+  the package — since lint reads each file alone.
+- Skill texts shortened elsewhere to keep the total within its budget; no
+  rule changed.
+
 ## 0.19.0
 
 Released: 2026-12-10.
