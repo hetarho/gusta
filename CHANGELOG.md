@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
+
+Released: 2026-12-10.
 
 - **A toolkit is written from what a project learned the hard way.**
   `/gusta-create-toolkit` turns a project's trial and error into a record of
