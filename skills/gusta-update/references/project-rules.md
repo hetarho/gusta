@@ -21,7 +21,7 @@
 - `settings`의 값·source·default·legacy와 버전 변경을 본다. 누락 키의 새 기본값도 동작이지 승인된 선택이 아니며, 이전 동작을 확인할 수 없으면 미확인이다.
 - 설정 소비 코드·package 스크립트·CI/workflow·호출 플래그와도 대조한다. 다르다는 것만으로 문서를 코드에 맞추지 않는다.
 - 활성 태스크 acceptance는 참조한 테스트·스크립트가 실제로 하는 범위로 대조한다. 전체 검사를 done 조건으로 요구하면 태스크의 변경 영향 검사+인계와 최종 관문의 전체 범위 실행·증거를 추천하되, 완료 시점/주체 변경은 승인받아 활성 계약도 함께 고친다. 미실행 검사를 통과로 쓰거나 필요한 범위를 없애지 않는다.
-- ARCH 검증 결정에 task/batch/CI 단계 선언이 없거나(lint 검토 후보) 태스크 단계에 느린 명령이 있으면(`vibe status`의 `taskChecks.slow`, runtime timings 근거) 같은 주제의 실제 차이다 — 단계 선언과 1분 넘는 검사의 batch 이동을 3절대로 권유한다.
+- ARCH 검증 결정에 task/batch/CI 단계 선언이 없거나(lint 검토 후보) 태스크 단계에 느린 명령이 있으면(`vibe status`의 `taskChecks.slow`) 같은 주제의 실제 차이다 — 단계 선언과 1분 넘는 검사의 batch 이동을 3절대로 권유한다. E2E는 production일 때만 CI에 둔다.
 - [제품 지원 정책](../../gusta-create-architecture/references/product-support.md)의 현재 결정을 실제 테스트·CI 행렬과 대조해 범위 밖 비용과 미확인을 보여 준다.
 - 테스트 감사(필수): `upgrade-context.testPolicy` 후보와 실제 스크립트 호출망·테스트 설정·대표 테스트·검사 계획·runtime timings를 읽어 유지/축소/agent 대체/CI 이동/미확인으로 처분한다. 태스크마다 도는 전체 스위트, 같은 SHA의 중복 CI/릴리스, 비용 큰 fixture·재시도, 소스 문자열/구현 추종 테스트, 선언하지 않은 브라우저 행렬을 찾는다. agent AC를 더하면 대체할 E2E/명령 범위의 제거·축소안을 [agent acceptance 기록](../../gusta-start/references/agent-checks.md)대로 비용·증거/담당자와 함께 낸다. 시간 자료가 없으면 unknown이며, 이름/개수만으로 검사를 지우지 않는다.
 - 검사마다 명령·범위·주체·단계/시점·적용 조건·입력·성공 재사용 조건을 실행 근거와 대조한다. package 스크립트·CI의 중첩 호출에서 같은 범위의 중복 실행을 찾고, 시간에 민감한 성능 검사가 병렬 검사와 자원을 다투면 분리한다. 문서/SSOT 변경은 실행 입력·빌드 설정·검증 환경에 미치는 영향으로 판정한다(일괄 재실행·일괄 제외 없음).

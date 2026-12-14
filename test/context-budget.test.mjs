@@ -7,7 +7,9 @@ import { agentPrompt } from '../src/agent-adapter.mjs'
 // today's sizes: raising one needs the same change to cut as much somewhere else.
 const BUDGET = {
   description: 340, // each frontmatter description: rides in every target session
-  descriptions: 5200, // all of them together
+  descriptions: 4200, // all of them together
+  router: 2800, // the single entry point
+  line: 300, // characters per instruction line
   commonRules: 1600, // the five common rules, repeated in every spec skill
   skill: 11200, // one SKILL.md
   skills: 122000, // every SKILL.md together
@@ -59,13 +61,29 @@ test('스킬 설명은 언제 부를지만 말한다: 하나와 전체의 상한
 
 test('SKILL.md 본문과 공통 규칙의 상한', async () => {
   const all = await skills()
-  for (const { name, text } of all) assert.ok(bytes(text) <= BUDGET.skill, over(`${name}/SKILL.md`, bytes(text), BUDGET.skill))
+  for (const { name, text } of all) {
+    const limit = name === 'gusta' ? BUDGET.router : BUDGET.skill
+    assert.ok(bytes(text) <= limit, over(`${name}/SKILL.md`, bytes(text), limit))
+    // Both bootstrap exceptions have their own first line. Measure every actual block.
+    const lines = text.split('\n')
+    const start = lines.indexOf('## 공통 규칙 (모든 spec 스킬)')
+    if (start < 0) continue
+    const size = bytes(lines.slice(start, start + 6).join('\n'))
+    assert.ok(size <= BUDGET.commonRules, over(`${name} common rules`, size, BUDGET.commonRules))
+  }
   const total = all.reduce((sum, { text }) => sum + bytes(text), 0)
   assert.ok(total <= BUDGET.skills, over('SKILL.md total', total, BUDGET.skills))
-  const sketch = all.find(({ name }) => name === 'gusta-sketch').text
-  const lines = sketch.split('\n')
-  const rules = lines.slice(lines.indexOf('## 공통 규칙 (모든 spec 스킬)'), lines.indexOf('## 공통 규칙 (모든 spec 스킬)') + 6).join('\n')
-  assert.ok(bytes(rules) <= BUDGET.commonRules, over('common rules', bytes(rules), BUDGET.commonRules))
+})
+
+test('SKILL.md와 단위 계약의 지침을 긴 한 줄로 합치지 않는다', async () => {
+  const files = await skills()
+  files.push({ name: 'gusta-start/references/unit.md', text: await readFile(new URL('skills/gusta-start/references/unit.md', root), 'utf8') })
+  for (const { name, text } of files) {
+    for (const [i, line] of text.split('\n').entries()) {
+      const length = [...line].length
+      assert.ok(length <= BUDGET.line, `${name}:${i + 1} — ${length}자 > ${BUDGET.line}자`)
+    }
+  }
 })
 
 test('loop 단위 프롬프트는 단위 계약만 싣는다: 계약·태스크 단위·태스크 없는 단위의 상한', async () => {

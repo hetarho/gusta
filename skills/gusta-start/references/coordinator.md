@@ -1,6 +1,6 @@
 # 조정자 절차 — gusta-start가 작업 묶음을 쓸 때
 
-SKILL.md 2절의 조건일 때만 쓴다. 아래 `work ...`·`vibe ...`는 `npx @haeram/gusta ...`의 축약이다. 이 세션은 전용 worktree에서 배정·결정·보고를 맡고, 최종 전체 검수·반영은 살아 있는 참여 세션이 모두 ready인 공유 통합 묶음의 한 소유자가 맡는다. 조정자가 구현 단위를 직접 고치지 않는다.
+SKILL.md 2절의 조건일 때만 쓴다. 조정자(시작 대화)는 구현 단위를 직접 고치지 않는다 — 전용 worktree에서 배정·결정·보고만 맡는다. 최종 전체 검수·반영은 살아 있는 참여 세션이 모두 ready인 공유 통합 묶음의 한 소유자가 맡는다. 아래 `work ...`·`vibe ...`는 `npx @haeram/gusta ...`의 축약이다.
 
 ## 1. 시작
 - 계획(태스크·STATE)을 커밋한 뒤:
@@ -27,6 +27,6 @@ SKILL.md 2절의 조건일 때만 쓴다. 아래 `work ...`·`vibe ...`는 `npx 
 - `wait`: 그대로 다시 호출한다.
 - 공동 통합이 대기면 응답의 `attention`·`nextAction`을 보고하고 [공유 검증 절차](verification.md)로 잇는다.
 - `complete`: 보고서에 묶음 브랜치·검증 커밋(push했다면 그 결과)을 남기고 마감한다. 끝난 단위의 worktree·브랜치는 실행기가 이미 정리했다. 묶음 브랜치는 기준 브랜치에 합쳐진 뒤 세션 마감의 `vibe prune`이 지운다.
-- `main-session`: 묶음에서 할 일은 끝났다. 남은 explore 태스크와 그 후속을 메인 세션에서 단독으로 진행한다(먼저 `vibe sync`).
+- `main-session`: 묶음에서 할 일은 끝났다. `vibe sync` 뒤 남은 explore 태스크와 그 후속을 `vibe loop --tasks`에 맡긴다.
 - `stalled`: 원인을 inbox `parked`·보고서에 남기고 묶음 밖의 다른 일로 간다 — 기다리지 않는다.
-- 실행기가 끝났는데 남은 일이 있으면 결과의 `outcome`·`failures`를 보고서 checks에 남기고, 검증 명령처럼 프로젝트 안에서 고칠 수 있는 원인은 고쳐 다시 실행한다. 권한·설정 파일·디스크처럼 권한 창이 뜰 일은 고치지 않고 parked로 남긴다(SKILL.md 3절).
+- 실행기가 끝났는데 남은 일이 있으면 결과의 `outcome`·`failures`를 보고서 checks에 남긴다. 검증 명령 같은 묶음 설정이 원인이면 `work configure`로 고쳐 다시 실행하고, 코드는 고치지 않는다. 권한·설정 파일·디스크처럼 권한 창이 뜰 일은 parked로 남긴다(SKILL.md 3절).

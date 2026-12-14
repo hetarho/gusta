@@ -4,9 +4,8 @@ import test from 'node:test'
 
 const skillsRoot = new URL('../skills/', import.meta.url)
 const HEADING = '## 공통 규칙 (모든 spec 스킬)'
-const MODE = '맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.'
-// The same five rules everywhere; only the bootstrap skill words rule 1 for a missing spec/.
-const EXCEPTIONS = { 1: ['gusta-create-architecture'] }
+// Only sketch and architecture can start a spec from scratch.
+const EXCEPTIONS = { 1: ['gusta-create-architecture', 'gusta-sketch'] }
 // Skills that write no spec documents carry no common rules: the router only picks a skill, the four meta skills
 // work on this skill set itself, and the toolkit author reads a project to write a package outside it.
 const META = ['gusta', 'gusta-send-issue', 'gusta-preference', 'gusta-init', 'gusta-update', 'gusta-create-toolkit']
@@ -50,6 +49,18 @@ test('진입점은 gusta 하나다: gusta-* 스킬은 user-invocable: false이�
     }
   }
   await visit(skillsRoot)
+})
+
+test('gusta는 명시한 이름에 바로 인자를 넘기고, 나머지 요청에는 상태와 사용자 선택으로 하나를 고른다', async () => {
+  const router = await readFile(new URL('gusta/SKILL.md', skillsRoot), 'utf8')
+  assert.ok(!router.includes(HEADING))
+  for (const phrase of ['argument-hint:', '묻지 않고 그 스킬에 나머지 인자를 넘긴다', 'vibe status --json', 'settings.unset', 'attention', 'counts.inbox',
+    '추천 한 줄', '선택지형 질문 도구', 'gusta-init을 먼저 추천', '내부 스킬은 추천하지 않는다', 'Skill 도구', '../gusta-<name>/SKILL.md']) assert.ok(router.includes(phrase), phrase)
+  const routes = new Set(router.split('\n').filter((line) => line.startsWith('|')).join('\n').match(/gusta-[a-z-]+/g))
+  for (const name of ['sketch', 'start', 'design-mode', 'review-code', 'doc-review', 'create-narrative', 'improve', 'self-improve', 'self-improve-remote', 'create-toolkit', 'init', 'preference', 'update', 'send-issue']) {
+    assert.ok(routes.delete('gusta-' + name), name)
+  }
+  assert.deepEqual([...routes], [], '내부 스킬이 추천 표에 있음')
 })
 
 test('메타 스킬 gusta-send-issue는 익명화한 회고를 확인받은 뒤 package.json의 저장소에 이슈로만 보낸다', async () => {
@@ -115,7 +126,12 @@ test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서�
 })
 
 test('공통 규칙 1번은 미정 설정(settings.unset)을 gusta-init으로 정하게 하고 맡김은 묻지 않는다', async () => {
-  for (const [name, entry] of await commonRules()) assert.ok(entry['1'].endsWith('`settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).'), `${name}: 공통 규칙 1번에 설정 확인이 없습니다.`)
+  for (const [name, entry] of await commonRules()) {
+    assert.match(entry['1'], /`settings.unset`은 대화형이면 gusta-init으로 정한다/, name)
+    assert.match(entry['1'], /맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다/, name)
+    const bootstrap = { 'gusta-create-architecture': '0단계 부트스트랩', 'gusta-sketch': 'gusta-create-architecture' }
+    assert.ok(entry['1'].includes('spec/이 없으면 ' + (bootstrap[name] ?? '/gusta sketch를 안내하고 멈춘다')), name)
+  }
 })
 
 test('spec 스킬은 브랜치 대상을 고정하지 않는다: main 반영·cfg push/plan 대신 SETTINGS', async () => {
@@ -152,7 +168,7 @@ test('공통 규칙 2번은 디자인 중 커밋·push 전에 디자인이 끝�
 // Session records live in SESSIONS.md on the coordination branch: skills reach them through vibe only.
 test('공통 규칙 2번은 세션 기록을 vibe 명령으로만 남기고 SESSIONS.md를 직접 고치지 않게 한다', async () => {
   for (const [name, entry] of await commonRules()) {
-    assert.ok(entry['2'].includes('세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다)'), `${name}: 공통 규칙 2번에 세션 기록 규칙이 없습니다.`)
+    assert.ok(entry['2'].includes('세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다'), `${name}: 공통 규칙 2번에 세션 기록 규칙이 없습니다.`)
   }
 })
 
@@ -182,8 +198,11 @@ test('공통 규칙은 정해진 예외 스킬 밖에서 한 글자까지 같다
   }
 })
 
-test('공통 규칙 4번은 모든 스킬에서 같은 모드 문장으로 끝난다', async () => {
-  for (const [name, entry] of await commonRules()) assert.ok(entry['4'].endsWith(MODE), `${name}: 공통 규칙 4번에 모드 문장이 없습니다.`)
+test('공통 규칙 4번은 맡김 판단과 대화형 질문을 구분한다', async () => {
+  for (const [name, entry] of await commonRules()) {
+    for (const phrase of ['맡김(gusta-start·단위 세션)은 묻지 않는다', '추천안으로 진행해 `vibe inbox add`로 남기고',
+      '되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다', '대화형은 묻는다', '선택지형 도구 우선', 'cfg.lang·cfg.level']) assert.ok(entry['4'].includes(phrase), name)
+  }
 })
 
 test('gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다', async () => {
@@ -196,11 +215,23 @@ test('gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변
   for (const name of ['gusta-update-ssot', 'gusta-create-ssot']) assert.match(await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8'), /gusta-start 요청 실행이면 요청문이/, name)
 })
 
+test('시작 대화는 단위 세션에 맡기고 종료 영수증으로만 잇는다', async () => {
+  const start = await readFile(new URL('gusta-start/SKILL.md', skillsRoot), 'utf8')
+  const role = start.slice(0, start.indexOf('## 1.'))
+  for (const phrase of ['시작 대화는 구현·기획·수리를 하지 않는다', '제품 소스·태스크 본문·전체 brief·기획 스킬을 열지 않는다', '새 단위 세션', '경량 경로', '조정자 절차',
+    '`continuation`만 따른다', '`command`가 있으면 그대로 실행해 기다리고', '없으면 `next`를 사용자에게 보고한다']) assert.ok(role.includes(phrase), phrase)
+  for (const phrase of ['/gusta init', '여기서 기획하거나 태스크를 만들지 않는다', '`launch.command`를 `launch.wait`대로 실행한다', '`objectiveComplete`']) assert.ok(start.includes(phrase), phrase)
+  const unit = await readFile(new URL('gusta-start/references/unit.md', skillsRoot), 'utf8')
+  assert.match(unit, /병합 단위면 지시받은 병합만 한다/)
+  const coordinator = await readFile(new URL('gusta-start/references/coordinator.md', skillsRoot), 'utf8')
+  assert.match(coordinator, /`main-session`[^\n]*`vibe loop --tasks`/)
+})
+
 test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가장 싼 충분한 조합을 정하고, init이 쓸 도구를 정한다', async () => {
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
   const create = await read('gusta-create-task/SKILL.md')
   assert.doesNotMatch(create, /분해 중인 모델 자신/)
-  for (const pattern of [/관심사 하나·모듈 경계 하나, 테스트를 뺀 touches 5개 이하, 단위 상한\(기본 60분\)/, /`vibe brief T### --json`의 `size\.budget\.over`[^\n]*쪼갠다/, /`minContext`/,
+  for (const pattern of [/관심사 하나·모듈 경계 하나/, /테스트를 뺀 touches 5개 이하/, /단위 상한\(기본 60분\)/, /`vibe brief T### --json`의 `size\.budget\.over`/, /도메인·모듈별로 쪼갠다/, /`minContext`/,
     /`gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합/, /먼저 쪼갤 수 있는지/, /score 9 이상이면 impl notes에 이유 한 줄/, /`agents`가 미정이면 `run:-`으로 두고 inbox `suggest`로 gusta-init/]) assert.match(create, pattern)
   const init = await read('gusta-init/SKILL.md')
   for (const pattern of [/`npx @haeram\/gusta agents --json`의 `tools`/, /이 목록 안에서만 다음 도구로/, /로그인 안 된 도구는 고를 수 없다/, /`agents=claude,codex`/, /agents 미정이면 태스크 `run:`을 비워 둔다/]) assert.match(init, pattern)
@@ -216,16 +247,29 @@ test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가
 
 test('검증 단계 계약: 태스크 영향 검사·공동 후보 전체 검수·CI 브라우저 검증을 구분한다', async () => {
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
-  assert.match(await read('gusta-implement-task/SKILL.md'), /바뀐 범위의 작은 결정론적 검사와 빠른 ARCH task 명령을 커밋 직전 한 번[^\n]*`vibe check --tier task`[^\n]*편집마다 반복하지 않/)
-  assert.match(await read('gusta-create-task/SKILL.md'), /acceptance·검증 줄에는 태스크 단계 영향 검사만[^\n]*전체 검수는 공동 고정 후보[^\n]*지원 브라우저 호환 검사는 CI/)
-  assert.match(await read('gusta-create-task/assets/task.md'), /behavioral evidence and owner\/stage:[^\n]*existing affected checks[^\n]*integration-stage agent AC[^\n]*E2E replacement scope/)
-  assert.match(await read('gusta-create-architecture/SKILL.md'), /task\(변경 영향의 작은 결정론적 검사[^\n]*batch\(살아 있는 참여 세션이 모두 ready인 고정 통합 후보[^\n]*CI\(최소 자동 E2E와 선언한 지원 브라우저 호환 검사\)/)
+  const implement = await read('gusta-implement-task/SKILL.md')
+  const noE2e = '이 세션에서는 브라우저를 띄우는 검사(E2E, 영향받은 스펙 하나도)를 실행하지 않는다. 완료기준이 이름으로 요구하지 않으면 새 E2E 스펙도 쓰지 않는다. 자동 E2E는 제품 단계가 production일 때만, CI에서만 돈다.'
+  for (const skill of [implement, await read('gusta-design-mode/SKILL.md')]) assert.ok(skill.includes('- ' + noE2e))
+  for (const pattern of [/바뀐 범위의 작은 결정론적 검사와 빠른 ARCH task 명령을 커밋 직전 한 번/, /`vibe check --tier task`/, /편집마다 반복하지 않/,
+    /도구가 없거나[^\n]*not-run·이유·owner로 인계/, /맡김 단위 세션: gusta-create-task로 그 기준을 최종 관문 인계로 고쳐/, /`vibe inbox add --kind decided`/]) assert.match(implement, pattern)
+  const create = await read('gusta-create-task/SKILL.md')
+  for (const pattern of [/전체 스위트 성공이나 E2E 실행을 완료 조건으로 쓰지 않는다/, /acceptance·검증 줄에는 태스크 단계 영향 검사만/, /전체 검수와 integration 관찰 pass는 공동 고정 후보의 최종 관문/,
+    /지원 브라우저 호환 검사는 CI/, /핵심 사용자 흐름에만 쓴다/, /태스크마다 기본으로 넣지 않는다/]) assert.match(create, pattern)
+  const template = await read('gusta-create-task/assets/task.md')
+  assert.match(template, /behavioral evidence and owner\/stage:[^\n]*existing affected checks/)
+  assert.doesNotMatch(template, /agent AC|agent-acceptance/)
+  const arch = await read('gusta-create-architecture/SKILL.md')
+  for (const pattern of [/task\(변경 영향의 작은 결정론적 검사/, /batch\(살아 있는 참여 세션이 모두 ready인 고정 통합 후보/, /CI\(선언한 지원 브라우저 호환 검사\)/,
+    /production 전\(미정 포함\)에는 모든 단계와 CI에서 뺀다/, /production이면 최소 E2E를 CI에만 둔다\(0개도 된다\)/]) assert.match(arch, pattern)
   const format = await read('gusta-create-architecture/assets/FORMAT.md')
-  for (const pattern of [/Each AC names one primary method \(deterministic or computer-use\), owner\/stage,[^\n]*affected evidence or explicit integration handoff[^\n]*not-run never means observed\/pass/, /task = affected compact deterministic invariant checks[^\n]*batch = one full deterministic gate on the fixed shared integration candidate[^\n]*CI = minimal durable browser E2E and compatibility for explicitly supported browsers only/, /Computer-use agent acceptance replaces named E2E scope after removing\/narrowing that automatic execution/]) assert.match(format, pattern)
+  for (const pattern of [/Each AC names one primary method \(deterministic or computer-use\), owner\/stage,[^\n]*affected evidence or explicit integration handoff[^\n]*not-run never means observed\/pass/,
+    /task = affected compact deterministic invariant checks/, /batch = one full deterministic gate on the fixed shared integration candidate/, /CI = compatibility for explicitly supported browsers only/,
+    /automated E2E at product stage production only/, /Before production \(prototype, alpha, beta or undeclared\) no automated E2E/, /Narrow or remove the E2E coverage it replaces and never fall back to E2E/]) assert.match(format, pattern)
   assert.match(await read('gusta-update/references/project-rules.md'), /단계 선언이 없거나\(lint 검토 후보\) 태스크 단계에 느린 명령이 있으면\(`vibe status`의 `taskChecks\.slow`/)
   // The same contract reaches headless sessions through the CLI's prompt (a variant here: no skill files read).
   const { agentPrompt } = await import('../src/agent-adapter.mjs')
-  assert.match(await agentPrompt({ role: 'variant', workspace: '/tmp/w', prompt: 'p' }), /task-tier checks of the changed scope [^.]*once, when the edits are done and before any commit, with vibe check --tier task[^;]*; never after each edit/)
+  const variant = await agentPrompt({ role: 'variant', workspace: '/tmp/w', prompt: 'p' })
+  for (const pattern of [/vibe check --tier task once for the changed scope/, /before committing/, /Never check after each edit/, /Rerun only failures/]) assert.match(variant, pattern)
 })
 
 // gusta-improve: the large improvements self-improve parks, measured as hypothesis variants; the person picks.
