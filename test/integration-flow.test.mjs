@@ -534,7 +534,7 @@ test('landing through the shared gate clears the unlanded rows it carries and re
   const { root } = await project(t, { count: 1 })
   const { readSessions } = await import('../src/coord-doc.mjs')
   const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'landed01' })
-  await vibeTask({ targetRoot: session.root, tag: 'landed01', task: 'T001', step: 'start' })
+  await vibeTask({ targetRoot: session.root, tag: 'landed01', task: 'T001', step: 'start' }, { env: { GUSTA_VIBE_UNIT: '1' } })
   const file = path.join(session.root, 'spec/tasks/T001.example.md')
   await writeFile(file, (await readFile(file, 'utf8')).replaceAll('- [ ]', '- [v]').replace(/## result\n*$/, '## result\n- outcome: implemented\n- at: -\n- verified: affected check\n- limits: -\n'))
   await writeFile(path.join(session.root, 'feature.txt'), 'done\n')
@@ -584,7 +584,7 @@ test('finish --solo lands this session alone unless another live session changes
   const { root } = await project(t, { count: 1 })
   // A live session doing T001 (touches src/) with nothing committed yet.
   const busy = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'busy0001' })
-  await vibeTask({ targetRoot: busy.root, tag: 'busy0001', task: 'T001', step: 'start' })
+  await vibeTask({ targetRoot: busy.root, tag: 'busy0001', task: 'T001', step: 'start' }, { env: { GUSTA_VIBE_UNIT: '1' } })
   const overlapping = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'solo0001' })
   await writeFile(path.join(overlapping.root, 'src.txt'), 'not under src/\n')
   await git(overlapping.root, 'add', '.'); await git(overlapping.root, 'commit', '-qm', 'outside src')
