@@ -1,3 +1,4 @@
+import { NO_E2E } from './e2e-policy.mjs'
 import { lstat, readFile, readlink, realpath, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
@@ -16,7 +17,6 @@ const BEGIN = `${BEGIN_PREFIX} managed by gusta: do not edit inside this block (
 // It names the single entry in both agents' forms (`/gusta`, `$gusta`) and no internal skill.
 // The E2E rule is the sentence every implementing role reads: a session with a raw shell can
 // bypass `vibe check`, and an interactive session in the project loads no skill text before this.
-const E2E_RULE = 'Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task\'s acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone.'
 const BODY = [
   '## GUSTA',
   '',
@@ -24,7 +24,7 @@ const BODY = [
   '',
   '- Start GUSTA work with `/gusta <request>` (`$gusta <request>` in Codex): it picks the skill. Implement only on a child branch.',
   '- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.',
-  `- ${E2E_RULE}`,
+  `- ${NO_E2E}`,
 ]
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const eolOf = (text) => text.includes('\r\n') ? '\r\n' : '\n'

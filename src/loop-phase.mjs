@@ -31,7 +31,7 @@ export const phaseFailures = (entries) => entries.filter((entry) => !entry.check
 
 // runs: [{ command } | { plan }]. check(options, command) is the loop's batch check bound to this
 // phase; tree is what the previous phase left ({ prepareKey, preparedAt }). Never throws for a
-// failing check: the outcome is pass | flaky | fail | timeouts | environment | cancelled | timed-out.
+// failing check: the outcome is pass | skipped | mixed | flaky | fail | timeouts | environment | cancelled | timed-out.
 // timeouts: both runs failed only by tests running out of time beside the units — the load's, not
 // the commit's; the closing gate, which runs alone, decides.
 export async function runPhaseGate({ root, directory, sha, runs, prepare = [], tree = null, signal, deadline, check, prepareWorkspace, now = Date.now }) {
@@ -66,10 +66,14 @@ export async function runPhaseGate({ root, directory, sha, runs, prepare = [], t
     return entries
   }
   const onlyTimeouts = (entries) => entries.length > 0 && entries.every(({ checked }) => checked.failure === 'timeout')
-  const result = (outcome, first, final) => ({ ok: ['pass', 'flaky'].includes(outcome), outcome, created, prepared, first, round: final, tree: state, ...(onlyTimeouts(phaseFailures(first)) ? { timeoutOnly: true } : {}) })
+  const result = (outcome, first, final) => ({ ok: ['pass', 'flaky', 'skipped'].includes(outcome), outcome, created, prepared, first, round: final, tree: state, ...(onlyTimeouts(phaseFailures(first)) ? { timeoutOnly: true } : {}) })
   const stopped = () => signal?.aborted ? 'cancelled' : 'timed-out'
   const first = await round(runs), failed = phaseFailures(first)
+  if (first.length && first.every(({ checked }) => checked.status === 'skipped')) return result('skipped', first, first)
   if (!failed.length) return result(first.some(inconclusive) ? stopped() : 'pass', first, first)
+  // An inseparable mixed command already ran once. Leave its failure to the closing
+  // gate instead of launching its browser a second time or queuing a speculative fix.
+  if (failed.some(({ checked }) => checked.e2e || checked.warnings?.some((item) => item.reason === 'e2e-policy'))) return result('mixed', first, first)
   if (failed.every(({ checked }) => checked.exitCode === 127)) return result('environment', first, first)
   // A suite that runs beside units can fail from their load: a failure counts only when it repeats.
   // A plan runs again whole (its passed checks are reused from the cache); commands, only the failed.

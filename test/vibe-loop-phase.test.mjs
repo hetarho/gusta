@@ -233,3 +233,14 @@ test('a phase worktree follows each commit and is prepared when created and agai
   await removePhaseWorktree(root, directory)
   assert.equal(await worktrees(root), 1)
 })
+
+test('phase gates report a skipped tier and leave a mixed E2E failure to the close without retry', async (t) => {
+  const { root, temporary, initial } = await fixture(t)
+  let calls = 0
+  const run = (receipt) => runPhaseGate({ root, directory: path.join(temporary, 'phase'), sha: initial, runs: [{ command: 'npm test' }], deadline: Date.now() + 60000,
+    check: async () => { calls++; return receipt } })
+  const skipped = await run({ ok: true, status: 'skipped', reason: 'e2e-policy' })
+  assert.equal(skipped.outcome, 'skipped')
+  const mixed = await run({ ok: false, warnings: [{ reason: 'e2e-policy' }], failure: 'timeout' })
+  assert.deepEqual([mixed.outcome, mixed.ok, calls], ['mixed', false, 2])
+})
