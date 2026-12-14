@@ -15,7 +15,7 @@
 
 - **spec이 1급 문서입니다.** 결정은 SSOT에, 진행은 STATE에, 구현 계획은 태스크에 — 코드보다 먼저 바뀝니다. 구현 중 기획 공백이 보이면 코드로 임의로 확정하지 않고 spec으로 올립니다.
 - **AI가 만들고, 당신이 고릅니다.** `/gusta sketch`는 요구사항을 한 번에 받거나 한 줄 구상에서 시작해 대화로 아이디어를 함께 키우고, 정하지 않은 곳마다 추천안을 붙여 정한 것을 spec 문서와 태스크로 만듭니다. 말보다 보는 편이 빠른 선택은 와이어프레임이나 코드 프로토타입으로 보여 주고 고르게 합니다. 그다음 `/gusta start`는 그 태스크를 묻지 않고 실행합니다 — 결정 지점마다 추천안으로 진행하고, 받았어야 할 질문과 고른 답을 **결정함**에 남깁니다. 돌아와서 고르기만 하면 됩니다. 결과 의미·공개 계약·검증 범위를 바꾸는 큰 변화는 스스로 적용하지 않고 제안으로 남깁니다.
-- **구상해 두고 떠나도 됩니다.** `vibe loop`는 태스크마다 새 세션을 띄워 맥락이 쌓이지 않습니다. 태스크마다 도는 것은 변경 영향 단위 테스트와 빠른 검사뿐이고, 전체 스위트·push·CI는 마지막 마감 관문에서 한 번 — 그 길이는 어림이 아니라 실측입니다.
+- **구상해 두고 떠나도 됩니다.** `vibe loop`는 단위마다 새 세션을 띄워 맥락이 쌓이지 않고, 시작한 대화는 맡기고 판단만 합니다. 태스크마다 도는 것은 변경 영향 단위 테스트와 빠른 검사뿐이고, 전체 스위트·push·CI는 최종 관문에서 한 번 — 그 길이는 어림이 아니라 실측입니다. 자동 E2E는 production 단계의 CI에서만 돕니다.
 - **눈으로 보고 고릅니다.** sketch는 코드 전에 프로젝트의 UI 컴포넌트로 와이어프레임을 여러 장 빠르게 그립니다. 동작감·성능으로 정해야 하면 변형 2~6개를 실제 코드로 병렬 구현해 변형마다 포트 하나씩 띄우고, 고른 안은 태스크가 참고할 브랜치로 남깁니다. 디자인 모드는 화면을 보며 말하는 대로 코드를 바로 고칩니다.
 - **가볍습니다.** 구현 세션은 태스크가 기대는 결정 블록만 담은 브리핑을 읽습니다. Claude Code와 Codex에서, Node가 아니어도(Python, Flutter, Go …) Git 프로젝트라면 동작하고 `npx`는 `node_modules`를 남기지 않습니다.
 
@@ -43,6 +43,7 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 **3. 구상하고, 실행합니다.**
 
 ```text
+/gusta 태그 기능 만들자            ← 말하면 맞는 스킬을 추천, 고르면 실행
 /gusta sketch 태그 기능 만들자     ← 기획: 아이디어 → 와이어프레임 → 프로토타입 → spec 문서와 태스크
 /gusta start                     ← 그 태스크를 맡겨 실행
 /gusta start T012 T013 4시간 안에  ← 태스크 범위와 시간 한도
@@ -58,7 +59,7 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 
 라운드마다 첫 줄에 진행 줄이 보이고, 단계가 끝날 때 이 단계 계속 / 다음 단계 / N단계로 건너뛰기 / 여기서 멈춤 중에 고릅니다. 진행은 단계를 마칠 때만 `spec/ideation/<slug>.md`에 저장되므로, 다른 기기에서 `vibe plan-sync` 뒤 `/gusta sketch <slug>`로 마친 단계 다음부터 이어 갑니다. "이 부분은 괜찮은데 나중에 다시 고민하자"처럼 미룬 것도 거기에 남습니다. 제품 코드는 고치지 않으며, 새 프로젝트면 `spec/`과 아키텍처부터 잡습니다.
 
-`/gusta start`는 묻지 않습니다. 대상 태스크, 순서와 병렬 여부, 마감, 검증 단계, land/push 설정, 다른 세션·기기가 잡은 태스크(건너뜀 — 아직 push 안 된 진행도 보입니다), 결정함 수를 보여 주고 바로 시작합니다. 태스크마다 커밋하고, 끝난 작업은 마지막에 `spec/SETTINGS.md`대로 한 번 반영합니다(기본은 push하지 않음). 변경 요청과 함께 부르면 SSOT를 고치고 태스크를 만든 뒤(요청에 적은 것은 사용자 결정, 빈 곳은 추천안으로 정해 결정함에 남김) 같은 방식으로 구현·검증·반영까지 합니다. 요청도 실행할 태스크도 없으면 멈추고 `/gusta sketch`부터 하라고 안내합니다.
+`/gusta start`는 묻지 않습니다. 대상 태스크, 순서와 병렬 여부, 마감, 검증 단계, land/push 설정, 다른 세션·기기가 잡은 태스크(건너뜀 — 아직 push 안 된 진행도 보입니다), 결정함 수를 보여 주고 바로 `vibe loop`를 시작합니다. 이 대화는 구현·기획·수리를 하지 않습니다. 수리까지 단위마다 새 세션이 하고, 이 대화는 영수증을 판단합니다. 실행은 태스크마다 커밋하고, 끝난 작업은 마지막에 `spec/SETTINGS.md`대로 한 번 반영합니다(기본은 push하지 않음). 변경 요청을 주면 첫 단위가 SSOT를 고치고 태스크를 만든 뒤(요청에 적은 것은 사용자 결정, 빈 곳은 추천안으로 정해 결정함에 남김) 같은 방식으로 구현·검증·반영까지 합니다. 요청도 실행할 태스크도 없으면 멈추고 `/gusta sketch`부터 하라고 안내합니다.
 
 ## 핵심 개념
 
@@ -90,23 +91,28 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 
 spec 문서는 영어 압축 표기로, 인터뷰·질문·보고는 사용자 언어로 씁니다.
 
-### 직접 부르는 스킬
+### 진입점 하나 — `/gusta`
 
-| 스킬 | 하는 일 |
+명령은 `/gusta <요청>` 하나입니다(Codex는 `$gusta`). 맞는 스킬을 이유·대안과 함께 추천하고 고른 것을 실행합니다. `/gusta <이름> …`은 묻지 않고 그 스킬을 실행하고, `/gusta`만 입력하면 프로젝트 상태에서 추천합니다.
+
+| `/gusta <이름>` | 언제 |
 | --- | --- |
-| `/gusta sketch` | 기획. 아이디어·와이어프레임·코드 프로토타입·문서화의 네 단계(각각 건너뛸 수 있음)로 대화하며 공백에 추천안을 붙이고, spec 문서와 태스크를 기획 브랜치에 올림. 마친 단계는 저장돼 어느 기기에서든 이어 가고, 미룬 구상은 `spec/ideation/`에 기록 |
-| `/gusta start` | 실행. 실행 정보를 보여 준 뒤 있는 태스크를 묻지 않고 실행 — 태스크별 커밋, 결정함·보고서, 마감 관문. 변경 요청을 주면 기획(SSOT·태스크)부터 하고 그 태스크를 실행. 실행할 것이 없으면 멈추고 `/gusta sketch` 안내 |
-| `/gusta design-mode` | 실시간 디자인: 화면을 보며 말하는 대로 코드만 고치고, 디자인이 끝났다고 하면 테스트 후 커밋 하나 |
-| `/gusta self-improve` | 전용 worktree·세션 브랜치에서 개선 제안을 승인하고 검토된 결과를 공동 후보로 검수·통합 — PR 없음 |
-| `/gusta self-improve-remote` | 한 번 위임한 범위·예산 안에서 문제를 찾아 측정·구현·독립 검토 후 PR |
-| `/gusta improve` | 큰 개선(대규모 리팩터링, self-improve가 사람 판단으로 미룬 일)을 가설 변형으로 만들어 같은 작업을 변형마다 돌려(`vibe ab bench`) 토큰·시간·검사 통과를 비교하고, 고른 안을 기획으로 넘김 |
-| `/gusta create-toolkit` | 이 프로젝트가 헤매며 알아낸 것(나중 태스크가 다시 고친 태스크, 바뀌거나 기각된 결정, 맡김이 정하며 버린 대안)을 근거로, 다른 프로젝트가 같은 것을 한 번에 구현할 태스크 묶음(툴킷 패키지)을 새로 씀. 실을 교훈은 사용자가 고르고, 이 프로젝트는 읽기만 함 |
-| `/gusta init` | 미정인 설정(브랜치 전략, 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록)만 묻고 `spec/SETTINGS.md`에 저장 |
-| `/gusta preference` | `spec/SETTINGS.md`를 표로 보여 주고, 말한 값만 바꿈 |
-| `/gusta update` | 스킬 재설치와 `spec/` 이관을 검증하고 프로젝트의 브랜치·push 설정대로 반영 |
-| `/gusta send-issue` | 세션 끝에 GUSTA 스킬·CLI가 어떻게 동작했는지 돌아보고, 익명화한 개선 사항을 보여 준 뒤 확인하면 [hetarho/gusta](https://github.com/hetarho/gusta/issues)에 이슈로 올림 |
+| `sketch` | 만들거나 바꿀 것을 대화로 정할 때: 아이디어 → 와이어프레임 → 코드 프로토타입 → spec 문서와 태스크 |
+| `start` | 맡겨 실행할 때: 만들어 둔 태스크, 범위·시간 한도, 변경 요청, 작은 수정, inbox 정리 |
+| `design-mode` | 화면을 보며 말하는 대로 다듬을 때 — 끝났다고 하면 테스트 후 커밋 하나 |
+| `review-code` | 코드 점검: 우선순위 붙은 리팩토링 제안 — 채택은 사용자, 코드 수정 없음 |
+| `doc-review` | SSOT를 의미를 바꾸지 않고 정리할 때 |
+| `create-narrative` | spec 전체를 읽기 좋은 이야기로 — 새 결정 없음 |
+| `improve` | 크거나 위험한 개선(대규모 리팩터링 등): 변형마다 같은 작업을 돌려(`vibe ab bench`) 토큰·시간·검사 통과로 비교, 고른 안은 기획으로 |
+| `self-improve` | 알아서 찾아 고치기(로컬, PR 없음): 이 세션이 제안을 승인, 검토된 결과는 공동 검수·통합으로 |
+| `self-improve-remote` | 알아서 찾아 고치기(PR): 한 번 위임한 범위·예산 안에서 측정·구현·독립 검토 |
+| `create-toolkit` | 헤매며 알아낸 것 중 고른 교훈을, 다른 프로젝트가 한 번에 구현할 툴킷으로([툴킷](#툴킷)) |
+| `init` | 첫 설정: 미정인 것만(브랜치 전략, 자동 버전, CLAUDE.md·AGENTS.md의 gusta 블록, AI 도구) |
+| `preference` | `spec/SETTINGS.md`를 표로 보거나, 말한 값만 바꿀 때 |
+| `update` | 패키지 업데이트: 스킬 재설치, `spec/` 이관, 규칙 대조, 검증된 결과 반영 |
+| `send-issue` | 스킬 문제 보고: 이 세션의 GUSTA 동작을 돌아보고, 확인하면 익명화해 [hetarho/gusta](https://github.com/hetarho/gusta/issues)에 올림 |
 
-나머지 10종 — `gusta-create-architecture`, `gusta-create-ssot`, `gusta-update-ssot`, `gusta-create-task`, `gusta-implement-task`, `gusta-review-code`, `gusta-doc-review`, `gusta-review-task`, `gusta-manage-work`, `gusta-create-narrative` — 은 `/gusta sketch`·`/gusta start`가 부르는 내부 스킬입니다. 숨기지는 않아서, 리뷰 스킬(`gusta-review-code`·`gusta-doc-review`)과 `gusta-create-narrative`는 "리팩토링할 데 있는지 코드 점검해줘"처럼 말해도 동작합니다.
+`gusta-*` 21종은 내부 스킬입니다. Claude Code는 `/` 메뉴에서 숨기고, `/gusta-<이름>`을 입력해도 실행하지 않습니다. Codex는 숨길 수 없어 선택 목록에 22종이 다 보입니다. 위 스킬이 부르는 단계 7종은 `/gusta`가 추천하지 않고 이름을 댈 때만 실행합니다: `create-architecture`, `create-ssot`, `update-ssot`, `create-task`, `implement-task`, `review-task`, `manage-work`.
 
 ### 핵심 CLI
 
@@ -153,7 +159,7 @@ npx @haeram/gusta toolkit verify ./sample-kit     # 제작자: 표본 프로젝�
 | [브랜치·검증](docs/branching.md) | `land` · `land-via` · `push` · `deploy` · `plan` · `version`, 조정 브랜치(`coord`), 단계별 검증과 마감 관문 |
 | [오래 맡기기](docs/autopilot.md) | `vibe loop`로 오래 맡기기, `vibe brief` 결정 브리핑 |
 | [병렬 작업](docs/parallel-work.md) | 작업 묶음, 줄기(lane), 세션 여러 개, 워커·리뷰어 |
-| [자가 개선](docs/self-improve.md) | `gusta-self-improve`, `gusta-self-improve-remote` |
+| [자가 개선](docs/self-improve.md) | `self-improve`, `self-improve-remote`, `improve` |
 | [CLI](docs/cli.md) | 설치 옵션, 전체 명령, 기존 프로젝트 이관 |
 | [기여하기](CONTRIBUTING.md) | 저장소 개발과 릴리스 |
 

@@ -36,36 +36,46 @@ GUSTA는 아이디어를 구현 가능한 스펙으로 발전시키고, **요구
 
 ## 스킬과 흐름
 
-사용자가 직접 부르는 스킬입니다.
+사용자가 부르는 스킬은 `/gusta` 하나입니다(Codex는 `$gusta`).
 
-| 스킬 | 역할 | 하는 일 | 산출물 |
-| --- | --- | --- | --- |
-| `gusta-sketch` | 기획 진행자 | 대화로 아이디어를 구체화하는 네 단계(어느 것이든 건너뛸 수 있음): 1 아이디어(해석표로 넓히고 좁힘) → 2 시각화(프로젝트 UI 컴포넌트로 그린 와이어프레임 여러 장에서 남길 안 고르기) → 3 프로토타입(코드 변형을 포트마다 띄워 하나 고르기, 고른 것은 참고 브랜치로) → 4 문서화(내부 스킬로 ARCH·SSOT·태스크, 기획 브랜치에 push). 단계를 마칠 때마다 ideation 문서에 저장해 다른 기기에서 이어 감. 제품 코드는 고치지 않음 | `spec/ssot/`·`spec/tasks/`·`spec/ideation/`(남긴 와이어프레임 포함), 참고 브랜치 `sketch/<slug>`, 기획 브랜치의 spec 커밋 |
-| `gusta-start` | 실행자 | 다른 세션·기기 진행 확인 → (변경 요청이 있으면 SSOT·태스크부터) → 실행 정보를 보여 주고 묻지 않고 실행 → 태스크별 커밋 → 마감 관문(전체 검증 뒤 SETTINGS land로 반영 한 번). 실행 중 판단은 결정함·보고서. 태스크가 없으면 `/gusta sketch` 안내 | 조정 브랜치의 세션 행·결정함, `spec/reports/` |
-| `gusta-design-mode` | 디자인 진행자 | 이 checkout만 디자인 중으로 표시하고 말하는 대로 코드만 즉시 수정(테스트·커밋·push 없음) → 디자인 끝이면 영향 검사 후 커밋 하나·SSOT 반영·공동 통합. 커밋·push 전엔 항상 디자인이 끝났는지 묻는다 | checkout 로컬 디자인 상태, 디자인 커밋 |
-| `gusta-self-improve-remote` | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review/task/report + 개선 PR |
-| `gusta-self-improve` | 호출 세션이 오케스트레이터 | 하위 탐색의 제안 → 오케스트레이터 승인 → 승인 범위 구현·독립 리뷰 → 현재 브랜치 통합 | 승인 기록 + 로컬 커밋·검증·보고서 |
-| `gusta-improve` | 큰 개선 진행자 | 대상(지시, 없으면 `vibe observe show`·보류 review finding·parked) → 가설 2~3개와 모델 없이 재는 지표로 거르기 → 기준선+가설 변형 worktree → 같은 작업을 번갈아 반복 실행(`vibe ab bench`) → 비교표, 고른 안은 review 문서에 근거와 함께 → gusta-sketch 태스크화 | review 문서 + 측정 수치 |
-| `gusta-init` | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
-| `gusta-preference` | 설정 안내 | 이 프로젝트의 패키지 동작 설정(`spec/SETTINGS.md`)을 표로 보여 주고, 말한 값만 바꿈 | `spec/SETTINGS.md` |
-| `gusta-update` | 업데이트 담당 | npm 새 버전 확인 → 스킬 재설치 → spec/ 구조 이관(`migrate`)·FORMAT 병합 → lint → 커밋 | 설치·이관 커밋 |
-| `gusta-send-issue` | 회고자 | 이 세션에서 GUSTA 스킬·CLI가 어떻게 동작했는지 돌아보고 개선 사항을 근거와 함께 익명화해 보여 준 뒤, 확인받으면 이슈로 올림 | hetarho/gusta 이슈 1건 |
+- `/gusta <요청>` — 요청과 프로젝트 상태(`vibe status`)를 읽고 맞는 스킬 하나를 이유·그럴듯한 대안과 함께 추천합니다. 사용자가 고르면 그 스킬을 실행합니다.
+- `/gusta <이름> …` — 첫 단어가 스킬 이름이면 묻지 않고 그 스킬을 실행합니다(`gusta-` 접두어는 붙여도 빼도 됩니다): `/gusta start`, `/gusta sketch`, `/gusta design-mode`.
+- `/gusta` — 인자가 없으면 프로젝트 상태에서 추천합니다. `spec/`이 없거나 기획부터 해야 하면 gusta-sketch, 디자인이 열려 있으면 gusta-design-mode, 실행하거나 복구할 태스크가 있으면 gusta-start입니다. 먼저 볼 일(`attention`)과 결정함 수를 함께 보여 줍니다.
 
-나머지는 `/gusta sketch`·`/gusta start`(와 작업 묶음)가 부르는 내부 스킬입니다. 숨기지는 않지만 평소에 직접 부를 일은 없습니다.
+미정인 설정이 있으면 gusta-init부터 합니다. `/gusta`는 고르고 넘기기만 합니다 — 기획·구현·리뷰를 하지 않고 제품 코드를 열지 않으며, 넘긴 뒤에는 그 스킬이 진행합니다.
+
+`gusta-*` 스킬 21종은 내부 스킬입니다. Claude Code에서는 `/` 메뉴에 보이지 않고 `/gusta-<이름>`을 입력해도 실행되지 않습니다. Codex에는 스킬을 숨기는 방법이 없어 선택 목록에 22종이 모두 보이며, 거기서도 진입점은 `$gusta`입니다.
+
+`/gusta`가 요청을 보고 고르는 스킬입니다.
+
+| 스킬 | `/gusta`가 고르는 때 | 역할 | 하는 일 | 산출물 |
+| --- | --- | --- | --- | --- |
+| `gusta-sketch` | 만들기·요구사항·기능을 대화로 바꾸기, 새 프로젝트, "시안 보여줘", "여러 안으로 비교", `<slug>` 이어 가기 | 기획 진행자 | 대화로 아이디어를 구체화하는 네 단계(어느 것이든 건너뛸 수 있음): 1 아이디어(해석표로 넓히고 좁힘) → 2 시각화(프로젝트 UI 컴포넌트로 그린 와이어프레임 여러 장에서 남길 안 고르기) → 3 프로토타입(코드 변형을 포트마다 띄워 하나 고르기, 고른 것은 참고 브랜치로) → 4 문서화(내부 스킬로 ARCH·SSOT·태스크, 기획 브랜치에 push). 단계를 마칠 때마다 ideation 문서에 저장해 다른 기기에서 이어 감. 제품 코드는 고치지 않음 | `spec/ssot/`·`spec/tasks/`·`spec/ideation/`(남긴 와이어프레임 포함), 참고 브랜치 `sketch/<slug>`, 기획 브랜치의 spec 커밋 |
+| `gusta-start` | 실행·이어서·"알아서 해줘", `T###`, 시간 한도, 작은 수정, 묻지 않고 끝낼 구체적 변경, inbox 정리, 배포 | 시작 대화(맡기고 판단) | 다른 세션·기기 진행 확인 → 실행 정보를 보여 주고 묻지 않고 `vibe loop` 시작 → 단위마다 새 세션이 구현하고 태스크별 커밋(변경 요청이면 첫 단위가 SSOT·태스크부터) → 최종 관문(전체 검증 뒤 SETTINGS land로 반영 한 번) → 영수증을 판단해 보고. 시작 대화는 구현·기획·수리를 하지 않음. 실행 중 판단은 결정함·보고서. 태스크가 없으면 `/gusta sketch` 안내 | 조정 브랜치의 세션 행·결정함, `spec/reports/` |
+| `gusta-design-mode` | 떠 있는 화면을 보며 다듬기 | 디자인 진행자 | 이 checkout만 디자인 중으로 표시하고 말하는 대로 코드만 즉시 수정(테스트·커밋·push 없음) → 디자인 끝이면 영향 검사 후 커밋 하나·SSOT 반영·공동 통합. 커밋·push 전엔 항상 디자인이 끝났는지 묻는다 | checkout 로컬 디자인 상태, 디자인 커밋 |
+| `gusta-review-code` | 코드 점검·리팩토링할 곳 찾기 | 리뷰어 | 코드를 ARCH 컨벤션·개발 관점에서 점검해 우선순위 붙은 리팩토링 finding을 제안, 사용자가 채택(채택분은 `/gusta sketch`가 태스크로) | `spec/review/<slug>.md` |
+| `gusta-doc-review` | SSOT 정리 | 편집자 | 기존 SSOT를 의미 보존 원칙 아래 정리 — 복합 결정 분해, 과거 흔적·중복 제거. 정책이 바뀌어야 하는 문제는 `gusta-update-ssot`로 넘김 | 다듬어진 `spec/ssot/*.md` (rev 불변) |
+| `gusta-create-narrative` | spec을 이야기로 읽기 | 작가 | spec 전체를 사람이 읽기 좋은 한국어 이야기로 엮음 | `spec/NARRATIVE.md` |
+| `gusta-improve` | 측정해서 고르는 큰 리팩터링·개선 | 큰 개선 진행자 | 대상(지시, 없으면 `vibe observe show`·보류 review finding·parked) → 가설 2~3개와 모델 없이 재는 지표로 거르기 → 기준선+가설 변형 worktree → 같은 작업을 번갈아 반복 실행(`vibe ab bench`) → 비교표, 고른 안은 review 문서에 근거와 함께 → gusta-sketch 태스크화 | review 문서 + 측정 수치 |
+| `gusta-self-improve` | 알아서 찾아 고치기 — 로컬 | 호출 세션이 오케스트레이터 | 하위 탐색의 제안 → 오케스트레이터 승인 → 승인 범위 구현·독립 리뷰 → 현재 브랜치 통합 | 승인 기록 + 로컬 커밋·검증·보고서 |
+| `gusta-self-improve-remote` | 알아서 찾아 고치기 — PR | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review/task/report + 개선 PR |
+| `gusta-create-toolkit` | 툴킷 만들기 | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
+| `gusta-init` | 첫 설정 | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록, 맡김이 쓸 AI 도구(`agents`) 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
+| `gusta-preference` | 설정 보기·바꾸기 | 설정 안내 | 이 프로젝트의 패키지 동작 설정(`spec/SETTINGS.md`)을 표로 보여 주고, 말한 값만 바꿈 | `spec/SETTINGS.md` |
+| `gusta-update` | 패키지 업데이트 | 업데이트 담당 | npm 새 버전 확인 → 스킬 재설치 → spec/ 구조 이관(`migrate`)·FORMAT 병합 → lint → 커밋 | 설치·이관 커밋 |
+| `gusta-send-issue` | 스킬 문제 보고 | 회고자 | 이 세션에서 GUSTA 스킬·CLI가 어떻게 동작했는지 돌아보고 개선 사항을 근거와 함께 익명화해 보여 준 뒤, 확인받으면 이슈로 올림 | hetarho/gusta 이슈 1건 |
+
+나머지 7종은 위 스킬과 `vibe loop` 단위·작업 묶음이 부르는 단계입니다. `/gusta`는 이들을 추천하지 않고, `/gusta create-task`처럼 이름을 댈 때만 실행합니다.
 
 | 부르는 곳 | 스킬 | 역할 | 하는 일 | 산출물 |
 | --- | --- | --- | --- | --- |
 | sketch(spec/ 없음·스택 변경) | `gusta-create-architecture` | 엔지니어 | `spec/` 초기화 + 사용자 수준 캘리브레이션 + 아키텍처 인터뷰(스택·구조·컨벤션·검증 명령) | `spec/STATE.md` `spec/FORMAT.md` `spec/ssot/ARCH.md` |
 | sketch 4단계(새 도메인) | `gusta-create-ssot` | 기획자 | 해석표·남긴 와이어프레임·고른 프로토타입을 도메인 SSOT로 — 거기서 정하지 못한 공백만 기획 인터뷰 | `spec/ssot/<ID>.md` |
-| sketch·start·design-mode·doc-review 보류 | `gusta-update-ssot` | 기획자 | 기획 변경 반영 — rev+1, 변경 로그, 파급 표시 | 갱신된 SSOT + STATE pending |
-| sketch 4단계·start(실행 중 공백) | `gusta-create-task` | 엔지니어 | SSOT 변경분(pending)과 채택된 리뷰 finding을 개발 인터뷰와 함께 태스크로 분해(dep·lane·검증 포함, 프로토타입을 쓰는 태스크는 `ref:`에 참고 브랜치) | `spec/tasks/T###.md` |
-| start·작업 묶음 워커 | `gusta-implement-task` | 엔지니어 | 태스크 선점(`vibe task start`) → 구현(`ref:` 참고 브랜치는 diff만 참고) → 검증(커밋 직전 영향 단위 테스트·빠른 검사 한 번. 빌드·전체 스위트·CI는 마감 관문) → done(`vibe task done`이 보관·STATE 갱신) | 코드 + 갱신된 태스크/STATE |
+| sketch·`vibe loop` 기획 단위·design-mode·doc-review 보류 | `gusta-update-ssot` | 기획자 | 기획 변경 반영 — rev+1, 변경 로그, 파급 표시 | 갱신된 SSOT + STATE pending |
+| sketch 4단계·`vibe loop` 기획 단위 | `gusta-create-task` | 엔지니어 | SSOT 변경분(pending)과 채택된 리뷰 finding을 개발 인터뷰와 함께 태스크로 분해(dep·lane·검증 포함, 프로토타입을 쓰는 태스크는 `ref:`에 참고 브랜치) | `spec/tasks/T###.md` |
+| `vibe loop` 단위·작업 묶음 워커 | `gusta-implement-task` | 엔지니어 | 태스크 선점(`vibe task start`) → 구현(`ref:` 참고 브랜치는 diff만 참고) → 검증(커밋 직전 영향 단위 테스트·빠른 검사 한 번. 빌드·전체 스위트·CI는 최종 관문, E2E는 실행하지 않음) → done(`vibe task done`이 보관·STATE 갱신) | 코드 + 갱신된 태스크/STATE |
 | 작업 묶음 | `gusta-review-task` | 리뷰어 | 제출 커밋 검토 → 승인 또는 수정 요청 | 커밋·상위 기준에 고정된 리뷰 기록 |
 | start(병렬 조건) | `gusta-manage-work` | 작업 조정자 | 상위 브랜치·태스크 worktree 배정 → 검증·통합 → 정리 | 작업 묶음 + 공유 실행 기록 |
-| 요청 시 | `gusta-review-code` | 리뷰어 | 코드를 ARCH 컨벤션·개발 관점에서 점검해 우선순위 붙은 리팩토링 finding을 제안, 사용자가 채택(채택분은 `/gusta sketch`가 태스크로) | `spec/review/<slug>.md` |
-| 요청 시 | `gusta-doc-review` | 편집자 | 기존 SSOT를 의미 보존 원칙 아래 정리 — 복합 결정 분해, 과거 흔적·중복 제거. 정책이 바뀌어야 하는 문제는 `gusta-update-ssot`로 넘김 | 다듬어진 `spec/ssot/*.md` (rev 불변) |
-| 요청 시 | `gusta-create-narrative` | 작가 | spec 전체를 사람이 읽기 좋은 한국어 이야기로 엮음 | `spec/NARRATIVE.md` |
-| 요청 시 | `gusta-create-toolkit` | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
 
 ## `spec/` 구조
 
@@ -192,20 +202,20 @@ SSOT·계약·저장 형식·결정이 바뀌지 않는 작은 버그/문구/스
 3. 커밋·push가 필요해지면(직접 요청, 다른 스킬로 전환, 마감) 어떤 스킬이든 먼저 **"디자인 끝났나요?"** 를 묻습니다.
 4. 디자인이 끝나면 `vibe design verify`로 ARCH task의 영향 검사·빠른 검사를 미커밋 작업 트리에서 돌립니다(batch·CI는 디자인 커밋 뒤 공동 통합과 CI로 미룸, 같은 트리는 캐시). 디자인 때문에 바뀐 기대값은 테스트를 고치고, 깨진 기능은 코드를 고칩니다. 검사가 하나도 돌지 않았으면 통과가 아닙니다(`no-task-checks`와 바뀐 파일 목록). 통과하면 `vibe design end` 후 디자인·테스트 수정을 커밋 하나로 남기고 `vibe log`에 `design <area>: <what>` 한 줄을 씁니다. SSOT와 어긋난 변경은 반영 전에 gusta-update-ssot로 문서를 맞춥니다. 반영은 `vibe integration finish`로 하고(요청했거나 SETTINGS land·push가 정해 둔 경우), push 없이 병합만 원하면 `--no-push`로 검수 뒤 로컬 land에만 반영합니다 — land에 직접 merge하지 않습니다.
 
-## 스킬을 직접 부르기
+## `/gusta`로 부르기
 
-원하는 결과를 설명하거나 스킬 이름을 대면 그 스킬을 씁니다. 기획·태스크·구현 스킬(gusta-create-ssot·gusta-create-task·gusta-implement-task 등)은 `/gusta sketch`·`/gusta start`가 부르므로 직접 부를 일이 없습니다.
+`/gusta` 뒤에 원하는 결과를 말하면 추천받은 스킬 중에서 고르고, 스킬 이름을 대면 바로 실행합니다. 기획·태스크·구현 단계(gusta-create-ssot·gusta-create-task·gusta-implement-task 등)는 gusta-sketch와 `vibe loop` 단위가 부르므로 이름을 댈 일이 없습니다.
 
 ```text
-새 프로젝트야. 이런 앱을 만들고 싶어.                 → gusta-sketch (spec/ 초기화·아키텍처부터)
-무료 플랜에도 태그 기능 열어주는 걸로 기획 바꾸자.       → gusta-sketch (1단계에서 바로 4단계로: gusta-update-ssot → gusta-create-task)
-설정 화면 구성을 와이어프레임으로 먼저 보여줘.          → gusta-sketch (2단계 시각화에서 남길 안을 고른 뒤 문서·태스크로)
-목록을 무한 스크롤형과 페이지형으로 만들어 비교해줘.    → gusta-sketch (3단계 프로토타입 — 고른 안은 참고 브랜치로)
-남은 태스크 해줘. / 이어서 해줘.                        → gusta-start
-랜딩 히어로를 화면 보면서 다듬자.                       → gusta-design-mode
-리팩토링할 데 있는지 코드 점검해줘.                     → gusta-review-code (채택한 finding은 /gusta sketch가 태스크로)
-THEME SSOT가 너무 길어. 의미 바꾸지 말고 정리해줘.       → gusta-doc-review
-/gusta send-issue                                  → gusta-send-issue
+/gusta 새 프로젝트야. 이런 앱을 만들고 싶어.              → gusta-sketch 추천 (spec/ 초기화·아키텍처부터)
+/gusta 무료 플랜에도 태그 기능 열어주는 걸로 기획 바꾸자.    → gusta-sketch 추천 (1단계에서 바로 4단계로: gusta-update-ssot → gusta-create-task)
+/gusta 설정 화면 구성을 와이어프레임으로 먼저 보여줘.       → gusta-sketch 추천 (2단계 시각화에서 남길 안을 고른 뒤 문서·태스크로)
+/gusta 목록을 무한 스크롤형과 페이지형으로 만들어 비교해줘. → gusta-sketch 추천 (3단계 프로토타입 — 고른 안은 참고 브랜치로)
+/gusta 남은 태스크 해줘. / 이어서 해줘.                    → gusta-start 추천
+/gusta 랜딩 히어로를 화면 보면서 다듬자.                   → gusta-design-mode 추천
+/gusta 리팩토링할 데 있는지 코드 점검해줘.                 → gusta-review-code 추천 (채택한 finding은 /gusta sketch가 태스크로)
+/gusta THEME SSOT가 너무 길어. 의미 바꾸지 말고 정리해줘.   → gusta-doc-review 추천
+/gusta send-issue                                  → gusta-send-issue (이름을 대면 묻지 않고 실행)
 /gusta preference                                  → gusta-preference (설정 표)
 /gusta preference prune-branches false             → 그 값만 바꾸고 커밋
 ```
