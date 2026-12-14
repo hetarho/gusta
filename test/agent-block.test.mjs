@@ -34,18 +34,22 @@ const deps = (agents, setting = true) => ({ installedAgents: async () => agents,
 const targets = async (root, agents) => (await agentBlockTargets(root, deps(agents))).targets.map((target) => [target.path, target.agents])
 const read = (root, name) => readFile(path.join(root, name), 'utf8')
 
-test('블록: 마커 한 쌍과 영어 본문 6줄 이내, 실제 스킬 이름만 가리키고 경고는 주석 안에만 둔다', async () => {
+test('블록: 마커 한 쌍과 영어 본문 6줄 이내, 단일 진입점만 가리키고 E2E 규칙 한 줄을 싣고 경고는 주석 안에만 둔다', () => {
   const lines = BLOCK.split('\n')
   assert.ok(lines[0].startsWith(`${BEGIN_PREFIX} `)); assert.ok(lines[0].endsWith(' -->')); assert.match(lines[0], /do not edit inside this block/)
   assert.equal(lines.at(-1), END_MARKER)
+  // Ten lines, as before the single entry: an installed block does not grow by a line.
+  assert.equal(lines.length, 10)
   const body = lines.slice(1, -1).filter(Boolean)
   assert.ok(body.length <= 6, `본문 ${body.length}줄`)
-  assert.doesNotMatch(body.join('\n'), /do not edit|\/gusta-|[가-힣]/)
-  assert.ok(body.includes('- Branch, push, deploy and version behavior comes from `spec/SETTINGS.md` (the `gusta-preference` skill); never assume branch names.'))
-  const skills = await readdir(new URL('../skills/', import.meta.url))
-  const named = [...BLOCK.matchAll(/`(gusta-[a-z-]+)`/g)].map((match) => match[1])
-  assert.ok(named.length >= 2)
-  for (const name of named) assert.ok(skills.includes(name), `없는 스킬: ${name}`)
+  assert.doesNotMatch(body.join('\n'), /do not edit|[/$]gusta-|[가-힣]/)
+  // One entry in both agents' forms; no internal gusta-* skill is named, in the marker comment aside.
+  assert.ok(body.includes('- Start GUSTA work with `/gusta <request>` (`$gusta <request>` in Codex): it picks the skill. Implement only on a child branch.'))
+  assert.deepEqual([...body.join('\n').matchAll(/gusta-[a-z-]+/g)].map((match) => match[0]), [])
+  assert.ok(body.includes('- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.'))
+  // The E2E rule for a session working in the project: one bullet, the policy sentence verbatim.
+  const e2e = body.filter((line) => /E2E/.test(line))
+  assert.deepEqual(e2e, ["- Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task's acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone."])
   assert.deepEqual([SETTINGS['agent-block'].default, SETTINGS['agent-block'].required, SETTINGS['agent-block'].values], ['?', true, '?|true|false'])
 })
 

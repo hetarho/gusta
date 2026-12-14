@@ -13,6 +13,8 @@ import { agentCatalog } from '../src/agent-catalog.mjs'
 const HELP = `GUSTA — Gustum usque sere, tuum aperi.
 A Spec-Driven Development (SDD) framework for code curators.
 
+에이전트에서는 /gusta <요청> 하나로 부릅니다 (Codex는 $gusta <요청>). 아래는 설치·검증·세션 도구 CLI입니다.
+
 사용법:
   gusta list
   gusta validate [--allow-empty]
@@ -125,6 +127,8 @@ function printCounts(result) {
   process.stdout.write(`대상: ${result.targetRoot}\n`)
   process.stdout.write(`에이전트: ${result.agents.join(', ')}\n`)
   process.stdout.write(`스킬: ${result.skillNames.join(', ')}\n`)
+  // One entry for people: the gusta-* skills are what it routes to.
+  if (!result.dryRun && result.skillNames.includes('gusta')) process.stdout.write('시작: 새 세션에서 /gusta <요청> (Codex는 $gusta <요청>)\n')
 }
 
 async function main() {
