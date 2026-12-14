@@ -152,6 +152,7 @@ async function outlook(context, id, owner) {
 // commit, no compound command: a permission prompt would stall the session).
 const INBOX = (kind) => `vibe inbox add --kind ${kind} --ref <T###|ID-n> --text <한 줄> 한 번 호출(따옴표·|가 섞이면 세션 임시 폴더 파일을 --file로, 커밋할 것 없음)`
 const UNATTENDED = {
+  'main-session': '묶음에서 할 일은 끝났다. 남은 explore 태스크와 후속은 시작 대화가 vibe loop --tasks <목록>으로 새 단위 세션에 맡기고 완료를 기다린다.',
   blocked: 'attempt.reason을 확인한다. 직접 고칠 수 있으면 고친 뒤 work update --attempt <id> --status doing으로 재개해 다시 submit한다. 기획 결정이 필요하면 결정 요청(question·options·recommendation)을 세션 임시 폴더의 JSON에 써서 work update --attempt <id> --status blocked --reason <요약> --decision-file <path>로 남기고 work next를 다시 호출한다 — 기다리지 않는다.',
   decide: `attempt.decision에 답한다(조정자). 기획 공간에서 recommendation으로 gusta-update-ssot를 진행해 커밋하고(잠정), 질문·선택·대안을 보고서와 결정함에 남긴다 — 결정함은 기획 공간에서 ${INBOX('decided')}. 그 뒤 work update --attempt <id> --status doing --note <적용한 결정과 SSOT rev>로 재개한다. 과금·데이터 삭제·개인정보·보안이면 정하지 않고 ${INBOX('parked')}로 남긴 뒤 work release --attempt <id> --reason parked. 그리고 work next를 다시 호출한다.`,
   complete: `묶음 구현이 끝났다. ready가 있으면 전체 검수는 아직 통과한 것이 아니다. 중첩 묶음은 소유 세션의 작업 브랜치에 합치고 그 세션의 다른 작업을 잇는다. 소유 세션 전체가 끝났을 때만 vibe integration finish --tag <session tag> --target <session root>로 공유 통합을 요청하고 waiting/AC/CI 상태와 후보를 보고한다. verified가 있는 이전 프로토콜 결과도 vibe push를 통해 공유 관문을 거친다. land-unset이면 ${INBOX('parked')}로 남긴다.`,
