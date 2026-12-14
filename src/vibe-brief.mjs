@@ -134,7 +134,7 @@ export async function readVerification(root, archText, deps = {}) {
   verify.stage = productStage(arch)
   const { scripts, manager } = await readScriptContext(root, deps)
   const judged = () => {
-    const issues = e2eIssues({ stage: verify.stage, scripts, checks: declaredChecks(verify) })
+    const issues = e2eIssues({ stage: verify.stage, scripts, checks: declaredChecks(verify), includeCompliant: true })
     if (issues.length) verify.e2e = issues
     return verify
   }

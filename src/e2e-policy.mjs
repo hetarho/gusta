@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
-import { archDocument, readProductSupport, invocations } from './test-policy-audit.mjs'
+import { archDocument, readProductSupport } from './test-policy-audit.mjs'
 
 // The E2E policy the CLI enforces on what it can see: `vibe check` commands, ARCH tiers, the plan.
 // - Outside the final gate (task, unit, ci tier; any ad-hoc command) an E2E command is refused at
@@ -64,7 +64,7 @@ const RUNNERS = [
 ]
 const RUNNER_BINS = new Set(RUNNERS.flatMap((runner) => runner.bins))
 const GENERIC = new Set(['jest', 'vitest', 'mocha', 'ava', 'jasmine', 'tap', 'node', 'tsx', 'ts-node'])
-const CONFIG_OPTION = /^--?(?:preset|env|environment|testEnvironment|config|c|require|r|import|loader|runner|testRunner|globalSetup|setupFiles|setupFilesAfterEnv)$/
+const CONFIG_OPTION = /^--?(?:preset|env|environment|testEnvironment|config|c|require|r|import|loader|runner|testRunner|globalSetup|setupFiles|setupFilesAfterEnv|browser\.provider)$/
 const DRIVER = /(?:^|[^a-z])(puppeteer|playwright|cypress|selenium|webdriverio|webdriver|wdio|testcafe|nightwatch)(?![a-z])/i
 const DRIVER_ID = { webdriver: 'webdriverio', wdio: 'webdriverio' }
 const MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun'])
@@ -102,14 +102,20 @@ function words(part) {
   return list
 }
 
-// The token lists of every simple command in a line, including quoted nested commands. Operators
-// are split without regard to quotes: a quote left open by the split is dropped by the tokenizer.
+// Only descend into arguments that a shell or command runner actually executes. A quoted
+// --grep, test title or echo is data even if it contains a complete runner invocation.
 function simpleCommands(text) {
   const commands = []
-  for (const part of String(text).split(/&&|\|\||[;|&\n]/)) {
-    const list = words(part)
-    for (const word of list) if (word.nested) commands.push(...simpleCommands(word.text))
-    if (list.length) commands.push(list.map((word) => word.text))
+  for (const part of segments(text)) {
+    const list = words(part), tokens = list.map((word) => word.text)
+    if (!tokens.length) continue
+    commands.push(tokens)
+    const shell = tokens.findIndex((token, index) => SHELLS.has(bin(token)) && launched(tokens, index))
+    const runner = tokens.findIndex((token, index) => SCRIPT_RUNNERS.has(bin(token)) && launched(tokens, index))
+    for (const [index, word] of list.entries()) {
+      if (!word.nested) continue
+      if (shell >= 0 && index > shell && /^-[a-z]*c$/.test(tokens[index - 1]) || runner >= 0 && index > runner) commands.push(...simpleCommands(word.text))
+    }
   }
   return commands
 }
@@ -203,24 +209,24 @@ function taskNames(tokens) {
   return names.filter(Boolean)
 }
 
+const scriptLines = (name, scripts) => [name, `pre${name}`, `post${name}`].filter((key) => Object.hasOwn(scripts, key) && typeof scripts[key] === 'string').map((key) => scripts[key])
+
 function classify(text, scripts, seen, from) {
   const commands = simpleCommands(text)
   for (const tokens of commands) {
     const found = runnerOf(tokens)
     if (found) return from ? { ...found, via: 'script', script: from } : found
   }
-  const calls = commands.flatMap(scriptCalls), scoped = new Set(calls.filter((call) => call.scoped).map((call) => call.name))
-  // The audit's extractor is the base; the scanner adds the calls it misses (options before `run`,
-  // yarn workspace) and says which ones go to another package.
-  const names = new Set([...invocations(text), ...calls.map((call) => call.name)])
   const unreadable = []
-  for (const name of names) {
-    const body = !scoped.has(name) && Object.hasOwn(scripts, name) ? scripts[name] : null
-    if (typeof body !== 'string') { unreadable.push(name); continue }
+  for (const { name, scoped } of commands.flatMap(scriptCalls)) {
+    if (scoped || !Object.hasOwn(scripts, name) || typeof scripts[name] !== 'string') { unreadable.push(name); continue }
     if (seen.has(name)) continue
     seen.add(name)
-    const found = classify(body, scripts, seen, from ?? name)
-    if (found) return found
+    // npm can start a browser in pretest or posttest even if test itself only runs unit checks.
+    for (const line of scriptLines(name, scripts)) {
+      const found = classify(line, scripts, seen, from ?? name)
+      if (found) return found
+    }
   }
   const named = [...unreadable, ...commands.flatMap(taskNames)].find(namedE2e)
   return named ? { runner: 'script-name', via: 'name', script: named } : null
@@ -261,8 +267,7 @@ function lineKind(text, scripts, open) {
     if (typeof body !== 'string') return namedE2e(name) ? 'e2e' : 'other'
     if (open.has(name)) return 'other'
     open.add(name)
-    const hooks = [`pre${name}`, `post${name}`].filter((hook) => Object.hasOwn(scripts, hook) && typeof scripts[hook] === 'string')
-    const kind = combine([body, ...hooks.map((hook) => scripts[hook])].map((line) => lineKind(line, scripts, open)))
+    const kind = combine(scriptLines(name, scripts).map((line) => lineKind(line, scripts, open)))
     open.delete(name)
     return kind
   }
@@ -379,10 +384,10 @@ export function declaredChecks(verify = {}) {
 // level warning: declared against the policy — a local tier outside the final gate (refuse, any stage),
 //   and before production the final gate (skip when pure, run when mixed) and the CI tier (action ci).
 // level hint: the final gate at production runs it, and it belongs to CI.
-// A CI-tier E2E check at production is the policy itself: no issue.
+// Compliant production CI commands are included only when describing the full policy to a session.
 // effect: what happens, in a few words; message: the same with the fix, for the owner. split: the
 // command mixes E2E with other work, so the fix is to split it, not to remove it.
-export function e2eIssues({ stage, scripts = {}, checks = [] }) {
+export function e2eIssues({ stage, scripts = {}, checks = [], includeCompliant = false }) {
   const issues = []
   for (const check of checks) {
     const found = classifyE2e(check.command, { scripts })
@@ -392,6 +397,7 @@ export function e2eIssues({ stage, scripts = {}, checks = [] }) {
     const add = (level, action, effect, message, extra = {}) => issues.push({ level, action, ...(check.id ? { id: check.id } : {}), tier: check.tier, command: check.command, runner: found.runner, pure: found.pure, ...(check.inferred ? { inferred: true } : {}), effect, message, ...extra })
     if (check.tier === 'ci') {
       if (belowProduction(stage)) add('warning', 'ci', 'no automated E2E before production, in CI either', `${staged(stage)} has no automated E2E, in CI either (${what}): ${fix}`)
+      else if (includeCompliant) add('hint', 'ci', 'CI only', `at product stage production, automated E2E (${what}) runs in CI only`)
       continue
     }
     const { action, rule } = e2eDecision({ stage, tier: check.tier, pure: found.pure })

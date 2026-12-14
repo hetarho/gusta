@@ -98,7 +98,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
     await (injected.integration ?? assertIntegrationCandidate)(await vibeSession({ ...options, inspection: workspace }), options)
   }
   // The full suite at every task is what turns ten tasks into hours of waiting.
-  if (!plan && scope.TIER === 'task' && !options.allowFinal) {
+  if (!plan && scope.TIER === 'task' && !options.allowFinal && verdicts[0]?.rule !== 'reproduce') {
     const verify = await readVerification(root), same = (entry) => normalized(entry) === normalized(command)
     if (verify.batch.some(same) && !verify.task.some(same)) throw new SkillPackageError('ARCH batch(최종 관문) 명령은 태스크 단계에서 실행하지 않습니다. 변경 영향 단위 테스트($GUSTA_DIFF_BASE 기준)와 빠른 검사만 실행하세요. 전체 스위트는 조정자가 push 직전 --tier batch로 한 번 실행합니다. 사용자가 별도 실행을 명시한 경우만 --allow-final.', [command])
   }
@@ -173,7 +173,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
       }
       let run = await attempt(remaining), flaky = null, reran = false
       // A loop's phase gate runs beside units: its samples never size the closing reserve.
-      if ((final || scope.TIER === 'task') && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? options.phase ? 'phase' : 'final' : 'task', check.command), run.ms)
+      if ((final || (scope.TIER === 'task' && !e2e)) && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? options.phase ? 'phase' : 'final' : 'task', check.command), run.ms)
       // Tests that only ran out of time (load, not a failed assertion) get one more run of the
       // command, alone under this lock: the project may narrow it by GUSTA_RERUN/GUSTA_FAILED_TESTS.
       // A pass there is the candidate's result, recorded flaky; a second failure stands. A command
@@ -188,7 +188,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
       const { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok } = run
       if (plan && ok) observed.set(check.id, identity.key)
       if (ok && sameInputs && (!final || sameTree)) await recordPass(runtime, identity.key, { command: check.command, ...(plan ? { id: check.id, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}), tree, scope, log, ms })
-      const slow = scope.TIER === 'task' && ms > TASK_SLOW_MS
+      const slow = scope.TIER === 'task' && !e2e && ms > TASK_SLOW_MS
       results.push({ ...metadata, ok, status: ok ? 'passed' : 'failed', exitCode: stale || stepCancelled ? ran.code || 1 : ran.code, cached: false, timedOut: ran.timedOut, cancelled: stepCancelled, stale, ms, log,
         failedTests: ran.failedTests, tail: ran.tail, cleanup: ran.cleanup,
         ...(flaky ? { flaky } : {}), ...(run.failure ? { failure: run.failure, ...(reran ? { reran: true } : {}) } : {}),

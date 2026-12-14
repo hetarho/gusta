@@ -9,8 +9,7 @@ const normalize = (text) => text.trim().replace(/\s+/g, ' ')
 const reference = (source, line = 1) => ({ path: source.path, line })
 const browserNames = (text) => [...new Set([...String(text).matchAll(/\b(chromium|chrome|firefox|webkit|safari|msedge|edge)\b/gi)].map((match) => ({ safari: 'webkit', edge: 'msedge' })[match[1].toLowerCase()] ?? match[1].toLowerCase()))]
 const canonicalBrowser = (name) => name === 'chromium' ? 'chrome' : name
-// Package scripts a command line starts through a package manager; shared with the E2E classifier (e2e-policy.mjs).
-export const invocations = (command) => [...String(command).matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([A-Za-z][\w:.-]*)/g)].map((match) => match[1]).filter((name) => !['ci', 'install', 'publish', 'exec', 'dlx'].includes(name))
+const invocations = (command) => [...String(command).matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([A-Za-z][\w:.-]*)/g)].map((match) => match[1]).filter((name) => !['ci', 'install', 'publish', 'exec', 'dlx'].includes(name))
 const broad = (name, command) => /^(?:test|check|verify|test:all|test:e2e|e2e)$/.test(name) || /\b(?:playwright\s+test|cypress\s+run|go\s+test\s+\.\/\.\.\.|node\s+--test(?:\s*(?:&&|$)))/.test(command)
 
 export function testPolicySourceKind(name) {
