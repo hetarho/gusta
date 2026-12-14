@@ -9,7 +9,7 @@ import { renderBrief } from '../src/spec-context.mjs'
 import { E2ePolicyError } from '../src/e2e-policy.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, transaction } from '../src/work-runtime.mjs'
-import { git, commit, checks, fixture, implement, approve } from './helpers/work-fixture.mjs'
+import { git, commit, checks, fixture, implement, approve, providerStubs } from './helpers/work-fixture.mjs'
 
 const E2E = 'playwright test'
 const MIXED = `node --version && ${E2E}`
@@ -50,7 +50,8 @@ test('refused work configuration reserves nothing, workers keep their reviews an
 
   // Simulate the configuration of a group created before this policy.
   await transaction(runtimeRoot(await inspectWorkspace(setup)), (state) => { state.groups[group.id].verify.unit = [E2E] })
-  await assert.rejects(runWork({ ...options, dryRun: true, provider: 'codex' }), refused('unit', 'production'))
+  const env = await providerStubs(setup, 'throw new Error("dry run must not dispatch")')
+  await assert.rejects(runWork({ ...options, dryRun: true, provider: 'codex', env }), refused('unit', 'production'))
   const next = await nextWork({ ...options, owner: 'observer', wait: 0 })
   assert.deepEqual([next.action, next.policy?.tier, next.policy?.command], ['stalled', 'unit', E2E], JSON.stringify(next))
   const [stored] = (await inspectWork(setup)).groups
