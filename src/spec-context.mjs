@@ -4,6 +4,7 @@ import path from 'node:path'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { parseSsot, references, refId, quoteLine, quoteFields, sections, splitRefs, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { stageRule } from './e2e-policy.mjs'
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 const DECISION_ID = /^([A-Z]{2,6})-(\d+)$/
@@ -513,14 +514,19 @@ export function renderBrief(brief) {
     out.push('', '## verify')
     if (brief.diffBase) out.push(`- diff-base: ${brief.diffBase}`)
     const verify = brief.verify ?? {}
+    // The product stage and what it means for this session, derived from ARCH (e2e-policy.mjs).
+    if (verify.stage) out.push(`- stage: ${verify.stage} — ${stageRule(verify.stage)}`)
     // ARCH declares no (or not every) tier: the commands below are partly or wholly inferred.
     if (verify.declared === false) out.push(`- declared: ${verify.partial ? 'partial' : 'no'} — ${verify.inferred?.length ? `${verify.inferred.join(', ')} inferred from package.json scripts` : 'nothing inferred'}`)
     const shown = brief.decisions.map((entry) => entry.text).join('\n')
     for (const [tier, value] of Object.entries(verify)) {
-      if (!Array.isArray(value) || !value.length || ['inferred', 'excluded'].includes(tier)) continue
+      if (!Array.isArray(value) || !value.length || ['inferred', 'excluded', 'e2e'].includes(tier)) continue
       if (tier === 'guidance') for (const line of value.filter((item) => !shown.includes(item.trim()))) out.push(`- guidance: ${line.trim().replace(/^- /, '')}`)
       else out.push(`- ${tier}: ${value.map((command) => `\`${command}\``).join(' ')}`)
     }
+    // Commands listed above that are E2E: none is run in this session. The fix is the owner's (an ARCH
+    // change), so the line says what happens instead of asking the session to repair it.
+    for (const issue of verify.e2e ?? []) out.push(`- e2e: ${issue.tier}${issue.id ? ` ${issue.id}` : ''} \`${issue.command}\` — do not run it in this session; ${issue.effect}`)
     // Verification decisions that are not rules (yet): listed with their status, never served as guidance.
     if (verify.excluded?.length) out.push(`- not in guidance: ${verify.excluded.map((entry) => `${entry.id}(${entry.reason})`).join(' ')}`)
   }

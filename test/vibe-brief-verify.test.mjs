@@ -86,3 +86,73 @@ test('unit brief with the whole ARCH as global rules repeats no gate line in the
   assert.ok(!text.includes('- guidance: ARCH-'))
   assert.match(text, /\n- declared: no — task, batch inferred from package\.json scripts\n/)
 })
+
+// The product stage rides in every task brief, and a declared check that is E2E is named with what
+// happens to it — the session never runs it, whatever the tier line above it says.
+const staged = (arch, stage) => stage ? arch.replace('\n## chg', `- ARCH-3 [o] Product stage and support scope\n  - product-stage: ${stage}\n\n## chg`) : arch
+async function stagedProject(t, stage, { batch = 'node --version', scripts } = {}) {
+  const { root, arch } = await fixture(t, 1)
+  await writeFile(path.join(root, 'spec/ssot/ARCH.md'), staged(arch, stage).replace('batch, before code push: `node --version`.', `batch, before code push: ${batch}.`))
+  if (scripts) await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts }))
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', `stage ${stage}`)
+  return root
+}
+const verifyBlock = (brief) => { const text = renderBrief(brief); return text.slice(text.indexOf('\n## verify') + 1, text.indexOf('\n\nend ')) }
+
+test('a task brief opens verify with the product stage and its E2E rule', async (t) => {
+  const lines = { beta: '- stage: beta — no automated E2E before production; never start a browser test in this session',
+    production: '- stage: production — automated E2E runs in CI only; never start a browser test in this session',
+    undeclared: '- stage: undeclared — treated as before production: no automated E2E; never start a browser test in this session. The owner declares the stage in the ARCH product-support decision (/gusta update)' }
+  for (const [stage, line] of Object.entries(lines)) {
+    const root = await stagedProject(t, stage === 'undeclared' ? null : stage)
+    const brief = await vibeBrief({ targetRoot: root, task: 'T001' })
+    assert.deepEqual([brief.verify.stage, brief.verify.e2e], [stage, undefined])
+    assert.deepEqual(verifyBlock(brief).split('\n').slice(0, 3), ['## verify', `- diff-base: ${brief.diffBase}`, line], stage)
+    assert.ok(!verifyBlock(brief).includes('- e2e'), 'no E2E declared, no E2E line')
+    const summary = await vibeBrief({ targetRoot: root, task: 'T001', summary: true })
+    assert.deepEqual([summary.verify.stage, 'e2e' in summary.verify], [stage, false])
+    // The stage is read from the same commit as the rest of a --ref brief.
+    assert.equal((await vibeBrief({ targetRoot: root, task: 'T001', ref: 'HEAD' })).verify.stage, stage)
+  }
+})
+
+test('a declared check that is E2E is listed in the brief with what the policy does, in markdown and --json', async (t) => {
+  const root = await stagedProject(t, 'beta', { batch: '`node --version`, `npm run e2e`, `npm run check`', scripts: { unit: 'node --version', e2e: 'playwright test', check: 'npm run unit && npm run e2e' } })
+  const brief = await vibeBrief({ targetRoot: root, task: 'T001' })
+  assert.deepEqual(brief.verify.e2e.map(({ level, action, tier, command, runner, pure, split }) => [level, action, tier, command, runner, pure, split ?? false]),
+    [['warning', 'skip', 'batch', 'npm run e2e', 'playwright', true, false], ['warning', 'run', 'batch', 'npm run check', 'playwright', false, true]])
+  const block = verifyBlock(brief)
+  assert.ok(block.includes('\n- batch: `node --version` `npm run e2e` `npm run check`\n'), block)
+  assert.ok(block.includes('\n- e2e: batch `npm run e2e` — do not run it in this session; the final gate skips it\n- e2e: batch `npm run check` — do not run it in this session; mixes E2E with other work, so the final gate runs it whole'), block)
+  const summary = await vibeBrief({ targetRoot: root, task: 'T001', summary: true })
+  assert.deepEqual(summary.verify.e2e, brief.verify.e2e)
+  // At production the final gate runs it: said as a hint, and still not this session's to run.
+  const production = await vibeBrief({ targetRoot: await stagedProject(t, 'production', { batch: '`npx playwright test`' }), task: 'T001' })
+  assert.deepEqual(production.verify.e2e.map(({ level, action }) => [level, action]), [['hint', 'run']])
+  assert.ok(verifyBlock(production).includes('- e2e: batch `npx playwright test` — do not run it in this session; the final gate runs it; it belongs to the CI tier'))
+})
+
+test('undeclared tiers: the inferred batch gate is never one that runs E2E when another script can stand in, and the guidance keeps E2E out of local tiers', async (t) => {
+  const root = await undeclaredProject(t)
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { lint: 'fake lint', test: 'fake test', verify: 'fake test && playwright test' } }))
+  const brief = await vibeBrief({ targetRoot: root, task: 'T001' })
+  assert.deepEqual([brief.verify.batch, brief.verify.inferred, brief.verify.e2e], [['npm run test'], ['task', 'batch'], undefined])
+  assert.ok(brief.verify.guidance.includes('`npm run verify` was not inferred as the batch gate: it runs E2E, and the local final gate has none.'))
+  const rule = brief.verify.guidance.find((line) => line.startsWith('No explicit tiers:'))
+  assert.match(rule, /batch = the full deterministic suite and the build once on the fixed candidate before a target-branch code push or final completion, with no E2E; CI = once per code push, and the only place automated E2E runs \(product stage production only\)/)
+  assert.ok(!/integration and e2e/.test(rule))
+  // With no other candidate the guess stands, and the policy says what happens to it.
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { verify: 'fake test && playwright test' } }))
+  const only = await vibeBrief({ targetRoot: root, task: 'T001' })
+  assert.deepEqual([only.verify.batch, only.verify.e2e.map(({ action, inferred, split }) => [action, inferred, split])], [['npm run verify'], [['run', true, true]]])
+})
+
+test('a commit brief infers commands and resolves scripts exclusively from its own package.json', async (t) => {
+  const root = await undeclaredProject(t)
+  const committed = await vibeBrief({ targetRoot: root, task: 'T001', ref: 'HEAD' })
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({ packageManager: 'pnpm@9', scripts: { verify: 'playwright test' } }))
+  const local = await vibeBrief({ targetRoot: root, task: 'T001' })
+  assert.deepEqual(local.verify.batch, ['pnpm run verify'])
+  assert.equal(local.verify.e2e[0].action, 'skip')
+  assert.deepEqual((await vibeBrief({ targetRoot: root, task: 'T001', ref: 'HEAD' })).verify, committed.verify)
+})

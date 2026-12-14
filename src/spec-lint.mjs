@@ -1,5 +1,6 @@
 import { verificationTiers } from './vibe-brief.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
+import { productStage, readScripts, declaredChecks, e2eIssues } from './e2e-policy.mjs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { sections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
@@ -356,10 +357,21 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     if (id === 'ARCH') {
       try {
         tiers = verificationTiers(content)
-        if (tiers.planFile) await readVerificationPlan(path.dirname(specRoot), tiers.planFile, readSource ? { readSource } : {})
+        if (tiers.planFile) tiers.plan = await readVerificationPlan(path.dirname(specRoot), tiers.planFile, readSource ? { readSource } : {})
       } catch (error) { errors.push(`ssot/ARCH.md: ${error.message}`) }
     }
-    if (tiers?.decision && !tiers.declared) reviewHints.push(`ssot/ARCH.md: [o] 검증 결정(${tiers.decision})에 task / batch / CI 검증 단계 선언이 ${tiers.partial ? '일부만 있습니다' : '없습니다'} — 단계를 모두 명시하고 1분 넘는 검사는 batch에 두는 개정 후보입니다(gusta-update 규칙 대조).`)
+    // Consistency, never structure: the verification decision (or its plan) lists a command the E2E
+    // policy does not run as declared — any E2E before production (an undeclared stage counts as
+    // before), and a task-tier one at any stage. One warning names them and the fix; the spec still lands.
+    if (id === 'ARCH' && tiers) {
+      const stage = productStage(content), where = `검증 결정${tiers.plan ? `의 검사 계획(${tiers.planFile})` : ''}`
+      const listed = e2eIssues({ stage, scripts: await readScripts(path.dirname(specRoot), readSource ? { readSource } : {}), checks: declaredChecks(tiers) }).filter((issue) => issue.level === 'warning')
+      const names = listed.map((issue) => `${issue.tier} \`${issue.command}\`(${issue.runner}${issue.split ? ', 다른 검사와 섞임 — E2E만 분리' : ''})`).join(', ')
+      if (listed.length) warnings.push(stage === 'production' ? `ssot/ARCH.md: task 단계는 어느 제품 단계에서도 E2E를 실행하지 않는데 ${where}이 task 단계에 E2E 명령을 나열합니다: ${names} — CI 단계로 옮기세요(/gusta update).`
+        : stage === 'undeclared' ? `ssot/ARCH.md: 제품 단계가 선언되지 않아 production 이전으로 취급합니다(자동 E2E 없음). ${where}이 E2E 명령을 나열합니다: ${names} — ARCH 제품 지원 결정에 제품 단계를 선언하고 검증 결정과 검사 계획에서 E2E를 빼세요(/gusta update).`
+        : `ssot/ARCH.md: 제품 단계 ${stage}에는 자동 E2E가 없는데 ${where}이 E2E 명령을 나열합니다: ${names} — 검증 결정과 검사 계획에서 E2E를 빼세요(/gusta update).`)
+    }
+    if (tiers?.decision && !tiers.declared) reviewHints.push(`ssot/ARCH.md: [o] 검증 결정(${tiers.decision})에 task / batch / CI 검증 단계 선언이 ${tiers.partial ? '일부만 있습니다' : '없습니다'} — 단계를 모두 명시하고 1분 넘는 결정론적 검사는 batch에 두는 개정 후보입니다. E2E는 로컬 단계(task·batch)에 두지 않습니다(gusta-update 규칙 대조).`)
     const quote = quoteLine(content)
     const revMatch = quote?.match(/^r(\d+)\b/)
     if (!revMatch) errors.push(`ssot/${id}.md 인용줄이 'rN | 목적' 형식이 아닙니다.`)

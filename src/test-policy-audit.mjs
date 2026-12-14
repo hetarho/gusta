@@ -9,7 +9,8 @@ const normalize = (text) => text.trim().replace(/\s+/g, ' ')
 const reference = (source, line = 1) => ({ path: source.path, line })
 const browserNames = (text) => [...new Set([...String(text).matchAll(/\b(chromium|chrome|firefox|webkit|safari|msedge|edge)\b/gi)].map((match) => ({ safari: 'webkit', edge: 'msedge' })[match[1].toLowerCase()] ?? match[1].toLowerCase()))]
 const canonicalBrowser = (name) => name === 'chromium' ? 'chrome' : name
-const invocations = (command) => [...String(command).matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([A-Za-z][\w:.-]*)/g)].map((match) => match[1]).filter((name) => !['ci', 'install', 'publish', 'exec', 'dlx'].includes(name))
+// Package scripts a command line starts through a package manager; shared with the E2E classifier (e2e-policy.mjs).
+export const invocations = (command) => [...String(command).matchAll(/\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([A-Za-z][\w:.-]*)/g)].map((match) => match[1]).filter((name) => !['ci', 'install', 'publish', 'exec', 'dlx'].includes(name))
 const broad = (name, command) => /^(?:test|check|verify|test:all|test:e2e|e2e)$/.test(name) || /\b(?:playwright\s+test|cypress\s+run|go\s+test\s+\.\/\.\.\.|node\s+--test(?:\s*(?:&&|$)))/.test(command)
 
 export function testPolicySourceKind(name) {
@@ -86,9 +87,17 @@ function supportRecommendation(stage, fields) {
     review: fields['support-review'] ?? (early ? 'before-beta-or-first-external-users' : stage === 'beta' ? 'before-production' : 'agree-support-review') }
 }
 
+// ARCH as the support reader sees it: fenced examples blanked, so an example block is never a decision.
+export function archDocument(source) {
+  const excluded = fencedLines(source.text)
+  const current = source.text.split('\n').map((line, index) => excluded.has(index + 1) ? '' : line).join('\n')
+  return { source, doc: parseSsot(current) }
+}
+
 // Only a current decided ARCH block can supply the new product policy. Nothing here
 // promotes a recommendation or an observed legacy line into an approved decision.
-function readProductSupport(documents) {
+// Also the one reader of the product stage for the E2E policy (e2e-policy.mjs productStage).
+export function readProductSupport(documents) {
   const declarations = [], issues = []
   for (const { source, doc } of documents) {
     const excluded = fencedLines(source.text)
@@ -172,11 +181,7 @@ export function auditTestPolicy(sources, { entries = [], timings = { available: 
     }
     return seen
   }
-  const documents = policies.filter((source) => source.path === 'spec/ssot/ARCH.md').map((source) => {
-    const excluded = fencedLines(source.text)
-    const current = source.text.split('\n').map((line, index) => excluded.has(index + 1) ? '' : line).join('\n')
-    return { source, doc: parseSsot(current) }
-  })
+  const documents = policies.filter((source) => source.path === 'spec/ssot/ARCH.md').map(archDocument)
   const productSupport = readProductSupport(documents), supported = new Set(), supportSources = []
   const browserWindow = productSupport.fields['supported-browsers']
   const canonicalBrowsers = productSupport.declared && !unresolved(browserWindow) && (noSupport(browserWindow) || browserNames(browserWindow).length > 0)
