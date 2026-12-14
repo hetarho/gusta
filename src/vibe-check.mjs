@@ -13,10 +13,12 @@ import { delegatedCheckout } from './work-policy.mjs'
 import { readVerificationPlan, fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { assertIntegrationCandidate } from './integration-gate.mjs'
+import { readE2ePolicy, judgeE2e, e2eHint, E2ePolicyError, NOTHING_RAN } from './e2e-policy.mjs'
 
 // A task check is the affected unit tests: minutes, not the suite. Longer runs are flagged.
 export const TASK_SLOW_MS = 5 * 60000
 const normalized = (command) => command.trim().replace(/\s+/g, ' ')
+const SLOW_HINT = 'task check exceeded 5 min: run only the unit tests affected since GUSTA_DIFF_BASE and leave the full suite to the final gate (ARCH batch); never run E2E here.'
 // A test that ran out of time says so in its runner's words; anything else that names an error or a
 // compared value is a failure a second run must not excuse.
 const TIMEOUT_LINE = /\btimed out\b|\btimeout\b[ (>]*(?:of )?\(?>?\d[\d.,]*\s*m?s\b|exceeded (?:the )?timeout|\bTimeoutError\b|\bETIMEDOUT\b/i
@@ -43,7 +45,7 @@ function failureNext(result, command, tag) {
     : result.failure === 'timeout' ? `Tests only ran out of time${result.reran ? ', again when the command ran once more alone' : ''} (no assertion failed): ${command}. Failing lines: failedTests. Log: ${result.log}`
     : result.failedTests.length ? `Failed (exit ${result.exitCode}): ${command}. Failing lines: failedTests. Log: ${result.log}`
     : `Failed (exit ${result.exitCode}): ${command}. No failing step identified; read the log: ${result.log}`
-  return [what, `Fix only what failed and confirm it first with vibe check --tier task --diff-base ${result.commit} -- <the affected tests>; reproduce a build or e2e failure with --heavy, one run at a time and never alongside another check.`,
+  return [what, `Fix only what failed and confirm it first with vibe check --tier task --diff-base ${result.commit} -- <the affected unit tests>; reproduce a build failure with --heavy, one run at a time and never alongside another check. Never start a browser or run E2E to confirm a fix: a failed CI E2E job is reproduced locally only at product stage production (vibe check --heavy).`,
     result.plan ? `Resume vibe check --tier ${result.scope.TIER} --plan ${JSON.stringify(result.plan.source)}${tag ? ` --tag ${tag}` : ''}; unchanged successful checks are reused.`
       : 'Recheck the failed and affected scope first. Preserve successful evidence; request another full gate only when its actual inputs or coverage changed.', OUTSIDE]
 }
@@ -72,6 +74,21 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   const checks = plan ? plan.checks.filter((check) => check.tier === scope.TIER) : [{ command }]
   if (!checks.length) throw new SkillPackageError(`검사 계획에 ${scope.TIER} 단계의 검사가 없습니다.`)
   const label = plan ? `verification-plan:${plan.source}#${scope.TIER}` : command
+  // E2E policy (e2e-policy.mjs), judged on the command text before anything runs — the lowest point
+  // every caller shares (a session's own check, a phase gate, the final gate, group verify).
+  // refuse: outside the final gate. Thrown like the other refusals here, so it records no failed
+  //   check and no timing and leaves every cached pass alone; --allow-final is no exception. In a
+  //   plan the refused check is not run and the others still are.
+  // skip: a purely E2E check of the final gate before production, or of a phase gate at any stage.
+  //   Recorded with its reason; never a pass, a cached pass or a timing sample.
+  // run: a command that mixes E2E with other work, or declared E2E at production. It runs once (no
+  //   timeout-only rerun) and the result carries a warning that names the fix.
+  const policy = await (injected.e2ePolicy ?? readE2ePolicy)(root)
+  const verdicts = checks.map((check) => judgeE2e(check.command, { stage: policy.stage, scripts: policy.scripts, tier: scope.TIER, heavy: Boolean(options.heavy), phase: options.phase === true }))
+  const unrun = (index) => Boolean(verdicts[index]) && verdicts[index].action !== 'run'
+  const refused = verdicts.find((verdict) => verdict?.action === 'refuse')
+  if (refused && checks.every((_, index) => unrun(index))) throw new E2ePolicyError(refused)
+  const nothingRuns = checks.every((_, index) => unrun(index))
   const env = { ...process.env, ...options.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, value])) }
   const final = ['batch', 'group'].includes(scope.TIER)
   const tag = final ? sessionTag(options) : undefined
@@ -95,12 +112,13 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
     // Design verification (vibe design verify) checks the uncommitted design before its one commit.
     if (final && !options.uncommitted && tree !== await commitTree(root, commit)) throw new SkillPackageError('최종 검증 전에 작업 트리를 커밋하세요. 조정자는 고정된 통합 결과를 검증합니다.')
     const prepared = []
-    for (const check of checks) {
+    for (const [index, check] of checks.entries()) {
+      if (unrun(index)) { prepared.push({ check, skipped: verdicts[index] }); continue }
       // A plan's declared inputs are a cache boundary, never a blanket exclusion of docs/spec.
       // Legacy commands retain their conservative whole-tree identity.
       const identity = plan ? await fingerprintVerificationCheck(root, plan, check, { scope, env })
         : { key: `${checkKey(tree, check.command, scope)}\u0000${JSON.stringify(scope)}` }
-      prepared.push({ check, identity, hit: !options.noCache && await cachedPass(runtime, identity.key) })
+      prepared.push({ check, identity, verdict: verdicts[index], hit: !options.noCache && await cachedPass(runtime, identity.key) })
     }
     const directory = path.join(runtime, 'logs')
     await mkdir(directory, { recursive: true })
@@ -110,6 +128,14 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
     let stopped = null
     for (const preparedCheck of prepared) {
       const { check } = preparedCheck
+      // ok: it fails nothing. status skipped: it passed nothing either.
+      if (preparedCheck.skipped) {
+        const { found, rule } = preparedCheck.skipped
+        results.push({ ...(plan ? { id: check.id } : {}), command: check.command, ok: true, status: 'skipped', reason: 'e2e-policy', rule, runner: found.runner, cached: false, hint: e2eHint(preparedCheck.skipped) })
+        continue
+      }
+      // An E2E command the policy lets run still says where E2E belongs, on a cached pass too.
+      const e2e = preparedCheck.verdict ? { e2e: preparedCheck.verdict.found.runner, rule: preparedCheck.verdict.rule, hint: e2eHint(preparedCheck.verdict) } : null
       if (stopped || options.signal?.aborted) {
         const identity = preparedCheck.identity
         results.push({ ...(plan ? { id: check.id, command: check.command, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}),
@@ -123,7 +149,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
       const metadata = plan ? { id: check.id, command: check.command, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}
       if (hit) {
         if (plan) observed.set(check.id, identity.key)
-        results.push({ ...metadata, ok: true, status: 'cached', exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0 })
+        results.push({ ...metadata, ok: true, status: 'cached', exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0, ...e2e })
         continue
       }
       // Waiting for another owned heavy check spends this invocation's time too.
@@ -150,8 +176,9 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
       if ((final || scope.TIER === 'task') && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? options.phase ? 'phase' : 'final' : 'task', check.command), run.ms)
       // Tests that only ran out of time (load, not a failed assertion) get one more run of the
       // command, alone under this lock: the project may narrow it by GUSTA_RERUN/GUSTA_FAILED_TESTS.
-      // A pass there is the candidate's result, recorded flaky; a second failure stands.
-      if (final && options.rerun !== false && run.failure === 'timeout' && deadline - now() > 0) {
+      // A pass there is the candidate's result, recorded flaky; a second failure stands. A command
+      // that runs E2E is not run twice.
+      if (final && options.rerun !== false && !e2e && run.failure === 'timeout' && deadline - now() > 0) {
         const first = run
         run = await attempt(deadline - now(), { GUSTA_RERUN: 'timeout', GUSTA_FAILED_TESTS: first.ran.failedTests.join('\n') })
         reran = true
@@ -165,7 +192,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
       results.push({ ...metadata, ok, status: ok ? 'passed' : 'failed', exitCode: stale || stepCancelled ? ran.code || 1 : ran.code, cached: false, timedOut: ran.timedOut, cancelled: stepCancelled, stale, ms, log,
         failedTests: ran.failedTests, tail: ran.tail, cleanup: ran.cleanup,
         ...(flaky ? { flaky } : {}), ...(run.failure ? { failure: run.failure, ...(reran ? { reran: true } : {}) } : {}),
-        ...(slow ? { slow: true, hint: 'task check exceeded 5 min: run only the unit tests affected since GUSTA_DIFF_BASE; move integration/e2e/full suites to the batch gate.' } : {}) })
+        ...(slow ? { slow: true, hint: SLOW_HINT } : {}), ...e2e })
       if (stepCancelled || ran.timedOut || stale) stopped = stepCancelled ? 'cancelled' : ran.timedOut ? 'timeout' : 'stale'
     }
     // Later generators cannot leave earlier successes attesting to an input that no longer
@@ -188,25 +215,34 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
     // between the first snapshot and the last per-check lookup.
     const candidateChanged = final && !stopped && !options.signal?.aborted && (await workingTree(root) !== tree || (await git(root, ['rev-parse', 'HEAD'])).trim() !== commit)
     if (candidateChanged && !results.some((entry) => entry.stale)) Object.assign(results.at(-1), { ok: false, status: 'failed', stale: true, exitCode: 1 })
-    const first = results.find((entry) => !entry.ok) ?? results[0]
+    // skipped: checks the E2E policy did not run. They fail nothing and attest to nothing: no summary
+    // field below counts one as passed or cached. warnings: E2E commands that ran, with the fix.
+    const skipped = results.filter((entry) => entry.status === 'skipped'), ran = results.filter((entry) => entry.status !== 'skipped')
+    const warnings = ran.filter((entry) => entry.e2e)
+    const named = ({ id, command, rule, runner, e2e, hint }) => ({ ...(id ? { id } : {}), command: command ?? label, reason: 'e2e-policy', rule, runner: runner ?? e2e, hint })
+    const first = results.find((entry) => !entry.ok) ?? ran[0] ?? results[0]
     const cancelled = Boolean(options.signal?.aborted) || results.some((entry) => entry.cancelled), timedOut = results.some((entry) => entry.timedOut), stale = results.some((entry) => entry.stale)
     const ok = !cancelled && results.every((entry) => entry.ok), ms = Date.now() - start
-    const result = { schemaVersion: 1, ok, exitCode: ok ? 0 : first.exitCode || 1, cached: results.every((entry) => entry.cached), timedOut, cancelled, stale, ms, scope, commit, tree,
+    // Every check of the tier was skipped: the result says nothing ran instead of looking verified.
+    const empty = ok && !ran.length
+    const result = { schemaVersion: 1, ok, exitCode: ok ? 0 : first.exitCode || 1, ...(empty ? { status: 'skipped', reason: 'e2e-policy' } : {}), cached: ran.length > 0 && ran.every((entry) => entry.cached), timedOut, cancelled, stale, ms, scope, stage: policy.stage, commit, tree,
       log: first.log ?? null, tail: first.tail ?? [], failedTests: results.flatMap((entry) => entry.failedTests ?? []).slice(0, 20),
       ...(plan ? { plan: { source: plan.source, checks: checks.map(({ id }) => id) }, checks: results, failedCheckIds: results.filter((entry) => entry.status === 'failed').map(({ id }) => id) } : {}),
       ...(first.failure ? { failure: first.failure, ...(first.reran ? { reran: true } : {}) } : {}),
       ...(results.some((entry) => entry.flaky) ? { flaky: results.filter((entry) => entry.flaky).map((entry) => ({ command: entry.command ?? label, ...entry.flaky })) } : {}),
-      ...(first.slow ? { slow: true, hint: first.hint } : {}), ...(first.cleanup ? { cleanup: first.cleanup } : {}) }
+      ...(skipped.length ? { skipped: skipped.map(named) } : {}), ...(warnings.length ? { warnings: warnings.map(named) } : {}),
+      ...(first.slow ? { slow: true } : {}), ...(empty ? { hint: NOTHING_RAN } : first.slow ? { hint: SLOW_HINT } : {}), ...(first.cleanup ? { cleanup: first.cleanup } : {}) }
     // The loop and the shared integration queue their own repair.
     if (!final || result.ok || cancelled || options.host) return result
     return { ...result, next: failureNext(result, label, tag) }
   }
   // Read the tree and cache only after acquiring the lock: a second caller reuses
   // the first caller's receipt instead of queuing a duplicate browser run.
-  const result = final || options.heavy ? await (injected.withHeavyLock ?? withHeavyLock)(runtime, label, perform, { timeoutMs: timeout, signal: options.signal }) : await perform()
+  // Nothing heavy runs when every check is skipped: no reason to wait for another check's lock.
+  const result = (final || options.heavy) && !nothingRuns ? await (injected.withHeavyLock ?? withHeavyLock)(runtime, label, perform, { timeoutMs: timeout, signal: options.signal }) : await perform()
   // Inside a loop unit the host hands each session its own ledger, so the unit's time
-  // breakdown separates check time from model time.
-  if (process.env.GUSTA_CHECK_LOG) await appendFile(process.env.GUSTA_CHECK_LOG, `${JSON.stringify({ tier: scope.TIER, command: label, ms: result.ms ?? 0, cached: result.cached, ok: result.ok })}\n`).catch(() => {})
+  // breakdown separates check time from model time. A run in which nothing ran is no check.
+  if (process.env.GUSTA_CHECK_LOG && result.status !== 'skipped') await appendFile(process.env.GUSTA_CHECK_LOG, `${JSON.stringify({ tier: scope.TIER, command: label, ms: result.ms ?? 0, cached: result.cached, ok: result.ok })}\n`).catch(() => {})
   return result
 }
 

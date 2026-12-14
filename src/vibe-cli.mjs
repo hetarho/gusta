@@ -189,6 +189,12 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 명령을 생략하면 ARCH plan의 해당 단계를 실행하고 유효한 성공 항목을 재사용.
                                                 -- 뒤 인자 하나는 셸 명령 문자열, 여럿이면 실행 파일과 인자(경계 보존: -- sh -c 'cd mod && go test ./...')
                                                 batch/group은 조정자 전용·자동 heavy 락. --allow-final은 명시적 예외만
+                                                결과의 stage는 ARCH 제품 지원 결정의 제품 단계(없으면 undeclared: production 이전으로 취급).
+                                                E2E 명령(브라우저·앱 UI를 띄우는 러너를 시작하는 명령, package.json 스크립트를 따라가 판정)은
+                                                task·unit·ci 단계에서 어느 제품 단계든 거절한다(reason e2e-policy, --allow-final도 예외 아님).
+                                                batch/group은 production 이전이면 E2E만 하는 명령을 건너뛰고(checks[].status skipped·skipped[],
+                                                전부 건너뛰면 status skipped — 통과 아님), 다른 검사와 섞인 명령은 통째로 실행하며 warnings[]로
+                                                분리를 알린다. production은 실행하고 warnings[]. --heavy E2E 재현은 production에서만
 공통: --target <path>, --remote <name>. 출력은 JSON(brief는 기본 마크다운, sketch는 --json 없으면 한 줄). check는 요약·실패 이름·마지막 8줄·전체 로그 경로만 출력.
 `
 
