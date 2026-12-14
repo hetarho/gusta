@@ -1,7 +1,8 @@
 ---
 name: gusta-start
 description: >-
-  만들어 둔 태스크를 맡겨 실행한다. "/gusta start, 시작하자, 이어서 해줘, 남은 거 해줘, 알아서 해줘"에 사용. `/gusta start <변경 요청>`이면 기획부터 구현까지 묻지 않고 끝낸다.
+  맡김 실행자. 만들어 둔 태스크나 구체적 변경 요청을 묻지 않고 `vibe loop`의 단위 세션에 맡겨 구현·검증·반영까지 끝낸다. 대화로 정하는 기획은 gusta-sketch, 스스로 문제를 찾는 개선은 gusta-self-improve.
+user-invocable: false
 ---
 
 # gusta-start — 맡김 실행자

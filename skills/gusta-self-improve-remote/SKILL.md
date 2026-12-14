@@ -1,7 +1,8 @@
 ---
 name: gusta-self-improve-remote
 description: >-
-  성능·테스트 비용·반복 실패를 스스로 찾아 측정하고 작은 개선을 독립 검토를 거친 PR로 만든다. "자가 개선, 지속 개선, 알아서 문제 찾아 고쳐줘"와 활성화된 개선 정책에 사용. PR 없이 로컬에서는 gusta-self-improve.
+  성능·테스트 비용·반복 실패를 스스로 찾아 측정하고, 작은 개선을 독립 검토를 거친 PR로 만드는 개선 조정자. PR 없이 로컬 통합이면 gusta-self-improve, 만들어 둔 태스크의 실행은 gusta-start.
+user-invocable: false
 ---
 
 # gusta-self-improve-remote — 지속 개선 조정자

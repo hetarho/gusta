@@ -1,7 +1,8 @@
 ---
 name: gusta-update-ssot
 description: >-
-  기존 SSOT의 기획 변경을 반영하는 내부 기획 스킬(rev·chg·STATE pending). 태스크화는 gusta-create-task, 사용자의 기획 요청은 gusta-sketch로.
+  기존 SSOT의 기획 변경을 반영하는 내부 기획 스킬(rev·chg·STATE pending). 의미를 바꾸지 않는 정리는 gusta-doc-review, 태스크화는 gusta-create-task.
+user-invocable: false
 ---
 
 # gusta-update-ssot — 기획 변경 → SSOT rev+1

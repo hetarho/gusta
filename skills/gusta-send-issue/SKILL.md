@@ -1,7 +1,8 @@
 ---
 name: gusta-send-issue
 description: >-
-  gusta 스킬을 쓴 뒤 "/gusta send-issue, gusta 개선점 이슈로 보내줘"에만 사용. 이 세션에서 드러난 스킬·CLI 개선점을 익명화해 보여 주고, 확인하면 hetarho/gusta에 GitHub 이슈로 올린다.
+  이 세션에서 드러난 gusta 스킬·CLI 개선점을 익명화해 보여 주고, 확인받은 뒤에만 hetarho/gusta에 GitHub 이슈로 올린다.
+user-invocable: false
 ---
 
 # gusta-send-issue — 스킬 동작 개선 이슈 보내기

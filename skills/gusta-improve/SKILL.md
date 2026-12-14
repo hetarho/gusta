@@ -1,7 +1,8 @@
 ---
 name: gusta-improve
 description: >-
-  "/gusta improve, 대규모 리팩터링, 구조를 바꿔 토큰·시간을 줄여줘"에 사용. self-improve가 미룬 큰 개선이나 지시한 개선을 가설 변형으로 만들어 같은 작업으로 측정·비교하고, 고른 안을 태스크로 넘긴다.
+  넓거나 되돌리기 어려운 개선을 가설 변형으로 만들어 같은 작업으로 측정·비교하고, 사용자가 고른 안을 태스크로 넘긴다. 측정 없이 위치를 짚는 제안은 gusta-review-code.
+user-invocable: false
 ---
 
 # gusta-improve — 큰 개선 진행자

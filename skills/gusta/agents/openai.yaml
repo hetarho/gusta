@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gusta"
+  short_description: "gusta 단일 진입점: 요청에 맞는 스킬을 추천하거나 이름으로 바로 실행"
+  default_prompt: "Use $gusta to recommend the one gusta skill that fits my request and run the one I pick; when my request starts with a skill name (start, sketch, design-mode, ...), run that skill directly."

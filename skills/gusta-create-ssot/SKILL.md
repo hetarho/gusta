@@ -1,7 +1,8 @@
 ---
 name: gusta-create-ssot
 description: >-
-  정한 요구사항·시안·요청을 새 도메인 SSOT(spec/ssot/)로 옮기는 내부 기획 스킬. 기존 SSOT 수정은 gusta-update-ssot, 사용자의 기획 요청은 gusta-sketch로.
+  정한 요구사항·시안을 새 도메인 SSOT(spec/ssot/)로 쓰는 내부 기획 스킬. 기존 SSOT 개정은 gusta-update-ssot가 한다.
+user-invocable: false
 ---
 
 # gusta-create-ssot — 기획자 인터뷰 → 도메인 SSOT

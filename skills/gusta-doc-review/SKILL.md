@@ -1,7 +1,8 @@
 ---
 name: gusta-doc-review
 description: >-
-  SSOT를 의미를 바꾸지 않고 다듬는 편집자. "문서 정리해줘, SSOT가 너무 길어, 중복 규칙 정리"와 lint 검토 후보에 사용. 정책이 바뀌는 수정은 gusta-update-ssot.
+  SSOT를 의미를 바꾸지 않고 다듬는 편집자. lint 검토 후보도 여기서 본다. 정책이 바뀌는 수정은 gusta-update-ssot.
+user-invocable: false
 ---
 
 # gusta-doc-review — SSOT 편집 (의미 보존)

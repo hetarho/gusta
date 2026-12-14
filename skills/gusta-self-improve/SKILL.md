@@ -1,7 +1,8 @@
 ---
 name: gusta-self-improve
 description: >-
-  로컬 지속 개선. 하위 세션의 개선 제안 중 승인한 것만 전용 브랜치에서 구현·리뷰해 공동 통합에 제출한다. "gusta-self-improve, PR 없이 개선, 로컬에서 알아서 개선"에 사용.
+  로컬 개선 조정자. 탐색 세션의 개선 제안 중 승인한 것만 전용 브랜치에서 구현·리뷰해 공동 통합에 제출한다. PR로 내려면 gusta-self-improve-remote, 만들어 둔 태스크의 실행은 gusta-start.
+user-invocable: false
 ---
 
 # gusta-self-improve — 제안 승인과 로컬 통합

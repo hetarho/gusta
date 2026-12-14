@@ -1,7 +1,8 @@
 ---
 name: gusta-design-mode
 description: >-
-  실시간 디자인 모드. "/gusta design-mode, 디자인하자, 화면 보면서 고치자, UI 다듬자"에 사용. 말한 대로 코드만 바로 고치고, 사용자가 끝났다고 하면 검사·커밋·SSOT 반영으로 마감한다.
+  디자인 진행자. 사용자가 떠 있는 화면을 보며 말하는 대로 코드만 바로 고치고, 끝났다고 하면 검사·커밋·SSOT 반영으로 마감한다. 시안·프로토타입을 만들어 고르는 기획은 gusta-sketch.
+user-invocable: false
 ---
 
 # gusta-design-mode — 디자인 진행자

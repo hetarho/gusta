@@ -1,7 +1,8 @@
 ---
 name: gusta-create-narrative
 description: >-
-  spec/ 전체를 사람이 읽는 한국어 이야기(spec/NARRATIVE.md)로 엮는다. "내러티브 만들어줘, 온보딩 문서, 프로젝트 소개 글"에 사용. 새 결정은 만들지 않는다.
+  spec/ 전체를 사람이 읽는 이야기(spec/NARRATIVE.md)로 엮는 작가. 새 결정은 만들지 않는다.
+user-invocable: false
 ---
 
 # gusta-create-narrative — spec을 사람의 이야기로
