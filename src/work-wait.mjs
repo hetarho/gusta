@@ -11,7 +11,7 @@ import { claimReview, resumeWork } from './work-review.mjs'
 import { activeAttempt, unitTasks, overlaps, scopedBoard } from './work-policy.mjs'
 import { planUnits, mainSessionTasks } from './task-graph.mjs'
 
-const { repository, groupOf, fail, head, groupVerification, groupReadiness } = workInternals
+const { repository, groupOf, fail, head, groupVerification, groupReadiness, e2eGate } = workInternals
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' } }
@@ -58,6 +58,15 @@ async function reap(options, group) {
     : recoverWork({ ...options, work: undefined, attempt: operation.attempt })).catch(() => {})
 }
 
+// Older groups can carry unit commands the policy now refuses. Report them once when a unit
+// awaits integration, rather than repeatedly starting the same doomed background process.
+async function refusedUnit(group) {
+  try { await e2eGate(group.path, { unit: group.verify?.unit }) } catch (error) {
+    if (error.reason !== 'e2e-policy') throw error
+    return { reason: error.reason, tier: error.tier, command: error.command, runner: error.runner, stage: error.stage, error: [error.message, ...error.details].join(' ') }
+  }
+}
+
 // Integration and the group finish are mechanical, so no session spends a model turn on
 // them: the first session that looks starts them as a detached CLI process.
 async function kickGate(context, options, id) {
@@ -71,7 +80,7 @@ async function kickGate(context, options, id) {
   // A candidate that could not be prepared at this target is not retried until the target moves.
   const approved = attempts.filter((entry) => entry.status === 'approved' && entry.prepareFailure?.commit !== target).sort((a, b) => (a.review?.finishedAt ?? '').localeCompare(b.review?.finishedAt ?? ''))[0]
   let args = null
-  if (approved && group.verify?.unit?.length) args = ['integrate', '--attempt', approved.id, '--auto-correct']
+  if (approved && group.verify?.unit?.length && !await refusedUnit(group)) args = ['integrate', '--attempt', approved.id, '--auto-correct']
   else if (!attempts.some(activeAttempt) && group.verify?.group?.length) {
     const board = scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: target }), group)
     const deferred = mainSessionTasks(board.tasks)
@@ -113,7 +122,8 @@ async function outlook(context, id, owner) {
   const deferred = mainSessionTasks(board.tasks)
   const open = board.tasks.filter((task) => task.st === 'todo' && !owned.has(task.id) && !deferred.has(task.id))
   // An approved unit whose candidate could not be prepared at this target waits for a person.
-  const unprepared = (entry) => entry.status === 'approved' && entry.prepareFailure?.commit === target
+  const policy = live.some((entry) => entry.status === 'approved') ? await refusedUnit(group) : null
+  const unprepared = (entry) => entry.status === 'approved' && (entry.prepareFailure?.commit === target || policy)
   const moving = live.filter((entry) => entry.status !== 'blocked' && !unprepared(entry))
   // A filed decision is the coordinator's to answer: the group is waiting on it, not stalled.
   const deciding = live.filter((entry) => entry.status === 'blocked' && entry.decision && !entry.decision.answeredAt)
@@ -139,7 +149,7 @@ async function outlook(context, id, owner) {
   // that no live attempt blocks is never a stall.
   const claimable = planUnits(board.tasks, board.doneIds, owned).some((unit) => unit.ready && !live.some((entry) => overlaps(unit.touches, entry.touches)))
   if (claimable) return { state: 'waiting', reason: 'claimable' }
-  if (!moving.length && !group.runner && !group.operation) return { state: 'stalled', blocked, waitingOn: open.map((task) => ({ id: task.id, waitingOn: task.waitingOn })) }
+  if (!moving.length && !group.runner && !group.operation) return { state: 'stalled', blocked, ...(policy ? { policy } : {}), waitingOn: open.map((task) => ({ id: task.id, waitingOn: task.waitingOn })) }
   const inFlight = moving.map((entry) => ({ attempt: entry.id, tasks: unitTasks(entry), owner: entry.owner, status: entry.status }))
   // Only this session's own submissions are waiting and nobody else is working: an
   // independent reviewer has to join before anything can move.
