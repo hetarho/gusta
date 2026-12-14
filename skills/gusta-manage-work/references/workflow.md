@@ -4,13 +4,13 @@
 
 ## 1. 작업 묶음 시작
 - `work status --json`에 활성 묶음이 있으면 이어 쓴다. 사용자가 작은 수정만 요청했다면 작업 묶음을 강제하지 않는다.
-- `work start <slug> --workspace auto --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --json`. 명령은 [검증 절차](../../gusta-start/references/verification.md)의 단계 매핑대로 ARCH에서 가져와 묶음에 저장한다 — 이후 submit·integrate·finish·run과 세션 루프가 기본값으로 쓰고, 바꿀 때는 `work configure`. 최소 자동 E2E와 지원 브라우저 호환 검사는 group-verify가 아니라 CI에 둔다. 영향받는 테스트만 고르는 task 명령은 [실행기 연결](runner.md)의 `GUSTA_DIFF_BASE` 예를 쓴다.
+- `work start <slug> --workspace auto --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --json`. 명령은 [검증 절차](../../gusta-start/references/verification.md)의 단계 매핑대로 ARCH에서 가져와 묶음에 저장한다 — 이후 submit·integrate·finish·run과 세션 루프가 기본값으로 쓰고, 바꿀 때는 `work configure`. 지원 브라우저 호환 검사와 production에만 허용한 E2E는 CI에만 둔다. 영향받는 테스트만 고르는 task 명령은 [실행기 연결](runner.md)의 `GUSTA_DIFF_BASE` 예를 쓴다.
 - `--workspace`: `auto`(기본 — 기존 linked worktree는 그 브랜치를 기획 공간으로, 일반 checkout은 `work/<slug>` 브랜치와 별도 기획 worktree를 만든다), `current`(지금 checkout의 feature branch), `new`(항상 분리). 분기 기준·이름·경로가 정해졌으면 `--base`·`--branch`·`--path`. 사용자에게 매번 모드를 묻지 않는다.
 - `--push <branch>`는 사용자가 요청했을 때만 저장한다(통합마다 push·원격 CI가 돈다). `--review risky`(기본)는 위험한 단위만 리뷰로 보내고(`--review-path`·`--review-lines`로 조정, 기준은 gusta-start [조정자 절차](../../gusta-start/references/coordinator.md)) `--review all`은 전부 리뷰한다. `--allow-tool`은 헤드리스 워커가 묻지 않고 실행할 명령 규칙이다 — 새 worktree에는 프로젝트 허용 목록이 적용되지 않는다.
 - 미커밋 변경은 새 worktree에 복사되지 않는다. 관련 기획을 먼저 정리하고 사용자가 허용한 범위로 커밋한다. 관련 없는 변경은 자동 stash·commit하지 않는다.
 - 반환된 `path`에서 기획·채번한다: `vibe plan-sync` 후 spec/만 담은 기획 커밋 직후 `vibe plan-push`(채번 기준은 SETTINGS plan 브랜치, 거절되면 다시 채번). 한 묶음의 기획 공간에는 쓰기 담당을 하나만 둔다. 기획 커밋이 worker 배정의 기준이다.
 - 태스크는 gusta-create-task의 [기반 → 줄기 → 통합](../../gusta-create-task/references/lanes.md) 구조로 분해한다. 배정 전에 `work board`의 `units`와 errors를 확인하고, `lane 순환`이 있으면 기획 공간에서 dep·lane을 먼저 고친다.
-- explore 태스크와 그 후속은 묶음에 배정하지 않는다. next가 `main-session`을 돌려주면 메인 세션에서 단독으로 진행한다.
+- explore 태스크와 그 후속은 묶음에 배정하지 않는다. `main-session`이면 대화형은 단독으로 진행하고, 맡김은 `vibe loop --tasks`에 넘긴다.
 - Git 미지원·생성 실패면 남은 branch/path를 보고한다. 다른 작업자가 없는 안전한 단독 작업은 단독 흐름으로 진행할 수 있지만, 선점·격리 실패를 같은 폴더 병렬 쓰기로 우회하지 않는다.
 
 ## 2. 태스크 배정과 진행

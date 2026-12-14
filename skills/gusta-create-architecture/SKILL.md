@@ -1,7 +1,7 @@
 ---
 name: gusta-create-architecture
 description: >-
-  spec/ 초기화와 아키텍처 SSOT(ARCH: 스택·구조·컨벤션·검증 명령·제품 단계) 작성·개정. gusta-sketch가 부르는 내부 기획 스킬이다.
+  spec/ 초기화와 아키텍처 SSOT(ARCH: 스택·구조·검증 명령·제품 단계) 작성·개정. gusta-sketch가 부르는 내부 기획 스킬.
 user-invocable: false
 ---
 
@@ -10,11 +10,11 @@ user-invocable: false
 **역할: 엔지니어.** 기술 결정을 이끈다. 무엇을 만들지(기획)는 gusta-create-ssot의 몫이다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 0단계 부트스트랩부터 한다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
-2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
-3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
-4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
-5. **읽기**: `vibe brief <ID> --summary`로 범위를 찾고 필요한 블록만 원문째 읽는다 — 출력의 complete·`next`가 덜 읽은 곳을 알려 준다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 요약·tail만 보고 전체는 파일로 남긴다.
+1. 먼저 `vibe status --json` 요약만 본다(단위 세션은 brief). spec/이 없으면 0단계 부트스트랩부터 한다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
+2. 쓰기·구현 전 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다. 구현은 배정된 하위 브랜치·작업 공간에서 한다(land·deploy·plan 제외). `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
+3. 산출 문서는 FORMAT 표기·언어를 쓴다. `vibe format --section <절>`로 필요한 절만 본다.
+4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
+5. `vibe brief <ID> --summary`로 범위를 잡고 complete·`next`로 누락을 확인해 필요한 블록만 원문째 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 ## 0. 부트스트랩 (spec/ 없을 때만)
 1. `spec/ssot/`, `spec/tasks/`를 만들고 이 스킬의 `assets/STATE.md`, `assets/FORMAT.md`를 `spec/`으로 복사한다. `vibe log --text 'gusta-create-architecture start (spec init)'`.
@@ -44,10 +44,12 @@ spec/이 있으면 ARCH 개정 모드다: 진행·마감은 gusta-update-ssot �
 gusta-create-ssot의 assets/ssot.md를 `spec/ssot/ARCH.md`로 복사한다(r1). ARCH-n 결정: 스택 / 폴더 구조(트리 압축) / 데이터 저장·스키마 원칙 / 코드 컨벤션(네이밍·상태관리·에러 처리) / 모듈 경계와 의존 방향 / 테스트 정책 / verify 명령 / CI/CD / 배포. ←는 트레이드오프가 있던 결정에만 붙이고, 항목이 여러 개인 결정은 결정 블록(2칸 들여쓴 하위 항목·표)으로 편다.
 - 제품 단계·지원 정책은 [기록 형식](references/product-support.md#arch-기록)대로 결정 한 블록에 쓴다.
 - 모듈 경계는 낮은 결합·높은 응집으로: 모듈마다 한 책임, 의존은 한 방향, 순수 로직과 I/O(DB·네트워크·파일·시간·난수)를 나누고 바깥 세계는 경계에서 주입한다.
-- 새 검증의 기본은 task(변경 영향의 작은 결정론적 검사·빠른 정적 검사, 커밋 직전 한 번) / batch(살아 있는 참여 세션이 모두 ready인 고정 통합 후보의 결정론적 전체 검수 한 번) / CI(최소 자동 E2E와 선언한 지원 브라우저 호환 검사)다. 채택한 단계는 `  - task, before each done commit: ` / `  - batch, before code push or final completion: ` / `  - CI, after code push: ` 뒤에 설명 없이 실행 가능한 백틱 명령·원격 관문으로 쓴다. task 명령은 `$GUSTA_DIFF_BASE`(태스크 시작 SHA)로 바뀐 범위를 고를 수 있다.
+- 새 검증의 기본은 task(변경 영향의 작은 결정론적 검사·빠른 정적 검사, 커밋 직전 한 번) / batch(살아 있는 참여 세션이 모두 ready인 고정 통합 후보의 결정론적 전체 검수 한 번) / CI(선언한 지원 브라우저 호환 검사)다.
+- 자동 E2E는 제품 단계가 정한다. production 전(미정 포함)에는 모든 단계와 CI에서 뺀다. production이면 최소 E2E를 CI에만 둔다(0개도 된다).
+- 채택한 단계는 `  - task, before each done commit: ` / `  - batch, before code push or final completion: ` / `  - CI, after code push: ` 뒤에 설명 없이 실행 가능한 백틱 명령·원격 관문으로 쓴다. task 명령은 `$GUSTA_DIFF_BASE`(태스크 시작 SHA)로 바뀐 범위를 고를 수 있다.
 - 새 worktree의 검사가 무시된 설치 폴더·생성 코드를 필요로 하면 같은 결정에 `prepare:` 하위 줄(lockfile 고정·offline 설치처럼 트리를 바꾸지 않는 명령)을 둔다.
-- AC 검증 주체·단계와 computer use의 E2E 대체는 [검증 절차](../gusta-start/references/verification.md)를 따른다. 새 웹 프로젝트는 별도 요구가 없으면 Chrome 하나를 추천한다.
-- 테스트 정책은 기존 테스트로 충분하면 재사용하고 실제 검증 공백에만 새 테스트를 더한다. 저위험 변경에 새 테스트나 소스 문자열·구현을 따라 하는 테스트를 의무로 두지 않되, 통합/e2e 인계를 검증 면제로 보지 않는다.
+- AC의 검증 주체·단계를 정할 때 [검증 절차](../gusta-start/references/verification.md)의 단계 표를 읽는다. 새 웹 프로젝트는 별도 요구가 없으면 Chrome 하나를 추천한다.
+- 테스트 정책은 기존 테스트로 충분하면 재사용하고 실제 검증 공백에만 새 테스트를 더한다. 저위험 변경에 새 테스트나 소스 문자열·구현을 따라 하는 테스트를 의무로 두지 않는다. 최종 관문·CI로 인계한 검증을 면제로 보지 않는다.
 - 프로젝트에 이미 검증 지침·스크립트·CI가 있으면 [기존 검증 대조](references/existing-verification.md)대로 맞춘다.
 
 ## 4. 마감

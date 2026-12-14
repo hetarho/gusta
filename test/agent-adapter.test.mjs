@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm, readFile, realpath } from 'node:fs/promi
 import { writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, skillBody } from '../src/agent-adapter.mjs'
+import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, skillBody } from '../src/agent-adapter.mjs'
 import { builtInAdapter, inspectProviders, inspectOrca, providerFlags } from '../src/work-providers.mjs'
 
 async function stub(t, name, body) {
@@ -15,6 +15,20 @@ async function stub(t, name, body) {
 }
 const job = (workspace, role = 'worker') => ({ schemaVersion: 1, role, workspace, attempt: 'attempt-test', taskId: 'T001' })
 const flag = (args, key) => args[args.indexOf(key) + 1]
+
+test('all implementing sessions receive the E2E restriction, including a task unit with its skill inlined', async () => {
+  assert.match(NO_E2E, /Never start a browser or run E2E\/Playwright-style tests/)
+  assert.match(NO_E2E, /write no new E2E spec unless the task's acceptance names it/)
+  assert.match(NO_E2E, /CI only, at product stage production only/)
+  for (const assignment of [{ role: 'unit' }, { role: 'unit', brief: { taskId: 'T001' } }, { role: 'worker' }, { role: 'variant' }, { role: 'scaffold' }]) {
+    const prompt = await agentPrompt({ ...job('/tmp/work'), ...assignment, prompt: 'assigned scope' })
+    assert.equal(prompt.split(NO_E2E).length, 2, assignment.role)
+    assert.match(prompt, /Return agentChecks \[\] unless the task's acceptance names an agent check/)
+    assert.match(prompt, /Without the tool return it integration-stage not-run/)
+    assert.match(prompt, /vibe check --tier task/)
+    assert.doesNotMatch(prompt, /Keep automated e2e minimal/)
+  }
+})
 
 test('Codex는 최종 결과 파일만 해석하고 진행 JSONL은 로그로 보낸다', async (t) => {
   const fixture = await stub(t, 'codex', `const fs=require('node:fs'); const args=process.argv.slice(2);let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{fs.writeFileSync('received.json',JSON.stringify({args,text}));fs.writeFileSync(args[args.indexOf('--output-last-message')+1],JSON.stringify({outcome:'completed',summary:'done'}));console.log(JSON.stringify({type:'item.completed',item:{text:'not the final JSON'}}));});`)
@@ -500,7 +514,6 @@ test('a second rejected result outside agentChecks is final: the unit fails with
 })
 
 test('a request planning unit carries the request and points at request.md under its own tool root, without a task skill', async () => {
-  const { agentPrompt } = await import('../src/agent-adapter.mjs')
   const { AGENT_CONFIG } = await import('../src/constants.mjs')
   const prompt = await agentPrompt({ role: 'unit', workspace: '/tmp/work', tag: 'rq01', recovery: { reason: 'request', request: 'Add an export button.' } }, 'codex')
   assert.match(prompt, /Request planning unit/); assert.match(prompt, /Add an export button\./)

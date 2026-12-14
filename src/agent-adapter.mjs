@@ -137,7 +137,21 @@ const DECIDE = 'If a planning decision that only the planner may make blocks you
 const BRIEF = 'The brief holds your task files, the decision blocks they depend on (cited, required, referencing them, global rules), the flow·constraints of those domains, changes since a stale base and the verification commands: that is your reading scope. Do not re-read STATE, FORMAT, ARCH or other SSOT files. Open an original only for what its issues, unfollowed or related lines name and the task needs; complete:no means part of it is missing, so read that part before relying on it.'
 // A/B sessions once wrote helper scripts next to their worktree: scratch files stay inside it or in the OS temp dir.
 const CONFINE = 'Write only inside this workspace, your own git worktree (scratch files under a git-ignored path in it or in the OS temp dir), never in its parent folders.'
-const TASK_CHECKS = 'Run the task-tier checks of the changed scope (added/changed/affected unit tests, the ARCH task commands) once, when the edits are done and before any commit, with vibe check --tier task (a passed tree is cached); never after each edit, and after a failure rerun only what failed. Reuse existing behavioral evidence; add a small deterministic test only for a real gap. Keep automated e2e minimal and browser compatibility in CI for declared supported browsers. Computer-use agent acceptance replaces selected e2e coverage, never adds another suite over it. Return agentChecks with scenario/steps (at least one)/expected/observed/evidence/status and replacement IDs, candidate null unless you observed an integration candidate (then its full SHA); a tool-less unit returns integration-stage not-run with reason and host owner, never a fabricated pass or extra e2e fallback. The capable host tests its fixed candidate and reports the checklist for the user to review missing or incorrect criteria. Leave builds, integration and full suites to one shared final gate after live participating sessions are ready. Classify tests by their isolation and dependencies, not their script names. Use small fixtures for unit tests; record deferred commands/specs in result limits and never report unrun checks as passed.'
+// The one unconditional sentence every implementing role reads (unit, worker, variant, scaffold): the CLI stops
+// E2E that goes through vibe check, a session with a raw shell is stopped only by being told.
+export const NO_E2E = 'Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task\'s acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone.'
+// Task units already have the command and timing in gusta-implement-task §4.
+const CHECK_LIMITS = [
+  NO_E2E,
+  'Before production (including undeclared), write no automated E2E even for a named spec.',
+  'Leave builds, integration and full suites to the one shared final gate. Record deferred commands in result limits. Never report an unrun check as passed.',
+  'Return agentChecks [] unless the task\'s acceptance names an agent check. Report actual scenario, steps, expected, observed, evidence, status and replaced scope. Set candidate to the full SHA only for an observed integration candidate, else null. Without the tool return it integration-stage not-run with the reason and host owner. Never substitute E2E.',
+].join('\n')
+const TASK_CHECKS = [
+  CHECK_LIMITS,
+  'Run vibe check --tier task once for the changed scope (affected unit tests and fast ARCH task commands) before committing. Never check after each edit. Rerun only failures.',
+  'Reuse existing evidence. Add a small deterministic test with small fixtures only for a real gap. Classify tests by isolation and dependencies.',
+].join('\n')
 
 // The brief reaches the model as markdown ahead of the assignment JSON: inside JSON every newline
 // and quote of the decision text would be escaped. The payload adapters receive is unchanged.
@@ -194,7 +208,7 @@ export async function agentPrompt(job, provider = 'claude') {
     const recovery = recoveryText(job.recovery, job.tag, AGENT_CONFIG[provider]?.root)
     const limit = job.timeLimit ? ` The host cuts this unit after ${job.timeLimit.minutes} minutes (${job.timeLimit.cutAt}) and hands uncommitted work to a fresh unit; write measurements and findings into the task result as you go.` : ''
     // The contract rides in the prompt; without this note Codex units re-read gusta-start from .codex/skills first.
-    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit} ${TASK_CHECKS} Use cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
+    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit}\n${routed.text ? CHECK_LIMITS : TASK_CHECKS}\nUse cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
   }
   if (job.role === 'scout') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('탐색은 workspace·prompt와 새 세션이 필요합니다.')

@@ -10,11 +10,11 @@ user-invocable: false
 **역할: 개선 조정자.** 문제 발견 → 고정 지표의 반복 실험 → 최선 후보 → 독립 검토 → PR → 결과 관찰을 운영한다. 태스크·구현·기획은 기존 스킬에 맡긴다. 위임 범위·예산·발행 권한은 ARCH 결정에서 온다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
-2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
-3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
-4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
-5. **읽기**: `vibe brief <ID> --summary`로 범위를 찾고 필요한 블록만 원문째 읽는다 — 출력의 complete·`next`가 덜 읽은 곳을 알려 준다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 요약·tail만 보고 전체는 파일로 남긴다.
+1. 먼저 `vibe status --json` 요약만 본다(단위 세션은 brief). spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
+2. 쓰기·구현 전 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다. 구현은 배정된 하위 브랜치·작업 공간에서 한다(land·deploy·plan 제외). `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
+3. 산출 문서는 FORMAT 표기·언어를 쓴다. `vibe format --section <절>`로 필요한 절만 본다.
+4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
+5. `vibe brief <ID> --summary`로 범위를 잡고 complete·`next`로 누락을 확인해 필요한 블록만 원문째 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 ## 1. 활성화·재개
 SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작하고, 마감(할 일 없음·실패·주차 포함)에 Markdown을 저장해 최종 **채팅**에 summary·reportFile 링크를 전달한다(JSON artifact만으로 끝내지 않음).
@@ -25,7 +25,9 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../g
 - 기본은 24시간에 문제 하나를 골라 그 고정 지표를 예산 안에서 여러 가설로 개선한다. 새 세션도 최초 기준선·최선 후보·시도 기록·사용 예산·실패 횟수·열린 PR을 이어받는다.
 
 ## 2. 지시 없이 문제 발견
-전체 저장소를 매번 감사하지 않는다 — 지난 관찰 이후의 변경과 비용 상위 지점부터 보고, 근거 없는 영역은 다음 사이클로 넘긴다. 조정자는 코드·로그를 직접 훑지 않고 영역을 나눠 [탐색 프롬프트](../gusta-self-improve/assets/scout-prompt.md)로 하위 세션(네이티브 또는 `work scout`)에 맡긴 뒤, 제안과 그것이 가리킨 근거만 확인한다. 정확성·검증 공백은 속도보다 먼저다. 영역: 실행 비용(CI·테스트·벤치마크의 실제 시간 — loop 보고서 `- time:`·loop.json `time`), 테스트(중복·영향보다 넓은 실행, 태스크 단계 전체 스위트, 비싼 fixture, flaky — 코드 결합으로 느리면 경계 주입 구조 개선), 엔진·코드(반복 계산·할당·I/O, 자주 깨지는 경계, 프로파일 병목), 업무 흐름(반복 검증·읽기·기획, 재작업·인계 누락, 선점 충돌, 피드백 지연).
+- 전체 저장소를 매번 감사하지 않는다. 지난 관찰 이후의 변경과 비용 상위 지점부터 보고, 근거 없는 영역은 다음 사이클로 넘긴다.
+- 조정자는 코드·로그를 직접 훑지 않고 영역을 나눠 [탐색 프롬프트](../gusta-self-improve/assets/scout-prompt.md)로 하위 세션(네이티브 또는 `work scout`)에 맡긴 뒤, 제안과 그것이 가리킨 근거만 확인한다. 정확성·검증 공백은 속도보다 먼저다.
+- 영역: 실행 비용(CI·테스트·벤치마크의 실제 시간 — loop 보고서 `- time:`·loop.json `time`), 테스트(중복·영향보다 넓은 실행, 태스크 단계 전체 스위트, 비싼 fixture, flaky — 코드 결합으로 느리면 경계 주입 구조 개선), 엔진·코드(반복 계산·할당·I/O, 자주 깨지는 경계, 프로파일 병목), 업무 흐름(반복 검증·읽기·기획, 재작업·인계 누락, 선점 충돌, 피드백 지연).
 
 `spec/review/<slug>.md` 골격을 쓴다. finding은 위치·문제·영향, notes는 관측 출처·기준 commit·측정 시각·가설·기대 이익·비용·반증 조건. 원인·경로·불변식이 같은 기존 finding/태스크/PR이 있으면 이어간다. 기각·실패한 후보는 새 근거가 있을 때만 다시 연다. 가치 있는 후보가 없으면 관찰 범위와 다음 시점을 기록하고 끝낸다.
 

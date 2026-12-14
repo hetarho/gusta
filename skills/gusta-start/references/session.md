@@ -2,7 +2,11 @@
 
 시작 때 묻지 않는다 — 1절의 실행 정보를 보여 주고 바로 시작한다. 결정함은 실행 중에 쌓이고, 사용자는 돌아와 `/gusta start inbox 정리`로 승인 항목을 지우거나(`vibe inbox resolve --log`) 결정을 바꾸려면 /gusta sketch로 간다. 열린 보고서는 to를 채운다.
 
-이 대화가 목표·마감·총 회복 예산을 소유한다. 기획·구현 전 `vibe session open --kind start --tag <tag> --json`으로 받은 전용 worktree의 targetRoot/branch에서 실행한다(같은 kind·tag로 다시 열면 그 세션을 돌려준다). 원래 checkout의 미커밋 변경으로 거절되면 `--from-head`로 열고 결과의 `excluded`(새 worktree에 없는 파일)를 실행 정보에 보여 준다 — 맡김에서 그 파일이 맡길 태스크의 touches와 겹치면 그 태스크는 parked로 두고 나머지를 진행한다. 배정된 hostManaged 단위는 기존 격리 공간을 검증해 잇는다. 직렬 loop가 실제 checkout에서 preflight·active·보고서·절전 방지를 준비하므로 동일 점검을 앞에서 반복하지 않는다. 독립 probe가 필요하면 `vibe preflight --probe-workspace current --probe '<태스크 단계 명령>' --json`으로 실제 실행 공간을 확인한다. 의존성 부재·네트워크 제한·권한 거부를 구분하고, 네트워크 실패만으로 별도 worktree 의존성 설치를 반복하지 않는다. 작업 묶음 조정자는 실제 워커 공간에 맞는 probe를 쓰며 이 세션에서 세션 등록(`vibe beat --tag <tag> --mode autopilot`)·보고서·awake를 준비한다.
+시작 대화가 목표·마감·총 회복 예산을 소유한다.
+- 쓰기 전 `vibe session open --kind start --tag <tag> --json`으로 받은 전용 worktree의 targetRoot/branch에서 실행한다(같은 kind·tag로 다시 열면 그 세션을 돌려준다). 원래 checkout의 미커밋 변경으로 거절되면 `--from-head`로 열고 결과의 `excluded`(새 worktree에 없는 파일)를 실행 정보에 보여 준다 — 맡김에서 그 파일이 맡길 태스크의 touches와 겹치면 그 태스크는 parked로 두고 나머지를 진행한다.
+- hostManaged 단위는 기존 격리 공간을 검증해 잇는다. 호스트가 preflight·active·보고서·절전 방지를 준비하니 반복하지 않는다.
+- 독립 probe가 필요하면 `vibe preflight --probe-workspace current --probe '<태스크 단계 명령>' --json`으로 실제 실행 공간을 확인한다. 의존성 부재·네트워크 제한·권한 거부를 구분하고, 네트워크 실패만으로 별도 worktree 의존성 설치를 반복하지 않는다.
+- 작업 묶음 조정자는 실제 워커 공간에 맞는 probe를 쓰며 이 세션에서 세션 등록(`vibe beat --tag <tag> --mode autopilot`)·보고서·awake를 준비한다.
 
 ## loop 옵션
 
@@ -12,12 +16,14 @@
 - 지침이 작성 도구와 다른 리뷰를 요구하면 `--review risky|all`을 넘긴다.
 - 실행 중 마감·예약·push 설정 변경, 즉시 취소, 단위 완료 후 정지는 [실행 중 제어·복구](loop-control.md)를 따른다.
 
-보통 foreground loop를 도구/하네스 완료 대기로 기다리고 종료 영수증을 받아 이어간다. 모델의 sleep→status 반복은 하지 않는다. 진행 보고는 재촉을 기다리지 않는다: loop를 백그라운드로 띄웠으면 `vibe loop --tag <tag> --wait-event unit-finished,needs-judgment,finished --json`을 백그라운드로 걸어 두고, 돌아올 때마다 사건 한 줄(단위·태스크·결과, 판단 필요 항목)을 보고한 뒤 받은 `cursor`로 `--after <cursor>`를 붙여 다시 건다(현재 run 사건만 센다; detach면 출력의 `runId`·`cursor`를 `--run`·`--after`로). `ended`·finished면 종료 영수증으로 이어간다.
+loop는 `--dry-run`의 `launch.command`를 `launch.wait`대로 띄워 종료 영수증을 받는다. `--detach`는 종료 알림이 이 대화로 올 때만 쓴다. sleep→status 반복은 하지 않는다. 진행 보고는 재촉을 기다리지 않는다.
+- loop를 백그라운드로 띄웠으면 `vibe loop --tag <tag> --wait-event unit-finished,needs-judgment,finished --json`을 백그라운드로 걸어 두고, 돌아올 때마다 사건 한 줄(단위·태스크·결과, 판단 필요 항목)을 보고한 뒤 받은 `cursor`로 `--after <cursor>`를 붙여 다시 건다(현재 run 사건만 센다).
+- detach면 출력의 `runId`·`cursor`를 `--run`·`--after`로 넘긴다. `ended`·finished면 종료 영수증의 `continuation`을 따른다.
 
 ## 배포와 선점
 
-- "배포해줘"는 `vibe deploy --wait-ci`로 SETTINGS deploy 브랜치를 land로 fast-forward한다. 사용자가 요청할 때만 하며, deploy가 `-`면 gusta-preference로 정하게 안내한다. 거절(deploy에 land에 없는 커밋)되면 그 커밋을 land에 합쳐 검증한 뒤 다시 배포한다.
-- 선점은 SETTINGS push와 무관하게 항상 조정 브랜치에서 한다: `vibe task start`가 먼저 선점한다(코드 push·깨끗한 트리·커밋 불필요, 행이 걷힌 세션은 다시 등록). 거절(exit 1, `claim.owner`·`reason: claimed|unlanded`)이나 status `coordination.lost`(다른 기기가 먼저 올림)면 다른 후보. 못 올린 선점(`unpublished`)은 그대로 일한다. `coordination.error`는 메시지대로 SETTINGS `coord`를 고친다. 같은 checkout의 동시 쓰기 금지.
+- "배포해줘"는 `vibe deploy --wait-ci`로 SETTINGS deploy 브랜치를 land로 fast-forward한다. 사용자가 요청할 때만 하며, deploy가 `-`면 gusta-preference로 정하게 안내한다. deploy에만 있는 커밋 때문에 거절되면 반영·검증이 필요한 커밋을 보고한다.
+- 선점은 호스트가 SETTINGS push와 무관하게 항상 조정 브랜치에서 한다. status `coordination.lost`(다른 기기가 먼저 올림)인 태스크는 다른 후보로 넘어가고, `coordination.error`는 메시지대로 SETTINGS `coord`를 고친다. loop가 도는 checkout에 동시에 쓰지 않는다.
 
 ## 마감
 

@@ -10,11 +10,11 @@ argument-hint: "[start|sketch|design-mode|...] [요청]"
 **역할: 길잡이.** 요청에 맞는 스킬 하나를 골라 넘긴다. 기획·구현·리뷰를 하지 않고 제품 소스를 열지 않는다.
 
 ## 1. 고르기
-- **이름이 있으면**: 인자 첫 단어가 스킬 이름(`gusta-`는 없어도 된다)이면 묻지 않고 그 스킬에 나머지 인자를 넘긴다.
+- 인자 첫 단어가 스킬 이름(`gusta-`는 생략 가능)이면 묻지 않고 그 스킬에 나머지 인자를 넘긴다.
 - **이름이 없으면**: `npx @haeram/gusta vibe status --json`의 `route`·`settings.unset`·`attention`·`counts.inbox`와 요청문만 보고 아래 표에서 하나를 고른다.
   - 추천 한 줄(스킬·이유)과 대안을 보여 고르게 하고(선택지형 질문 도구가 있으면 쓴다), 고른 스킬로 넘긴다.
-  - `settings.unset`이 있으면 gusta-init부터 한다.
-- **인자가 비었으면**: `route`로 추천한다: `architecture`·`sketch-first`는 gusta-sketch, `design`은 gusta-design-mode, `implementation`·`repair`는 gusta-start. `attention`과 결정함 수도 보인다.
+  - 인자가 비었어도 `settings.unset`이 있으면 gusta-init을 먼저 추천한다.
+- **인자가 비었으면** `attention`과 결정함 수도 보인다. 설정이 정해졌으면 `route`로 추천한다. `architecture`·`sketch-first`는 gusta-sketch, `design`은 gusta-design-mode, `implementation`·`repair`는 gusta-start.
 - 내부 스킬은 추천하지 않는다. 이름으로 부를 때만 넘긴다: create-architecture·create-ssot·update-ssot·create-task·implement-task·review-task·manage-work.
 
 | 신호 | 스킬 |
@@ -34,6 +34,6 @@ argument-hint: "[start|sketch|design-mode|...] [요청]"
 | 스킬 문제 제보 | gusta-send-issue |
 
 ## 2. 넘기기
-- Skill 도구가 있으면 `gusta-<name>`으로 부른다. 없으면 이 SKILL.md가 든 skills 폴더의 `gusta-<name>/SKILL.md`를 읽고 따른다.
-- 한 번에 스킬 하나만 넘긴다. 넘긴 뒤에는 그 스킬을 따른다.
+- Skill 도구로 `gusta-<name>`을 부른다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽는다.
+- 한 번에 하나만 넘기고 그 스킬을 따른다.
 - gusta-start로 넘겼으면 이 대화가 시작 대화다.
