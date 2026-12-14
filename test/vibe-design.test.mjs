@@ -176,6 +176,7 @@ test('design verify skips browser checks even at production and does not claim a
   assert.deepEqual(partial.skipped.map(({ command, reason, runner }) => [command, reason, runner]), [['npm run smoke', 'e2e-policy', 'cypress']])
   assert.equal(partial.stage, 'production')
   assert.equal(partial.deferred[0].e2e, 'playwright')
+  assert.doesNotMatch(partial.deferred[0].hint, /ran at the final gate/)
   assert.equal(partial.finalVerified, false)
   verify.task = ['playwright test']
   const empty = await design()

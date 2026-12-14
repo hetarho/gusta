@@ -47,13 +47,15 @@ test('a runner program in command position is E2E, through launchers, nested she
   assert.deepEqual(found('npm run check'), { runner: 'playwright', via: 'script', script: 'check' }, 'followed through the scripts a script starts')
   assert.deepEqual(found('pnpm run cy:run'), { runner: 'cypress', via: 'script', script: 'cy:run' })
   assert.deepEqual(found('npm run smoke'), { runner: 'cypress', via: 'script', script: 'smoke' }, 'a script runner names scripts as arguments')
+  assert.deepEqual(judged('npm test', { test: 'node --test', posttest: 'npm run browser', browser: 'playwright test' }), { runner: 'playwright', via: 'script', script: 'test', pure: false })
+  assert.deepEqual(judged('npm test', { pretest: 'playwright test', test: 'true' }), { runner: 'playwright', via: 'script', script: 'test', pure: true })
   assert.equal(found('npm run loop'), null, 'a script that calls itself ends')
   assert.equal(isE2eCommand('npm run e2e', { scripts }), true); assert.equal(isE2eCommand('npm test', { scripts }), false)
   for (const empty of [undefined, null, '', '  ']) assert.equal(classifyE2e(empty), null)
 })
 
 test('a generic runner is E2E only when a configuration option names a browser driver', () => {
-  const options = { 'jest --preset jest-puppeteer': 'puppeteer', 'jest --config=jest.puppeteer.config.js': 'puppeteer', 'npx mocha --require ./test/puppeteer-setup.js': 'puppeteer',
+  const options = { 'vitest run --browser.enabled --browser.provider playwright': 'playwright', 'jest --preset jest-puppeteer': 'puppeteer', 'jest --config=jest.puppeteer.config.js': 'puppeteer', 'npx mocha --require ./test/puppeteer-setup.js': 'puppeteer',
     'vitest run -c vitest.playwright.config.ts': 'playwright', 'node --import ./test/setup-playwright.mjs --test': 'playwright', 'jest --testEnvironment jest-environment-selenium': 'selenium',
     'jest --env=webdriver': 'webdriverio' }
   for (const [command, runner] of Object.entries(options)) assert.deepEqual(found(command), { runner, via: 'option' }, command)
@@ -62,7 +64,7 @@ test('a generic runner is E2E only when a configuration option names a browser d
 test('selecting tests, installing a runner and a readable script named e2e are not E2E', () => {
   for (const command of ['node --version', 'npm test', 'pnpm exec vitest related --run src/a.ts', 'go test ./...', 'pytest tests/e2e',
     // which tests are selected never classifies
-    'vitest run test/e2e/login.test.ts', 'vitest run src/puppeteer-helpers.test.ts', 'node --test test/e2e-policy.test.mjs', 'jest -t puppeteer', 'jest e2e', 'eslint test/wdio cypress',
+    'vitest run test/e2e/login.test.ts', 'vitest run src/puppeteer-helpers.test.ts', 'node --test test/e2e-policy.test.mjs', 'jest -t puppeteer', 'jest -t "playwright test"', 'vitest -t "npm run e2e"', 'echo "cd app && cypress run"', 'jest e2e', 'eslint test/wdio cypress',
     // a readable body decides, whatever the script is called
     'npm run test:e2e', 'pnpm run test:e2e', 'npm run test:e2e -- --workspace=web',
     // installing or managing a runner is not a run
@@ -169,6 +171,7 @@ test('declared E2E checks: what the policy does with each, and which ones lint a
   const rows = (stage) => e2eIssues({ stage, scripts, checks }).map(({ level, action, tier, runner, pure }) => [level, action, tier, runner, pure])
   for (const stage of ['prototype', 'alpha', 'beta', 'undeclared']) assert.deepEqual(rows(stage), [['warning', 'refuse', 'task', 'playwright', true], ['warning', 'skip', 'batch', 'playwright', true], ['warning', 'run', 'batch', 'playwright', false], ['warning', 'ci', 'ci', 'playwright', true]], stage)
   assert.deepEqual(rows('production'), [['warning', 'refuse', 'task', 'playwright', true], ['hint', 'run', 'batch', 'playwright', true], ['hint', 'run', 'batch', 'playwright', false]])
+  assert.equal(e2eIssues({ stage: 'production', scripts, checks, includeCompliant: true }).at(-1).effect, 'CI only')
   assert.deepEqual(e2eIssues({ stage: 'beta', scripts, checks: [{ tier: 'task', command: 'npm test' }, { tier: 'batch', command: 'npm run lint' }] }), [], 'a project without E2E has no issue')
   const [skip, mixed] = e2eIssues({ stage: 'beta', scripts, checks: [{ id: 'browser', tier: 'batch', command: 'npm run e2e' }, { id: 'all', tier: 'batch', command: 'npm run check' }] })
   assert.deepEqual([skip.id, skip.command, skip.effect], ['browser', 'npm run e2e', 'the final gate skips it'])

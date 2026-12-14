@@ -3,7 +3,7 @@ import { readInteractive, writeInteractive } from './interactive-state.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
-import { readE2ePolicy, judgeE2e, e2eHint } from './e2e-policy.mjs'
+import { readE2ePolicy, judgeE2e, e2eHint, e2eIssues } from './e2e-policy.mjs'
 import { minuteNow } from './vibe.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { sessionWorkspacePolicy } from './session-workspace.mjs'
@@ -68,12 +68,12 @@ async function verifyDesign(options, root, design, deps = {}) {
   const judged = (tier, command) => judgeE2e(command, { stage: policy.stage, scripts: policy.scripts, tier })
   // What the shared final gate will do with a deferred command, so nobody expects E2E evidence from it.
   const later = (tier, command) => {
-    const verdict = tier === 'batch' ? judged(tier, command) : null
-    return verdict ? { e2e: verdict.found.runner, hint: e2eHint(verdict) } : {}
+    const [issue] = e2eIssues({ ...policy, checks: [{ tier, command }], includeCompliant: true })
+    return issue ? { e2e: issue.runner, hint: issue.message } : {}
   }
   const deferred = [
     ...[...new Set(options.verify ?? verify.batch)].map((command) => ({ tier: 'batch', command, reason: 'shared-integration', ...later('batch', command) })),
-    ...verify.ci.map((command) => ({ tier: 'ci', command, reason: 'ci-only' })),
+    ...verify.ci.map((command) => ({ tier: 'ci', command, reason: 'ci-only', ...later('ci', command) })),
   ]
   const base = { schemaVersion: 1, design, scope: 'local-design', stage: policy.stage, finalVerified: false, tree: null, deferred }
   if (!verify.task.length && !deferred.length) return { ...base, ok: false, results: [], skipped: [], error: 'ARCH와 package.json에서 검증 명령을 찾지 못했습니다. 변경 영향 task 검사를 정하고 전체 검수는 커밋 후 공동 통합으로 제출하세요.' }

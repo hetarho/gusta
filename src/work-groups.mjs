@@ -24,6 +24,7 @@ import { finalizeIntegration } from './integration-run.mjs'
 import { assertImplementationWorkspace, sessionWorkspacePolicy } from './session-workspace.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { runCheckCommand, prepareWorkspace, prepareFailure } from './workspace-prepare.mjs'
+import { readE2ePolicy, judgeE2e, e2eHint, E2ePolicyError, NOTHING_RAN, productStage } from './e2e-policy.mjs'
 
 import { activeAttempt as active, workerBusy, pendingReview, workLimits, invalidateReview, overlaps, rankedUnits, unitTasks, touchesErrors, approvedTasks, scopedBoard, isTestPath } from './work-policy.mjs'
 export { runCheckCommand }
@@ -282,6 +283,26 @@ function storedPolicy(options) {
   return policy
 }
 
+// Check configuration before reserving anything, then judge the actual merged tree again at
+// execution. A policy refusal belongs to the group's configuration, never to a worker correction.
+async function e2eGate(root, tiers, injected = {}, source) {
+  const refused = { task: '--task-verify', unit: '--verify' }
+  const verdicts = new Map()
+  if (!Object.values(tiers).some((commands) => commands?.length)) return verdicts
+  const policy = await (injected.e2ePolicy ?? readE2ePolicy)(root, source)
+  for (const [tier, list] of Object.entries(tiers)) for (const command of list ?? []) {
+    const verdict = judgeE2e(command, { ...policy, tier })
+    if (!verdict) continue
+    if (verdict.action === 'refuse') {
+      const error = new E2ePolicyError(verdict)
+      error.details.push(`묶음의 ${tier} 검증 설정입니다. work configure --work <name> ${refused[tier]} <E2E를 뺀 명령>으로 다시 저장하세요. 워커에게 수정을 요청할 일이 아닙니다.`)
+      throw error
+    }
+    verdicts.set(command, verdict)
+  }
+  return verdicts
+}
+
 function tierChecks(options, group, tier) {
   if (tier === 'task') return options.verify !== undefined ? commands(options, 'verify', true) : group.verify?.task ?? []
   if (options.verify?.length) return commands(options)
@@ -304,28 +325,36 @@ function verifyTimeout(options, fallback = 60 * 60 * 1000) {
 // A command that already passed on the same tree (and scope, when it reads GUSTA_*) is
 // not run again. Unit and group gates hold the clone-wide heavy lock so they never compete
 // with each other or with a heavy experiment for the same CPUs.
-async function verify(root, checks, commit, signal, timeout = 60 * 60 * 1000, scope = {}, { runtime = null, heavy = false } = {}) {
+async function verify(root, checks, commit, signal, timeout = 60 * 60 * 1000, scope = {}, { runtime = null, heavy = false, injected = {} } = {}) {
+  const verdicts = await e2eGate(root, { [scope.TIER ?? 'task']: checks }, injected)
   const env = { ...process.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, String(value)])) }
   const run = async () => {
     const results = []
     const tree = runtime && checks.length ? await commitTree(root, commit) : null
     for (const command of checks) {
+      const verdict = verdicts.get(command)
+      const note = verdict && { command, reason: 'e2e-policy', rule: verdict.rule, runner: verdict.found.runner, hint: e2eHint(verdict) }
+      if (verdict?.action === 'skip') {
+        results.push({ ...note, status: 'skipped', cached: false, stage: verdict.stage, skipped: [note] })
+        continue
+      }
+      const warnings = note ? { stage: verdict.stage, warnings: [note] } : {}
       const key = tree && checkKey(tree, command, scope)
       const hit = key && await cachedPass(runtime, key)
       if (hit) {
-        results.push({ command, startedAt: now(), finishedAt: now(), cached: hit.at, stdout: '', stderr: '' })
+        results.push({ command, startedAt: now(), finishedAt: now(), cached: hit.at, stdout: '', stderr: '', ...warnings })
         continue
       }
       const startedAt = now(), began = Date.now()
       // The group gate's real duration is the same measurement a timed vibe loop reserves for.
       const measure = () => runtime && scope.TIER === 'group' && !signal?.aborted ? recordTiming(runtime, timingKey('final', command), Date.now() - began) : null
       try {
-        const { stdout, stderr } = await runCheckCommand(command, { cwd: root, timeout, signal, env })
-        results.push({ command, startedAt, finishedAt: now(), stdout: stdout.slice(-16000), stderr: stderr.slice(-16000) })
+        const { stdout, stderr } = await (injected.check ?? runCheckCommand)(command, { cwd: root, timeout, signal, env })
+        results.push({ command, startedAt, finishedAt: now(), stdout: stdout.slice(-16000), stderr: stderr.slice(-16000), ...warnings })
       } catch (error) {
         await measure()
         const late = /timed out/.test(error.message) ? ` (시간 초과 ${Math.round(timeout / 60000)}분${scope.TIER === 'task' ? ' — task 단계는 바뀐 범위의 작은 검사만 돌린다: 선택을 좁히고 전체 스위트는 공동 통합에 둔다' : ''})` : ''
-        fail(`검증 실패: ${command}${late}`, [(error.stderr || error.stdout || error.message).slice(-16000)])
+        fail(`검증 실패: ${command}${late}`, [(error.stderr || error.stdout || error.message).slice(-16000), ...(note ? [note.hint] : [])])
       }
       await measure()
       if (await head(root) !== commit) fail('검증 명령 실행 중 HEAD가 변경됐습니다. 새 커밋을 다시 검증하세요.')
@@ -334,7 +363,7 @@ async function verify(root, checks, commit, signal, timeout = 60 * 60 * 1000, sc
     }
     return results
   }
-  return heavy && runtime && checks.length ? withHeavyLock(runtime, `${scope.TIER ?? 'check'}: ${checks.join(' && ')}`, run) : run()
+  return heavy && runtime && checks.some((command) => verdicts.get(command)?.action !== 'skip') ? withHeavyLock(runtime, `${scope.TIER ?? 'check'}: ${checks.join(' && ')}`, run) : run()
 }
 
 // The push branch moved on the remote (another machine, a main-session task): its commit,
@@ -482,11 +511,13 @@ async function briefFor(context, group, attempt) {
   // Rules and tasks at the fixed group-branch commit; the inbox from the coordination branch as it
   // is now (the brief names that origin; STATE's own `## inbox` at the commit is read by the assembler).
   const inbox = await groupInbox(context, group, commit)
-  const { schemaVersion, tasks, decisions, ...rest } = await assembleBrief({ source: commitSource(context.cwd, commit), roots: unitTasks(attempt),
+  const source = commitSource(context.cwd, commit)
+  const stage = productStage(await source.read('spec/ssot/ARCH.md'))
+  const { schemaVersion, tasks, decisions, ...rest } = await assembleBrief({ source, roots: unitTasks(attempt),
     coordination: { branch: inbox.branch, commit: inbox.commit, inbox: inbox.shared, ...(inbox.error ? { error: inbox.error } : {}) } })
   return { schemaVersion, attempt: attempt.id, group: group.id, commit, taskId: attempt.taskId,
     tasks: tasks.map(({ id, file, content, sha256 }) => ({ id, current: id === attempt.taskId, file, content, sha256 })), decisions,
-    verify: { task: group.verify?.task ?? [], unit: group.verify?.unit ?? [] }, correction: attempt.correction ?? null, directive: attempt.directive ?? null, ...rest }
+    verify: { stage, task: group.verify?.task ?? [], unit: group.verify?.unit ?? [] }, correction: attempt.correction ?? null, directive: attempt.directive ?? null, ...rest }
 }
 
 export async function inspectWork(options = {}) {
@@ -529,7 +560,7 @@ export async function workStatus(options = {}) {
 export async function startWork(options, injected = {}) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.name ?? '') || options.name.length > 60) fail('작업 이름은 60자 이하의 kebab-case로 지정하세요.')
   const context = await repository(options)
-  storedChecks(options)
+  const verify = storedChecks(options)
   const mode = options.workspace ?? 'auto'
   if (!['auto', 'new', 'current'].includes(mode)) fail('workspace는 auto, current, new 중 하나여야 합니다.')
   const adopted = mode === 'current' || (mode === 'auto' && context.workspace.git.isLinkedWorktree && !options.path && !options.base && !options.branch)
@@ -543,10 +574,11 @@ export async function startWork(options, injected = {}) {
   if (await blob(context.cwd, baseCommit, `spec/work/${options.name}.json`) !== null) fail('같은 이름의 작업 묶음 이력이 이미 저장돼 있습니다. 이력을 보존하려면 새 이름으로 시작하세요.')
   // Avoid silently omitting the user's uncommitted planning documents.
   await requireClean(context.cwd)
+  await e2eGate(context.cwd, { task: verify.task, unit: verify.unit }, injected, { readSource: commitSource(context.cwd, baseCommit).read })
   const target = adopted ? context.cwd : await destination(context, `${options.name}-plan`, options.path)
   const sourceOwner = await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then(JSON.parse).catch(() => null)
   const ownerSession = sourceOwner?.root === context.cwd && sourceOwner.branch === context.workspace.git.branch ? { root: context.cwd, branch: sourceOwner.branch, tag: sourceOwner.tag } : null
-  const group = { id: options.name, branch, baseRef, baseCommit, path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify: storedChecks(options),
+  const group = { id: options.name, branch, baseRef, baseCommit, path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify,
     review: 'risky', ownerSession, integrationTag: digest(`${options.name}\n${branch}`).slice(0, 8), ...storedPolicy(options) }
   if (group.taskScope) scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: baseCommit }), group)
   await transaction(context.root, (state) => {
@@ -577,11 +609,12 @@ export async function startWork(options, injected = {}) {
   }
 }
 
-export async function configureWork(options) {
+export async function configureWork(options, injected = {}) {
   const verify = storedChecks(options)
   const policy = storedPolicy(options)
   if (!Object.keys(verify).length && !Object.keys(policy).length) fail('저장할 설정을 --tasks, --task-verify, --verify, --group-verify, --push, --review, --review-path, --review-lines, --allow-tool로 지정하세요.')
   const context = await repository(options)
+  if (verify.task || verify.unit) await e2eGate(groupOf(await readRuntime(context.root), options.work).path, { task: verify.task, unit: verify.unit }, injected)
   const board = policy.taskScope ? await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${groupOf(await readRuntime(context.root), options.work).branch}` }) : null
   return transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
@@ -590,6 +623,9 @@ export async function configureWork(options) {
       if (Object.values(state.attempts).some((attempt) => attempt.group === group.id && !['released', 'failed'].includes(attempt.status) && unitTasks(attempt).some((id) => !policy.taskScope.includes(id)))) fail('진행 또는 통합된 태스크를 승인 범위에서 제거할 수 없습니다.')
     }
     group.verify = { ...group.verify, ...verify }
+    if (verify.unit) for (const entry of Object.values(state.attempts)) {
+      if (entry.group === group.id && entry.prepareFailure?.reason === 'e2e-policy') delete entry.prepareFailure
+    }
     Object.assign(group, policy)
     return group
   })
@@ -816,10 +852,12 @@ export async function commitWorkerWork(options) {
 
 // Task-level checks are optional: the worker runs the tests its change touches, while
 // full suites belong to unit integration and group finish.
-export async function submitWork(options) {
+export async function submitWork(options, injected = {}) {
   if (options.verify !== undefined) commands(options, 'verify', true)
   const timeout = verifyTimeout(options, TASK_VERIFY_MS)
   const context = await repository(options)
+  const initial = await readRuntime(context.root), pending = attemptOf(initial, options.attempt)
+  await e2eGate(pending.workspace, { task: tierChecks(options, groupOf(initial, pending.group), 'task') }, injected)
   const reservation = await reserve(context, options.attempt, 'verifying', ['doing', 'blocked', 'ready', 'approved', 'changes_requested'])
   try {
     const checks = tierChecks(options, reservation.group, 'task')
@@ -836,7 +874,7 @@ export async function submitWork(options) {
       : (await git(context.cwd, ['merge-base', current.commit, current.workerCommit])).trim()
     const covered = ids.slice(ids.indexOf(attempt.taskId), current.reach + 1)
     const verification = await verify(attempt.workspace, checks, current.workerCommit, options.signal, timeout,
-      { TIER: 'task', DIFF_BASE: diffBase, TASK: covered.at(-1), TASKS: covered.join(' ') }, { runtime: context.root })
+      { TIER: 'task', DIFF_BASE: diffBase, TASK: covered.at(-1), TASKS: covered.join(' ') }, { runtime: context.root, injected })
     // Another unit may integrate while checks run; the contract and SSOT must still match the new
     // target (checkWorker re-inspects the workspace first). With no check to run, nothing ran in
     // between, so the first check stands.
@@ -900,12 +938,14 @@ async function archiveTasks(root, tasks, attempt, integration) {
   await writeFile(statePath, closed.text)
 }
 
-export async function integrateWork(options) {
+export async function integrateWork(options, injected = {}) {
   if (options.verify?.length) commands(options)
   const timeout = verifyTimeout(options)
   const context = await repository(options)
   const initial = await readRuntime(context.root)
-  const checks = tierChecks(options, groupOf(initial, attemptOf(initial, options.attempt).group), 'unit')
+  const owning = groupOf(initial, attemptOf(initial, options.attempt).group)
+  const checks = tierChecks(options, owning, 'unit')
+  await e2eGate(owning.path, { unit: checks }, injected)
   const reservation = await reserve(context, options.attempt, 'integrating', ['approved'])
   const { attempt, group } = reservation
   let candidate
@@ -954,7 +994,7 @@ export async function integrateWork(options) {
     if (!prepared.ok || !(await clean(candidate))) throw Object.assign(new SkillPackageError(prepared.ok ? '작업 공간 준비(ARCH prepare)가 후보의 추적·비무시 파일을 바꿨습니다. 준비 명령은 트리를 바꾸지 않아야 합니다.'
       : '통합 후보 작업 공간을 준비하지 못했습니다(ARCH prepare). 구현 결함이 아니라 환경·준비 명령 문제입니다. 환경을 고친 뒤 work integrate를 다시 실행하세요.', prepared.ok ? [] : prepareFailure(prepared)), { environment: true })
     const verification = await verify(candidate, checks, candidateCommit, options.signal, timeout,
-      { TIER: 'unit', DIFF_BASE: current.commit, TASKS: tasks.map((task) => task.id).join(' ') }, { runtime: context.root, heavy: true })
+      { TIER: 'unit', DIFF_BASE: current.commit, TASKS: tasks.map((task) => task.id).join(' ') }, { runtime: context.root, heavy: true, injected })
     await assertWorkspace(context, group)
     await requireClean(group.path)
     if (await head(group.path) !== current.commit) fail('검증 중 상위 브랜치가 이동했습니다. 새 기준으로 다시 통합하세요.')
@@ -986,7 +1026,7 @@ export async function integrateWork(options) {
           // The background gate hands a failed merge or check back to the unit's owner as a correction.
           // An unprepared candidate is not the unit's: it stays approved and the gate skips it until
           // the group branch moves or someone integrates it by hand (work-wait kickGate).
-          if (error.environment) Object.assign(entry, { status: sameWorker && sameBase ? 'approved' : !sameWorker ? 'blocked' : 'ready', reason: error.message, prepareFailure: { commit: target, at: now(), error: [error.message, ...(error.details ?? [])].join('\n').slice(-2000) } })
+          if (error.environment || error.reason === 'e2e-policy') Object.assign(entry, { status: sameWorker && sameBase ? 'approved' : !sameWorker ? 'blocked' : 'ready', reason: error.message, prepareFailure: { commit: target, at: now(), ...(error.reason ? { reason: error.reason } : {}), error: [error.message, ...(error.details ?? [])].join('\n').slice(-2000) } })
           else if (options.autoCorrect && sameWorker && candidate) {
             invalidateReview(entry, 'integration failed')
             entry.review = { id: randomUUID(), status: 'changes_requested', verdict: 'changes_requested', owner: 'integration', commit: attempt.verifiedCommit, baseCommit: target,
@@ -997,6 +1037,7 @@ export async function integrateWork(options) {
         })
       }
     }
+    if (error.reason === 'e2e-policy') throw error
     throw new SkillPackageError('통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요.', [candidate ?? '(후보 생성 전)', error.message, ...(error.details ?? [])])
   }
 }
@@ -1182,6 +1223,16 @@ async function groupReadiness(context, group) {
   return { ...group.ready, current: changed !== null && !changed.trim() }
 }
 
+// Only actual passes go into the checks array of a verification receipt. Keep policy skips and
+// warnings even when reducing plan receipts to the compact, persistent work snapshot.
+function groupResults(results) {
+  const skipped = results.flatMap((entry) => entry.skipped ?? [])
+  const warnings = results.flatMap((entry) => entry.warnings ?? [])
+  const checks = progressChecks(results.filter((entry) => entry.status !== 'skipped'))
+  return { checks, ...(warnings.length ? { warnings } : {}), ...(skipped.length ? { skipped } : {}),
+    ...(!checks.length && skipped.length ? { status: 'skipped', reason: 'e2e-policy', hint: NOTHING_RAN } : {}) }
+}
+
 // The group gate runs the full verification once, after every unit is integrated.
 export async function finishWork(options, injected = {}) {
   if (options.verify?.length) commands(options)
@@ -1223,7 +1274,7 @@ export async function finishWork(options, injected = {}) {
         if (integration.ok && integration.verified && integration.landed) {
           await requireClean(group.path)
           await git(group.path, ['merge', '--ff-only', '--quiet', integration.landed])
-          verified = { commit: integration.landed, checks: progressChecks(integration.gate?.checks ?? []), at: now(), excluded: [...(board.excludedTasks ?? []), ...board.tasks.map((task) => task.id)] }
+          verified = { commit: integration.landed, ...groupResults(integration.gate?.checks ?? []), at: now(), excluded: [...(board.excludedTasks ?? []), ...board.tasks.map((task) => task.id)] }
         }
       }
       await transaction(context.root, (state) => {
@@ -1235,20 +1286,23 @@ export async function finishWork(options, injected = {}) {
         delete entry.finishFailure
       })
     } else {
-    let verification
-    try {
-      verification = await verify(group.path, checks, commit, options.signal, timeout, { TIER: 'group', DIFF_BASE: group.baseCommit }, { runtime: context.root, heavy: true })
-    } catch (error) {
-      await transaction(context.root, (state) => { groupOf(state, group.id).finishFailure = { commit, error: [error.message, ...(error.details ?? [])].join('\n').slice(-4000), at: now() } })
-      throw error
-    }
-    verified = { commit, checks: progressChecks(verification), at: now(), excluded: [...(board.excludedTasks ?? []), ...board.tasks.map((task) => task.id)] }
-    await transaction(context.root, (state) => {
-      const entry = groupOf(state, group.id)
-      if (entry.operation?.token !== token) fail('finish 소유권이 변경됐습니다.')
-      entry.verified = verified
-      delete entry.finishFailure
-    })
+      let verification
+      try {
+        verification = await verify(group.path, checks, commit, options.signal, timeout, { TIER: 'group', DIFF_BASE: group.baseCommit }, { runtime: context.root, heavy: true, injected })
+      } catch (error) {
+        await transaction(context.root, (state) => { groupOf(state, group.id).finishFailure = { commit, error: [error.message, ...(error.details ?? [])].join('\n').slice(-4000), at: now() } })
+        throw error
+      }
+      const receipt = { commit, ...groupResults(verification), at: now(), excluded: [...(board.excludedTasks ?? []), ...board.tasks.map((task) => task.id)] }
+      if (receipt.status === 'skipped') ready = { ...receipt, verified: false }
+      else verified = receipt
+      await transaction(context.root, (state) => {
+        const entry = groupOf(state, group.id)
+        if (entry.operation?.token !== token) fail('finish 소유권이 변경됐습니다.')
+        if (verified) entry.verified = verified
+        else { entry.ready = ready; delete entry.verified }
+        delete entry.finishFailure
+      })
     }
   } finally {
     await transaction(context.root, (state) => {
@@ -1359,4 +1413,4 @@ export async function unlockWork(options) {
 }
 
 // Shared protocol primitives; only public lifecycle APIs are re-exported by index.mjs.
-export const workInternals = { repository, groupOf, attemptOf, noOperation, notIntegrating, requireStopped, destination, requireClean, assertWorkspace, checkWorker, head, clean, now, creator, fail, verify, commands, tierChecks, approvalHolds, groupVerification, groupReadiness, storedPolicy, pushLanded, briefFor, specGate }
+export const workInternals = { repository, groupOf, attemptOf, noOperation, notIntegrating, requireStopped, destination, requireClean, assertWorkspace, checkWorker, head, clean, now, creator, fail, verify, commands, tierChecks, approvalHolds, groupVerification, groupReadiness, storedPolicy, pushLanded, briefFor, specGate, e2eGate }

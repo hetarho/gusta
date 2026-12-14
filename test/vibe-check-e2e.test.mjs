@@ -80,8 +80,9 @@ test('--heavy reproduces a failed CI E2E job only at product stage production', 
     await assert.rejects(check({ tier: 'task', heavy: true }, E2E), /--heavy 재현은 제품 단계가 production일 때만 허용합니다/)
     assert.deepEqual(await ran(), [])
   }
-  const { check, ran } = await project(t, 'production')
+  const { check, ran, root } = await project(t, 'production', { batch: [`${E2E} tests/login.spec.ts`] })
   const result = await check({ tier: 'task', heavy: true }, `${E2E} tests/login.spec.ts`)
+  assert.deepEqual(await samples(root), [], 'a CI reproduction is not a task-tier timing sample')
   assert.deepEqual([result.ok, result.stage, result.skipped], [true, 'production', undefined])
   assert.deepEqual(result.warnings.map(({ command, reason, rule, runner }) => [command, reason, rule, runner]), [[`${E2E} tests/login.spec.ts`, 'e2e-policy', 'reproduce', 'playwright']])
   assert.match(result.warnings[0].hint, /--heavy reproduction of a failed CI E2E job/)

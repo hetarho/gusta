@@ -24,8 +24,9 @@ import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
+import { NO_E2E } from './e2e-policy.mjs'
 
-const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tierChecks, briefFor } = workInternals
+const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tierChecks, briefFor, e2eGate } = workInternals
 // A session carries its context into the next lane task, correction or answered decision,
 // up to this many times in a row; then a fresh one starts. A unit may file this many decisions.
 const MAX_RESUMES = 4
@@ -156,6 +157,8 @@ export async function runWork(options, deps = {}) {
   const verify = tierChecks(options, stored, 'unit')
   const taskVerify = options.taskVerify ?? stored.verify?.task ?? []
   const groupVerify = options.groupVerify ?? stored.verify?.group ?? []
+  // A refused task or unit check is a configuration error. Catch it before the first dispatch.
+  await e2eGate(stored.path, { task: taskVerify, unit: verify }, deps)
   if (options.dryRun) {
     const group = groupOf(await readRuntime(context.root), options.work)
     return { schemaVersion: 1, dryRun: true, work: group.id, limits: workLimits(group.limits), adapter: config, agents, verify, taskVerify, groupVerify, autopilot, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
@@ -375,9 +378,9 @@ export async function runWork(options, deps = {}) {
       ...(measurementRun ? { usageMeasurement: measurementRun } : {}), ...(observeLog ? { observe: observeLog } : {}),
       brief: role === 'worker' ? await briefFor(context, liveGroup, current).catch(() => null) : null, risk: role === 'reviewer' ? current.risk ?? null : null,
       instruction: role === 'worker'
-        ? 'Use gusta-implement-task. Implement only taskId (or fix review findings) in this workspace, run only affected checks, fill result, and commit. Full coverage runs once on the shared final candidate after all live participating sessions are ready. Return JSON {"outcome":"completed","summary":"..."} and agentChecks for replaced E2E acceptance (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only); without computer-use, preserve not-run with its reason for a capable host instead of adding E2E. The runner owns submit and dispatches the next lane task; do not submit, integrate, or claim another task. For a blocker return {"outcome":"blocked","summary":"reason"}; a planning decision may add decision with question/options/recommendation and committed partial work.'
+        ? `${NO_E2E} Use gusta-implement-task. Implement only taskId (or fix review findings) in this workspace, run only affected checks, fill result, and commit. Full coverage runs once on the shared final candidate after all live participating sessions are ready. Return JSON {"outcome":"completed","summary":"..."} and agentChecks only for named acceptance checks, otherwise [] (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only); without computer-use, preserve not-run with its reason for a capable host instead of adding E2E. The runner owns submit and dispatches the next lane task; do not submit, integrate, or claim another task. For a blocker return {"outcome":"blocked","summary":"reason"}; a planning decision may add decision with question/options/recommendation and committed partial work.`
         : 'Use gusta-review-task. Review the pinned commit against baseCommit, every task in tasks, and SSOT. Do not edit or commit. Return JSON {"verdict":"approved|changes_requested","summary":"...","findings":[{"priority":"P1|P2|P3","where":"file:line","message":"..."}]}. The runner owns review-finish.' }
-    if (config.kind === 'builtin' && role === 'worker') payload.instruction = 'Use gusta-implement-task to edit and verify only taskId with affected checks. Shared full coverage runs once after all live participating sessions are ready. Do not commit or submit; the host runner owns scope validation, commit, submit and next lane task. Return outcome completed|blocked, summary, decision and agentChecks (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only). Agent checks replace selected E2E; without computer-use return honest not-run with reason and integration-stage host handoff, never an additional automated suite.'
+    if (config.kind === 'builtin' && role === 'worker') payload.instruction = 'Use gusta-implement-task to edit and verify only taskId with affected checks. Shared full coverage runs once after all live participating sessions are ready. Do not commit or submit; the host runner owns scope validation, commit, submit and next lane task. Return outcome completed|blocked, summary, decision and agentChecks (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only). Keep agentChecks empty unless acceptance names one. Without computer-use return not-run with a reason for the integration host.'
     const file = createWriteStream(log, { flags: 'a', mode: 0o600 })
     // A log write failure must not end the dispatch. The record never holds log content (it reaches
     // coordinator output): only the adapter's last plain stderr line, as the failure reason.
@@ -489,8 +492,9 @@ export async function runWork(options, deps = {}) {
       }
     } catch (error) {
       job.resultError = error.message
-      failures.push({ attempt: job.attempt, role: job.role, error: error.message })
-      if (job.role === 'reviewer') {
+      failures.push({ attempt: job.attempt, role: job.role, error: error.message, ...(error.reason ? { reason: error.reason } : {}) })
+      if (error.reason === 'e2e-policy') stop()
+      else if (job.role === 'reviewer') {
         await releaseReview({ ...options, review: job.review.id, reason: error.message }).catch(() => {})
       } else if (await lostTarget()) {
         // Not the unit's failure: its work becomes a commit in its own workspace and it stays doing, so
@@ -553,7 +557,7 @@ export async function runWork(options, deps = {}) {
           integrationTries.set(key, tries)
           if (current.status !== 'ready' && (current.status !== 'approved' || !transient || tries >= 3)) {
             integrationFailures.add(key)
-            failures.push({ attempt: approved.id, submissionId: approved.submissionId, commit: approved.verifiedCommit, role: 'integration', error: error.message })
+            failures.push({ attempt: approved.id, submissionId: approved.submissionId, commit: approved.verifiedCommit, role: 'integration', error: error.message, ...(error.reason ? { reason: error.reason } : {}) })
           }
           else if (current.status === 'approved') await sleep(pollMs)
         }
