@@ -17,6 +17,7 @@ import { vibeSession } from './vibe.mjs'
 import { claimSession, recordTaskDone, coordView, isDelegated, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { assertImplementationWorkspace as assertTaskWorkspace } from './session-workspace.mjs'
+import { processAlive } from './loop-control.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const STATE = 'spec/STATE.md'
@@ -24,7 +25,10 @@ const NEXT_LIMIT = 3
 // result lines still holding the template text (`at` is fine when --at replaces it).
 const UNFILLED = /^- (outcome|at|verified|limits): <[^>]*>$/
 
-export async function vibeTask(options = {}, { now = () => new Date(), coord, assertImplementationWorkspace = assertTaskWorkspace } = {}) {
+// The work mode of a checkout (single | group | worker | reviewer), read only when every other sign says start conversation.
+const checkoutWork = async (options) => (await import('./work-groups.mjs')).inspectWork(options)
+
+export async function vibeTask(options = {}, { now = () => new Date(), coord, assertImplementationWorkspace = assertTaskWorkspace, env = process.env, inspectWork = checkoutWork } = {}) {
   if (options.step === 'reserve') return reserveTaskIds(options)
   if (!['start', 'done'].includes(options.step) || !TASK_ID.test(options.task ?? '')) fail('vibe task start T### --tag <tag> | vibe task done T### --tag <tag> [--at <sha>] [--force-other] | vibe task reserve --tag <tag> [--count n]')
   const inspection = await inspectWorkspace({ targetRoot: options.targetRoot })
@@ -37,7 +41,30 @@ export async function vibeTask(options = {}, { now = () => new Date(), coord, as
   })
   const context = { options, board, root, state, id: options.task, date: yymmdd(now()), injected: { coord: { now, ...coord } },
     coordination: await coordinationOf(options, inspection) }
+  if (options.step === 'start' && await startConversation(options, inspection, context.coordination, env, inspectWork)) fail('시작 대화는 태스크를 직접 시작하지 않습니다. 구현은 호스트(vibe loop)가 띄우는 단위 세션에 맡기세요.',
+    [`vibe loop --tag ${options.tag} --json (새 단위 세션이 태스크를 구현하고 닫습니다. 이 태스크만 맡기려면 --tasks ${options.task})`, '경량 경로(작은 버그·문구·스타일 수정)는 태스크 없이 진행하므로 vibe task start가 필요 없습니다'])
   return options.step === 'start' ? start(context) : done(context)
+}
+
+// The conversation that opened a start session (the marker `vibe session open --kind start` left in
+// this checkout's Git directory) judges and delegates: a task starts there only inside a unit session.
+// True only when every sign agrees — in doubt the start goes through:
+//   the marker is kind start and names this tag (a work group's integration and attempt worktrees
+//   carry a marker of their own tag; a checkout without one is a plain interactive session)
+//   this is not a unit session (GUSTA_VIBE_UNIT=1, or this tag's loop host is alive — a unit of a tool
+//   that drops the environment) and not a work-group worker's checkout
+//   `vibe loop` can run here: the refusal points to it, and it refuses a checkout whose work mode is
+//   not single (the same test as its own guard). A work group adopted in this session worktree keeps
+//   the mode `group`, so what that group leaves to its owner session still starts here.
+// `vibe task done` is never refused: closing is not implementing.
+async function startConversation(options, inspection, coordination, env, inspectWork) {
+  if (env.GUSTA_VIBE_UNIT === '1' || coordination.skipped === 'worker-checkout' || !inspection.git?.gitDir || !coordination.session?.runtime) return false
+  const read = (file) => readFile(file, 'utf8').then(JSON.parse).catch(() => null)
+  const marker = await read(path.join(inspection.git.gitDir, 'gusta-session.json'))
+  if (marker?.kind !== 'start' || marker.tag !== options.tag) return false
+  const loop = await read(path.join(coordination.session.runtime, 'loops', options.tag, 'loop.json'))
+  if (loop?.running && processAlive(loop.pid)) return false
+  return (await inspectWork({ targetRoot: options.targetRoot })).mode === 'single'
 }
 
 // The coordination side of this checkout: { session }, or why there is none — no Git (STATE keeps

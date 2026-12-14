@@ -1,7 +1,7 @@
 import test from 'node:test'
-import { vibeTask } from './helpers/unit-policy.mjs'
+import { vibeTask, vibeLoop } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
-import { readFile, writeFile, readdir, rm } from 'node:fs/promises'
+import { readFile, writeFile, readdir, rm, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
@@ -11,6 +11,7 @@ import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
 import { closeTasks, taskRow } from '../src/state-doc.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
+import { startWork, claimWork, workBoard } from '../src/work-groups.mjs'
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 
 const clock = { now: () => new Date('2026-10-20T09:00:00Z') }
@@ -208,9 +209,93 @@ test('done refuses --at when the task has no result section', async (t) => {
 test('vibe task CLI prints JSON and errors as JSON', async (t) => {
   const source = await fixture(t)
   const { root } = await prepareSessionWorkspace({ targetRoot: source.root, tag: 'ab12' })
-  const started = await execute(process.execPath, [cli, 'vibe', 'task', 'start', 'T001', '--tag', 'ab12', '--target', root])
+  // The session worktree of a start session: the conversation that opened it is refused (exit 1, JSON),
+  // a unit session of its loop (GUSTA_VIBE_UNIT=1) starts the task. done is never guarded.
+  const conversation = { ...process.env, GUSTA_VIBE_UNIT: '' }, unit = { ...process.env, GUSTA_VIBE_UNIT: '1' }
+  const inline = await execute(process.execPath, [cli, 'vibe', 'task', 'start', 'T001', '--tag', 'ab12', '--target', root], { env: conversation }).catch((error) => error)
+  assert.equal(inline.code, 1)
+  assert.match(JSON.parse(inline.stdout).error, /시작 대화는 태스크를 직접 시작하지 않습니다/)
+  assert.match(JSON.parse(inline.stdout).details[0], /^vibe loop --tag ab12 --json /)
+  const started = await execute(process.execPath, [cli, 'vibe', 'task', 'start', 'T001', '--tag', 'ab12', '--target', root], { env: unit })
   assert.equal(JSON.parse(started.stdout).st.startsWith('doing@'), true)
-  const refused = await execute(process.execPath, [cli, 'vibe', 'task', 'done', 'T001', '--tag', 'ab12', '--target', root]).catch((error) => error)
+  const refused = await execute(process.execPath, [cli, 'vibe', 'task', 'done', 'T001', '--tag', 'ab12', '--target', root], { env: conversation }).catch((error) => error)
   assert.equal(refused.code, 1)
   assert.match(JSON.parse(refused.stdout).error, /acceptance/)
+})
+
+// The conversation that opened a start session delegates; it does not start a task.
+test('start is refused for the start conversation in its session worktree, and only there', async (t) => {
+  const source = await fixture(t)
+  const { root } = await prepareSessionWorkspace({ targetRoot: source.root, kind: 'start', tag: 'ab12' })
+  const start = (target, tag, env, task = 'T001') => vibeTask({ targetRoot: target, step: 'start', task, tag }, { ...clock, env })
+  const before = await read(root, 'spec/STATE.md')
+  await assert.rejects(start(root, 'ab12', {}), (error) => {
+    assert.match(error.message, /^시작 대화는 태스크를 직접 시작하지 않습니다\. 구현은 호스트\(vibe loop\)가 띄우는 단위 세션에 맡기세요\.$/)
+    assert.match(error.details[0], /^vibe loop --tag ab12 --json .*--tasks T001/)
+    assert.match(error.details[1], /경량 경로.*태스크 없이/)
+    return true
+  })
+  // Refused before anything is written or claimed.
+  assert.equal(await read(root, 'spec/STATE.md'), before)
+  assert.match(await read(root, 'spec/tasks/T001.example.md'), /^> st:todo /m)
+  assert.equal(await git(root, 'status', '--porcelain'), '')
+  assert.deepEqual((await sessions(root).catch(() => ({ active: [] }))).active.filter((row) => row.doing === 'T001'), [])
+  // A unit session of the loop starts its task in the same worktree.
+  assert.match((await start(root, 'ab12', { GUSTA_VIBE_UNIT: '1' })).st, /^doing@261020\.ab12$/)
+  // So does a unit whose tool dropped the environment: this tag's loop host is alive.
+  const runtime = path.join(await git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'gusta/v1/loops/ab12')
+  await mkdir(runtime, { recursive: true })
+  await writeFile(path.join(runtime, 'loop.json'), JSON.stringify({ runId: 'r1', tag: 'ab12', cwd: root, running: true, pid: process.pid }))
+  assert.match((await start(root, 'ab12', {}, 'T002')).st, /^doing@261020\.ab12$/)
+  // A loop that ended is not a unit: refused again.
+  await writeFile(path.join(runtime, 'loop.json'), JSON.stringify({ runId: 'r1', tag: 'ab12', cwd: root, running: false, pid: process.pid }))
+  await assert.rejects(start(root, 'ab12', {}, 'T003'), /시작 대화는 태스크를 직접 시작하지 않습니다/)
+  // Closing is not implementing: done reaches its own checks (here: acceptance still open).
+  await rejects(vibeTask({ targetRoot: root, step: 'done', task: 'T001', tag: 'ab12' }, { ...clock, env: {} }), /acceptance/)
+  // Another tag in that worktree is not the session that opened it (a group or attempt worktree
+  // carries a start marker of its own tag), and a checkout without a marker is a plain interactive session.
+  assert.match((await start(root, 'cd34', {}, 'T003')).st, /^doing@261020\.cd34$/)
+  const plain = await fixture(t)
+  assert.match((await start(plain.root, 'ab12', {})).st, /^doing@261020\.ab12$/)
+  // Another kind of session (self-improve) implements in its own worktree.
+  const other = await fixture(t)
+  const improve = await prepareSessionWorkspace({ targetRoot: other.root, kind: 'self-improve', tag: 'ef56' })
+  assert.match((await start(improve.root, 'ef56', {})).st, /^doing@261020\.ef56$/)
+})
+
+// The refusal points to `vibe loop`, so it never fires where `vibe loop` itself refuses: a checkout
+// whose work mode is not single. A work group adopted in the session worktree keeps it in mode
+// `group`, and what that group leaves to its owner session (work next `main-session`) starts there.
+test('start is allowed for the start conversation while a work group is adopted in its session worktree', async (t) => {
+  const source = await fixture(t)
+  await edit(source.root, 'spec/tasks/T003.example.md', (text) => text.replace('touches:src/', 'touches:src/ | explore:1h')
+    .replace('- [ ] Works with a regression test.', '- [ ] Works with a regression test.\n- [ ] exit: record the measured values'))
+  await git(source.root, 'commit', '-qam', 'explore task')
+  const { root } = await prepareSessionWorkspace({ targetRoot: source.root, kind: 'start', tag: 'ab12' })
+  const start = (target, task, injected = {}, tag = 'ab12') => vibeTask({ targetRoot: target, step: 'start', task, tag }, { ...clock, env: {}, ...injected })
+  const mode = (value, seen = []) => ({ inspectWork: async (options) => { seen.push(options.targetRoot); return { mode: value } } })
+  const unread = { inspectWork: () => assert.fail('the work mode is read only when every other sign says start conversation') }
+  // Work mode single (vibe loop runs here): still refused. The mode is read for this checkout.
+  const seen = []
+  await assert.rejects(start(root, 'T003', mode('single', seen)), /시작 대화는 태스크를 직접 시작하지 않습니다/)
+  assert.deepEqual(seen, [root])
+  await assert.rejects(start(root, 'T003'), /시작 대화는 태스크를 직접 시작하지 않습니다/)
+  // The session adopts a work group: the checkout is the group's planning space, where vibe loop refuses to run.
+  const group = await startWork({ targetRoot: root, name: 'feature', verify: ['node --version'] })
+  assert.deepEqual([group.path, group.managed], [root, false])
+  assert.deepEqual((await workBoard({ targetRoot: root, work: group.id })).tasks.filter((task) => task.mainSession).map((task) => task.id), ['T003'])
+  await assert.rejects(vibeLoop({ targetRoot: root, tag: 'ab12', provider: 'claude', maxUnits: 1 }, { execute: () => assert.fail('no unit starts') }), /vibe loop는 단독 checkout에서 실행하세요/)
+  // So the conversation starts the explore task the group left to it.
+  assert.match((await start(root, 'T003')).st, /^doing@261020\.ab12$/)
+  // The other signs decide before the work mode, as before: a unit session, another tag in this
+  // worktree, a work-group worker's checkout and a plain interactive checkout never read it.
+  assert.match((await start(root, 'T001', { ...unread, env: { GUSTA_VIBE_UNIT: '1' } })).st, /^doing@261020\.ab12$/)
+  assert.match((await start(root, 'T002', unread, 'cd34')).st, /^doing@261020\.cd34$/)
+  const plain = await fixture(t)
+  assert.match((await start(plain.root, 'T001', unread)).st, /^doing@261020\.ab12$/)
+  const other = await fixture(t)
+  const session = await prepareSessionWorkspace({ targetRoot: other.root, kind: 'start', tag: 'ef56' })
+  const worker = await claimWork({ targetRoot: session.root, work: (await startWork({ targetRoot: session.root, name: 'lanes', verify: ['node --version'] })).id, task: 'T001', owner: 'w1' })
+  const claimed = await start(worker.workspace, 'T001', unread, 'ef56')
+  assert.deepEqual([claimed.st, claimed.coordination], ['doing@261020.ef56', { skipped: 'worker-checkout' }])
 })

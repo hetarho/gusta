@@ -226,7 +226,7 @@ test('CI failure at the unit limit preserves a prioritized fix task with evidenc
   })
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'max-units'); assert.equal(result.priorityTask, 'T004')
   assert.match(await readFile(path.join(root, 'spec/tasks/T004.fix-ci.md'), 'utf8'), /Regression/)
-  assert.match(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), /gusta implement-task T004/)
+  assert.match(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), /gusta-implement-task T004/)
   assert.match(await readFile(path.join(root, result.report), 'utf8'), /priority task: T004/)
   assert.match(await readFile(path.join(root, result.report), 'utf8'), /CI .*failure https:\/\/example.test\/run\/1/)
   assert.equal((await readFile(path.join(root, result.report), 'utf8')).match(/task T001: completed/g).length, 1)
