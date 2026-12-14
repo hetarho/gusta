@@ -85,13 +85,169 @@ export const NOTIFY_CAP = 10
 // needs-init: SETTINGS agents is undecided, so the CLI has no AI tool to route units to.
 // usage-limit: every allowed tool is at a usage limit past the work window (the run names tools and
 // reset times in its own hint). needs-login: the tools left failed sign-in.
+// gate-failed: the final gate failed and its repair is a queued task for a unit of the next run
+// (gate-failed-again: the repaired code failed it once more — the owner's now).
+// No hint asks its reader to repair, merge or continue anything itself: work belongs to a unit session.
 export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요', 'needs-init': '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요',
   'usage-limit': 'AI 도구 사용량 한도 — 리셋 시각 뒤 다시 실행하세요', 'needs-login': 'agents의 도구에 로그인한 뒤(gusta agents로 확인) 다시 실행하세요',
   'secret-leak': '단위가 secret 값을 저장소에 썼습니다 — 그 작업은 이 기기의 로컬 ref로 떼어 두었고 아무것도 내보내지 않았습니다. 보고서의 secret leak 줄을 확인하세요',
   'integration-waiting': '공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요',
   'external-wait': '세션 밖에서 도는 작업을 기다리는 태스크가 남았습니다 — 끝난 뒤 다시 실행하면 완료 조건을 확인해 이어서 합니다',
-  'land-conflict': '그사이 land에 반영된 변경과 충돌합니다 — 이 세션 worktree에서 landConflict.land를 merge해 충돌을 풀고 커밋한 뒤(rebase 금지) 다시 실행하세요' }
+  design: '이 checkout에 디자인이 열려 있어 실행을 멈췄습니다 — /gusta design-mode로 디자인을 마친 뒤 다시 실행하세요',
+  'gate-failed': '최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요',
+  'gate-failed-again': '수리 단위 세션 뒤에도 최종 관문이 다시 실패했습니다 — 보고서의 실패 명령·로그를 사용자에게 보고하세요',
+  'land-conflict': '그사이 land에 반영된 변경과 충돌했고, 호스트가 띄운 병합 단위 세션 한 번으로 풀리지 않았습니다 — landConflict의 충돌 파일을 사용자에게 보고하세요' }
 export const loopHint = (reason) => LOOP_HINTS[reason] ?? null
+
+// A word of a command line its reader pastes: quoted only where a shell would split or expand it.
+const shellWord = (value) => /^[\w@%+=:,./-]+$/.test(String(value)) ? String(value) : `'${String(value).replaceAll("'", "'\\''")}'`
+// The loop line that repeats a run's own choices — never a control action, --dry-run or --detach.
+// The stop receipt's rerun and the dry-run's launch are this line. overrides replaces a choice
+// (undefined drops it). The words after `vibe` follow the CLI's option names.
+const LOOP_VALUES = ['provider', 'model', 'effort', 'maxUnits', 'maxHours', 'deadline', 'finalReserveHours', 'batchSize', 'permissionMode', 'adapter', 'probe', 'probeTimeoutMs', 'timeoutMs', 'tasks', 'remote', 'notifyCommand', 'requestFile', 'review', 'reviewerProvider', 'reviewerModel']
+export function loopCommand(options = {}, overrides = {}) {
+  const chosen = { ...options, ...overrides }, flag = (key) => `--${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
+  const words = ['vibe', 'loop', '--tag', chosen.tag, '--json']
+  if (chosen.targetRoot) words.push('--target', chosen.targetRoot)
+  for (const key of LOOP_VALUES) {
+    const value = Array.isArray(chosen[key]) ? chosen[key].join(',') : chosen[key]
+    if (value !== undefined && value !== null && value !== '') words.push(flag(key), value)
+  }
+  for (const key of ['allowTool', 'verify']) for (const value of chosen[key] ?? []) words.push(flag(key), value)
+  if (typeof chosen.pushEachUnit === 'boolean') words.push(chosen.pushEachUnit ? '--push-each-unit' : '--no-push-each-unit')
+  return words.map(shellWord).join(' ')
+}
+// How a conversation runs a loop line and learns its end, whatever its harness.
+export const LAUNCH_WAIT = 'Run the command with a background tool that notifies on exit if the harness has one, otherwise as one blocking call (never sleep-and-poll).'
+
+// Boundary reasons a run can end on with its objective met; any other stop left something undone.
+export const CLEAN_ENDS = ['no-work', 'scope-done', 'final-window', 'max-units']
+const listed = (items = []) => `${items.slice(0, 8).join(' ')}${items.length > 8 ? ` (+${items.length - 8})` : ''}`
+// What the host cannot vouch for when a run ends, as `term` or `term: detail`; none means the
+// objective is complete. Conservative: a fact the host could not read (null, missing) counts against it.
+// facts: running · ended (the reason the unit loop stopped on, before the close) · closed (the close
+// ran to its end) · error · operationalErrors (count) · tasksLeft (IDs in scope still in STATE) ·
+// untasked (SSOT deltas, reviews or ideation without a task) · unsettled (units whose last word on
+// their task is not a clean completion) · gate ({ failedCommit, pendingRepairTasks }) · integration
+// (the shared gate's result, null when nothing was submitted) · specErrors (count) · ci (last CI
+// result) · externalWaits · secretLeak · agentChecks (required acceptance not passed) · reviews
+// (asked for and parked or not run).
+export function objectiveBlockers(facts = {}) {
+  const blockers = [], add = (term, detail) => blockers.push(detail ? `${term}: ${detail}` : term)
+  if (facts.running) add('running')
+  const unknown = ['running', 'error', 'operationalErrors', 'unsettled', 'gate', 'integration', 'ci', 'externalWaits', 'secretLeak', 'agentChecks', 'reviews'].filter((key) => facts[key] === undefined)
+  if (unknown.length) add('unknown', listed(unknown))
+  if (!CLEAN_ENDS.includes(facts.ended)) add('ended', facts.ended ?? 'unknown')
+  if (facts.closed !== true) add('not-closed')
+  if (facts.error) add('error', String(facts.error).replace(/\s+/g, ' ').slice(0, 200))
+  if (facts.operationalErrors) add('operational-errors', String(facts.operationalErrors))
+  if (!Array.isArray(facts.tasksLeft)) add('tasks-unknown')
+  else if (facts.tasksLeft.length) add('tasks-left', listed(facts.tasksLeft))
+  if (facts.untasked !== false) add(facts.untasked ? 'untasked' : 'untasked-unknown')
+  if (facts.unsettled?.length) add('units', listed(facts.unsettled))
+  if (facts.parked?.length) add('parked', listed(facts.parked))
+  if (facts.gate === null) add('gate-unknown')
+  else if (facts.gate?.failedCommit || facts.gate?.pendingRepairTasks?.length) add('gate', facts.gate.pendingRepairTasks?.length ? `repair ${listed(facts.gate.pendingRepairTasks)}` : `failed on ${String(facts.gate.failedCommit).slice(0, 12)}`)
+  const landing = facts.integration
+  if (landing?.heldSession || landing?.held) add('integration', 'agent-checks-held')
+  else if (landing && (landing.ok !== true || landing.waiting || landing.pending || landing.verified === false || !landing.landed)) add('integration', landing.reason ?? 'not verified')
+  if (!Number.isSafeInteger(facts.specErrors)) add('spec-unknown')
+  else if (facts.specErrors) add('spec', `${facts.specErrors} error(s)`)
+  if (facts.ci && (facts.ci.ok !== true || !['success', 'neutral', 'skipped'].includes(facts.ci.outcome))) add('ci', facts.ci.outcome ?? 'failed')
+  if (facts.externalWaits?.length) add('external-wait', listed(facts.externalWaits))
+  if (facts.secretLeak) add('secret-leak')
+  if (facts.agentChecks === null) add('agent-checks-unknown')
+  else if (facts.agentChecks?.length) add('agent-checks', listed(facts.agentChecks))
+  if (facts.reviews?.length) add('reviews', listed(facts.reviews))
+  return blockers
+}
+
+// The stop receipt's continuation: what the conversation that launched the run does with its end.
+// kind done — the objective is complete: report it. kind run — run `command` (a fresh unit or a
+// host retry does the rest). kind user — report to the user; `next` names the owner's action.
+// No `next` asks its reader to repair, merge or continue the work itself.
+// facts (beyond objectiveBlockers' blocking): reason · stopReason · error · remainingMs ·
+// remainingUnits · roomMs (work window left for one more unit) · deadline · pendingRepairTasks
+// (reported) · rerunTasks (queued work a fresh unit can take now) · command (the rerun line) ·
+// waitCommand (a running host's wait line) · limit ({ resetAt, now, latestStart }) · integration · gateRepair
+// ({ again }) · landConflict · tasksLeft.
+const HARD_STOPS = ['max-hours', 'max-units', 'stop-file', 'signal', 'stop-after-unit', 'cancelled']
+const said = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
+const STOPPED = {
+  'stop-file': () => 'the run was stopped on request (--stop): the owner decides when to resume the remaining work',
+  'stop-after-unit': () => 'the run stopped after its unit on request (--stop-after-unit): the report lists what finished',
+  signal: () => 'the host was interrupted by a signal before it finished. The owner can restart with background exit notification',
+  cancelled: () => 'the run was cancelled: the remaining work is preserved',
+  'max-hours': () => 'the run reached its deadline: the owner decides the next time budget',
+  'operational-error': () => 'the host could not keep its own records (heartbeat, supervisor or metadata) and stopped: operationalErrors names the write that failed, and vibe loop --recover-metadata repairs records only',
+  'host-lost': () => 'the host process ended without closing the run: the owner checks the session branch before restarting',
+  'needs-init': () => 'the owner must choose the AI tools for units with /gusta init before the run starts',
+  'needs-sketch': () => 'nothing runnable is left while untasked SSOT changes, reviews or ideation remain: the owner plans them into tasks with /gusta sketch',
+  'needs-login': () => 'the AI tools left failed sign-in: the owner signs in (gusta agents shows which) and then asks for the run again',
+  design: () => 'the owner must finish the open design with /gusta design-mode before the next unit',
+  'parked-only': () => 'every task left waits for the owner\'s decision in the inbox: the owner resolves those lines (vibe inbox) and then asks for the run again',
+  'scope-blocked': (facts) => `the tasks left in scope cannot start (${listed(facts.tasksLeft ?? []) || 'vibe status lists them'}): a parked task, another session's claim or an unfinished prerequisite holds them, and the owner decides how to free them`,
+  'external-wait': () => 'work started outside the session is still running and its tasks wait on it: when it ends the owner asks for the run again, and the host checks the completion command before any unit',
+  'land-conflict': (facts) => `changes that landed meanwhile conflict with the session branch (${listed(facts.landConflict?.conflicts ?? []) || 'landConflict lists the files'}) and one merge unit did not resolve them. The owner decides how to combine the changes`,
+  'secret-leak': () => 'a unit wrote a secret value into the repository: the owner must check the secret leak record and the affected credentials',
+  'session-failures': (facts) => `two units in a row failed${facts.error ? ` (${said(facts.error)})` : ''}: the owner reviews the logs in the loop directory`,
+  'no-progress': () => 'two units in a row changed nothing: the owner checks scope and access before restarting',
+  'explore-no-time': () => 'the explore task that is next needs its whole timebox and the work window left is shorter: the owner gives it a longer run',
+  'spec-repair-unavailable': () => 'a spec repair that another session holds blocks the queue and this run may not take it: the owner lets that session finish or releases it' }
+const LANDING = {
+  'waiting-agent': (landing) => `the landing waits on required acceptance nobody has observed on candidate ${landing.gate?.candidate ?? '-'}: the report's landing waits line and vibe integration pending list the checks and the owner's commands`,
+  'agent-checks-held': () => 'the session is held out of the landing for required acceptance nobody observed: the report\'s landing waits line and vibe integration pending list the checks and the owner\'s commands',
+  'land-unset': () => 'SETTINGS land is unset, so the work stays on the session branch and nothing landed: the owner sets the branch strategy with /gusta init',
+  'waiting-publication': () => 'the candidate is verified and waits for a publication this run may not make: the owner pushes it or allows the push',
+  'waiting-pr': (landing) => `the candidate is verified and waits for its pull request to merge${landing.pr ? ` (${landing.pr})` : ''}: the owner merges it`,
+  'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' again after one repair unit' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
+export function loopContinuation(facts = {}) {
+  const { reason = null, running = false, remainingMs = 0, remainingUnits = 0, deadline = null, pendingRepairTasks = [], rerunTasks = [], blocking = [] } = facts
+  const stop = facts.stopReason ?? reason, roomMs = facts.roomMs ?? remainingMs
+  const hardStop = remainingMs === 0 || remainingUnits === 0 || HARD_STOPS.includes(stop)
+  const answer = (kind, next, command = null) => ({ objectiveComplete: kind === 'done', recoverable: !hardStop, hardStop, reason, remainingMs, remainingUnits, deadline, pendingRepairTasks,
+    kind, next, ...(kind === 'run' ? { command } : {}), ...(kind !== 'done' && blocking.length ? { blocking } : {}) })
+  const user = (text) => answer('user', `report to the user: ${text}`)
+  const run = (text, command = facts.command) => command ? answer('run', text, command) : user(`${text} — no command could be built, so the owner starts the run again`)
+  if (running) return run(LAUNCH_WAIT, facts.waitCommand ?? null)
+
+  // A stop someone asked for, then a reason only the owner moves on from, come before any rerun.
+  for (const why of [stop, reason, facts.secretLeak ? 'secret-leak' : null]) if (Object.hasOwn(STOPPED, why)) return user(STOPPED[why](facts))
+  if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', 'none: the requested scope is complete — report the result to the user')
+  const room = !hardStop && remainingUnits > 0 && roomMs > 0
+  if (reason === 'usage-limit') {
+    const reset = facts.limit?.resetAt ? Date.parse(facts.limit.resetAt) : NaN
+    if (Number.isFinite(reset) && reset <= (facts.limit.now ?? Date.now()) && room) return run('run the command and wait: the usage limits have reset, so the host can start units again')
+    const until = Date.parse(facts.limit?.latestStart ?? '')
+    return { ...user(`every available AI tool is at a usage limit${Number.isFinite(reset) ? ` until ${new Date(reset).toISOString()}` : ''}. The owner can request a new run after the reset`),
+      ...(facts.command && room && reset < until ? { after: { at: new Date(reset).toISOString(), until: new Date(until).toISOString(), command: facts.command } } : {}) }
+  }
+  if (facts.integration?.heldSession) return user(LANDING['agent-checks-held']())
+  if (reason === 'gate-failed' && facts.gateRepair?.again) return user(LANDING['integration-failed'](facts.integration ?? {}, facts))
+  if (rerunTasks.length) {
+    if (room) return run(`run the command and wait: the host starts a fresh unit for the queued repair ${listed(rerunTasks)} and re-checks at its close`)
+    return user(`the repair ${listed(rerunTasks)} is queued as a task, but the run's ${remainingUnits > 0 ? 'deadline' : 'unit budget'} leaves no room for its unit: the owner gives a new budget and the next run takes it first`)
+  }
+  if (reason === 'gate-failed') return user(LANDING['integration-failed'](facts.integration ?? {}, facts))
+  if (reason === 'integration-waiting') {
+    const landing = facts.integration ?? {}
+    return user(LANDING[landing.reason]?.(landing, facts) ?? `the landing did not finish (${landing.reason ?? 'unknown'}): it waits on other sessions or shared records. The owner checks vibe status for details`)
+  }
+  if (reason === 'failed') return user(`the run failed${facts.error ? ` (${said(facts.error)})` : ''}: the owner checks the loop logs before restarting`)
+  if (CLEAN_ENDS.includes(reason)) return user(`the run ended (${reason}) with its objective not complete — ${blocking.join(', ') || 'missing completion evidence'}. The owner reviews these items before the next run`)
+  return user(`the run stopped (${reason ?? 'unknown'}) with its objective not complete — ${blocking.join(', ') || 'unknown cause'}`)
+}
+// A receipt written before a condition it names had passed, read later (--status): a usage limit
+// whose reset has passed, with room left before the run's deadline, becomes its rerun.
+export function dueContinuation(continuation, now = Date.now()) {
+  const due = continuation?.after
+  if (continuation?.kind !== 'user' || !due?.command || !(Date.parse(due.at) <= now) || !(Date.parse(due.until) > now)) return continuation
+  const { after, ...rest } = continuation
+  return { ...rest, kind: 'run', remainingMs: Math.max(0, Date.parse(rest.deadline) - now), next: 'run the command and wait: the usage limits have reset, so the host can start units again', command: due.command }
+}
+// A host that died wrote no receipt of its own: the supervisor (or a metadata recovery) leaves this one.
+export const lostContinuation = (state = {}) => loopContinuation({ reason: 'host-lost', remainingMs: Math.max(0, Date.parse(state.deadline ?? '') - Date.now()) || 0,
+  remainingUnits: Math.max(0, (state.limits?.maxUnits ?? 0) - (state.units ?? 0)), deadline: state.deadline ?? null, pendingRepairTasks: state.continuation?.pendingRepairTasks ?? [], blocking: ['ended: host-lost', 'not-closed'] })
 
 // A hook is a bridge candidate, not proof that a person (or the parent chat) received anything.
 export const notificationCapability = (directory, command) => ({ transport: command ? 'command' : 'local-file', hookConfigured: Boolean(command),
@@ -164,7 +320,7 @@ export function finishedSummary(state, now = {}) {
   return { level: status === 'failed' ? 'failure' : waiting.length || ciUnchecked.length || hint ? 'attention' : 'info', status, reason: state.reason ?? null, ...(hint ? { hint } : {}), ...(state.error ? { error: state.error } : {}),
     units: state.units ?? 0, judgment: capped(waiting), parked: waiting.filter((item) => item.kind === 'parked').length, push, ...(ciUnchecked.length ? { ciUnchecked } : {}), report: state.report ?? null,
     ...(state.measurement ? { measurement: state.measurement } : {}),
-    ...(state.gate ? { verification: state.gate } : {}), ...(state.continuation ? { objectiveComplete: false, continuation: state.continuation } : {}),
+    ...(state.gate ? { verification: state.gate } : {}), ...(state.continuation ? { objectiveComplete: state.continuation.objectiveComplete === true, continuation: state.continuation } : {}),
     ...(state.deadline ? { deadline: state.deadline, workDeadline: state.workDeadline, reserve: state.reserve } : {}) }
 }
 export const judgmentNotice = (unit, task, items) => ({ unit, task: task ?? null, ...capped(items) })
@@ -235,7 +391,8 @@ export async function inspectLoop(directory, root) {
   const requestedConfig = requests.filter((request) => request.status === 'pending' && request.type === 'configure').at(-1)?.requested ?? state.requestedConfig
   const terminalEvent = await readJSON(path.join(directory, 'terminal-event.json'))
   const delivery = terminalEvent && terminalEvent.runId === state.runId ? { delivery: terminalEvent.delivery, deliveredToHook: terminalEvent.deliveredToHook, receipt: terminalEvent.receipt } : {}
-  return { ...state, requestedConfig, health, running: health === 'host-lost' ? false : state.running, requests, ok: !['host-lost', 'heartbeat-stale', 'unknown-host', 'supervisor-lost'].includes(health) && state.status !== 'failed' && !state.error && !(state.operationalErrors?.length), notification: { ...notificationCapability(directory, state.notifyCommand), ...delivery } }
+  const continuation = health === 'host-lost' ? lostContinuation(state) : state.running ? state.continuation : dueContinuation(state.continuation)
+  return { ...state, ...(continuation ? { continuation, objectiveComplete: continuation.objectiveComplete === true } : {}), requestedConfig, health, running: health === 'host-lost' ? false : state.running, requests, ok: !['host-lost', 'heartbeat-stale', 'unknown-host', 'supervisor-lost'].includes(health) && state.status !== 'failed' && !state.error && !(state.operationalErrors?.length), notification: { ...notificationCapability(directory, state.notifyCommand), ...delivery } }
 }
 export async function readRequests(directory, runId) {
   const dir = path.join(directory, 'requests')
@@ -273,7 +430,9 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
   if (options.run !== undefined && (typeof options.run !== 'string' || !options.run.trim())) throw new SkillPackageError('--run에는 loop 시작 출력의 runId가 필요합니다.')
   const until = Date.now() + waitMs, starting = Math.min(until, Date.now() + graceMs)
   const initial = options.run === undefined ? (await readJSON(path.join(directory, 'loop.json')))?.runId ?? null : undefined
-  const view = (state, run, extra) => ({ schemaVersion: 1, ok: true, cursor, runId: run, running: state.runId === run && Boolean(state.running), phase: state.runId === run ? state.phase ?? null : null, units: state.runId === run ? state.units ?? 0 : 0, reason: state.runId === run ? state.reason ?? null : null, report: state.report ?? null, ...extra })
+  const view = (state, run, extra) => ({ schemaVersion: 1, ok: true, cursor, runId: run, running: state.runId === run && Boolean(state.running), phase: state.runId === run ? state.phase ?? null : null, units: state.runId === run ? state.units ?? 0 : 0, reason: state.runId === run ? state.reason ?? null : null, report: state.report ?? null,
+    // The host can end before its caller starts the wait. Its receipt is still the next step.
+    ...(state.runId === run && state.continuation && (!extra.event || types.has('finished') && ['finished', 'stopped'].includes(extra.event.type)) ? { objectiveComplete: state.objectiveComplete, continuation: state.continuation } : {}), ...extra })
   for (;;) {
     if (Date.now() < starting && !(await readJSON(path.join(directory, 'loop.json')))) { await sleep(Math.min(pollMs, Math.max(1, starting - Date.now()))); continue }
     // Lines before the state: a run writes loop.json before its first event, so every line read here
@@ -354,7 +513,7 @@ export async function watchLoop(directory, runId, { intervalMs = 1000, inbox = c
       const stopped = await controlTransaction(path.join(directory, 'requests-control'), () => controlTransaction(path.join(directory, 'state'), async () => {
         const current = await readJSON(path.join(directory, 'loop.json'))
         if (current?.runId !== runId || !current.running) return null
-        const stopped = { ...current, running: false, status: 'failed', reason: 'host-lost', error: 'loop host exited without finalization', endedAt: new Date().toISOString() }
+        const stopped = { ...current, running: false, status: 'failed', reason: 'host-lost', error: 'loop host exited without finalization', endedAt: new Date().toISOString(), objectiveComplete: false, continuation: lostContinuation(current) }
         for (const request of await readRequests(directory, runId)) if (request.status === 'pending') await atomicJSON(requestPath(directory, request), { ...request, status: 'cancelled', reason: 'host-lost' })
         await atomicJSON(path.join(directory, 'loop.json'), stopped)
         return stopped
