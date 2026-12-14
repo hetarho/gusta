@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
+import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
 import { OPTIONAL_FLAGS, STRICT_MCP } from './work-providers.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
@@ -139,7 +140,7 @@ const BRIEF = 'The brief holds your task files, the decision blocks they depend 
 const CONFINE = 'Write only inside this workspace, your own git worktree (scratch files under a git-ignored path in it or in the OS temp dir), never in its parent folders.'
 // The one unconditional sentence every implementing role reads (unit, worker, variant, scaffold): the CLI stops
 // E2E that goes through vibe check, a session with a raw shell is stopped only by being told.
-export const NO_E2E = 'Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task\'s acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone.'
+export { NO_E2E }
 // Task units already have the command and timing in gusta-implement-task §4.
 const CHECK_LIMITS = [
   NO_E2E,

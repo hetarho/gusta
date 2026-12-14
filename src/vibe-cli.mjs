@@ -55,6 +55,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
     [--deadline <ISO>] [--final-reserve-hours <measured>] [--batch-size 3] [--permission-mode bypass|acceptEdits] [--allow-tool <rule> ...]
     [--verify <batch command> ...] [--push-each-unit] [--detach] [--dry-run] [--adapter <json-file>] [--notify-command <command>] [--json]
     [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>]] [--effort low|medium|high|xhigh|max|ultra]
+                                                --dry-run --json의 launch.command를 launch.wait 방식으로 실행한다.
+                                                종료 결과는 objectiveComplete와 continuation(kind: done|run|user, next)를 담는다.
+                                                run이면 command로 새 단위에 맡기고 기다린다. 그 밖에는 next를 보고한다.
                                                 단위마다 도구·모델·에포트를 CLI가 정한다: 태스크 run:을 SETTINGS agents 안에서(못 쓰면 score가
                                                 가장 가까운 조합, 없으면 agents 첫 도구의 기본 설정), 회복·수정 단위는 그보다 낮추지 않음. dry-run의 routing이
                                                 태스크별 배정. --provider/--model/--effort는 사람이 실행 전체를 고정할 때만. agents 미정이면 needs-init
@@ -116,7 +119,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 묵었을 때만 생존 신호로 남긴다).
                                                 --doing T###는 선점과 같다(다른 생존 세션이 잡았으면 거절). beat·claim·inbox·log는 커밋이 아직
                                                 없는 git 저장소에서도 조정 브랜치에 쓴다(행의 커밋은 -). git 저장소가 아닌 대상만 STATE에 쓴다
-  vibe task start T### --tag <tag>              단독 선점: 태스크·STATE 행을 doing@날짜.tag로(커밋은 호출자). 등록된 세션이면
+  vibe task start T### --tag <tag>              시작 대화의 직접 실행은 거절한다. vibe loop --tag <tag> --json으로 맡긴다.
+                                                단독 선점: 태스크·STATE 행을 doing@날짜.tag로(커밋은 호출자). 등록된 세션이면
                                                 조정 브랜치에서 먼저 선점하고 거절되면 쓰지 않는다. todo·dep 완료만
   vibe task reserve --tag <tag> [--count 1]     다음 태스크 번호를 한 번만 내준다: 기획 브랜치(원격)·이 clone의 모든 worktree·다른 기기의 예약보다 큰 번호.
                                                 예약은 생성 전용 ref(refs/gusta/task-ids/T###)로 원격에도 원자적으로 — 손 채번 대신 쓴다
