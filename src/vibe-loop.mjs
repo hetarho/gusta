@@ -606,7 +606,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       gate: gateState(), integration: integrationState, specErrors: objective?.specErrors ?? null, ci, externalWaits: objective?.waits ?? [], secretLeak: Boolean(secretLeak) || secretLeaks.length > 0,
       agentChecks: objective?.agentChecks ?? null, parked: objective?.parked ?? [],
       reviews: reviews.filter((entry) => entry.parked || entry.verdict === 'not-run').map((entry) => `${entry.task} ${entry.parked ? 'parked' : 'not-run'}`) })
-    return loopContinuation({ running: !closing, reason, stopReason, error, remainingMs, remainingUnits, roomMs: deadline - reserve.ms - MIN_UNIT_MS - now, deadline: new Date(deadline).toISOString(), blocking,
+    return loopContinuation({ running: !closing, reason, stopReason: stopReason ?? ended, error, remainingMs, remainingUnits, roomMs: deadline - reserve.ms - MIN_UNIT_MS - now, deadline: new Date(deadline).toISOString(), blocking,
       pendingRepairTasks: [...new Set([repairTask, ...specRejected.keys(), recovery?.reason === 'spec-gate' ? recovery.taskId : null].filter(Boolean))],
       // A fresh unit can take these now: the gate or CI repair this run queued, a spec close awaiting its repair unit.
       rerunTasks: [...new Set([repairTask, recovery?.reason === 'spec-gate' ? recovery.taskId : null].filter((id) => id && !held.has(id) && !refused.has(id)))],
@@ -1202,20 +1202,30 @@ export async function vibeLoop(options = {}, injected = {}) {
       // a long gate by landing the next unit while it is still checking.
       if (!closing) { await publishSession('unit'); pending = []; await save(); return true }
       const changed = (await git(root, ['diff', '--name-only', since, 'HEAD'])).split('\n').filter((file) => file && file !== report)
-      if (!changed.length) {
+      if (!changed.length && !gateRepair) {
         await (await openIntegration(context)).close({ tag: options.tag, empty: true, reason: reason ?? 'no-work' })
         pending = []; await save(); return true
       }
-      const agentChecks = unitChecks(dispatches)
+      const agentChecks = mergeAgentAcceptance(gateRepair?.pendingChecks, unitChecks(dispatches))
+      // A unit-stage hold or interrupted submission can outlive this invocation.
+      if (gateRepair && !gateRepair.submitted && agentChecks.length) {
+        gateRepair.pendingChecks = agentChecks
+        await save()
+      }
       // No unit runs at the close: this session's row no longer names a task it is doing.
       await deps.beat({ targetRoot: root, tag: options.tag, doing: '-' }).catch((caught) => event('coord-beat-error', { error: caught.message }))
       // Only a closed repair task authorizes a recheck. Later retries during an
       // acceptance wait must use finish, never repair the same candidate twice.
-      let repair = gateRepair?.task && !gateRepair.again && inScope(gateRepair.task) && (await specGate(root, gateRepair.task, { lint: deps.lint })).ok
+      let repair = gateRepair?.task && !gateRepair.again && !gateRepair.submitted && inScope(gateRepair.task) && (await specGate(root, gateRepair.task, { lint: deps.lint })).ok
       const finish = async () => {
         const retry = repair ? { repair: true, token: gateRepair.token, failedCandidate: gateRepair.candidate } : {}
         repair = false
         const result = await deps.integration({ ...options, ...retry, targetRoot: root, agentChecks, signal: controller.signal, timeoutMs: Math.max(1, deadline - deps.now()) }, { check: deps.check, view: deps.view })
+        if (retry.repair && (result.reason === 'repair-candidate-changed' || (result.gate?.token === gateRepair.token && result.gate.candidate !== gateRepair.candidate))) {
+          gateRepair.submitted = true
+          delete gateRepair.pendingChecks
+          await save()
+        }
         await event('shared-integration', { reason: result.reason ?? 'landed', candidate: result.gate?.candidate ?? null })
         return result
       }

@@ -296,7 +296,7 @@ export async function finalizeIntegration(options = {}, injected = {}) {
     const reuse = gate.path !== context.root && gate.executor?.host === os.hostname() &&
       gate.branch === `integration/${gate.token}` && context.workspace.git.worktrees.some((entry) => entry.path === gate.path && entry.branch === gate.branch)
     if (reuse && ((await git(gate.path, ['rev-parse', 'HEAD'])).trim() !== gate.candidate || (await git(gate.path, ['status', '--porcelain', '--untracked-files=all'])).trim())) return pending('repair-candidate-not-clean', gate)
-    const changed = await store.repair({ token: gate.token, candidate: (await git(context.root, ['rev-parse', 'HEAD'])).trim(), root: context.root, expected: gate.candidate, reuse })
+    const changed = await store.repair({ token: gate.token, candidate: (await git(context.root, ['rev-parse', 'HEAD'])).trim(), root: context.root, expected: gate.candidate, reuse, agentChecks: options.agentChecks })
     if (!changed.ok) return { schemaVersion: 1, ...changed }
     gate = changed.value.gate; repaired = true
   }

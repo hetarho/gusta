@@ -25,6 +25,7 @@ const TABLE = [
   ['final-window', { blocking: ['tasks-left: T002 T003'], roomMs: -1 }, 'user', /tasks-left: T002 T003/],
   ['max-units', { blocking: ['tasks-left: T002'], remainingUnits: 0 }, 'user', /tasks-left: T002/],
   ['failed', { rerunTasks: ['T004'], blocking: ['gate: repair T004'] }, 'run', /fresh unit for the queued repair T004/],
+  ['gate-failed', { stopReason: 'stop-after-unit', rerunTasks: ['T004'] }, 'user', /--stop-after-unit/],
   ['gate-failed', { rerunTasks: ['T004'], blocking: ['integration: integration-failed'] }, 'run', /queued repair T004/],
   ['no-work', { rerunTasks: ['T004'], blocking: ['gate: repair T004'] }, 'run', /queued repair T004/],
   ['failed', { rerunTasks: ['T004'], blocking: ['gate: repair T004'], roomMs: 0 }, 'user', /no room for its unit/],

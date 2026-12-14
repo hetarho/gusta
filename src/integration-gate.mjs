@@ -494,7 +494,7 @@ export async function openIntegration(context, injected = {}) {
       return { gate }
     })
   }
-  async function repair({ token, candidate: next, root: checkout = root, expected, reuse }) {
+  async function repair({ token, candidate: next, root: checkout = root, expected, reuse, agentChecks }) {
     if (!validHead(next) || (await git(checkout, ['rev-parse', 'HEAD'])).trim() !== next || (await git(checkout, ['status', '--porcelain', '--untracked-files=all'])).trim()) return wait('repair-candidate-not-clean')
     const common = (await git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim()
     if ((await git(checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim() !== common) return wait('repair-workspace-mismatch')
@@ -503,6 +503,16 @@ export async function openIntegration(context, injected = {}) {
       if (expected && gate.candidate !== expected) return wait('repair-candidate-changed', { gate })
       if (gate.deadline && Date.parse(gate.deadline) <= Date.parse(now())) return wait('integration-deadline', { gate, nextAction: `The deadline passed: vibe integration finish moves this gate to history (expired) and claims a fresh candidate, reusing cached successes; vibe integration abandon --token ${gate.token} releases it explicitly.` })
       if (next === gate.candidate || !await ancestor(gate.candidate, next)) return wait('repair-needs-descendant-change', { gate })
+      // A repair unit can add acceptance. Keep the original definitions, and put any
+      // new ones on the owner so expiry and the repaired gate see the same obligations.
+      if (agentChecks?.length) {
+        const owner = gate.cohort.find((entry) => entry.id === gate.ownerId)
+        if (!owner) return wait('integration-owner-changed', { gate })
+        const combined = mergeAgentAcceptance(owner.agentChecks, agentChecks)
+        const acceptance = summarizeAgentAcceptance(combined, { stage: 'unit' })
+        if (!acceptance.verified) return wait('waiting-unit-agent', { checks: combined, acceptance, gate })
+        owner.agentChecks = combined
+      }
       // Keep the old SHA's observations with its deterministic receipts when the new round starts.
       if (gate.agentChecks.length) gate.rounds.at(-1).agentChecks = gate.agentChecks
       if (gate.proposals?.length) gate.rounds.at(-1).proposals = gate.proposals

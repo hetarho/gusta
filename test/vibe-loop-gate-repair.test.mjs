@@ -19,7 +19,7 @@ test('only the owner queues repairable failures, even though the failed gate is 
   }
 })
 
-for (const repaired of [true, false]) test(`a shared gate repair runs in a new unit and reuses the original candidate worktree (fixed=${repaired})`, async (t) => {
+for (const repaired of [true, false, 'observation']) test(`a shared gate repair runs in a new unit and reuses the original candidate worktree (fixed=${repaired})`, async (t) => {
   const { root, temporary } = await fixture(t, 1)
   const counter = path.join(temporary, 'runs')
   const command = (id, test = '') => `node -e "require('node:fs').appendFileSync('${counter}','${id}');${test}"`
@@ -33,7 +33,7 @@ for (const repaired of [true, false]) test(`a shared gate repair runs in a new u
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: false\n')
   await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'configure checks')
   await git(root, 'branch', 'delivery')
-  const options = { targetRoot: root, tag: 'fix01', provider: 'codex', maxUnits: 4, tasks: ['T001'] }
+  const options = { targetRoot: root, tag: 'fix01', provider: 'codex', maxUnits: 4, integrationWait: false, tasks: ['T001'] }
   const units = []
   const deps = { preflight: async () => ({ ok: true, checks: [] }), execute: async (opt, job) => {
     const id = job.brief.taskId, work = job.workspace
@@ -41,7 +41,8 @@ for (const repaired of [true, false]) test(`a shared gate repair runs in a new u
     await archiveTask(work, id)
     await writeFile(path.join(work, 'value.txt'), id === 'T001' ? 'start' : repaired ? 'good' : 'still broken')
     await git(work, 'add', '-A'); await git(work, 'commit', '-qm', 'finish task')
-    return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: '' } }
+    const agentChecks = repaired === 'observation' && id === 'T002' ? [{ id: 'repair-view', scenario: 'Observe the change', steps: ['Open the view'], expected: 'The view renders', status: 'not-run', reason: 'No observation tool' }] : []
+    return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: '', agentChecks } }
   } }
   const first = await vibeLoop(options, deps)
   assert.deepEqual([first.reason, first.continuation.kind, first.gate.pendingRepairTasks], ['gate-failed', 'run', ['T002']], JSON.stringify([first.error, first.continuation, first.integration]))
@@ -51,17 +52,28 @@ for (const repaired of [true, false]) test(`a shared gate repair runs in a new u
   assert.equal(await readFile(counter, 'utf8'), 'AB')
   const second = await vibeLoop({ ...options, tasks: ['T002'], maxUnits: 3, deadline: first.deadline }, deps)
   assert.deepEqual(units, ['T001', 'T002'], JSON.stringify([second.error, second.continuation]))
-  assert.equal(second.continuation.kind, repaired ? 'done' : 'user', JSON.stringify([second.error, second.continuation, second.integration]))
+  assert.equal(second.continuation.kind, repaired === true ? 'done' : 'user', JSON.stringify([second.error, second.continuation, second.integration]))
   assert.equal(await readFile(counter, 'utf8'), 'ABB')
   const gate = second.integration.gate
   for (const field of ['token', 'base', 'deadline', 'path']) assert.equal(gate[field], first.integration.gate[field])
   assert.equal(gate.rounds.length, 2)
   assert.equal(gate.checks[0].checks[0].status, 'cached')
   assert.deepEqual(second.gate.pendingRepairTasks, [])
-  if (repaired) assert.equal(await git(root, 'show', 'delivery:value.txt'), 'good')
-  else {
+  if (repaired === true) {
+    assert.equal(await git(root, 'show', 'delivery:value.txt'), 'good')
+    return
+  }
+  if (repaired === 'observation') {
+    assert.equal(second.integration.reason, 'waiting-agent')
+    assert.equal(gate.agentChecks[0].id, 'repair-view')
+  } else {
     assert.match(second.continuation.next, /failed again after one repair/)
     assert.equal(second.continuation.command, undefined)
-    assert.equal(await git(root, 'show', 'delivery:value.txt').catch(() => ''), '')
   }
+  // A same-tag restart with nothing left to implement must still see the held or failed gate.
+  const third = await vibeLoop({ ...options, tasks: ['T002'], deadline: first.deadline }, deps)
+  assert.deepEqual([third.objectiveComplete, third.continuation.kind, third.integration?.reason], [false, 'user', second.integration.reason], JSON.stringify([third.error, third.continuation]))
+  assert.deepEqual(units, ['T001', 'T002'])
+  assert.equal(await readFile(counter, 'utf8'), 'ABB')
+  assert.equal(await git(root, 'show', 'delivery:value.txt').catch(() => ''), '')
 })
