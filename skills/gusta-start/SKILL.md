@@ -28,7 +28,7 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 인자로 태스크 ID(`T012 T013`)·시간 한도(`4시간`·마감 시각)·작은 수정 요청·기획 변경 요청을 받는다. 인자가 없으면 STATE·태스크대로 실행한다.
 1. `vibe status --tag <tag> --json`을 본다. 원격이 앞서 있으면 깨끗한 트리에서 sync한다.
 2. SETTINGS `usage-measurement`가 true인 시작 대화는 분기 전에 [사용량 기준선](references/usage.md)을 시작하고, 아래 조기 종료에도 5절의 Markdown 보고·채팅 요약/링크를 붙인다.
-3. 다음이면 멈춘다:
+3. 멈추는 경우 — 한 줄로 끝낸다:
    - 기획 변경 요청 인자 없이 실행할 태스크가 없으면(route `sketch-first`): "실행할 태스크가 없습니다 — /gusta sketch로 먼저 기획하고 태스크까지 만드세요". 여기서 기획하거나 태스크를 만들지 않는다. 미룬 구상·태스크로 안 쪼갠 SSOT 변경·채택 review가 있으면 목록을 붙인다.
    - route `design`: "디자인이 열려 있습니다 — /gusta design-mode로 마감한 뒤 다시 실행하세요".
    - `settings.unset`에 `agents`: "쓸 AI 도구가 미정입니다 — /gusta init으로 정하세요". 직접 구현하지 않는다.
