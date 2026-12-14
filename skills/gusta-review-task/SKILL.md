@@ -1,7 +1,8 @@
 ---
 name: gusta-review-task
 description: >-
-  작업 묶음에 제출된 태스크 커밋을 독립 검토해 승인·수정 요청을 기록한다. "제출 작업 리뷰, 리뷰 대기열 처리"에 사용.
+  작업 묶음에 제출된 태스크 커밋을 독립 검토해 승인·수정 요청을 기록하는 리뷰어. 코드베이스 전반의 점검은 gusta-review-code.
+user-invocable: false
 ---
 
 # gusta-review-task — 제출 태스크 리뷰

@@ -1,7 +1,8 @@
 ---
 name: gusta-manage-work
 description: >-
-  여러 AI 작업을 작업 묶음(브랜치·worktree)으로 병렬 진행·통합·정리한다. "병렬로 진행해줘, worktree로 나눠줘, 결과 통합, 작업 공간 정리"에 사용.
+  여러 세션의 작업을 작업 묶음(브랜치·worktree)으로 나눠 배정·리뷰·통합·정리하는 조정자. 직렬 단독 실행은 gusta-start.
+user-invocable: false
 ---
 
 # gusta-manage-work — 작업 묶음 관리

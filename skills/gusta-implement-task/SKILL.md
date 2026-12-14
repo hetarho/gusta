@@ -1,7 +1,8 @@
 ---
 name: gusta-implement-task
 description: >-
-  spec/tasks/의 태스크 하나를 구현·검증하고 마감하는 내부 스킬. gusta-start와 작업 묶음 워커가 부른다 — 남은 태스크를 맡기려면 /gusta start.
+  spec/tasks/의 태스크 하나를 구현·검증하고 마감하는 엔지니어. loop 단위 세션과 작업 묶음 워커가 실행한다.
+user-invocable: false
 ---
 
 # gusta-implement-task — 태스크 구현

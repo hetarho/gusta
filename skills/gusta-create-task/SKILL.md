@@ -1,7 +1,8 @@
 ---
 name: gusta-create-task
 description: >-
-  SSOT 변경분과 채택된 review finding을 구현 태스크(spec/tasks/)로 나누는 내부 스킬. 기획 스킬과 gusta-start가 부른다 — 사용자가 직접 부르지 않는다.
+  SSOT 변경분과 채택된 review finding을 구현 태스크(spec/tasks/)로 나누는 내부 스킬. 기획 스킬과 기획 단위 세션이 쓴다.
+user-invocable: false
 ---
 
 # gusta-create-task — SSOT 델타 → 태스크

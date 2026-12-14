@@ -1,7 +1,8 @@
 ---
 name: gusta-init
 description: >-
-  "/gusta init, gusta 초기 설정, 브랜치 전략 정해줘"와 `vibe status`의 settings.unset에 사용. 정해지지 않은 설정(브랜치 전략·버전·안내 블록·쓸 AI 도구)만 물어 spec/SETTINGS.md에 쓴다.
+  정해지지 않은 설정(브랜치 전략·버전·안내 블록·쓸 AI 도구)만 물어 spec/SETTINGS.md에 쓴다. 정한 값을 바꾸는 일은 gusta-preference.
+user-invocable: false
 ---
 
 # gusta-init — 정해지지 않은 설정 정하기

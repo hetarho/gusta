@@ -1,7 +1,8 @@
 ---
 name: gusta-review-code
 description: >-
-  시니어 리뷰어로 코드베이스를 점검해 리팩토링 제안(spec/review/)을 만든다. "코드 리뷰해줘, 리팩토링할 데 찾아줘, 기술 부채 정리"에 사용. 코드는 고치지 않는다.
+  코드베이스를 점검해 리팩토링 제안(spec/review/)을 쓰는 시니어 리뷰어. 코드는 고치지 않는다. 제출된 태스크 커밋의 검토는 gusta-review-task.
+user-invocable: false
 ---
 
 # gusta-review-code — 개발 관점 점검 → 리팩토링 제안

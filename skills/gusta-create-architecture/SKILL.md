@@ -1,7 +1,8 @@
 ---
 name: gusta-create-architecture
 description: >-
-  spec/ 초기화와 아키텍처 SSOT(ARCH: 스택·구조·컨벤션·검증 명령) 작성·변경. gusta-sketch가 부르는 내부 기획 스킬 — 사용자의 기획 요청은 gusta-sketch로.
+  spec/ 초기화와 아키텍처 SSOT(ARCH: 스택·구조·컨벤션·검증 명령·제품 단계) 작성·개정. gusta-sketch가 부르는 내부 기획 스킬이다.
+user-invocable: false
 ---
 
 # gusta-create-architecture — 초기화 + 아키텍처 SSOT

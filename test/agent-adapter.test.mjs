@@ -291,7 +291,7 @@ test('unit prompt inlines the unit contract once, not the gusta-start skill, and
   const text = await readFile(path.join(fixture.root, 'prompt.txt'), 'utf8')
   const contract = await readFile(new URL('../skills/gusta-start/references/unit.md', import.meta.url), 'utf8')
   const start = skillBody(await readFile(new URL('../skills/gusta-start/SKILL.md', import.meta.url), 'utf8'))
-  const note = text.search(/unit contract is included below and already loaded: do not open gusta-start's SKILL\.md or call a Skill tool for it; its relative links are under \.codex\/skills\/gusta start\/references\//)
+  const note = text.search(/unit contract is included below and already loaded: do not open gusta-start's SKILL\.md or call a Skill tool for it; its relative links are under \.codex\/skills\/gusta-start\/references\//)
   assert.ok(note >= 0 && note < text.indexOf(contract), 'the no-reload note comes before the contract')
   assert.equal(text.split(contract).length, 2, 'the contract appears exactly once')
   assert.ok(!text.includes(start.split('\n')[0]), 'the gusta-start skill does not reach a unit')
@@ -505,7 +505,7 @@ test('a request planning unit carries the request and points at request.md under
   const prompt = await agentPrompt({ role: 'unit', workspace: '/tmp/work', tag: 'rq01', recovery: { reason: 'request', request: 'Add an export button.' } }, 'codex')
   assert.match(prompt, /Request planning unit/); assert.match(prompt, /Add an export button\./)
   assert.ok(prompt.includes(`${AGENT_CONFIG.codex.root}/gusta-start/references/request.md`))
-  assert.doesNotMatch(prompt, /gusta implement-task skill \(already loaded\)/)
+  assert.doesNotMatch(prompt, /gusta-implement-task skill \(already loaded\)/)
 })
 
 // A unit once ended "blocked" on its own unfinished work (a check to rerun, a host-owned review):
