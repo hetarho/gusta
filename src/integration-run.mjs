@@ -32,12 +32,11 @@ const failedNext = (gate) => {
   if (checks.some((entry) => entry.timedOut)) return 'The verification time budget ended. Preserve successful receipts and report failed or not-run coverage and remaining work; further recovery keeps the original deadline instead of restarting the full gate to reset elapsed time.'
   const failed = checks.filter((entry) => !entry.ok), environment = failed.some((entry) => entry.environment)
   const target = gate.path ? `'${gate.path.replaceAll("'", "'\\''")}'` : '<candidate worktree>'
-  const repair = `then vibe integration repair --token ${gate.token} --target ${target}. The same deadline and cohort remain.`
-  if (!failed.length) return `Fix the failed required acceptance in the candidate worktree and commit, ${repair} Observe the required checks on the repaired candidate SHA.`
-  // Tests that only ran out of time, twice: load or a slow test, with no assertion to repair.
-  if (failed.every((entry) => entry.failure === 'timeout')) return `Only test timeouts failed, again when the command ran once more alone (no assertion failed): ${failed.map((entry) => entry.command).join('; ')}. On a loaded machine, wait for it to quiet, make an empty commit in the candidate worktree, ${repair} Only the failed command runs again. A test that is slow by itself gets its time budget fixed there instead.`
-  return `${environment ? `The candidate environment failed (ARCH prepare, a command not found, or a missing script/package a command names): fix the environment or the prepare command there — not the implementation — commit (an empty commit when no file changed keeps every cached success), ${repair}${failed.every((entry) => entry.environment) ? '' : ' Repair other failed checks only in failed/affected inputs.'}`
-    : `Repair only failed/affected inputs in the candidate worktree, commit, ${repair}`} If this cohort cannot fix it (a participant command that runs only on its own device): vibe integration abandon --token ${gate.token} moves the gate to history (finish does so after the deadline), withdraw that participant, then finish again.`
+  const repair = `A repair unit commits the scoped change. The host rechecks the same cohort and deadline with vibe integration repair --token ${gate.token} --target ${target}.`
+  if (!failed.length) return `Required acceptance failed. ${repair} Observation must cover the repaired candidate SHA.`
+  if (failed.every((entry) => entry.failure === 'timeout')) return `Only test timeouts failed${failed.every((entry) => entry.reran) ? ', again when the command ran once more alone' : ''} (no assertion failed): ${failed.map((entry) => entry.command).join('; ')}. The owner can request a retry under lower load within the original deadline. ${repair}`
+  const cause = environment ? 'The candidate environment failed (ARCH prepare, a command not found, or a missing script/package): the owner checks the environment, not the implementation.' : 'The failed checks need a repair unit for failed or affected inputs.'
+  return `${cause} ${repair} If this cohort cannot fix it, the owner can release it with vibe integration abandon --token ${gate.token} and withdraw the affected participant.`
 }
 const pending = (reason, gate, extra = {}) => ({ schemaVersion: 1, ok: false, waiting: true, reason, gate, automaticRecheck: false, ...extra })
 
@@ -245,6 +244,8 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   const status = await store.read()
   if (!status.ok) return { schemaVersion: 1, ...status }
   let gate = status.state.gate, created = false, repaired = false, adopted = null, heldSelf = null
+  // A loop repair belongs to one failed candidate. Never claim a new gate for a stale repair.
+  if (options.repair && options.failedCandidate && (gate?.token !== options.token || gate?.owner !== options.tag || gate?.candidate !== options.failedCandidate)) return pending('repair-candidate-changed', gate)
   // A gate past its deadline (failed, or waiting on acceptance nobody ran) or whose checker on this
   // machine is gone is released by the registration and claim below (history: expired, abandoned).
   if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive))) gate = null
@@ -290,17 +291,23 @@ export async function finalizeIntegration(options = {}, injected = {}) {
   }
   if (gate.owner !== options.tag && gate.token !== options.token) return pending('integration-owned', gate, { attention: integrationAttention({ gate, participants: {} }) })
   if (options.repair) {
-    const changed = await store.repair({ token: gate.token, candidate: (await git(context.root, ['rev-parse', 'HEAD'])).trim(), root: context.root })
+    // A plan's pass cache includes cwd. Reuse only this clone's original, clean candidate
+    // worktree. Claim the repair before advancing its branch, to fence concurrent callers.
+    const reuse = gate.path !== context.root && gate.executor?.host === os.hostname() &&
+      gate.branch === `integration/${gate.token}` && context.workspace.git.worktrees.some((entry) => entry.path === gate.path && entry.branch === gate.branch)
+    if (reuse && ((await git(gate.path, ['rev-parse', 'HEAD'])).trim() !== gate.candidate || (await git(gate.path, ['status', '--porcelain', '--untracked-files=all'])).trim())) return pending('repair-candidate-not-clean', gate)
+    const changed = await store.repair({ token: gate.token, candidate: (await git(context.root, ['rev-parse', 'HEAD'])).trim(), root: context.root, expected: gate.candidate, reuse })
     if (!changed.ok) return { schemaVersion: 1, ...changed }
     gate = changed.value.gate; repaired = true
   }
   // A second process cannot infer that a previous checker has exited. In particular it must
   // never replay the full gate merely because its receipt has not arrived yet.
   if (created || repaired) {
-    const prepared = repaired ? { ok: true, root: context.root, gate } : await store.candidate(gate.token)
+    const prepared = repaired ? { ok: true, root: gate.path, gate } : await store.candidate(gate.token)
     if (!prepared.ok) return { schemaVersion: 1, ...prepared }
     gate = prepared.gate
     try {
+    if (repaired && prepared.root !== context.root) await git(prepared.root, ['merge', '--ff-only', '--quiet', gate.candidate])
     const verification = await readVerification(prepared.root)
     const agentChecks = validateAgentAcceptance(gate.cohort.flatMap((entry) => entry.agentChecks ?? []).filter((entry) => (entry.stage ?? 'integration') === 'integration'))
     validateAcceptanceAllocation(agentChecks, verification.plan?.checks.map((entry) => entry.id) ?? [])
@@ -340,6 +347,7 @@ export async function finalizeIntegration(options = {}, injected = {}) {
       if (remaining <= 0) { results.push({ ok: false, status: 'not-run', timedOut: true, reason: 'integration-deadline', ...command }); break }
       try {
         const receipt = await check({ ...options, targetRoot: prepared.root, timeoutMs: remaining, tag: gate.token.replaceAll('-', '').slice(0, 8), tier: 'batch', integrationToken: gate.token, diffBase: gate.base, host: true, ...(command.plan ? { plan: command.plan } : {}) }, command.command)
+        notRun.push(...(receipt.skipped ?? []))
         // A tool the candidate does not have (the shell's 127) is the environment's: the rest of a
         // long gate would only fail the same way, so it stops here.
         const missing = receipt.exitCode === 127 || (receipt.checks ?? []).some((entry) => entry.exitCode === 127)

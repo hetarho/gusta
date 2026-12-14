@@ -12,6 +12,18 @@ import { withSt } from './task-doc.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
 
 const execute = promisify(execFile)
+// A failed gate is also returned as "waiting" until repaired. Only real command
+// failures on the owner's frozen candidate can become work for a repair unit.
+export function failedGateChecks(result, tag) {
+  const gate = result?.gate
+  if (result?.reason !== 'integration-failed' || gate?.phase !== 'failed' || gate.owner !== tag ||
+      !gate.token || !/^[0-9a-f]{40,64}$/.test(gate.candidate)) return []
+  const failed = (gate.checks ?? []).filter((entry) => !entry.ok)
+  if (failed.some((entry) => entry.cancelled || entry.timedOut || entry.environment || entry.stale || entry.error || entry.status === 'not-run')) return []
+  return failed.flatMap((entry) => entry.checks ?? [entry])
+    .filter((entry) => !entry.ok && entry.command && entry.failure !== 'timeout' && !entry.cancelled && !entry.timedOut && !entry.stale && !['not-run', 'skipped'].includes(entry.status))
+}
+
 // A gate result that changes without this session: another session readies or ends, a gate someone
 // else owns lands or is released, somebody observes open acceptance, the remote answers again.
 export const WAITABLE = new Set(['sessions-working', 'unregistered-sessions', 'integration-owned', 'integration-preparing', 'integration-checking', 'planning-in-progress',

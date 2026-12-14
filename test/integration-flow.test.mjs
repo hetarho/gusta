@@ -810,3 +810,13 @@ test('finish itself moves an expired failed gate to history and claims a fresh c
   assert.notEqual(again.gate.token, failed.gate.token)
   assert.deepEqual((await store.read()).state.history.map((entry) => [entry.token, entry.phase]), [[failed.gate.token, 'expired']])
 })
+
+test('the shared gate records an E2E-only tier as not run without queuing a repair', async (t) => {
+  const plan = { schemaVersion: 1, checks: [{ id: 'browser', tier: 'batch', command: 'playwright test' }] }
+  const { root } = await project(t, { plan })
+  const result = await finalizeIntegration({ targetRoot: root, tag: 'skip01' })
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(result.gate.checks[0].status, 'skipped')
+  assert.deepEqual(result.notRun.map(({ command, reason }) => [command, reason]), [['playwright test', 'e2e-policy']])
+  assert.equal(result.gate.checks[0].cached, false)
+})

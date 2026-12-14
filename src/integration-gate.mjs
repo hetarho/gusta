@@ -479,7 +479,7 @@ export async function openIntegration(context, injected = {}) {
       return wait('integration-conflict', { token, root: directory, error: detail(error), automaticRecheck: false })
     }
   }
-  // notRun: participant commands this executor could not run (named another device's paths), reported, not failed.
+  // notRun: non-portable commands and checks skipped by policy. Neither is a cached success.
   async function checked(token, receipt, agentChecks = [], { ciCommands = [], notRun = [] } = {}) {
     return mutateGate(token, (gate) => {
       if (gate.phase !== 'checking') return wait('integration-already-checked', { gate, automaticRecheck: false })
@@ -494,19 +494,24 @@ export async function openIntegration(context, injected = {}) {
       return { gate }
     })
   }
-  async function repair({ token, candidate: next, root: checkout = root }) {
+  async function repair({ token, candidate: next, root: checkout = root, expected, reuse }) {
     if (!validHead(next) || (await git(checkout, ['rev-parse', 'HEAD'])).trim() !== next || (await git(checkout, ['status', '--porcelain', '--untracked-files=all'])).trim()) return wait('repair-candidate-not-clean')
     const common = (await git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim()
     if ((await git(checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim() !== common) return wait('repair-workspace-mismatch')
     return mutateGate(token, async (gate) => {
       if (gate.phase !== 'failed') return wait('repair-requires-failed-receipt', { gate })
+      if (expected && gate.candidate !== expected) return wait('repair-candidate-changed', { gate })
       if (gate.deadline && Date.parse(gate.deadline) <= Date.parse(now())) return wait('integration-deadline', { gate, nextAction: `The deadline passed: vibe integration finish moves this gate to history (expired) and claims a fresh candidate, reusing cached successes; vibe integration abandon --token ${gate.token} releases it explicitly.` })
       if (next === gate.candidate || !await ancestor(gate.candidate, next)) return wait('repair-needs-descendant-change', { gate })
       // Keep the old SHA's observations with its deterministic receipts when the new round starts.
       if (gate.agentChecks.length) gate.rounds.at(-1).agentChecks = gate.agentChecks
       if (gate.proposals?.length) gate.rounds.at(-1).proposals = gate.proposals
       gate.agentChecks = []; delete gate.proposals; delete gate.waived; delete gate.runner
-      gate.candidate = next; gate.path = checkout; gate.branch = (await git(checkout, ['symbolic-ref', '--short', 'HEAD'])).trim()
+      gate.candidate = next
+      if (!reuse) {
+        gate.path = checkout
+        gate.branch = (await git(checkout, ['symbolic-ref', '--short', 'HEAD'])).trim()
+      }
       gate.phase = 'checking'; gate.executor = { host: os.hostname(), pid: process.pid }
       return { gate }
     })
