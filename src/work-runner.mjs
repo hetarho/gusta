@@ -84,7 +84,7 @@ async function restoreHint(context, groupId) {
 }
 
 // A run that names no tool (no --provider/--providers/adapter) routes every dispatch within SETTINGS
-// agents; undecided, it does not start: the owner decides with /gusta-init first.
+// agents; undecided, it does not start: the owner decides with /gusta init first.
 const namesTool = (options) => Boolean(options.adapter || (options.provider && options.provider !== 'auto') || options.providers || options.workers)
 const NEEDS_INIT = (work) => ({ schemaVersion: 1, ok: false, work: work ?? null, outcome: 'needs-init', reason: 'needs-init', hint: loopHint('needs-init'), unset: ['agents'], dispatched: 0, modelRequests: 0 })
 async function needsInit(options) {

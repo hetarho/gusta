@@ -177,7 +177,7 @@ test('CLI: add prints what is ready and never the secret; a missing answer exits
   assert.match(done.stdout, /  T002 prepare \[new\]\n  T003 build \[new\] dep:T002\n  T004 tune \[new\] dep:T003\n/)
   assert.match(done.stdout, /  SAMPLE_KIT_API_KEY: provided \(필수\)\n/)
   assert.match(done.stdout, /기록: spec\/kits\/sample-kit\/KIT\.md · 답: spec\/kits\/sample-kit\/INTAKE\.md · 파일 2개: spec\/kits\/sample-kit\/files\n/)
-  assert.match(done.stdout, /다음: \/gusta-start\n$/)
+  assert.match(done.stdout, /다음: \/gusta start\n$/)
   for (const output of [done, dry]) assert.ok(!`${output.stdout}${output.stderr}`.includes(SECRET))
   assert.deepEqual(await grepRepo(root, SECRET), [])
 

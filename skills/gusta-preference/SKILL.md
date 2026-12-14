@@ -1,7 +1,7 @@
 ---
 name: gusta-preference
 description: >-
-  "/gusta-preference, gusta 설정 보여줘, 설정 바꿔줘"에 사용. spec/SETTINGS.md를 표로 보여 주고 말한 값만 바꾼다.
+  "/gusta preference, gusta 설정 보여줘, 설정 바꿔줘"에 사용. spec/SETTINGS.md를 표로 보여 주고 말한 값만 바꾼다.
 ---
 
 # gusta-preference — 패키지 동작 설정

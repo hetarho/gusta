@@ -12,7 +12,7 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
-const HINT = '/gusta-init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'
+const HINT = '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'
 const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
 const CODEX = { installed: true, loggedIn: true, models: ['luna-mini', 'terra', 'sol', 'astra'].map((model, priority) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000, priority })) }
 const catalog = (agents) => () => buildCatalog({ claude: CLAUDE, codex: CODEX }, agents)

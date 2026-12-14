@@ -7,7 +7,7 @@ import { MANIFEST_GUIDE } from './toolkit-manifest.mjs'
 import { toolkitVerify } from './toolkit-verify.mjs'
 import { SkillPackageError } from './errors.mjs'
 
-const HELP = `툴킷 (묶어 둔 태스크 템플릿을 프로젝트에 설치해 /gusta-start가 맡아 실행하게 한다)
+const HELP = `툴킷 (묶어 둔 태스크 템플릿을 프로젝트에 설치해 /gusta start가 맡아 실행하게 한다)
   toolkit add <path> [--answers <json 파일>] [--bind <ID>-<n>] [--secret <ENV>=<값> ...] [--dry-run]
                                     패키지 검사 → 기획 브랜치 합치기 → intake(터미널이면 질문, 아니면 --answers·--secret) → 태스크 번호 예약 →
                                     태스크·spec/kits/<name>/{KIT,INTAKE}.md 작성 → lint(실패하면 전부 되돌림) → 기획 커밋 1개와 plan-push

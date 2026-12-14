@@ -1,5 +1,5 @@
 // gusta toolkit add|update|remove|status: install a packaged task set (a toolkit) into a gusta
-// project so that /gusta-start runs it unattended. The package is judged first, the planning
+// project so that /gusta start runs it unattended. The package is judged first, the planning
 // branch is merged, intake is settled once, task numbers come from the shared reservation, and
 // everything lands as one spec-only planning commit — or not at all (lint failure undoes it).
 // Selling a kit is not gusta's: commerce is shown and its vendor/sku recorded, and the only hook
@@ -186,7 +186,7 @@ async function install(mode, options, injected) {
   const push = commit ? await publish(root, deps) : { ok: true, pushed: null, reason: 'unchanged' }
   const log = commit ? await deps.log({ targetRoot: root, text: `gusta toolkit ${mode} ${name}@${manifest.version} ${span(tasks.filter((task) => task.action !== 'keep').map((task) => task.id))}` }).then((result) => result.line, () => null) : null
   return { ...summary, tasks, dropped: dropped.map(({ key, task }) => ({ key, id: task })), record: `${kitDir(name)}/KIT.md`, intake: `${kitDir(name)}/INTAKE.md`, payload: { dir: filesDir, files: payload.size, ...(keptFiles.length ? { kept: keptFiles } : {}) },
-    secrets, secretsFile: secretsPath, commit, planPush: push, ...published(push), log, next: '/gusta-start' }
+    secrets, secretsFile: secretsPath, commit, planPush: push, ...published(push), log, next: '/gusta start' }
 }
 
 export const toolkitAdd = (options = {}, injected = {}) => install('add', options, injected)

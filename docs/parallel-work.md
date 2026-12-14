@@ -102,7 +102,7 @@ T001 (기반) → lane:a [T002 → T003 → T004]
 
 ### 세션 여러 개로 진행하기 (터미널·Orca)
 
-세션을 여러 개 열고 각각 `/gusta-start`(또는 "남은 태스크 해줘")를 실행하면 같은 루프가 알아서 일을 나눕니다. 태스크에 `lane:`이 있거나 활성 묶음이 있으면 gusta-start가 부른 gusta-implement-task가 `work next --owner <세션 이름> --wait 540`을 반복합니다.
+세션을 여러 개 열고 각각 `/gusta start`(또는 "남은 태스크 해줘")를 실행하면 같은 루프가 알아서 일을 나눕니다. 태스크에 `lane:`이 있거나 활성 묶음이 있으면 gusta-start가 부른 gusta-implement-task가 `work next --owner <세션 이름> --wait 540`을 반복합니다.
 
 ```text
 세션 A: 기반 T001 구현 → 제출 ─────────────────→ 줄기 a 구현 ...

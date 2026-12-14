@@ -157,7 +157,7 @@ export async function openCoord(context = {}, deps = {}) {
     }
     return null
   }
-  const conflictMessage = (name, other) => [`조정 브랜치 ${branch}를 만들 수 없습니다: ${name}와 ${other}의 ref 이름이 충돌합니다(같은 경로에 브랜치와 하위 브랜치를 함께 둘 수 없습니다). spec/SETTINGS.md coord를 다른 이름으로 바꾸세요(/gusta-preference).`, [`${name} ↔ ${other}`]]
+  const conflictMessage = (name, other) => [`조정 브랜치 ${branch}를 만들 수 없습니다: ${name}와 ${other}의 ref 이름이 충돌합니다(같은 경로에 브랜치와 하위 브랜치를 함께 둘 수 없습니다). spec/SETTINGS.md coord를 다른 이름으로 바꾸세요(/gusta preference).`, [`${name} ↔ ${other}`]]
   // The branch here, and (when it is fetched) the remote's tracking ref.
   async function conflicts(names = [ref, push ? tracking : null]) {
     for (const name of names) {

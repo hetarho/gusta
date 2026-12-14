@@ -15,7 +15,7 @@ npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify
 - 명령에는 `GUSTA_TIER`(task|unit|group)·`GUSTA_DIFF_BASE`·`GUSTA_TASK`·`GUSTA_TASKS`가 전달된다. 예: `pnpm vitest related --run $(git diff --name-only "$GUSTA_DIFF_BASE" HEAD)`로 영향받는 테스트만 돌린다. 빈 선택이 통과로 끝나지 않게 구성한다. 워커·통합 후보 공간에는 의존성이 없을 수 있으니 ARCH 검증 결정의 `prepare:`나 명령에 준비를 담는다.
 - 한도: 작업별 timeout 1시간·전체 dispatch 200회·태스크별 역할별 실행 3회가 기본이고 `--timeout-ms`·`--max-dispatches`·`--max-task-runs`로 바꾼다. 반복 실패는 원인을 확인하고 다시 실행한다.
 - `--detach`는 시작 대화로 완료를 돌려주는 연결이 있을 때만 쓴다. 상태는 `work run --work <w> --status`(로그 경로·진행 중 dispatch), 멈춤은 `kill` 대신 `work run --work <w> --stop`이다. 진행은 attempt의 `dispatch.log` 경로(`work board`·`work status` JSON)를 `tail -f`로 본다.
-- 결과: `completed`(`--group-verify`까지 통과), `needs-attention`(`remaining`의 태스크·attempt), `dispatch-limit`, `interrupted`, `usage-limit`(리셋 뒤 재실행), `needs-init`(→ /gusta-init), `decision-wait`, `target-lost`(실행 checkout이 사라짐 — `targetLost.restore.command`로 되살려 재실행하면 이어받는다). 결과의 `snapshotError`·`failures`를 확인한다.
+- 결과: `completed`(`--group-verify`까지 통과), `needs-attention`(`remaining`의 태스크·attempt), `dispatch-limit`, `interrupted`, `usage-limit`(리셋 뒤 재실행), `needs-init`(→ /gusta init), `decision-wait`, `target-lost`(실행 checkout이 사라짐 — `targetLost.restore.command`로 되살려 재실행하면 이어받는다). 결과의 `snapshotError`·`failures`를 확인한다.
 - `--autopilot`: 결정 요청만 남으면 조정자의 답을 기다린다(`--decision-wait-ms`, 기본 15분). 처리는 gusta-start [조정자 절차](../../gusta-start/references/coordinator.md) 3절이다. `--autopilot` 없이 띄우면 결정 요청에서 바로 돌아와 사용자가 정한다.
 
 ### 도구·모델

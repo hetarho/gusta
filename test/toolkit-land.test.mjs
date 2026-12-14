@@ -36,7 +36,7 @@ const taskFile = async (root, id) => path.join(root, 'spec/tasks', (await readdi
 test('a kit added with its intake answered is run to its last task by one unattended loop and lands on the remote main — the gate runs its agent check and an outside job is waited for', async (t) => {
   const { root, remote, temporary, added, kit } = await project(t), artifact = path.join(temporary, 'job.done')
   // The install itself went to the planning branch: the tasks are on the remote main before any session starts.
-  assert.equal(added.planPush.ok, true); assert.ok(!added.nextAction); assert.equal(added.next, '/gusta-start')
+  assert.equal(added.planPush.ok, true); assert.ok(!added.nextAction); assert.equal(added.next, '/gusta start')
   assert.match(await git(remote, 'ls-tree', '-r', '--name-only', 'main', 'spec/'), /spec\/kits\/sample-kit\/INTAKE\.md[\s\S]*spec\/tasks\/T001\.sample-kit-prepare\.md[\s\S]*T003\.sample-kit-tune\.md/)
 
   const units = []

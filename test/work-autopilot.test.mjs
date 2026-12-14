@@ -387,7 +387,7 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
   const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
   const group = await startWork({ ...setup, name: 'routed', verify: ['node -e "0"'] })
   const undecided = await runWork({ ...setup, work: group.id, env, autopilot: true }, { catalog: () => assert.fail('no catalog without agents') })
-  assert.deepEqual([undecided.ok, undecided.outcome, undecided.dispatched, undecided.hint], [false, 'needs-init', 0, '/gusta-init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'])
+  assert.deepEqual([undecided.ok, undecided.outcome, undecided.dispatched, undecided.hint], [false, 'needs-init', 0, '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'])
   assert.equal((await readRuntime(runtimeRoot(await inspectWorkspace(setup)))).groups[group.id].runner, undefined)
   // The group branch takes the planning commit (runs + agents) before the runner starts.
   for (const [id, run] of [['T001.limits', 'codex/terra@high'], ['T002.runtime', 'claude/opus@low']]) {

@@ -78,7 +78,7 @@ test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서�
     /\*\*단계 저장\*\*: 라운드마다가 아니라 단계를 마칠 때만[^\n]*`stage:`[^\n]*`vibe plan-push`/, /`stage:`\(마친 단계\) 다음 단계부터 이어 간다[^\n]*저장되지 않은 단계는 처음부터/,
     /요구사항 묶음[^\n]*해석표를 한 번에/, /\*\*정함\*\*[^\n]*다시 묻지 않는다/, /\*\*민감\*\*[^\n]*`\[\?\]`/, /요구사항을 조용히 버리지 않는다/,
     /\[시각화\]\(references\/visualize\.md\)/, /대상 프로젝트의 UI 컴포넌트/, /\[프로토타입\]\(references\/prototype\.md\)/, /`vibe ab keep`으로 참고 브랜치에만 남기고 이 checkout에 반영하지 않는다/,
-    /gusta-create-task로 실행할 태스크까지/, /`ref:`에 그 브랜치를 적는다/, /올라가지 않은 것을 올렸다고 보고하지 않는다/, /코드 반영\(`vibe push`\)은 하지 않는다/, /\[단계 기록\]\(references\/ideation\.md\)/]) assert.match(sketch, pattern)
+    /gusta create-task로 실행할 태스크까지/, /`ref:`에 그 브랜치를 적는다/, /올라가지 않은 것을 올렸다고 보고하지 않는다/, /코드 반영\(`vibe push`\)은 하지 않는다/, /\[단계 기록\]\(references\/ideation\.md\)/]) assert.match(sketch, pattern)
   const record = await read('gusta-sketch/references/ideation.md')
   assert.match(record, /\[템플릿\]\(\.\.\/assets\/ideation\.md\)/); assert.match(record, /단계를 마칠 때만/); assert.match(record, /`vibe plan-push`/)
   assert.match((await read('gusta-sketch/assets/ideation.md')).split('\n')[0], /^# IDEATION <slug>$/)
@@ -170,7 +170,7 @@ test('gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변
   assert.match(start, /\[요청 실행\]\(references\/request\.md\)/)
   assert.match(start, /기획 변경 요청 인자 없이 실행할 태스크가 없으면\(route `sketch-first`\)/)
   for (const pattern of [/3절은 그 요청을 기획하는 첫 loop 단위가 따른다/, /요청문이 직접 정한 것은 사용자 결정이다/, /`vibe plan-sync`/, /`vibe plan-push`/, /gusta-update-ssot/, /gusta-create-task/, /`vibe loop --tag <tag> --request-file <path> --json`/, /기획 스킬·코드는 이 대화에서 읽지 않는다/, /다른 기존 태스크는 하지 않는다/, /`\[\?\]`/]) assert.match(request, pattern)
-  for (const name of ['gusta-update-ssot', 'gusta-create-ssot']) assert.match(await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8'), /gusta-start 요청 실행이면 요청문이/, name)
+  for (const name of ['gusta-update-ssot', 'gusta-create-ssot']) assert.match(await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8'), /gusta start 요청 실행이면 요청문이/, name)
 })
 
 test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가장 싼 충분한 조합을 정하고, init이 쓸 도구를 정한다', async () => {
@@ -211,7 +211,7 @@ test('gusta-improve: 사용자가 부를 때만, observe·review·parked에서 �
   assert.match(text, /사용자가 직접 부를 때만/); assert.match(text, /맡김에서는 실행하지 않는다/)
   assert.match(text, /vibe observe show --json/); assert.match(text, /inbox parked/)
   assert.match(text, /vibe ab bench <slug> --prompt-file/); assert.match(text, /모델을 부르지 않는다/); assert.match(text, /--variant a/)
-  assert.match(text, /gusta-sketch가 태스크화/); assert.match(text, /코드를 반영하지 않는다/)
+  assert.match(text, /gusta sketch가 태스크화/); assert.match(text, /코드를 반영하지 않는다/)
   const improve = await readFile(new URL('gusta-self-improve/SKILL.md', skillsRoot), 'utf8')
-  assert.match(improve, /vibe observe show --json/); assert.match(improve, /gusta-improve 후보/)
+  assert.match(improve, /vibe observe show --json/); assert.match(improve, /gusta improve 후보/)
 })

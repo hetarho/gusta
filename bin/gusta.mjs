@@ -164,7 +164,7 @@ async function main() {
     const result = await agentCatalog(options)
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     else {
-      process.stdout.write(`SETTINGS agents: ${result.agents?.join(',') ?? (result.unset ? '미정 (/gusta-init)' : '-')}\n`)
+      process.stdout.write(`SETTINGS agents: ${result.agents?.join(',') ?? (result.unset ? '미정 (/gusta init)' : '-')}\n`)
       for (const tool of result.tools) {
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'
         process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}${tool.error ? `\t${tool.error}` : ''}\n`)
@@ -257,7 +257,7 @@ async function main() {
       return
     }
     assertBlock(result)
-    if (result.skipped) process.stdout.write(`건너뜀: SETTINGS ${result.skipped} — true일 때만 씁니다 (/gusta-init, vibe settings --set agent-block=true)\n`)
+    if (result.skipped) process.stdout.write(`건너뜀: SETTINGS ${result.skipped} — true일 때만 씁니다 (/gusta init, vibe settings --set agent-block=true)\n`)
     for (const file of result.files) {
       const label = result.mode === 'check' ? file.status : file.deleted ? '파일 삭제' : !file.changed ? '동일' : result.mode === 'remove' ? '제거' : file.created ? '생성' : file.before === 'stale' ? '갱신' : '추가'
       process.stdout.write(`gusta 블록 ${label}: ${file.path}\n`)

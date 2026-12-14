@@ -28,7 +28,7 @@ test('add installs the kit as tasks, records and payload in one spec-only planni
   assert.equal(result.commerce.vendor, 'alpha-vendor'); assert.deepEqual(result.license, { spdx: 'MIT', terms: 'TERMS.md' })
   assert.deepEqual(result.tasks.map(({ key, id, action, dep }) => ({ key, id, action, dep })), [
     { key: 'prepare', id: 'T003', action: 'new', dep: [] }, { key: 'build', id: 'T004', action: 'new', dep: ['T003'] }, { key: 'tune', id: 'T005', action: 'new', dep: ['T004'] }])
-  assert.equal(result.next, '/gusta-start')
+  assert.equal(result.next, '/gusta start')
 
   // Task documents: the installer's quote line, the template body with every placeholder filled.
   const prepare = await read(root, 'spec/tasks/T003.sample-kit-prepare.md'), build = await read(root, 'spec/tasks/T004.sample-kit-build.md'), tune = await read(root, 'spec/tasks/T005.sample-kit-tune.md')

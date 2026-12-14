@@ -76,7 +76,7 @@ export async function openProject(options = {}) {
   const workspace = await inspectWorkspace({ targetRoot: options.targetRoot })
   if (!workspace.git?.head) fail('커밋이 있는 Git checkout이 필요합니다.', [workspace.targetRoot])
   const root = workspace.git.root
-  if (await readFile(path.join(root, STATE), 'utf8').catch(absent) === null) fail('spec/STATE.md가 없습니다 — /gusta-sketch로 spec을 먼저 만드세요.')
+  if (await readFile(path.join(root, STATE), 'utf8').catch(absent) === null) fail('spec/STATE.md가 없습니다 — /gusta sketch로 spec을 먼저 만드세요.')
   return root
 }
 export async function assertCommitted(root) {

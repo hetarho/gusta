@@ -53,7 +53,7 @@ export const SETTINGS = {
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
-const PREAMBLE = '> Package behavior the owner chose. Show or change with /gusta-preference (`vibe settings`); decide unset (?) keys with /gusta-init. A missing key uses its default.'
+const PREAMBLE = '> Package behavior the owner chose. Show or change with /gusta preference (`vibe settings`); decide unset (?) keys with /gusta init. A missing key uses its default.'
 const LINE = /^-\s+([\w-]+):\s*([^#]*?)\s*(?:#.*)?$/
 const coerce = (raw) => raw === 'true' ? true : raw === 'false' ? false : raw
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
@@ -135,7 +135,7 @@ async function settingsRoot(options) {
 export async function readSettings(options) {
   const root = await settingsRoot(options)
   const result = effectiveSettings(await readOptional(path.join(root, SETTINGS_FILE)), await readOptional(path.join(root, 'spec/STATE.md')))
-  if (result.errors.length) fail(`${SETTINGS_FILE} 값이 잘못됐습니다. /gusta-preference로 고치세요.`, result.errors)
+  if (result.errors.length) fail(`${SETTINGS_FILE} 값이 잘못됐습니다. /gusta preference로 고치세요.`, result.errors)
   return { ...result, values: Object.fromEntries(result.settings.map((entry) => [entry.key, entry.value])) }
 }
 

@@ -1,15 +1,15 @@
 ---
 name: gusta-sketch
 description: >-
-  기획 진입점. "/gusta-sketch, 기획하자, 이런 걸 만들고 싶어, 이 기능 바꾸자, 시안 보여줘, 여러 안으로 비교해줘"에 사용. 대화로 아이디어를 구체화하고, 필요하면 와이어프레임·코드 프로토타입으로 보고 골라 SSOT·태스크까지 만든다.
+  기획 진입점. "/gusta sketch, 기획하자, 이런 걸 만들고 싶어, 이 기능 바꾸자, 시안 보여줘, 여러 안으로 비교해줘"에 사용. 대화로 아이디어를 구체화하고, 필요하면 와이어프레임·코드 프로토타입으로 보고 골라 SSOT·태스크까지 만든다.
 ---
 
 # gusta-sketch — 대화하며 스케치한다
 
-**역할: 기획 진행자.** 대화로 아이디어를 구체화해 /gusta-start가 묻지 않고 실행할 태스크까지 기획 브랜치에 올린다. 보고 고르는 데 필요하면 와이어프레임·프로토타입을 만들지만 이 checkout의 제품 코드·테스트는 고치지 않는다. 기획·기술 판단은 내부 기획 스킬이 한다.
+**역할: 기획 진행자.** 대화로 아이디어를 구체화해 /gusta start가 묻지 않고 실행할 태스크까지 기획 브랜치에 올린다. 보고 고르는 데 필요하면 와이어프레임·프로토타입을 만들지만 이 checkout의 제품 코드·테스트는 고치지 않는다. 기획·기술 판단은 내부 기획 스킬이 한다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta-sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
+1. 먼저 `vibe status --json`(실행기 안에서는 brief)으로 필요한 요약만 본다. spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`이 있으면 gusta-init으로 정한다(맡김에서는 묻지 않고 미정인 채 진행한다).
 2. **문서 먼저**: 쓰기·구현 전에 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다(SESSIONS.md를 직접 고치지 않는다). 구현은 land·deploy·plan 브랜치가 아닌 하위 브랜치의 배정된 작업 공간에서 한다. `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기만 쓴다 — `vibe format --section <절>`로 필요한 절만 본다.
 4. 질문·보고는 cfg.lang·cfg.level대로, 산출 문서 언어는 FORMAT 언어 규칙대로. 선택지형 질문 도구가 있으면 쓴다. 맡김(gusta-start·loop 단위)에서는 묻지 않는다 — 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일과 권한 창이 뜰 만한 명령은 주차한다. 사용자가 직접 부른 스킬은 묻는다.
@@ -33,7 +33,7 @@ description: >-
 
 - 라운드마다 첫 줄에 진행 줄을 보인다: `sketch <slug> · 1 아이디어 ✓ → [2 시각화] → 3 프로토타입 → 4 문서화`(건너뛴 단계는 `–`).
 - 어느 단계든 건너뛸 수 있다. 물을 것이 줄었거나 사용자가 멈추려 하면 선택지형으로 묻는다: 이 단계 계속 / 이 단계를 마치고 다음 단계(추천 표시) / 마치고 N단계로 건너뛰기 / 마치고 여기서 멈춤. 추천: 볼 화면이 없으면 1→4, 2에서 하나로 정해지면 →4, 둘 이상 남았거나 동작감·성능을 봐야 하면 →3.
-- **단계 저장**: 라운드마다가 아니라 단계를 마칠 때만, [단계 기록](references/ideation.md)대로 그 단계 결과와 `stage:`를 쓰고 기획 커밋 뒤 `vibe plan-push`한다. 다른 기기는 `vibe plan-sync` 뒤 `/gusta-sketch <slug>`로 이어 간다.
+- **단계 저장**: 라운드마다가 아니라 단계를 마칠 때만, [단계 기록](references/ideation.md)대로 그 단계 결과와 `stage:`를 쓰고 기획 커밋 뒤 `vibe plan-push`한다. 다른 기기는 `vibe plan-sync` 뒤 `/gusta sketch <slug>`로 이어 간다.
 
 ## 3. 1단계 — 아이디어
 - 요구사항 묶음(여러 줄·파일·이슈 본문)이면 해석표를 한 번에 채우고, 한두 줄 구상이면 빈 해석표로 대화부터 한다. 해석표는 대화에 보이는 표(파일 아님)다: 요구사항 · 분류 · 대상(도메인·ID@rev 또는 새 도메인 후보) · 추천안/메모.
@@ -60,4 +60,4 @@ description: >-
 정하지 않은 것(미룬 구상·고르지 않은 방향·남은 질문)은 [단계 기록](references/ideation.md)대로 ideation 문서에만 남긴다.
 
 ## 8. 마감
-띄운 시안은 `vibe sketch stop <slug>`, 고르지 않고 끝낸 프로토타입은 `vibe ab stop <slug> --remove`. `vibe log` 1줄. cfg.lang 요약: 진행 줄 / 요구사항 → 결정(ID@rev) → 태스크(T###, ref 브랜치) / 미룬 것 / 버린 것(이유) / plan-push 결과(브랜치, 실패 이유) / 다음 — 멈췄으면 "어느 기기에서든 /gusta-sketch <slug>로 N단계부터", 끝났으면 "이제 /gusta-start로 실행하면 묻지 않고 진행합니다".
+띄운 시안은 `vibe sketch stop <slug>`, 고르지 않고 끝낸 프로토타입은 `vibe ab stop <slug> --remove`. `vibe log` 1줄. cfg.lang 요약: 진행 줄 / 요구사항 → 결정(ID@rev) → 태스크(T###, ref 브랜치) / 미룬 것 / 버린 것(이유) / plan-push 결과(브랜치, 실패 이유) / 다음 — 멈췄으면 "어느 기기에서든 /gusta sketch <slug>로 N단계부터", 끝났으면 "이제 /gusta start로 실행하면 묻지 않고 진행합니다".

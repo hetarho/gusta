@@ -1,7 +1,7 @@
 ---
 name: gusta-update
 description: >-
-  "/gusta-update, gusta 업데이트, 스킬셋 최신으로 올려줘"에 사용. 설치된 스킬을 갱신하고 spec/ 구조 이관·프로젝트 규칙 대조·검증까지 한다.
+  "/gusta update, gusta 업데이트, 스킬셋 최신으로 올려줘"에 사용. 설치된 스킬을 갱신하고 spec/ 구조 이관·프로젝트 규칙 대조·검증까지 한다.
 ---
 
 # gusta-update — 스킬셋 업데이트와 이관
