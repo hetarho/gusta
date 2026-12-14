@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { processAlive } from '../src/loop-control.mjs'
 import { startWork, claimNextWork, submitWork, workBoard, workHistory } from '../src/work-groups.mjs'
 import { finishWork } from './helpers/group-unit-policy.mjs'
 import { nextWork } from '../src/work-wait.mjs'
@@ -149,4 +151,10 @@ test('세션 루프: 구현·리뷰·빠른 통합 뒤 전체 검증 범위를 �
   const shared = readSessions((await git(setup.root, 'show', 'gusta:SESSIONS.md')).stdout)
   assert.deepEqual(shared.unlanded.map((row) => `${row.id} ${row.tag}`).sort(), ['T001', 'T002', 'T003', 'T004', 'T005'].map((id) => `${id} work`))
   assert.equal(shared.log.filter((line) => / integrated$/.test(line)).length, 4)
+
+  // The handoff is visible before the detached finish process saves its last snapshot. Let that
+  // writer exit before the fixture removes its worktrees and Git runtime.
+  const pid = board.group.gate?.pid, deadline = Date.now() + 15000
+  while (processAlive(pid) && Date.now() < deadline) await delay(25)
+  assert.equal(processAlive(pid), false, 'background finish is still writing the fixture')
 })
