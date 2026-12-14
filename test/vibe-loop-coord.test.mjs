@@ -233,13 +233,37 @@ test('a session coming back merges what landed meanwhile before its next unit, n
   assert.ok((await events(result)).some((event) => event.type === 'land-synced'))
 })
 
-test('a conflict with what landed meanwhile stops the run with the files to resolve, before any unit', async (t) => {
+for (const outcome of ['completed', 'parked', 'false-claim', 'failed']) test(`a conflict with land gets one merge unit before the task (${outcome})`, async (t) => {
   const root = await awaySession(t, { file: 'shared.txt', text: 'landed side\n' })
-  let units = 0
-  const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed, check: async () => ({ ok: true }), integration: integrationStub,
-    execute: async (options, job) => { units++; return completeTask(root, job.brief.taskId) } })
-  assert.deepEqual([result.reason, units, result.landConflict.conflicts], ['land-conflict', 0, ['shared.txt']])
-  assert.match(result.hint, /merge해 충돌을 풀고 커밋/)
+  const own = await git(root, 'rev-parse', 'HEAD'), behind = await git(root, 'rev-parse', 'delivery')
+  const units = []
+  let submitted = false
+  const result = await vibeLoop({ ...opts(root), maxUnits: 2 }, { preflight: passed, check: async () => ({ ok: true }),
+    integration: async () => { submitted = true; return integrationStub() },
+    execute: async (options, job) => {
+      units.push(job.recovery?.reason ?? job.brief?.taskId)
+      if (job.brief) return completeTask(root, job.brief.taskId)
+      assert.deepEqual(job.recovery, { reason: 'land-conflict', land: 'refs/heads/delivery', behind, conflicts: ['shared.txt'] })
+      if (['completed', 'failed'].includes(outcome)) {
+        await assert.rejects(git(root, 'merge', '--no-edit', behind))
+        if (outcome === 'failed') return { exitCode: 1, error: 'cannot merge' }
+        await writeFile(path.join(root, 'shared.txt'), 'session side\nlanded side\n')
+        await git(root, 'add', 'shared.txt')
+        await git(root, 'commit', '-qm', 'resolve merge')
+      }
+      return { exitCode: 0, result: { kind: 'fix', id: '-', outcome: outcome === 'parked' ? 'parked' : 'completed', pushed: false, next: '' } }
+    } })
+  assert.equal(result.error, null)
+  if (outcome === 'completed') {
+    assert.deepEqual(units, ['land-conflict', 'T001'])
+    assert.equal(result.landConflict, undefined)
+    assert.equal(submitted, true)
+    for (const tip of [own, behind]) await git(root, 'merge-base', '--is-ancestor', tip, 'HEAD')
+  } else {
+    assert.deepEqual(units, ['land-conflict'])
+    assert.deepEqual([result.reason, result.landConflict.conflicts, result.continuation.kind, submitted], ['land-conflict', ['shared.txt'], 'user', false])
+    assert.match(result.hint, /병합 단위 세션/)
+  }
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 

@@ -112,7 +112,7 @@ test('a phase failure that repeats becomes one fix-gate task that runs next', as
   assert.equal(phases.length, 2)
   const [started] = await events(result, 'phase-gate-start')
   const fix = await readFile(path.join(root, 'spec/tasks/done/T006.fix-gate.md'), 'utf8')
-  assert.match(fix, /# T006 Fix phase 1 gate failure/); assert.match(fix, /First run only the named failing tests on HEAD/)
+  assert.match(fix, /# T006 Fix phase 1 gate failure/); assert.match(fix, /Use logs for E2E failures. Run only the named failing non-E2E tests on HEAD/)
   for (const line of ['- Phase: 1', `- Candidate: ${started.sha}`, '- Command: node --version', '- Log: /phase/log', 'FAIL cart total', '1 failed']) assert.ok(fix.includes(line), line)
   assert.deepEqual((await events(result, 'phase-gate-result')).map((event) => [event.outcome, event.repairTask, event.failedTests]), [['fail', 'T006', ['FAIL cart total']]])
   assert.deepEqual((await phaseEntries(result)).map((entry) => [entry.outcome, entry.ok, entry.log]), [['fail', false, '/phase/log']])
