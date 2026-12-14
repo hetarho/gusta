@@ -125,7 +125,7 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 | `--tier task`, 최종 관문 밖의 임의 명령 | 거절 | 거절 |
 | `--tier batch`·최종 관문의 E2E만 하는 검사 | 건너뜀: 그 검사는 `status: 'skipped'`·`reason: 'e2e-policy'`, 결과 `skipped[]`에 hint. 통과로 보고하지 않음 | 실행 + hint(E2E는 CI에 둔다). 시간 초과만으로 실패해도 재실행하지 않음 |
 | `--tier batch`·최종 관문의 E2E가 섞인 명령 | 실행 + 경고(그 명령에서 E2E를 떼어 내라) | 실행 |
-| 단계 검사(loop의 중간 검사) | E2E 검사를 건너뜀 | E2E 검사를 건너뜀 |
+| 단계 검사(loop의 중간 검사) | E2E 전용은 건너뜀. 혼합 명령은 한 번 실행하고 분리를 권고 | 왼쪽과 같음 |
 | 최종 관문 밖의 `--heavy` E2E | 거절 | 허용 |
 
 거절은 규칙과 대신 할 일을 말하는 메시지로 끝나며, 실패한 검사로 세지 않고 통과 캐시를 바꾸지 않습니다. `vibe brief`의 `## verify`에는 `- stage: <단계> — <규칙>` 한 줄이 실립니다. ARCH나 검사 계획이 production 전에 E2E를 선언하고 있으면 `vibe preflight`와 `lint`가 고칠 방법과 함께 경고합니다(실행을 막지 않음). 규칙 전체는 [E2E](branching.md#e2e)에 있습니다.

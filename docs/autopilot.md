@@ -68,7 +68,7 @@ loop가 끝나면 결과 JSON(`vibe loop … --json`)·종료 알림·`loop.json
 
 ### loop와 E2E
 
-단위 세션은 제품 단계와 무관하게 E2E를 실행하지 않고, 태스크 단계의 `vibe check`는 E2E 명령을 거절합니다. 단계 검사(태스크 몇 개마다 고정 커밋에서 도는 중간 검사)는 어느 단계에서도 E2E 검사를 건너뜁니다. 최종 관문은 production 전이면 E2E만 하는 검사를 건너뛰어 `skipped[]`에 기록하고, production이면 선언된 E2E를 "CI에 둔다"는 hint와 함께 실행합니다. 전체 규칙은 [E2E](branching.md#e2e)에 있습니다.
+단위 세션은 제품 단계와 무관하게 E2E를 실행하지 않고, 태스크 단계의 `vibe check`는 E2E 명령을 거절합니다. 단계 검사(태스크 몇 개마다 고정 커밋에서 도는 중간 검사)는 모든 제품 단계에서 E2E 전용 명령을 건너뜁니다. 다른 검사가 섞인 명령은 한 번 실행하고 E2E를 분리하도록 안내합니다. 최종 관문은 production 전이면 E2E만 하는 검사를 건너뛰어 `skipped[]`에 기록하고, production이면 선언된 E2E를 "CI에 둔다"는 hint와 함께 실행합니다. 전체 규칙은 [E2E](branching.md#e2e)에 있습니다.
 
 ### 실행·제어·알림
 

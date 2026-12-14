@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.21.0
+
+Released: 2026-12-15.
+
+- **Breaking change. Use `/gusta` in Claude Code and `$gusta` in Codex.**
+  Try `/gusta` for a recommendation from project status, describe a request
+  to choose between suggested skills, or type `/gusta start` to run a named
+  skill directly. Claude Code hides the 21 internal skills from its menu and
+  no longer runs a typed `/gusta-<name>`. Codex still lists all 22. Existing
+  installations report a stale managed block until `gusta update` refreshes it.
+- **The starting conversation delegates implementation and recovery.**
+  `vibe loop --dry-run --json` returns the launch command and waiting
+  instructions. The final receipt records `objectiveComplete` and gives the
+  conversation one next step in `continuation`. Only `kind: run` includes a
+  command to start or await another unit within the remaining budget.
+  `vibe task start` guards the starting conversation in a solo checkout.
+  A failed shared check can queue one repair task. The next run rechecks the
+  same candidate after the repair, reusing valid check results. A second
+  failure goes to the owner. A conflict with land gets one merge unit.
+- **Automated E2E belongs in production CI.** Planning excludes it before
+  production, including when ARCH has no approved product stage. Implementers
+  never run it. Task checks refuse E2E and phase checks skip E2E-only commands.
+  The final gate records E2E-only checks as skipped before production. At
+  production it runs declared checks once. A mixed command runs whole with
+  guidance to split it. Only production allows local CI reproduction with
+  `vibe check --heavy`. A screen observation is requested only when acceptance
+  calls for one. Briefs show the stage and lint and preflight flag drift.
+- **Shorter instructions name who acts.** Descriptions distinguish neighboring
+  skills. Unattended sessions stop for undecided `agents` and leave other
+  undecided settings alone. Skill and unit instructions have a 300-character
+  line limit, with prohibitions and failure handling stated explicitly.
+
 ## 0.20.0
 
 Released: 2026-12-10.
