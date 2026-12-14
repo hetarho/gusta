@@ -163,3 +163,22 @@ test('design start on the land branch moves the checkout to design/<tag>, carryi
   assert.equal(await readFile(path.join(root, 'app.css'), 'utf8'), 'h1 { color: navy }\n')
   assert.equal((await vibeDesign({ targetRoot: root, step: 'start', tag: 'k3f9' })).resumed, true)
 })
+
+test('design verify skips browser checks even at production and does not claim a pass if every task check was skipped', async (t) => {
+  const { root } = await fixture(t, 1)
+  const calls = [], verify = { task: ['npm run smoke', 'lint'], batch: ['playwright test'], ci: [], guidance: [] }
+  const deps = { verification: async () => verify, e2ePolicy: async () => ({ stage: 'production', scripts: { smoke: 'cypress run' } }),
+    check: async (options, command) => { calls.push([options.tier, command]); return { ok: true } } }
+  const design = () => vibeDesign({ targetRoot: root, step: 'verify' }, deps)
+  const partial = await design()
+  assert.equal(partial.ok, true)
+  assert.deepEqual(calls, [['task', 'lint']])
+  assert.deepEqual(partial.skipped.map(({ command, reason, runner }) => [command, reason, runner]), [['npm run smoke', 'e2e-policy', 'cypress']])
+  assert.equal(partial.stage, 'production')
+  assert.equal(partial.deferred[0].e2e, 'playwright')
+  assert.equal(partial.finalVerified, false)
+  verify.task = ['playwright test']
+  const empty = await design()
+  assert.deepEqual([empty.ok, empty.reason, empty.results, empty.skipped[0].reason], [false, 'no-task-checks', [], 'e2e-policy'])
+  assert.deepEqual(calls, [['task', 'lint']])
+})

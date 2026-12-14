@@ -329,8 +329,7 @@ const UNREADABLE = ' It was matched by name because its body cannot be read from
 const staged = (stage) => stage === 'undeclared' ? 'the undeclared product stage (treated as before production)' : `product stage ${stage}`
 const undeclared = (stage) => stage === 'undeclared' ? ` ${DECLARE}.` : ''
 
-// What a result says about an E2E command that was not thrown out: a skip, a plan check the tier
-// refuses, or a run the policy lets through. English, like the other vibe check hints.
+// What a result says about a skip, a design check the task tier refuses, or a run with a warning.
 export function e2eHint({ stage, tier, rule, found, command }) {
   const what = describeE2e(found), unreadable = found.via === 'name' ? UNREADABLE : ''
   if (rule === 'stage') return `Skipped, not passed: ${staged(stage)} has no automated E2E (${what}). Fix: ${FIX}.${undeclared(stage)}${unreadable}`
@@ -376,12 +375,13 @@ export function declaredChecks(verify = {}) {
 }
 
 // Declared checks that are E2E, with what the policy does about each:
-// { level, action, tier, command, runner, pure, effect, message, id?, inferred? }.
+// { level, action, tier, command, runner, pure, effect, message, split?, id?, inferred? }.
 // level warning: declared against the policy — a local tier outside the final gate (refuse, any stage),
 //   and before production the final gate (skip when pure, run when mixed) and the CI tier (action ci).
 // level hint: the final gate at production runs it, and it belongs to CI.
 // A CI-tier E2E check at production is the policy itself: no issue.
-// effect: what happens, in a few words; message: the same with the fix, for the owner.
+// effect: what happens, in a few words; message: the same with the fix, for the owner. split: the
+// command mixes E2E with other work, so the fix is to split it, not to remove it.
 export function e2eIssues({ stage, scripts = {}, checks = [] }) {
   const issues = []
   for (const check of checks) {
@@ -389,7 +389,7 @@ export function e2eIssues({ stage, scripts = {}, checks = [] }) {
     if (!found) continue
     const what = describeE2e(found)
     const fix = check.inferred ? 'it was inferred from package.json scripts: declare the tiers in the ARCH verification decision without E2E (/gusta update)' : FIX
-    const add = (level, action, effect, message) => issues.push({ level, action, ...(check.id ? { id: check.id } : {}), tier: check.tier, command: check.command, runner: found.runner, pure: found.pure, ...(check.inferred ? { inferred: true } : {}), effect, message })
+    const add = (level, action, effect, message, extra = {}) => issues.push({ level, action, ...(check.id ? { id: check.id } : {}), tier: check.tier, command: check.command, runner: found.runner, pure: found.pure, ...(check.inferred ? { inferred: true } : {}), effect, message, ...extra })
     if (check.tier === 'ci') {
       if (belowProduction(stage)) add('warning', 'ci', 'no automated E2E before production, in CI either', `${staged(stage)} has no automated E2E, in CI either (${what}): ${fix}`)
       continue
@@ -397,7 +397,7 @@ export function e2eIssues({ stage, scripts = {}, checks = [] }) {
     const { action, rule } = e2eDecision({ stage, tier: check.tier, pure: found.pure })
     if (action === 'refuse') add('warning', action, 'vibe check refuses it', `the ${check.tier} tier never runs E2E, at any product stage, so vibe check refuses it (${what}): ${fix}`)
     else if (action === 'skip') add('warning', action, 'the final gate skips it', `${staged(stage)} has no automated E2E, so the final gate skips it (${what}): ${fix}`)
-    else if (rule === 'mixed') add('warning', action, `the final gate runs it whole: split E2E out of \`${check.command}\``, `it mixes E2E (${what}) with other work, so the final gate runs it whole although ${staged(stage)} has no automated E2E: split E2E out of \`${check.command}\` (/gusta update)`)
+    else if (rule === 'mixed') add('warning', action, 'mixes E2E with other work, so the final gate runs it whole', `it mixes E2E (${what}) with other work, so the final gate runs it whole although ${staged(stage)} has no automated E2E: split E2E out of \`${check.command}\` (/gusta update)`, { split: true })
     else add('hint', action, 'the final gate runs it; it belongs to the CI tier', `at product stage production automated E2E belongs to CI (${what}): ${TO_CI}`)
   }
   return issues
@@ -405,12 +405,19 @@ export function e2eIssues({ stage, scripts = {}, checks = [] }) {
 
 // Root package.json scripts; {} when the file is missing or unreadable (a script is then judged by
 // its name, rule 3). deps.readSource reads the same revision as the caller's other sources.
-export async function readScripts(root, deps = {}) {
+export async function readScriptContext(root, deps = {}) {
+  let pkg
   try {
     const text = deps.readSource ? await deps.readSource('package.json') : await (deps.readFile ?? readFile)(path.join(root, 'package.json'), 'utf8')
-    const scripts = JSON.parse(text ?? 'null')?.scripts
-    return scripts && typeof scripts === 'object' && !Array.isArray(scripts) ? Object.fromEntries(Object.entries(scripts).filter(([, body]) => typeof body === 'string')) : {}
-  } catch { return {} }
+    pkg = JSON.parse(text ?? 'null')
+  } catch { /* An unreadable manifest gives no commands to infer. */ }
+  const scripts = pkg?.scripts, manager = String(pkg?.packageManager ?? '')
+  return { scripts: scripts && typeof scripts === 'object' && !Array.isArray(scripts) ? Object.fromEntries(Object.entries(scripts).filter(([, body]) => typeof body === 'string')) : {},
+    manager: manager.startsWith('pnpm') ? 'pnpm run' : manager.startsWith('yarn') ? 'yarn' : 'npm run' }
+}
+
+export async function readScripts(root, deps) {
+  return (await readScriptContext(root, deps)).scripts
 }
 
 // What `vibe check` needs to judge a command: the stage and the scripts it may expand.
@@ -427,10 +434,11 @@ export async function e2ePreflight(root, { verify = {}, batch } = {}, deps = {})
   const declared = declaredChecks(verify)
   const checks = batch === undefined ? declared : [...declared.filter((check) => check.tier !== 'batch'), ...[].concat(batch).map((command) => ({ tier: 'batch', command }))]
   const issues = e2eIssues({ stage, scripts, checks }), warned = issues.filter((issue) => issue.level === 'warning')
-  const name = (issue) => `${issue.tier}${issue.id ? ` ${issue.id}` : ''} \`${issue.command}\` (${issue.runner}): ${issue.effect}`
+  const name = (issue) => `${issue.tier}${issue.id ? ` ${issue.id}` : ''} \`${issue.command}\` (${issue.runner}): ${issue.effect}${issue.split ? ` — split E2E out of \`${issue.command}\`` : ''}`
   const rule = stage === 'production' ? 'automated E2E runs in CI only' : stage === 'undeclared' ? 'treated as before production, so no automated E2E' : 'no automated E2E before production'
   const declare = stage === 'undeclared' ? ` ${DECLARE}.` : ''
   if (!warned.length) return { ok: true, warning: false, stage, issues, detail: `stage ${stage}: ${rule}${issues.length ? `; ${issues.map(name).join('; ')}` : belowProduction(stage) ? ', and none is declared' : ''}.${declare}` }
   const fix = warned.every((issue) => issue.inferred) ? 'declare the tiers in the ARCH verification decision without E2E (/gusta update)' : 'remove E2E from the ARCH verification decision and the verification plan (/gusta update)'
-  return { ok: true, warning: true, stage, issues, detail: `stage ${stage}: ${rule}, but E2E is declared — ${warned.map(name).join('; ')}. Fix: ${fix}; the run goes on without it.${declare}` }
+  const effect = warned.some((issue) => issue.split) ? 'the run continues with mixed commands intact' : 'the run goes on without it'
+  return { ok: true, warning: true, stage, issues, detail: `stage ${stage}: ${rule}, but E2E is declared — ${warned.map(name).join('; ')}. Fix: ${fix}; ${effect}.${declare}` }
 }

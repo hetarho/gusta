@@ -158,7 +158,7 @@ test('a refusal states the rule and what to do instead; skips, warnings and hint
   assert.equal(hint('phase-mixed', 'production'), 'Ran whole, E2E included: this command mixes E2E (playwright) with other work and a phase gate cannot split it. Fix: split E2E out of `npm run check` and move it to the CI tier (/gusta update).')
   assert.equal(hint('final-gate', 'production'), 'E2E (playwright) ran at the final gate, but at product stage production automated E2E belongs to CI: move this command to the CI tier of the ARCH verification decision or plan (/gusta update). A timeout-only failure of it is not rerun here.')
   assert.match(hint('reproduce', 'production'), /^E2E \(playwright\) ran as a --heavy reproduction of a failed CI E2E job \(product stage production\).*E2E belongs to CI\.$/)
-  // A plan check the tier refuses is not run; the others of the plan still are.
+  // Design verification lists task-tier refusals alongside checks that did run.
   assert.match(e2eHint({ stage: 'production', tier: 'task', rule: 'task', found: playwright, command: 'x' }), /^Not run: E2E \(playwright\) is never run at the task tier, at any product stage — run only the affected unit tests;.*the owner removes it \(\/gusta update\)\.$/)
   assert.match(e2eHint({ stage: 'beta', tier: 'task', rule: 'heavy', found: playwright, command: 'x' }), /--heavy reproduces a failed CI E2E job at product stage production only/)
   assert.match(NOTHING_RAN, /^Nothing ran: .*not a pass/)
@@ -173,7 +173,7 @@ test('declared E2E checks: what the policy does with each, and which ones lint a
   const [skip, mixed] = e2eIssues({ stage: 'beta', scripts, checks: [{ id: 'browser', tier: 'batch', command: 'npm run e2e' }, { id: 'all', tier: 'batch', command: 'npm run check' }] })
   assert.deepEqual([skip.id, skip.command, skip.effect], ['browser', 'npm run e2e', 'the final gate skips it'])
   assert.equal(skip.message, 'product stage beta has no automated E2E, so the final gate skips it (playwright via script e2e): remove it from the ARCH verification decision and the verification plan (/gusta update)')
-  assert.equal(mixed.effect, 'the final gate runs it whole: split E2E out of `npm run check`')
+  assert.deepEqual([mixed.effect, mixed.split, skip.split], ['mixes E2E with other work, so the final gate runs it whole', true, undefined])
   assert.match(mixed.message, /^it mixes E2E \(playwright via script check\) with other work, so the final gate runs it whole although product stage beta has no automated E2E: split E2E out of `npm run check` \(\/gusta update\)$/)
   assert.match(e2eIssues({ stage: 'beta', scripts, checks: [{ tier: 'batch', command: 'npm run e2e', inferred: true }] })[0].message, /inferred from package\.json scripts: declare the tiers/)
   assert.match(e2eIssues({ stage: 'undeclared', scripts, checks: [checks[4]] })[0].message, /^the undeclared product stage \(treated as before production\) has no automated E2E, in CI either/)
@@ -199,7 +199,7 @@ test('preflight never stops a run: declared E2E the policy disagrees with is a w
   const verify = { task: ['npm test'], batch: ['npm run e2e', 'npm run check'], ci: [], guidance: [] }
   const warned = await e2ePreflight('/project', { verify }, project('beta'))
   assert.deepEqual([warned.ok, warned.warning, warned.stage, warned.issues.map((issue) => issue.action)], [true, true, 'beta', ['skip', 'run']])
-  assert.equal(warned.detail, 'stage beta: no automated E2E before production, but E2E is declared — batch `npm run e2e` (playwright): the final gate skips it; batch `npm run check` (playwright): the final gate runs it whole: split E2E out of `npm run check`. Fix: remove E2E from the ARCH verification decision and the verification plan (/gusta update); the run goes on without it.')
+  assert.equal(warned.detail, 'stage beta: no automated E2E before production, but E2E is declared — batch `npm run e2e` (playwright): the final gate skips it; batch `npm run check` (playwright): mixes E2E with other work, so the final gate runs it whole — split E2E out of `npm run check`. Fix: remove E2E from the ARCH verification decision and the verification plan (/gusta update); the run continues with mixed commands intact.')
   // The run's --verify override replaces the ARCH batch commands, both ways.
   assert.deepEqual(await e2ePreflight('/project', { verify, batch: ['npm test'] }, project('beta')), { ok: true, warning: false, stage: 'beta', issues: [], detail: 'stage beta: no automated E2E before production, and none is declared.' })
   const overridden = await e2ePreflight('/project', { verify: { ...verify, batch: ['npm test'] }, batch: ['npx playwright test'] }, project('alpha'))
@@ -216,7 +216,7 @@ test('preflight never stops a run: declared E2E the policy disagrees with is a w
   // No approved stage: before production, and the owner is told to declare it — with or without declared E2E.
   const undeclared = await e2ePreflight('/project', { verify }, project(null))
   assert.deepEqual([undeclared.ok, undeclared.warning, undeclared.stage], [true, true, 'undeclared'])
-  assert.match(undeclared.detail, /^stage undeclared: treated as before production, so no automated E2E, but E2E is declared — .*the run goes on without it\. The owner declares the stage in the ARCH product-support decision \(\/gusta update\)\.$/)
+  assert.match(undeclared.detail, /^stage undeclared: treated as before production, so no automated E2E, but E2E is declared — .*the run continues with mixed commands intact\. The owner declares the stage in the ARCH product-support decision \(\/gusta update\)\.$/)
   assert.equal((await e2ePreflight('/project', { verify: { task: ['npm test'], batch: ['npm run lint'], ci: [], guidance: [] } }, project(null))).detail,
     'stage undeclared: treated as before production, so no automated E2E, and none is declared. The owner declares the stage in the ARCH product-support decision (/gusta update).')
   assert.match((await e2ePreflight('/project', { verify: { ...verify, batch: ['npm run e2e'], inferred: ['batch'] } }, project('beta'))).detail, /Fix: declare the tiers in the ARCH verification decision without E2E \(\/gusta update\); the run goes on without it\.$/)

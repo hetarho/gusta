@@ -95,6 +95,7 @@ test('the final gate before production skips a purely E2E command: recorded, nev
       const result = await check({ tier }, command)
       // ok: nothing failed, so no gate repairs it. status skipped: nothing was verified either.
       assert.deepEqual([result.ok, result.exitCode, result.status, result.reason, result.cached, result.stage, result.hint], [true, 0, 'skipped', 'e2e-policy', false, stage, NOTHING_RAN], `${stage} ${tier}`)
+      assert.deepEqual(result.checks.map(({ status, reason }) => [status, reason]), [['skipped', 'e2e-policy']])
       assert.deepEqual(result.skipped.map(({ command: skipped, reason, rule, runner: by }) => [skipped, reason, rule, by]), [[command, 'e2e-policy', 'stage', runner]])
       assert.match(result.skipped[0].hint, /^Skipped, not passed: .* has no automated E2E \(playwright.*\)\. Fix: remove it from the ARCH verification decision and the verification plan \(\/gusta update\)\./)
       assert.equal(/The owner declares the stage/.test(result.skipped[0].hint), stage === 'undeclared')
@@ -181,13 +182,10 @@ test('a plan follows the same rules per tier and stage; a tier with nothing but 
   assert.deepEqual(ranAll.checks.map(({ id, status, e2e }) => [id, status, e2e]), [['unit', 'passed', undefined], ['browser', 'passed', 'playwright'], ['build', 'passed', undefined]])
   assert.deepEqual([ranAll.skipped, ranAll.warnings.map(({ id, rule }) => [id, rule])], [undefined, [['browser', 'final-gate']]])
   assert.deepEqual(await production.ran(), ['unit', 'test', 'build'])
-  // The task tier: the E2E check is not run, at any stage; the others are.
+  // Reject the whole task plan before recording passes for unrelated commands.
   const task = await project(t, 'production', { checks: planned('task') })
-  const result = await task.check({ tier: 'task' })
-  assert.deepEqual(result.checks.map(({ status }) => status), ['passed', 'skipped', 'passed'])
-  assert.deepEqual([result.skipped[0].rule, result.status], ['task', undefined])
-  assert.match(result.skipped[0].hint, /^Not run: E2E \(playwright\) is never run at the task tier, at any product stage/)
-  assert.deepEqual(await task.ran(), ['unit', 'build'])
+  await assert.rejects(task.check({ tier: 'task' }), refusal({ stage: 'production', tier: 'task', command: E2E }))
+  assert.deepEqual(await task.ran(), [])
   const only = await project(t, 'alpha', { checks: [{ id: 'smoke', tier: 'task', command: `${E2E} --grep @smoke` }, { id: 'browser', tier: 'batch', command: E2E }, { id: 'remote', tier: 'ci', command: E2E }] })
   await assert.rejects(only.check({ tier: 'task' }), refusal({ stage: 'alpha', tier: 'task', rule: 'task' }))
   const nothing = await only.check({ tier: 'batch' })

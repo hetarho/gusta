@@ -950,7 +950,7 @@ test('[o] 검증 결정에 단계 선언이 없으면 검토 후보만 낸다 �
   await withFixture({ arch: undeclared }, async (root) => {
     const result = await lintSpec({ targetRoot: root })
     assert.deepEqual([result.ok, result.errors, result.warnings], [baseline.ok, baseline.errors, baseline.warnings])
-    assert.deepEqual(hinted(result), ['ssot/ARCH.md: [o] 검증 결정(ARCH-3)에 task / batch / CI 검증 단계 선언이 없습니다 — 단계를 모두 명시하고 1분 넘는 검사는 batch에 두는 개정 후보입니다(gusta-update 규칙 대조).'])
+    assert.deepEqual(hinted(result), ['ssot/ARCH.md: [o] 검증 결정(ARCH-3)에 task / batch / CI 검증 단계 선언이 없습니다 — 단계를 모두 명시하고 1분 넘는 결정론적 검사는 batch에 두는 개정 후보입니다. E2E는 로컬 단계(task·batch)에 두지 않습니다(gusta-update 규칙 대조).'])
   })
   const partial = ARCH.replace('- ARCH-2 [?] deploy target', '- ARCH-2 [?] deploy target\n- ARCH-3 [o] verification tiers\n  - task, before each done commit: `pnpm run lint`\n  - batch, before code push or final completion: `pnpm run build`')
   await withFixture({ arch: partial }, async (root) => {

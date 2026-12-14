@@ -183,7 +183,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe sketch status [--json]                   기록된 스케치 서버와 alive
   vibe preflight [--probe <command> [--provider claude|codex] [--allow-tool <rule> ...]]
                                                 맡김 전 점검: push 권한·조정 브랜치(coord-push)·lint·절전 방지·CI 접근·헤드리스 워커 실측
-                                                (probe는 agents 첫 도구의 가장 싼 조합). agents 미정이면 reason needs-init, probe 없음
+                                                (probe는 agents 첫 도구의 가장 싼 조합). agents 미정이면 reason needs-init, probe 없음.
+                                                e2e-policy 행은 제품 단계와 선언된 E2E를 알릴 뿐 막지 않는다(ok true, 어긋나면 warning true)
   vibe awake [--hours <n>] | --stop             macOS caffeinate로 절전 방지
   vibe check [--plan <JSON file>] [--tier task|batch] [--tag <tag>] [--diff-base <task-start-sha>] [--task T###] [--timeout-ms <ms>] [--heavy] [--no-cache] [--allow-final] [-- <command>]
                                                 명령을 생략하면 ARCH plan의 해당 단계를 실행하고 유효한 성공 항목을 재사용.
@@ -273,7 +274,12 @@ export async function runVibeCLI(args) {
     else options[field] = value
   }
   if (action === 'check') {
-    process.exitCode = await vibeCheck(options, command)
+    try { process.exitCode = await vibeCheck(options, command) } catch (error) {
+      if (error.reason !== 'e2e-policy' || !options.json) throw error
+      const { reason, stage, tier, rule, runner, command: refused } = error
+      process.stdout.write(`${JSON.stringify({ schemaVersion: 1, ok: false, error: error.message, reason, stage, tier, rule, runner, command: refused })}\n`)
+      process.exitCode = 1
+    }
     return
   }
   try {

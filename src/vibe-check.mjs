@@ -77,8 +77,8 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   // E2E policy (e2e-policy.mjs), judged on the command text before anything runs — the lowest point
   // every caller shares (a session's own check, a phase gate, the final gate, group verify).
   // refuse: outside the final gate. Thrown like the other refusals here, so it records no failed
-  //   check and no timing and leaves every cached pass alone; --allow-final is no exception. In a
-  //   plan the refused check is not run and the others still are.
+  //   check and no timing and leaves every cached pass alone. A plan containing a refused check
+  //   is refused before its first command, even with --allow-final.
   // skip: a purely E2E check of the final gate before production, or of a phase gate at any stage.
   //   Recorded with its reason; never a pass, a cached pass or a timing sample.
   // run: a command that mixes E2E with other work, or declared E2E at production. It runs once (no
@@ -87,7 +87,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   const verdicts = checks.map((check) => judgeE2e(check.command, { stage: policy.stage, scripts: policy.scripts, tier: scope.TIER, heavy: Boolean(options.heavy), phase: options.phase === true }))
   const unrun = (index) => Boolean(verdicts[index]) && verdicts[index].action !== 'run'
   const refused = verdicts.find((verdict) => verdict?.action === 'refuse')
-  if (refused && checks.every((_, index) => unrun(index))) throw new E2ePolicyError(refused)
+  if (refused) throw new E2ePolicyError(refused)
   const nothingRuns = checks.every((_, index) => unrun(index))
   const env = { ...process.env, ...options.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, value])) }
   const final = ['batch', 'group'].includes(scope.TIER)
@@ -227,7 +227,8 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
     const empty = ok && !ran.length
     const result = { schemaVersion: 1, ok, exitCode: ok ? 0 : first.exitCode || 1, ...(empty ? { status: 'skipped', reason: 'e2e-policy' } : {}), cached: ran.length > 0 && ran.every((entry) => entry.cached), timedOut, cancelled, stale, ms, scope, stage: policy.stage, commit, tree,
       log: first.log ?? null, tail: first.tail ?? [], failedTests: results.flatMap((entry) => entry.failedTests ?? []).slice(0, 20),
-      ...(plan ? { plan: { source: plan.source, checks: checks.map(({ id }) => id) }, checks: results, failedCheckIds: results.filter((entry) => entry.status === 'failed').map(({ id }) => id) } : {}),
+      ...(plan ? { plan: { source: plan.source, checks: checks.map(({ id }) => id) }, checks: results, failedCheckIds: results.filter((entry) => entry.status === 'failed').map(({ id }) => id) }
+        : skipped.length ? { checks: skipped } : {}),
       ...(first.failure ? { failure: first.failure, ...(first.reran ? { reran: true } : {}) } : {}),
       ...(results.some((entry) => entry.flaky) ? { flaky: results.filter((entry) => entry.flaky).map((entry) => ({ command: entry.command ?? label, ...entry.flaky })) } : {}),
       ...(skipped.length ? { skipped: skipped.map(named) } : {}), ...(warnings.length ? { warnings: warnings.map(named) } : {}),

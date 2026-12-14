@@ -3,6 +3,7 @@ import { readInteractive, writeInteractive } from './interactive-state.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
+import { readE2ePolicy, judgeE2e, e2eHint } from './e2e-policy.mjs'
 import { minuteNow } from './vibe.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { sessionWorkspacePolicy } from './session-workspace.mjs'
@@ -12,7 +13,7 @@ const fail = (message, details = []) => { throw new SkillPackageError(message, d
 // Design mode: a pair session edits code while the user watches the result live. Tests, commits
 // and pushes wait until the user ends the design. The open design is this checkout's interactive
 // state (its Git directory), so STATE and every other worktree stay untouched. The caller commits.
-export async function vibeDesign(options = {}) {
+export async function vibeDesign(options = {}, deps = {}) {
   const step = options.step ?? 'status'
   if (!['status', 'start', 'verify', 'end'].includes(step)) fail('vibe design [start|verify|end]')
   const workspace = await inspectWorkspace(options)
@@ -21,7 +22,7 @@ export async function vibeDesign(options = {}) {
   const state = await readInteractive(workspace)
   const design = state.design ?? null
   if (step === 'status') return { schemaVersion: 1, ok: true, design }
-  if (step === 'verify') return verifyDesign(options, root, design)
+  if (step === 'verify') return verifyDesign(options, root, design, deps)
   if (step === 'end') {
     if (design) await writeInteractive(workspace, { ...state, design: undefined })
     return { schemaVersion: 1, ok: true, ended: Boolean(design), design }
@@ -57,26 +58,45 @@ async function openDesign(workspace, state, { tag, scope }) {
 
 // Design edits stay uncommitted here. Only their task checks run locally; final commands
 // belong to the shared fixed candidate after the design is ended and committed.
-async function verifyDesign(options, root, design) {
-  const verify = await readVerification(root)
+// E2E policy: a task command that is E2E is listed under `skipped` with the reason and never
+// started — the user is watching, so the verify neither throws nor opens a browser. A design verify
+// whose every task command is E2E ran nothing and says so (ok false, reason no-task-checks).
+// deps: { verification, e2ePolicy, check } — the outside world, injected in tests.
+async function verifyDesign(options, root, design, deps = {}) {
+  const verify = await (deps.verification ?? readVerification)(root)
+  const policy = await (deps.e2ePolicy ?? readE2ePolicy)(root)
+  const judged = (tier, command) => judgeE2e(command, { stage: policy.stage, scripts: policy.scripts, tier })
+  // What the shared final gate will do with a deferred command, so nobody expects E2E evidence from it.
+  const later = (tier, command) => {
+    const verdict = tier === 'batch' ? judged(tier, command) : null
+    return verdict ? { e2e: verdict.found.runner, hint: e2eHint(verdict) } : {}
+  }
   const deferred = [
-    ...[...new Set(options.verify ?? verify.batch)].map((command) => ({ tier: 'batch', command, reason: 'shared-integration' })),
+    ...[...new Set(options.verify ?? verify.batch)].map((command) => ({ tier: 'batch', command, reason: 'shared-integration', ...later('batch', command) })),
     ...verify.ci.map((command) => ({ tier: 'ci', command, reason: 'ci-only' })),
   ]
-  const base = { schemaVersion: 1, design, scope: 'local-design', finalVerified: false, tree: null, deferred }
+  const base = { schemaVersion: 1, design, scope: 'local-design', stage: policy.stage, finalVerified: false, tree: null, deferred }
   if (!verify.task.length && !deferred.length) return { ...base, ok: false, results: [], skipped: [], error: 'ARCH와 package.json에서 검증 명령을 찾지 못했습니다. 변경 영향 task 검사를 정하고 전체 검수는 커밋 후 공동 통합으로 제출하세요.' }
+  const skipped = [], runnable = []
+  for (const command of verify.task) {
+    const verdict = judged('task', command)
+    if (verdict && verdict.action !== 'run') skipped.push({ tier: 'task', command, reason: 'e2e-policy', rule: verdict.rule, runner: verdict.found.runner, hint: e2eHint(verdict) })
+    else runnable.push(command)
+  }
   // No task check ran: not a pass. The changed files say what a scoped check has to cover.
-  if (!verify.task.length) {
+  if (!runnable.length) {
     const changed = (await git(root, ['status', '--porcelain', '--untracked-files=all'])).split('\n').filter(Boolean).map((line) => line.slice(3))
-    return { ...base, ok: false, reason: 'no-task-checks', results: [], skipped: [], changed: changed.slice(0, 50), changedCount: changed.length, guidance: verify.guidance,
-      next: 'ARCH에 task 단계 명령이 없어 아무 검사도 돌지 않았다(통과 아님). 바뀐 파일의 영향 검사(관련 테스트·변경 파일 lint)를 vibe check --tier task -- <command>로 한 번 돌리고, 전체 스위트는 로컬에서 돌리지 않는다. 반복되면 ARCH 검증 결정에 task 명령을 두는 개정을 제안한다.' }
+    return { ...base, ok: false, reason: 'no-task-checks', results: [], skipped, changed: changed.slice(0, 50), changedCount: changed.length, guidance: verify.guidance,
+      next: skipped.length
+        ? 'ARCH의 task 단계 명령이 모두 E2E라 아무 검사도 돌지 않았다(통과 아님 — E2E는 이 세션에서 실행하지 않는다). 바뀐 파일의 영향 단위 테스트·변경 파일 lint를 vibe check --tier task -- <command>로 한 번 돌리고, 전체 스위트와 E2E는 로컬에서 돌리지 않는다. task 단계에서 E2E를 빼는 개정은 소유자가 /gusta update로 한다.'
+        : 'ARCH에 task 단계 명령이 없어 아무 검사도 돌지 않았다(통과 아님). 바뀐 파일의 영향 검사(관련 테스트·변경 파일 lint)를 vibe check --tier task -- <command>로 한 번 돌리고, 전체 스위트는 로컬에서 돌리지 않는다. 반복되면 ARCH 검증 결정에 task 명령을 두는 개정을 제안한다.' }
   }
   const results = []
-  for (const command of verify.task) {
-    const result = await runVibeCheck({ targetRoot: root, tier: 'task', uncommitted: true, timeoutMs: options.timeoutMs, signal: options.signal, env: options.env }, command)
+  for (const command of runnable) {
+    const result = await (deps.check ?? runVibeCheck)({ targetRoot: root, tier: 'task', uncommitted: true, timeoutMs: options.timeoutMs, signal: options.signal, env: options.env }, command)
     results.push({ tier: 'task', command, ok: result.ok, cached: result.cached, exitCode: result.exitCode, timedOut: result.timedOut ?? false, stale: result.stale ?? false,
       ms: result.ms ?? 0, failedTests: result.failedTests, tail: result.ok ? [] : result.tail, log: result.log })
   }
-  return { ...base, ok: results.every((result) => result.ok), results, skipped: [], guidance: verify.guidance,
-    next: '로컬 task 검사 결과다. 디자인을 끝내고 하위 브랜치에 커밋한 뒤 vibe integration finish --tag <session tag>로 제출한다. --verify로 고른 명령은 공동 통합에도 전달한다. 전체 검수와 필요한 agent acceptance·CI는 아직 완료되지 않았다.' }
+  return { ...base, ok: results.every((result) => result.ok), results, skipped, guidance: verify.guidance,
+    next: `로컬 task 검사 결과다.${skipped.length ? ` E2E인 task 명령 ${skipped.length}개는 실행하지 않았다(skipped — 통과 아님, E2E는 이 세션에서 실행하지 않는다).` : ''} 디자인을 끝내고 하위 브랜치에 커밋한 뒤 vibe integration finish --tag <session tag>로 제출한다. --verify로 고른 명령은 공동 통합에도 전달한다. 전체 검수와 필요한 agent acceptance·CI는 아직 완료되지 않았다.` }
 }

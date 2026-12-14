@@ -20,6 +20,7 @@ import { readSettings, readSetting, permissionMode, agentList } from './settings
 import { vibeSession } from './vibe-session.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { readVerification } from './vibe-brief.mjs'
+import { e2ePreflight } from './e2e-policy.mjs'
 import { vibeCIWait, githubRepository } from './vibe-ci.mjs'
 import { providerFlags } from './work-providers.mjs'
 import { claudeOptionalFlags, claudeEffort, providerEnvironment } from './agent-adapter.mjs'
@@ -758,7 +759,11 @@ export async function vibePreflight(options = {}, deps = {}) {
     add('ci-access', true, gh ? 'gh' : token ? 'token API' : repo ? 'public HTML (no gh/token: a private repo\'s CI is reported unchecked for later)' : 'no GitHub repository: CI is reported unchecked for later')
   }
   const verify = await readVerification(context.root)
-  const commands = [...verify.task, ...(options.verify ?? verify.batch)]
+  // A command the policy skips or refuses needs no local executable. Other commands (including
+  // inseparable mixed commands) still have to be available in this checkout.
+  const e2e = await (deps.e2ePreflight ?? e2ePreflight)(context.root, { verify, batch: options.verify })
+  const runnable = (tier, list) => list.filter((command) => !e2e.issues?.some((issue) => issue.tier === tier && issue.command === command && ['refuse', 'skip'].includes(issue.action)))
+  const commands = [...runnable('task', verify.task), ...runnable('batch', options.verify ?? verify.batch)]
   const executables = [...new Set(commands.map((command) => command.match(/^(?:\w+=\S+\s+)*([\w./-]+)/)?.[1]).filter(Boolean))]
   const missing = []
   for (const command of executables) {
@@ -770,6 +775,10 @@ export async function vibePreflight(options = {}, deps = {}) {
     : verify.declared ? `task: ${verify.task.length}, batch: ${verify.batch.length}; conditional checks remain in ARCH guidance`
     : `declared:false, partial:${verify.partial}; legacy ARCH: changed tests + fast checks at task tier; reconcile project rules and select batch commands before code push`
   add('verification', missing.length === 0, verificationDetail, true)
+  // The E2E policy never stops a run: `vibe check` refuses or skips the command itself. This row
+  // only tells the owner, before leaving, that the declared verification lists E2E the stage does
+  // not run (warning: true) — ok stays true and nobody is asked.
+  checks.push({ name: 'e2e-policy', ok: true, detail: e2e.detail, needsUser: false, ...(e2e.warning ? { warning: true } : {}) })
   if (options.probe && !needsInit) checks.push(await probeWorker(context, { ...options, permissionMode: await permissionMode(options, context.root), headlessMcp: await readSetting({ root: context.root }, 'headless-mcp') }, { agents, catalog: deps.catalog, blocked: deps.blocked }))
   return { schemaVersion: 1, ok: checks.every((check) => check.ok), checks, needsUser: checks.filter((check) => check.needsUser), ...(needsInit ? { reason: 'needs-init', hint: loopHint('needs-init') } : {}) }
 }

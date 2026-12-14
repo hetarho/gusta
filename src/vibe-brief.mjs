@@ -10,6 +10,7 @@ import { coordView } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { taskBudget } from './work-policy.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
+import { productStage, readScriptContext, classifyE2e, declaredChecks, e2eIssues } from './e2e-policy.mjs'
 
 // The owner's inbox for a brief: the coordination branch as the clone at `targetRoot` has it now
 // (nothing is fetched, nothing is written), with the commit it was read at. null where there is no
@@ -121,12 +122,22 @@ function scanTiers(lines, withGate) {
 }
 
 // archText lets a brief read ARCH from the same source (commit or working tree) as its policy.
+// stage: the product stage of the approved ARCH product-support decision, else `undeclared`.
+// e2e (only when there is one): declared or inferred checks that are E2E and what the policy does with
+// each ({ level, action: refuse|skip|run|ci, tier, command, runner, pure, effect, message, id? }) — see e2eIssues.
 export async function readVerification(root, archText, deps = {}) {
   const arch = archText ?? await readFile(path.join(root, 'spec/ssot/ARCH.md'), 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return ''
     throw error
   })
   const verify = verificationTiers(arch)
+  verify.stage = productStage(arch)
+  const { scripts, manager } = await readScriptContext(root, deps)
+  const judged = () => {
+    const issues = e2eIssues({ stage: verify.stage, scripts, checks: declaredChecks(verify) })
+    if (issues.length) verify.e2e = issues
+    return verify
+  }
   if (verify.planFile) {
     verify.plan = await readVerificationPlan(root, verify.planFile, deps)
     for (const tier of ['task', 'batch', 'ci']) {
@@ -136,17 +147,10 @@ export async function readVerification(root, archText, deps = {}) {
       verify[tier] = commands
     }
     verify.partial = false
-    return verify
+    return judged()
   }
   // Legacy ARCH: infer only familiar fast checks; never default a task to verify.
   if (!verify.declared) {
-    let scripts = {}, manager = 'npm run'
-    try {
-      const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-      scripts = pkg.scripts ?? {}
-      if (pkg.packageManager?.startsWith('pnpm')) manager = 'pnpm run'
-      if (pkg.packageManager?.startsWith('yarn')) manager = 'yarn'
-    } catch (error) { if (error.code !== 'ENOENT') throw error }
     // inferred: the tiers whose commands came from package.json rather than ARCH (the brief says so).
     verify.inferred = []
     if (!verify.task.length) {
@@ -154,14 +158,19 @@ export async function readVerification(root, archText, deps = {}) {
       if (verify.task.length) verify.inferred.push('task')
     }
     if (!verify.batch.length) {
-      verify.batch = scripts.verify ? [`${manager} verify`] : scripts.test ? [`${manager} test`] : []
+      // The guess never prefers a gate that runs E2E: `test` when `verify` starts a browser runner.
+      // With no other candidate the old pick stands and the policy speaks (verify.e2e, vibe check).
+      const candidates = ['verify', 'test'].filter((name) => scripts[name]).map((name) => `${manager} ${name}`)
+      const chosen = candidates.find((candidate) => !classifyE2e(candidate, { scripts })) ?? candidates[0]
+      verify.batch = chosen ? [chosen] : []
       if (verify.batch.length) verify.inferred.push('batch')
+      if (chosen && chosen !== candidates[0]) verify.guidance.push(`\`${candidates[0]}\` was not inferred as the batch gate: it runs E2E, and the local final gate has none.`)
     }
     // Legacy commands belong to the batch gate and are selected explicitly by
     // the caller, rather than treating prose/code examples as executable config.
-    verify.guidance.push('No explicit tiers: task = changed/affected unit tests plus fast checks; batch = full suite, integration and e2e once before a target-branch code push or final completion; CI = once per code push. Classify tests by their isolation and dependencies, not their script names. Select legacy ARCH batch commands explicitly with --verify.')
+    verify.guidance.push('No explicit tiers: task = changed/affected unit tests plus fast checks; batch = the full deterministic suite and the build once on the fixed candidate before a target-branch code push or final completion, with no E2E; CI = once per code push, and the only place automated E2E runs (product stage production only). Classify tests by their isolation and dependencies, not their script names. Select legacy ARCH batch commands explicitly with --verify.')
   }
-  return verify
+  return judged()
 }
 
 // The standalone brief: the shared assembler over the working tree (or --ref <commit>), plus the
@@ -223,6 +232,7 @@ function briefView(brief, options) {
   return { schemaVersion: 1, view: options.summary ? 'summary' : 'page', roots: brief.roots, source: brief.source, snapshot,
     ...(brief.taskId ? { taskId: brief.taskId, commit: brief.commit, diffBase: brief.diffBase, freshness: brief.freshness, touches: brief.touches,
       verify: { task: brief.verify.task, batch: brief.verify.batch, ci: brief.verify.ci, declared: brief.verify.declared, partial: brief.verify.partial,
+        stage: brief.verify.stage, ...(brief.verify.e2e ? { e2e: brief.verify.e2e } : {}),
         ...(brief.verify.plan ? { plan: brief.verify.plan } : {}),
         ...(brief.verify.inferred ? { inferred: brief.verify.inferred } : {}), ...(brief.verify.excluded?.length ? { excluded: brief.verify.excluded } : {}),
         guidanceCount: brief.verify.guidance.length, guidanceSection: 'guidance' } } : {}),
