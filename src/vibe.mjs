@@ -507,6 +507,7 @@ export async function vibeCheckpoint(options = {}, injected = {}) {
 
 const minutesSince = (iso) => iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity
 
+export { summarize as summarizeState }
 function summarize(text) {
   const map = sections(text)
   const rows = (name) => tableRows(map.get(name))

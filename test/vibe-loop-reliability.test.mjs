@@ -32,10 +32,10 @@ test('a repaired final gate publishes after earlier failed rounds', async (t) =>
     push: async () => { pushes++; return { ok: true, pushed: await git(root, 'rev-parse', 'HEAD') } }, ci: async () => ({ ok: true, outcome: 'success' }),
   })
   assert.equal(result.ok, true, result.error); assert.equal(checks, 3); assert.equal(units, 3); assert.ok(pushes)
-  assert.equal(result.gate.attempts, 3); assert.equal(result.gate.failures, 2); assert.equal(result.objectiveComplete, false)
+  assert.equal(result.gate.attempts, 3); assert.equal(result.gate.failures, 2); assert.equal(result.objectiveComplete, true)
   const terminal = JSON.parse(await readFile(result.notification.terminalEvent, 'utf8'))
   assert.equal(terminal.verification.attempts, 3); assert.equal(terminal.push.pushed, true)
-  assert.equal(terminal.objectiveComplete, false); assert.equal(terminal.delivery, 'recorded-locally')
+  assert.equal(terminal.objectiveComplete, true); assert.equal(terminal.delivery, 'recorded-locally')
   assert.ok((await readFile(stateFile, 'utf8')).includes(handoff))
 })
 

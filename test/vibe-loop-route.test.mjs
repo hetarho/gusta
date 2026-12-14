@@ -39,6 +39,8 @@ test('agents가 미정이면 --provider 없는 loop는 시작하지 않고 needs
   const never = { execute: () => assert.fail('no unit'), preflight: () => assert.fail('no preflight'), catalog: () => assert.fail('no catalog'), claim: () => assert.fail('no claim') }
   for (const dryRun of [false, true]) {
     const result = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun }, never)
+    assert.deepEqual([result.objectiveComplete, result.continuation.kind, result.continuation.command, result.launch], [false, 'user', undefined, undefined])
+    assert.match(result.continuation.next, /^report to the user: .*\/gusta init/)
     assert.deepEqual([result.ok, result.reason, result.hint, result.unset, result.modelRequests], [false, 'needs-init', HINT, ['agents'], 0])
   }
   assert.deepEqual([await git(root, 'rev-parse', 'HEAD'), await git(root, 'status', '--porcelain')], [initial, ''])
