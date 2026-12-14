@@ -96,7 +96,7 @@ npx @haeram/gusta vibe deploy                   # '배포해줘': deploy 브랜�
                                                 # 둘 다 결과에 version을 싣는다: SETTINGS version이 auto면 운영 브랜치가 전진할 때 올린 {from,to,level}, 아니면 {skipped: 이유}
 npx @haeram/gusta vibe beat --tag k3f9 --mode autopilot  # 조정 브랜치에 이 세션 행 쓰기·갱신 (--doing T012|-, --end로 삭제하고 통합 참여도 닫음) — 커밋할 것 없음
 npx @haeram/gusta vibe task reserve --tag k3f9 --count 2  # 다음 태스크 번호 예약: 기획 브랜치·이 clone의 worktree·다른 기기 예약보다 큰 번호를 한 번만
-npx @haeram/gusta vibe task start T012 --tag k3f9  # 단독 선점: 조정 브랜치에서 먼저 잡고 태스크·STATE 행을 doing으로 (todo·dep 완료만, 남이 잡았으면 거절)
+npx @haeram/gusta vibe task start T012 --tag k3f9  # 단독 선점: 조정 브랜치에서 먼저 잡고 태스크·STATE 행을 doing으로 (todo·dep 완료만, 남이 잡았으면 거절, /gusta start의 시작 대화가 부르면 거절하고 vibe loop를 안내)
 npx @haeram/gusta vibe task done T012 --tag k3f9   # done@날짜·tasks/done 이동·STATE 행·next, 조정 브랜치에 log·unlanded (미체크·빈 result면 거절, 커밋은 호출자)
 npx @haeram/gusta vibe claim --tag a1b2 --task T001 # 조정 브랜치에서 선점만 (push 대상·깨끗한 트리 불필요). 거절이면 exit 1과 claim.owner·reason(claimed|unlanded)
 npx @haeram/gusta vibe inbox add --kind decided --ref T012 --text '<question> → <choice> (alt: <a>)'  # 결정함 한 줄 (날짜는 CLI, 따옴표·|가 섞이면 --file <path>)
@@ -108,14 +108,27 @@ npx @haeram/gusta vibe checkpoint --tag k3f9 --handoff --next 'continue pending 
 npx @haeram/gusta vibe integration abandon --token <token>  # 이 cohort로 고칠 수 없는 실패 관문을 기록으로 옮김(영수증·성공 캐시 유지) — 마감이 지나면 다음 finish·plan-push가 expired로 옮긴다
 npx @haeram/gusta vibe integration finish --tag <tag> --token <token>  # 끝난 세션의 검수된 관문: 후보가 이미 land에 있으면 landed로 기록, land가 후보에 없는 커밋으로 움직였으면 기록으로 옮김
 npx @haeram/gusta vibe design start --tag d7 --scope "landing hero"  # 이 checkout만 디자인 중으로 (STATE·다른 worktree는 그대로)
-npx @haeram/gusta vibe design verify            # 디자인 마감: ARCH task 검사를 미커밋 트리에서 (batch·CI는 공동 통합으로 미룸)
+npx @haeram/gusta vibe design verify            # 디자인 마감: ARCH task 검사를 미커밋 트리에서 (batch·CI는 공동 통합으로 미룸, E2E는 실행하지 않음)
 npx @haeram/gusta vibe design end               # 디자인 중 표시 해제 — 이어서 커밋 하나
 npx @haeram/gusta vibe check --tier task -- pnpm exec vitest related --run src/a.ts   # 태스크 커밋 직전 한 번: 명령별 시간을 timings.json에 남긴다 (-- 뒤 여러 인자는 경계 보존, 한 인자는 셸 문자열)
-npx @haeram/gusta vibe check --tier batch --tag k3f9 -- pnpm run test:e2e   # 같은 트리에서 통과한 검사는 생략, 무거운 검사는 하나씩
+npx @haeram/gusta vibe check --tier batch --tag k3f9 -- pnpm run test   # 최종 관문의 전체 결정론적 검사: 같은 트리에서 통과한 검사는 생략, 무거운 검사는 하나씩
+npx @haeram/gusta vibe check --heavy -- pnpm run test:e2e   # 제품 단계가 production일 때만: 실패한 CI E2E job 재현 (그 밖의 단계는 거절)
 npx @haeram/gusta vibe preflight --probe-workspace current --probe 'pnpm run test' --allow-tool 'Bash(pnpm run *)'
 ```
 
 batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `next`에 실패한 명령·로그와, 고친 부분만 `--tier task --diff-base <관문 커밋>`으로 먼저 확인하라는 안내가 실립니다.
+
+`vibe check`는 E2E 명령(브라우저·앱 UI를 끝까지 구동하는 검사)을 실행 전에 가려냅니다. 결과의 `stage`는 ARCH의 승인된 제품 지원 결정에서 읽은 제품 단계(`prototype`·`alpha`·`beta`·`production`)이고, 그런 결정이 없으면 `undeclared`입니다 — E2E에서는 production 전으로 취급합니다.
+
+| 실행 | production 전(`undeclared` 포함) | production |
+|---|---|---|
+| `--tier task`, 최종 관문 밖의 임의 명령 | 거절 | 거절 |
+| `--tier batch`·최종 관문의 E2E만 하는 검사 | 건너뜀: 그 검사는 `status: 'skipped'`·`reason: 'e2e-policy'`, 결과 `skipped[]`에 hint. 통과로 보고하지 않음 | 실행 + hint(E2E는 CI에 둔다). 시간 초과만으로 실패해도 재실행하지 않음 |
+| `--tier batch`·최종 관문의 E2E가 섞인 명령 | 실행 + 경고(그 명령에서 E2E를 떼어 내라) | 실행 |
+| 단계 검사(loop의 중간 검사) | E2E 검사를 건너뜀 | E2E 검사를 건너뜀 |
+| 최종 관문 밖의 `--heavy` E2E | 거절 | 허용 |
+
+거절은 규칙과 대신 할 일을 말하는 메시지로 끝나며, 실패한 검사로 세지 않고 통과 캐시를 바꾸지 않습니다. `vibe brief`의 `## verify`에는 `- stage: <단계> — <규칙>` 한 줄이 실립니다. ARCH나 검사 계획이 production 전에 E2E를 선언하고 있으면 `vibe preflight`와 `lint`가 고칠 방법과 함께 경고합니다(실행을 막지 않음). 규칙 전체는 [E2E](branching.md#e2e)에 있습니다.
 
 원격에서 이어갈 현재 상태만 요청하면 `checkpoint --handoff`를 씁니다. 최종 검증·병합·수정 없이 WIP 브랜치를 원격에 보존하고, 최종 반영용 SETTINGS push가 꺼져 있어도 인계 push를 시도합니다. 결과의 원격 브랜치·커밋·`verification.status: unverified`·다음 작업을 함께 전달합니다.
 
@@ -144,6 +157,9 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 | 키 | 뜻 |
 |---|---|
 | `routing[]` (`vibe loop --dry-run`) | 남은 태스크(`--tasks` 범위)마다 `task`·`recommended`(태스크 `run:`)·`run`(실행할 조합)·`source`(`task`·`nearest`·`default`·`explicit`·`escalated`(무진행 뒤 승격)·`none`)·`skipped`(추천을 못 쓴 이유: `not-in-agents`·`not-logged-in`·`not-installed`·`model-unavailable`·`effort-unsupported`·`pinned-tool`·`blocked`) |
+| `launch` (`vibe loop --dry-run`) | `{command, wait}` — `command`는 이번 실행을 시작할 정확한 loop 명령 줄, `wait`는 기다리는 방법 한 문장(하네스에 완료 알림을 주는 백그라운드 도구가 있으면 그것으로, 없으면 blocking 호출 한 번. sleep하며 반복 조회하지 않음) |
+| `objectiveComplete` (`vibe loop` 결과·종료 알림·`loop.json`) | 요청한 범위가 막힘 없이 끝났을 때만 `true`인 계산 값. 판단할 수 없으면 `false` |
+| `continuation` (같은 곳) | `kind`(`done`·`run`·`user`)·`next`(영어 지시 한 줄)·`command`(`kind`가 `run`일 때만: 다음에 실행할 정확한 한 줄). `done`은 보고만, `run`은 `command`를 실행하고 기다림, `user`는 `next`("report to the user:"로 시작)를 사용자에게 보고. 조건은 [종료 영수증](autopilot.md#종료-영수증과-이어가기) |
 | `route` | 실제 dispatch의 `{tool, model, effort, source, recommended}` — loop의 manifest `dispatches[]`·`unit-route` 이벤트·단위 job, `work run`의 attempt `dispatch.route`·`workerRoute`·어댑터 payload. 보고서 done 줄은 `추천 → 실제`(같으면 실제만), 한도로 옮겼으면 뒤에 `(← claude limit, resets 15:45)` |
 
 **사용량 한도 폴백.** 내장 어댑터(`bin/gusta-agent-adapter.mjs`)는 실패를 분류합니다: `usage-limit`(범위 `tool` 또는 `family` — Claude session·weekly는 도구 전체, Opus·Sonnet은 계열)·`rate-limit`·`overloaded`·`auth`이면 stdout에 `{"failure":{kind, scope, tool, family?, model?, resetAt?, message}}` 한 줄을 쓰고 종료 코드 75로 끝납니다(그 밖은 1). 리셋은 Claude `resetsAt`, 없으면 "resets 3:45pm"(로컬, 지난 시각이면 다음 날), Codex "Try again at …"이고, 모르면 30분에서 같은 대상이 반복될 때마다 두 배(최대 5시간)입니다. `usage-limit`·`rate-limit`은 clone 공용 `<git common dir>/gusta/v1/limits.json`(`{tool, family?, reason, resetAt, since, source, hits}`)에 남아 모든 worktree의 `vibe loop`·`work run`·`vibe ab run`·`work scout`·preflight probe가 피하고, 리셋이 지나면 풀립니다. 그런 실패는 `vibe loop`의 단위·사다리·연속 실패와 `work run`의 `max-task-runs`에 세지 않고 같은 태스크를 agents 안 다음 조합으로 다시 띄웁니다(`overloaded`는 같은 조합 1회 재시도 뒤, `auth`는 그 도구를 이번 실행에서 빼고 결정함에 parked). 모두 막히면 `vibe loop`은 첫 리셋이 작업 시간 안이면 모델 호출 없이 기다리고(이벤트 `limit-wait`, manifest `limitWait`), 아니면 `reason:'usage-limit'`·`hint`("<도구> <시각>까지 사용량 한도 — 그 뒤 다시 실행하세요", 알림 attention)로 멈춥니다. `work run`은 `--limit-wait-ms`(기본 5시간) 안의 리셋만 기다리고 아니면 `outcome:'usage-limit'`·`limit`·`hint`로 끝나며, 이후 `work next`는 `action:'usage-limit'`으로 결정함에 남기고 마감하라고 안내합니다. 기록은 loop manifest·결과 `usageLimits[]`, `work run` 결과 `limitHits[]`, 이벤트 `limit-hit`·`route-fallback`·`limit-stop`입니다.

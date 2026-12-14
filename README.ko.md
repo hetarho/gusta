@@ -68,7 +68,7 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 | 단계 | 사람 | GUSTA |
 | --- | --- | --- |
 | `/gusta sketch` | 원하는 것을 말하고 남은 질문에 답합니다. 봐야 정해지면 와이어프레임·프로토타입에서 고릅니다 | 단계별로 아이디어를 구체화해 ARCH·SSOT와 태스크를 쓰고 기획 브랜치에 올리며, 미룬 구상은 `spec/ideation/`에 남깁니다 |
-| `/gusta start` | 없음 — 자리를 비워도 됩니다 | 태스크를 묻지 않고 실행하고, 추천안으로 정하고, 태스크마다 커밋하고, 마감 관문 뒤 한 번 반영합니다 |
+| `/gusta start` | 없음 — 자리를 비워도 됩니다 | 태스크를 묻지 않고 실행하고, 추천안으로 정하고, 태스크마다 커밋하고, 최종 관문 뒤 한 번 반영합니다 |
 | 돌아와서 | 결정함과 보고서를 봅니다 | 승인한 줄은 지웁니다(`/gusta start inbox 정리`). 결정을 바꾸려면 `/gusta sketch`로 |
 
 실행은 사람을 기다리지 않습니다. 과금·데이터 삭제·개인정보·보안 정책, 되돌리기 어렵거나 프로젝트 밖에 영향을 주는 일(force push, 브랜치 삭제, 배포·게시 등)만 주차하고 다른 태스크를 계속합니다.
@@ -156,7 +156,7 @@ npx @haeram/gusta toolkit verify ./sample-kit     # 제작자: 표본 프로젝�
 | 문서 | 내용 |
 | --- | --- |
 | [개발 흐름](docs/workflow.md) | 철학, 핵심 원칙, 전체 스킬, `spec/` 구조, sketch(네 단계·프로토타입), start, 디자인 모드, 설정 |
-| [브랜치·검증](docs/branching.md) | `land` · `land-via` · `push` · `deploy` · `plan` · `version`, 조정 브랜치(`coord`), 단계별 검증과 마감 관문 |
+| [브랜치·검증](docs/branching.md) | `land` · `land-via` · `push` · `deploy` · `plan` · `version`, 조정 브랜치(`coord`), 단계별 검증과 최종 관문 |
 | [오래 맡기기](docs/autopilot.md) | `vibe loop`로 오래 맡기기, `vibe brief` 결정 브리핑 |
 | [병렬 작업](docs/parallel-work.md) | 작업 묶음, 줄기(lane), 세션 여러 개, 워커·리뷰어 |
 | [자가 개선](docs/self-improve.md) | `self-improve`, `self-improve-remote`, `improve` |

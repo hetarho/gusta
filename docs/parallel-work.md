@@ -36,7 +36,7 @@ npx @haeram/gusta work claim T042 --work login --owner agent-a --json
 # 워커는 코드와 자기 태스크의 acceptance/result를 작성하고 커밋
 # 실제 실행 ID를 변수에 넣은 뒤 검증·제출 (예: npm 프로젝트)
 ATTEMPT_ID='claim이 반환한 id'
-# --verify는 선택: 이 태스크의 영향 단위 테스트만 (최종 통합/e2e는 조정자 finish 관문)
+# --verify는 선택: 이 태스크의 영향 단위 테스트만 (전체 검사는 조정자 finish 관문, E2E는 워커가 실행하지 않음)
 npx @haeram/gusta work submit --attempt "$ATTEMPT_ID" --verify 'npx vitest run src/login' --json
 
 # 리뷰어가 고정된 제출물을 선점하고 gusta-review-task로 검토
