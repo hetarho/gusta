@@ -4,19 +4,23 @@
 
 ## 직접 설치하기
 
-### 기본: npx (권장 — Node 프로젝트가 아니어도 됩니다)
+### npx로 설치하기
 
-이 패키지는 스킬을 프로젝트의 `.claude/`·`.codex/`로 복사하는 방식이라, 설치가 끝나면 패키지 자체는 프로젝트에 남을 필요가 없습니다. `package.json` 없이도(Python, Flutter, Go …) 동작하고 `node_modules`도 만들지 않습니다.
+Node.js 20 이상이 필요합니다. 프로젝트에 `package.json`이 없어도 됩니다. Git 저장소 최상위 폴더에서 먼저 설치 계획을 확인하세요.
 
 ```bash
-cd my-project
-npx @haeram/gusta@latest install   # 최초 설치와 이후 업데이트 모두 이 명령
-npx @haeram/gusta@latest check     # 동기화 확인
+npx @haeram/gusta@latest install --dry-run
+npx @haeram/gusta@latest install
+npx @haeram/gusta@latest check
 ```
 
-`@latest`가 실행 때마다 최신 버전을 확인하므로 업데이트도 같은 명령을 다시 실행하면 됩니다. 직접 수정하지 않은 스킬 파일만 새 버전으로 갱신되고, 수정한 파일은 충돌로 알려 줍니다.
+설치한 스킬과 `.gusta-lock.json`을 검토한 뒤 함께 커밋하세요. 새 작업 폴더에는 커밋한 파일만 들어갑니다. 설치 후에는 새 대화를 열어야 스킬을 쓸 수 있습니다.
 
-### 옵션: 개발 의존성으로 버전 고정
+한 도구만 쓴다면 위 세 명령에 똑같이 `--agent claude`나 `--agent codex`를 붙이세요. 두 도구를 따로 업데이트했다면 `npx @haeram/gusta@latest outdated`로 `agentVersions`를 확인하세요. 버전이 서로 다르면 `mixed: true`로 표시하고, 오래된 버전을 기준으로 변경 이력을 보여 줍니다. 도구별 버전이 없는 예전 설치본은 `check`로 실제 파일을 확인하세요.
+
+`install`을 다시 실행하면 스킬을 갱신합니다. 기획 문서 이관과 프로젝트 규칙 확인까지 하려면 [기존 프로젝트 이관](#기존-프로젝트-이관)을 참고하세요.
+
+### 개발 의존성으로 버전 고정하기
 
 CI에서 `lint`를 돌리거나 스킬셋 버전 변경을 PR 리뷰로 관리하고 싶은 Node 프로젝트라면 의존성으로 고정할 수 있습니다.
 
@@ -25,7 +29,7 @@ npm install --save-dev @haeram/gusta   # pnpm add --save-dev @haeram/gusta
 npx @haeram/gusta install
 ```
 
-기본 설치 대상은 현재 프로젝트의 Claude Code와 Codex입니다.
+### 설치 위치
 
 ```text
 <project>/
@@ -34,7 +38,27 @@ npx @haeram/gusta install
 └── .gusta-lock.json
 ```
 
-잠금 파일에는 이 패키지가 설치한 파일과 해시만 기록합니다. 다른 스킬 폴더는 건드리지 않으며, 프로젝트에서 직접 수정한 파일과 충돌하면 설치를 중단합니다.
+잠금 파일에는 마지막 설치에 쓴 패키지 버전과 도구별 버전, 파일 경로, 해시가 기록됩니다. 다른 스킬 폴더는 그대로 둡니다. 직접 수정한 파일과 충돌하면 설치를 중단합니다.
+
+### 설정 확인하기
+
+대화창에서 `/gusta preference`를 입력하거나 터미널에서 `npx @haeram/gusta vibe settings --json`을 실행하면 현재 설정을 볼 수 있습니다. 실행 권한이나 원격 저장 방식을 바꿨다면 `settings`에서 해당 키의 `value`를 확인하세요. `spec/SETTINGS.md`에 같은 키가 여러 줄 있으면 설정 변경과 실행을 중단합니다. 해당 키를 한 줄만 남기고 다시 확인하세요.
+
+### 새 작업 폴더에서 모든 스킬이 바뀌었다고 나올 때
+
+0.22.3부터는 설치한 UTF-8 텍스트 파일의 줄바꿈이 LF에서 CRLF로 바뀌어도 `check`와 `install`이 같은 내용으로 인식합니다. `spec/SETTINGS.md`는 기존 줄바꿈을 유지합니다.
+
+구버전에서 `git status`는 깨끗한데 `check`가 모든 파일을 `changed`로 표시한다면 `git ls-files --eol .claude/skills .codex/skills`로 줄바꿈을 확인하세요. `i/lf w/crlf`는 저장소에 LF로 저장된 파일을 Git이 작업 폴더에 CRLF로 꺼냈다는 뜻입니다.
+
+차이가 줄바꿈뿐이라면 저장소 루트의 `.gitattributes`에 다음 규칙을 추가하고 커밋하세요. 새 작업 폴더에서는 GUSTA 스킬과 설정 파일의 줄바꿈이 LF로 유지됩니다. 이미 편집한 파일은 내용을 확인한 뒤 에디터에서 줄바꿈을 LF로 바꾸고 `check`를 다시 실행하세요.
+
+```gitattributes
+.claude/skills/gusta/** text eol=lf
+.claude/skills/gusta-*/** text eol=lf
+.codex/skills/gusta/** text eol=lf
+.codex/skills/gusta-*/** text eol=lf
+spec/SETTINGS.md text eol=lf
+```
 
 ## CLI 명령
 
@@ -173,6 +197,33 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 
 그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
 
+## 툴킷
+
+여러 프로젝트에서 반복하는 일을 작업 템플릿으로 묶어 두면 다음 프로젝트에서 다시 기획할 필요가 없습니다. `/gusta create-toolkit`에 어떤 작업을 묶을지 알려 주세요. 이전에 시도한 방법과 실패한 이유, 효과가 있었던 방법, 다시 확인할 검사를 추려 새 템플릿을 만듭니다.
+
+### 설치하기
+
+먼저 `toolkit.json`과 템플릿을 확인하세요. 설치와 업데이트 과정에서 툴킷이 지정한 `hooks.license-check` 명령이 실행될 수 있습니다. `--dry-run`은 이 명령을 건너뛰고 설치 계획만 보여 줍니다.
+
+```bash
+npx @haeram/gusta toolkit add ./sample-kit --dry-run
+npx @haeram/gusta toolkit add ./sample-kit --answers answers.json
+npx @haeram/gusta toolkit status
+```
+
+일반 질문에는 터미널에서 답하거나 `--answers`로 JSON 파일을 지정합니다. 답은 `spec/kits/<name>/INTAKE.md`에 들어가므로 비밀값은 별도 입력란이나 환경변수로 전달하세요. 비밀값은 저장소 밖에 보관합니다. `status`로 작업 진행 상황, 산출물, 비밀값 제공 여부와 지출 한도를 확인할 수 있습니다.
+
+설치하면 기획 문서와 작업 목록이 바뀝니다. 구현은 `/gusta`로 시작하세요. `toolkit update ./sample-kit`은 아직 시작하지 않은 작업만 갱신합니다. `toolkit remove sample-kit`은 시작 전인 작업만 지우며 비밀값도 지우려면 `--purge-secrets`를 붙입니다.
+
+### 만들고 검증하기
+
+| 명령 (`npx @haeram/gusta` 뒤에 입력) | 용도 |
+| --- | --- |
+| `toolkit harvest` | 분야별 작업 이력 요약. `--match`로 검색하거나 `--ref`로 관련 결정을 지정 |
+| `toolkit manifest` | `toolkit.json` 항목과 템플릿 작성 규칙 확인 |
+| `toolkit lint ./sample-kit --source .` | 빠진 항목과 원래 프로젝트의 이름, 경로, 작업 번호가 남았는지 검사 |
+| `toolkit verify ./sample-kit` | 예제 프로젝트 사본에 실제로 설치하고 작업을 실행해 결과 확인 |
+
 ## Yammy
 
 일반적인 실행은 `/gusta-yammy`가 담당합니다. 아래는 같은 clone에서 실행을 재개하거나 다른 기기에서 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
@@ -189,7 +240,9 @@ npx @haeram/gusta vibe yammy pick --tag trial01 --commit <selected-sha> --json
 ```
 
 - `open`은 같은 tag면 원래 예산으로 재개합니다. `status`의 `remainingMs`·`canStart`로 새 배정 여부를 판단합니다. 보류한 초안은 `next --reason '<이유>'`로 남깁니다.
+- 작업 폴더 준비에 실패하면 `prepare-failed`가 남고 새 작업을 배정하거나 저장할 수 없습니다. 준비 명령을 고친 뒤 새 tag로 시작하세요. 마감 뒤에는 새 후보를 시작할 수 없지만, 이미 검토한 결과는 실행을 닫기 전까지 저장할 수 있습니다.
 - `save`의 [검토 JSON](../skills/gusta-self-improve/references/workflow.md)은 실제로 검토한 후보의 HEAD와 일치해야 합니다. 원격 실패는 `save --tag <tag>`로 같은 커밋을 재시도합니다.
+- 자동 업로드를 끈 상태에서 저장한 후보는 같은 복제본에서 계속 고를 수 있습니다. 설정을 다시 켜도 이전 후보를 자동으로 올리지 않습니다. 업로드에 실패한 후보는 재시도가 성공할 때까지 목록에 나오지 않습니다.
 - `list`는 검토를 마친 후보만 반환합니다. `pick`은 사용자 선택마다 `--commit`을 반복하며 목록의 전체 SHA를 받습니다. 응답의 새 tag와 작업 공간에서 [검수](branching.md#검증과-push)합니다. 선택만으로는 통합이나 배포가 실행되지 않습니다.
 - 명시적인 배포 요청에는 `vibe deploy --verified-commit <landed-sha> --diff-base <pick-base> --wait-ci`로 양쪽 커밋을 확인합니다. 선택 밖의 변경이 있으면 일반 배포로 우회하지 않습니다.
 
