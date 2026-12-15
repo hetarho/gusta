@@ -1,8 +1,11 @@
 # Changelog
 
-## 0.22.1
+## 0.22.2
 
 Released: 2026-12-15.
+
+The 0.22.1 tag did not reach npm. This release includes those changes and
+fixes solo integration when another session's work has already landed.
 
 - A bare `/gusta` runs remaining work. Open-ended delegation starts Yammy.
   New requirements start collaborative planning with optional visual comparisons

@@ -262,7 +262,6 @@ async function finishCandidate(options, injected, submitted) {
   // A gate past its deadline (failed, or waiting on acceptance nobody ran) or whose checker on this
   // machine is gone is released by the registration and claim below (history: expired, abandoned).
   if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive))) gate = null
-  if (solo && gate && !onlyParticipant(gate, solo)) return pending('solo-other-gate', gate)
   let peers = null
   const view = async () => peers ??= await (injected.view ?? coordView)(context, { tag: options.tag })
   const unknown = (seen) => seen.error || seen.sync?.error || seen.push?.backoff || context.remote && (seen.push?.unpublished || seen.push?.enabled === false)
@@ -276,6 +275,8 @@ async function finishCandidate(options, injected, submitted) {
       gate = null
     }
   }
+  // A solo finish may acknowledge a completed landing, but must never take over a pending one.
+  if (solo && gate && !onlyParticipant(gate, solo)) return pending('solo-other-gate', gate)
   // A waiting or verified gate whose owner session is gone (no live row) is taken over by the session
   // finishing now: the last one to finish carries the waiting cohort to land instead of queueing behind it.
   if (gate && !options.repair && options.tag && gate.owner !== options.tag && gate.token !== options.token && ['waiting-agent', 'verified'].includes(gate.phase)) {

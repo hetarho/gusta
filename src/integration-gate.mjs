@@ -696,7 +696,6 @@ export async function openIntegration(context, injected = {}) {
     if (!current.ok) return current
     const held = current.state.history.find((entry) => entry.held && !entry.published && entry.candidate === localTip)
     if (!held) return { ok: true, value: { none: true } }
-    if (solo && !onlyParticipant(held, solo)) return wait('solo-other-landing', { candidate: held.candidate, land: held.land })
     let base
     try {
       base = await remoteLand(held.land)
@@ -709,6 +708,7 @@ export async function openIntegration(context, injected = {}) {
       return { published }
     }, published && base !== held.candidate ? { publication: { land: held.land, base, candidate: held.candidate } } : {})
     if (base === held.candidate) return mark(held.candidate)
+    if (solo && !onlyParticipant(held, solo)) return wait('solo-other-landing', { candidate: held.candidate, land: held.land })
     if (!base || !await sha(base) || !await ancestor(base, held.candidate)) return wait('held-land-diverged', { candidate: held.candidate, remote: base, land: held.land, automaticRecheck: false,
       nextAction: `The landing held with --no-push (${held.candidate}) is no longer a fast-forward of the remote ${held.land}. Merge the remote ${held.land} into a session branch that contains it and submit that with vibe integration ready; do not force-push.` })
     return mark(held.candidate)
