@@ -16,6 +16,7 @@ import { progressSnapshot, progressState, workSummary, progressChecks } from './
 import { planUnits, mainSessionTasks } from './task-graph.mjs'
 import { checkKey, commitTree, cachedPass, recordPass, withHeavyLock, recordTiming, timingKey } from './check-cache.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
+import { yammyBranch, yammyDeadline } from './yammy-policy.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordWrite, coordView, recordLanded, assertCoordinator } from './vibe-coord.mjs'
 import { readSessions, applyEvent, GROUP_TAG } from './coord-doc.mjs'
@@ -580,6 +581,10 @@ export async function startWork(options, injected = {}) {
   const ownerSession = sourceOwner?.root === context.cwd && sourceOwner.branch === context.workspace.git.branch ? { root: context.cwd, branch: sourceOwner.branch, tag: sourceOwner.tag } : null
   const group = { id: options.name, branch, baseRef, baseCommit, path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify,
     review: 'risky', ownerSession, integrationTag: digest(`${options.name}\n${branch}`).slice(0, 8), ...storedPolicy(options) }
+  if (yammyBranch(context.workspace.git.branch) || yammyBranch(branch)) {
+    if (!adopted || !ownerSession || !group.taskScope || group.push || group.review !== 'all') fail('Yammy는 후보 안에서 --workspace current --tasks <IDs> --review all --push -로만 실행합니다.')
+    await yammyDeadline(context.root, branch)
+  }
   if (group.taskScope) scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: baseCommit }), group)
   await transaction(context.root, (state) => {
     if (Object.hasOwn(state.groups, group.id)) fail('같은 이름의 작업 묶음이 이미 있습니다. work status를 확인하세요.')
@@ -618,6 +623,7 @@ export async function configureWork(options, injected = {}) {
   const board = policy.taskScope ? await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${groupOf(await readRuntime(context.root), options.work).branch}` }) : null
   return transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
+    if (yammyBranch(group.branch) && (policy.push || (policy.review && policy.review !== 'all'))) fail('Yammy의 독립 검토와 발행 격리를 유지하세요.')
     if (policy.taskScope) {
       scopedBoard(board, { ...group, ...policy })
       if (Object.values(state.attempts).some((attempt) => attempt.group === group.id && !['released', 'failed'].includes(attempt.status) && unitTasks(attempt).some((id) => !policy.taskScope.includes(id)))) fail('진행 또는 통합된 태스크를 승인 범위에서 제거할 수 없습니다.')
@@ -1265,7 +1271,8 @@ export async function finishWork(options, injected = {}) {
       const agentChecks = current.agentChecks ?? []
       if (group.ownerSession) {
         const owner = await vibeSession({ targetRoot: group.ownerSession.root })
-        const submitted = await (await openIntegration(owner)).register({ tag: group.ownerSession.tag, verificationCommands: checks, agentChecks })
+        const submitted = owner.yammy ? { ok: false, reason: 'yammy-isolated' }
+          : await (await openIntegration(owner)).register({ tag: group.ownerSession.tag, verificationCommands: checks, agentChecks })
         ready = { commit, at: now(), verified: false, owner: { tag: group.ownerSession.tag, branch: group.ownerSession.branch }, checks, agentChecks }
         integration = { pending: true, reason: 'owning-session-working', coordination: submitted.ok ? 'registered' : submitted.reason }
       } else {

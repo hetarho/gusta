@@ -4,6 +4,7 @@ import path from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { git, gitInput } from './workspace.mjs'
+import { yammyBranch } from './yammy-policy.mjs'
 import { vibeSession, fetchBranch, exists, sha, ancestor, advanceBranch } from './vibe.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { TASK_ID } from './spec-format.mjs'
@@ -115,6 +116,7 @@ const pendingPlanning = (context, result) => ({ schemaVersion: 1, ...result, pen
 // Before planning: merge the plan branch's latest into this checkout.
 export async function vibePlanSync(options = {}) {
   const context = await planContext(options)
+  if (context.yammy) return { schemaVersion: 1, ok: true, action: 'none', reason: 'yammy-isolated' }
   if (!context.plan) return { schemaVersion: 1, ok: true, action: 'none', reason: 'plan-disabled' }
   const tip = await planTip(context)
   if (!(await ancestor(context.root, tip.commit, 'HEAD')) && await dirty(context.root)) fail('커밋하지 않은 변경이 있어 기획 브랜치를 합칠 수 없습니다. 먼저 커밋하세요.')
@@ -145,6 +147,7 @@ async function preservePlan(context, commit, result) {
 // on the remote, fast-forward the local branch otherwise), then merge the result back.
 export async function vibePlanPush(options = {}) {
   const context = await planContext(options)
+  if (context.yammy) fail('Yammy 기획은 후보에만 저장합니다. vibe yammy save를 사용하세요.')
   if (!context.plan) return { schemaVersion: 1, ok: true, pushed: null, reason: 'plan-disabled' }
   const { root, plan } = context
   if (await dirty(root)) fail('커밋하지 않은 변경이 있습니다. 기획 문서를 먼저 커밋하세요.')
@@ -246,10 +249,10 @@ export async function reserveTaskIds(options = {}) {
   const count = Number(options.count ?? 1)
   if (!Number.isSafeInteger(count) || count < 1 || count > 50) fail('--count에는 1~50이 필요합니다.')
   if (!/^[A-Za-z0-9]{2,8}$/.test(options.tag ?? '')) fail('--tag에는 영숫자 2-8자의 세션 tag가 필요합니다.')
-  const shared = Boolean(remote) && context.branches.coordPush
+  const shared = Boolean(remote) && context.settings.values['coord-push']
   const width = (ids) => Math.max(3, ...ids.map((id) => String(id).length))
   for (let attempt = 0; attempt < 5; attempt++) {
-    const tip = await planTip(context)
+    const tip = context.yammy && !context.plan ? { commit: context.workspace.git.head, label: null } : await planTip(context)
     const used = []
     const names = (await git(root, ['ls-tree', '-r', '--name-only', tip.commit, '--', 'spec/tasks'])).split('\n').map((file) => path.basename(file))
     used.push(...names.map(idNumber))
@@ -300,6 +303,7 @@ export async function unpublishedPlanning(root, planCommit) {
   if (planCommit) for (const id of await idsIn(planCommit)) reserved.delete(id)
   if (!reserved.size) return []
   for (const ref of (await git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads'])).split('\n').filter(Boolean)) {
+    if (yammyBranch(ref.slice('refs/heads/'.length))) continue
     for (const id of await idsIn(ref)) reserved.get(id)?.branches.push(ref.slice('refs/heads/'.length))
   }
   return [...reserved.values()].filter((entry) => entry.branches.length)

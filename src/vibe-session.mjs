@@ -6,6 +6,7 @@ import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { readSettings, branchPlan, defaultBranch } from './settings.mjs'
+import { yammyBranch } from './yammy-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
@@ -29,6 +30,12 @@ export async function vibeSession(options = {}, { unborn = false } = {}) {
   const remote = options.remote ?? (remotes.includes('origin') ? 'origin' : remotes[0] ?? null)
   if (options.remote && !remotes.includes(options.remote)) fail(`원격이 없습니다: ${options.remote}`)
   const branches = branchPlan(settings.values, { branch: workspace.git.branch, defaultBranch: await defaultBranch(root) })
+  const yammy = yammyBranch(workspace.git.branch)
+  if (yammy) {
+    const coord = `gusta-${workspace.git.branch.replaceAll('/', '-')}`
+    if ([branches.land, branches.plan, branches.deploy, branches.coord, `${branches.coord}-integration`].includes(coord)) fail('Yammy 조정 브랜치가 프로젝트 브랜치와 겹칩니다.')
+    Object.assign(branches, { coord, coordPush: false, pushTarget: null })
+  }
   const target = branches.pushTarget
-  return { workspace, root, state, settings, branches, push: target ?? '-', remote, target, branch: workspace.git.branch, runtime: runtimeRoot(workspace) }
+  return { workspace, root, state, settings, branches, yammy, push: target ?? '-', remote, target, branch: workspace.git.branch, runtime: runtimeRoot(workspace) }
 }

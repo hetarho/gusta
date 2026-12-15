@@ -1,0 +1,10 @@
+---
+name: gusta-yammy
+description: >-
+  Yammy 자율 개선 진입점. 사용자가 명시하거나 gusta가 위임할 때만 개선 후보를 만들거나 고른 안을 반영한다.
+argument-hint: "[시간·관심 영역 | 후보 보기 | 선택한 후보 반영]"
+---
+
+# gusta-yammy
+
+`gusta-self-improve`에 요청·시간·선택을 그대로 넘긴다. Skill 도구가 없으면 [진행 절차](../gusta-self-improve/SKILL.md)를 따른다. 인자가 없으면 설정 시간 동안 새 후보를 찾는다. 결과 조회·선택은 새 실행을 시작하지 않는다.

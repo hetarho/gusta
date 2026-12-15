@@ -1,4 +1,4 @@
 interface:
   display_name: "Gusta"
-  short_description: "남은 작업 실행, 요구사항 기획, 스스로 찾아 개선하기"
-  default_prompt: "Use $gusta. With no request, run the remaining tasks. Plan new requirements with me unless I explicitly ask for immediate implementation. An open-ended request to take care of things delegates self-improvement."
+  short_description: "남은 작업 실행과 요구사항 기획"
+  default_prompt: "Use $gusta. With no request, run the remaining tasks. Plan new requirements with me unless I explicitly ask for immediate implementation."

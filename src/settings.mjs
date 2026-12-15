@@ -17,6 +17,7 @@ export function agentList(value) {
   return list.length && list.every((item) => AGENT_TOOLS.includes(item)) && new Set(list).size === list.length ? list : null
 }
 
+export const YAMMY_LEVELS = ['performance', 'quality', 'design', 'ux', 'product']
 export const SETTINGS = {
   'prune-branches': { default: true, ...oneOf(true, false),
     note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged, and sketch/* reference branches once only done tasks cite them; false = keep them' },
@@ -52,6 +53,10 @@ export const SETTINGS = {
     note: 'true = with a remote, push the coordination branch at every event (claim, release, inbox, task done, landed, checkpoint, session start and end) so other machines see work that is not pushed yet; false = this clone only, the remote is neither fetched nor pushed' },
   'agent-check-expiry': { default: 'exclude', ...oneOf('exclude', 'hold'),
     note: 'a shared gate whose required agent acceptance nobody observed by its deadline: exclude = the sessions those checks belong to are held out (vibe integration ready --rejoin returns them) and the rest of the cohort lands; hold = the gate waits for the owner (vibe integration approve)' },
+  'yammy-hours': { default: '2', values: 'positive hours', accepts: (value) => /^\d+(?:\.\d+)?$/.test(value) && Number(value) * 3600000 >= 1 && Number(value) * 3600000 < 8e15,
+    note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only' },
+  'yammy-level': { default: 'performance', ...oneOf(...YAMMY_LEVELS),
+    note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. Every candidate still needs a user selection' },
   agents: { default: '?', required: true, values: '?|<claude,codex in fallback order>', accepts: (value) => value === '?' || agentList(value) !== null,
     note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
 }

@@ -29,6 +29,7 @@ const REGISTRATIONS = 50
 const DEFAULT_MODE = 'pair'
 
 async function registerIntegration(context, options, injected) {
+  if (context.yammy) return { registered: false, reason: 'yammy-isolated' }
   const policy = await sessionWorkspacePolicy({ targetRoot: context.root, workspace: context.workspace })
   if (!policy.allowed) return { registered: false, reason: policy.reason }
   const store = await openIntegration(context, injected.integration)
@@ -36,6 +37,7 @@ async function registerIntegration(context, options, injected) {
 }
 
 async function endIntegration(context, tag, injected) {
+  if (context.yammy) return { closed: false, reason: 'yammy-isolated' }
   const policy = await sessionWorkspacePolicy({ targetRoot: context.root, workspace: context.workspace })
   if (!policy.allowed) return { closed: false, reason: policy.reason }
   return (await openIntegration(context, injected.integration)).end({ tag, reason: 'session-ended' })
@@ -56,7 +58,7 @@ export async function coordFor(context, injected = {}) {
   // holds code under this name is refused by the store itself.
   const code = [context.branches.land, context.branches.deploy, context.branches.plan].filter(Boolean)
   if (code.includes(branch)) fail(`조정 브랜치 이름 ${branch}은(는) land·deploy·plan 브랜치와 같습니다. spec/SETTINGS.md coord를 다른 이름으로 고치세요(/gusta preference).`, code)
-  const file = path.join(context.runtime, RECORD)
+  const file = context.yammy ? path.join(context.runtime, 'yammy', branch, RECORD) : path.join(context.runtime, RECORD)
   const record = (await readJSON(file)) ?? {}
   const open = (name) => openCoord({ cwd: context.root, branch: name, push, remote: context.remote }, injected.coord)
   if (record.branch && record.branch !== branch) {

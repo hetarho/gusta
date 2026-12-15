@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-- A bare `/gusta` runs remaining work. Open-ended delegation starts self-improvement.
+- A bare `/gusta` runs remaining work. Open-ended delegation starts Yammy.
   New requirements start collaborative planning with optional visual comparisons
   through task creation. Explicit implementation requests run immediately.
+- `/gusta-yammy` explores improvements within a time budget and scope.
+  Defaults are `yammy-hours: 2` and `yammy-level: performance`. Each option
+  has its own worktree and branch. Only user-selected changes go through
+  integration. The release step checks both branch tips.
 - Request runs include revised tasks and skip unrelated routing previews.
   Status reuses a single integration snapshot and flags newer planning work.
 - **Remote behavior change for existing installations.** With a remote,

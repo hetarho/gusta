@@ -45,7 +45,9 @@ If approval is unavailable, give me the three commands to run from the project r
 ```text
 /gusta                                 ← find and run remaining work
 /gusta finish the remaining tasks      ← same, with optional scope and deadline
-/gusta use your judgment               ← find, review and fix opportunities for improvement
+/gusta-yammy                           ← explore improvements within your preferences
+/gusta-yammy optimize for 30 minutes    ← override the duration once
+/gusta-yammy apply only option 2        ← verify and integrate the selected change
 /gusta the list needs filters          ← plan together through decisions and tasks
 /gusta implement list filters now      ← update the spec and tasks, implement and verify
 ```
@@ -95,9 +97,15 @@ Running sessions and their claims, the decision inbox, finished tasks not landed
 
 Spec documents are written in compact English; interviews, questions and reports use your language.
 
-### One entry — `/gusta`
+### Two commands
 
-Use `/gusta <request>` (`$gusta` in Codex). GUSTA asks about the intended outcome only when it is ambiguous. You can also name any of the following skills explicitly.
+Use `/gusta` to plan and build, and `/gusta-yammy` to find improvements (in Codex, `$gusta` and `$gusta-yammy`). Open-ended delegation through `/gusta` also uses Yammy.
+
+Yammy starts with a two-hour budget for performance optimizations. Set defaults with `/gusta preference yammy-hours 3` and `/gusta preference yammy-level ux`. Each level adds scope, from performance through quality, design, UX and product planning.
+
+Each reviewed option lives on a separate `yammy/<tag>/<number>` branch from the same base. Ask `/gusta-yammy show candidates` to compare the evidence. Only selected changes proceed to integration. [Selection and deployment](docs/self-improve.md)
+
+You can also name these skills explicitly through `/gusta`.
 
 | `/gusta <name>` | When |
 | --- | --- |
@@ -108,15 +116,13 @@ Use `/gusta <request>` (`$gusta` in Codex). GUSTA asks about the intended outcom
 | `doc-review` | Tidy SSOT documents without changing what they mean |
 | `create-narrative` | The whole spec told as a story; no new decisions |
 | `improve` | A large or risky improvement, such as a big refactor: variants run the same task (`vibe ab bench`), compared by tokens, time and passing checks; your pick goes to planning |
-| `self-improve` | Find and fix on its own, locally and without a PR: your session approves the proposals, and reviewed changes join the shared verification and integration |
-| `self-improve-remote` | Find and fix on its own, as a PR, within a scope and budget you delegate once: measured, implemented, independently reviewed |
 | `create-toolkit` | Package what this project learned the hard way, the lessons you pick, so another project implements it in one pass ([Toolkits](#toolkits)) |
 | `init` | First settings: only the unset ones (branch strategy, version bumps, the gusta block in CLAUDE.md/AGENTS.md, AI tools) |
 | `preference` | Show `spec/SETTINGS.md` as a table, or change only the values you name |
 | `update` | Update the package: reinstall the skills, migrate `spec/`, check project rules, land the verified update |
 | `send-issue` | Report a skill problem: reviews how GUSTA behaved this session and, once you confirm, files anonymized findings on [hetarho/gusta](https://github.com/hetarho/gusta/issues) |
 
-The 21 `gusta-*` skills behind the entry are internal. Claude Code hides them from the `/` menu, and a typed `/gusta-<name>` no longer runs. Codex cannot hide a skill, so its picker still lists all 22. `/gusta` never recommends seven steps the skills above call, and runs one only when you name it: `create-architecture`, `create-ssot`, `update-ssot`, `create-task`, `implement-task`, `review-task`, `manage-work`.
+Claude Code exposes two commands. Codex lists all 23 skills, including the 21 internal skills.
 
 ### CLI essentials
 
@@ -165,7 +171,7 @@ The detailed guides are written in Korean.
 | [Branching & verification](docs/branching.md) | `land` · `land-via` · `push` · `deploy` · `plan` · `version`, the coordination branch (`coord`), verification tiers and the final gate |
 | [Autopilot](docs/autopilot.md) | Long unattended runs with `vibe loop`, decision briefs with `vibe brief` |
 | [Parallel work](docs/parallel-work.md) | Work groups, lanes, multiple sessions, workers and reviewers |
-| [Self-improvement](docs/self-improve.md) | `self-improve`, `self-improve-remote`, `improve` |
+| [Self-improvement](docs/self-improve.md) | Yammy time, scope, selection and deployment |
 | [CLI](docs/cli.md) | Install options, every command, migrating existing projects |
 | [Contributing](CONTRIBUTING.md) | Developing this repository and releasing |
 

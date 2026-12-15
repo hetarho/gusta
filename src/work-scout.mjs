@@ -5,6 +5,7 @@ import { inspectProviders, sessionRoute, providerFlags } from './work-providers.
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
+import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 
@@ -21,13 +22,16 @@ export async function workScout(options = {}, injected = {}) {
   const workspace = path.resolve(options.targetRoot ?? process.cwd())
   const settings = (await readSettings({ targetRoot: workspace })).values
   const inspected = await inspectWorkspace({ targetRoot: workspace })
+  const deadline = inspected.git ? await yammyDeadline(runtimeRoot(inspected), inspected.git.branch, deps.now) : null
   // The CLI assigns the tool·model·effort within SETTINGS agents (--provider only when the person names one).
   const route = await sessionRoute(options, 'scout', { root: workspace, runtime: inspected.git ? runtimeRoot(inspected) : null, inspect: deps.inspect, ...(deps.catalog ? { catalog: deps.catalog } : {}), now: deps.now })
   const provider = route.tool
   const flags = await deps.flags(provider, { env: options.env ?? process.env })
+  if (deadline !== null && deadline <= deps.now()) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
   const measuredWorkspace = settings['usage-measurement'] ? inspected : null
   const measurementRun = measuredWorkspace ? usageRun(true, measuredWorkspace.git ? runtimeRoot(measuredWorkspace) : path.join(workspace, '.tmp/gusta/v1')) : null
-  const job = { schemaVersion: 1, role: 'scout', workspace, prompt, timeoutMs, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const budget = deadline === null ? timeoutMs : Math.max(1, Math.min(deadline - deps.now(), timeoutMs))
+  const job = { schemaVersion: 1, role: 'scout', workspace, prompt, timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   let result, failure
   let measurement
   // Provider progress stays out of the returned JSON; only a short failure tail is kept.

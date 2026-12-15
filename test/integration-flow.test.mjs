@@ -645,6 +645,8 @@ test('finish --no-push lands the verified candidate on the local land only; the 
   assert.equal(held.ok, true, JSON.stringify(held))
   assert.deepEqual([held.held, held.pushed, await remoteTip()], [true, null, before])
   assert.equal((await git(root, 'rev-parse', 'delivery')).trim(), held.landed)
+  const other = await finalizeIntegration({ targetRoot: session.root, tag: 'pick0001', solo: true })
+  assert.deepEqual([other.reason, await remoteTip()], ['solo-other-landing', before])
   const published = await finalizeIntegration({ targetRoot: session.root, tag: 'hold0001' })
   assert.equal(published.ok, true, JSON.stringify(published))
   assert.equal(await remoteTip(), held.landed)

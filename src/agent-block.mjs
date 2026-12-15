@@ -14,7 +14,7 @@ export const BEGIN_PREFIX = '<!-- gusta:begin'
 export const END_MARKER = '<!-- gusta:end -->'
 const BEGIN = `${BEGIN_PREFIX} managed by gusta: do not edit inside this block (gusta-update rewrites it with "gusta agent-block"); write project rules outside it -->`
 // Loaded into every session of the target project: short, agent-neutral, nothing project-specific.
-// It names the single entry in both agents' forms (`/gusta`, `$gusta`) and no internal skill.
+// Both agents have a general entry and an explicit Yammy command.
 // The first bullet depends on SETTINGS auto-call: CALL tells the conversation to invoke the entry
 // itself, NAME makes the GUSTA skills opt-in (used only when the message names gusta).
 // A rule in this file does not outweigh a skill description that matches the request: with NAME
@@ -37,7 +37,7 @@ const body = (autoCall) => [
   '',
   'This project is built spec-first with GUSTA. `spec/` is the source of truth and code follows it.',
   '',
-  autoCall ? CALL : NAME,
+  (autoCall ? CALL : NAME) + ' For an explicit `/gusta-yammy` (`$gusta-yammy` in Codex), invoke that skill directly. Save independent proposals and integrate only the user’s selection.',
   '- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.',
   `- ${NO_E2E}`,
 ]

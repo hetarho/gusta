@@ -45,7 +45,9 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 ```text
 /gusta                                ← 남은 구현을 찾아 실행
 /gusta 남은 작업 해줘                  ← 같은 동작, 범위와 기한도 지정 가능
-/gusta 알아서 해줘                     ← 개선할 곳을 스스로 찾고 검토해 수정
+/gusta-yammy                          ← 설정 시간 동안 독립적인 개선 후보 만들기
+/gusta-yammy 30분 동안 성능 개선해줘    ← 이번 실행에만 시간 지정
+/gusta-yammy 2번만 반영해줘             ← 앞에서 확인한 2번 후보만 검증해 반영
 /gusta 목록에 필터가 필요해             ← 함께 기획하고 결정·태스크까지 저장
 /gusta 목록 필터를 지금 바로 구현해줘    ← 필요한 결정과 태스크를 갱신하고 구현·검증
 ```
@@ -93,9 +95,15 @@ npx @haeram/gusta@latest install    # 이후 업데이트도 같은 명령
 
 spec 문서는 영어 압축 표기로, 인터뷰·질문·보고는 사용자 언어로 씁니다.
 
-### 진입점 하나 — `/gusta`
+### 두 명령으로 사용하기
 
-명령은 `/gusta <요청>` 하나입니다(Codex는 `$gusta`). 목적이 갈릴 때만 원하는 결과를 한 번 묻습니다. 아래 이름으로 실행할 기능을 직접 지정할 수도 있습니다.
+`/gusta`는 기획과 구현, `/gusta-yammy`는 스스로 문제를 찾고 개선안을 만드는 명령입니다(Codex는 `$gusta`·`$gusta-yammy`). 기존 `/gusta 알아서 해줘`도 Yammy로 이어집니다.
+
+Yammy는 기본 2시간 동안 성능을 개선합니다. `/gusta preference yammy-hours 3`과 `/gusta preference yammy-level ux`처럼 프로젝트에 맞게 조절하세요. 범위는 성능 → 코드 품질 → 디자인 → UX → 제품 기획 순으로 넓어집니다.
+
+각 후보는 같은 기준에서 시작한 `yammy/<tag>/<번호>` 브랜치에 저장됩니다. `/gusta-yammy 후보 보여줘`로 근거와 검사 결과를 보고, 원하는 것만 선택하세요. 선택 전에는 통합·배포 브랜치가 그대로입니다. [설정과 선택 반영](docs/self-improve.md)
+
+`/gusta`에서 아래 이름으로 기능을 지정할 수도 있습니다.
 
 | `/gusta <이름>` | 언제 |
 | --- | --- |
@@ -106,15 +114,13 @@ spec 문서는 영어 압축 표기로, 인터뷰·질문·보고는 사용자 �
 | `doc-review` | SSOT를 의미를 바꾸지 않고 정리할 때 |
 | `create-narrative` | spec 전체를 읽기 좋은 이야기로 — 새 결정 없음 |
 | `improve` | 크거나 위험한 개선(대규모 리팩터링 등): 변형마다 같은 작업을 돌려(`vibe ab bench`) 토큰·시간·검사 통과로 비교, 고른 안은 기획으로 |
-| `self-improve` | 알아서 찾아 고치기(로컬, PR 없음): 이 세션이 제안을 승인, 검토된 결과는 공동 검수·통합으로 |
-| `self-improve-remote` | 알아서 찾아 고치기(PR): 한 번 위임한 범위·예산 안에서 측정·구현·독립 검토 |
 | `create-toolkit` | 헤매며 알아낸 것 중 고른 교훈을, 다른 프로젝트가 한 번에 구현할 툴킷으로([툴킷](#툴킷)) |
 | `init` | 첫 설정: 미정인 것만(브랜치 전략, 자동 버전, CLAUDE.md·AGENTS.md의 gusta 블록, AI 도구) |
 | `preference` | `spec/SETTINGS.md`를 표로 보거나, 말한 값만 바꿀 때 |
 | `update` | 패키지 업데이트: 스킬 재설치, `spec/` 이관, 규칙 대조, 검증된 결과 반영 |
 | `send-issue` | 스킬 문제 보고: 이 세션의 GUSTA 동작을 돌아보고, 확인하면 익명화해 [hetarho/gusta](https://github.com/hetarho/gusta/issues)에 올림 |
 
-`gusta-*` 21종은 내부 스킬입니다. Claude Code는 `/` 메뉴에서 숨기고, `/gusta-<이름>`을 입력해도 실행하지 않습니다. Codex는 숨길 수 없어 선택 목록에 22종이 다 보입니다. 위 스킬이 부르는 단계 7종은 `/gusta`가 추천하지 않고 이름을 댈 때만 실행합니다: `create-architecture`, `create-ssot`, `update-ssot`, `create-task`, `implement-task`, `review-task`, `manage-work`.
+나머지 21개는 내부 스킬입니다. Claude Code의 `/` 메뉴에는 두 명령이 보입니다. Codex는 선택 목록에 23개가 모두 보이지만 두 진입점만 쓰면 됩니다.
 
 ### 핵심 CLI
 
@@ -161,7 +167,7 @@ npx @haeram/gusta toolkit verify ./sample-kit     # 제작자: 표본 프로젝�
 | [브랜치·검증](docs/branching.md) | `land` · `land-via` · `push` · `deploy` · `plan` · `version`, 조정 브랜치(`coord`), 단계별 검증과 최종 관문 |
 | [오래 맡기기](docs/autopilot.md) | `vibe loop`로 오래 맡기기, `vibe brief` 결정 브리핑 |
 | [병렬 작업](docs/parallel-work.md) | 작업 묶음, 줄기(lane), 세션 여러 개, 워커·리뷰어 |
-| [자가 개선](docs/self-improve.md) | `self-improve`, `self-improve-remote`, `improve` |
+| [자가 개선](docs/self-improve.md) | Yammy 시간·범위·후보 선택과 배포 |
 | [CLI](docs/cli.md) | 설치 옵션, 전체 명령, 기존 프로젝트 이관 |
 | [기여하기](CONTRIBUTING.md) | 저장소 개발과 릴리스 |
 

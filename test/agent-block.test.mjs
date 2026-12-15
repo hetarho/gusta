@@ -36,13 +36,13 @@ const deps = (agents, setting = true, autoCall = true) => ({ installedAgents: as
 const targets = async (root, agents) => (await agentBlockTargets(root, deps(agents))).targets.map((target) => [target.path, target.agents])
 const read = (root, name) => readFile(path.join(root, name), 'utf8')
 
-test('블록: 마커 한 쌍과 영어 본문 6줄 이내, 단일 진입점만 가리키고 E2E 규칙 한 줄을 싣고 경고는 주석 안에만 둔다', () => {
+test('블록: 마커 한 쌍과 영어 본문 6줄 이내, 두 진입점만 가리키고 E2E 규칙 한 줄을 싣고 경고는 주석 안에만 둔다', () => {
   for (const block of [BLOCK, PLAIN]) blockShape(block)
   // auto-call (default true, never asked) changes the first rule alone: invoke the entry first, or only when the message names it.
   assert.deepEqual([SETTINGS['auto-call'].default, SETTINGS['auto-call'].required, SETTINGS['auto-call'].values], [true, undefined, 'true|false'])
   assert.equal(renderBlock('\n', true), BLOCK)
   assert.deepEqual(BLOCK.split('\n').filter((line, index) => index !== 5), PLAIN.split('\n').filter((line, index) => index !== 5))
-  const [call, name] = [BLOCK, PLAIN].map((block) => block.split('\n')[5])
+  const [call, name] = [BLOCK, PLAIN].map((block) => block.split('\n')[5].split(' For an explicit ')[0])
   // false is a real off switch: the gusta skill's description defers to the token the block opens with,
   // because a rule in this file alone does not outweigh a skill description that matches the request.
   assert.equal(name, "- `auto-call: off`. GUSTA skills are opt-in in this project. Invoke `gusta` or a `gusta-*` skill only when the user's message contains `gusta` (`/gusta <request>`, `$gusta <request>` in Codex) or a GUSTA skill running in this conversation calls for one. Handle every other request or question without them, even one a GUSTA skill's description matches. Implement only on a child branch.")
@@ -62,10 +62,11 @@ function blockShape(block) {
   assert.equal(lines.length, 10)
   const body = lines.slice(1, -1).filter(Boolean)
   assert.ok(body.length <= 6, `본문 ${body.length}줄`)
-  assert.doesNotMatch(body.join('\n'), /do not edit|[/$]gusta-|[가-힣]/)
-  // One entry in both agents' forms; no internal gusta-* skill is named, in the marker comment aside.
+  assert.doesNotMatch(body.join('\n'), /do not edit|[/$]gusta-(?!yammy\b)|[가-힣]/)
+  // Both public entries in both agents' forms. No internal skills in the instructions.
   assert.match(body[2], /`\/gusta <request>`[^\n]*`\$gusta <request>` in Codex/)
-  assert.deepEqual([...body.join('\n').matchAll(/gusta-[a-z-]+/g)].map((match) => match[0]), [])
+  assert.deepEqual([...body.join('\n').matchAll(/gusta-[a-z-]+/g)].map((match) => match[0]), ['gusta-yammy', 'gusta-yammy'])
+  assert.match(body[2], /explicit .\/gusta-yammy.*\$gusta-yammy.*directly/)
   assert.ok(body.includes('- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.'))
   // The E2E rule for a session working in the project: one bullet, the policy sentence verbatim.
   const e2e = body.filter((line) => /E2E/.test(line))

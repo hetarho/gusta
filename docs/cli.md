@@ -173,6 +173,26 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 
 그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
 
+## Yammy
+
+일반적인 실행은 `/gusta-yammy`가 담당합니다. 아래는 같은 clone에서 실행을 재개하거나 다른 기기에서 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
+
+```bash
+npx @haeram/gusta vibe yammy open --tag trial01 --hours 1.5 --json
+npx @haeram/gusta vibe yammy status --tag trial01 --json
+# 구현과 별도 검토가 끝난 후
+npx @haeram/gusta vibe yammy save --tag trial01 --file <review.json> --json
+npx @haeram/gusta vibe yammy next --tag trial01 --json
+npx @haeram/gusta vibe yammy close --tag trial01 --json
+npx @haeram/gusta vibe yammy list --tag trial01 --json
+npx @haeram/gusta vibe yammy pick --tag trial01 --commit <selected-sha> --json
+```
+
+- `open`은 같은 tag면 원래 예산으로 재개합니다. `status`의 `remainingMs`·`canStart`로 새 배정 여부를 판단합니다. 보류한 초안은 `next --reason '<이유>'`로 남깁니다.
+- `save`의 [검토 JSON](../skills/gusta-self-improve/references/workflow.md)은 실제로 검토한 후보의 HEAD와 일치해야 합니다. 원격 실패는 `save --tag <tag>`로 같은 커밋을 재시도합니다.
+- `list`는 검토를 마친 후보만 반환합니다. `pick`은 사용자 선택마다 `--commit`을 반복하며 목록의 전체 SHA를 받습니다. 응답의 새 tag와 작업 공간에서 [검수](branching.md#검증과-push)합니다. 선택만으로는 통합이나 배포가 실행되지 않습니다.
+- 명시적인 배포 요청에는 `vibe deploy --verified-commit <landed-sha> --diff-base <pick-base> --wait-ci`로 양쪽 커밋을 확인합니다. 선택 밖의 변경이 있으면 일반 배포로 우회하지 않습니다.
+
 ## 기존 프로젝트 이관
 
 `/gusta update`는 새 버전 확인 → 프로젝트 규칙 조사 → 설치·구조 이관 → 문서·설정·실제 실행 대조 → lint → 커밋을 수행합니다. 최신 버전이어도 조사를 생략하지 않습니다. 실제 정책 차이는 프레임워크 기본 절차에 맞추는 안과 원문·범위·영향을 보여 주고 괜찮은지 확인한 뒤 반영합니다.

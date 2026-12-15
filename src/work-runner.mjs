@@ -7,6 +7,7 @@ import { builtInAdapter, adapterArgs } from './work-providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, runLabel } from './agent-route.mjs'
 import { quoteLine, quoteFields, runValue, EFFORTS } from './spec-format.mjs'
+import { yammyDeadline } from './yammy-policy.mjs'
 import { loopHint } from './loop-control.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
@@ -154,6 +155,7 @@ export async function runWork(options, deps = {}) {
   let limitHold = null, limitStopped = null
   const holding = () => Boolean(limitHold) && Date.now() < limitHold.until
   const stored = groupOf(await readRuntime(context.root), options.work)
+  const deadline = await yammyDeadline(context.root, stored.branch)
   const verify = tierChecks(options, stored, 'unit')
   const taskVerify = options.taskVerify ?? stored.verify?.task ?? []
   const groupVerify = options.groupVerify ?? stored.verify?.group ?? []
@@ -248,6 +250,16 @@ export async function runWork(options, deps = {}) {
     try { if (process.platform === 'win32') job.child.kill('SIGTERM'); else process.kill(-job.child.pid, 'SIGTERM') } catch {}
   }
   const stop = () => { interrupted = true; stopping = true; abort.abort(); for (const job of jobs.values()) kill(job) }
+  let budgetTimer
+  if (deadline !== null) {
+    run.yammyDeadline = new Date(deadline).toISOString()
+    const arm = () => {
+      const left = deadline - Date.now()
+      if (left <= 0) { run.yammyExpired = true; stop() }
+      else budgetTimer = setTimeout(arm, Math.min(left, 2147483647))
+    }
+    arm()
+  }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
   // A detached host forwards its signals here; one that arrived before registration stops at once.
@@ -682,6 +694,7 @@ export async function runWork(options, deps = {}) {
         if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
       })
     } finally {
+      clearTimeout(budgetTimer)
       clearInterval(timer)
       await heartbeat
       process.off('SIGINT', stop); process.off('SIGTERM', stop); options.stopSignal?.removeEventListener('abort', stop)
@@ -699,7 +712,7 @@ export async function runWork(options, deps = {}) {
   return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, snapshot, snapshotError, finish, finishError, pruned, pruneError, summary: board.summary,
     ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
     ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) } : {}),
-    outcome: outcomeFor(board),
+    outcome: outcomeFor(board), ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),
     remaining: board.tasks.map(({ id, waitingOn, runtimeStatus, attempt }) => ({ id, waitingOn, runtimeStatus, attempt: attempt?.id ?? null })),
     attempts: attempts.map(({ id, taskId, status, reason }) => ({ id, taskId, status, reason })) }
 }

@@ -1,0 +1,222 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { writeFile, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
+import { vibeSettings, parseSettings } from '../src/settings.mjs'
+import { vibeYammy } from '../src/vibe-yammy.mjs'
+import { vibePush, vibeDeploy, vibeStatus, vibeBeat } from '../src/vibe.mjs'
+import { reserveTaskIds, vibePlanPush, vibePlanSync } from '../src/vibe-plan.mjs'
+import { vibeIntegration } from '../src/integration-run.mjs'
+
+const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+async function project(t, { remote = true, level = 'design' } = {}) {
+  const { root, temporary } = await fixture(t, 0)
+  const origin = path.join(temporary, 'bare.git')
+  await vibeSettings({ targetRoot: root, set: ['land=main', 'deploy=release', 'agents=codex', 'version=off', 'yammy-hours=1.5', 'yammy-level=' + level] })
+  await git(root, 'add', '.')
+  await git(root, 'commit', '-qm', 'settings')
+  await git(root, 'branch', 'release')
+  const base = await git(root, 'rev-parse', 'HEAD')
+  if (remote) {
+    await execute('git', ['init', '-q', '--bare', '-b', 'main', origin])
+    await git(root, 'remote', 'add', 'origin', origin)
+    await git(root, 'push', '-q', 'origin', 'main', 'release')
+  }
+  const run = (step, options = {}, injected) => vibeYammy({ tag: 'run01', step, targetRoot: root, ...options }, injected)
+  const review = async (item, name, data = {}) => {
+    await writeFile(path.join(item.targetRoot, name), name)
+    await git(item.targetRoot, 'add', '.')
+    await git(item.targetRoot, 'commit', '-qm', 'candidate')
+    const head = await git(item.targetRoot, 'rev-parse', 'HEAD')
+    const file = path.join(temporary, name + '.json')
+    await writeFile(file, JSON.stringify({ head, title: name, evidence: 'measured', checks: 'fast check', author: 'writer', reviewer: 'checker', passed: true, verdict: 'approved', level: 'performance', ...data }))
+    return file
+  }
+  return { root, temporary, origin, base, run, review }
+}
+
+test('Yammy preferences and a one-run override freeze a single budget across restarts and rounds', async (t) => {
+  for (const value of ['0', '-1', 'Infinity', '2h', 'true', '?']) assert.equal(parseSettings('# SETTINGS\n- yammy-hours: ' + value).errors.length, 1)
+  assert.equal(parseSettings('# SETTINGS\n- yammy-level: any').errors.length, 1)
+  const { run, root } = await project(t, { remote: false })
+  let time = Date.now()
+  const clock = { now: () => time }
+  const first = await run('open', {}, clock)
+  assert.deepEqual([first.hours, first.remainingMs, first.level], [1.5, 5400000, 'design'])
+  time += 3600000
+  const again = await run('open', { hours: 8 }, clock)
+  assert.deepEqual([again.targetRoot, again.deadline, again.remainingMs], [first.targetRoot, first.deadline, 1800000])
+  const next = await run('next', { reason: 'no evidence' }, clock)
+  assert.equal(next.base, first.base)
+  assert.equal(next.deadline, first.deadline)
+  time += 1800000
+  assert.equal((await run('status', {}, clock)).canStart, false)
+  await assert.rejects(run('next', { reason: 'skip' }, clock), /마감/)
+  assert.equal((await run('close')).closed, true)
+  await assert.rejects(run('open', { hours: '-1' }), /양수/)
+  const override = await run('open', { tag: 'run02', hours: '0.5' }, clock)
+  assert.equal(override.remainingMs, 1800000)
+  assert.match(await readFile(path.join(root, 'spec/SETTINGS.md'), 'utf8'), /yammy-hours: 1.5/)
+})
+
+test('isolated drafts do not join the common gate, publish planning or move release, even with push enabled', async (t) => {
+  const { root, run, base, origin } = await project(t)
+  await vibeSettings({ targetRoot: root, set: ['push=true', 'plan=-'] })
+  await git(root, 'commit', '-qam', 'publish land')
+  await git(root, 'push', '-q', 'origin', 'main')
+  await vibeBeat({ targetRoot: root, tag: 'other01', mode: 'pair' })
+  const { targetRoot } = await run('open')
+  await vibeBeat({ targetRoot, tag: 'run01', mode: 'pair' })
+  const status = await vibeStatus({ targetRoot: root })
+  assert.ok(!status.others.some((entry) => entry.tag === 'run01'))
+  assert.ok(!status.integration?.participants?.some((entry) => entry.tag === 'run01'))
+  assert.equal((await vibePlanSync({ targetRoot })).reason, 'yammy-isolated')
+  const reserved = await reserveTaskIds({ targetRoot, tag: 'run01' })
+  assert.ok(reserved.published && reserved.ids.length === 1)
+  for (const action of [vibePlanPush, vibePush, vibeDeploy]) await assert.rejects(action({ targetRoot }), /Yammy/)
+  for (const step of ['ready', 'finish']) await assert.rejects(vibeIntegration({ step, targetRoot, tag: 'run01' }), /Yammy/)
+  assert.equal(await git(origin, 'rev-parse', 'release'), base)
+  assert.equal(await git(origin, 'rev-parse', 'main'), await git(root, 'rev-parse', 'HEAD'))
+})
+
+test('scope, independent approval, a clean tree and the reviewed commit are required before saving', async (t) => {
+  const { run, review } = await project(t, { remote: false, level: 'performance' })
+  const first = await run('open')
+  const file = await review(first, 'change')
+  const input = JSON.parse(await readFile(file, 'utf8'))
+  for (const [change, message] of [[{ level: 'ux' }, /범위/], [{ reviewer: 'writer' }, /독립/], [{ passed: false }, /통과/], [{ head: 'f'.repeat(40) }, /HEAD/]]) {
+    await writeFile(file, JSON.stringify({ ...input, ...change }))
+    await assert.rejects(run('save', { file }), message)
+  }
+  await writeFile(file, JSON.stringify(input))
+  const result = await run('save', { file })
+  assert.equal(result.sessionBranch.reason, 'no-remote')
+  assert.equal((await run('save')).saved, result.saved)
+  await writeFile(path.join(first.targetRoot, 'dirty'), 'keep')
+  await assert.rejects(run('save', { file }), /미완료/)
+  assert.equal((await run('close')).incomplete, false)
+  await assert.rejects(run('next'), /마감/)
+})
+
+test('a fresh clone selects exactly one reviewed change and explicit verification gates land and deploy', async (t) => {
+  const { root, temporary, origin, base, run, review } = await project(t)
+  await writeFile(path.join(root, 'local.txt'), 'untouched')
+  const first = await run('open')
+  const saved1 = await run('save', { file: await review(first, 'fast.txt') })
+  assert.equal(saved1.sessionBranch.pushed, true)
+  const second = await run('next')
+  assert.equal(await git(second.targetRoot, 'rev-parse', 'HEAD'), base)
+  const saved2 = await run('save', { file: await review(second, 'pretty.txt', { level: 'design' }) })
+  await run('close')
+  assert.equal(await git(origin, 'rev-parse', second.branch), saved2.saved)
+  assert.equal(await git(origin, 'rev-parse', 'main'), base)
+  assert.equal(await git(origin, 'rev-parse', 'release'), base)
+  const other = path.join(temporary, 'other')
+  await execute('git', ['clone', '-q', origin, other])
+  await git(other, 'branch', 'release', 'origin/release')
+  await git(other, 'config', 'user.name', 'Test')
+  await git(other, 'config', 'user.email', 'test@example.com')
+  const call = async (...args) => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'yammy', ...args, '--json'], { cwd: other })).stdout)
+  const listed = await call('list')
+  assert.deepEqual(listed.candidates.map((item) => item.commit), [saved1.saved, saved2.saved])
+  await assert.rejects(run('pick'), /전체 SHA/)
+  await assert.rejects(run('pick', { commit: [base] }), /선택한 SHA/)
+  const picked = await call('pick', '--tag', 'run01', '--commit', saved2.saved)
+  assert.equal(await git(other, 'rev-parse', 'main'), base)
+  assert.equal(await git(picked.targetRoot, 'diff', '--name-only', base), 'pretty.txt')
+  assert.equal(await git(picked.targetRoot, 'log', '--format=%P', '-1'), base)
+  assert.equal(await readFile(path.join(root, 'local.txt'), 'utf8'), 'untouched')
+  const finish = await vibeIntegration({ step: 'finish', targetRoot: picked.targetRoot, tag: picked.tag, solo: true, noPush: true, verify: ['node --version'] })
+  assert.ok(finish.ok && finish.verified, JSON.stringify([finish.reason, finish.error]))
+  assert.equal(await git(other, 'rev-parse', 'release'), base)
+  const approved = { targetRoot: other, verifiedCommit: finish.landed, diffBase: base }
+  await assert.rejects(vibeDeploy({ ...approved, verifiedCommit: base }), /배포 범위/)
+  await assert.rejects(vibeDeploy({ ...approved, diffBase: saved1.saved }), /배포 범위/)
+  assert.ok((await vibeDeploy(approved)).ok)
+  assert.equal(await git(other, 'diff', '--name-only', base, 'release'), 'pretty.txt')
+  assert.equal(await git(origin, 'rev-parse', 'main'), base)
+})
+
+test('a Yammy group stays isolated through worker, review and finish and keeps the final checks for selection', async (t) => {
+  const { laneFixture, laneAdapter } = await import('./helpers/work-fixture.mjs')
+  const { startWork, configureWork } = await import('../src/work-groups.mjs')
+  const { runWork } = await import('../src/work-runner.mjs')
+  const setup = await laneFixture(t, [['T001', '-', '-']])
+  const branch = await git(setup.root, 'branch', '--show-current')
+  await vibeSettings({ targetRoot: setup.root, set: ['land=' + branch, 'agents=codex'] })
+  await git(setup.root, 'add', '.')
+  await git(setup.root, 'commit', '-qm', 'settings')
+  const run = (step, options = {}) => vibeYammy({ step, targetRoot: setup.root, tag: 'group01', ...options })
+  const open = await run('open')
+  const targetRoot = open.targetRoot
+  const options = { targetRoot, name: 'trial', workspace: 'current', tasks: 'T001', push: '-', review: 'all', verify: ['node --version'], groupVerify: ['node --version'] }
+  await assert.rejects(startWork({ ...options, review: 'risky' }), /Yammy/)
+  await startWork(options)
+  await assert.rejects(configureWork({ targetRoot, work: 'trial', push: 'other' }), /Yammy/)
+  const log = path.join(setup.temporary, 'worker.log')
+  const adapter = await laneAdapter(setup, log)
+  const result = await runWork({ targetRoot, work: 'trial', ...adapter, pollMs: 10 })
+  assert.equal(result.outcome, 'completed', JSON.stringify(result.failures))
+  assert.equal(result.yammyDeadline, open.deadline)
+  assert.equal(result.finish.verified, false)
+  assert.equal((await git(setup.root, 'rev-parse', 'HEAD')), open.base)
+  const file = path.join(setup.temporary, 'review.json')
+  await writeFile(file, JSON.stringify({ head: await git(targetRoot, 'rev-parse', 'HEAD'), title: 'faster', evidence: 'measured', checks: 'passed', author: 'worker', reviewer: 'reviewer', level: 'performance', verdict: 'approved', passed: true }))
+  const saved = await run('save', { file })
+  assert.equal(saved.sessionBranch.reason, 'no-remote')
+  await assert.rejects(runWork({ targetRoot, work: 'trial', ...adapter }), /Yammy/)
+  const picked = await run('pick', { commit: [saved.saved] })
+  assert.deepEqual(picked.verificationCommands, ['node --version'])
+})
+
+test('a selection can contain multiple independent commits but cannot reuse an obsolete receipt', async (t) => {
+  const { run, review, root, base } = await project(t, { remote: false })
+  const a = await run('open')
+  const one = await run('save', { file: await review(a, 'one') })
+  const b = await run('next')
+  const two = await run('save', { file: await review(b, 'two') })
+  const picked = await run('pick', { commit: [one.saved, two.saved] })
+  assert.equal(await git(picked.targetRoot, 'diff', '--name-only', base), 'one\ntwo')
+  assert.equal(await git(root, 'rev-parse', 'main'), base)
+  await git(a.targetRoot, 'commit', '--allow-empty', '-qm', 'unreviewed follow-up')
+  await assert.rejects(run('pick', { commit: [one.saved] }), /선택한 SHA/)
+})
+
+test('a rejected Yammy publication stays incomplete until the exact saved commit is retried', async (t) => {
+  const { run, review, root, origin, temporary } = await project(t)
+  const a = await run('open')
+  const { mkdir } = await import('node:fs/promises')
+  const hooks = path.join(temporary, 'hooks')
+  await mkdir(hooks)
+  await writeFile(path.join(hooks, 'pre-push'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  await git(root, 'config', 'core.hooksPath', hooks)
+  const result = await run('save', { file: await review(a, 'one') })
+  assert.deepEqual([result.ok, result.sessionBranch.reason], [false, 'push-failed'])
+  assert.deepEqual((await run('list')).candidates, [])
+  await assert.rejects(run('pick', { commit: [result.saved] }), /선택한 SHA/)
+  await assert.rejects(run('next'), /원격 보존/)
+  assert.equal((await run('close')).ok, false)
+  await git(root, 'config', 'core.hooksPath', '/dev/null')
+  assert.equal((await run('save')).sessionBranch.pushed, true)
+  assert.equal(await git(origin, 'rev-parse', a.branch), result.saved)
+  assert.equal((await run('list')).candidates[0].commit, result.saved)
+  assert.equal((await run('close')).incomplete, false)
+})
+
+test('a headless scout receives only the remaining wall time, and cannot start after the deadline', async (t) => {
+  const { workScout } = await import('../src/work-scout.mjs')
+  const { run, temporary } = await project(t, { remote: false })
+  const open = await run('open')
+  const promptFile = path.join(temporary, 'prompt')
+  await writeFile(promptFile, 'Inspect one area')
+  let time = Date.parse(open.deadline) - 4000, budget
+  const deps = { now: () => time, flags: async () => [], inspect: async () => ({ autoProvider: 'codex', providers: [{ provider: 'codex', compatible: true }] }),
+    execute: async ({ job }) => { budget = job.timeoutMs; return { summary: 'none', proposals: [] } } }
+  const options = { targetRoot: open.targetRoot, promptFile, provider: 'codex' }
+  await workScout(options, deps)
+  assert.equal(budget, 4000)
+  time += 4000
+  await assert.rejects(workScout(options, deps), /Yammy/)
+})

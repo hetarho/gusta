@@ -36,15 +36,16 @@ GUSTA는 아이디어를 구현 가능한 스펙으로 발전시키고, **요구
 
 ## 스킬과 흐름
 
-사용자가 부르는 스킬은 `/gusta` 하나입니다(Codex는 `$gusta`).
+사용자 명령은 `/gusta`와 `/gusta-yammy` 두 개입니다(Codex는 `$gusta`·`$gusta-yammy`).
 
-- `/gusta`와 `/gusta 남은 작업 해줘`는 남은 구현을 찾습니다. `/gusta 알아서 해줘`처럼 대상 없이 맡기면 자체 개선을 시작합니다. 대상이 있는 “남은 작업 알아서 해줘”는 기존 작업을 실행합니다.
+- `/gusta`와 `/gusta 남은 작업 해줘`는 남은 구현을 찾습니다. “남은 작업 알아서 해줘”도 기존 작업을 실행합니다.
+- `/gusta-yammy`는 [정해진 시간과 범위 안에서 개선안을 모읍니다](self-improve.md). 기존 `/gusta 알아서 해줘`도 같은 흐름입니다. 검토를 마친 개선안 중 사용자가 고른 것만 반영합니다.
 - 새 요구사항은 함께 기획해 결정과 태스크까지 만듭니다. “지금 바로 구현해줘”를 덧붙이면 필요한 기획을 첫 단위에 맡기고 이어서 구현합니다.
 - 목적이 갈릴 때만 `vibe status --section route`로 맥락을 확인하고 원하는 결과를 한 번 묻습니다. 스킬 이름을 직접 지정해도 됩니다.
 
 진입 스킬은 요청을 넘기기만 합니다. 넘겨받은 스킬이 상태와 미정 설정을 확인하고 진행합니다.
 
-`gusta-*` 스킬 21종은 내부 스킬입니다. Claude Code에서는 `/` 메뉴에 보이지 않고 `/gusta-<이름>`을 입력해도 실행되지 않습니다. Codex에는 스킬을 숨기는 방법이 없어 선택 목록에 22종이 모두 보이며, 거기서도 진입점은 `$gusta`입니다.
+21개 내부 스킬은 Claude Code의 `/` 메뉴에서 숨깁니다. Codex에는 23개가 모두 보입니다.
 
 `/gusta`가 요청을 보고 고르는 스킬입니다.
 
@@ -57,7 +58,7 @@ GUSTA는 아이디어를 구현 가능한 스펙으로 발전시키고, **요구
 | `gusta-doc-review` | SSOT 정리 | 편집자 | 기존 SSOT를 의미 보존 원칙 아래 정리 — 복합 결정 분해, 과거 흔적·중복 제거. 정책이 바뀌어야 하는 문제는 `gusta-update-ssot`로 넘김 | 다듬어진 `spec/ssot/*.md` (rev 불변) |
 | `gusta-create-narrative` | spec을 이야기로 읽기 | 작가 | spec 전체를 사람이 읽기 좋은 한국어 이야기로 엮음 | `spec/NARRATIVE.md` |
 | `gusta-improve` | 측정해서 고르는 큰 리팩터링·개선 | 큰 개선 진행자 | 대상(지시, 없으면 `vibe observe show`·보류 review finding·parked) → 가설 2~3개와 모델 없이 재는 지표로 거르기 → 기준선+가설 변형 worktree → 같은 작업을 번갈아 반복 실행(`vibe ab bench`) → 비교표, 고른 안은 review 문서에 근거와 함께 → gusta-sketch 태스크화 | review 문서 + 측정 수치 |
-| `gusta-self-improve` | “알아서 해줘”·스스로 찾아 고치기 | 호출 세션이 오케스트레이터 | 하위 탐색의 제안 → 오케스트레이터 승인 → 승인 범위 구현·독립 리뷰 → 공동 통합에 제출 | 승인 기록 + 세션 브랜치·검증·보고서 |
+| `gusta-yammy` → `gusta-self-improve` | “알아서 해줘”·자율 개선 | 개선 조정자 | 탐색·구현·독립 검토를 예산 안에서 반복하고 사용자가 고른 안만 공동 검수에 제출 | `yammy/<tag>/<번호>` 원격 작업 사본·검토 근거 |
 | `gusta-self-improve-remote` | 알아서 찾아 고치기 — PR | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review/task/report + 개선 PR |
 | `gusta-create-toolkit` | 툴킷 만들기 | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
 | `gusta-init` | 첫 설정 | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록, 맡김이 쓸 AI 도구(`agents`) 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
@@ -224,7 +225,8 @@ SSOT의 `rev`(현재 개정)와 STATE의 `tasked`(태스크로 소화된 개정)
 ```text
 /gusta   → 남은 구현을 찾아 실행
 /gusta 남은 작업 해줘   → 남은 구현을 찾아 실행
-/gusta 알아서 해줘   → 스스로 개선할 곳을 찾아 검토하고 수정
+/gusta-yammy   → 설정 시간과 범위에서 개선 후보 만들기
+/gusta-yammy 1번과 3번만 반영해줘   → 고른 두 후보만 검증해 반영
 /gusta 목록에 필터가 필요해   → 함께 기획해 결정과 태스크 저장
 /gusta 필터를 바로 구현해줘   → 첫 단위에서 필요한 기획을 갱신하고 바로 구현
 /gusta 지금까지 정한 걸 두 가지 시안으로 보여줘   → 현재 기획에서 화면 배치 두 안 비교
@@ -270,9 +272,9 @@ auto도 검토가 거절을 되풀이하면 다시 사람에게 묻습니다. �
 
 ### 설정 — `/gusta preference`
 
-설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 파일이나 키가 없으면 기본값을 씁니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`·`auto-call`이 있습니다.
+설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 파일이나 키가 없으면 기본값을 씁니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`·`auto-call`과 [Yammy 설정](self-improve.md)의 `yammy-hours`·`yammy-level`이 있습니다.
 
-`agent-block`(기본 `?` — `/gusta init`이 한 번 묻습니다)은 이 프로젝트의 에이전트 지침 파일에 gusta 안내 블록을 둘지입니다. `true`면 `gusta agent-block`이 `<!-- gusta:begin … -->`와 `<!-- gusta:end -->` 사이에 짧은 안내(spec 우선, 진입점 `/gusta`·`$gusta`, 하위 브랜치에서 구현, 브랜치 동작은 `spec/SETTINGS.md`, 이 세션에서 E2E를 실행하지 않는다는 규칙)를 쓰고, 마커 밖은 한 글자도 바꾸지 않습니다. 대상은 Claude 설치면 루트 `CLAUDE.md`(없으면 `.claude/CLAUDE.md`), Codex 설치면 `AGENTS.md`입니다. `AGENTS.md`만 있는 프로젝트에는 `CLAUDE.md`를 새로 만들지 않고 `AGENTS.md`에만 씁니다 — Claude Code는 `CLAUDE.md`가 없을 때만 `AGENTS.md`를 읽기 때문입니다. `CLAUDE.md`가 `AGENTS.md`의 링크이거나 `@AGENTS.md`를 import해도 `AGENTS.md`에만 씁니다. `/gusta update`가 새 버전 문구로 갱신하고, `gusta check`는 블록이 없거나 낡았거나 마커가 훼손됐으면 실패합니다. 훼손된 마커는 추측해서 고치지 않습니다. `false`면 그 파일들을 쓰지 않으며, 이미 넣은 블록은 `gusta agent-block --remove`로 지웁니다. 맡김 실행은 미정이면 묻지도 쓰지도 않습니다.
+`agent-block`(기본 `?` — `/gusta init`이 한 번 묻습니다)은 이 프로젝트의 에이전트 지침 파일에 gusta 안내 블록을 둘지입니다. `true`면 `gusta agent-block`이 `<!-- gusta:begin … -->`와 `<!-- gusta:end -->` 사이에 짧은 안내(spec 우선, 진입점 `/gusta`·`/gusta-yammy`와 각 Codex 표기, 하위 브랜치에서 구현, 브랜치 동작은 `spec/SETTINGS.md`, 이 세션에서 E2E를 실행하지 않는다는 규칙)를 쓰고, 마커 밖은 한 글자도 바꾸지 않습니다. 대상은 Claude 설치면 루트 `CLAUDE.md`(없으면 `.claude/CLAUDE.md`), Codex 설치면 `AGENTS.md`입니다. `AGENTS.md`만 있는 프로젝트에는 `CLAUDE.md`를 새로 만들지 않고 `AGENTS.md`에만 씁니다 — Claude Code는 `CLAUDE.md`가 없을 때만 `AGENTS.md`를 읽기 때문입니다. `CLAUDE.md`가 `AGENTS.md`의 링크이거나 `@AGENTS.md`를 import해도 `AGENTS.md`에만 씁니다. `/gusta update`가 새 버전 문구로 갱신하고, `gusta check`는 블록이 없거나 낡았거나 마커가 훼손됐으면 실패합니다. 훼손된 마커는 추측해서 고치지 않습니다. `false`면 그 파일들을 쓰지 않으며, 이미 넣은 블록은 `gusta agent-block --remove`로 지웁니다. 맡김 실행은 미정이면 묻지도 쓰지도 않습니다.
 
 `auto-call`(기본 `true`, 묻지 않습니다)은 대화형 세션이 gusta 스킬을 스스로 부를지입니다. `true`면 프로젝트를 바꾸는 요청(기획·구현·수정·리뷰·설정)을 받았을 때 먼저 gusta 스킬을 부르라고 블록에 적습니다. 질문(무엇·왜·어떻게·지금 상태·의견)은 gusta를 거치지 않고 바로 답하고, 이미 GUSTA 스킬이 진행 중인 대화와 CLI가 띄운 세션(단위·워커·리뷰어)도 거치지 않습니다. `false`면 GUSTA 스킬은 opt-in입니다 — 메시지에 gusta가 있을 때(`/gusta …`, Codex는 `$gusta …`)만 쓰고, 그 밖의 요청과 질문은 GUSTA 없이 처리합니다. 요청이 원하지 않게 gusta로 가는 것이 걱정이면 `false`로 둡니다. 값을 바꾸면 블록이 stale이 되므로 `gusta agent-block`으로 맞춥니다(`/gusta preference`가 함께 실행합니다). 블록이 없으면(`agent-block` `false`·미정) 이 설정은 쓰이지 않고, gusta를 부를지는 스킬 설명을 본 모델의 판단에 남습니다. 모델이 항상 따르지는 않습니다: 가장 작은 모델 계열은 `true`여도 변경 요청의 절반쯤만 gusta를 거치고, 균형 계열은 `false`여도 SSOT·`T###`처럼 GUSTA의 말이 든 요청에서 GUSTA 스킬을 부르는 일이 있습니다. 직접 친 `/gusta …`는 어느 쪽에서나 그대로 동작합니다.
 

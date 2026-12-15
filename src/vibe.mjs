@@ -249,6 +249,7 @@ async function settleLanded(context, result, commit) {
 // retry syncs and decides again from the new remote tip, so a version never rises twice.
 export async function vibePush(options = {}, injected = {}) {
   const context = await vibeSession(options)
+  if (context.yammy) fail('Yammy 후보는 vibe yammy save로 보존하세요.')
   const { branches } = context
   const integration = Object.hasOwn(injected, 'integration') ? injected.integration : finalizeIntegration
   if (integration && branches.land) {
@@ -359,6 +360,7 @@ async function landByPR(context, options) {
 // commit land lacks would be refused by every other clone.
 export async function vibeDeploy(options = {}) {
   const context = await vibeSession(options)
+  if (context.yammy) fail('Yammy 후보 브랜치에서 배포할 수 없습니다.')
   const { root, remote, branches } = context
   if (!branches.deploy) fail('deploy 브랜치가 정해지지 않았습니다. /gusta preference deploy <branch>로 정하세요.')
   const source = branches.land ?? context.branch
@@ -374,6 +376,7 @@ export async function vibeDeploy(options = {}) {
     const from = await sha(root, ref(source))
     const present = onRemote ? await fetchBranch(root, remote, `refs/heads/${branches.deploy}`, ref(branches.deploy)) : await exists(root, ref(branches.deploy))
     const previous = present ? await sha(root, ref(branches.deploy)) : null
+    if ((options.verifiedCommit && options.verifiedCommit !== from) || (options.diffBase && options.diffBase !== previous)) fail('배포 범위가 바뀌었습니다. 선택한 변경과 land·deploy의 커밋을 다시 확인하세요.')
     if (previous === from) return { schemaVersion: 1, ok: true, deployed: null, reason: 'up-to-date', from: source, to: branches.deploy, commit: from }
     if (previous && !(await ancestor(root, previous, from))) {
       const extra = (await git(root, ['log', '--format=%h %s', `${from}..${previous}`])).trim().split('\n').slice(0, 10)
@@ -640,7 +643,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     result.unlanded = await Promise.all(view.doc.unlanded.map(async (row) => ({ ...row, pushed: await commitOnRemote(context, row.commit, fetching && !fetchError) })))
     // Planning committed here but never published to the plan branch (advisory: never fails status).
     const plan = context.branches.plan
-    if (plan) {
+    if (plan && !context.yammy) {
       const tracking = context.remote && await exists(root, `refs/remotes/${context.remote}/${plan}`) ? `refs/remotes/${context.remote}/${plan}` : `refs/heads/${plan}`
       const known = await exists(root, tracking)
       // A bare start must see tasks published by another checkout even with land push disabled.

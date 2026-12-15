@@ -167,6 +167,8 @@ test('a session that finishes while a waiting gate\'s owner is gone takes it ove
   // The other session is still working, so the first finisher claims alone.
   const waiting = await finalizeIntegration({ targetRoot: first, tag: 'gone0001', solo: true, agentChecks: [check('in-game')] })
   assert.deepEqual([waiting.reason, waiting.gate.owner], ['waiting-agent', 'gone0001'])
+  const alone = await finalizeIntegration({ targetRoot: last, tag: 'last0001', solo: true })
+  assert.deepEqual([alone.reason, alone.gate.owner], ['solo-other-gate', 'gone0001'])
   // Its loop ended (no live row). The last session to finish becomes the owner of the same gate.
   const adopted = await finalizeIntegration({ targetRoot: last, tag: 'last0001' })
   assert.deepEqual([adopted.reason, adopted.gate.token, adopted.gate.owner, adopted.adopted.from], ['waiting-agent', waiting.gate.token, 'last0001', 'gone0001'])

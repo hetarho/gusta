@@ -8,7 +8,7 @@ import { git } from './workspace.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView, recordLanded } from './vibe-coord.mjs'
 import { readSetting } from './settings.mjs'
-import { openIntegration, participantSummary, gateExpired, executorGone, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
+import { onlyParticipant, openIntegration, participantSummary, gateExpired, executorGone, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
 import { readVerification, verificationTiers } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { bumpGate, versionBump } from './version-bump.mjs'
@@ -238,6 +238,7 @@ export async function finalizeIntegration(options = {}, injected = {}) {
 async function finishCandidate(options, injected, submitted) {
   const now = injected.now ?? Date.now, invocationDeadline = now() + Number(options.timeoutMs ?? 3600000)
   const context = await vibeSession(options)
+  if (context.yammy) throw new SkillPackageError('Yammy 후보는 vibe yammy pick으로 선택한 뒤 통합하세요.')
   if (await designOf(context.workspace)) throw new SkillPackageError('이 checkout은 디자인 중입니다. 디자인을 마친 뒤 통합하세요.')
   if ((await git(context.root, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw new SkillPackageError('미커밋 변경을 보존합니다. 작업 브랜치의 입력을 커밋한 뒤 통합하세요.')
   if (!context.branches.land) {
@@ -245,10 +246,12 @@ async function finishCandidate(options, injected, submitted) {
     return { schemaVersion: 1, ok: sessionBranch.pushed || ['no-remote', 'push-disabled'].includes(sessionBranch.reason), pending: true, reason: 'land-unset', verified: false, landed: null, sessionBranch }
   }
   const store = await openIntegration(context, { prepareCandidate: prepareVersion, ...injected.store })
+  // Solo selection cannot publish or take over an earlier cohort on someone else's behalf.
+  const solo = options.solo ? { id: await store.participantId(options.tag), head: context.workspace.git.head } : null
   // A landing an earlier --no-push held on the local land branch goes out first, as verified.
   if (!options.noPush) {
     const tip = (await git(context.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${context.branches.land}^{commit}`], [1]))?.trim()
-    const published = await store.publishHeld(tip)
+    const published = await store.publishHeld(tip, solo)
     if (!published.ok) return { schemaVersion: 1, ...published }
   }
   const status = await store.read()
@@ -259,6 +262,7 @@ async function finishCandidate(options, injected, submitted) {
   // A gate past its deadline (failed, or waiting on acceptance nobody ran) or whose checker on this
   // machine is gone is released by the registration and claim below (history: expired, abandoned).
   if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive))) gate = null
+  if (solo && gate && !onlyParticipant(gate, solo)) return pending('solo-other-gate', gate)
   let peers = null
   const view = async () => peers ??= await (injected.view ?? coordView)(context, { tag: options.tag })
   const unknown = (seen) => seen.error || seen.sync?.error || seen.push?.backoff || context.remote && (seen.push?.unpublished || seen.push?.enabled === false)

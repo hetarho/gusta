@@ -8,7 +8,7 @@
 
 | 키 | 값 | 뜻 |
 |---|---|---|
-| `land` | `?` · `current` · 브랜치 | gusta-start 세션·자가 개선(gusta-self-improve·gusta-self-improve-remote)·작업 묶음이 끝나면 병합될 브랜치 |
+| `land` | `?` · `current` · 브랜치 | gusta-start 세션·선택한 Yammy 후보·작업 묶음의 통합 브랜치 |
 | `land-via` | `merge`(기본) · `pr` | land에 직접 병합하거나, 작업 브랜치를 올려 PR |
 | `push` | `false`(기본) · `true` | land를 원격에도 올릴지 (push마다 원격 CI) |
 | `session-push` | `true`(기본) · `false` | 통합 브랜치 발행이 꺼져 있어도 작업 사본을 원격에 남길지 |
@@ -25,7 +25,9 @@
 그 밖: 커밋만         land: current
 ```
 
-구현은 항상 보호된 land·deploy·plan·기본 브랜치 밖의 하위 브랜치에서 합니다. `/gusta start`와 두 self-improve 경로는 `vibe session open`이 만든 전용 linked worktree/세션 브랜치를 쓰며, 원래 checkout과 사용자 변경은 그대로 둡니다. 결과를 ready로 제출한 뒤 공유 통합 묶음의 한 소유자가 고정 후보를 검수하고 SETTINGS대로 반영합니다. 밖에서 land가 바뀌면 반영을 보류하고 재조정합니다. PR 전략이면 검증된 후보 브랜치로 PR을 엽니다. `vibe deploy`는 deploy 브랜치를 land의 검증된 커밋으로 fast-forward만 하고, deploy에 land에 없는 커밋(핫픽스 등)이 있으면 거절합니다. 그 커밋을 land에 합쳐 검증한 뒤 다시 배포합니다.
+구현은 항상 보호된 land·deploy·plan·기본 브랜치 밖의 하위 브랜치에서 합니다. `/gusta start`와 기존 PR 위임 경로는 `vibe session open`이 만든 전용 linked worktree/세션 브랜치를 쓰며, 원래 checkout과 사용자 변경은 그대로 둡니다. 결과를 ready로 제출한 뒤 공유 통합 묶음의 한 소유자가 고정 후보를 검수하고 SETTINGS대로 반영합니다. 밖에서 land가 바뀌면 반영을 보류하고 재조정합니다. PR 전략이면 검증된 후보 브랜치로 PR을 엽니다. `vibe deploy`는 deploy 브랜치를 land의 검증된 커밋으로 fast-forward만 하고, deploy에 land에 없는 커밋(핫픽스 등)이 있으면 거절합니다. 그 커밋을 land에 합쳐 검증한 뒤 다시 배포합니다.
+
+**Yammy 후보.** `vibe yammy open`과 `next`는 같은 기준에 별도 작업 공간과 `yammy/<tag>/<번호>`를 만듭니다. 선택 전에는 일반 기획·통합·배포 흐름에 들어가지 않습니다. `pick`은 고른 변경만 새 작업 공간으로 옮기고, 이후 단독 검수와 반영은 프로젝트 설정을 따릅니다. [선택과 배포](self-improve.md)
 
 **작업 브랜치 보존.** 원격이 있으면 ready 제출 시 고정한 커밋을 작업 브랜치에 올립니다. loop 종료 보고서로 커밋이 바뀌면 그 커밋도 올립니다. 원격 land는 계속 `push`와 `land-via`를 따릅니다. `push: false`여도 작업 브랜치 push에 반응하는 CI나 미리보기는 실행될 수 있습니다. 영수증의 `sessionBranch`에서 실제 브랜치와 SHA, 실패 시 이유를 확인합니다.
 

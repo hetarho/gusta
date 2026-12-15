@@ -117,7 +117,10 @@ function parse(text) {
   return value
 }
 
+export const onlyParticipant = (gate, participant) => gate.cohort.length === 1 && gate.cohort[0].id === participant.id && gate.cohort[0].head === participant.head
+
 export async function openIntegration(context, injected = {}) {
+  if (context.yammy) fail('Yammy 후보는 공동 통합에 제출하지 않습니다. 사용자가 고른 뒤 vibe yammy pick으로 분리하세요.')
   const root = context.root, git = injected.git ?? runGit, input = injected.gitInput ?? runInput
   const now = injected.now ?? (() => new Date().toISOString())
   const uuid = injected.uuid ?? randomUUID
@@ -687,12 +690,13 @@ export async function openIntegration(context, injected = {}) {
   }
   // A landing held with --no-push goes out as it was verified, and only as a fast-forward of the
   // remote land to exactly that candidate. A remote land that moved past it is reported, never merged.
-  async function publishHeld(localTip) {
+  async function publishHeld(localTip, solo = null) {
     if (!shared || !context.branches.push || context.branches.via === 'pr' || !localTip) return { ok: true, value: { none: true } }
     const current = await read()
     if (!current.ok) return current
     const held = current.state.history.find((entry) => entry.held && !entry.published && entry.candidate === localTip)
     if (!held) return { ok: true, value: { none: true } }
+    if (solo && !onlyParticipant(held, solo)) return wait('solo-other-landing', { candidate: held.candidate, land: held.land })
     let base
     try {
       base = await remoteLand(held.land)

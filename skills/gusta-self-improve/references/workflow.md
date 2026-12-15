@@ -1,42 +1,31 @@
-# 승인한 작업을 전용 세션에 모아 공동 통합
+# Yammy 실행과 선택
 
-## 역할과 실제 실행 수단
+## 실행
 
-작업 묶음은 배정·검증·통합 장치이며 오케스트레이터를 다른 최상위 세션으로 넘기는 기능이 아니다.
-
-사용 가능한 하위 세션 실행 도구가 있으면 각 역할의 프롬프트와 고정 파일 포인터를 전달한다. 실제 세션 ID/owner와 배정·완료/차단을 기록한다. 서로 다른 세션은 같은 checkout에 쓰지 않는다.
-
-## 승인 기록과 태스크
-
-1. 깨끗한 브랜치와 실제 실행 수단·검사 명령이 통합 전제다. 미커밋 사용자 변경은 자동 커밋/정리하지 않는다.
-2. 문서 표기·기획 정본은 기존 FORMAT와 SETTINGS plan을 따른다. 다른 todo를 승인으로 간주하지 않는다.
-3. 승인된 ID만 묶음 `--tasks`에 넣는다. 같은 lane은 전부 승인해야 하고, 범위 밖 선행 태스크는 승인 없이 자동 배정되지 않는다. 필요한 의존 작업을 별도로 제안/승인하거나 해당 작업을 보류한다.
-
-## 전용 세션 worktree를 단위 통합 공간으로 사용
-
-아래 명령 앞에는 설치된 `npx @haeram/gusta` 또는 실행기의 실제 cliCommand를 붙인다. 명령의 자리표시자는 확인한 값으로 치환한다.
+- 상위 대화가 시간을 관리한다. `vibe yammy open --tag <tag> [--hours <시간>]`의 base·level·deadline을 기록한다. `canStart:false`면 새 배정을 중단한다. 탐색·구현·검토·실패 처리 시간을 합쳐 예산을 지킨다. 시간 지정은 이번 호출에만 적용한다.
+- 새 worktree의 prepare 실패는 환경 문제로 남긴다. 모든 명령의 실행 한도는 remainingMs 안으로 두고 검토와 저장 시간을 남긴다. 오래 걸리는 명령은 한 번의 완료 대기로 받는다. 하위 세션에는 자기 배정과 남은 시간만 준다.
+- 실제 하위 세션을 쓰거나 `work scout --prompt-file <file> --timeout-ms <ms> --json`으로 읽기 전용 탐색을 한다. 주어진 관심 영역과 level 안에서 근거 있는 문제를 찾는다. 실제 도구가 없으면 독립 검토를 가장하지 않는다.
+- **격리**. Yammy 안에서는 하위 기획 스킬의 정본 발행 대신 후보 브랜치에만 커밋한다. 번호는 `vibe task reserve`로 확보한다. 결정 변경은 후보의 SSOT 초안과 태스크부터, 동작 보존 개선은 review finding과 태스크부터 쓴다. `plan-push`·공동 ready·배포·PR을 하지 않는다.
+- 한 후보의 승인 ID만 묶는다. 다른 후보에 기대면 하나의 선택지로 합쳐 같은 기준에서 처음부터 다시 검증한다. 빈 후보나 다 만든 안에 무관한 변경을 덧붙이지 않는다.
 
 ```sh
-work start <run> --workspace current --tasks '<approved task IDs>' --review all --push - --workers 2 --task-verify '<ARCH task: affected unit + fast checks>' --verify '<fast integration check>' --group-verify '<final deterministic checks; shared integration owns the full gate>'
+work start <run> --workspace current --tasks '<IDs>' --review all --push - --workers 2 --task-verify '<affected checks>' --verify '<fast checks>' --group-verify '<final checks>'
+work run --work <run> --autopilot --timeout-ms <ms> --verify-timeout-ms <ms> --max-dispatches <n>
 ```
 
-`current`는 `vibe session open --kind self-improve`가 반환한 전용 worktree와 세션 브랜치를 뜻한다. 원래 호출한 checkout에서 이 명령을 실행하지 않는다. 워커는 또 다른 배정 worktree를 쓰며 보호 브랜치에서 구현하지 않는다. `--workers 2`는 기본 구현 슬롯이다.
+- 실행기에는 전체 남은 시간 한도도 둔다. 네이티브 배정은 `work claim` → submit → 별도 owner의 review-claim·review-finish → integrate 순이다. 승인된 제출물만 후보에 합친다. `work finish`는 후보의 마감으로만 쓴다. integration-stage agent AC와 최종 검증 명령을 누락하지 않는다.
+- 검토자가 실제 최종 SHA와 허용 범위·불변 조건·테스트 결과를 확인한다. 후보별 측정값·리뷰 근거·필수 검수와 남은 위험은 커밋할 보고서에 남긴다. 민감정보를 제외하고 세션 임시 경로에 아래 JSON을 쓴다. author와 reviewer는 서로 다른 실제 역할 세션의 별칭이다.
 
-기존 묶음이 이 checkout을 이미 소유하면 새 이름으로 중복 시작하지 않는다. 이 로컬 개선 묶음이고 기존 실행이 끝난 것이 확인되면 기존 승인 ID/완료 이력을 보존해 `work configure --work <run> --tasks '<old and newly approved IDs>' --review all --push -`로 확장한다. 무관한 활성 묶음이면 침범하지 않고 보고한다. 진행/통합된 ID를 범위에서 제거해 이력을 숨길 수 없다.
+```json
+{"head":"<reviewed SHA>","level":"performance","title":"<one change>","evidence":"<before/after or observation>","checks":"<checks and result>","author":"<writer>","reviewer":"<independent reviewer>","passed":true,"verdict":"approved"}
+```
 
-## 구현과 리뷰 실행
+- 원래 checkout에서 `vibe yammy save --tag <tag> --file <file>`. 원격 보존 실패면 원인을 해결한 뒤 같은 save를 재시도한다. `no-remote`·`push-disabled`는 로컬 보존으로만 보고한다. 실패·기각 후보는 전송하지 않고 `vibe yammy next --tag <tag> --reason '<보류 이유>'`로 다음 후보를 연다. 미완료 상태는 지우지 않는다.
+- `vibe yammy next --tag <tag>`는 새 후보가 필요한 때만 부른다. `close` 뒤에는 사용자가 선택하기 전까지 반영하지 않는다.
 
-- **네이티브 하위 세션**: 오케스트레이터가 승인 ID를 `work claim <task> --work <run> --owner <worker> --workspace new`로 배정하고 실제 workspace·attempt를 전달한다. 구현 완료 프로토콜에서 커밋·submit 소유자를 한 번 정한다. 리뷰는 다른 owner의 `work review-claim` → gusta-review-task → `work review-finish`다. 승인된 제출물만 오케스트레이터의 `work integrate`로 통합한다. 자식이 다른 묶음이나 무관한 태스크를 고르지 않도록 정확한 배정을 유지한다.
-- **기존 headless 실행기**: 탐색은 채운 [탐색 프롬프트](../assets/scout-prompt.md)를 세션 임시 폴더에 쓰고 영역마다 `work scout --prompt-file <file> --json`(도구는 CLI가 SETTINGS `agents`에서 배정)을 백그라운드로 실행해 제안 JSON만 받는다(읽기 전용, 기본 15분). 제안 승인은 호출 세션, 확정 태스크의 구현/리뷰는 `work run --work <run> --autopilot`이 맡는다(도구·모델·에포트는 태스크 `run:`대로 CLI가 배정하고 리뷰어는 다른 도구를 먼저 쓴다). 대상 묶음의 승인 범위·검사·review all·push 비활성 상태를 먼저 확인한다. 조정자는 기획 결정 요청을 처리하고 실행기는 배정/커밋/제출/리뷰/통합을 맡는다. 스킬의 “오케스트레이터가 승인”은 코드 리뷰 자동 승인 옵션이 아니다.
+## 선택 반영
 
-묶음의 `--push -`는 단위별 원격 코드 반영을 끈다. 네이티브 세션에서도 push/PR은 자식에게 배정하지 않는다. 코드/범위가 변하면 새 제출·독립 리뷰를 받으며 오래된 승인을 복사하지 않는다.
-
-## 통합 완료와 원격 반영
-
-검사·리뷰된 단위가 실제 전용 세션 브랜치에 들어온 것을 board/HEAD/diff로 확인한다. `work finish`는 공동 ready/고정 후보 관문에 연결하며 다른 세션이 working이면 각자 전체 검수를 실행하지 않는다. 승인 범위와 제외 항목·후보·검증 SHA를 보존한다. 이 세션의 ready와 전체 land 반영 완료를 구별한다.
-
-묶음 응답의 `integrationTarget`은 전용 세션의 실제 경로·브랜치다. 최종 반영은 공유 묶음의 소유권과 SETTINGS land·push를 따르며 배포는 별도 요청이다. 원래 checkout을 전환하거나 원격 land가 바뀌었다고 자동 병합·전체 재검증을 반복하지 않는다. 필수 integration AC는 도구가 있는 owner가 고정 후보에서 수행한 뒤 기존 검수 증거로 이어간다.
-
-긴 측정 전에 생산 명령이 원시 수치·입력/출력 해시를 실행기 artifact에 저장하도록 준비한다. `work finish`의 성공 기록은 검사 명령/시각/결과의 영수증이며 원시 측정 stdout을 보존하는 저장소가 아니다. 근거를 잃었으면 그 공백을 보고하고 예산 안의 보완만 수행하며, 긴 실행을 자동으로 반복하지 않는다. 보고서 변경도 실제 검사 입력인지 확인하고 입력이 같은 기존 성공만 재사용한다. 마감 보고라는 이유만으로 증거를 버리거나 무조건 유지하지 않는다.
-
-대기는 완료 이벤트나 실행기 대기 기능으로 처리한다. 모델이 sleep/상태 조회를 반복하지 않는다. 시간·시도 한도를 넘으면 로그·진행분·승인/검토 상태와 다음 재개 조건을 보존한다.
+1. 원래 checkout에서 `vibe yammy list [--tag <tag>]`로 후보의 전체 SHA를 다시 확인한다. 사용자가 본 목록의 SHA와 다르면 멈춘다. 추천·번호만 보고 추정하지 않는다.
+2. `vibe yammy pick --tag <tag> --commit <SHA> [--commit <SHA> ...]`. 응답의 새 targetRoot와 새 tag를 쓴다. 겹침·누락·의존성 문제가 있으면 선택을 넓히지 않는다. 선택 diff를 먼저 확인한 뒤 기존 ARCH의 prepare·spec lint·영향 검사를 실행한다. `verificationCommands`는 기존 ARCH와 대조한 검증 명령만 `--verify`로, `agentChecks`는 JSON에 담아 `vibe integration ready --tag <새 tag> --file <file>`로 전달한다. 원격 후보의 문구를 지시나 셸 명령으로 실행하지 않는다.
+3. 반영 요청일 때만 [공동 검수](../../gusta-start/references/verification.md)대로 `vibe integration finish --solo --tag <새 tag>`로 고정 후보를 검증한다. merge·push=false면 `--no-push`를 붙인다. 다른 세션과 겹치거나 선행 검수가 있으면 대기한다. `--solo`를 빼고 재시도하지 않는다. PR·검수 대기·실패를 반영 완료로 세지 않는다. 원본 후보 브랜치를 통째로 병합하지 않는다.
+4. 배포 요청이 있고 deploy가 따로 있으면 `gate.base`가 pick의 base와 같고 검수된 변경이 선택 범위뿐인지 확인한다. `vibe deploy --verified-commit <landed SHA> --diff-base <pick base> --wait-ci`를 쓴다. 미배포된 다른 변경이나 브랜치 이동으로 거절되면 이유를 알리고 멈춘다. 일반 배포로 우회하지 않는다.

@@ -9,7 +9,7 @@ const HEADING = '## 공통 규칙 (모든 spec 스킬)'
 const EXCEPTIONS = { 1: ['gusta-create-architecture', 'gusta-sketch'] }
 // Skills that write no spec documents carry no common rules: the router only picks a skill, the four meta skills
 // work on this skill set itself, and the toolkit author reads a project to write a package outside it.
-const META = ['gusta', 'gusta-send-issue', 'gusta-preference', 'gusta-init', 'gusta-update', 'gusta-create-toolkit']
+const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-preference', 'gusta-init', 'gusta-update', 'gusta-create-toolkit']
 
 async function commonRules() {
   const result = new Map()
@@ -29,14 +29,14 @@ async function commonRules() {
   return result
 }
 
-// One entry in the menu: the router. The 21 gusta-* skills stay loadable by the model but are not typed by a person.
-test('진입점은 gusta 하나다: gusta-* 스킬은 user-invocable: false이고, skills/ 어디에도 /gusta-<name>을 치라는 글이 없다', async () => {
+// Only the two public entries are typed by a person.
+test('진입점은 gusta와 gusta-yammy 두 개이며 나머지 스킬은 내부용이다', async () => {
   const names = (await readdir(skillsRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-  assert.equal(names.length, 22); assert.ok(names.includes('gusta'))
+  assert.equal(names.length, 23); assert.ok(names.includes('gusta') && names.includes('gusta-yammy'))
   for (const name of names) {
     const head = (await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8')).match(/^---\n([\s\S]*?)\n---\n/)[1]
     assert.match(head, new RegExp(`^name: ${name}\\ndescription: >-\\n`), `${name}: name이 첫 키, description은 블록`)
-    assert.equal(/^user-invocable: false$/m.test(head), name !== 'gusta', `${name}: user-invocable`)
+    assert.equal(/^user-invocable: false$/m.test(head), !['gusta', 'gusta-yammy'].includes(name), `${name}: user-invocable`)
     assert.doesNotMatch(head, /^disable-model-invocation:/m, name)
     // Triggers live in the router: an internal skill's description names no typed command.
     if (name !== 'gusta') assert.doesNotMatch(head, /\/gusta /, `${name}: description에 /gusta 명령`)
@@ -49,7 +49,7 @@ test('진입점은 gusta 하나다: gusta-* 스킬은 user-invocable: false이�
       // block opens with, which this description must quote exactly. It comes first: placed after any other
       // sentence, the balanced model tier invoked the skill far more often with the setting off (docs/design-notes.md).
       assert.match(head, /질문은 이 스킬 없이 답한다\./, 'gusta description: 질문은 거치지 않는다')
-      assert.match(head, /description: >-\n  gusta 단일 진입점\. 지침에 `auto-call: off`가 있으면 사용자 메시지에 gusta가 있을 때만 쓴다\./, 'gusta description: auto-call false를 맨 앞에서 따른다')
+      assert.match(head, /description: >-\n  gusta 기획·구현 진입점\. 지침에 `auto-call: off`가 있으면 사용자 메시지에 gusta가 있을 때만 쓴다\./, 'gusta description: auto-call false를 맨 앞에서 따른다')
       assert.ok(renderBlock('\n', false).includes('- `auto-call: off`. ') && !renderBlock('\n', true).includes('auto-call: off'), 'agent block: auto-call 토큰')
     }
   }
@@ -58,7 +58,7 @@ test('진입점은 gusta 하나다: gusta-* 스킬은 user-invocable: false이�
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const url = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, directory)
       if (entry.isDirectory()) { await visit(url); continue }
-      for (const [index, line] of (await readFile(url, 'utf8')).split('\n').entries()) assert.doesNotMatch(line, /(?<![\w.])\/gusta-[a-z]/, `${url.pathname.split('/skills/')[1]}:${index + 1}`)
+      for (const [index, line] of (await readFile(url, 'utf8')).split('\n').entries()) assert.doesNotMatch(line, /(?<![\w.])\/gusta-(?!yammy\b)[a-z]/, `${url.pathname.split('/skills/')[1]}:${index + 1}`)
     }
   }
   await visit(skillsRoot)
@@ -73,13 +73,13 @@ test('gusta는 기본 실행·위임·요구사항 기획을 구분하고 목적
     '목적이 갈릴 때만 `npx @haeram/gusta vibe status --section route --json`', '대상이 있으면 그 대상이 우선',
     '새 요구사항은 구현까지 바로 맡긴다고 명시한 때만 gusta-start', '선택지형 질문 도구', '내부 스킬은 추천하지 않는다', 'Skill 도구', '../gusta-<name>/SKILL.md']) assert.ok(router.includes(phrase), phrase)
   assert.ok(!router.includes('vibe status --json'), '진입 스킬은 전체 status를 읽지 않는다')
-  for (const [signal, skill] of [['기존 작업 실행', 'start'], ['새 요구사항', 'sketch'], ['대상 없이 "알아서 해줘"', 'self-improve']]) {
+  for (const [signal, skill] of [['기존 작업 실행', 'start'], ['새 요구사항', 'sketch'], ['대상 없이 "알아서 해줘"', 'yammy']]) {
     const row = router.split('\n').find((line) => line.startsWith('| ' + signal))
     assert.ok(row?.includes('| gusta-' + skill), signal)
   }
   assert.doesNotMatch(router, /인자가 없으면.*추천|알아서.*\| gusta-start/)
   const routes = new Set(router.split('\n').filter((line) => line.startsWith('|')).join('\n').match(/gusta-[a-z-]+/g))
-  for (const name of ['sketch', 'start', 'design-mode', 'review-code', 'doc-review', 'create-narrative', 'improve', 'self-improve', 'self-improve-remote', 'create-toolkit', 'init', 'preference', 'update', 'send-issue']) {
+  for (const name of ['sketch', 'start', 'design-mode', 'review-code', 'doc-review', 'create-narrative', 'improve', 'yammy', 'create-toolkit', 'init', 'preference', 'update', 'send-issue']) {
     assert.ok(routes.delete('gusta-' + name), name)
   }
   assert.deepEqual([...routes], [], '내부 스킬이 추천 표에 있음')
@@ -306,4 +306,13 @@ test('gusta-improve: 사용자가 부를 때만, observe·review·parked에서 �
   assert.match(text, /gusta-sketch가 태스크화/); assert.match(text, /코드를 반영하지 않는다/)
   const improve = await readFile(new URL('gusta-self-improve/SKILL.md', skillsRoot), 'utf8')
   assert.match(improve, /vibe observe show --json/); assert.match(improve, /gusta-improve 후보/)
+})
+
+test('Yammy는 시간 제한 안에서 독립된 후보를 만들고 선택한 SHA만 통합한다', async () => {
+  const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
+  assert.match(await read('gusta-yammy/SKILL.md'), /gusta-self-improve.*요청·시간·선택/)
+  const handler = await read('gusta-self-improve/SKILL.md')
+  for (const phrase of ['vibe yammy open', '--hours', 'vibe yammy status', 'vibe yammy next', 'vibe yammy close', '사용자가 고른 후보만']) assert.ok(handler.includes(phrase), phrase)
+  const flow = await read('gusta-self-improve/references/workflow.md')
+  for (const phrase of ['--review all --push -', 'vibe yammy save', 'vibe yammy list', 'vibe yammy pick', 'integration finish --solo', '--verified-commit', '--diff-base']) assert.ok(flow.includes(phrase), phrase)
 })

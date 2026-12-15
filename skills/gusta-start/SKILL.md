@@ -1,7 +1,7 @@
 ---
 name: gusta-start
 description: >-
-  맡김 실행자. 만들어 둔 태스크나 구체적 변경 요청을 묻지 않고 `vibe loop`의 단위 세션에 맡겨 구현·검증·반영까지 끝낸다. 대화로 정하는 기획은 gusta-sketch, 스스로 문제를 찾는 개선은 gusta-self-improve.
+  맡김 실행자. 만들어 둔 태스크나 구체적 변경 요청을 묻지 않고 `vibe loop`의 단위 세션에 맡겨 구현·검증·반영까지 끝낸다. 대화로 정하는 기획은 gusta-sketch, 자율 개선은 gusta-yammy.
 user-invocable: false
 ---
 

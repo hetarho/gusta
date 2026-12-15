@@ -17,7 +17,7 @@
 ## 이 저장소
 스펙 주도 개발(SDD) 스킬셋 GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
 
-스킬 22종 = spec 16 + 공통 규칙 없는 6(진입 gusta, 메타 gusta-send-issue·gusta-preference·gusta-init·gusta-update, gusta-create-toolkit). `/gusta`는 기본 실행, 요구사항은 기획, "알아서 해줘"만 있으면 자체 개선.
+스킬 23종 = spec 16 + 진입 2 + 메타 4 + gusta-create-toolkit. `/gusta`는 기획·실행, `/gusta-yammy`는 자율 개선. 후보는 격리하고 고른 것만 반영한다.
 
 ## 지도
 - `skills/<name>/`: `SKILL.md`(frontmatter `name`=폴더명·`description`), `references/`(필요할 때만 읽는 상세), `assets/`(템플릿), `agents/openai.yaml`(Codex 전용).
@@ -36,7 +36,7 @@
    - gusta=길잡이: 고르고 넘기기만 한다.
    - gusta-start=시작 대화: `vibe loop` 단위에 맡기고(요청 인자는 기획 단위로) 영수증을 판단한다. 구현·기획·수리를 직접 하지 않는다.
    - gusta-sketch=기획 진행자: 대화로 단계별 구체화한다. 제품 코드는 고치지 않는다.
-   - 그 밖(`gusta-` 생략): design-mode=말한 대로 코드만 고치는 디자인 진행자, create-ssot·update-ssot=기획자, create-task·implement-task=엔지니어, review-task=제출 커밋 리뷰어, doc-review=의미 보존 편집자, create-narrative=작가, create-toolkit=툴킷 저작자, manage-work=작업 묶음 조정자, self-improve·self-improve-remote=개선 조정자(로컬 공동 통합 / PR).
+   - 그 밖(`gusta-` 생략): design-mode=말한 대로 코드만 고치는 디자인 진행자, create-ssot·update-ssot=기획자, create-task·implement-task=엔지니어, review-task=제출 커밋 리뷰어, doc-review=의미 보존 편집자, create-narrative=작가, create-toolkit=툴킷 저작자, manage-work=작업 묶음 조정자, self-improve·self-improve-remote=개선 조정자(Yammy / PR).
    - improve=큰 개선 진행자, review-code=리팩토링 제안자: 채택은 사용자가 한다.
    - 제안→전환: review-code 채택 → gusta-sketch가 태스크화, doc-review의 정책 변경 → gusta-update-ssot.
 2. **문서 먼저**: 문서 상태는 `spec/STATE.md`에, 세션 기록은 `vibe` 명령으로만 조정 브랜치 SESSIONS.md에 쓴다. 사용자와 지금 상호작용 중인 상태(디자인 중)는 그 checkout의 Git 디렉터리에 둔다(`src/interactive-state.mjs`).

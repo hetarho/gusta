@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { branchPlan, defaultBranch, readSettings } from './settings.mjs'
+import { yammyBranch } from './yammy-policy.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -76,6 +77,7 @@ export async function prepareSessionWorkspace(options = {}, injected = {}) {
   if (!KINDS.includes(kind) || !SESSION_TAG.test(tag)) fail('세션 kind와 영숫자 2-8자의 tag가 필요합니다.')
   const policy = await sessionWorkspacePolicy(options, deps), source = policy.workspace.git
   if (!source?.head) fail('전용 세션 worktree를 만들려면 커밋이 있는 Git 저장소가 필요합니다.', [policy.workspace.targetRoot])
+  if (yammyBranch(source.branch)) fail('Yammy 후보에서 새 실행이나 통합 세션을 열 수 없습니다. 원래 checkout을 사용하세요.')
   const ownership = await readOwnership(source.gitDir, deps.readFile)
   if (ownership && source.isLinkedWorktree && policy.allowed && ownership.kind === kind && ownership.tag === tag && ownership.branch === source.branch && ownership.root === source.root) {
     return { created: false, targetRoot: source.root, root: source.root, branch: source.branch, kind, tag, sourceRoot: ownership.sourceRoot, sourceHead: ownership.sourceHead, ownership }
