@@ -1463,8 +1463,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       await harvestPhase()
       await recheckWaits().catch((caught) => event('wait-check-error', { error: caught.message }))
       // Kits and their secrets as this checkout has them now (a planning sync may have added one).
-      secretGuard = await deps.secrets(root, { env: { ...process.env, ...options.env } }).catch(async (caught) => { await event('secret-guard-error', { error: caught.message }); return secretGuard })
-      await parkCapped().catch((caught) => event('spend-cap-error', { error: caught.message }))
+      // Never fall back to a previous unit's guard or dispatch without a spend check.
+      secretGuard = await deps.secrets(root, { env: { ...process.env, ...options.env } })
+      await parkCapped()
       const status = await deps.status({ ...options, targetRoot: root, tag: options.tag })
       if (status.git?.fetchError) throw new SkillPackageError('원격 판정 실패', [status.git.fetchError])
       const untasked = ['pending', 'reviews', 'ideation'].some((key) => status.sketch?.[key]?.length)
@@ -1896,7 +1897,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       // Ready covers the submitted commit. The report, a repair or a local landing can advance
       // HEAD afterwards. Only the last receipt describes this session's remote copy.
       const stoppedWaiting = appliedConfig.pushEachUnit && stopReason === 'stop-file' && integrationState?.waiting && sessionBranch?.pushed
-      if (deps.integration && count && !landConflict && (!controller.signal.aborted || stoppedWaiting) && !secretLeak && context.remote && context.branches.sessionPush && (closedOk || integrationState)) {
+      if (deps.integration && count && !error && !landConflict && (!controller.signal.aborted || stoppedWaiting) && !secretLeak && context.remote && context.branches.sessionPush && (closedOk || integrationState)) {
         const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
         if (head !== integrationState?.pushed && !(sessionBranch?.pushed && sessionBranch.head === head)) {
           const sent = await publishSession('close')

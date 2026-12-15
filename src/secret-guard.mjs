@@ -16,7 +16,7 @@ export const secretHint = (names) => `Toolkit secrets are in this session's envi
 
 // The secrets of the installed kits whose value this device holds ([] without kits).
 export async function heldSecrets(root, options = {}) {
-  try { return (await readKitSecrets(root, options)).filter((secret) => typeof secret.value === 'string' && secret.value) } catch { return [] }
+  return (await readKitSecrets(root, options)).filter((secret) => typeof secret.value === 'string' && secret.value)
 }
 
 // Refuses text about to leave the session (an inbox or log line, a planning commit) that holds a value.
@@ -103,6 +103,6 @@ export async function openSecretGuard(root, options = {}) {
       return clean !== text
     },
     // Capped secrets whose kit has spent its cap (or whose meter cannot be read): [{ kit, id, cap, meter, spent }].
-    exceeded: async () => (await spendStatus(root, options).catch(() => [])).filter((entry) => entry.exceeded),
+    exceeded: async () => (await spendStatus(root, options)).filter((entry) => entry.exceeded),
   }
 }

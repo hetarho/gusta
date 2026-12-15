@@ -154,3 +154,21 @@ test('spendStatus reads each capped secret\'s meter against its cap and fails cl
     assert.equal(now['alpha-kit/api'].spent, null, broken); assert.equal(now['alpha-kit/api'].exceeded, true, broken); assert.match(now['alpha-kit/api'].error, /spent/)
   }
 })
+
+test('missing or invalid protection records of an installed kit stop checks without echoing contents', async (t) => {
+  const { temporary, env } = await scratch(t)
+  await record(temporary, 'sample-kit', [])
+  const file = path.join(temporary, 'spec/kits/sample-kit/INTAKE.md')
+  await writeFile(file, '- secret api: invalid declaration\n')
+  await assert.rejects(readKitSecrets(temporary, { env }), (error) => /INTAKE.md/.test(error.message) && !error.message.includes('invalid declaration'))
+  await rm(file)
+  await assert.rejects(spendStatus(temporary, { env }), /INTAKE.md/)
+})
+
+test('a meter with a non-directory parent is unreadable, not an unused budget', async (t) => {
+  const { temporary, env } = await scratch(t)
+  await record(temporary, 'sample-kit', [{ id: 'api', env: 'SAMPLE_API', state: 'missing', spendCap: CAP }])
+  await writeFile(path.join(temporary, 'out'), 'invalid directory')
+  const [entry] = await spendStatus(temporary, { env })
+  assert.deepEqual([entry.spent, entry.exceeded], [null, true])
+})
