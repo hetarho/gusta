@@ -1,4 +1,4 @@
 interface:
   display_name: "Gusta"
-  short_description: "gusta 단일 진입점: 요청에 맞는 스킬로 넘기거나 이름으로 바로 실행"
-  default_prompt: "Use $gusta to hand my request to the one gusta skill that fits, asking me to pick only when more than one could; when my request starts with a skill name (start, sketch, design-mode, ...), run that skill directly."
+  short_description: "남은 작업 실행, 요구사항 기획, 스스로 찾아 개선하기"
+  default_prompt: "Use $gusta. With no request, run the remaining tasks. Plan new requirements with me unless I explicitly ask for immediate implementation. An open-ended request to take care of things delegates self-improvement."

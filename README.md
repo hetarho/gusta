@@ -15,7 +15,7 @@ AI now drafts the plan, writes the code and runs the checks. What is left for pe
 
 - **The spec is the first-class document.** Decisions live in the SSOT, progress in STATE, implementation plans in tasks — and they change before the code does. A planning gap found mid-implementation goes back to the spec instead of being settled silently in code.
 - **AI makes, you choose.** `/gusta sketch` shapes an idea with you in conversation — all your requirements at once or one line to start — puts a recommendation on every gap, and turns what you decide into spec documents and tasks. When a choice is easier to see than to describe, it draws wireframes or builds coded prototypes for you to pick from. `/gusta start` then runs those tasks without asking: it takes the recommendation at each decision point and leaves the question, with the answer it picked, in a **decision inbox** you review when you are back. Changes to result meaning, public contracts or verification scope are proposed, never applied on their own.
-- **Plan up front, then walk away.** `vibe loop` starts a fresh session for every unit, so context never piles up; the conversation you started only delegates and judges. Each task runs only impacted unit tests and fast checks; the full suite, push and CI run once at a final gate whose length is measured, not guessed. Automated E2E exists only at production and runs only in CI.
+- **Plan up front, then walk away.** `vibe loop` starts a fresh session for every unit, so context never piles up; the conversation you started only delegates and judges. Each task runs only impacted unit tests and fast checks; the full suite and integration run once at a final gate whose length is measured, not guessed. Automated E2E exists only at production and runs only in CI.
 - **Choose with your eyes.** Sketch draws many quick wireframes from your project's own UI components before any code. When feel or speed decides, it builds 2–6 variants in real code in parallel, one port each, and keeps the one you pick as a reference branch for the tasks. Design mode edits code as you talk while you watch the screen.
 - **Small footprint.** Sessions read a brief of just the decision blocks a task depends on. Works with Claude Code and Codex in any Git project — Python, Flutter, Go, not only Node — and `npx` leaves no `node_modules` behind.
 
@@ -40,26 +40,28 @@ If approval is unavailable, give me the three commands to run from the project r
 
 **2. Start a new session** so the agent discovers the installed skills.
 
-**3. Plan, then start.**
+**3. Say what you want.**
 
 ```text
-/gusta let's build a tag feature           ← say what you want: it recommends a skill, you pick
-/gusta sketch let's build a tag feature    ← plan: idea → wireframes → prototype → spec docs and tasks
-/gusta start                               ← run those tasks unattended
-/gusta start T012 T013 within 4 hours      ← a task scope and a time limit
-/gusta start send reminders once a day     ← a change request: update the spec and tasks, then build it
+/gusta                                 ← find and run remaining work
+/gusta finish the remaining tasks      ← same, with optional scope and deadline
+/gusta use your judgment               ← find, review and fix opportunities for improvement
+/gusta the list needs filters          ← plan together through decisions and tasks
+/gusta implement list filters now      ← update the spec and tasks, implement and verify
 ```
 
-`/gusta sketch` shapes an idea through conversation in four stages, and any of them can be skipped:
+A new requirement starts a conversation. GUSTA skips stages that would add no useful choice.
 
 1. **Idea** — talk it wide, then narrow it. Requirements given all at once get an interpretation table showing how each line was read — decided, a gap with its recommendation, a conflict with an existing decision, sensitive (left `[?]` until you say) — and only those are asked about.
 2. **Visualize** — many quick wireframes drawn with your project's own UI components and design tokens, served on one local port. The ones you keep are committed under `spec/ideation/<slug>/`.
 3. **Prototype** — variants built in real code in parallel, one port each, compared side by side. The one you pick becomes a reference branch `sketch/<slug>`, pushed to the remote but not merged into your checkout; tasks that build on it cite it.
 4. **Document** — spec documents (ARCH, SSOT) and tasks, pushed as a spec-only commit to the planning branch.
 
-Every round opens with a progress line, and at the end of a stage you choose: keep going, move to the next stage, skip ahead, or stop. A stage is saved to `spec/ideation/<slug>.md` only when it ends, so on another device `vibe plan-sync` and then `/gusta sketch <slug>` resumes after the last finished stage. What you put off ("fine, but let's think about it later") is kept there too. Sketch changes no product code, and on a new project it sets up `spec/` and the architecture first.
+GUSTA shows the current stage and decisions. When a layout or flow would be easier to judge visually, it offers two wireframes (recommended), three, or continued discussion. Once you decide, it moves on to the spec and tasks without asking again. Completed stages and deferred ideas go into `spec/ideation/<slug>.md`. After syncing the planning branch, resume on another device with `/gusta resume planning <slug>`.
 
-`/gusta start` asks nothing. It shows the run — target tasks, order and parallelism, deadline, verification gates, land/push settings, tasks held by other sessions and devices (skipped — work they have not pushed yet shows too) and the inbox count — and starts `vibe loop`. That conversation never implements, plans or repairs: a fresh session does each unit, repairs included, and the conversation waits and judges the receipt. The run commits per task and lands finished work once at the end, as `spec/SETTINGS.md` says (no push by default). With a change request, the first unit updates the SSOT and makes the tasks (what your request states is your decision; gaps get the recommendation and an inbox line), and the run implements, verifies and lands them the same way. With no request and no runnable tasks it stops and points you to `/gusta sketch`.
+For implementation, GUSTA shows the scope and checks and starts immediately. Ask it to build a new behavior now and the first unit updates the SSOT and tasks. The run covers those tasks and their unfinished prerequisites. If there is no runnable work, a bare `/gusta` explains why and stops.
+
+With a remote configured, GUSTA **saves results on a work branch** by default. Publishing the integration branch is a separate setting (default `push: false`). The closing receipt identifies the remote branch and commit or explains what prevented the upload. [Branch settings](docs/branching.md#브랜치-전략)
 
 Open that conversation in a permission mode that raises no prompt: nobody is there to answer one after you leave. `gusta agents` prints the option for each installed tool — auto, where a reviewer model answers approvals, or bypass on an isolated machine. [Why](docs/workflow.md#대화의-권한-모드).
 
@@ -73,7 +75,7 @@ Open that conversation in a permission mode that raises no prompt: nobody is the
 | `/gusta start` | Nothing — you can leave | Runs the tasks unattended, decides with the recommendation, commits per task, runs the final gate and lands once |
 | Back | Review the decision inbox and report | Confirmed lines are removed (`/gusta start clean up the inbox`); to change a decision, run `/gusta sketch` |
 
-A run never waits for you. It parks only billing, data deletion, privacy and security policy, and anything hard to undo or reaching outside the project (force push, branch deletion, deploy/publish), and moves on to other tasks.
+A run never waits for you. It parks only billing, data deletion, privacy and security policy, and anything hard to undo or reaching outside the project (force push, branch deletion, deployment or package publication), and moves on to other tasks.
 
 ### The `spec/` folder
 
@@ -89,13 +91,13 @@ A run never waits for you. It parks only billing, data deletion, privacy and sec
 | `reports/` | Optional `/gusta start` run reports |
 | `kits/` | Optional installed toolkits: the install record, the answers fixed at install and the kit's files |
 
-Running sessions and their claims, the decision inbox, finished tasks not landed yet and the log are not in `spec/`: they live in `SESSIONS.md` on a coordination branch of its own (named `gusta` by default). It shares no history with the code, is never merged into a working branch, and only the `vibe` commands read and write it. Worktrees of one clone see each other at once; with a remote the CLI pushes that branch alone, so another machine sees work whose code is not pushed yet ([coordination branch](docs/branching.md#조정-브랜치)).
+Running sessions and their claims, the decision inbox, finished tasks not landed yet and the log are not in `spec/`: they live in `SESSIONS.md` on a coordination branch of its own (named `gusta` by default). It shares no history with the code, is never merged into a working branch, and only the `vibe` commands read and write it. Worktrees of one clone see each other at once; with a remote the CLI pushes coordination records separately, so another machine sees work whose code is not pushed yet ([coordination branch](docs/branching.md#조정-브랜치)).
 
 Spec documents are written in compact English; interviews, questions and reports use your language.
 
 ### One entry — `/gusta`
 
-`/gusta <request>` (`$gusta` in Codex) is the one command you type: it recommends the fitting skill, with its reason and alternatives, and runs the one you pick. `/gusta <name> …` runs that skill without asking, and `/gusta` alone recommends from the state.
+Use `/gusta <request>` (`$gusta` in Codex). GUSTA asks about the intended outcome only when it is ambiguous. You can also name any of the following skills explicitly.
 
 | `/gusta <name>` | When |
 | --- | --- |

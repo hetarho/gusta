@@ -199,6 +199,7 @@ const LANDING = {
   'agent-checks-held': () => 'the session is held out of the landing for required acceptance nobody observed: the report\'s landing waits line and vibe integration pending list the checks and the owner\'s commands',
   'land-unset': () => 'SETTINGS land is unset, so the work stays on the session branch and nothing landed: the owner sets the branch strategy with /gusta init',
   'waiting-publication': () => 'the candidate is verified and waits for a publication this run may not make: the owner pushes it or allows the push',
+  'session-head-unpublished': () => 'the work branch is not on the remote. Keep the session checkout, check remote access and retry integration ready from that checkout',
   'waiting-pr': (landing) => `the candidate is verified and waits for its pull request to merge${landing.pr ? ` (${landing.pr})` : ''}: the owner merges it`,
   'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' again after one repair unit' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
 export function loopContinuation(facts = {}) {
@@ -319,6 +320,7 @@ export function finishedSummary(state, now = {}) {
   const hint = state.hint ?? loopHint(state.reason)
   return { level: status === 'failed' ? 'failure' : waiting.length || ciUnchecked.length || hint ? 'attention' : 'info', status, reason: state.reason ?? null, ...(hint ? { hint } : {}), ...(state.error ? { error: state.error } : {}),
     units: state.units ?? 0, judgment: capped(waiting), parked: waiting.filter((item) => item.kind === 'parked').length, push, ...(ciUnchecked.length ? { ciUnchecked } : {}), report: state.report ?? null,
+    ...(state.sessionBranch ? { sessionBranch: state.sessionBranch } : {}),
     ...(state.measurement ? { measurement: state.measurement } : {}),
     ...(state.gate ? { verification: state.gate } : {}), ...(state.continuation ? { objectiveComplete: state.continuation.objectiveComplete === true, continuation: state.continuation } : {}),
     ...(state.deadline ? { deadline: state.deadline, workDeadline: state.workDeadline, reserve: state.reserve } : {}) }

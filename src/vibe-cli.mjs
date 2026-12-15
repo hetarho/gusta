@@ -14,9 +14,11 @@ import { vibeInbox, vibeLog } from './vibe-inbox.mjs'
 import { vibeUsage } from './native-usage.mjs'
 import { vibeObserve } from './observe.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { retrySessionPush } from './session-publish.mjs'
 import { vibeIntegration, openSessionWorkspace } from './integration-run.mjs'
 
 const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
+  vibe session publish --tag <tag>             해당 세션 worktree에서 실패한 마감 업로드만 재시도. 같은 HEAD·작업 브랜치만 가능
   vibe session open --kind start|self-improve|self-improve-remote --tag <tag> [--from-head]
                                                 전용 하위 브랜치·worktree를 준비하고 root를 반환. 계획·구현은 그 경로에서만.
                                                 같은 checkout에서 같은 kind·tag로 다시 열면 그 세션을 created:false로 돌려준다.
@@ -65,8 +67,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 첫 리셋이 작업 시간 안이면 모델 호출 없이 대기, 아니면 reason usage-limit(hint에 도구·리셋 시각)
                                                 끝 예약(실측 전체 검증+영향 범위 수정 단위+CI)에는 새 단위 없이 공유 통합 관문·수정
                                                 --tasks: 그 태스크(와 이번 실행이 그것을 위해 만든 태스크)만, 끝나면 마감 관문
-                                                --request-file <path>: 그 요청을 첫 단위가 기획(SSOT·태스크·plan-push)하고, 만든 태스크와 그 dep만 실행
-                                                기존 --push-each-unit도 통합 대상 반영은 세션 전체의 공유 마감까지 보류한다
+                                                --request-file <path>: 그 요청을 첫 단위가 기획(SSOT·태스크·plan-push)하고, 만들거나 고친 태스크와 그 dep만 실행
+                                                session-push 기본 true: 마감한 작업 브랜치를 원격에 보존(sessionBranch). --push-each-unit도 land는 마감 때만 반영
                                                 --timeout-ms: 단위 하나의 상한(explore는 timebox+30분). 넘기거나 단위가 continue로
                                                 끝나면 새 단위가 이어받고, 다시 그러면 쪼개고, 그래도 안 끝나면 주차. loop는 계속
                                                 단위가 남긴 미커밋 변경은 결과와 무관하게 스냅샷(refs/gusta/units)으로 넘긴다
@@ -99,7 +101,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe sync                                     원격 push 브랜치를 HEAD에 반영 (STATE는 섹션 단위 병합)
   vibe plan-sync                                기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 HEAD에 합침 — 기획·채번 전
   vibe plan-push [--commit <sha> ...]           spec/만 바꾼 기획 커밋(기본 HEAD)을 기획 브랜치에 올리고 다시 합침.
-                                                원격에 그 브랜치가 있으면 push, 없으면 로컬 브랜치만. ID 충돌이면 거절
+                                                원격에 기획 브랜치가 없으면 로컬 반영 후 spec/ 사본(planBackup)을 별도 브랜치에 보존. ID 충돌이면 거절
   vibe claim --tag <tag> [--task T###] [--mode pair|autopilot] [--host <name>]
                                                 조정 브랜치에서 태스크 선점(같은 clone의 worktree는 하나만 성공). push 대상·깨끗한
                                                 트리·커밋이 필요 없고 작업 트리는 그대로다. 원격이 있고 coord-push가 켜져 있으면
@@ -204,7 +206,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 `
 
 const allowed = {
-  session: ['kind', 'tag', 'branch', 'base', 'path'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write'],
+  session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write'],
   loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
@@ -215,7 +217,7 @@ const allowed = {
   sketch: ['port', 'ttl-ms'],
 }
 const flags = { session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'] }
-const actions = { session: (options) => { if (options.step !== 'open') throw new SkillPackageError('vibe session open --kind <kind> --tag <tag>'); return openSessionWorkspace(options) }, integration: vibeIntegration, loop: vibeLoop, ci: vibeCIWait, brief: vibeBrief, format: vibeFormat, status: vibeStatus, sync: vibeSync, 'plan-sync': vibePlanSync, 'plan-push': vibePlanPush, push: vibePush, deploy: vibeDeploy, claim: vibeClaim, beat: vibeBeat, task: vibeTask, inbox: vibeInbox, log: vibeLog, checkpoint: vibeCheckpoint, prune: vibePrune, settings: vibeSettings, usage: vibeUsage, observe: vibeObserve, preflight: vibePreflight, awake: vibeAwake, design: vibeDesign,
+const actions = { session: (options) => { if (options.step === 'publish') return retrySessionPush(options); if (options.step !== 'open') throw new SkillPackageError('vibe session open --kind <kind> --tag <tag>'); return openSessionWorkspace(options) }, integration: vibeIntegration, loop: vibeLoop, ci: vibeCIWait, brief: vibeBrief, format: vibeFormat, status: vibeStatus, sync: vibeSync, 'plan-sync': vibePlanSync, 'plan-push': vibePlanPush, push: vibePush, deploy: vibeDeploy, claim: vibeClaim, beat: vibeBeat, task: vibeTask, inbox: vibeInbox, log: vibeLog, checkpoint: vibeCheckpoint, prune: vibePrune, settings: vibeSettings, usage: vibeUsage, observe: vibeObserve, preflight: vibePreflight, awake: vibeAwake, design: vibeDesign,
   ab: (options) => { if (!Object.hasOwn(AB_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe ab <${Object.keys(AB_STEPS).join('|')}> <slug>`); return AB_STEPS[options.step](options) },
   sketch: (options) => { if (!Object.hasOwn(SKETCH_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe sketch <${Object.keys(SKETCH_STEPS).join('|')}>`); return SKETCH_STEPS[options.step](options) } }
 

@@ -26,6 +26,8 @@ export const SETTINGS = {
     note: 'merge = merge into land (on the remote when push is true); pr = push the work branch and open a PR into land' },
   push: { default: false, ...oneOf(true, false),
     note: 'true = push land to the remote once at session end or loop stop (every push runs remote CI)' },
+  'session-push': { default: true, ...oneOf(true, false),
+    note: 'keep finished work on a remote work branch even when push is false. Disable for local-only code. Remote landing and PRs still publish their inputs' },
   deploy: { default: '-', ...branchOr('-'),
     note: "branch the deploy command (vibe deploy, '배포해줘') fast-forwards to land; - = land is the release branch" },
   plan: { default: '?', ...branchOr('?', '-'),
@@ -113,6 +115,7 @@ export function branchPlan(values, { branch = null, defaultBranch = null } = {})
   const via = values['land-via']
   return {
     land, via, push: values.push === true, deploy: isBranch(values.deploy) ? values.deploy : null, plan,
+    sessionPush: values.push === true || via === 'pr' || (values['session-push'] !== false && values['coord-push'] !== false),
     pushTarget: values.push === true && via !== 'pr' ? land ?? branch : null,
     landTarget: land && land !== branch ? land : null,
     unset: values.land === '?',

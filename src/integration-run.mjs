@@ -17,6 +17,7 @@ import { SkillPackageError } from './errors.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
+import { publishSessionBranch } from './session-publish.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
 import { STALE_MINUTES } from './coord-doc.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
@@ -229,11 +230,20 @@ async function candidateHere(context, gate) {
 }
 
 export async function finalizeIntegration(options = {}, injected = {}) {
+  let sessionBranch
+  const result = await finishCandidate(options, injected, (receipt) => { sessionBranch = receipt })
+  return sessionBranch && !result.sessionBranch ? { ...result, sessionBranch } : result
+}
+
+async function finishCandidate(options, injected, submitted) {
   const now = injected.now ?? Date.now, invocationDeadline = now() + Number(options.timeoutMs ?? 3600000)
   const context = await vibeSession(options)
   if (await designOf(context.workspace)) throw new SkillPackageError('이 checkout은 디자인 중입니다. 디자인을 마친 뒤 통합하세요.')
   if ((await git(context.root, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw new SkillPackageError('미커밋 변경을 보존합니다. 작업 브랜치의 입력을 커밋한 뒤 통합하세요.')
-  if (!context.branches.land) return { schemaVersion: 1, ok: true, pending: true, reason: 'land-unset', verified: false, landed: null }
+  if (!context.branches.land) {
+    const sessionBranch = await publishSessionBranch(context)
+    return { schemaVersion: 1, ok: sessionBranch.pushed || ['no-remote', 'push-disabled'].includes(sessionBranch.reason), pending: true, reason: 'land-unset', verified: false, landed: null, sessionBranch }
+  }
   const store = await openIntegration(context, { prepareCandidate: prepareVersion, ...injected.store })
   // A landing an earlier --no-push held on the local land branch goes out first, as verified.
   if (!options.noPush) {
@@ -276,6 +286,7 @@ export async function finalizeIntegration(options = {}, injected = {}) {
     // A held session returns on its own only when the project now declares a runner that has not tried its checks.
     const runner = (await readVerification(context.root).catch(() => null))?.runner?.length
     const ready = await store.ready({ tag: options.tag, rejoin: options.rejoin ? true : runner ? 'runner' : false, ...(options.agentChecks === undefined ? {} : { agentChecks: validateAgentAcceptance(options.agentChecks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) })
+    submitted(ready.sessionBranch)
     // Held for acceptance nobody observed: this finish still claims for the sessions that are ready.
     if (!ready.ok && ready.reason === 'agent-checks-held') heldSelf = { participant: ready.participant, ...ready.hold }
     else if (!ready.ok) return { schemaVersion: 1, ...ready }

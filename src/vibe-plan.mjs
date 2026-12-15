@@ -1,14 +1,16 @@
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { promisify } from 'node:util'
-import { git } from './workspace.mjs'
+import { git, gitInput } from './workspace.mjs'
 import { vibeSession, fetchBranch, exists, sha, ancestor, advanceBranch } from './vibe.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { openIntegration, gateExpired } from './integration-gate.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
+import { publishSessionBranch } from './session-publish.mjs'
 
 // Planning documents have one home: the SETTINGS plan branch (unset: land, else the repository
 // default branch). Every checkout merges
@@ -122,6 +124,23 @@ export async function vibePlanSync(options = {}) {
   return { schemaVersion: 1, ok: true, action: result.action, plan: context.plan, tip: tip.commit, head: result.head, remote: tip.remote }
 }
 
+// A local or pending planning branch can contain unpublished code. Keep its spec tree
+// separately, without exposing that history or creating a remote land branch. A single backup
+// per clone and plan advances by fast-forward. Retrying an already applied commit is safe.
+async function preservePlan(context, commit, result) {
+  const { root, remote, plan, branches } = context
+  if (!remote || !branches.sessionPush || !branches.coordPush) return result
+  const key = createHash('sha256').update(`${context.workspace.git.commonDir}\n${plan}`).digest('hex').slice(0, 12)
+  const branch = `gusta-plan-${key}`, tracking = `refs/remotes/${remote}/${branch}`
+  const entry = await git(root, ['ls-tree', commit, '--', 'spec'])
+  if (!entry.startsWith('040000 tree ')) fail('기획 사본으로 보존할 spec/이 없습니다.')
+  const tree = (await gitInput(root, ['mktree'], entry)).toString().trim()
+  const prior = await exists(root, tracking) ? await sha(root, tracking) : null
+  const head = prior && await treeOf(root, prior) === tree ? prior : await commitTree(root, tree, prior ? [prior] : [], 'gusta: save local planning documents')
+  const planBackup = await publishSessionBranch({ ...context, branch }, { head })
+  return { ...result, planBackup, ...(result.ok && !planBackup.pushed ? { ok: false, reason: 'plan-backup-failed', nextAction: '원격 권한과 기획 사본 브랜치를 확인한 뒤 같은 기획 커밋으로 plan-push를 다시 실행하세요.' } : {}) }
+}
+
 // After a planning commit: replay spec-only commits onto the plan branch (push when it lives
 // on the remote, fast-forward the local branch otherwise), then merge the result back.
 export async function vibePlanPush(options = {}) {
@@ -143,17 +162,23 @@ export async function vibePlanPush(options = {}) {
   // A plan branch distinct from land retains its independent canonical numbering flow.
   // When they resolve to the same branch, planning must share the integration CAS fence.
   const authority = context.branches.land && plan === context.branches.land ? await openIntegration(context) : null
+  // A copy does not grant IDs or make a pending plan executable.
+  const pending = (result) => preservePlan(context, commits.at(-1).commit, pendingPlanning(context, result))
   let last, lastPending
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const tip = await planTip(context)
-    if (authority && (await Promise.all(commits.map((entry) => ancestor(root, entry.commit, tip.commit)))).every(Boolean)) return { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan }
+    const unchanged = () => {
+      const receipt = { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan }
+      return tip.remote ? receipt : preservePlan(context, tip.commit, receipt)
+    }
+    if (authority && (await Promise.all(commits.map((entry) => ancestor(root, entry.commit, tip.commit)))).every(Boolean)) return unchanged()
     if (authority) {
       const status = await authority.read()
-      if (!status.ok) return pendingPlanning(context, status)
+      if (!status.ok) return pending(status)
       // This is only an early refusal, not publication authority: the late atomic CAS below
       // re-evaluates the predicate if a gate claims ownership while commits are prepared. A failed
       // gate past its deadline does not freeze land: the publication moves it to history.
-      if (status.state.gate?.land === plan && !gateExpired(status.state.gate)) return pendingPlanning(context, { ok: false, waiting: true, reason: 'integration-frozen', gate: status.state.gate })
+      if (status.state.gate?.land === plan && !gateExpired(status.state.gate)) return pending({ ok: false, waiting: true, reason: 'integration-frozen', gate: status.state.gate })
     }
     let current = tip.commit, applied = 0
     for (const entry of commits) {
@@ -168,7 +193,7 @@ export async function vibePlanPush(options = {}) {
       current = await commitTree(root, merged.tree, [current], message.join('\0').trim(), { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date })
       applied += 1
     }
-    if (!applied) return { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan }
+    if (!applied) return unchanged()
     const duplicates = await duplicateTasks(root, current)
     if (duplicates.length) collision(duplicates)
     let local
@@ -184,7 +209,7 @@ export async function vibePlanPush(options = {}) {
         if (['dirty', 'diverged'].includes(local)) fail(`로컬 기획 브랜치 ${plan}에 반영하지 못했습니다(${local === 'dirty' ? '그 checkout에 커밋하지 않은 변경' : '갈라진 이력'}).`, [current])
         lastPending = publication
         if (local === 'moved' || publication.reason === 'land-base-moved') continue
-        return pendingPlanning(context, publication)
+        return pending(publication)
       }
       if (tip.remote) await git(root, ['update-ref', `refs/remotes/${context.remote}/${plan}`, current])
     } else if (tip.remote) {
@@ -201,10 +226,10 @@ export async function vibePlanPush(options = {}) {
     const receipt = await mergeInto(context, current, plan)
     const result = { schemaVersion: 1, ok: !['conflict', 'collision'].includes(receipt.action), pushed: tip.remote ? current : null, published: current, plan, remote: tip.remote, local, merge: receipt.action, attempts: attempt }
     if (!result.ok) Object.assign(result, { error: `${plan}에는 올렸지만 이 checkout에 합치지 못했습니다. 충돌을 해결한 뒤 plan-sync하세요.`, details: receipt.conflicts ?? receipt.duplicates })
-    return result
+    return tip.remote || !result.ok ? result : preservePlan(context, current, result)
   }
-  if (lastPending) return pendingPlanning(context, lastPending)
-  return fail('기획 브랜치에 올리지 못했습니다.', [last ?? '다른 checkout이 계속 먼저 반영했습니다.'])
+  if (lastPending) return pending(lastPending)
+  return pending({ ok: false, reason: 'planning-publication-failed', error: last ?? '다른 checkout이 계속 먼저 반영했습니다.' })
 }
 
 // vibe task reserve [--count n] --tag <tag>: the next free task IDs, handed out once. Free means

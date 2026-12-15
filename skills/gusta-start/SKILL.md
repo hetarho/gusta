@@ -25,19 +25,19 @@ user-invocable: false
 CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 
 ## 1. 시작 — 보여 주고 바로 실행
-인자로 태스크 ID(`T012 T013`)·시간 한도(`4시간`·마감 시각)·작은 수정 요청·기획 변경 요청을 받는다. 인자가 없으면 STATE·태스크대로 실행한다.
-1. `vibe status --tag <tag> --json`을 본다. 원격이 앞서 있으면 깨끗한 트리에서 sync한다.
+인자가 없으면 STATE·태스크대로 실행한다. 남은 작업·이어서 구현도 같다.
+1. 첫 status는 `vibe status --tag <tag> --json` 한 번이다. 기획 브랜치가 앞서면(`planAhead`) 4번의 전용 공간에서 `vibe plan-sync` 뒤 status를 갱신한다. 디자인이 열려 있거나 agents 미정이면 동기화 전에 3번으로 간다.
 2. SETTINGS `usage-measurement`가 true인 시작 대화는 분기 전에 [사용량 기준선](references/usage.md)을 시작하고, 아래 조기 종료에도 5절의 Markdown 보고·채팅 요약/링크를 붙인다.
-3. 멈추는 경우 — 한 줄로 끝낸다:
-   - 기획 변경 요청 인자 없이 실행할 태스크가 없으면(route `sketch-first`): "실행할 태스크가 없습니다 — /gusta sketch로 먼저 기획하고 태스크까지 만드세요". 여기서 기획하거나 태스크를 만들지 않는다. 미룬 구상·태스크로 안 쪼갠 SSOT 변경·채택 review가 있으면 목록을 붙인다.
+3. 멈추는 경우 — 이미 연 전용 공간은 `vibe integration close --tag <tag>`로 닫고 한 줄로 끝낸다:
+   - 남은 작업 실행인데 태스크가 없으면(route `sketch-first`) 미반영 작업·남은 기획·`attention`과 함께 알린다. 여기서 기획하거나 태스크를 만들지 않는다.
    - route `design`: "디자인이 열려 있습니다 — /gusta design-mode로 마감한 뒤 다시 실행하세요".
    - `settings.unset`에 `agents`: "쓸 AI 도구가 미정입니다 — /gusta init으로 정하세요". 직접 구현하지 않는다.
-4. 쓰기 전에 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다. 열기가 거절되면 [세션 절차](references/session.md)를 읽는다.
-5. 규칙·동작을 바꾸는 요청이면 [요청 실행](references/request.md)을 읽고 아래 dry-run에 `--request-file`을 넣는다.
-6. `vibe loop --tag <tag> --dry-run --json`의 실행 정보를 한 번 보여 준다:
+4. 쓰기 전에 아직 열지 않았으면 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다. 열기가 거절되면 [세션 절차](references/session.md)를 읽는다.
+5. 규칙·동작을 바로 바꾸는 요청이면 [요청 실행](references/request.md)을 읽고 아래 dry-run에 `--request-file`을 넣는다.
+6. loop 실행만 `vibe loop --tag <tag> --dry-run --json`으로 한 번 예고한다:
    - 맨 위에 `vibe status`의 `attention`(붙여 넣을 명령까지)과 결정함 미확인 수.
    - 대상 태스크(ID·제목), dep 순서·병렬(lane), 마감, 단위별 배정(`routing`).
-   - 검증 단계(`phaseGates` 포함), 반영 설정(land·land-via·push), 완료 알림 연결 여부.
+   - 검증 단계(`phaseGates` 포함), 반영 설정(land·land-via·push·sessionPush), 완료 알림 연결 여부.
    - 다른 세션·기기의 진행(`others` — `pushed:false`는 "아직 push 안 됨")과 건너뛸 태스크(`held`·`unlanded`).
    - ARCH의 제품 단계(`verify.stage`).
 7. 제품 단계가 미정이면 실행 정보 맨 위에 "제품 단계 미정 — /gusta sketch로 정하세요"를 올린다. 단계를 추측하거나 여기서 정하지 않는다.
@@ -60,7 +60,7 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 | 작은 버그·문구·스타일 수정 요청 | 아래 경량 경로 | 시작 대화 |
 | inbox 정리 요청 | `vibe inbox list`에서 확인받은 것만 `vibe inbox resolve --id <id> --log '<한 줄>'`. 결정을 바꾸는 요청은 /gusta sketch로 보낸다 | 시작 대화(CLI만) |
 | 원격에서 이어가기·상태 보존만 | 수정·반영 없이 `vibe checkpoint --handoff --tag <tag>` | 시작 대화(CLI만) |
-| 일 없음·parked만 남음 | 새 일을 만들지 않고 마감한다. ARCH에 활성·기한 도래한 지속 개선 위임이 있을 때만 gusta-self-improve-remote 한 사이클 | — |
+| 일 없음·parked만 남음 | 새 일을 만들지 않고 마감한다 | — |
 
 경량 경로:
 - 조건을 모두 만족할 때만 시작 대화가 직접 고친다: SSOT 규칙·계약·저장 형식·마이그레이션 변경 없음, 새 결정 없음, 코드+테스트 3파일·100줄 이하(STATE 제외).
@@ -82,6 +82,6 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 
 ## 5. 마감
 - 측정을 시작한 시작 대화는 [사용량 보고](references/usage.md)로 Markdown을 저장하고 최종 채팅에 summary·reportFile 링크를 전달한다(할 일 없음·실패·주차도 동일, JSON artifact만으로 끝내지 않는다).
-- `objectiveComplete`가 true면 완료를, 아니면 `continuation.next`의 중단 사유를 보고한다: 검증 실패·시도 횟수, 남은 수정 태스크, push 여부·원격 SHA(land 미정이면 미반영 사유), 보고서, agent acceptance의 수행/실패/미실행.
-- 기준에서 빠진 시나리오가 있는지 사용자에게 확인을 요청하되 답을 기다리지 않는다.
-- 돌아온 사용자는 새 대화에서 `/gusta start`로 잇는다.
+- `objectiveComplete`가 true면 완료를, 아니면 `continuation.next`의 중단 사유를 보고한다: 검증 실패·시도 횟수, 남은 수정 태스크, land 반영과 작업 사본(`sessionBranch`) 각각의 원격 브랜치·SHA 또는 미발행 이유, 보고서, agent acceptance의 수행/실패/미실행.
+- 마감 업로드 실패는 `sessionBranch.nextAction`과 세션 경로를 알린다.
+- 돌아온 사용자는 새 대화에서 `/gusta`로 잇는다.

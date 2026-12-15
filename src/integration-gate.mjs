@@ -1,21 +1,18 @@
 // Shared integration is a transaction, not a mergeable presence update. Every contender
 // re-evaluates the whole predicate against the remote tip before it may own a candidate.
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { randomUUID, createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { git as runGit, gitInput as runInput } from './workspace.mjs'
-import { remoteEnv, REMOTE_TIMEOUT_MS } from './coord-branch.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { validateAgentAcceptance, summarizeAgentAcceptance, mergeAgentAcceptance, ownerKind } from './agent-acceptance.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { STALE_MINUTES } from './coord-doc.mjs'
 import { overlaps } from './work-policy.mjs'
+import { publishSessionBranch, runRemote } from './session-publish.mjs'
 
-const execute = promisify(execFile)
 const FILE = 'INTEGRATION.json'
 const VERSION = 1
 const terminal = new Set(['landed', 'withdrawn'])
@@ -140,9 +137,7 @@ export async function openIntegration(context, injected = {}) {
   const shared = Boolean(remote)
   const agentExpiry = AGENT_EXPIRY.includes(context.settings?.values?.['agent-check-expiry']) ? context.settings.values['agent-check-expiry'] : 'exclude'
   const tracking = remote ? `refs/remotes/${remote}/${branch}` : ref
-  const remoteGit = injected.remote ?? (async (args) => (await execute('git', ['-C', root, ...args], {
-    encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS, env: remoteEnv(process.env, (await git(root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()),
-  })).stdout)
+  const remoteGit = injected.remote ?? ((args) => runRemote(context, args))
   const sha = async (name) => (await git(root, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], [1, 128]))?.trim() || null
   const ancestor = async (old, next) => (await git(root, ['merge-base', '--is-ancestor', old, next], [1])) !== null
   const snapshot = async (commit) => {
@@ -267,19 +262,19 @@ export async function openIntegration(context, injected = {}) {
     const unitAcceptance = summarizeAgentAcceptance(recorded.state.participants[id].agentChecks ?? [], { stage: 'unit' })
     if (!unitAcceptance.verified) return wait('waiting-unit-agent', { checks: recorded.state.participants[id].agentChecks, candidate: recorded.state.participants[id].head, acceptance: unitAcceptance,
       nextAction: 'A capable host must complete required unit acceptance in this worktree, then submit ready --file <checks JSON>. Integration-stage not-run handoff remains allowed.' })
-    // Publishing a session branch follows the existing code push setting. Local-only work can
-    // be ready too, but a remote owner must actually possess its object before claiming it.
-    if (shared && (context.branches.push || context.branches.via === 'pr')) {
-      const participant = recorded.state.participants[id]
-      try { await remoteGit(['push', '--quiet', remote, `${participant.head}:refs/heads/${participant.branch}`]) }
-      catch (error) { return wait('session-head-unpublished', { error: detail(error), id }) }
+    const participant = recorded.state.participants[id]
+    const sessionBranch = await publishSessionBranch({ ...context, branch: participant.branch }, { remote: remoteGit, head: participant.head })
+    if (!sessionBranch.pushed && !['no-remote', 'push-disabled'].includes(sessionBranch.reason)) {
+      return wait('session-head-unpublished', { id, sessionBranch, error: sessionBranch.error ?? sessionBranch.reason,
+        nextAction: 'Keep this checkout. Check the work branch and remote access, then retry ready from this session. Do not force-push.' })
     }
-    return transaction((state, at) => {
+    const result = await transaction((state, at) => {
       const entry = state.participants[id]
       if (!entry || entry.head !== recorded.state.participants[id].head) return wait('session-head-moved')
       entry.status = 'ready'; entry.at = at.now
       return { id }
     })
+    return { ...result, sessionBranch }
   }
   async function close({ tag, empty: noWork = false, reason = 'session-stopped' }) {
     const id = participantKey({ owner: await ownerId(), tag, branch: context.branch })

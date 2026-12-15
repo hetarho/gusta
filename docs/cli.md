@@ -92,6 +92,7 @@ npx @haeram/gusta vibe sketch status            # 기록된 스케치 서버와 
 npx @haeram/gusta vibe sketch stop tag-filter   # 스케치 서버 정지·기록 삭제 (--all은 전부)
 npx @haeram/gusta vibe plan-sync                # 기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 합침 — 기획·채번 전
 npx @haeram/gusta vibe plan-push                # spec/만 담은 기획 커밋을 기획 브랜치에 올림 (태스크 ID 충돌이면 거절)
+npx @haeram/gusta vibe session publish --tag k3f9 --json  # 같은 작업 공간에서 실패한 마감 업로드만 재시도
 npx @haeram/gusta vibe push                     # 끝난 작업을 SETTINGS land로 반영(push면 원격을 합친 뒤 push, 아니면 로컬 병합, pr이면 PR)
 npx @haeram/gusta vibe deploy                   # '배포해줘': deploy 브랜치를 land로 fast-forward
                                                 # 둘 다 결과에 version을 싣는다: SETTINGS version이 auto면 운영 브랜치가 전진할 때 올린 {from,to,level}, 아니면 {skipped: 이유}
@@ -138,6 +139,7 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 | 키 | 뜻 |
 |---|---|
 | `others[]` | 다른 세션의 행 — `branch`·`commit`과 `pushed`(그 커밋이 원격에 있는지, `false`면 아직 push 안 됨)·`stale` |
+| `planAhead` | 현재 HEAD에 없는 STATE·태스크 변경이 있는 기획 브랜치. 전용 작업 공간에서 `plan-sync` 후 다시 확인 |
 | `unlanded[]` | 끝났지만 아직 land에 들어가지 않은 태스크와 그것을 가진 브랜치·커밋 |
 | `held[]` | `runnable`에서 뺀 태스크와 이유 — `claimed`(다른 세션이 진행 중)·`unlanded`·`landed`(land에는 이미 끝나 있음: 먼저 sync) |
 | `taskChecks` | 이 clone의 태스크 단계 검사(`vibe check --tier task`, 명령마다 최근 10회 실측·캐시 적중 제외) — `runs`·`ms` 합계와 `slow`(평균 60초 초과·2회 이상인 `{command, runs, avgMs}`: 최종 관문으로 옮길 후보, 정하는 것은 사람). ARCH batch에만 있는 명령은 빠지고, 기록이 없으면 키가 없다 |

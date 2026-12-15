@@ -1,17 +1,14 @@
 // What a loop host does about the shared gate beyond one finish call: it holds its closing gate
 // until it lands or the run's deadline, keeps finished work on the remote while it waits, and gives
 // a parked task back. Nothing here calls a model.
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { git } from './workspace.mjs'
-import { remoteEnv, REMOTE_TIMEOUT_MS } from './coord-branch.mjs'
+import { runRemote } from './session-publish.mjs'
 import { setTaskSt } from './state-doc.mjs'
 import { withSt } from './task-doc.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
 
-const execute = promisify(execFile)
 // A failed gate is also returned as "waiting" until repaired. Only real command
 // failures on the owner's frozen candidate can become work for a repair unit.
 export function failedGateChecks(result, tag) {
@@ -34,14 +31,11 @@ export const INTEGRATION_POLL_MS = 30000
 // Without any change the result is still read again: a session's signal goes stale by time alone.
 export const INTEGRATION_RECHECK_MS = 300000
 
-const remote = async (context, args) => (await execute('git', ['-C', context.root, ...args], { encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS,
-  env: remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()) })).stdout
-
 // The tips of the two shared records (session rows, integration) as the remote — or, with no remote,
 // this clone — has them now: one cheap read. null: the remote did not answer.
 export async function integrationTips(context) {
   const refs = [context.branches.coord, `${context.branches.coord}-integration`].map((name) => `refs/heads/${name}`)
-  if (context.remote && context.branches.coordPush) return remote(context, ['ls-remote', '--heads', context.remote, ...refs]).then((text) => text.trim(), () => null)
+  if (context.remote && context.branches.coordPush) return runRemote(context, ['ls-remote', '--heads', context.remote, ...refs]).then((text) => text.trim(), () => null)
   return (await Promise.all(refs.map((ref) => git(context.root, ['rev-parse', '--verify', '--quiet', ref], [1, 128])))).map((sha) => sha?.trim() ?? '-').join(' ')
 }
 
@@ -77,20 +71,6 @@ export async function holdIntegration(first, { finish, tips, sleep, now = Date.n
     result = await finish()
   }
   return { result, retries, waited: Boolean(told) }
-}
-
-// push-each-unit: the session's own branch — never land, deploy or the planning branch — goes to the
-// remote after a unit, so finished work exists off this machine whatever the gate does. It follows
-// the code push setting (SETTINGS push true, or land-via pr), like the head a ready session publishes.
-export async function publishSessionBranch(context, injected = {}) {
-  const { branch, branches } = context
-  if (!context.remote) return { pushed: false, reason: 'no-remote' }
-  if (!branches.push && branches.via !== 'pr') return { pushed: false, reason: 'push-disabled' }
-  if (!branch || [branches.land, branches.landTarget, branches.deploy, branches.plan, branches.coord].includes(branch)) return { pushed: false, reason: 'not-a-session-branch', branch: branch ?? null }
-  const head = (await git(context.root, ['rev-parse', 'HEAD'])).trim()
-  try { await (injected.remote ?? ((args) => remote(context, args)))(['push', '--quiet', context.remote, `${head}:refs/heads/${branch}`]) }
-  catch (error) { return { pushed: false, reason: 'push-failed', branch, head, error: String(error.stderr || error.message).trim().slice(-400) } }
-  return { pushed: true, branch, head }
 }
 
 // A parked task goes back to todo (task file and STATE row) when this session's tag holds it, so the

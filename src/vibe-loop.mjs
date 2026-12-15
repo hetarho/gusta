@@ -25,7 +25,7 @@ import { lintSpec } from './spec-lint.mjs'
 import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { permissionMode, readSettings, SETTINGS, agentList, AGENT_TOOLS } from './settings.mjs'
+import { permissionMode, SETTINGS, agentList, AGENT_TOOLS } from './settings.mjs'
 import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
@@ -41,7 +41,8 @@ import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance, renderAgentAcceptance } from './agent-acceptance.mjs'
-import { failedGateChecks, holdIntegration, integrationTips, publishSessionBranch, releaseTaskFiles } from './loop-integration.mjs'
+import { failedGateChecks, holdIntegration, integrationTips, releaseTaskFiles } from './loop-integration.mjs'
+import { publishSessionBranch } from './session-publish.mjs'
 import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
 
@@ -177,6 +178,32 @@ async function specRepairOwner(root, id, tag, status) {
 // The last publication, compact: a later call that published nothing keeps an earlier push.
 const published = (result, previous) => result.pushed || !previous?.pushed ? { pushed: result.pushed ?? null, target: result.target ?? null, ...(result.landed ? { landed: result.landed } : {}), ...(result.reason ? { reason: result.reason } : {}) } : previous
 const depIds = (dep) => String(dep ?? '').split(/[\s,]+/).filter((id) => TASK_ID.test(id))
+
+// The planner can revise a todo, and plan-sync can bring unrelated tasks into STATE.
+// Confirm the whole assignment against committed files before starting any of it.
+async function requestTasks(root, before, after, assignment) {
+  const rows = (text) => tableRows(sections(text).get('tasks') ?? []).filter((row) => TASK_ID.test(row[0] ?? ''))
+  const current = new Map(rows(after.state).map((row) => [row[0], depIds(row[3])]))
+  const files = (await git(root, ['diff', '--name-only', '--no-renames', before.head, after.head, '--', 'spec/tasks'])).split('\n')
+  const changed = new Set(files.filter((file) => path.posix.dirname(file) === 'spec/tasks').map((file) => path.posix.basename(file).split('.')[0]))
+  const tasks = new Set(assignment.trim().split(/[\s,]+/))
+  if (assignment.trim() === '-') {
+    // Older adapters returned "-" for a single new task.
+    const known = new Set(rows(before.state).map((row) => row[0]))
+    const created = [...current.keys()].filter((id) => changed.has(id) && !known.has(id))
+    if (created.length === 1) return withDependencies(created)
+  }
+  if ([...tasks].some((id) => !current.has(id) || !changed.has(id))) {
+    throw new SkillPackageError('요청의 구현 태스크를 확인하지 못했습니다. 기획 단위가 만들거나 고친 태스크 ID와 커밋을 확인하세요.')
+  }
+  return withDependencies(tasks)
+  function withDependencies(ids) {
+    const scope = new Set(ids)
+    for (const id of scope) for (const dep of current.get(id)) if (current.has(dep)) scope.add(dep)
+    return scope
+  }
+}
+
 const positive = (value, fallback, label, integer = false) => {
   const n = Number(value ?? fallback)
   if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isSafeInteger(n))) throw new SkillPackageError(`${label}: 양수가 필요합니다.`)
@@ -295,7 +322,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const scopeIds = options.tasks === undefined ? null : approvedTasks(Array.isArray(options.tasks) ? options.tasks : String(options.tasks).replaceAll(',', ' '))
   // --request-file (gusta-start request.md): the request this run plans first, in one planning unit,
   // so the reading that planning needs leaves with that unit instead of growing the host session.
-  // The run's scope is then the tasks that unit created and the unfinished tasks they wait on.
+  // The run's scope is the tasks that unit created or updated and their unfinished dependencies.
   const requestText = options.requestFile ? (await readFile(path.resolve(options.requestFile), 'utf8')).trim() : null
   if (requestText !== null && !requestText) throw new SkillPackageError('--request-file이 비어 있습니다.')
   if (requestText && scopeIds) throw new SkillPackageError('--request-file과 --tasks는 함께 쓰지 않습니다. 요청이 만든 태스크가 범위입니다.')
@@ -311,7 +338,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const context = await vibeSession(options), root = context.root
   // Units are headless: SETTINGS permission-mode (default bypass) unless this run names one.
   const mode = control.length ? null : await permissionMode(options, root)
-  const settings = control.length ? null : (await readSettings({ root })).values
+  const settings = control.length ? null : context.settings.values
   const mcp = settings?.['headless-mcp'] ?? null
   // The AI tools units may run, in fallback order. Undecided, the CLI does not pick one: the owner
   // decides with /gusta init first (an explicit --provider or a command adapter runs as given).
@@ -377,6 +404,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (hours <= 0) throw new SkillPackageError('--deadline은 미래여야 합니다.')
   if (optionHours !== undefined && (!Number.isFinite(optionHours) || optionHours < 0 || optionHours >= hours)) throw new SkillPackageError('final-reserve-hours: 0 이상 실행 시간 미만이 필요합니다.')
   const state = await deps.status({ ...options, tag: options.tag })
+  const plannedBefore = requestDigest && previous?.request?.digest === requestDigest && previous.request.planned
+  const selectedIds = requestText ? (plannedBefore ? previous.scope ?? [] : []) : scopeIds
   // --tasks: the run works only these tasks (and what it creates for them). Checked up front, so an
   // unattended night never waits on a prerequisite nobody is going to finish.
   const initialIds = new Set((state.remaining ?? []).map((task) => task.id))
@@ -431,11 +460,11 @@ export async function vibeLoop(options = {}, injected = {}) {
   // a run re-routes every unit at its start).
   if (options.dryRun) {
     const routing = []
-    for (const task of (state.remaining ?? []).filter((row) => !scopeIds || scopeIds.includes(row.id))) {
+    for (const task of (state.remaining ?? []).filter((row) => !selectedIds || selectedIds.includes(row.id))) {
       const routed = await routeFor(state, task.id)
       routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
     }
-    return { ...plan, routing, dryRun: true, launch: { command: loopCommand(asked), wait: LAUNCH_WAIT }, modelRequests: 0 }
+    return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopCommand(asked), wait: LAUNCH_WAIT }, modelRequests: 0 }
   }
   // A run that could start no unit stops here, before preflight claims anything. A usage limit is not
   // that: the first boundary waits for its reset or stops on it.
@@ -491,8 +520,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const hintFor = (why) => why === 'gate-failed' && gateRepair?.again ? loopHint('gate-failed-again') : why === 'usage-limit' && limitStop?.length ? limitHint(limitStop, deps.now()) : loopHint(why)
   // scope grows with the tasks this run creates for scoped work (a split, a prerequisite, a repair).
   // A restarted run of the same request keeps what its planning unit already made.
-  const plannedBefore = requestDigest && previous?.request?.digest === requestDigest && previous.request.planned
-  const scope = scopeIds ? new Set(scopeIds) : requestText ? new Set(plannedBefore ? previous.scope ?? [] : []) : null
+  const scope = selectedIds ? new Set(selectedIds) : null
   let requestPlanned = Boolean(plannedBefore)
   const inScope = (id) => !scope || scope.has(id)
   // A task that did not exist when the run started joins the scope when it depends on a scoped task
@@ -712,9 +740,9 @@ export async function vibeLoop(options = {}, injected = {}) {
     const outside = closing ? hostWaits(await inboxNow().catch(() => []), here).filter((wait) => wait.kind === 'waiting').map((wait) => `- waits on outside work: ${wait.refs.join(' ')} — ${wait.what}; the next run on ${wait.host} resumes it once \`${wait.command}\` exits 0\n`).join('') : ''
     const leak = secretLeaks.map((entry) => `- secret leak set aside: unit ${entry.unit}${entry.task ? ` (${entry.task}${entry.parked ? ', parked' : ''})` : ''} wrote ${entry.secrets.join(', ')} into ${entry.files.slice(0, 3).join(', ') || 'a commit message'}${entry.fileCount > 3 ? ` and ${entry.fileCount - 3} more` : ''}; kept on this device at ${entry.ref}, nothing published\n`).join('')
       + (secretLeak ? `- secret leak: unit ${secretLeak.unit}${secretLeak.task ? ` (${secretLeak.task})` : ''} left a secret value${secretLeak.branch ? ` on ${secretLeak.branch}` : ''} and it could not be set aside (${secretLeak.error}); nothing was submitted or pushed — remove that work before the next run\n` : '')
-    const waitingGate = integrationState && !integrationState.ok
+    const waitingGate = integrationState && (!integrationState.ok || integrationState.pending)
     const landing = waitingGate ? `- landing waits: ${integrationState.reason}${integrationState.gate?.token ? ` (gate ${integrationState.gate.token})` : ''}${integrationState.nextAction ? ` — ${String(integrationState.nextAction).replace(/\s+/g, ' ').slice(0, 500)}` : ''}\n${(integrationState.attention ?? []).flatMap((item) => item.commands ?? []).slice(0, 5).map((command) => `  - ${command}\n`).join('')}` : ''
-    const remoteCopy = sessionBranch ? `- session branch on ${context.remote}: ${sessionBranch.branch}\n` : waitingGate && context.remote ? `- session branch not on ${context.remote}: ${sessionBranchSkip ?? 'not pushed'}\n` : ''
+    const remoteCopy = sessionBranch?.pushed ? `- session branch on ${context.remote}: ${sessionBranch.branch} at ${sessionBranch.head}\n` : sessionBranch?.reason ? `- session branch not published: ${sessionBranch.reason}\n` : ''
     if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${leak}${landing}${remoteCopy}${outside}${held}${ciLater}${afterLand}${kept}`)
     await metadata.writeReport(secretGuard ? secretGuard.redact(text) : text)
   }
@@ -1154,7 +1182,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const publishSession = async (at) => {
     if (secretLeak) return { pushed: false, reason: 'secret-leak' }
     const sent = await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
-    if (sent.pushed) sessionBranch = { branch: sent.branch, head: sent.head, at: new Date(deps.now()).toISOString() }
+    sessionBranch = { ...sent, at: new Date(deps.now()).toISOString() }
     if (sent.pushed || sent.reason === 'push-failed') await event(sent.pushed ? 'session-branch-pushed' : 'session-branch-push-failed', { at, unit: count, branch: sent.branch ?? null, head: sent.head ?? null, ...(sent.error ? { error: sent.error } : {}) })
     else if (sessionBranchSkip !== sent.reason) { sessionBranchSkip = sent.reason; await event('session-branch-not-pushed', { reason: sent.reason, branch: sent.branch ?? null }) }
     return sent
@@ -1220,7 +1248,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       const finish = async () => {
         const retry = repair ? { repair: true, token: gateRepair.token, failedCandidate: gateRepair.candidate } : {}
         repair = false
-        const result = await deps.integration({ ...options, ...retry, targetRoot: root, agentChecks, signal: controller.signal, timeoutMs: Math.max(1, deadline - deps.now()) }, { check: deps.check, view: deps.view })
+        const noPush = !context.branches.push && context.branches.via === 'merge'
+        const result = await deps.integration({ ...options, ...retry, noPush, targetRoot: root, agentChecks, signal: controller.signal, timeoutMs: Math.max(1, deadline - deps.now()) }, { check: deps.check, view: deps.view })
+        if (result.sessionBranch) sessionBranch = result.sessionBranch
         if (retry.repair && (result.reason === 'repair-candidate-changed' || (result.gate?.token === gateRepair.token && result.gate.candidate !== gateRepair.candidate))) {
           gateRepair.submitted = true
           delete gateRepair.pendingChecks
@@ -1714,16 +1744,14 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (!failed) await recordTiming(context.runtime, timingKey('unit'), deps.now() - unitStart)
       const kept = (snapshot) => snapshot && { ref: snapshot.ref, commit: snapshot.commit, base: snapshot.base, files: snapshot.files, fileCount: snapshot.fileCount }
       if (!failed && dispatched?.reason === 'request') {
-        // The request is planned (or parked): its scope is the tasks that unit added to STATE and the
-        // unfinished tasks they wait on. A blocked planning unit is a failed attempt at the same request.
-        if (!['blocked', 'continue'].includes(receipt.result.outcome)) {
+        if (receipt.result.outcome === 'completed') {
+          for (const id of await requestTasks(root, before, after, receipt.result.id)) scope.add(id)
           requestPlanned = true
-          const rows = (text) => tableRows(sections(text).get('tasks') ?? []).filter((row) => TASK_ID.test(row[0] ?? ''))
-          const known = new Set(rows(before.state).map((row) => row[0])), current = rows(after.state)
-          for (const row of current) if (!known.has(row[0])) scope.add(row[0])
-          const deps = new Map(current.map((row) => [row[0], depIds(row[3])]))
-          for (let grew = true; grew;) { grew = false; for (const id of [...scope]) for (const dep of deps.get(id) ?? []) if (deps.has(dep) && !scope.has(dep)) { scope.add(dep); grew = true } }
           await event('request-planned', { unit: count, tasks: [...scope] })
+        } else if (['parked', 'no_work'].includes(receipt.result.outcome)) {
+          // A planner may have committed locally before a refused plan-push. Do not
+          // implement or submit that work through the integration branch instead.
+          reason = 'parked-only'
         }
       }
       if (merging) {
@@ -1834,7 +1862,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (priorityTask && afterStatus.remaining && !afterStatus.remaining.some((task) => task.id === priorityTask)) priorityTask = null
       if (count >= maxUnits) { reason = 'max-units'; break }
       const completed = pending.filter((entry) => ['task', 'fix'].includes(entry.result?.kind) && entry.result.outcome === 'completed' && entry.specGate?.ok !== false).length
-      if (appliedConfig.pushEachUnit || completed >= batchSize || !afterStatus.runnable?.length) await flush(false, Boolean(appliedConfig.pushEachUnit && context.target))
+      if (appliedConfig.pushEachUnit || completed >= batchSize || !afterStatus.runnable?.length) await flush(false, Boolean(appliedConfig.pushEachUnit && (deps.integration ? context.branches.sessionPush : context.target)))
       if (completed >= batchSize && afterStatus.runnable?.length) await startPhase()
     }
   } catch (caught) {
@@ -1852,7 +1880,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         // Failed units left nothing behind (keepLeftover), so the work earlier units committed
         // still goes through the gate and out. Only a host error or a cancellation skips it.
         // A commit that carries a secret value is never submitted, landed or pushed.
-        if (!error && !controller.signal.aborted && !secretLeak && !landConflict && deps.now() < deadline) closedOk = await flush(true) === true
+        if (!error && !controller.signal.aborted && !secretLeak && !landConflict && (!requestText || requestPlanned) && deps.now() < deadline) closedOk = await flush(true) === true
       } catch (caught) {
         if (controller.signal.aborted || stopReason) reason = stopReason ?? reason
         else { error ??= caught.message; reason = 'failed'; await event('failed', { error: caught.message }) }
@@ -1863,12 +1891,21 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (initialized) {
       await suggestSlowChecks()
       // Always persist the final reason and commit the owned report, including failures.
-      // Work that did not land still leaves this machine: the session branch, then its closing report.
-      const publishAtClose = Boolean(deps.integration && !landConflict && !controller.signal.aborted && !integrationState?.landed && (appliedConfig.pushEachUnit || (integrationState && !integrationState.ok)))
-      if (publishAtClose) await publishSession('close')
       try { await recordReport(true); await metadataCommit(`vibe ${options.tag}: stopped (${reason})`) }
       catch { /* metadataStep recorded a separate operational error and durable journal */ }
-      if (publishAtClose && sessionBranch) await publishSession('close')
+      // Ready covers the submitted commit. The report, a repair or a local landing can advance
+      // HEAD afterwards. Only the last receipt describes this session's remote copy.
+      const stoppedWaiting = appliedConfig.pushEachUnit && stopReason === 'stop-file' && integrationState?.waiting && sessionBranch?.pushed
+      if (deps.integration && count && !landConflict && (!controller.signal.aborted || stoppedWaiting) && !secretLeak && context.remote && context.branches.sessionPush && (closedOk || integrationState)) {
+        const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
+        if (head !== integrationState?.pushed && !(sessionBranch?.pushed && sessionBranch.head === head)) {
+          const sent = await publishSession('close')
+          if (!sent.pushed) {
+            if (sent.reason === 'push-failed') sessionBranch.nextAction = `From the session worktree, check remote access and retry the closing commit with vibe session publish --tag ${options.tag}`
+            operationalErrors.push({ operation: 'session-push', error: sent.error ?? sent.reason })
+          }
+        }
+      }
       // The session ends here: its row leaves the coordination branch after the last gate, push and
       // report (it was working until now) and before prune, which keeps the wip/<tag> of a tag that
       // still has a row. Nothing in the tree changes; a failure is an operational error, not a lost push.

@@ -51,11 +51,13 @@ const names = (text) => text.split('\0').filter(Boolean)
 
 // Commits of from..to that carry a value in their message or in a file they changed: [{ commit, ids, files }].
 // A merge is read by what it changed against every parent's version (its own resolution).
-export async function leakedCommits(root, from, to, secrets) {
+export async function leakedCommits(root, from, to, secrets, { remote } = {}) {
   const needles = needlesOf(secrets)
   if (!needles.length || from === to) return []
   const found = []
-  for (const commit of (await git(root, ['rev-list', '--reverse', `${from}..${to}`])).split('\n').filter(Boolean)) {
+  // Session publication may include older local commits. Skip history already on that remote.
+  const range = from ? [`${from}..${to}`] : remote ? [to, '--not', `--remotes=${remote}`] : [to]
+  for (const commit of (await git(root, ['rev-list', '--reverse', ...range])).split('\n').filter(Boolean)) {
     const ids = new Set(findSecretLeaks(await git(root, ['log', '-1', '--format=%B', commit]), secrets)), files = []
     for (const file of names(await git(root, ['diff-tree', '-r', '-c', '--root', '--no-commit-id', '--name-only', '-z', commit]))) {
       const hit = await blobIds(root, `${commit}:${file}`, needles)

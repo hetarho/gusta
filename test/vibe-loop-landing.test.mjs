@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 import { vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
@@ -9,7 +10,8 @@ import { vibeSession } from '../src/vibe.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
-import { holdIntegration, waitIntegrationChange, publishSessionBranch } from '../src/loop-integration.mjs'
+import { holdIntegration, waitIntegrationChange } from '../src/loop-integration.mjs'
+import { publishSessionBranch, retrySessionPush } from '../src/session-publish.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
 
 // A project that publishes: land `delivery` on a bare remote, push true.
@@ -128,9 +130,25 @@ test('holding a gate: waits only on results that change without this session, re
   assert.equal(clock, 20)
 })
 
-test('the session branch is never published where code push is off or the branch is land', async () => {
+test('a disabled session copy, protected branches and missing remotes never receive work', async () => {
   const context = (branch, branches) => ({ root: '/nowhere', remote: 'origin', branch, branches: { land: 'delivery', coord: 'ledger', push: true, via: 'merge', ...branches } })
-  assert.deepEqual(await publishSessionBranch(context('gusta/start/x', { push: false })), { pushed: false, reason: 'push-disabled' })
+  assert.deepEqual(await publishSessionBranch(context('gusta/start/x', { push: false, sessionPush: false })), { pushed: false, reason: 'push-disabled' })
+  for (const branch of ['ledger', 'ledger-integration', 'planning', 'release']) {
+    assert.equal((await publishSessionBranch(context(branch, { plan: 'planning', deploy: 'release' }))).reason, 'not-a-session-branch')
+  }
+  const defaultRef = await publishSessionBranch(context('trunk'), { head: 'a'.repeat(40), remote: async (args) => {
+    assert.equal(args[0], 'ls-remote')
+    return 'ref: refs/heads/trunk\tHEAD\n'
+  } })
+  assert.equal(defaultRef.reason, 'not-a-session-branch')
+  const branch = 'gusta-session-example', head = 'a'.repeat(40)
+  for (const isDefault of [true, false]) {
+    const sent = await publishSessionBranch(context(branch), { head, remote: async ([command]) => {
+      assert.equal(command, 'ls-remote')
+      return isDefault ? `ref: refs/heads/${branch}\tHEAD\n` : `${head}\trefs/heads/${branch}\n`
+    } })
+    assert.equal(sent.pushed, !isDefault)
+  }
   assert.deepEqual(await publishSessionBranch(context('delivery')), { pushed: false, reason: 'not-a-session-branch', branch: 'delivery' })
   assert.deepEqual(await publishSessionBranch({ ...context('gusta/start/x'), remote: null }), { pushed: false, reason: 'no-remote' })
 })
@@ -228,4 +246,43 @@ test('a loop whose gate waits on a human-only check notifies the owner once, and
   assert.equal(notices.length, 1)
   assert.deepEqual(notices[0].attention[0].checks.map(({ id, owner }) => [id, owner]), [['look', 'human']])
   assert.match(notices[0].attention[0].commands.join('\n'), /vibe integration approve --token \S+ --file <accept file>/)
+})
+
+test('default remote copy includes the closing report without pushing land or changing the caller checkout', async (t) => {
+  const { root } = await project(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- coord: session-ledger\n')
+  await git(root, 'commit', '-qam', 'default publication settings')
+  const original = await git(root, 'rev-parse', 'HEAD'), land = await remoteHead(root, 'delivery')
+  const result = await vibeLoop({ targetRoot: root, tag: 'save01', provider: 'codex', maxUnits: 1 }, { ...base, execute: complete, ci: () => assert.fail('no land push') })
+  assert.equal(result.objectiveComplete, true, JSON.stringify([result.error, result.continuation]))
+  assert.equal(result.codePushed, false)
+  assert.equal(await remoteHead(root, 'delivery'), land)
+  assert.equal(await git(root, 'rev-parse', 'HEAD'), original)
+  const { branch, head, pushed, remote } = result.sessionBranch
+  assert.deepEqual([branch, head, pushed, remote], [result.sessionWorkspace.branch, await git(result.sessionWorkspace.root, 'rev-parse', 'HEAD'), true, 'origin'])
+  assert.equal(await remoteHead(root, branch), head)
+  assert.match(await git(root, 'show', head + ':' + result.report), /loop stopped:/)
+  assert.equal(await git(root, 'show', head + ':T001.txt'), 'done')
+  assert.equal((await events(result)).filter((entry) => entry.type === 'session-branch-pushed' && entry.at === 'unit').length, 0)
+})
+
+test('a failed closing copy cannot reuse a successful ready receipt as proof of publication', async (t) => {
+  const { root } = await project(t)
+  const result = await vibeLoop({ targetRoot: root, tag: 'save02', provider: 'codex', maxUnits: 1 }, {
+    ...base, execute: complete, publishSession: async (context) => ({ pushed: false, remote: context.remote, branch: context.branch, head: await git(context.root, 'rev-parse', 'HEAD'), reason: 'push-failed', error: 'remote unavailable' }),
+  })
+  assert.equal(result.integration.sessionBranch.pushed, true)
+  assert.equal(result.sessionBranch.pushed, false)
+  assert.equal(result.objectiveComplete, false)
+  assert.equal(result.continuation.kind, 'user')
+  assert.ok(result.operationalErrors.some((entry) => entry.operation === 'session-push'))
+  assert.notEqual(await remoteHead(root, result.sessionBranch.branch), result.sessionBranch.head)
+  const retry = { tag: result.tag, targetRoot: result.sessionWorkspace.root }
+  await assert.rejects(retrySessionPush({ ...retry, targetRoot: root }), /실패 기록/)
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+  const retried = await execute(process.execPath, [cli, 'vibe', 'session', 'publish', '--tag', retry.tag, '--json'], { cwd: retry.targetRoot })
+  assert.equal(JSON.parse(retried.stdout).ok, true)
+  assert.equal(await remoteHead(root, result.sessionBranch.branch), result.sessionBranch.head)
+  await git(retry.targetRoot, 'commit', '--allow-empty', '-qm', 'later work')
+  await assert.rejects(retrySessionPush(retry), /실패 기록/)
 })

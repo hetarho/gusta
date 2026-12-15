@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- A bare `/gusta` runs remaining work. Open-ended delegation starts self-improvement.
+  New requirements start collaborative planning with optional visual comparisons
+  through task creation. Explicit implementation requests run immediately.
+- Request runs include revised tasks and skip unrelated routing previews.
+  Status reuses a single integration snapshot and flags newer planning work.
+- **Remote behavior change for existing installations.** With a remote,
+  completed work is saved on a work branch even when `push: false`.
+  The integration branch still follows its own publication policy.
+  Set `session-push: false` to disable these extra copies with merge and
+  `push: false`. Receipts identify failed uploads and how to retry.
+  Local-only and pending plans get spec-only backups.
+
 ## 0.22.0
 
 Released: 2026-12-15.

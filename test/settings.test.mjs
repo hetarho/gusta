@@ -10,7 +10,7 @@ import { fixture, execute } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['agent-check-expiry', 'exclude', 'default'], ['agents', '?', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['agent-check-expiry', 'exclude', 'default'], ['agents', '?', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
@@ -107,17 +107,20 @@ test('브랜치 전략: SETTINGS가 우선이고, 없는 키만 예전 STATE cfg
   const chosen = effectiveSettings('# SETTINGS\n- land: current\n- push: false\n', state)
   assert.deepEqual(chosen.settings.filter((entry) => ['land', 'push'].includes(entry.key)).map(({ value, source }) => [value, source]), [['current', 'file'], [false, 'file']])
   const values = (text) => Object.fromEntries(effectiveSettings(text).settings.map((entry) => [entry.key, entry.value]))
+  assert.equal(branchPlan(values('# SETTINGS\n- session-push: false\n')).sessionPush, false)
+  assert.equal(branchPlan(values('# SETTINGS\n- coord-push: false\n')).sessionPush, false)
+  assert.equal(branchPlan(values('# SETTINGS\n- session-push: false\n- land-via: pr\n')).sessionPush, true)
   // Straight to main, pushed.
   assert.deepEqual(branchPlan(values('# SETTINGS\n- land: main\n- push: true\n'), { branch: 'feat', defaultBranch: 'main' }),
-    { land: 'main', via: 'merge', push: true, deploy: null, plan: 'main', pushTarget: 'main', landTarget: 'main', unset: false, coord: 'gusta', coordPush: true })
+    { land: 'main', via: 'merge', push: true, deploy: null, plan: 'main', pushTarget: 'main', landTarget: 'main', unset: false, coord: 'gusta', coordPush: true, sessionPush: true })
   // Staged on next, deployed to main; local only.
   assert.deepEqual(branchPlan(values('# SETTINGS\n- land: next\n- deploy: main\n'), { branch: 'next', defaultBranch: 'main' }),
-    { land: 'next', via: 'merge', push: false, deploy: 'main', plan: 'next', pushTarget: null, landTarget: null, unset: false, coord: 'gusta', coordPush: true })
+    { land: 'next', via: 'merge', push: false, deploy: 'main', plan: 'next', pushTarget: null, landTarget: null, unset: false, coord: 'gusta', coordPush: true, sessionPush: true })
   // PR into main: never a direct push target.
   assert.equal(branchPlan(values('# SETTINGS\n- land: main\n- land-via: pr\n- push: true\n'), { branch: 'feat' }).pushTarget, null)
   // Unset: commit only; planning follows the repository default branch.
   assert.deepEqual(branchPlan(values(null), { branch: 'feat', defaultBranch: 'trunk' }),
-    { land: null, via: 'merge', push: false, deploy: null, plan: 'trunk', pushTarget: null, landTarget: null, unset: true, coord: 'gusta', coordPush: true })
+    { land: null, via: 'merge', push: false, deploy: null, plan: 'trunk', pushTarget: null, landTarget: null, unset: true, coord: 'gusta', coordPush: true, sessionPush: true })
   assert.equal(branchPlan(values('# SETTINGS\n- land: current\n- push: true\n'), { branch: 'feat' }).pushTarget, 'feat')
   // 조정 브랜치는 push 설정과 무관하다: 코드는 안 올려도 조정은 올리고, 그 반대도 된다.
   const coordinated = branchPlan(values('# SETTINGS\n- land: main\n- push: true\n- coord: sessions\n- coord-push: false\n'), { branch: 'feat' })

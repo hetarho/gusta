@@ -577,9 +577,10 @@ export async function vibeStatus(options = {}, injected = {}) {
   const context = workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true }) : null
   const settings = context?.settings ?? await readSettings({ root })
   // What waits on a person at the shared gate comes first, with the commands to paste.
-  const attention = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).then((seen) => seen.ok ? integrationAttention(seen.state) : [], () => []) : []
+  const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
+  const attention = shared?.ok ? integrationAttention(shared.state) : []
   const result = { schemaVersion: 1, ...(attention.length ? { attention } : {}), tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
-    settings: { land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
+    settings: { land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, sessionPush: context?.branches.sessionPush, ...(settings.values['usage-measurement'] ? { 'usage-measurement': true } : {}), deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
     ...(settings.values.observe ? { observe: OBSERVE_HINT } : {}) }
   // Which way to go, from this checkout alone: the same answer for the whole status and for the
   // route section, which the entry skill reads before it has picked a skill.
@@ -641,7 +642,10 @@ export async function vibeStatus(options = {}, injected = {}) {
     const plan = context.branches.plan
     if (plan) {
       const tracking = context.remote && await exists(root, `refs/remotes/${context.remote}/${plan}`) ? `refs/remotes/${context.remote}/${plan}` : `refs/heads/${plan}`
-      const tasks = await unpublishedPlanning(root, await exists(root, tracking) ? tracking : null).catch(() => [])
+      const known = await exists(root, tracking)
+      // A bare start must see tasks published by another checkout even with land push disabled.
+      if (known && workspace.git.head && (await git(root, ['rev-list', '-1', `HEAD..${tracking}`, '--', 'spec/STATE.md', 'spec/tasks'])).trim()) result.planAhead = plan
+      const tasks = await unpublishedPlanning(root, known ? tracking : null).catch(() => [])
       if (tasks.length) result.unpublishedPlanning = { plan, tasks, nextAction: `기획 브랜치 ${plan}에 없는 기획 커밋입니다. 그 커밋이 있는 checkout에서 바로 vibe plan-push하세요(다른 세션이 실행 중이어도 미루지 않음).` }
     }
     // Tasks the land branch already archived (its remote copy as last fetched, and its local one):
@@ -687,7 +691,6 @@ export async function vibeStatus(options = {}, injected = {}) {
     push: view.push, sync: view.sync }
   // Advisory: an unreadable timings file or ARCH never fails status.
   const taskChecks = workspace.git ? await recentTaskChecks(workspace, root).catch(() => null) : null
-  const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
   const integration = shared && { scope: shared.scope, fresh: shared.fresh, ...(shared.reason ? { reason: shared.reason } : {}), phase: shared.state?.gate?.phase ?? null,
     candidate: shared.state?.gate?.candidate ?? null, owner: shared.state?.gate?.owner ?? null,
     participants: Object.values(shared.state?.participants ?? {}).filter((entry) => !['landed', 'withdrawn'].includes(entry.status)).map(({ id, tag, host, branch, head, status, at }) => ({ id, tag, host, branch, head, status, at })) }

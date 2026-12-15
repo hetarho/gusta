@@ -180,7 +180,13 @@ async function pruneSessions(context, held = new Map()) {
     if (await exists(tree.path)) await git(root, ['worktree', 'remove', '--force', tree.path])
     else await git(root, ['worktree', 'prune'])
     await git(root, ['branch', '-D', tree.branch]); pruned.push(tree.path, tree.branch)
-    if (remote && (await git(root, ['ls-remote', '--heads', remote, `refs/heads/${tree.branch}`], [2, 128]))?.trim() && await git(root, ['push', '--quiet', remote, '--delete', tree.branch], [1, 128]) !== null) pruned.push(`${remote}/${tree.branch}`)
+    // A local landing cannot replace the last remote copy. Delete only the remote tip we
+    // proved to be in remote land, even if another device advances it during cleanup.
+    if (remote && fetched) {
+      const ref = `refs/heads/${tree.branch}`
+      const tip = (await git(root, ['ls-remote', '--heads', remote, ref], [2, 128]))?.split(/\s/)[0]
+      if (tip && await commitOf(root, tip) && await contains(root, tip, tracking) && await git(root, ['push', '--quiet', `--force-with-lease=${ref}:${tip}`, remote, `:${ref}`], [1, 128]) !== null) pruned.push(`${remote}/${tree.branch}`)
+    }
   }
   return { pruned, kept }
 }

@@ -11,6 +11,7 @@
 | `land` | `?` · `current` · 브랜치 | gusta-start 세션·자가 개선(gusta-self-improve·gusta-self-improve-remote)·작업 묶음이 끝나면 병합될 브랜치 |
 | `land-via` | `merge`(기본) · `pr` | land에 직접 병합하거나, 작업 브랜치를 올려 PR |
 | `push` | `false`(기본) · `true` | land를 원격에도 올릴지 (push마다 원격 CI) |
+| `session-push` | `true`(기본) · `false` | 통합 브랜치 발행이 꺼져 있어도 작업 사본을 원격에 남길지 |
 | `deploy` | `-`(기본) · 브랜치 | "배포해줘"(`vibe deploy`)가 land로 fast-forward할 브랜치 |
 | `plan` | `?` · `-` · 브랜치 | 태스크 번호·SSOT rev를 매기는 기획 브랜치 (미정이면 land) |
 | `version` | `?` · `off` · `auto` | 운영 브랜치가 전진할 때 CLI가 버전을 올릴지 ([자동 버전](#자동-버전)) |
@@ -26,7 +27,11 @@
 
 구현은 항상 보호된 land·deploy·plan·기본 브랜치 밖의 하위 브랜치에서 합니다. `/gusta start`와 두 self-improve 경로는 `vibe session open`이 만든 전용 linked worktree/세션 브랜치를 쓰며, 원래 checkout과 사용자 변경은 그대로 둡니다. 결과를 ready로 제출한 뒤 공유 통합 묶음의 한 소유자가 고정 후보를 검수하고 SETTINGS대로 반영합니다. 밖에서 land가 바뀌면 반영을 보류하고 재조정합니다. PR 전략이면 검증된 후보 브랜치로 PR을 엽니다. `vibe deploy`는 deploy 브랜치를 land의 검증된 커밋으로 fast-forward만 하고, deploy에 land에 없는 커밋(핫픽스 등)이 있으면 거절합니다. 그 커밋을 land에 합쳐 검증한 뒤 다시 배포합니다.
 
-기획 문서는 예외입니다. `plan` 브랜치에서 `vibe plan-sync`로 최신을 합친 뒤 기획하고, spec/만 담은 기획 커밋을 `vibe plan-push`로 그 브랜치에 바로 올립니다(태스크 ID 충돌이면 거절). 명령 목록은 [CLI](cli.md#cli-명령)에 있습니다.
+**작업 브랜치 보존.** 원격이 있으면 ready 제출 시 고정한 커밋을 작업 브랜치에 올립니다. loop 종료 보고서로 커밋이 바뀌면 그 커밋도 올립니다. 원격 land는 계속 `push`와 `land-via`를 따릅니다. `push: false`여도 작업 브랜치 push에 반응하는 CI나 미리보기는 실행될 수 있습니다. 영수증의 `sessionBranch`에서 실제 브랜치와 SHA, 실패 시 이유를 확인합니다.
+
+기존 설치도 키가 없으면 기본값을 씁니다. merge 방식에서 `push: false`이고 `session-push: false` 또는 `coord-push: false`이면 자동 사본을 만들지 않습니다. `push: true` 또는 PR 방식에서 통합에 필요한 브랜치는 계속 올립니다. 작업 도중 즉시 취소하거나 비밀 값 격리에 실패하면 새 마감 업로드를 시작하지 않습니다.
+
+기획 문서는 예외입니다. `plan` 브랜치에서 `vibe plan-sync`로 최신을 합친 뒤 기획하고, spec/만 담은 기획 커밋을 `vibe plan-push`로 그 브랜치에 바로 올립니다(태스크 ID 충돌이면 거절). 명령 목록은 [CLI](cli.md#cli-명령)에 있습니다. 기획 브랜치가 로컬에만 있거나 통합 관문·원격 거절로 발행이 보류되면, 자동 보존이 켜져 있을 때 `spec/` 트리만 `gusta-plan-<hash>`에 저장합니다. `planBackup`은 복구용 사본입니다. 발행 보류는 사본이 있어도 해소되지 않으므로 원인을 해결한 뒤 같은 기획 커밋으로 `plan-push`를 재시도합니다. 다른 기기의 채번과 `plan-sync`는 계속 정본 기획 브랜치를 사용합니다. `plan: -`는 기획 동기화를 끕니다.
 
 ### 자동 버전
 

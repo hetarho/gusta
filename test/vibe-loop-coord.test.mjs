@@ -338,3 +338,50 @@ test('--wait-event counts only the current run (or --run): an earlier run of the
   const unborn = await vibeLoop({ ...opts(root), waitEvent: 'unit-finished', after: '0', run: 'not-started', waitMs: '0' })
   assert.deepEqual([unborn.ended, unborn.timedOut, unborn.event], [undefined, true, null])
 })
+
+test('a request updating an existing todo runs that task, not unrelated work arriving through plan sync', async (t) => {
+  const { root, temporary } = await fixture(t, 2)
+  const requestFile = path.join(temporary, 'request.md')
+  await writeFile(requestFile, 'Revise the existing example.\n')
+  const args = { ...opts(root), requestFile }
+  const preview = await vibeLoop({ ...args, dryRun: true })
+  assert.deepEqual([preview.scope, preview.routing], [[], []])
+  const units = []
+  const result = await vibeLoop(args, { preflight: passed, check: passed, push: passed,
+    execute: async (options, job) => {
+      if (!job.recovery) {
+        units.push(job.brief.taskId)
+        return completeTask(root, job.brief.taskId)
+      }
+      const file = path.join(root, 'spec/tasks/T002.example.md')
+      const task = await readFile(file, 'utf8')
+      await writeFile(file, task.replace('Fix example.', 'Revise example.'))
+      await writeFile(path.join(root, 'spec/tasks/T003.example.md'), task.replace('T002', 'T003'))
+      const state = path.join(root, 'spec/STATE.md')
+      await writeFile(state, (await readFile(state, 'utf8')).replace('## next', '| T003 | example | ARCH | - | todo |\n\n## next'))
+      await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan and sync')
+      return { exitCode: 0, result: { kind: 'planning', id: 'T002', outcome: 'completed', pushed: false, next: '' } }
+    } })
+  assert.deepEqual(units, ['T002'], result.error)
+  assert.equal(result.reason, 'scope-done')
+})
+
+for (const outcome of ['completed', 'parked']) {
+  test(`a ${outcome} request receipt with only part of its assignment committed cannot start implementation`, async (t) => {
+    const { root, temporary } = await fixture(t, 2)
+    const requestFile = path.join(temporary, 'request.md')
+    await writeFile(requestFile, 'Update the examples.\n')
+    const result = await vibeLoop({ ...opts(root), requestFile }, { preflight: passed, check: passed, push: passed,
+      execute: async (options, job) => {
+        assert.equal(job.recovery?.reason, 'request')
+        const file = path.join(root, 'spec/tasks/T001.example.md')
+        await writeFile(file, (await readFile(file, 'utf8')).replace('Fix example.', 'Revise example.'))
+        await git(root, 'commit', '-qam', 'incomplete planning')
+        return { exitCode: 0, result: { kind: 'planning', id: 'T001 T002', outcome, pushed: false, next: '' } }
+      } })
+    assert.equal(result.objectiveComplete, false)
+    assert.equal(result.units, 1)
+    assert.equal(result.reason, outcome === 'parked' ? 'parked-only' : 'failed')
+    if (outcome === 'completed') assert.match(result.error, /태스크 ID와 커밋/)
+  })
+}

@@ -66,13 +66,18 @@ test('진입점은 gusta 하나다: gusta-* 스킬은 user-invocable: false이�
 
 // A name is a name only when the rest reads as that skill's arguments (update, start and improve also open plain
 // requests). One matching row needs no question and no status: the skill it hands to reads status itself.
-test('gusta는 명시한 이름에 바로 인자를 넘기고, 한 줄에만 맞는 요청은 묻지 않고 넘기며, 그 밖에만 route 상태와 사용자 선택으로 고른다', async () => {
+test('gusta는 기본 실행·위임·요구사항 기획을 구분하고 목적이 갈릴 때만 route를 본다', async () => {
   const router = await readFile(new URL('gusta/SKILL.md', skillsRoot), 'utf8')
   assert.ok(!router.includes(HEADING))
-  for (const phrase of ['argument-hint:', '나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다', '표의 한 줄에만 맞으면 그 스킬을 한 줄로 알리고 요청문을 넘긴다',
-    '**그 밖에는** `npx @haeram/gusta vibe status --section route --json`', 'settings.unset', 'attention', 'counts.inbox',
-    '추천 한 줄', '선택지형 질문 도구', 'gusta-init을 먼저 추천', '내부 스킬은 추천하지 않는다', 'Skill 도구', '../gusta-<name>/SKILL.md']) assert.ok(router.includes(phrase), phrase)
+  for (const phrase of ['argument-hint:', '나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다', '인자가 없으면 바로 gusta-start로 넘긴다', '"남은 작업 해줘"도 같다',
+    '목적이 갈릴 때만 `npx @haeram/gusta vibe status --section route --json`', '대상이 있으면 그 대상이 우선',
+    '새 요구사항은 구현까지 바로 맡긴다고 명시한 때만 gusta-start', '선택지형 질문 도구', '내부 스킬은 추천하지 않는다', 'Skill 도구', '../gusta-<name>/SKILL.md']) assert.ok(router.includes(phrase), phrase)
   assert.ok(!router.includes('vibe status --json'), '진입 스킬은 전체 status를 읽지 않는다')
+  for (const [signal, skill] of [['기존 작업 실행', 'start'], ['새 요구사항', 'sketch'], ['대상 없이 "알아서 해줘"', 'self-improve']]) {
+    const row = router.split('\n').find((line) => line.startsWith('| ' + signal))
+    assert.ok(row?.includes('| gusta-' + skill), signal)
+  }
+  assert.doesNotMatch(router, /인자가 없으면.*추천|알아서.*\| gusta-start/)
   const routes = new Set(router.split('\n').filter((line) => line.startsWith('|')).join('\n').match(/gusta-[a-z-]+/g))
   for (const name of ['sketch', 'start', 'design-mode', 'review-code', 'doc-review', 'create-narrative', 'improve', 'self-improve', 'self-improve-remote', 'create-toolkit', 'init', 'preference', 'update', 'send-issue']) {
     assert.ok(routes.delete('gusta-' + name), name)
@@ -125,7 +130,7 @@ test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서�
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
   const sketch = await read('gusta-sketch/SKILL.md')
   for (const pattern of [/\| 1 아이디어 \|[^\n]*화면 배치는 아직 정하지 않는다/, /\| 2 시각화 \|/, /\| 3 프로토타입 \|/, /\| 4 문서화 \|/,
-    /진행 줄을 보인다/, /어느 단계든 건너뛸 수 있다/, /이 단계 계속 \/ 이 단계를 마치고 다음 단계[^\n]*여기서 멈춤/,
+    /진행 줄을 보인다/, /어느 단계든 건너뛸 수 있다/, /선택이 끝나면 다음 단계로 직접 진행/, /지금 정한 것과 비교할 차이.*시각화를 제안.*2안.*3안.*말로 계속/, /코드 비교를 제안.*2~6개/,
     /\*\*단계 저장\*\*: 라운드마다가 아니라 단계를 마칠 때만[^\n]*`stage:`[^\n]*`vibe plan-push`/, /`stage:`\(마친 단계\) 다음 단계부터 이어 간다[^\n]*저장되지 않은 단계는 처음부터/,
     /요구사항 묶음[^\n]*해석표를 한 번에/, /\*\*정함\*\*[^\n]*다시 묻지 않는다/, /\*\*민감\*\*[^\n]*`\[\?\]`/, /요구사항을 조용히 버리지 않는다/,
     /\[시각화\]\(references\/visualize\.md\)/, /대상 프로젝트의 UI 컴포넌트/, /\[프로토타입\]\(references\/prototype\.md\)/, /`vibe ab keep`으로 참고 브랜치에만 남기고 이 checkout에 반영하지 않는다/,
@@ -225,9 +230,12 @@ test('공통 규칙 4번은 맡김 판단과 대화형 질문을 구분한다', 
 test('gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다', async () => {
   const start = await readFile(new URL('gusta-start/SKILL.md', skillsRoot), 'utf8')
   const request = await readFile(new URL('gusta-start/references/request.md', skillsRoot), 'utf8')
+  assert.match(start, /planAhead.*vibe plan-sync.*status를 갱신/)
+  assert.match(start, /sessionBranch.*원격 브랜치·SHA 또는 미발행 이유/)
+  assert.doesNotMatch(start, /일 없음.*gusta-self-improve/)
   assert.match(start, /인자가 없으면 STATE·태스크대로 실행한다/)
   assert.match(start, /\[요청 실행\]\(references\/request\.md\)/)
-  assert.match(start, /기획 변경 요청 인자 없이 실행할 태스크가 없으면\(route `sketch-first`\)/)
+  assert.match(start, /남은 작업 실행인데 태스크가 없으면\(route `sketch-first`\)/)
   for (const pattern of [/3절은 그 요청을 기획하는 첫 loop 단위가 따른다/, /요청문이 직접 정한 것은 사용자 결정이다/, /`vibe plan-sync`/, /`vibe plan-push`/, /gusta-update-ssot/, /gusta-create-task/, /`vibe loop --tag <tag> --request-file <path> --json`/, /기획 스킬·코드는 이 대화에서 읽지 않는다/, /다른 기존 태스크는 하지 않는다/, /`\[\?\]`/]) assert.match(request, pattern)
   for (const name of ['gusta-update-ssot', 'gusta-create-ssot']) assert.match(await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8'), /gusta-start 요청 실행이면 요청문이/, name)
 })

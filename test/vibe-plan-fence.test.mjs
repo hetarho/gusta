@@ -40,7 +40,7 @@ async function waitForFile(file, done) {
   assert.fail('The planning publication did not reach its real Git pre-push boundary.')
 }
 
-test('a frozen land returns pending without publishing or renumbering the planning contribution', async (t) => {
+test('a frozen land remains pending and preserves only the spec on a recovery branch without renumbering', async (t) => {
   const { a, remote, base, authority } = await remoteProject(t)
   await authority.ready({ tag: 'worker01' })
   const claimed = await authority.claim({ tag: 'worker01' })
@@ -49,6 +49,10 @@ test('a frozen land returns pending without publishing or renumbering the planni
   const result = await vibePlanPush({ targetRoot: a })
   assert.deepEqual([result.ok, result.waiting, result.reason, result.automaticRecheck], [false, true, 'integration-frozen', false])
   assert.match(result.nextAction, /현재 태스크 ID를 보존/)
+  assert.equal(result.pushed, null)
+  assert.equal(result.planBackup.pushed, true)
+  assert.equal(await git(remote, 'ls-tree', '--name-only', result.planBackup.branch), 'spec')
+  assert.match(await git(remote, 'show', result.planBackup.branch + ':spec/STATE.md'), /T003/)
   assert.equal(await git(remote, 'rev-parse', 'delivery'), base)
   assert.equal(await git(a, 'rev-parse', 'HEAD'), planning)
   assert.match(await readFile(path.join(a, 'spec/tasks/T003.planned.md'), 'utf8'), /^# T003 /)

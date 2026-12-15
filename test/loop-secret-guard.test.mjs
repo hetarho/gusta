@@ -5,6 +5,8 @@ import path from 'node:path'
 import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 import { KIT, SECRET, ANSWERS, injected } from './helpers/toolkit-fixture.mjs'
 import { toolkitAdd } from '../src/toolkit.mjs'
+import { publishSessionBranch } from '../src/session-publish.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox, vibeLog } from '../src/vibe-inbox.mjs'
@@ -179,4 +181,19 @@ test('a value is refused wherever a session could send it out: inbox and log lin
   await writeFile(path.join(root, 'scratch.txt'), `KEY=${SECRET}\n`)
   await assert.rejects(vibeCheckpoint({ targetRoot: root, tag: 'coord001' }), (error) => { assert.match(error.message, /커밋하지 않은 파일에 secret 값이 있어 스냅샷을 만들지 않았습니다/); assert.deepEqual(error.details, ['scratch.txt (secret api)']); return true })
   assert.equal(await git(root, 'for-each-ref', 'refs/heads/wip/'), '')
+})
+
+test('a work branch cannot publish a kit secret removed from the tip but still present in local history', async (t) => {
+  const { root } = await project(t)
+  const file = path.join(root, 'sample.txt')
+  await writeFile(file, SECRET)
+  await git(root, 'add', '-A')
+  await git(root, 'commit', '-qm', 'older work')
+  await writeFile(file, 'removed')
+  await git(root, 'commit', '-qam', 'clean tip')
+  const context = await vibeSession({ targetRoot: root })
+  const receipt = await publishSessionBranch(context)
+  assert.equal(receipt.reason, 'secret-leak')
+  assert.equal(carries(JSON.stringify(receipt)), false)
+  assert.equal(await git(root, 'ls-remote', '--heads', 'origin', context.branch), '')
 })

@@ -19,7 +19,7 @@ user-invocable: false
 ## 1. 호출과 실행 준비
 SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작한다. 최상위 대화는 마감(할 일 없음·실패·주차 포함)에 Markdown 파일을 저장하고 최종 **채팅**에 summary·reportFile 링크를 전달한다(JSON artifact만으로 끝내지 않음).
 
-호출은 이번 범위의 동작 보존 개선을 채택해 로컬에 통합하라는 위임이다 — 후보마다 사람에게 묻지 않는다. 지속 정책이 있으면 범위·예산을 이어받고, 없으면 이번 범위·예산·권한을 review notes와 보고서에 기록한다. 호출만으로 상시 스케줄·큰 변화·원격 발행 권한이 생기지 않는다. 예산(시간)이 다 되면 새 채택을 멈추고 완료·남은 일·남은 일의 ETA를 한 메시지로 먼저 보고한다 — 기본은 이미 제출된 레인만 마치고, 그 이상은 사용자가 정한다.
+호출은 이번 범위의 동작 보존 개선을 채택해 로컬에 통합하라는 위임이다 — 후보마다 사람에게 묻지 않는다. 지속 정책이 있으면 범위·예산을 이어받고, 없으면 이번 범위·예산·권한을 review notes와 보고서에 기록한다. 상시 스케줄·큰 변화·배포는 별도 결정이다. 작업 사본은 SETTINGS session-push를 따른다. 예산(시간)이 다 되면 새 채택을 멈추고 완료·남은 일·남은 일의 ETA를 한 메시지로 먼저 보고한다 — 기본은 이미 제출된 레인만 마치고, 그 이상은 사용자가 정한다.
 
 - `vibe session open --kind self-improve --tag <tag> --json`으로 전용 worktree·세션 브랜치를 확보하고 반환 targetRoot에서만 기획·구현·보고한다. 호출한 checkout의 사용자 변경은 복사·stash·커밋하지 않는다.
 - 하위 세션은 기본 탐색 2·구현 2·독립 리뷰 1(슬롯·부하에 맞춤). 네이티브 하위 세션 도구가 없거나 맡김이면 탐색은 `work scout`, 구현·리뷰는 `work run`으로 한다. 둘 다 없으면 제안 패킷까지 만들고 부족한 연결을 보고한다. 같은 대화에서 역할만 바꿔 하위 세션·독립 검토를 가장하지 않는다.
@@ -45,6 +45,6 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../g
 제출 커밋은 작성자와 다른 세션이 gusta-review-task로 검토한다(묶음은 `--review all`). P1/P2가 있으면 수정 후 재제출·재리뷰한다. 검토자가 없으면 제출 코드를 세션 브랜치에 통합하지 않는다.
 
 ## 5. 세션 결과 제출과 공동 마감
-리뷰를 통과한 제출물은 세션 브랜치에 모아 ready로 제출하고, 검수·agent AC·반영은 [공유 검증 계약](../gusta-start/references/verification.md)과 SETTINGS land·land-via·push를 따른다. land 반영 뒤 `vibe prune`으로 정리한다. land가 current·미정이거나 원격 조정을 확인할 수 없으면 세션 결과·로컬 범위·미발행 상태를 보고한다.
+리뷰를 통과한 제출물은 세션 브랜치에 모아 ready로 제출하고, 검수·agent AC·반영은 [공유 검증 계약](../gusta-start/references/verification.md)과 SETTINGS land·land-via·push를 따른다. land 반영 뒤 `vibe prune`으로 정리한다. land가 current·미정이거나 원격 조정을 확인할 수 없으면 세션 결과와 미반영 사유를 보고한다. 작업 사본의 원격 브랜치·SHA 또는 미발행 이유를 남긴다.
 
 [보고서 골격](../gusta-start/assets/report.md)에 done=승인 제안·태스크·통합 커밋, decided=선택/기각 이유, parked=사람 판단·권한·미통합, checks=실측/검증/agent acceptance/미실행/예산, next=다음 관찰·재개 지점을 남긴다. expert는 범위·수치·SHA·판정, mid는 개선 효과·비용·한계, novice는 달라질 작업 경험과 사람 판단부터. 스케줄러가 연결되지 않았으면 자동 재실행을 약속하지 않는다.

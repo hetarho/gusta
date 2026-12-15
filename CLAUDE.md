@@ -17,7 +17,7 @@
 ## 이 저장소
 스펙 주도 개발(SDD) 스킬셋 GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
 
-스킬 22종 = spec 16 + 공통 규칙 없는 6(진입 gusta, 메타 gusta-send-issue·gusta-preference·gusta-init·gusta-update, gusta-create-toolkit). 진입점 `/gusta`가 gusta-sketch(기획) → gusta-start(실행)로 넘긴다.
+스킬 22종 = spec 16 + 공통 규칙 없는 6(진입 gusta, 메타 gusta-send-issue·gusta-preference·gusta-init·gusta-update, gusta-create-toolkit). `/gusta`는 기본 실행, 요구사항은 기획, "알아서 해줘"만 있으면 자체 개선.
 
 ## 지도
 - `skills/<name>/`: `SKILL.md`(frontmatter `name`=폴더명·`description`), `references/`(필요할 때만 읽는 상세), `assets/`(템플릿), `agents/openai.yaml`(Codex 전용).
@@ -49,7 +49,7 @@
 9. **작업 묶음**: 배정·리뷰·통합 단위는 lane이다. 단위는 바깥 dep이 모두 통합된 뒤 시작하고, 단위 사이 순환은 기획 단계에서 막는다. 통합·묶음 검증 같은 기계적 관문은 CLI가 백그라운드로 한다.
 10. **언어**: spec 산출 문서(템플릿 포함)는 영어, SKILL.md 본문은 한국어다. 스킬이 인용하는 문서 리터럴은 FORMAT의 영어 값과 같아야 한다. 예외는 NARRATIVE.md·reports/(cfg.lang).
 11. **맡김에는 사람 입력을 기다리는 경로가 없다**: 질문은 시작 preflight 실패 1회뿐이고, 그 뒤는 추천안+`vibe inbox add`+보고서다. 과금·데이터 삭제·개인정보·보안 정책과 되돌리기 어려운 일은 주차한다. 권한 창도 질문이다. 헤드리스 세션의 권한·도구·모델·MCP는 CLI가 SETTINGS(`permission-mode`·`agents`·`headless-mcp`)와 태스크 `run:`으로 정한다. 디자인 모드는 맡김에 없다.
-12. **반영**: 태스크마다 커밋하고, 반영은 SETTINGS land·land-via·push(기본 push하지 않음)를 따른다. land는 공동 고정 후보로만 전진한다. 조정 브랜치는 `coord-push`로 사건마다 올린다. 기획 문서는 SETTINGS plan 브랜치가 정본이다(`vibe plan-sync`·`vibe plan-push`, 같은 T###는 먼저 올린 쪽이 이긴다).
+12. **반영**: 태스크마다 커밋하고, 원격 작업 사본은 session-push(기본 켬), 반영은 land·land-via·push(기본 끔)를 따른다. land는 공동 고정 후보로만 전진한다. 조정 브랜치는 `coord-push`로 사건마다 올린다. 기획 문서는 SETTINGS plan 브랜치가 정본이다(`vibe plan-sync`·`vibe plan-push`, 같은 T###는 먼저 올린 쪽이 이긴다).
 13. **프로젝트 독립성**: 대상 프로젝트의 이름·도메인·업무 규칙·실제 태스크/결정 ID를 코드·스킬·템플릿·예시·테스트에 넣지 않는다. 사례는 일반 규칙으로만 반영하고, 외부 측정 자료는 익명화한다.
 14. **컨텍스트 예산**: 스킬 문장은 실릴 때마다 드는 비용이다.
    - 스킬에는 모델이 할 일(명령·순서·판단·출력)만 쓴다. CLI 내부 동작과 CLI가 거절 메시지로 강제하는 규칙은 쓰지 않는다 — 거절 메시지가 그때의 지시다. CLI 메시지로 옮긴 규칙은 그 메시지가 실제로 말하는지 확인한다.
