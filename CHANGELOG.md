@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.22.1
+
+Released: 2026-12-15.
 
 - A bare `/gusta` runs remaining work. Open-ended delegation starts Yammy.
   New requirements start collaborative planning with optional visual comparisons
