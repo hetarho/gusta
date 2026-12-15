@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Codex lists only `$gusta` and `$gusta-yammy`. Run `gusta install` to move
+  the 21 internal skills to `.codex/gusta/`, then start a new session.
+  Use `$gusta start` or `$gusta sketch` to select a step directly.
+
 ## 0.22.2
 
 Released: 2026-12-15.

@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises'
 import path from 'node:path'
 
-import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME } from './constants.mjs'
+import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { bundledSkillsRoot, discoverSkills } from './skill-set.mjs'
@@ -36,22 +36,28 @@ function normalizeAgents(agents = ['claude', 'codex']) {
   return uniqueAgents.sort()
 }
 
-function selectedFile(relativePath, agents) {
-  return agents.some((agent) => relativePath.startsWith(`${AGENT_CONFIG[agent].root}/`))
+function selectedRoot(relativePath, roots) {
+  return roots.find((root) => relativePath.startsWith(`${root}/`))
 }
 
-function isSafeLockPath(relativePath) {
+function agentsForFiles(files) {
+  const paths = Object.keys(files)
+  return Object.keys(AGENT_CONFIG).filter((agent) => {
+    const roots = skillRoots([agent])
+    return paths.some((file) => selectedRoot(file, roots))
+  }).sort()
+}
+
+export function isSafeLockPath(relativePath) {
   if (typeof relativePath !== 'string' || relativePath.includes('\\')) return false
   if (path.posix.isAbsolute(relativePath) || path.posix.normalize(relativePath) !== relativePath) {
     return false
   }
 
-  const matchingAgent = Object.values(AGENT_CONFIG).find((config) =>
-    relativePath.startsWith(`${config.root}/`),
-  )
-  if (!matchingAgent) return false
+  const root = selectedRoot(relativePath, skillRoots())
+  if (!root) return false
 
-  const remainder = relativePath.slice(matchingAgent.root.length + 1)
+  const remainder = relativePath.slice(root.length + 1)
   const segments = remainder.split('/')
   return segments.length >= 2 && segments.every((segment) => segment && segment !== '.' && segment !== '..')
 }
@@ -147,12 +153,13 @@ async function createDesiredFiles({ skillsRoot, agents }) {
   const desired = new Map()
 
   for (const agent of agents) {
-    const config = AGENT_CONFIG[agent]
+    const { root: publicRoot, internalRoot = publicRoot, include } = AGENT_CONFIG[agent]
     for (const skill of skills) {
+      const root = skill.metadata.userInvocable ? publicRoot : internalRoot
       for (const file of skill.files) {
-        if (!config.include(file.relativePath)) continue
+        if (!include(file.relativePath)) continue
         const contents = await readFile(file.absolutePath)
-        const relativePath = `${config.root}/${skill.name}/${file.relativePath}`
+        const relativePath = `${root}/${skill.name}/${file.relativePath}`
         desired.set(relativePath, {
           contents,
           executable: file.executable,
@@ -192,8 +199,9 @@ export async function installSkills({
   await assertSafeTargetRoot(resolvedTarget)
   const lock = await readLock(resolvedTarget)
   const { desired, skills } = await createDesiredFiles({ skillsRoot, agents: selectedAgents })
+  const roots = skillRoots(selectedAgents)
   const previousSelected = new Map(
-    Object.entries(lock.files).filter(([relativePath]) => selectedFile(relativePath, selectedAgents)),
+    Object.entries(lock.files).filter(([relativePath]) => selectedRoot(relativePath, roots)),
   )
   const actions = []
   const conflicts = []
@@ -247,10 +255,8 @@ export async function installSkills({
       if (action.type === 'unchanged') continue
       if (action.type === 'remove') {
         await unlink(action.destination)
-        const agentRoot = selectedAgents
-          .map((agent) => path.join(resolvedTarget, toNativePath(AGENT_CONFIG[agent].root)))
-          .find((root) => action.destination.startsWith(`${root}${path.sep}`))
-        if (agentRoot) await pruneEmptyParents(path.dirname(action.destination), agentRoot)
+        const root = selectedRoot(action.relativePath, roots)
+        await pruneEmptyParents(path.dirname(action.destination), path.join(resolvedTarget, toNativePath(root)))
         continue
       }
 
@@ -261,7 +267,7 @@ export async function installSkills({
 
     const retainedFiles = Object.fromEntries(
       Object.entries(lock.files).filter(
-        ([relativePath]) => !selectedFile(relativePath, selectedAgents),
+        ([relativePath]) => !previousSelected.has(relativePath),
       ),
     )
     for (const [relativePath, source] of desired) {
@@ -274,9 +280,7 @@ export async function installSkills({
       packageName: PACKAGE_NAME,
       packageVersion: info.version,
       installedAt: new Date().toISOString(),
-      agents: [...new Set(Object.keys(retainedFiles).map((relativePath) => relativePath.split('/')[0]))]
-        .map((root) => (root === '.claude' ? 'claude' : root === '.codex' ? 'codex' : root))
-        .sort(),
+      agents: agentsForFiles(retainedFiles),
       files: sortObject(retainedFiles),
     }
     await writeFile(path.join(resolvedTarget, LOCK_FILE), `${JSON.stringify(nextLock, null, 2)}\n`)
@@ -297,8 +301,7 @@ export async function installSkills({
 
 // The agents this project has skills installed for, as the lock file records them.
 export async function installedAgents(targetRoot = process.cwd()) {
-  const files = Object.keys((await readLock(path.resolve(targetRoot))).files)
-  return Object.keys(AGENT_CONFIG).filter((agent) => files.some((file) => file.startsWith(`${AGENT_CONFIG[agent].root}/`)))
+  return agentsForFiles((await readLock(path.resolve(targetRoot))).files)
 }
 
 export async function checkSkills({
@@ -323,8 +326,9 @@ export async function checkSkills({
     else if (current.hash !== source.hash) mismatches.push({ type: 'changed', relativePath })
   }
 
+  const roots = skillRoots(selectedAgents)
   for (const relativePath of Object.keys(lock.files)) {
-    if (selectedFile(relativePath, selectedAgents) && !desired.has(relativePath)) {
+    if (selectedRoot(relativePath, roots) && !desired.has(relativePath)) {
       await assertSafeDestinationParents(resolvedTarget, relativePath)
       const current = await readDestinationState(
         path.join(resolvedTarget, toNativePath(relativePath)),

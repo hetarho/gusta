@@ -10,9 +10,18 @@ export const AGENT_CONFIG = Object.freeze({
   },
   codex: {
     root: '.codex/skills',
+    internalRoot: '.codex/gusta',
     include() {
       return true
     },
   },
 })
+
+// Both roots belong to the same install, including older copies under the public root.
+export function skillRoots(agents = Object.keys(AGENT_CONFIG)) {
+  return agents.flatMap((agent) => {
+    const { root, internalRoot } = AGENT_CONFIG[agent]
+    return internalRoot ? [root, internalRoot] : [root]
+  })
+}
 

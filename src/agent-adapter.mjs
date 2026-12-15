@@ -188,8 +188,7 @@ const unitTask = (job) => PLANNING_RECOVERY.includes(job.recovery?.reason) ? nul
 
 // Unit sessions have no Skill tool: the unit contract (and gusta-implement-task for a task unit) ride in
 // the prompt, every other routed skill is read from where install put it for this provider.
-async function unitSkills(job, provider) {
-  const root = AGENT_CONFIG[provider]?.root ?? AGENT_CONFIG.claude.root
+async function unitSkills(job, root) {
   const id = unitTask(job)
   const other = `Other skills it routes to (gusta-update-ssot, gusta-create-task...) are not loaded and there is no Skill tool: Read ${root}/<name>/SKILL.md before acting on one.`
   if (!id) return { note: ` ${other}`, text: '' }
@@ -200,16 +199,17 @@ async function unitSkills(job, provider) {
 
 // The full prompt a session gets; A/B runs save it next to their log for debugging.
 export async function agentPrompt(job, provider = 'claude') {
+  const config = AGENT_CONFIG[provider] ?? AGENT_CONFIG.claude
+  const root = config.internalRoot ?? config.root
   if (job.role === 'unit') {
     if (!job.workspace || job.resume) fail('단위는 workspace와 새 세션이 필요합니다 (resume 금지).')
     // A unit runs one task or one planning slice: it gets the unit contract, not the whole gusta-start
     // skill, whose start-conversation steps a unit never takes.
-    const root = AGENT_CONFIG[provider]?.root ?? AGENT_CONFIG.claude.root
     const contract = await readFile(new URL('../skills/gusta-start/references/unit.md', import.meta.url), 'utf8')
-    const routed = await unitSkills(job, provider)
-    const recovery = recoveryText(job.recovery, job.tag, AGENT_CONFIG[provider]?.root)
+    const routed = await unitSkills(job, root)
+    const recovery = recoveryText(job.recovery, job.tag, root)
     const limit = job.timeLimit ? ` The host cuts this unit after ${job.timeLimit.minutes} minutes (${job.timeLimit.cutAt}) and hands uncommitted work to a fresh unit; write measurements and findings into the task result as you go.` : ''
-    // The contract rides in the prompt; without this note Codex units re-read gusta-start from .codex/skills first.
+    // Without this note Codex units re-read the installed gusta-start first.
     return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit}\n${routed.text ? CHECK_LIMITS : TASK_CHECKS}\nUse cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
   }
   if (job.role === 'scout') {
@@ -245,7 +245,7 @@ export async function agentPrompt(job, provider = 'claude') {
   const reference = job.role === 'worker' ? await readFile(new URL('../skills/gusta-implement-task/references/work-group.md', import.meta.url), 'utf8') : ''
   // A fresh session after a usage limit or a time limit moved the work to another tool: the earlier progress.
   const carried = job.role === 'worker' && job.directive?.note ? `Earlier progress on this assignment: ${job.directive.note}\n` : ''
-  return `${override}\n${job.brief ? `${BRIEF}\n` : ''}${carried}For gusta CLI reads, use the provided cliCommand executable/arguments followed by boardCommand or other read-only arguments. This selects the current package; do not download an older CLI with npx.\n\nApply this bundled skill subject to the host-owned steps above:\n${skill}\n${reference}\n\n${assignment}`
+  return `${override}\n${job.brief ? `${BRIEF}\n` : ''}${carried}For gusta CLI reads, use the provided cliCommand executable/arguments followed by boardCommand or other read-only arguments. This selects the current package; do not download an older CLI with npx.\n\nApply this bundled skill subject to the host-owned steps above (relative links under ${root}/${name}/):\n${skill}\n${reference}\n\n${assignment}`
 }
 
 const WORKER_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep']

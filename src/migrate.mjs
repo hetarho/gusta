@@ -7,7 +7,7 @@ import { inspectWorkspace, git, showMany } from './workspace.mjs'
 import { legacyCfg, parseSettings, applySettings, effectiveSettings, SETTINGS_FILE } from './settings.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
-import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME } from './constants.mjs'
+import { LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, legacySections } from './coord-doc.mjs'
 import { COORD_BRANCH, openCoord } from './coord-branch.mjs'
@@ -193,7 +193,7 @@ const digest = (text) => createHash('sha256').update(text).digest('hex')
 // copy, has none (provenance unknown, nothing replaced). Installs before that one are not
 // consulted: lines only they had count as the project's own — reported, never replaced.
 export async function previousTemplate(root, running, { show = (specs) => showMany(root, specs), log = () => git(root, ['log', '--format=%H', '-n', '20', 'HEAD', '--', LOCK_FILE], [128]) } = {}) {
-  const copies = Object.values(AGENT_CONFIG).map(({ root: prefix }) => `${prefix}/${TEMPLATE}`)
+  const copies = skillRoots().map((prefix) => `${prefix}/${TEMPLATE}`)
   const revs = ['HEAD']
   for (let index = 0; index < revs.length; index++) {
     const [lockText, ...texts] = await show([`${revs[index]}:${LOCK_FILE}`, ...copies.map((file) => `${revs[index]}:${file}`)])

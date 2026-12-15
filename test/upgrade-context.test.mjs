@@ -160,12 +160,17 @@ test('Git provenance retains ignored first-party files and exposes submodules an
 test('only hash-proven unchanged managed skills are excluded; modified copies remain review candidates', async (t) => {
   const { root, put } = await fixture(t)
   const unchanged = '.codex/skills/one/SKILL.md', changed = '.claude/skills/two/SKILL.md'
+  const internal = '.codex/gusta/three/SKILL.md'
+  await put(internal, 'Internal rules.')
   await put(unchanged, 'Original rules.'); await put(changed, 'Locally customized rules.')
   await put('.gusta-lock.json', JSON.stringify({ schemaVersion: 1, packageName: '@haeram/gusta', files: {
+    [internal]: { sha256: hash('Internal rules.') },
     [unchanged]: { sha256: hash('Original rules.') }, [changed]: { sha256: hash('Previous rules.') },
   } }))
   const result = await upgradeContext({ targetRoot: root }, filesOnly)
   const same = result.entries.find(({ path: name }) => name === unchanged), modified = result.entries.find(({ path: name }) => name === changed)
+  assert.equal(result.ok, true)
+  assert.equal(result.entries.find(({ path: name }) => name === internal).disposition, 'excluded')
   assert.deepEqual([same.ownership, same.disposition], ['managed-unchanged', 'excluded'])
   assert.deepEqual([modified.ownership, modified.disposition], ['managed-modified', 'candidate'])
   assert.equal(await readFile(path.join(root, changed), 'utf8'), 'Locally customized rules.')

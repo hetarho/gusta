@@ -39,6 +39,7 @@ test('Codex는 최종 결과 파일만 해석하고 진행 JSONL은 로그로 �
   const received = JSON.parse(await readFile(path.join(fixture.root, 'received.json'), 'utf8'))
   assert.equal(flag(received.args, '--sandbox'), 'workspace-write')
   assert.match(received.text, /host runner validates scope, commits/)
+  assert.ok(received.text.includes('.codex/gusta/gusta-implement-task/'))
   assert.match(received.text, /# gusta-implement-task/)
   assert.ok(!received.args.some((item) => item.includes('dangerously')))
 })
@@ -297,7 +298,7 @@ test('unit adapters use fresh sessions and permit bypass only when explicitly se
   await assert.rejects(executeAgentAdapter({ provider: 'claude', job: { role: 'unit', workspace: fixture.root, resume: first.session }, env: fixture.env }), /resume 금지/)
 })
 
-// Codex units used to `cat .codex/skills/gusta-start/SKILL.md` first, loading the inlined skill twice.
+// Codex units used to read the installed gusta-start first, loading the inlined skill twice.
 // A unit gets the unit contract only: gusta-start's start-conversation steps never reach it.
 test('unit prompt inlines the unit contract once, not the gusta-start skill, and says it is already loaded', async (t) => {
   const fixture = await stub(t, 'codex', `const fs=require('node:fs');let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{fs.writeFileSync('prompt.txt',text);const out=process.argv[process.argv.indexOf('--output-last-message')+1];fs.writeFileSync(out,JSON.stringify({kind:'none',id:'',outcome:'no_work',pushed:false,next:''}));});`)
@@ -305,13 +306,13 @@ test('unit prompt inlines the unit contract once, not the gusta-start skill, and
   const text = await readFile(path.join(fixture.root, 'prompt.txt'), 'utf8')
   const contract = await readFile(new URL('../skills/gusta-start/references/unit.md', import.meta.url), 'utf8')
   const start = skillBody(await readFile(new URL('../skills/gusta-start/SKILL.md', import.meta.url), 'utf8'))
-  const note = text.search(/unit contract is included below and already loaded: do not open gusta-start's SKILL\.md or call a Skill tool for it; its relative links are under \.codex\/skills\/gusta-start\/references\//)
+  const note = text.search(/unit contract is included below and already loaded: do not open gusta-start's SKILL\.md or call a Skill tool for it; its relative links are under \.codex\/gusta\/gusta-start\/references\//)
   assert.ok(note >= 0 && note < text.indexOf(contract), 'the no-reload note comes before the contract')
   assert.equal(text.split(contract).length, 2, 'the contract appears exactly once')
   assert.ok(!text.includes(start.split('\n')[0]), 'the gusta-start skill does not reach a unit')
   assert.ok(!text.includes('name: gusta-start'))
   // A unit without a task gets no gusta-implement-task body, only where its routed skills are installed.
-  assert.match(text, /Other skills it routes to \(gusta-update-ssot, gusta-create-task\.\.\.\) are not loaded and there is no Skill tool: Read \.codex\/skills\/<name>\/SKILL\.md before acting on one\./)
+  assert.match(text, /Other skills it routes to \(gusta-update-ssot, gusta-create-task\.\.\.\) are not loaded and there is no Skill tool: Read \.codex\/gusta\/<name>\/SKILL\.md before acting on one\./)
   assert.ok(!text.includes('gusta-implement-task skill (already loaded)'))
   assert.equal(skillBody('---\nname: x\n---\n\n# x\nbody\n'), '# x\nbody\n')
   assert.equal(skillBody('# x\n---\nbody\n---\n'), '# x\n---\nbody\n---\n')
@@ -514,10 +515,9 @@ test('a second rejected result outside agentChecks is final: the unit fails with
 })
 
 test('a request planning unit carries the request and points at request.md under its own tool root, without a task skill', async () => {
-  const { AGENT_CONFIG } = await import('../src/constants.mjs')
   const prompt = await agentPrompt({ role: 'unit', workspace: '/tmp/work', tag: 'rq01', recovery: { reason: 'request', request: 'Add an export button.' } }, 'codex')
   assert.match(prompt, /Request planning unit/); assert.match(prompt, /Add an export button\./)
-  assert.ok(prompt.includes(`${AGENT_CONFIG.codex.root}/gusta-start/references/request.md`))
+  assert.ok(prompt.includes('.codex/gusta/gusta-start/references/request.md'))
   assert.doesNotMatch(prompt, /gusta-implement-task skill \(already loaded\)/)
 })
 

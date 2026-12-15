@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { checkSkills, installSkills, LOCK_FILE, SkillPackageError } from '../src/index.mjs'
+import { checkSkills, installedAgents, installSkills, LOCK_FILE, SkillPackageError } from '../src/index.mjs'
 
 async function createFixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-installer-'))
@@ -53,6 +53,82 @@ test('하나의 원본을 Claude와 Codex 구조에 맞게 설치한다', async 
   const lock = JSON.parse(await readFile(path.join(fixture.targetRoot, LOCK_FILE), 'utf8'))
   assert.equal(lock.packageVersion, '1.0.0')
   assert.deepEqual(lock.agents, ['claude', 'codex'])
+})
+
+test('Codex에는 두 진입점만 보이고 두 진입점에서 내부 스킬과 자료를 읽을 수 있다', async (t) => {
+  const targetRoot = await mkdtemp(path.join(os.tmpdir(), 'gusta-layout-'))
+  t.after(() => rm(targetRoot, { recursive: true, force: true }))
+  const { skillNames } = await installSkills({ targetRoot })
+  const entries = ['gusta', 'gusta-yammy']
+  const internal = skillNames.filter((name) => !entries.includes(name))
+  const list = async (root) => (await readdir(path.join(targetRoot, root))).sort()
+  const read = (file) => readFile(path.join(targetRoot, file), 'utf8')
+  assert.deepEqual(await list('.claude/skills'), [...skillNames].sort())
+  assert.deepEqual(await list('.codex/skills'), entries)
+  assert.deepEqual(await list('.codex/gusta'), internal.sort())
+  assert.equal(internal.length, 21)
+  const router = await read('.codex/skills/gusta/SKILL.md')
+  const yammy = await read('.codex/skills/gusta-yammy/SKILL.md')
+  assert.ok(router.includes('../gusta-yammy/SKILL.md'))
+  assert.ok(router.includes('.codex/gusta/gusta-<name>/SKILL.md'))
+  assert.ok(yammy.includes('.codex/gusta/gusta-self-improve/SKILL.md'))
+  for (const name of internal) {
+    assert.equal(await read(`.codex/gusta/${name}/SKILL.md`), await read(`.claude/skills/${name}/SKILL.md`))
+  }
+  for (const file of ['gusta-start/references/request.md', 'gusta-create-architecture/assets/FORMAT.md', 'gusta-self-improve-remote/scripts/experiment.mjs']) {
+    assert.equal(await read(`.codex/gusta/${file}`), await read(`.claude/skills/${file}`))
+  }
+  assert.equal((await checkSkills({ targetRoot })).ok, true)
+  assert.deepEqual(await installedAgents(targetRoot), ['claude', 'codex'])
+})
+
+test('Codex 갱신은 잠금 파일에 기록된 내부 스킬만 옮기며 로컬 수정과 다른 도구를 보존한다', async (t) => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const { targetRoot, skillRoot } = fixture
+  const codex = { ...fixture, agents: ['codex'] }
+  const old = path.join(targetRoot, '.codex/skills/create-plan')
+  const moved = path.join(targetRoot, '.codex/gusta/create-plan')
+  const lock = () => readFile(path.join(targetRoot, LOCK_FILE), 'utf8')
+  await installSkills(fixture)
+  const before = await lock()
+  const original = await readFile(path.join(skillRoot, 'SKILL.md'), 'utf8')
+  await writeFile(path.join(skillRoot, 'SKILL.md'), original.replace('description:', 'user-invocable: false\ndescription:'))
+  await writeFile(path.join(old, 'notes.md'), 'local notes')
+  const plan = await installSkills({ ...codex, dryRun: true })
+  assert.deepEqual(plan.counts, { create: 3, remove: 3, update: 0, unchanged: 0 })
+  assert.equal(await lock(), before)
+  assert.deepEqual(new Set((await checkSkills(codex)).mismatches.map(({ type }) => type)), new Set(['missing', 'stale']))
+  await writeFile(path.join(old, 'SKILL.md'), 'local edit')
+  await assert.rejects(installSkills(codex), /충돌/)
+  assert.equal(await readFile(path.join(old, 'SKILL.md'), 'utf8'), 'local edit')
+  assert.equal(await lock(), before)
+  await assert.rejects(readdir(moved), { code: 'ENOENT' })
+  await writeFile(path.join(old, 'SKILL.md'), original)
+  assert.deepEqual((await installSkills(codex)).counts, plan.counts)
+  assert.deepEqual(await readdir(old), ['notes.md'])
+  assert.deepEqual((await readdir(moved)).sort(), ['SKILL.md', 'agents', 'scripts'])
+  assert.equal(await readFile(path.join(targetRoot, '.claude/skills/create-plan/SKILL.md'), 'utf8'), original)
+  assert.equal((await checkSkills(codex)).ok, true)
+  assert.deepEqual((await installSkills(codex)).counts, { create: 0, remove: 0, update: 0, unchanged: 3 })
+  await installSkills({ ...fixture, agents: ['claude'] })
+  assert.deepEqual(await installedAgents(targetRoot), ['claude', 'codex'])
+  assert.equal((await checkSkills(fixture)).ok, true)
+  // Publishing the skill again must also retire its internal copy.
+  await writeFile(path.join(skillRoot, 'SKILL.md'), original)
+  assert.equal((await installSkills(codex)).counts.remove, 3)
+  await assert.rejects(readdir(moved), { code: 'ENOENT' })
+  assert.equal((await checkSkills(codex)).ok, true)
+})
+
+test('Codex 내부 경로의 심볼릭 링크는 --force로도 따라가지 않는다', async (t) => {
+  const { targetRoot, root } = await createFixture()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await mkdir(path.join(targetRoot, '.codex'))
+  await symlink(root, path.join(targetRoot, '.codex/gusta'), 'junction')
+  const options = { targetRoot, agents: ['codex'], force: true }
+  await assert.rejects(installSkills(options), /심볼릭 링크/)
+  await assert.rejects(checkSkills(options), /심볼릭 링크/)
 })
 
 test('패키지가 설치한 변경 전 파일은 다음 버전으로 자동 갱신한다', async () => {

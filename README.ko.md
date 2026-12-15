@@ -120,7 +120,7 @@ Yammy는 기본 2시간 동안 성능을 개선합니다. `/gusta preference yam
 | `update` | 패키지 업데이트: 스킬 재설치, `spec/` 이관, 규칙 대조, 검증된 결과 반영 |
 | `send-issue` | 스킬 문제 보고: 이 세션의 GUSTA 동작을 돌아보고, 확인하면 익명화해 [hetarho/gusta](https://github.com/hetarho/gusta/issues)에 올림 |
 
-나머지 21개는 내부 스킬입니다. Claude Code의 `/` 메뉴에는 두 명령이 보입니다. Codex는 선택 목록에 23개가 모두 보이지만 두 진입점만 쓰면 됩니다.
+Claude Code와 Codex의 스킬 목록에는 `gusta`와 `gusta-yammy`만 보입니다. 내부 스킬 21개는 두 진입점이 필요할 때 불러옵니다. Codex에서 특정 단계를 지정하려면 `$gusta sketch`처럼 입력하세요.
 
 ### 핵심 CLI
 

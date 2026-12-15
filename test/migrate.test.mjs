@@ -345,6 +345,9 @@ test('previousTemplate: 커밋된 lock의 해시와 맞는 설치 사본만 직�
   const edited = { 'HEAD:.gusta-lock.json': lockOf('0.1.0', { [COPY]: PREVIOUS, [CODEX_COPY]: PREVIOUS }), [`HEAD:${COPY}`]: `${PREVIOUS}- local edit\n` }
   assert.deepEqual(await previousTemplate('/p', '0.2.0', { show: read(edited), log: noLog }), { reason: 'no-unmodified-copy', version: '0.1.0' })
   assert.equal((await previousTemplate('/p', '0.2.0', { show: read({ ...edited, [`HEAD:${CODEX_COPY}`]: PREVIOUS }), log: noLog })).source, `HEAD:${CODEX_COPY}`)
+  const internal = '.codex/gusta/gusta-create-architecture/assets/FORMAT.md'
+  const codexOnly = { 'HEAD:.gusta-lock.json': lockOf('0.1.0', { [internal]: PREVIOUS }), [`HEAD:${internal}`]: PREVIOUS }
+  assert.equal((await previousTemplate('/p', '0.2.0', { show: read(codexOnly), log: noLog })).source, `HEAD:${internal}`)
   // 이번 버전의 설치가 이미 커밋됐다: lock을 바꾼 커밋들 직전 상태에서 다른 버전을 찾는다.
   const committed = { 'HEAD:.gusta-lock.json': lockOf('0.2.0', { [COPY]: PACKAGED }), [`HEAD:${COPY}`]: PACKAGED,
     'c2^:.gusta-lock.json': lockOf('0.2.0', { [COPY]: PACKAGED }), [`c2^:${COPY}`]: PACKAGED, 'c1^:.gusta-lock.json': lockOf('0.1.0', { [COPY]: PREVIOUS }), [`c1^:${COPY}`]: PREVIOUS }

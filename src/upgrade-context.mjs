@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { inspectWorkspace, git, gitInput } from './workspace.mjs'
 import { effectiveSettings, SETTINGS_FILE } from './settings.mjs'
-import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME } from './constants.mjs'
+import { LOCK_FILE, PACKAGE_NAME } from './constants.mjs'
+import { isSafeLockPath } from './installer.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { auditTestPolicy, readAuditTimings, testPolicySourceKind } from './test-policy-audit.mjs'
 
@@ -18,7 +19,6 @@ const BOUNDARIES = new Map([
 const CAPTURE = new Set([LOCK_FILE, SETTINGS_FILE, 'spec/STATE.md'])
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
 const digest = (value) => createHash('sha256').update(value).digest('hex')
-const safePath = (value) => typeof value === 'string' && value && !path.posix.isAbsolute(value) && !value.split('/').some((part) => !part || part === '..' || part === '.') && !value.includes('\\')
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs
 
 function pageNumber(value, fallback, name, minimum, maximum = Number.MAX_SAFE_INTEGER) {
@@ -180,7 +180,7 @@ export async function upgradeContext(options = {}, injected = {}) {
       const lock = JSON.parse(contents.get(LOCK_FILE))
       if (lock.schemaVersion !== 1 || lock.packageName !== PACKAGE_NAME || !lock.files || Array.isArray(lock.files) || typeof lock.files !== 'object') throw new Error('invalid package ownership manifest')
       for (const [name, record] of Object.entries(lock.files)) {
-        if (!safePath(name) || !Object.values(AGENT_CONFIG).some(({ root: prefix }) => name.startsWith(`${prefix}/`)) || !/^[a-f0-9]{64}$/.test(record?.sha256 ?? '')) throw new Error('invalid managed-file record')
+        if (!isSafeLockPath(name) || !/^[a-f0-9]{64}$/.test(record?.sha256 ?? '')) throw new Error('invalid managed-file record')
         const entry = entries.find((candidate) => candidate.path === name)
         if (!entry) continue
         entry.ownership = entry.sha256 === record.sha256 ? 'managed-unchanged' : 'managed-modified'

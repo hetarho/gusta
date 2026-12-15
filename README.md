@@ -122,7 +122,7 @@ You can also name these skills explicitly through `/gusta`.
 | `update` | Update the package: reinstall the skills, migrate `spec/`, check project rules, land the verified update |
 | `send-issue` | Report a skill problem: reviews how GUSTA behaved this session and, once you confirm, files anonymized findings on [hetarho/gusta](https://github.com/hetarho/gusta/issues) |
 
-Claude Code exposes two commands. Codex lists all 23 skills, including the 21 internal skills.
+Claude Code and Codex list only `gusta` and `gusta-yammy`. These two entries load the 21 internal skills as needed. To request a specific step in Codex, type its name after `$gusta`, for example `$gusta sketch`.
 
 ### CLI essentials
 

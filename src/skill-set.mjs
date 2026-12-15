@@ -60,7 +60,7 @@ function parseSkillFrontmatter(contents, skillName) {
     throw new SkillPackageError(`${skillName}/SKILL.md의 frontmatter에 description이 필요합니다.`)
   }
 
-  return { name, description }
+  return { name, description, userInvocable: frontmatterValue(match[1], 'user-invocable') !== 'false' }
 }
 
 function toPortablePath(relativePath) {
