@@ -37,6 +37,14 @@ async function code(root, n = 1, { close = true } = {}) {
   return done
 }
 
+test('a run that fails preflight names no report: it wrote none', async (t) => {
+  const { root } = await fixture(t)
+  const result = await vibeLoop(options(root), { preflight: async () => ({ ok: false, checks: [{ name: 'worker-probe', ok: false, detail: 'no agent answered' }] }), execute: () => assert.fail('no unit after a failed preflight') })
+  assert.equal(result.ok, false); assert.match(result.error, /preflight/)
+  assert.equal(result.report, null)
+  assert.deepEqual((await readdir(path.join(root, 'spec/reports')).catch(() => [])).filter((name) => name.endsWith('-ctrl01.md')), [])
+})
+
 test('immediate cancellation after a successful unit never runs closing verification or dirties the report', async (t) => {
   const { root } = await fixture(t)
   let checks = 0
