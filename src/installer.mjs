@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import {
   chmod,
@@ -135,7 +136,12 @@ async function readDestinationState(absolutePath) {
     const stats = await lstat(absolutePath)
     if (!stats.isFile()) return { type: stats.isSymbolicLink() ? 'symlink' : 'other' }
     const contents = await readFile(absolutePath)
-    return { type: 'file', hash: sha256(contents) }
+    // Git can check out the same tracked UTF-8 text with CRLF. Keep the byte
+    // hash for old locks and binary files, and compare LF text when applicable.
+    const lfHash = contents.includes('\r\n') && !contents.includes(0) && isUtf8(contents)
+      ? sha256(contents.toString().replaceAll('\r\n', '\n')) : null
+    const hash = sha256(contents)
+    return { type: 'file', matches: (expected) => hash === expected || (lfHash !== null && lfHash === expected) }
   } catch (error) {
     if (error?.code === 'ENOENT') return { type: 'missing' }
     throw error
@@ -208,9 +214,9 @@ export async function installSkills({
       actions.push({ type: 'create', relativePath, destination, source })
     } else if (current.type !== 'file') {
       conflicts.push(`${relativePath}: 대상이 일반 파일이 아닙니다 (${current.type}).`)
-    } else if (current.hash === source.hash) {
+    } else if (current.matches(source.hash)) {
       actions.push({ type: 'unchanged', relativePath, destination, source })
-    } else if (previous?.sha256 === current.hash || force) {
+    } else if (current.matches(previous?.sha256) || force) {
       actions.push({ type: 'update', relativePath, destination, source })
     } else {
       conflicts.push(`${relativePath}: 로컬에서 수정되었거나 다른 스킬이 이미 사용 중입니다.`)
@@ -226,7 +232,7 @@ export async function installSkills({
     if (current.type === 'missing') continue
     if (current.type !== 'file') {
       conflicts.push(`${relativePath}: 제거 대상이 일반 파일이 아닙니다 (${current.type}).`)
-    } else if (previous?.sha256 === current.hash || force) {
+    } else if (current.matches(previous?.sha256) || force) {
       actions.push({ type: 'remove', relativePath, destination })
     } else {
       conflicts.push(`${relativePath}: 로컬 수정본이 있어 제거할 수 없습니다.`)
@@ -269,14 +275,16 @@ export async function installSkills({
     }
 
     const info = packageVersion ? { version: packageVersion } : await getPackageInfo()
+    const installed = Object.keys(AGENT_CONFIG).filter((agent) => Object.keys(retainedFiles).some((file) => selectedFile(file, [agent])))
+    const agentVersions = Object.fromEntries(installed.map((agent) =>
+      [agent, selectedAgents.includes(agent) ? info.version : lock.agentVersions?.[agent] ?? lock.packageVersion ?? null]))
     const nextLock = {
       schemaVersion: 1,
       packageName: PACKAGE_NAME,
       packageVersion: info.version,
       installedAt: new Date().toISOString(),
-      agents: [...new Set(Object.keys(retainedFiles).map((relativePath) => relativePath.split('/')[0]))]
-        .map((root) => (root === '.claude' ? 'claude' : root === '.codex' ? 'codex' : root))
-        .sort(),
+      agents: installed,
+      agentVersions,
       files: sortObject(retainedFiles),
     }
     await writeFile(path.join(resolvedTarget, LOCK_FILE), `${JSON.stringify(nextLock, null, 2)}\n`)
@@ -320,7 +328,7 @@ export async function checkSkills({
     )
     if (current.type === 'missing') mismatches.push({ type: 'missing', relativePath })
     else if (current.type !== 'file') mismatches.push({ type: current.type, relativePath })
-    else if (current.hash !== source.hash) mismatches.push({ type: 'changed', relativePath })
+    else if (!current.matches(source.hash)) mismatches.push({ type: 'changed', relativePath })
   }
 
   for (const relativePath of Object.keys(lock.files)) {
