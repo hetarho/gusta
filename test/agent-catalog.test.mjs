@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS } from '../src/agent-catalog.mjs'
+import { agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint } from '../src/agent-catalog.mjs'
 
 const CLAUDE_HELP = `Usage: claude [options] [command] [prompt]
 
@@ -89,6 +89,38 @@ test('카탈로그: 설치·버전·로그인·모델, 대체된 모델과 숨�
   // the smallest window among offered models of allowed tools; Claude cannot tell its window without a model call
   assert.deepEqual([result.minContext, result.contextUnknown], [{ tool: 'codex', model: 'gpt-x.1-sol', tokens: 272000 }, ['claude']])
   assert.ok(call.calls.every((line) => !/(^| )(-p|--print|exec)( |$)/.test(line)), call.calls.join('\n'))
+})
+
+test('대화 모델 추천: 모델 이름이 아니라 특성(속도·균형·성능)으로 적고, 이름은 읽어 낸 도구의 계열 순위에서만 나온다', async () => {
+  // The recommendation names no model: a release renames models, the trait stays.
+  assert.deepEqual(CONVERSATION.map((entry) => [entry.role, entry.entry, entry.fit, entry.basis]), [['delegate', '/gusta start', 'balance', 'measured'], ['decide', '/gusta sketch', 'capability', 'survey']])
+  const families = Object.values(TIERS).flatMap((tiers) => Object.keys(tiers))
+  for (const entry of CONVERSATION) {
+    assert.ok(FITS.includes(entry.fit) && entry.why.length > 0)
+    assert.doesNotMatch(JSON.stringify(entry), new RegExp(`\\b(${families.join('|')}|gpt|claude)\\b`, 'i'))
+  }
+  const result = await agentCatalog({}, { call: fakeCall(BOTH), agents: '?' })
+  // Listed for every readable tool, allowed or not: the conversation is the tool the person types in.
+  // balance is tier 2 exactly — a tool without one (this Codex catalog) is left out, never rounded.
+  assert.deepEqual(result.conversation.map((entry) => [entry.fit, entry.models]), [['balance', { claude: ['sonnet'] }], ['capability', { claude: ['fable'], codex: ['gpt-x-astra'] }]])
+  const models = [{ model: 'a', tier: 1, known: true }, { model: 'b', tier: 3, known: true }, { model: 'c', tier: 3, known: true, superseded: 'b' }, { model: 'd', tier: 4, known: false }]
+  // speed = the smallest tier, capability = the largest; unknown families and superseded models never count.
+  assert.deepEqual(FITS.map((fit) => fitModels(fit, models)), [['a'], [], ['b']])
+  assert.deepEqual(fitModels('capability', []), [])
+})
+
+test('대화 권한 추천은 설치된 도구마다 auto·bypass로 여는 말을 주고, 읽기 전용 Git 실패에는 샌드박스 안내를 붙인다', async () => {
+  const result = await agentCatalog({}, { call: fakeCall(BOTH), agents: '?' })
+  assert.deepEqual(result.permission.modes, { claude: { auto: '--permission-mode auto', bypass: '--permission-mode bypassPermissions' }, codex: { auto: '--approve-for-me', bypass: '--dangerously-bypass-approvals-and-sandbox' } })
+  assert.ok(result.permission.why.length > 0)
+  assert.deepEqual(Object.keys(PERMISSION.modes), result.tools.map((tool) => tool.tool))
+  // A tool that is not installed is not offered a mode.
+  const missing = await agentCatalog({}, { call: fakeCall({ claude: BOTH.claude }), agents: '?' })
+  assert.deepEqual(Object.keys(missing.permission.modes), ['claude'])
+  const failure = Object.assign(new Error('Command failed: git worktree add'), { stderr: "fatal: Unable to create '/repo/.git/index.lock': Read-only file system" })
+  assert.match(sandboxHint(failure), /샌드박스 밖에서 실행해야 합니다.*대화 권한 추천/)
+  assert.equal(sandboxHint(new Error('Command failed: git worktree add')), null)
+  assert.equal(sandboxHint(null), null)
 })
 
 test('카탈로그: agents 미정·목록 밖 도구는 allowed가 아니고, 미설치·출력을 못 읽은 도구는 추측 없이 표시한다', async () => {

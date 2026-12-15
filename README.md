@@ -61,6 +61,8 @@ Every round opens with a progress line, and at the end of a stage you choose: ke
 
 `/gusta start` asks nothing. It shows the run — target tasks, order and parallelism, deadline, verification gates, land/push settings, tasks held by other sessions and devices (skipped — work they have not pushed yet shows too) and the inbox count — and starts `vibe loop`. That conversation never implements, plans or repairs: a fresh session does each unit, repairs included, and the conversation waits and judges the receipt. The run commits per task and lands finished work once at the end, as `spec/SETTINGS.md` says (no push by default). With a change request, the first unit updates the SSOT and makes the tasks (what your request states is your decision; gaps get the recommendation and an inbox line), and the run implements, verifies and lands them the same way. With no request and no runnable tasks it stops and points you to `/gusta sketch`.
 
+Open that conversation in a permission mode that raises no prompt: nobody is there to answer one after you leave. `gusta agents` prints the option for each installed tool — auto, where a reviewer model answers approvals, or bypass on an isolated machine. [Why](docs/workflow.md#대화의-권한-모드).
+
 ## Core Concepts
 
 ### Flow

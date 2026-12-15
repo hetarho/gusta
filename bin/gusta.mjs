@@ -8,7 +8,7 @@ import { runToolkitCLI } from '../src/toolkit-cli.mjs'
 import { inspectWork } from '../src/work-groups.mjs'
 import { migrateSpec, packageVersions } from '../src/migrate.mjs'
 import { upgradeContext, saveUpgradeContext } from '../src/upgrade-context.mjs'
-import { agentCatalog } from '../src/agent-catalog.mjs'
+import { agentCatalog, sandboxHint } from '../src/agent-catalog.mjs'
 
 const HELP = `GUSTA — Gustum usque sere, tuum aperi.
 A Spec-Driven Development (SDD) framework for code curators.
@@ -23,7 +23,8 @@ A Spec-Driven Development (SDD) framework for code curators.
   gusta agent-block [--target <path>] [--check] [--remove] [--json]
                                  CLAUDE.md/AGENTS.md의 gusta 관리 블록을 마커 사이에만 적용 (SETTINGS agent-block이 true일 때만 씀)
   gusta agents [--target <path>] [--json]
-                                 설치된 AI 도구별 로그인·모델·에포트와 조합별 능력 점수·비용 순서, SETTINGS agents 허용 여부 (모델 호출 없음)
+                                 설치된 AI 도구별 로그인·모델·에포트와 조합별 능력 점수·비용 순서, SETTINGS agents 허용 여부,
+                                 gusta를 여는 대화에 맞는 모델 특성(속도·균형·성능)과 권한 모드 (모델 호출 없음)
   gusta lint [--target <path>] [--hints]
   gusta outdated [--target <path>]   설치 버전(lock)·실행 버전·npm 최신 버전 (JSON)
   gusta upgrade-context [--target <path>] [--offset <n>] [--limit <n> | --all] [--snapshot <sha256>] [--out <file>]
@@ -174,6 +175,13 @@ async function main() {
         process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}${tool.error ? `\t${tool.error}` : ''}\n`)
       }
       process.stdout.write(`조합 ${result.options.length}개 (허용 ${result.options.filter((option) => option.allowed).length}) — 전체는 --json\n`)
+      const FIT = { speed: '속도', balance: '균형', capability: '성능' }
+      for (const entry of result.conversation) {
+        const models = Object.entries(entry.models).map(([tool, names]) => `${tool} ${names.join('·')}`).join(', ')
+        process.stdout.write(`대화 모델 추천 — ${entry.entry}: ${FIT[entry.fit]}${models ? ` (${models})` : ''}. ${entry.why}\n`)
+      }
+      const modes = Object.entries(result.permission.modes).map(([tool, mode]) => `${tool} ${mode.auto} 또는 ${mode.bypass}`).join(', ')
+      process.stdout.write(`대화 권한 추천 — auto 또는 bypass${modes ? ` (${modes})` : ''}. ${result.permission.why}\n`)
       if (result.minContext) process.stdout.write(`허용 도구의 가장 작은 context: ${result.minContext.tokens} (${result.minContext.tool}/${result.minContext.model})${result.contextUnknown.length ? `, 모름: ${result.contextUnknown.join(',')}` : ''}\n`)
     }
     return
@@ -300,5 +308,7 @@ main().catch((error) => {
   } else {
     process.stderr.write(`${error.stack ?? error.message}\n`)
   }
+  const hint = sandboxHint(error)
+  if (hint) process.stderr.write(`${hint}\n`)
   process.exitCode = 1
 })

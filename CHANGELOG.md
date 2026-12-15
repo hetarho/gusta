@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.22.0
+
+Released: 2026-12-15.
+
+- **`auto-call` decides whether a conversation reaches for GUSTA by itself.**
+  With the managed block on, `auto-call: true` (the default) tells a
+  conversation to invoke the `gusta` skill first for a request that changes
+  the project — never for a question. `false` makes GUSTA opt-in: its skills
+  run only when the message names gusta (`/gusta`, `$gusta`). Set it with
+  `/gusta preference`, then run `gusta agent-block`. Existing installations
+  report a stale managed block until `gusta update` refreshes it.
+- **`gusta agents` recommends a model and a permission mode for the
+  conversation that opens gusta.** The model is named by what matters —
+  balance for `/gusta start`, capability for `/gusta sketch` — with the
+  matching models of each installed tool. The permission mode is one that
+  raises no prompt: auto, where a reviewer model answers approvals, or bypass
+  on an isolated machine. `/gusta init` reports both.
+- **Unattended sessions no longer shape shell calls around permission
+  prompts.** The rule against `cd` in a command is gone from the starting
+  conversation and the unit contract; the bans on destructive commands stay.
+  Measured on current Claude Code and Codex: the permission mode decides
+  whether a prompt appears, not the shape of the call.
+- A gusta command that fails because a sandbox keeps the Git repository
+  read-only (Codex's default mode) says so and points to the permission mode.
+- A run that fails preflight no longer names a report it did not write: the
+  receipt's `report` is `null`.
+- `/gusta` picks faster: a typed skill name is handed off directly, and
+  `vibe status --section route --json` returns only what the choice needs.
+
 ## 0.21.0
 
 Released: 2026-12-15.

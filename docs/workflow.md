@@ -237,11 +237,44 @@ SSOT의 `rev`(현재 개정)와 STATE의 `tasked`(태스크로 소화된 개정)
 
 `/gusta send-issue`는 GUSTA 스킬을 쓴 세션 끝에 부르면, 그 세션에서 스킬·CLI가 어떻게 동작했는지 돌아보고 개선 사항(오류·모호한 지시·토큰/시간 낭비·사람이 판단 아닌 일에 쓴 시간)을 근거와 함께 정리해 미리 보여 줍니다. 대상 프로젝트 이름·도메인·ID는 익명화하고, 확인하면 `gh issue create`로 [hetarho/gusta](https://github.com/hetarho/gusta/issues)에 이슈를 올립니다. 확인 없이는 올리지 않고, `gh`가 없거나 로그인이 안 돼 있으면 새 이슈 링크와 본문만 돌려줍니다. 대상 프로젝트의 파일은 바꾸지 않습니다.
 
+### 대화의 모델
+
+`/gusta`를 여는 대화의 모델은 GUSTA가 고르지 않습니다. 그 대화를 연 사람이 고릅니다. 그래서 모델 이름이 아니라 무엇이 중요한지로 추천합니다. `gusta agents`가 이 기기의 도구에서 그 특성에 맞는 모델을 함께 보여 줍니다.
+
+| 대화 | 중요한 것 | 이유 |
+|---|---|---|
+| 맡김 — `/gusta start` | **균형** | 시작 대화는 맡기고 기다리고 영수증을 판단할 뿐입니다. 필요한 것은 절차를 그대로 지키는 일이고, 계획과 구현은 단위 세션이 태스크의 `run:`대로 합니다. |
+| 기획 — `/gusta sketch` | **성능** | 대화가 직접 결정을 만들고, 여기서 놓친 것은 뒤의 모든 단위가 물려받습니다. |
+
+맡김은 모델 계열 넷에 같은 요청 셋(태스크 실행·작은 수정·규칙 변경)을 맡겨 재서 정했습니다. 가장 작은 계열은 7번 중 4번 절차를 벗어났습니다(작업 공간 없이 기본 브랜치에 커밋, 손으로 병합, 맡기지 않고 멈춤). 균형 계열은 7번 모두 절차대로 했습니다. 그 위 두 계열은 결과가 더 낫지 않았고 비용은 2.6배·7배, 시간은 1.3배·3배였습니다. 맡김에서 속도는 기준이 아닙니다 — 기다리는 시간은 단위 세션이 쓰고, 작은 모델이 아낀 30초는 벗어난 절차 한 번을 되돌리는 비용보다 작습니다. 기획 대화는 재지 않았고, 다른 도구들이 계획과 판단에 가장 큰 모델을 두는 관행을 따랐습니다.
+
+### 대화의 권한 모드
+
+`/gusta start`를 여는 대화는 **권한 창이 뜨지 않는 모드**로 엽니다. 맡긴 뒤에는 창에 답할 사람이 없어서, 창이 한 번 뜨면 실행이 그 자리에서 멈춥니다. `gusta agents`가 이 기기에 설치된 도구의 모드를 보여 줍니다.
+
+| 도구 | auto — 검토 모델이 승인을 대신합니다 | bypass — 아무것도 확인하지 않습니다 |
+|---|---|---|
+| Claude Code | `--permission-mode auto` | `--permission-mode bypassPermissions` |
+| Codex | `--approve-for-me` | `--dangerously-bypass-approvals-and-sandbox` |
+
+보통은 auto를 씁니다. bypass는 두 도구의 문서가 모두 컨테이너·VM처럼 격리된 환경에만 쓰라고 합니다.
+
+다른 모드가 멈추는 자리는 설치된 버전에서 재서 확인했습니다. 세션 worktree가 프로젝트 폴더 밖에 있다는 점이 원인입니다.
+
+- Claude Code의 manual·acceptEdits는 gusta·git 명령과 세션 worktree의 파일 읽기마다 묻습니다. gusta와 git을 "항상 허용"해 두어도 worktree로 `cd`하는 명령과 그 안의 파일은 다시 묻습니다. auto·bypass는 같은 호출 10종을 모두 창 없이 실행했습니다.
+- Codex의 기본 모드는 샌드박스가 `.git`을 읽기 전용으로 두어, 커밋과 세션 worktree 생성마다 샌드박스 밖 실행을 승인받아야 합니다. 이때 gusta 명령은 실패 메시지에 샌드박스 안내를 붙입니다. `--approve-for-me`는 그 승인을 검토 모델이 했고, bypass는 처음부터 실행했습니다.
+
+auto도 검토가 거절을 되풀이하면 다시 사람에게 묻습니다. 그래서 맡김 세션은 모드와 무관하게 `rm -rf`·force push·브랜치 삭제 같은 호출을 하지 않고 주차합니다.
+
+이 모드는 대화를 연 사람이 정합니다. CLI가 띄우는 헤드리스 세션의 권한은 아래 `permission-mode` 설정이 따로 정합니다.
+
 ### 설정 — `/gusta preference`
 
-설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 파일이나 키가 없으면 기본값을 씁니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`이 있습니다.
+설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 파일이나 키가 없으면 기본값을 씁니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`·`auto-call`이 있습니다.
 
 `agent-block`(기본 `?` — `/gusta init`이 한 번 묻습니다)은 이 프로젝트의 에이전트 지침 파일에 gusta 안내 블록을 둘지입니다. `true`면 `gusta agent-block`이 `<!-- gusta:begin … -->`와 `<!-- gusta:end -->` 사이에 짧은 안내(spec 우선, 진입점 `/gusta`·`$gusta`, 하위 브랜치에서 구현, 브랜치 동작은 `spec/SETTINGS.md`, 이 세션에서 E2E를 실행하지 않는다는 규칙)를 쓰고, 마커 밖은 한 글자도 바꾸지 않습니다. 대상은 Claude 설치면 루트 `CLAUDE.md`(없으면 `.claude/CLAUDE.md`), Codex 설치면 `AGENTS.md`입니다. `AGENTS.md`만 있는 프로젝트에는 `CLAUDE.md`를 새로 만들지 않고 `AGENTS.md`에만 씁니다 — Claude Code는 `CLAUDE.md`가 없을 때만 `AGENTS.md`를 읽기 때문입니다. `CLAUDE.md`가 `AGENTS.md`의 링크이거나 `@AGENTS.md`를 import해도 `AGENTS.md`에만 씁니다. `/gusta update`가 새 버전 문구로 갱신하고, `gusta check`는 블록이 없거나 낡았거나 마커가 훼손됐으면 실패합니다. 훼손된 마커는 추측해서 고치지 않습니다. `false`면 그 파일들을 쓰지 않으며, 이미 넣은 블록은 `gusta agent-block --remove`로 지웁니다. 맡김 실행은 미정이면 묻지도 쓰지도 않습니다.
+
+`auto-call`(기본 `true`, 묻지 않습니다)은 대화형 세션이 gusta 스킬을 스스로 부를지입니다. `true`면 프로젝트를 바꾸는 요청(기획·구현·수정·리뷰·설정)을 받았을 때 먼저 gusta 스킬을 부르라고 블록에 적습니다. 질문(무엇·왜·어떻게·지금 상태·의견)은 gusta를 거치지 않고 바로 답하고, 이미 GUSTA 스킬이 진행 중인 대화와 CLI가 띄운 세션(단위·워커·리뷰어)도 거치지 않습니다. `false`면 GUSTA 스킬은 opt-in입니다 — 메시지에 gusta가 있을 때(`/gusta …`, Codex는 `$gusta …`)만 쓰고, 그 밖의 요청과 질문은 GUSTA 없이 처리합니다. 요청이 원하지 않게 gusta로 가는 것이 걱정이면 `false`로 둡니다. 값을 바꾸면 블록이 stale이 되므로 `gusta agent-block`으로 맞춥니다(`/gusta preference`가 함께 실행합니다). 블록이 없으면(`agent-block` `false`·미정) 이 설정은 쓰이지 않고, gusta를 부를지는 스킬 설명을 본 모델의 판단에 남습니다. 모델이 항상 따르지는 않습니다: 가장 작은 모델 계열은 `true`여도 변경 요청의 절반쯤만 gusta를 거치고, 균형 계열은 `false`여도 SSOT·`T###`처럼 GUSTA의 말이 든 요청에서 GUSTA 스킬을 부르는 일이 있습니다. 직접 친 `/gusta …`는 어느 쪽에서나 그대로 동작합니다.
 
 `permission-mode`(기본 `bypass`)는 CLI가 띄우는 헤드리스 작성 세션 — `vibe loop` 단위, `work run` 워커, gusta-sketch 프로토타입의 변형·scaffold, `vibe preflight --probe` — 의 권한입니다. 이 세션들에는 권한 창에 답할 사람이 없으므로 기본은 권한 확인과 sandbox를 건너뜁니다(Claude bypassPermissions, Codex `--dangerously-bypass-approvals-and-sandbox`, 네트워크 허용). `acceptEdits`로 바꾸면 Claude는 편집+`--allow-tool` 목록만, Codex는 workspace-write sandbox(네트워크 없음)에서 돕니다. 리뷰어는 어느 쪽이든 읽기 전용이고, 명령의 `--permission-mode`는 그 실행에만 적용됩니다.
 

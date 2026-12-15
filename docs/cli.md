@@ -85,6 +85,7 @@ npx @haeram/gusta install --force
 
 # 세션 도구 (gusta-sketch·gusta-start·gusta-design-mode)
 npx @haeram/gusta vibe status --tag k3f9        # 다른 세션·기기(브랜치·커밋·push 여부)·남은 일·추천 경로
+npx @haeram/gusta vibe status --section route   # 스킬을 고를 때 볼 것만: route·settings.unset·attention·counts.inbox (진입 스킬 gusta가 씀)
 npx @haeram/gusta vibe brief T012                # 태스크가 기대는 결정 블록·전역 규칙·flow·constraints·stale base 이후 chg
 npx @haeram/gusta vibe sketch serve tag-filter  # gusta-sketch 와이어프레임(.tmp/sketch/tag-filter/)을 127.0.0.1 포트 하나로 — 살아 있으면 재사용, 기본 8시간 뒤 종료
 npx @haeram/gusta vibe sketch status            # 기록된 스케치 서버와 alive
@@ -151,6 +152,8 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 | `tools[]` | 도구마다 `installed`·`version`·`loggedIn`(`null`=확인 불가)·`allowed`(agents에 있음)·`status`·`models[]{model, tier, efforts, context, superseded?}` — Claude는 패키지가 아는 별칭(haiku·sonnet·opus·fable, `--help`와 교차 확인), Codex는 번들 카탈로그의 표시 모델 |
 | `options[]` | 고를 수 있는 `{tool, model, effort, score, cost, allowed}`, 싼 순서. `score`=능력(계열 순위 1~4와 에포트 low~ultra를 한 척도로, 계열 한 단계≈에포트 세 단계), `cost`=비용 순서(계열 먼저, 그다음 에포트 — 가격이 아님). 대체된(`superseded`) 모델은 빠지고 같은 계열·에포트는 하나만 |
 | `minContext`·`contextUnknown` | 허용 도구가 제안하는 모델 중 가장 작은 context window, 모델 호출 없이 알 수 없는 도구(Claude) |
+| `conversation[]` | gusta를 여는 대화에 맞는 모델 특성 `{role, entry, fit, basis, why, models}` — `fit`은 `speed`·`balance`·`capability`이고 모델 이름을 적지 않는다. `models`는 읽어 낸 도구별로 그 특성에 해당하는 모델(`balance`=계열 순위 2, `speed`·`capability`=그 도구의 가장 작은·큰 순위, 해당 순위가 없으면 그 도구는 빠진다). `basis`는 `measured`(실측)·`survey`(다른 도구·문헌 조사). [대화의 모델](workflow.md#대화의-모델) |
+| `permission` | gusta를 여는 대화의 권한 모드 추천 `{why, modes}` — `modes`는 설치된 도구마다 그 도구를 `auto`(검토 모델이 승인)·`bypass`(확인 없음)로 여는 옵션이다. [대화의 권한 모드](workflow.md#대화의-권한-모드) |
 
 `vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(agents 밖 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 agents 순서), `run:`이 없으면(변형·탐색 포함) agents 첫 도구를 그 도구의 기본 설정 그대로(`--model`·`--effort`를 넘기지 않음, `source:'default'`) 돌립니다 — 변형끼리는 같은 조합입니다. 그 도구를 쓸 수 없을 때의 폴백은 다른 도구의 기본 설정, 그다음 기준 score 6(균형 계열@high)에 가까운 조합 순서입니다. 회복·관문 수정 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 워커 능력 이상에서 agents에 도구가 둘 이상이면 다른 도구를 먼저, probe는 agents 첫 도구의 가장 싼 조합입니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. SETTINGS `agents`가 미정이고 도구를 명시하지 않으면(`--provider`·`--providers`·`--adapter` 없음) `vibe loop`·`work run`은 시작하지 않고 `{ok:false, reason:'needs-init', hint, unset:['agents']}`(exit 1)로, `vibe preflight`는 `agents` 검사 실패와 같은 `reason`·`hint`로 끝납니다(probe 없음).
 

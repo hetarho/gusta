@@ -159,7 +159,7 @@ async function outlook(context, id, owner) {
 
 // Autopilot: nobody answers, so no instruction ends in a question to the user. What the owner must
 // see goes to the inbox on the coordination branch in one CLI call (no STATE edit, nothing to
-// commit, no compound command: a permission prompt would stall the session).
+// commit).
 const INBOX = (kind) => `vibe inbox add --kind ${kind} --ref <T###|ID-n> --text <한 줄> 한 번 호출(따옴표·|가 섞이면 세션 임시 폴더 파일을 --file로, 커밋할 것 없음)`
 const UNATTENDED = {
   'main-session': '묶음에서 할 일은 끝났다. 남은 explore 태스크와 후속은 시작 대화가 vibe loop --tasks <목록>으로 새 단위 세션에 맡기고 완료를 기다린다.',
@@ -167,7 +167,8 @@ const UNATTENDED = {
   decide: `attempt.decision에 답한다(조정자). 기획 공간에서 recommendation으로 gusta-update-ssot를 진행해 커밋하고(잠정), 질문·선택·대안을 보고서와 결정함에 남긴다 — 결정함은 기획 공간에서 ${INBOX('decided')}. 그 뒤 work update --attempt <id> --status doing --note <적용한 결정과 SSOT rev>로 재개한다. 과금·데이터 삭제·개인정보·보안이면 정하지 않고 ${INBOX('parked')}로 남긴 뒤 work release --attempt <id> --reason parked. 그리고 work next를 다시 호출한다.`,
   complete: `묶음 구현이 끝났다. ready가 있으면 전체 검수는 아직 통과한 것이 아니다. 중첩 묶음은 소유 세션의 작업 브랜치에 합치고 그 세션의 다른 작업을 잇는다. 소유 세션 전체가 끝났을 때만 vibe integration finish --tag <session tag> --target <session root>로 공유 통합을 요청하고 waiting/AC/CI 상태와 후보를 보고한다. verified가 있는 이전 프로토콜 결과도 vibe push를 통해 공유 관문을 거친다. land-unset이면 ${INBOX('parked')}로 남긴다.`,
   stalled: `사람만 풀 수 있는 원인이다. 원인을 보고서와 결정함에 남기고(${INBOX('parked')}) 묶음 밖의 다른 일로 간다 — 기다리지 않는다.`,
-  // No subagent here: its permission prompt would stall an unattended session (gusta-start §3).
+  // No subagent here: the CLI, not the running model, picks the tool, model and permissions of a
+  // delegated session (gusta-start §3).
   'needs-reviewer': `이 세션의 제출물만 남아 있어 독립 리뷰어가 필요하다. 맡김에서는 부하 에이전트를 띄우지 않는다 — 리뷰어 슬롯이 있는 헤드리스 실행기(work run)가 맡게 하고, 없으면 ${INBOX('parked')}로 남기고 다른 일로 간다.`,
   // Waiting for a reset is the CLI's (work run waits up to limit-wait-ms): the session never waits with model turns.
   'usage-limit': `실행기(work run)가 agents의 모든 조합이 사용량 한도라 멈췄다(limit: 도구·리셋 시각). 리셋을 기다리며 모델을 부르지 않는다 — ${INBOX('parked')}로 도구와 리셋 시각을 남기고 보고서에 적은 뒤 마감한다. 리셋 뒤 같은 work run을 다시 띄우면 남은 단위를 이어 간다.`,

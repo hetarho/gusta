@@ -22,6 +22,40 @@ const effortRank = (effort) => EFFORTS.indexOf(effort) + 1
 export const capability = (tier, effort) => 3 * (tier - 1) + effortRank(effort)
 export const costOrder = (tier, effort) => 10 * tier + effortRank(effort)
 
+// What the conversation that opens gusta needs from its model, as a trait and never a model name: the
+// names change with every release, the trait does not. speed = the smallest tier, balance = tier 2,
+// capability = the largest tier a tool offers. The reasons and their measurements: docs/design-notes.md.
+export const FITS = ['speed', 'balance', 'capability']
+export const CONVERSATION = [
+  { role: 'delegate', entry: '/gusta start', fit: 'balance', basis: 'measured',
+    why: '맡기고 기다리고 영수증을 판단하는 대화입니다. 계약을 그대로 지키는 것이 전부라 작은 모델은 절차를 건너뛰고, 큰 모델은 같은 결과에 몇 배 느리고 비쌉니다.' },
+  { role: 'decide', entry: '/gusta sketch', fit: 'capability', basis: 'survey',
+    why: '대화가 직접 결정을 만듭니다. 여기서 놓친 것은 뒤의 모든 단위가 물려받습니다.' },
+]
+// The models of one tool that have the trait, by tier alone (superseded ones never).
+export const fitModels = (fit, models) => {
+  const tiers = models.filter((model) => model.known && !model.superseded).map((model) => model.tier)
+  if (!tiers.length) return []
+  const tier = fit === 'speed' ? Math.min(...tiers) : fit === 'capability' ? Math.max(...tiers) : 2
+  return models.filter((model) => model.known && !model.superseded && model.tier === tier).map((model) => model.model)
+}
+
+// The permission mode of the conversation that opens gusta: one that opens no permission window, since
+// the run it starts goes on after the person has left. Per tool, the words that start it in that mode:
+// auto = a reviewer model answers each approval, bypass = nothing is checked (both vendors keep that
+// one for an isolated machine). What the other modes stop on: docs/design-notes.md.
+export const PERMISSION = {
+  why: '맡긴 뒤에는 답할 사람이 없습니다. 다른 모드는 세션 worktree를 읽거나 커밋하는 호출에서 권한 창을 띄우고 멈춥니다. bypass는 격리된 환경에서만 씁니다.',
+  modes: {
+    claude: { auto: '--permission-mode auto', bypass: '--permission-mode bypassPermissions' },
+    codex: { auto: '--approve-for-me', bypass: '--dangerously-bypass-approvals-and-sandbox' },
+  },
+}
+// A sandboxed shell keeps .git read-only (Codex workspace-write), so every write the CLI makes there
+// fails the same way: the command has to leave the sandbox, which is an approval.
+export const sandboxHint = (error) => /Read-only file system|EROFS/.test(`${error?.message}\n${error?.stderr ?? ''}\n${(error?.details ?? []).join('\n')}`)
+  ? '이 셸은 샌드박스 안이라 Git 저장소에 쓸 수 없습니다 — 이 명령은 샌드박스 밖에서 실행해야 합니다. 승인 창 없이 맡기려면 대화를 gusta agents의 "대화 권한 추천" 모드로 엽니다.' : null
+
 // The family word a model name carries (opus, terra...), null when none is known.
 export const modelFamily = (tool, model) => {
   const words = String(model ?? '').toLowerCase().split(/[^a-z0-9]+/)
@@ -132,7 +166,11 @@ export function buildCatalog(probes, agents = null) {
   const contexts = offered.map((option) => ({ tool: option.tool, model: option.model, tokens: tools.find((entry) => entry.tool === option.tool).models.find((model) => model.model === option.model).context }))
   const minContext = contexts.filter((entry) => entry.tokens !== null).sort((a, b) => a.tokens - b.tokens)[0] ?? null
   const contextUnknown = [...new Set(contexts.filter((entry) => entry.tokens === null).map((entry) => entry.tool))]
-  return { tools, options, minContext, contextUnknown }
+  // The conversation is the tool the person is typing in, so every readable tool is listed, allowed or not.
+  const conversation = CONVERSATION.map((entry) => ({ ...entry,
+    models: Object.fromEntries(tools.filter((tool) => tool.status === 'ok').map((tool) => [tool.tool, fitModels(entry.fit, tool.models)]).filter(([, models]) => models.length)) }))
+  const permission = { why: PERMISSION.why, modes: Object.fromEntries(tools.filter((tool) => tool.installed && PERMISSION.modes[tool.tool]).map((tool) => [tool.tool, PERMISSION.modes[tool.tool]])) }
+  return { tools, options, minContext, contextUnknown, conversation, permission }
 }
 
 // gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS list.
