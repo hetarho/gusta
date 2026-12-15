@@ -701,17 +701,18 @@ export async function openIntegration(context, injected = {}) {
       base = await remoteLand(held.land)
       if (base && !await sha(base)) await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${held.land}`])
     } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
-    const mark = (published) => transaction((state, at) => {
+    const mark = (publish = false) => transaction((state, at) => {
       const entry = state.history.find((item) => item.token === held.token)
       if (!entry || entry.published) return { published: null }
       entry.published = at.now
-      return { published }
-    }, published && base !== held.candidate ? { publication: { land: held.land, base, candidate: held.candidate } } : {})
-    if (base === held.candidate) return mark(held.candidate)
+      return { published: held.candidate }
+    }, publish ? { publication: { land: held.land, base, candidate: held.candidate } } : {})
+    // A newer remote tip may already contain the held input. Record it without updating land.
+    if (base && await ancestor(held.candidate, base)) return mark()
     if (solo && !onlyParticipant(held, solo)) return wait('solo-other-landing', { candidate: held.candidate, land: held.land })
     if (!base || !await sha(base) || !await ancestor(base, held.candidate)) return wait('held-land-diverged', { candidate: held.candidate, remote: base, land: held.land, automaticRecheck: false,
       nextAction: `The landing held with --no-push (${held.candidate}) is no longer a fast-forward of the remote ${held.land}. Merge the remote ${held.land} into a session branch that contains it and submit that with vibe integration ready; do not force-push.` })
-    return mark(held.candidate)
+    return mark(true)
   }
   async function settleMergedPR(token) {
     const current = await read()

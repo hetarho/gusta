@@ -23,7 +23,9 @@ const receipt = (data) => ({ schemaVersion: 1, ok: true, ...data })
 const oid = (value) => /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value ?? '')
 const prefix = 'Gusta-Yammy: '
 const branchOf = (run) => `yammy/${run.tag}/${run.item}`
-const pendingCopy = (run) => Boolean(run.saved && !run.copy?.pushed && run.publish && run.remote)
+const localOnly = (copy) => ['no-remote', 'push-disabled'].includes(copy?.reason)
+const pendingCopy = (run) => Boolean(run.saved && run.publish && run.remote && !run.copy?.pushed && !localOnly(run.copy))
+const runFile = (context, tag) => path.join(context.runtime, 'yammy', `${tag}.json`)
 const dirty = async (root) => Boolean((await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim())
 
 async function baseline({ branches, remote, root, workspace }) {
@@ -40,20 +42,26 @@ async function baseline({ branches, remote, root, workspace }) {
 function status(run, now) {
   const remainingMs = Math.max(0, Date.parse(run.deadline) - now())
   return receipt({ tag: run.tag, base: run.base, hours: run.hours, level: run.level, deadline: run.deadline,
-    remainingMs, canStart: !run.closed && !pendingCopy(run) && remainingMs > 0, closed: Boolean(run.closed),
+    ...(run.preparation ? { ok: false, reason: run.preparation } : {}),
+    remainingMs, canStart: !run.closed && !run.preparation && !pendingCopy(run) && remainingMs > 0, closed: Boolean(run.closed),
     item: run.item, branch: branchOf(run), targetRoot: run.root, saved: run.saved, ...(run.copy ? { sessionBranch: run.copy } : {}) })
 }
 
 async function beginItem(context, run, file, now) {
+  if (run.preparation) fail('Yammy 작업 공간 준비를 완료하지 못했습니다. 원인을 해결한 뒤 새 실행을 시작하세요.')
   if (!status(run, now).canStart) fail('Yammy 실행이 마감됐습니다. 새 후보를 시작하지 않습니다.')
   const branch = branchOf(run)
   if (context.remote && run.publish && (await runRemote(context, ['ls-remote', '--heads', context.remote, `refs/heads/${branch}`])).trim()) {
     fail('같은 이름의 원격 후보가 있습니다. 새 실행 tag를 사용하세요.', [branch])
   }
   const workspace = await prepareSessionWorkspace({ targetRoot: context.root, kind: 'self-improve', tag: run.tag, base: run.base, branch, fromHead: true })
-  Object.assign(run, { root: workspace.root, saved: false, copy: null })
+  Object.assign(run, { root: workspace.root, saved: false, copy: null, preparation: 'preparing' })
   await atomicJSON(file, run)
   const prepared = await prepareWorkspace(run.root, undefined, { deadline: Date.parse(run.deadline) })
+  // Persist only the outcome. Setup diagnostics belong to the caller.
+  if (prepared.ok) delete run.preparation
+  else run.preparation = 'prepare-failed'
+  await atomicJSON(file, run)
   return { ...status(run, now), ...(prepared.steps?.length ? { prepare: prepared } : {}), excludedCount: workspace.excludedCount ?? 0 }
 }
 
@@ -77,6 +85,7 @@ async function verifyChanges(root, base, head) {
 }
 
 async function saveItem(context, run, file, options, now) {
+  if (run.preparation) fail('Yammy 작업 공간 준비를 완료하지 못했습니다. 원인을 해결한 뒤 새 실행을 시작하세요.')
   const item = await vibeSession({ targetRoot: run.root, remote: run.remote ?? undefined })
   if (!item.yammy || item.branch !== branchOf(run) || item.remote !== run.remote || item.workspace.git.commonDir !== context.workspace.git.commonDir) fail('Yammy 작업 공간 또는 원격이 바뀌었습니다.')
   const { root, branch } = item
@@ -105,8 +114,11 @@ async function saveItem(context, run, file, options, now) {
   }
   const branches = { ...context.branches, sessionPush: run.publish && context.branches.sessionPush }
   run.copy = await publishSessionBranch({ ...item, branches }, { head })
+  // Remember the exact local choices across subsequent items and settings changes.
+  if (localOnly(run.copy)) (run.localCopies ??= {})[branch] = head
+  else if (run.localCopies) delete run.localCopies[branch]
   await atomicJSON(file, run)
-  const ok = run.copy.pushed || ['no-remote', 'push-disabled'].includes(run.copy.reason)
+  const ok = run.copy.pushed || localOnly(run.copy)
   return { ...status(run, now), ok, ...(!ok ? { nextAction: `vibe yammy save --tag ${run.tag}` } : {}) }
 }
 
@@ -118,23 +130,33 @@ async function catalog(context, tag) {
   const local = `refs/heads/${suffix}`, tracking = `refs/remotes/${remote}/${suffix}`
   // A failed upload or a deleted remote choice must not be resurrected from a local stamp.
   const shared = Boolean(remote && context.branches.sessionPush)
-  const source = shared ? tracking : local
   if (shared) {
     await runRemote(context, ['fetch', '--quiet', '--no-tags', '--prune', '--no-prune-tags', remote, `+${local}*:${tracking}*`])
   }
-  const rows = await git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(subject)', source])
-  const candidates = []
+  const rows = await git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(subject)', local, ...(shared ? [tracking] : [])])
+  const candidates = [], runs = new Map()
   for (const row of rows.split('\n').filter(Boolean)) {
     const [ref, commit, subject] = row.split('\0')
-    const branch = suffix + ref.slice(source.length)
+    const isLocal = ref.startsWith(local)
+    const branch = suffix + ref.slice((isLocal ? local : tracking).length)
     if (!yammyBranch(branch)) continue
     if (!subject.startsWith(prefix)) continue
+    if (isLocal && remote) {
+      const id = branch.split('/')[1]
+      if (!runs.has(id)) runs.set(id, await readJSON(runFile(context, id)))
+      const run = runs.get(id)
+      if (run?.saved === commit && pendingCopy(run)) continue
+      // Older runs have only the latest receipt. Never infer local approval from
+      // a missing remote branch, which may have been removed deliberately.
+      const kept = run?.localCopies?.[branch] === commit || (run?.saved === commit && localOnly(run.copy))
+      if (shared && !kept) continue
+    }
     let info
     try { info = JSON.parse(subject.slice(prefix.length)) } catch { continue }
     if (info?.branch !== branch || !oid(info.base)) continue
     let review
     try { review = validate(info, 'product') } catch { continue }
-    candidates.push({ branch, commit, base: info.base, ...review, remote: shared ? remote : null })
+    candidates.push({ branch, commit, base: info.base, ...review, remote: isLocal ? null : remote })
   }
   return candidates.sort((a, b) => a.branch.localeCompare(b.branch, 'en', { numeric: true }))
 }
@@ -186,7 +208,7 @@ export async function vibeYammy(options = {}, { now = Date.now } = {}) {
   if (context.yammy) fail('원래 checkout에서 vibe yammy를 실행하세요.')
   if (await designOf(context.workspace)) fail('이 checkout의 디자인을 마친 뒤 실행하세요.')
   if (step === 'pick') return pick(context, options, await catalog(context, tag))
-  const file = path.join(context.runtime, 'yammy', `${tag}.json`)
+  const file = runFile(context, tag)
   return controlTransaction(file, async () => {
     const run = await readJSON(file)
     if (!run && step === 'open') {
@@ -210,8 +232,8 @@ export async function vibeYammy(options = {}, { now = Date.now } = {}) {
     if (step === 'close') {
       run.closed = true
       await atomicJSON(file, run)
-      return { ...status(run, now), ok: !pendingCopy(run), deferred: run.deferred ?? [],
-        incomplete: pendingCopy(run) || (!run.saved && (await dirty(run.root) || await sha(run.root, 'HEAD') !== run.base)) }
+      return { ...status(run, now), ok: !run.preparation && !pendingCopy(run), deferred: run.deferred ?? [],
+        incomplete: Boolean(run.preparation) || pendingCopy(run) || (!run.saved && (await dirty(run.root) || await sha(run.root, 'HEAD') !== run.base)) }
     }
     fail('vibe yammy open|status|next|save|list|pick|close')
   })
