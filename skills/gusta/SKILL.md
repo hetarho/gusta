@@ -1,7 +1,7 @@
 ---
 name: gusta
 description: >-
-  모든 gusta 요청의 단일 진입점: 기획·시안·프로토타입, 태스크 실행·이어 하기·작은 수정, 화면 디자인, 코드 리뷰, SSOT 정리·소개 글, 자가 개선, 툴킷, 설정·업데이트·제보. 맞는 스킬 하나를 추천해 고르게 하고, `/gusta <이름>`이면 바로 실행한다.
+  gusta 단일 진입점. 지침에 `auto-call: off`가 있으면 사용자 메시지에 gusta가 있을 때만 쓴다. 질문은 이 스킬 없이 답한다. `gusta-*` 스킬은 직접 부르지 않고 이 스킬이 넘긴다: 기획, 태스크 실행·작은 수정, 화면 디자인, 코드 리뷰, SSOT·소개 글, 설정·업데이트.
 argument-hint: "[start|sketch|design-mode|...] [요청]"
 ---
 
@@ -10,11 +10,12 @@ argument-hint: "[start|sketch|design-mode|...] [요청]"
 **역할: 길잡이.** 요청에 맞는 스킬 하나를 골라 넘긴다. 기획·구현·리뷰를 하지 않고 제품 소스를 열지 않는다.
 
 ## 1. 고르기
-- 인자 첫 단어가 스킬 이름(`gusta-`는 생략 가능)이면 묻지 않고 그 스킬에 나머지 인자를 넘긴다.
-- **이름이 없으면**: `npx @haeram/gusta vibe status --json`의 `route`·`settings.unset`·`attention`·`counts.inbox`와 요청문만 보고 아래 표에서 하나를 고른다.
+- 인자 첫 단어가 스킬 이름(`gusta-`는 생략 가능)이고 나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다.
+- 요청이 아래 표의 한 줄에만 맞으면 그 스킬을 한 줄로 알리고 요청문을 넘긴다.
+- **그 밖에는** `npx @haeram/gusta vibe status --section route --json`을 본다.
   - 추천 한 줄(스킬·이유)과 대안을 보여 고르게 하고(선택지형 질문 도구가 있으면 쓴다), 고른 스킬로 넘긴다.
-  - 인자가 비었어도 `settings.unset`이 있으면 gusta-init을 먼저 추천한다.
-- **인자가 비었으면** `attention`과 결정함 수도 보인다. 설정이 정해졌으면 `route`로 추천한다. `architecture`·`sketch-first`는 gusta-sketch, `design`은 gusta-design-mode, `implementation`·`repair`는 gusta-start.
+  - `settings.unset`이 있으면 gusta-init을 먼저 추천한다.
+  - 인자가 없으면 `attention`·결정함 수(`counts.inbox`)도 보이고 `route`로 추천한다. `architecture`·`sketch-first`는 gusta-sketch, `design`은 gusta-design-mode, `implementation`·`repair`는 gusta-start.
 - 내부 스킬은 추천하지 않는다. 이름으로 부를 때만 넘긴다: create-architecture·create-ssot·update-ssot·create-task·implement-task·review-task·manage-work.
 
 | 신호 | 스킬 |

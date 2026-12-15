@@ -42,6 +42,8 @@ export const SETTINGS = {
     note: 'true = sessions note what looks slow, costly or confusing (vibe observe add) and the CLI records time and tokens of each loop unit and work session it runs, locally; gusta-self-improve and gusta-improve start from vibe observe show; false = nothing is noted' },
   'agent-block': { default: '?', required: true, ...oneOf('?', true, false),
     note: "true = gusta keeps its managed block (between the gusta:begin/gusta:end comments) in this project's CLAUDE.md/AGENTS.md — run gusta agent-block after setting it; false = it never writes those files (gusta agent-block --remove deletes an existing block)" },
+  'auto-call': { default: true, ...oneOf(true, false),
+    note: 'with agent-block true: true = the managed block tells a conversation to invoke the gusta skill first for a request that changes the project, never for a question; false = GUSTA skills are opt-in, used only when the message names gusta (/gusta) — run gusta agent-block after changing it' },
   coord: { default: 'gusta', values: '<branch>', accepts: (value) => isBranch(value),
     note: 'coordination branch: an orphan branch holding SESSIONS.md alone (running sessions and their claims, inbox, log, finished tasks not landed yet); the CLI reads and writes it with Git plumbing — never check it out, merge it or use it for code' },
   'coord-push': { default: true, ...oneOf(true, false),

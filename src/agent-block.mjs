@@ -3,7 +3,7 @@ import { lstat, readFile, readlink, realpath, unlink, writeFile } from 'node:fs/
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
 import { installedAgents } from './installer.mjs'
-import { readSetting } from './settings.mjs'
+import { readSetting, SETTINGS } from './settings.mjs'
 
 // The block gusta keeps in a target project's agent instruction file (CLAUDE.md / AGENTS.md).
 // Only the lines from the begin marker to the end marker are ours; the rest belongs to the project.
@@ -15,22 +15,37 @@ export const END_MARKER = '<!-- gusta:end -->'
 const BEGIN = `${BEGIN_PREFIX} managed by gusta: do not edit inside this block (gusta-update rewrites it with "gusta agent-block"); write project rules outside it -->`
 // Loaded into every session of the target project: short, agent-neutral, nothing project-specific.
 // It names the single entry in both agents' forms (`/gusta`, `$gusta`) and no internal skill.
+// The first bullet depends on SETTINGS auto-call: CALL tells the conversation to invoke the entry
+// itself, NAME makes the GUSTA skills opt-in (used only when the message names gusta).
+// A rule in this file does not outweigh a skill description that matches the request: with NAME
+// alone three of four model tiers still invoked gusta for 7 of 7 requests, and with CALL alone 5-8
+// of 10 went through gusta wherever the block sat in the file. So each variant opens with the
+// setting as a literal token and the gusta skill's description defers to `auto-call: off` — CALL
+// must never carry that token. The description also holds the two sentences that apply under
+// either setting: internal skills are not called directly, a question is answered without the
+// skill. Measured on four model tiers and Codex: docs/design-notes.md.
+// `gusta-*` is a pattern, not a skill's name.
+// CALL keeps away from the sessions the CLI starts: units, workers and reviewers load this file
+// too and have no Skill tool.
 // The E2E rule is the sentence every implementing role reads: a session with a raw shell can
 // bypass `vibe check`, and an interactive session in the project loads no skill text before this.
-const BODY = [
+const CALL = '- `auto-call: on`. For a request to plan, build, change, fix, review or configure this project, the first skill to invoke is `gusta`, with that request (`/gusta <request>`, `$gusta <request>` in Codex) — even when a skill named `gusta-*` describes the request exactly: `gusta` hands off to it. Invoke a `gusta-*` skill yourself only when the user names it or a GUSTA skill running in this conversation calls for it. Answer a question directly, without `gusta`: asking what, why, how, where things stand or for an opinion changes nothing. Also skip `gusta` in a conversation where a GUSTA skill is already running and in a session the gusta CLI started (its prompt carries its instructions). Implement only on a child branch.'
+const NAME = '- `auto-call: off`. GUSTA skills are opt-in in this project. Invoke `gusta` or a `gusta-*` skill only when the user\'s message contains `gusta` (`/gusta <request>`, `$gusta <request>` in Codex) or a GUSTA skill running in this conversation calls for one. Handle every other request or question without them, even one a GUSTA skill\'s description matches. Implement only on a child branch.'
+const AUTO_CALL = SETTINGS['auto-call'].default
+const body = (autoCall) => [
   '## GUSTA',
   '',
   'This project is built spec-first with GUSTA. `spec/` is the source of truth and code follows it.',
   '',
-  '- Start GUSTA work with `/gusta <request>` (`$gusta <request>` in Codex): it picks the skill. Implement only on a child branch.',
+  autoCall ? CALL : NAME,
   '- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.',
   `- ${NO_E2E}`,
 ]
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const eolOf = (text) => text.includes('\r\n') ? '\r\n' : '\n'
 
-export function renderBlock(eol = '\n') {
-  return [BEGIN, ...BODY, '', END_MARKER].join(eol)
+export function renderBlock(eol = '\n', autoCall = AUTO_CALL) {
+  return [BEGIN, ...body(autoCall), '', END_MARKER].join(eol)
 }
 
 // A fenced code block opens with three or more backticks or tildes (up to three spaces in) and
@@ -45,7 +60,7 @@ function fenceStep(open, line) {
 // missing: no marker · current: one pair holding this version's block · stale: one pair holding
 // anything else · broken: a marker without its partner, repeated, or out of order. A marker inside
 // a fenced code block is an example someone wrote down, not the block.
-export function inspectBlock(text) {
+export function inspectBlock(text, autoCall = AUTO_CALL) {
   const begin = [], end = []
   let offset = 0, fence = null
   for (const [index, raw] of (text ?? '').split('\n').entries()) {
@@ -63,24 +78,24 @@ export function inspectBlock(text) {
     : !begin.length ? 'end marker without begin' : end[0].start < begin[0].start ? 'end marker before begin' : null
   if (reason) return { status: 'broken', reason, lines: [...begin, ...end].map((mark) => mark.line).sort((a, b) => a - b) }
   const [start, stop] = [begin[0].start, end[0].stop]
-  return { status: text.slice(start, stop) === renderBlock(eolOf(text)) ? 'current' : 'stale', start, stop }
+  return { status: text.slice(start, stop) === renderBlock(eolOf(text), autoCall) ? 'current' : 'stale', start, stop }
 }
 
-function located(text) {
-  const found = inspectBlock(text)
+function located(text, autoCall) {
+  const found = inspectBlock(text, autoCall)
   if (found.status === 'broken') fail('gusta 블록 마커가 훼손돼 추측해서 고치지 않습니다.', [`${found.reason} (line ${found.lines.join(', ')})`])
   return found
 }
 
 // The text with this version's block: replaced between the markers, or appended after one blank
 // line. null (no file) gives the block alone. Nothing outside the markers changes.
-export function applyBlock(text) {
-  if (!text) return `${renderBlock()}\n`
-  const found = located(text), eol = eolOf(text)
+export function applyBlock(text, autoCall = AUTO_CALL) {
+  if (!text) return `${renderBlock('\n', autoCall)}\n`
+  const found = located(text, autoCall), eol = eolOf(text), block = renderBlock(eol, autoCall)
   if (found.status === 'current') return text
-  if (found.status === 'stale') return text.slice(0, found.start) + renderBlock(eol) + text.slice(found.stop)
+  if (found.status === 'stale') return text.slice(0, found.start) + block + text.slice(found.stop)
   const gap = text.endsWith(eol + eol) ? '' : text.endsWith('\n') ? eol : eol + eol
-  return `${text}${gap}${renderBlock(eol)}${eol}`
+  return `${text}${gap}${block}${eol}`
 }
 
 // The text without the block, its line ending and the blank line apply put before it.
@@ -165,6 +180,7 @@ export async function agentBlock(options = {}, injected = {}) {
   const mode = options.remove ? 'remove' : options.check ? 'check' : 'apply'
   const targetRoot = path.resolve(options.targetRoot ?? process.cwd())
   const setting = await deps.readSetting({ targetRoot }, 'agent-block')
+  const autoCall = await deps.readSetting({ targetRoot }, 'auto-call') === true
   const result = { schemaVersion: 1, mode, setting }
   if (mode === 'apply' && setting !== true) return { ...result, ok: true, skipped: `agent-block: ${setting}`, files: [] }
   const { root, targets, candidates } = await agentBlockTargets(targetRoot, deps)
@@ -174,15 +190,15 @@ export async function agentBlock(options = {}, injected = {}) {
   const files = []
   for (const { file, problem, ...entry } of chosen) {
     const text = problem ? null : await readText(file, deps)
-    const { status, reason, lines } = problem ? { status: 'broken', reason: problem, lines: [] } : inspectBlock(text)
+    const { status, reason, lines } = problem ? { status: 'broken', reason: problem, lines: [] } : inspectBlock(text, autoCall)
     files.push({ file, text, entry: { ...entry, status, ...(reason ? { reason, lines } : {}) } })
   }
   const listed = files.map(({ entry }) => entry)
   const broken = listed.some((entry) => entry.status === 'broken')
-  if (mode === 'check') return { ...result, ok: setting !== true || listed.every((entry) => entry.status === 'current'), files: listed, block: renderBlock() }
+  if (mode === 'check') return { ...result, ok: setting !== true || listed.every((entry) => entry.status === 'current'), files: listed, block: renderBlock('\n', autoCall) }
   if (broken) return { ...result, ok: false, files: listed }
   for (const { file, text, entry } of files) {
-    const next = mode === 'remove' ? removeBlock(text ?? '') : applyBlock(text)
+    const next = mode === 'remove' ? removeBlock(text ?? '') : applyBlock(text, autoCall)
     entry.before = entry.status
     entry.status = mode === 'remove' ? 'missing' : 'current'
     entry.changed = next !== (text ?? '')

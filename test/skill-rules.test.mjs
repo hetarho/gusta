@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import test from 'node:test'
+import { renderBlock } from '../src/agent-block.mjs'
 
 const skillsRoot = new URL('../skills/', import.meta.url)
 const HEADING = '## 공통 규칙 (모든 spec 스킬)'
@@ -39,6 +40,18 @@ test('진입점은 gusta 하나다: gusta-* 스킬은 user-invocable: false이�
     assert.doesNotMatch(head, /^disable-model-invocation:/m, name)
     // Triggers live in the router: an internal skill's description names no typed command.
     if (name !== 'gusta') assert.doesNotMatch(head, /\/gusta /, `${name}: description에 /gusta 명령`)
+    // The whole list is in the model's context: this sentence in the entry's description is what keeps a plain
+    // request from going straight to the internal skill that reads closest (measured: 3 of 10 through gusta without it, 10 of 10 with it).
+    else {
+      assert.match(head, /`gusta-\*` 스킬은 직접 부르지 않고 이 스킬이 넘긴다/, 'gusta description: 내부 스킬을 직접 부르지 않는다는 문장')
+      // The same list decides whether the skill is invoked at all, so the two limits live here too: a question
+      // is answered without it, and SETTINGS auto-call false turns automatic use off — by the token the managed
+      // block opens with, which this description must quote exactly. It comes first: placed after any other
+      // sentence, the balanced model tier invoked the skill far more often with the setting off (docs/design-notes.md).
+      assert.match(head, /질문은 이 스킬 없이 답한다\./, 'gusta description: 질문은 거치지 않는다')
+      assert.match(head, /description: >-\n  gusta 단일 진입점\. 지침에 `auto-call: off`가 있으면 사용자 메시지에 gusta가 있을 때만 쓴다\./, 'gusta description: auto-call false를 맨 앞에서 따른다')
+      assert.ok(renderBlock('\n', false).includes('- `auto-call: off`. ') && !renderBlock('\n', true).includes('auto-call: off'), 'agent block: auto-call 토큰')
+    }
   }
   // A path (../gusta-start/, skills/gusta-init) is not a typed command; a slash that starts a word is.
   const visit = async (directory) => {
@@ -51,11 +64,15 @@ test('진입점은 gusta 하나다: gusta-* 스킬은 user-invocable: false이�
   await visit(skillsRoot)
 })
 
-test('gusta는 명시한 이름에 바로 인자를 넘기고, 나머지 요청에는 상태와 사용자 선택으로 하나를 고른다', async () => {
+// A name is a name only when the rest reads as that skill's arguments (update, start and improve also open plain
+// requests). One matching row needs no question and no status: the skill it hands to reads status itself.
+test('gusta는 명시한 이름에 바로 인자를 넘기고, 한 줄에만 맞는 요청은 묻지 않고 넘기며, 그 밖에만 route 상태와 사용자 선택으로 고른다', async () => {
   const router = await readFile(new URL('gusta/SKILL.md', skillsRoot), 'utf8')
   assert.ok(!router.includes(HEADING))
-  for (const phrase of ['argument-hint:', '묻지 않고 그 스킬에 나머지 인자를 넘긴다', 'vibe status --json', 'settings.unset', 'attention', 'counts.inbox',
+  for (const phrase of ['argument-hint:', '나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다', '표의 한 줄에만 맞으면 그 스킬을 한 줄로 알리고 요청문을 넘긴다',
+    '**그 밖에는** `npx @haeram/gusta vibe status --section route --json`', 'settings.unset', 'attention', 'counts.inbox',
     '추천 한 줄', '선택지형 질문 도구', 'gusta-init을 먼저 추천', '내부 스킬은 추천하지 않는다', 'Skill 도구', '../gusta-<name>/SKILL.md']) assert.ok(router.includes(phrase), phrase)
+  assert.ok(!router.includes('vibe status --json'), '진입 스킬은 전체 status를 읽지 않는다')
   const routes = new Set(router.split('\n').filter((line) => line.startsWith('|')).join('\n').match(/gusta-[a-z-]+/g))
   for (const name of ['sketch', 'start', 'design-mode', 'review-code', 'doc-review', 'create-narrative', 'improve', 'self-improve', 'self-improve-remote', 'create-toolkit', 'init', 'preference', 'update', 'send-issue']) {
     assert.ok(routes.delete('gusta-' + name), name)
@@ -76,7 +93,7 @@ test('메타 스킬 gusta-send-issue는 익명화한 회고를 확인받은 뒤 
 test('메타 스킬 gusta-preference는 공통 규칙 없이 CLI(vibe settings)로만 설정을 보고 바꾼다', async () => {
   const text = await readFile(new URL('gusta-preference/SKILL.md', skillsRoot), 'utf8')
   assert.ok(!text.includes(HEADING)); assert.match(text, /vibe settings --json/); assert.match(text, /vibe settings --set/); assert.match(text, /직접 편집하지 않는다/)
-  assert.match(text, /`agent-block`을 바꿨으면 `npx @haeram\/gusta agent-block`\(false로 바꿨으면 `--remove`\)을 실행/)
+  assert.match(text, /`agent-block`·`auto-call`을 바꿨으면 `npx @haeram\/gusta agent-block`\(`agent-block`을 false로 바꿨으면 `--remove`\)을 실행/)
 })
 
 test('gusta-create-toolkit은 공통 규칙 없이 읽기 전용으로 근거를 모아 교훈을 고르게 하고, lint·새 세션 읽기·verify로 확인한다', async () => {

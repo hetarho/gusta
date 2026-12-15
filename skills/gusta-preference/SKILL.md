@@ -18,7 +18,7 @@ user-invocable: false
 - 쓰기·커밋 전에 land·deploy·plan·기본 브랜치 위라면 자기 소유 하위 브랜치로 옮긴다(다른 세션·미커밋 사용자 변경은 건드리지 않는다).
 - 그 설정에 겹치는 지침·활성 문서·실행 근거를 [프로젝트 규칙 대조](../gusta-update/references/project-rules.md)대로 확인하고, 정책 차이는 맞추는 안과 영향을 보여 주고 묻는다.
 - 승인한 키·값만 `vibe settings --set <key>=<value> --json`으로 쓰고 SETTINGS.md를 직접 편집하지 않는다. 승인된 운영 문서도 맞추고, SSOT 정책 변경은 gusta-update-ssot로 한다.
-- `agent-block`을 바꿨으면 `npx @haeram/gusta agent-block`(false로 바꿨으면 `--remove`)을 실행해 지침 파일의 블록을 맞춘다.
+- `agent-block`·`auto-call`을 바꿨으면 `npx @haeram/gusta agent-block`(`agent-block`을 false로 바꿨으면 `--remove`)을 실행해 지침 파일의 블록을 맞춘다.
 - `coord`(조정 브랜치 이름)는 모든 브랜치·기기의 SETTINGS에서 같아야 세션이 서로 보인다고 바꾸기 전에 알린다.
 - `vibe status --json`에 `design`이 있으면 커밋 전에 디자인이 끝났는지 묻는다.
 - `settings: <key>=<value>`로 커밋한다(spec 외 운영 문서는 따로). 기획 발행은 프로젝트 규칙과 SETTINGS plan이 합치할 때만 spec/만 `vibe plan-push`한다.

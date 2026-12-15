@@ -91,7 +91,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 결정 원문 블록·필수 의존·전역 규칙·flow·constraints·stale base 이후 chg.
                                                 기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 마크다운이 기본이고 끝에 end 줄
   vibe format --section task|state|ssot|report|ideation|reading|settings|kit  FORMAT 발췌만
-  vibe status [--tag <tag>] [--no-fetch] [--section inbox]
+  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
                                                 다른 세션(브랜치·커밋·pushed: 그 커밋이 원격에 있는지)·남은 일·추천 경로(route).
                                                 조정 브랜치(SETTINGS coord, 기본 gusta)를 원격과 맞춘 뒤 읽고, STATE에 남은 옛
                                                 active·inbox·log도 합쳐 보여 준다(coordination.legacy). runnable은 다른 생존 세션이

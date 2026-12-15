@@ -581,10 +581,30 @@ export async function vibeStatus(options = {}, injected = {}) {
   const result = { schemaVersion: 1, ...(attention.length ? { attention } : {}), tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
     settings: { land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
     ...(settings.values.observe ? { observe: OBSERVE_HINT } : {}) }
+  // Which way to go, from this checkout alone: the same answer for the whole status and for the
+  // route section, which the entry skill reads before it has picked a skill.
+  const ownTag = (task) => task.st?.startsWith('doing@') && task.st.split('.')[1] === options.tag
+  const routing = async () => {
+    const local = summarize(text), design = await designOf(workspace), fields = await taskFields(root)
+    const issues = stIssues(local.tasks, fields)
+    // What execution (gusta-start, vibe loop) acts on: todo rows, this session's doing rows, and
+    // blocked rows (a recovery unit).
+    const implementation = { todo: local.tasks.filter((task) => task.st === 'todo').map((task) => task.id),
+      resume: local.tasks.filter(ownTag).map((task) => task.id),
+      blocked: local.tasks.filter((task) => task.st?.startsWith('blocked@')).map((task) => task.id), explore: timeboxesOf(local.tasks, fields) }
+    const executable = implementation.todo.length + implementation.resume.length + implementation.blocked.length > 0
+    // An open design comes first: its edits are uncommitted until the user ends it. A broken st
+    // (a hand close) is fixed before anything else is chosen: gusta-implement-task's close, then lint.
+    // Execution only runs existing tasks: with none, planning is the user's /gusta sketch.
+    return { local, design, fields, issues, implementation, executable, route: design ? 'design' : issues.length ? 'repair' : executable ? 'implementation' : 'sketch-first' }
+  }
   if (options.section) {
-    if (options.section !== 'inbox') fail('status --section은 inbox를 지원합니다.')
+    if (!['inbox', 'route'].includes(options.section)) fail('status --section은 inbox|route를 지원합니다.')
     const lines = context ? (await coordView(context, { fetch: options.fetch !== false, tag: options.tag, injected })).doc.inbox : null
-    return { ...result, inbox: lines ? inboxEntries(lines) : summarize(text).inbox }
+    const inbox = lines ? inboxEntries(lines) : summarize(text).inbox
+    if (options.section === 'inbox') return { ...result, inbox }
+    // Only what picking a skill needs: no code fetch, no other sessions, no task list.
+    return { schemaVersion: 1, ...(attention.length ? { attention } : {}), settings: { unset: settings.unset }, counts: { inbox: inbox.length }, route: (await routing()).route }
   }
   let view = null
   const landed = new Set()
@@ -632,25 +652,15 @@ export async function vibeStatus(options = {}, injected = {}) {
       for (const name of names) if (/^T\d{3,}\./.test(name)) landed.add(name.split('.')[0])
     }
   }
-  const local = summarize(text)
-  const design = await designOf(workspace)
-  const fields = await taskFields(root)
-  const explore = timeboxesOf(local.tasks, fields), issues = stIssues(local.tasks, fields)
+  const { local, design, fields, issues, implementation, executable, route } = await routing()
   const reports = (await readdir(path.join(root, 'spec/reports')).catch(() => [])).filter((name) => name.endsWith('.md'))
   const reportTo = await Promise.all(reports.map(async (file) => quoteFields(quoteLine((await readOptional(path.join(root, 'spec/reports', file))) ?? '') ?? '').get('to')))
   const openReports = reports.filter((file, index) => reportTo[index] === '-').map((file) => `spec/reports/${file}`)
-  const ownTag = (task) => task.st?.startsWith('doing@') && task.st.split('.')[1] === options.tag
-  // What execution (gusta-start, vibe loop) acts on: todo rows, this session's doing rows, and
-  // blocked rows (a recovery unit).
-  const implementation = { todo: local.tasks.filter((task) => task.st === 'todo').map((task) => task.id),
-    resume: local.tasks.filter(ownTag).map((task) => task.id),
-    blocked: local.tasks.filter((task) => task.st?.startsWith('blocked@')).map((task) => task.id), explore }
   // Untasked planning input: SSOT deltas (rev > tasked), adopted reviews and legacy open/ready
   // ideation. Only the user-invoked gusta-sketch turns it into tasks; execution never plans it, so it
   // makes no route or unit and only ends a loop as needs-sketch. (Formerly implementation.pending,
   // implementation.reviews and planning.ideation, with the same entries.)
   const sketch = { pending: local.pending, reviews: local.reviews, ideation: local.ideation }
-  const executable = implementation.todo.length + implementation.resume.length + implementation.blocked.length > 0
   const untasked = sketch.pending.length + sketch.reviews.length + sketch.ideation.length > 0
   const inbox = view ? inboxEntries(view.doc.inbox) : local.inbox
   // parked for the owner, or waiting on work outside any session: neither is started.
@@ -691,11 +701,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     // parkedOnly: nothing runnable, nothing to sketch, only parked or blocked work left.
     issues, settled: !executable && !issues.length, parkedOnly: !runnable.length && !untasked && (parked.size > 0 || implementation.blocked.length > 0),
     implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, text }) => ({ id, date, kind, refs, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, openReports,
-    design,
-    // An open design comes first: its edits are uncommitted until the user ends it. A broken st
-    // (a hand close) is fixed before anything else is chosen: gusta-implement-task's close, then lint.
-    // Execution only runs existing tasks: with none, planning is the user's /gusta sketch.
-    route: design ? 'design' : issues.length ? 'repair' : executable ? 'implementation' : 'sketch-first' }
+    design, route }
 }
 
 const which = (command) => execute('sh', ['-c', `command -v ${command}`], { timeout: 5000 }).then(() => true, () => false)

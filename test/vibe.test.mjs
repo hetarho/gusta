@@ -327,10 +327,14 @@ test('route: 태스크가 있으면 implementation, 없으면 sketch-first — �
     assert.equal(status.route, route); assert.equal(status.settled, settled); assert.equal(status.parkedOnly, false)
     assert.deepEqual(Object.fromEntries(Object.entries(status.sketch).map(([key, rows]) => [key, rows.map((row) => row.id)]).filter(([, ids]) => ids.length)), sketch)
     assert.deepEqual(Object.keys(status.implementation), ['todo', 'resume', 'blocked', 'explore']); assert.equal(status.planning, undefined)
+    // The entry skill's view: the same route, with only what picking a skill needs.
+    assert.deepEqual(await vibeStatus({ targetRoot: root, section: 'route' }), { schemaVersion: 1, settings: { unset: status.settings.unset }, counts: { inbox: status.counts.inbox }, route })
+    await assert.rejects(vibeStatus({ targetRoot: root, section: 'tasks' }), /inbox\|route/)
   }
   const empty = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-route-')))
   t.after(() => rm(empty, { recursive: true, force: true }))
   assert.equal((await vibeStatus({ targetRoot: empty })).route, 'architecture')
+  assert.equal((await vibeStatus({ targetRoot: empty, section: 'route' })).route, 'architecture')
 })
 
 // A hand close (`done` without a date) used to read as neither todo nor done: settled, nothing to execute.
@@ -347,6 +351,7 @@ test('status: a row or task-file st outside FORMAT is an issue, never settled, a
   const broken = await status('| T001 | first | ARCH | - | done |\n', { T001: 'done' })
   assert.deepEqual(broken.issues, [{ id: 'T001', where: 'STATE', st: 'done' }, { id: 'T001', where: 'file', st: 'done' }])
   assert.equal(broken.settled, false); assert.equal(broken.route, 'repair'); assert.deepEqual(broken.runnable, [])
+  assert.equal((await vibeStatus({ targetRoot: root, section: 'route' })).route, 'repair')
   // A valid row with a broken file (and the other way round) is still an issue.
   assert.deepEqual((await status('| T001 | first | ARCH | - | todo |\n', { T001: 'finished' })).issues, [{ id: 'T001', where: 'file', st: 'finished' }])
   assert.deepEqual((await status('| T001 | first | ARCH | - | doing |\n', { T001: 'doing@261112.ab' })).issues, [{ id: 'T001', where: 'STATE', st: 'doing' }])

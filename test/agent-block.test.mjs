@@ -13,7 +13,9 @@ import { vibeStatus, vibePreflight } from '../src/vibe.mjs'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+// BLOCK: the default (auto-call true); PLAIN: auto-call false, which makes the GUSTA skills opt-in.
 const BLOCK = renderBlock()
+const PLAIN = renderBlock('\n', false)
 const OLD = `${BEGIN_PREFIX} an older notice -->\n## GUSTA\nold body\n${END_MARKER}`
 const missing = (file) => assert.rejects(access(file), { code: 'ENOENT' })
 
@@ -30,12 +32,30 @@ async function project(t, files = {}) {
   return root
 }
 // Which agents are installed and what the owner chose are injected: no lock file, no spec/.
-const deps = (agents, setting = true) => ({ installedAgents: async () => agents, readSetting: async () => setting })
+const deps = (agents, setting = true, autoCall = true) => ({ installedAgents: async () => agents, readSetting: async (_, key) => key === 'auto-call' ? autoCall : setting })
 const targets = async (root, agents) => (await agentBlockTargets(root, deps(agents))).targets.map((target) => [target.path, target.agents])
 const read = (root, name) => readFile(path.join(root, name), 'utf8')
 
 test('블록: 마커 한 쌍과 영어 본문 6줄 이내, 단일 진입점만 가리키고 E2E 규칙 한 줄을 싣고 경고는 주석 안에만 둔다', () => {
-  const lines = BLOCK.split('\n')
+  for (const block of [BLOCK, PLAIN]) blockShape(block)
+  // auto-call (default true, never asked) changes the first rule alone: invoke the entry first, or only when the message names it.
+  assert.deepEqual([SETTINGS['auto-call'].default, SETTINGS['auto-call'].required, SETTINGS['auto-call'].values], [true, undefined, 'true|false'])
+  assert.equal(renderBlock('\n', true), BLOCK)
+  assert.deepEqual(BLOCK.split('\n').filter((line, index) => index !== 5), PLAIN.split('\n').filter((line, index) => index !== 5))
+  const [call, name] = [BLOCK, PLAIN].map((block) => block.split('\n')[5])
+  // false is a real off switch: the gusta skill's description defers to the token the block opens with,
+  // because a rule in this file alone does not outweigh a skill description that matches the request.
+  assert.equal(name, "- `auto-call: off`. GUSTA skills are opt-in in this project. Invoke `gusta` or a `gusta-*` skill only when the user's message contains `gusta` (`/gusta <request>`, `$gusta <request>` in Codex) or a GUSTA skill running in this conversation calls for one. Handle every other request or question without them, even one a GUSTA skill's description matches. Implement only on a child branch.")
+  assert.doesNotMatch(call, /auto-call: off/)
+  for (const pattern of [/^- `auto-call: on`\. For a request to plan, build, change, fix, review or configure this project, the first skill to invoke is `gusta`, with that request \(`\/gusta <request>`, `\$gusta <request>` in Codex\)/,
+    /even when a skill named `gusta-\*` describes the request exactly: `gusta` hands off to it\./, /Invoke a `gusta-\*` skill yourself only when the user names it or a GUSTA skill running in this conversation calls for it\./,
+    // The sessions that must not call it: units, workers and reviewers read this file too and have no Skill tool.
+    /Answer a question directly, without `gusta`: asking what, why, how, where things stand or for an opinion changes nothing\./,
+    /Also skip `gusta` in a conversation where a GUSTA skill is already running and in a session the gusta CLI started/, /Implement only on a child branch\.$/]) assert.match(call, pattern)
+})
+
+function blockShape(block) {
+  const lines = block.split('\n')
   assert.ok(lines[0].startsWith(`${BEGIN_PREFIX} `)); assert.ok(lines[0].endsWith(' -->')); assert.match(lines[0], /do not edit inside this block/)
   assert.equal(lines.at(-1), END_MARKER)
   // Ten lines, as before the single entry: an installed block does not grow by a line.
@@ -44,20 +64,22 @@ test('블록: 마커 한 쌍과 영어 본문 6줄 이내, 단일 진입점만 �
   assert.ok(body.length <= 6, `본문 ${body.length}줄`)
   assert.doesNotMatch(body.join('\n'), /do not edit|[/$]gusta-|[가-힣]/)
   // One entry in both agents' forms; no internal gusta-* skill is named, in the marker comment aside.
-  assert.ok(body.includes('- Start GUSTA work with `/gusta <request>` (`$gusta <request>` in Codex): it picks the skill. Implement only on a child branch.'))
+  assert.match(body[2], /`\/gusta <request>`[^\n]*`\$gusta <request>` in Codex/)
   assert.deepEqual([...body.join('\n').matchAll(/gusta-[a-z-]+/g)].map((match) => match[0]), [])
   assert.ok(body.includes('- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.'))
   // The E2E rule for a session working in the project: one bullet, the policy sentence verbatim.
   const e2e = body.filter((line) => /E2E/.test(line))
   assert.deepEqual(e2e, ["- Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task's acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone."])
   assert.deepEqual([SETTINGS['agent-block'].default, SETTINGS['agent-block'].required, SETTINGS['agent-block'].values], ['?', true, '?|true|false'])
-})
+}
 
 test('상태: missing·current·stale과, 짝이 없거나 중복·역전된 마커의 broken', () => {
   for (const text of [null, '', '# Rules\n\n- mine\n']) assert.deepEqual(inspectBlock(text), { status: 'missing' })
   assert.equal(inspectBlock(`# Rules\n\n${BLOCK}\n`).status, 'current')
   assert.equal(inspectBlock(`# Rules\n\n${OLD}\n\nmore\n`).status, 'stale')
   assert.equal(inspectBlock(BLOCK.replace('spec-first', 'my own way')).status, 'stale')
+  // The block follows auto-call: the other variant is stale until gusta agent-block rewrites it.
+  assert.deepEqual([inspectBlock(`${PLAIN}\n`).status, inspectBlock(`${PLAIN}\n`, false).status, inspectBlock(`${BLOCK}\n`, false).status], ['stale', 'current', 'stale'])
   // The begin marker is found by its prefix, the end by its line; look-alikes are not markers.
   assert.equal(inspectBlock('<!-- gusta:beginner -->\n<!-- gusta:ending -->\n').status, 'missing')
   for (const [text, reason, lines] of [
@@ -82,6 +104,10 @@ test('적용: 없으면 빈 줄 하나 뒤에 붙이고, 있으면 마커 사이
   const replaced = applyBlock(`${before}${OLD}${after}`)
   assert.equal(replaced, `${before}${renderBlock('\r\n')}${after}`)
   assert.equal(applyBlock(replaced), replaced)
+  // auto-call picks the variant, not the place: added at the end, rewritten where it is.
+  assert.equal(applyBlock(null, false), `${PLAIN}\n`); assert.equal(applyBlock('# Rules\n', false), `# Rules\n\n${PLAIN}\n`)
+  assert.equal(applyBlock(replaced, false), `${before}${renderBlock('\r\n', false)}${after}`)
+  assert.equal(applyBlock(`${PLAIN}\n\n# Rules\n`), `${BLOCK}\n\n# Rules\n`)
   // CRLF files keep CRLF inside the block too, so a second run changes nothing.
   const crlf = applyBlock('# Rules\r\n\r\n- mine\r\n')
   assert.equal(crlf, `# Rules\r\n\r\n- mine\r\n\r\n${renderBlock('\r\n')}\r\n`)
@@ -191,6 +217,12 @@ test('명령: 설정이 true일 때만 쓰고, 파일이 없으면 블록만 담
   const again = await agentBlock({ targetRoot: root }, { ...deps(['claude', 'codex']), writeFile: async () => assert.fail('같은 내용은 쓰지 않는다') })
   assert.deepEqual(again.files.map((file) => [file.before, file.changed]), [['current', false], ['current', false]])
   assert.equal((await agentBlock({ targetRoot: root, check: true }, deps(['claude', 'codex']))).ok, true)
+  // auto-call turned off: the written block is stale, the preview shows the plain one, and applying rewrites it.
+  const off = await agentBlock({ targetRoot: root, check: true }, deps(['claude', 'codex'], true, false))
+  assert.deepEqual([off.ok, off.block, off.files.map((file) => file.status)], [false, PLAIN, ['stale', 'stale']])
+  assert.deepEqual((await agentBlock({ targetRoot: root }, deps(['claude', 'codex'], true, false))).files.map((file) => [file.before, file.changed]), [['stale', true], ['stale', true]])
+  for (const name of ['CLAUDE.md', 'AGENTS.md']) assert.equal(await read(root, name), `${PLAIN}\n`)
+  assert.equal((await agentBlock({ targetRoot: root, check: true }, deps(['claude', 'codex']))).ok, false)
   await assert.rejects(agentBlock({ targetRoot: root }, deps([])), /설치된 gusta 스킬이 없습니다/)
   await assert.rejects(agentBlock({ targetRoot: root, check: true, remove: true }, deps(['claude'])), /함께 쓸 수 없습니다/)
 })
@@ -263,6 +295,15 @@ test('CLI: agent-block은 적용·--check·--remove·--json을, check는 설정�
   assert.equal(await read(root, 'CLAUDE.md'), `# Project\n\n- my rule\n\n${BLOCK}\n`)
   assert.match((await run('agent-block')).stdout, /gusta 블록 동일: CLAUDE\.md/)
   assert.match((await run('check', '--agent', 'claude')).stdout, /스킬 동기화 상태 정상/)
+  // auto-call off: the block is stale until agent-block rewrites it where it is; on again brings the rule back.
+  await vibeSettings({ root, set: ['auto-call=false'] })
+  assert.match((await run('check', '--agent', 'claude')).stderr, /stale: CLAUDE\.md/)
+  assert.match((await run('agent-block')).stdout, /gusta 블록 갱신: CLAUDE\.md/)
+  assert.equal(await read(root, 'CLAUDE.md'), `# Project\n\n- my rule\n\n${PLAIN}\n`)
+  assert.equal((await run('check', '--agent', 'claude')).code, 0)
+  await vibeSettings({ root, set: ['auto-call=true'] })
+  assert.match((await run('agent-block')).stdout, /gusta 블록 갱신: CLAUDE\.md/)
+  assert.equal(await read(root, 'CLAUDE.md'), `# Project\n\n- my rule\n\n${BLOCK}\n`)
 
   await writeFile(path.join(root, 'CLAUDE.md'), (await read(root, 'CLAUDE.md')).replace('spec-first', 'somehow'))
   const stale = await run('agent-block', '--check', '--json')
