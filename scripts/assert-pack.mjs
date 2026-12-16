@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { nativeExecutable } from '../src/native.mjs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,6 +27,9 @@ const requiredCoreFiles = [
   'bin/gusta-work-run.mjs',
   'bin/gusta-ab-hub.mjs',
   'bin/gusta-sketch-serve.mjs',
+  'src/native.mjs',
+  'src/providers.mjs',
+  'src/orchestrator.mjs',
   'src/vibe-loop.mjs',
   'src/loop-control.mjs',
   'src/loop-metadata.mjs',
@@ -44,6 +49,12 @@ const requiredCoreFiles = [
   'README.md',
   'LICENSE',
 ]
+if (existsSync(nativeExecutable)) {
+  const binary = path.relative(projectRoot, nativeExecutable).split(path.sep).join('/')
+  requiredCoreFiles.push(binary)
+  const file = report[0].files.find((entry) => entry.path === binary)
+  if (process.platform !== 'win32' && file && !(file.mode & 0o111)) throw new Error(`Missing executable bit: ${binary}`)
+}
 const missing = requiredCoreFiles.filter((file) => !packedFiles.has(file))
 
 const skills = await discoverSkills({ allowEmpty: true })

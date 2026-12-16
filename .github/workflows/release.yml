@@ -60,6 +60,12 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "@haeram/gusta@${VERSION} is not on npm yet — publishing."
           fi
+      - name: Build and verify the packaged engine
+        if: steps.guard.outputs.publish == 'true'
+        run: |
+          npm run build:native
+          node --test test/native.test.mjs
+          npm run pack:check
       - name: Reject an empty skill release
         if: steps.guard.outputs.publish == 'true'
         # CI permits an empty development snapshot; publication still requires

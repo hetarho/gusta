@@ -26,3 +26,9 @@ npm run check
 npm version patch   # 또는 minor / major — 버전 커밋과 태그가 함께 생성됩니다
 git push origin main --follow-tags
 ```
+
+## Rust CLI
+
+Use Rust 1.75+ and Node.js 20+. Run `npm run build:native` to build the optimized CLI into `bin/native/<platform>-<arch>/`. Run it there directly or use `node bin/gusta.mjs`. The latter uses the bundled engine for skill discovery and large task archives. Set `GUSTA_NATIVE=0` to compare the JS implementation. An npm install does not require Cargo.
+
+Run `npm run test:native` for Rust and CLI parity tests. The release builds a Linux x64 binary. Other hosts use JS unless they build their own native binary. Keep the package-relative directory structure when moving the executable.

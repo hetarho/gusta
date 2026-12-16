@@ -19,5 +19,9 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci
+      - run: cargo fmt --manifest-path native/Cargo.toml --check
+      - run: cargo clippy --manifest-path native/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path native/Cargo.toml --locked
+      - run: npm run build:native
       - run: npm run check
 

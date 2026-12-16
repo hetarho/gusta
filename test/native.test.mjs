@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { chmod, copyFile, cp, mkdir, symlink, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+import { checkedArchives, nativeExecutable, nativeListing } from '../src/native.mjs'
+import { discoverSkills } from '../src/skill-set.mjs'
+import { fixture, execute } from './helpers/vibe-fixture.mjs'
+
+const pkg = fileURLToPath(new URL('../', import.meta.url))
+const cli = path.join(pkg, 'bin/gusta.mjs')
+const enabled = existsSync(nativeExecutable) && process.env.GUSTA_NATIVE !== '0'
+const js = { ...process.env, GUSTA_NATIVE: '0' }
+const native = enabled ? test : test.skip
+
+async function result(file, args, env = process.env) {
+  try {
+    const { stdout, stderr } = await execute(file, args, { env })
+    return { stdout, stderr, code: 0 }
+  } catch ({ stdout, stderr, code }) {
+    return { stdout, stderr, code }
+  }
+}
+
+test('without native acceleration, the package still lists and validates all skills', async () => {
+  const skills = await discoverSkills({ allowEmpty: true })
+  const expected = skills.map(s => `${s.name}\t${s.metadata.description}\n`).join('')
+  assert.equal((await execute(process.execPath, [cli, 'list'], { env: js })).stdout, expected || '등록된 스킬이 없습니다.\n')
+  assert.equal((await execute(process.execPath, [cli, 'validate', '--allow-empty'], { env: js })).stdout, `스킬 검증 완료: ${skills.length}개\n`)
+  if (enabled && skills.length) assert.equal(await nativeListing(), expected)
+})
+
+native('both CLI entry points preserve versions, listings, help, validation and errors', async () => {
+  for (const args of [['--version'], ['list'], ['validate'], ['validate', '--allow-empty'], ['list', '--bad'], ['--help']]) {
+    const expected = await result(process.execPath, [cli, ...args], js)
+    assert.deepEqual(await result(nativeExecutable, args), expected)
+    assert.deepEqual(await result(process.execPath, [cli, ...args]), expected)
+  }
+})
+
+native('relocating the package reads its own skills and delegates malformed inputs to JS', async (t) => {
+  const { temporary } = await fixture(t)
+  const copy = path.join(temporary, 'package with spaces')
+  const entry = path.join(copy, 'bin/gusta.mjs')
+  const engine = path.join(copy, path.relative(pkg, nativeExecutable))
+  const folder = path.join(copy, 'skills', 'sample')
+  await mkdir(folder, { recursive: true })
+  await mkdir(path.dirname(engine), { recursive: true })
+  await cp(path.join(pkg, 'src'), path.join(copy, 'src'), { recursive: true })
+  await copyFile(cli, entry)
+  const check = async (code) => {
+    const expected = await result(process.execPath, [entry, 'list'], js)
+    assert.equal(expected.code, code)
+    assert.deepEqual(await result(engine, ['list']), expected)
+    assert.deepEqual(await result(process.execPath, [entry, 'list']), expected)
+  }
+  const file = path.join(folder, 'SKILL.md')
+  await writeFile(file, '---\nname: sample\ndescription: description\n---\n')
+  const list = () => result(process.execPath, [entry, 'list'])
+  const expected = { stdout: 'sample\tdescription\n', stderr: '', code: 0 }
+  assert.deepEqual(await list(), expected)
+  await copyFile(nativeExecutable, engine)
+  if (process.platform !== 'win32') {
+    await chmod(engine, 0o644)
+    assert.deepEqual(await list(), expected)
+  }
+  await chmod(engine, 0o755)
+  await writeFile(file, '---\nname: mismatch\ndescription: description\n---\n')
+  await check(1)
+  await writeFile(file, '\uFEFF---\r\nname: sample\r\ndescription: >-\r\n  첫 줄\r\n  second line\r\n---\r\n')
+  assert.equal((await execute(engine, ['--scan-skills'])).stdout, 'sample\t첫 줄 second line\n')
+  await check(0)
+  if (process.platform !== 'win32') {
+    await symlink(file, path.join(folder, 'link'))
+    await check(1)
+  }
+})
+
+native('large archives keep file order, duplicate detection, errors and warnings from JS', async (t) => {
+  const { root } = await fixture(t, 0)
+  const dir = path.join(root, 'spec/tasks/done')
+  const files = Array.from({ length: 260 }, (_, i) => `T${1000 + i}.sample.md`)
+  const good = '> st:done@261101\r\n## result\r\n- outcome: 완료\r\n'
+  for (const file of files) await writeFile(path.join(dir, file), good)
+  assert.equal(await checkedArchives(dir, files), '+'.repeat(files.length))
+  await writeFile(path.join(dir, files[1]), good + '## result\n')
+  await writeFile(path.join(dir, files[2]), good.replace('done@261101', 'todo'))
+  await writeFile(path.join(dir, 'T1000.second.md'), good)
+  assert.equal((await checkedArchives(dir, files)).slice(0, 4), '+??+')
+  const args = [cli, 'lint', '--target', root]
+  const baseline = await result(process.execPath, args, js)
+  assert.equal(baseline.code, 1)
+  assert.match(baseline.stderr, /완료 태스크 파일 중복/)
+  assert.match(baseline.stderr, /아카이브된 태스크의 st/)
+  assert.match(baseline.stdout, /result가 비어/)
+  assert.deepEqual(await result(process.execPath, args), baseline)
+})

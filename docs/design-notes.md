@@ -114,3 +114,9 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - 릴리스는 `npm version patch` 후 main에 푸시한다. release.yml은 같은 저장소 main push의 성공한 CI와 정확히 같은 SHA만 받아 검증을 재사용하고, 버전이 npm에 없을 때만 provenance·발행 도구 검사 뒤 publish한다. 전체 release:check는 중복 실행하지 않는다.
 - npm 인증은 Trusted Publishing(OIDC) — 토큰 시크릿 없음. npmjs.com 패키지 설정에 GitHub Actions(hetarho/gusta, release.yml)가 등록돼 있어야 한다.
 - 배포 전용 npm은 11.21.2로 고정한다. npm/cli#10078의 임시 대응으로 `scripts/prepare-publish.mjs`가 해당 CLI의 bundled sigstore 4.1.1에서 기존 Rekor 항목 조회만 켠다. 예상 버전·구조가 다르면 실패하며, 실제 도구의 409 복구·증거 보존·다른 오류 거절을 배포 전에 검사한다. 서명/provenance는 유지하며 npm에서 복구를 기본 제공하면 이 임시 수정을 제거한다. 소비자 의존성·설치에는 적용하지 않는다.
+
+## CLI 진입과 Rust 실행 경로
+
+- 조정자는 요청을 받는 대화 하나다. 스킬 진입은 현재 대화, 터미널 진입은 SETTINGS `orchestrator`를 사용한다. 작업자와 리뷰어는 기존 배정 정책을 따른다. 터미널 조정자는 대화형 클라이언트를 그대로 열고 GUSTA 진입 스킬을 호출한다. 기존 자동화 명령은 대화를 열지 않는다.
+- npm 진입점과 JS API는 유지한다. 명령별로 의존성을 읽고, 커밋 기준 참조 조회는 같은 커밋의 파일만 묶어 읽는다. Rust CLI는 버전·스킬 목록·검증과 대량 아카이브의 상태·결과 검사를 담당한다. 그 밖의 명령은 기존 CLI로 넘긴다. 지원 바이너리가 없거나 빠른 검사로 판정할 수 없으면 JS 경로가 원래 진단을 제공한다.
+- 배포물에는 빌드한 플랫폼의 바이너리를 넣고 소비자 설치 시 컴파일이나 별도 다운로드를 요구하지 않는다. Rust와 JS의 동작 일치, 누락·오류 시 처리, npm 포장과 스킬 호출을 함께 확인한다.

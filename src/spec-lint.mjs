@@ -1,3 +1,4 @@
+import { checkedArchives } from './native.mjs'
 import { verificationTiers } from './vibe-brief.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
 import { productStage, readScripts, declaredChecks, e2eIssues } from './e2e-policy.mjs'
@@ -505,7 +506,10 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   }
   // tasks/done/ 아카이브: 표에 없어야 하고, 파일 st는 done@여야 한다
   const doneIds = new Set()
-  for (const file of (await listIfExists(path.join(specRoot, 'tasks', 'done'))).filter((f) => f.endsWith('.md'))) {
+  const archiveRoot = path.join(specRoot, 'tasks', 'done')
+  const archive = (await listIfExists(archiveRoot)).filter((file) => file.endsWith('.md'))
+  const checked = archive.every((file) => /^T\d{3,}\./.test(file)) ? await checkedArchives(archiveRoot, archive) : null
+  for (const [index, file] of archive.entries()) {
     const named = file.match(/^(T\d{3,})\./)
     if (!named) {
       warnings.push(`tasks/done/${file}: T###.<slug>.md 형식이 아닙니다.`)
@@ -515,7 +519,8 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     doneIds.add(named[1])
     if (taskIds.has(named[1])) errors.push(`${named[1]}: tasks/done/ 아카이브와 STATE tasks 표에 동시에 있습니다 — done 행은 삭제하세요.`)
     if (fileByTaskId.has(named[1])) errors.push(`${named[1]}: tasks/와 tasks/done/에 파일이 모두 있습니다.`)
-    const content = await readIfExists(path.join(specRoot, 'tasks', 'done', file))
+    if (checked?.[index] === '+') continue
+    const content = await readIfExists(path.join(archiveRoot, file))
     const archivedSt = quoteFields(quoteLine(content ?? '') ?? '').get('st')
     if (!archivedSt?.startsWith('done@')) {
       errors.push(`tasks/done/${file}: 아카이브된 태스크의 st가 done@가 아닙니다: ${archivedSt ?? '(없음)'}`)

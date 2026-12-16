@@ -245,22 +245,18 @@ async function main() {
     return
   }
 
-  if (command === 'list') {
-    const { discoverSkills } = await import('../src/skill-set.mjs')
-    const skills = await discoverSkills({ allowEmpty: true })
-    if (skills.length === 0) process.stdout.write('등록된 스킬이 없습니다.\n')
-    else {
-      for (const skill of skills) {
-        process.stdout.write(`${skill.name}\t${skill.metadata.description}\n`)
-      }
+  if (command === 'list' || command === 'validate') {
+    const { nativeListing } = await import('../src/native.mjs')
+    const listing = await nativeListing()
+    if (listing !== null) {
+      process.stdout.write(command === 'list' ? listing : `스킬 검증 완료: ${listing.split('\n').length - 1}개\n`)
+      return
     }
-    return
-  }
-
-  if (command === 'validate') {
     const { discoverSkills } = await import('../src/skill-set.mjs')
-    const skills = await discoverSkills({ allowEmpty: options.allowEmpty })
-    process.stdout.write(`스킬 검증 완료: ${skills.length}개\n`)
+    const skills = await discoverSkills({ allowEmpty: command === 'list' || options.allowEmpty })
+    if (command === 'validate') process.stdout.write(`스킬 검증 완료: ${skills.length}개\n`)
+    else if (skills.length === 0) process.stdout.write('등록된 스킬이 없습니다.\n')
+    else for (const skill of skills) process.stdout.write(`${skill.name}\t${skill.metadata.description}\n`)
     return
   }
 
