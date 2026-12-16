@@ -57,7 +57,8 @@ async function repository(options) {
 
 function groupOf(state, id) {
   const group = Object.hasOwn(state.groups, id ?? '') ? state.groups[id] : null
-  if (!group || group.status !== 'active') fail(`활성 작업 묶음을 찾을 수 없습니다: ${id ?? '(미지정)'}`)
+  // missingWork: the CLI looks for the group on the remote, where another device may have left it.
+  if (!group || group.status !== 'active') throw Object.assign(new SkillPackageError(`활성 작업 묶음을 찾을 수 없습니다: ${id ?? '(미지정)'}`), { missingWork: id ?? null })
   return group
 }
 
@@ -575,6 +576,10 @@ export async function startWork(options, injected = {}) {
   if (await blob(context.cwd, baseCommit, `spec/work/${options.name}.json`) !== null) fail('같은 이름의 작업 묶음 이력이 이미 저장돼 있습니다. 이력을 보존하려면 새 이름으로 시작하세요.')
   // Avoid silently omitting the user's uncommitted planning documents.
   await requireClean(context.cwd)
+  // A group of this name another device left on the remote is pulled, never started a second time.
+  // (Loaded on use: the remote copy is built on this module.)
+  const twin = await (await import('./work-remote.mjs')).remoteTwin(options, options.name)
+  if (twin) fail(`같은 이름의 작업 묶음이 원격 ${twin.remote}에 있습니다. work pull --work ${options.name}로 받아 이어 가거나 다른 이름으로 시작하세요.`)
   await e2eGate(context.cwd, { task: verify.task, unit: verify.unit }, injected, { readSource: commitSource(context.cwd, baseCommit).read })
   const target = adopted ? context.cwd : await destination(context, `${options.name}-plan`, options.path)
   const sourceOwner = await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then(JSON.parse).catch(() => null)

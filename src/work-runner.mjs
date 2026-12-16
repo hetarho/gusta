@@ -15,10 +15,10 @@ import { inspectWork, claimNextWork, commitWorkerWork, submitWork, integrateWork
 import { claimReview, finishReview, releaseReview, resumeWork } from './work-review.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { workLimits, activeAttempt } from './work-policy.mjs'
-import { workingTree } from './check-cache.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
+import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { permissionMode, readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { observeFile } from './observe.mjs'
@@ -119,10 +119,21 @@ async function adapterConfig(options) {
   return config
 }
 
+// However a run stops, what it left goes to the remote (src/work-remote.mjs): the run publishes when
+// it closes, and a run that threw after taking the group is published here.
+export async function runWork(options, deps = {}) {
+  const taken = {}
+  try { return await runGroup(options, deps, taken) } catch (error) {
+    const published = taken.published ?? (taken.work ? await publishWork({ targetRoot: options.targetRoot, work: taken.work }, { context: taken.context }) : null)
+    if (published && Array.isArray(error.details)) error.details.push(publishedLine(published))
+    throw error
+  }
+}
+
 // Three verification tiers: taskVerify at every task submission (optional, fast),
 // verify at every unit integration, groupVerify once after the last integration.
 // deps.catalog replaces the agentCatalog read (no model call) that routing uses when agents is set.
-export async function runWork(options, deps = {}) {
+async function runGroup(options, deps, taken) {
   for (const key of ['verify', 'taskVerify', 'groupVerify']) if (options[key] !== undefined) commands(options, key, true)
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   const undecided = await needsInit(options)
@@ -165,6 +176,9 @@ export async function runWork(options, deps = {}) {
     const group = groupOf(await readRuntime(context.root), options.work)
     return { schemaVersion: 1, dryRun: true, work: group.id, limits: workLimits(group.limits), adapter: config, agents, verify, taskVerify, groupVerify, autopilot, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
   }
+  // Another device went on with this group since this one last saw it: its state comes first.
+  const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
+  if (twin) fail(`원격 ${twin.remote}의 작업 묶음 ${stored.id}를 다른 기기가 진행했습니다. work pull --work ${stored.id}로 받은 뒤 다시 실행하세요.`)
   const run = { adapter: config.kind, providers: config.roles ? Object.fromEntries(Object.entries(config.roles).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }])) : null,
     workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null,
     id: options.runId ?? randomUUID(), pid: process.pid, host: os.hostname(), startedAt: now(), autopilot, decisionWaitMs, permissionMode: mode, ...(options.hostLog ? { log: options.hostLog } : {}) }
@@ -174,6 +188,7 @@ export async function runWork(options, deps = {}) {
     group.runner = run
     return structuredClone(group)
   })
+  Object.assign(taken, { work: group.id, context })
   const measurementRun = usageRun(settings['usage-measurement'], context.root, run.id)
   const observeLog = settings.observe ? { file: observeFile(context.root) } : null
   let measurement
@@ -190,7 +205,7 @@ export async function runWork(options, deps = {}) {
   let interrupted = false
   const abort = new AbortController()
   let heartbeatError = null
-  let snapshot = null, snapshotError = null, finish = null, finishError = null, pruned = null, pruneError = null
+  let snapshot = null, snapshotError = null, finish = null, finishError = null, pruned = null, pruneError = null, published = null
   const decisions = []
   let lastActivity = Date.now()
   let decisionTimedOut = false
@@ -221,20 +236,13 @@ export async function runWork(options, deps = {}) {
     awake.unref()
   }
   // Worker workspaces are snapshotted onto a ref every checkpointMs and before a timeout kill,
-  // so an experiment cut short keeps its files (and, with --push, shows on wip/<attempt>).
-  let checkpoints = Promise.resolve()
+  // so an experiment cut short keeps its files (and, with --push, shows on wip/<attempt> while it runs).
+  let checkpoints = Promise.resolve(), link = null
   const checkpointWorkspace = async (job) => {
     job.checkpointAt = Date.now()
-    const ref = `refs/gusta/checkpoints/${job.attempt}`
-    const tree = await workingTree(job.workspace)
-    const previous = (await git(job.workspace, ['rev-parse', '--verify', '--quiet', ref], [1]))?.trim() || null
-    if (previous && (await git(job.workspace, ['rev-parse', `${previous}^{tree}`])).trim() === tree) return previous
-    const headCommit = (await git(job.workspace, ['rev-parse', 'HEAD'])).trim()
-    const parents = previous ? [previous] : []
-    if (!previous || (await git(job.workspace, ['merge-base', '--is-ancestor', headCommit, previous], [1])) === null) parents.push(headCommit)
-    const commit = (await git(job.workspace, ['commit-tree', tree, ...parents.flatMap((parent) => ['-p', parent]), '-m', `checkpoint ${job.taskId} ${now()}`])).trim()
-    await git(job.workspace, ['update-ref', ref, commit])
-    if (group.push) await git(context.cwd, ['push', '--quiet', group.remote ?? 'origin', `${commit}:refs/heads/wip/${job.attempt.slice(0, 8)}`], [1, 128])
+    const previous = (await git(job.workspace, ['rev-parse', '--verify', '--quiet', `refs/gusta/checkpoints/${job.attempt}`], [1]))?.trim() || null
+    const { commit } = await snapshotWorkspace(job.workspace, job.attempt, job.taskId)
+    if (group.push && commit !== previous) await pushSnapshot(await (link ??= remoteLink(context, group)), job.attempt, commit)
     return commit
   }
   // Partial work becomes a commit on the attempt branch so the next run starts clean from it.
@@ -700,16 +708,19 @@ export async function runWork(options, deps = {}) {
       process.off('SIGINT', stop); process.off('SIGTERM', stop); options.stopSignal?.removeEventListener('abort', stop)
     }
     try { snapshot = await syncWork(options) } catch (error) { snapshotError = error.message; failures.push({ role: 'snapshot', error: error.message, details: error.details ?? [] }) }
+    // The run stopped, whatever the reason: the group branch, each unit's commits and uncommitted
+    // files and the group's record go to the remote, so another device goes on from here.
+    taken.published = published = await publishWork({ targetRoot: options.targetRoot, work: group.id }, { context })
   }
   if (targetLost) {
     const restore = await restoreHint(context, group.id).catch((error) => ({ error: error.message }))
-    return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, pruneError, outcome: 'target-lost', targetLost: { ...targetLost, restore },
+    return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, pruneError, published, outcome: 'target-lost', targetLost: { ...targetLost, restore },
       hint: `이 실행의 checkout(${group.path})이 사라져 멈췄습니다. 워커 작업은 각 공간에 커밋돼 doing으로 남았습니다. ${restore.command ? `${restore.command}로 되살린 뒤` : '그 경로·브랜치를 되살린 뒤'} 같은 work run을 다시 실행하면 이어받습니다.` }
   }
   const board = await workBoard(options)
   const status = await inspectWork(options)
   const attempts = status.attempts.filter((entry) => entry.group === group.id)
-  return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, snapshot, snapshotError, finish, finishError, pruned, pruneError, summary: board.summary,
+  return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: board.summary,
     ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
     ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) } : {}),
     outcome: outcomeFor(board), ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),
@@ -727,7 +738,7 @@ const runnerHealth = (runner, alive, at) => runner.host !== os.hostname() ? 'unk
 const brief = (text) => String(text).slice(0, 300)
 const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(result.error) } : { outcome: result.outcome, dispatched: result.dispatched, summary: result.summary,
   ...(result.limit ? { limit: result.limit, hint: result.hint } : {}),
-  ...(result.measurement ? { measurement: result.measurement } : {}),
+  ...(result.measurement ? { measurement: result.measurement } : {}), ...(result.published ? { published: result.published } : {}),
   decisions: result.decisions ?? [], failures: result.failures?.length ?? 0, remaining: result.remaining?.length ?? 0,
   errors: Object.fromEntries(['heartbeatError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
 const runnerExists = (runner) => fail('작업 묶음에 runner가 이미 있습니다. 종료 후 runner-recover로 확인하세요.', [JSON.stringify(runner)])
