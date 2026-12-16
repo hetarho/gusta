@@ -108,14 +108,14 @@ function slotPlan(config, limits) {
 
 async function adapterConfig(options) {
   let config
-  const providerOptions = ['provider', 'providers', 'reviewerProvider', 'model', 'reviewerModel']
+  const providerOptions = ['provider', 'providers', 'openrouterModel', 'reviewerProvider', 'model', 'reviewerModel']
   if (options.adapter) {
     if (providerOptions.some((key) => options[key] !== undefined)) fail('--adapter와 --provider/--model 옵션을 함께 지정할 수 없습니다.')
     const filename = path.resolve(options.adapter)
     config = JSON.parse(await readFile(filename, 'utf8'))
     const builtin = config?.provider !== undefined || config?.providers !== undefined || config?.workers !== undefined
     if (builtin && config.command) fail('어댑터 설정은 provider/workers 또는 command 중 하나만 지정하세요.')
-    if (builtin) config = await builtInAdapter({ ...config, targetRoot: options.targetRoot, env: options.env })
+    if (builtin) config = await builtInAdapter({ ...config, dryRun: options.dryRun, targetRoot: options.targetRoot, env: options.env })
     else {
       if (!config || typeof config.command !== 'string' || !config.command || !Array.isArray(config.args) || config.args.some((value) => typeof value !== 'string')) fail('어댑터 설정에는 command와 문자열 args 배열이 필요합니다.')
       config.kind = 'custom'
@@ -354,8 +354,10 @@ async function runGroup(options, deps, taken) {
     // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer at its
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
+    const remoteModel = pin.tool === 'openrouter'
+    if (remoteModel) pin.effort = null
     const held = activeLimits(await readLimits(context.root), Date.now())
-    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, agents, catalog: await loadCatalog(), explicit: pin,
+    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, agents, catalog: remoteModel ? null : await loadCatalog(), explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     const route = routeRecord(routed)
     if (config.kind === 'builtin' && !route) {
@@ -412,6 +414,10 @@ async function runGroup(options, deps, taken) {
         ? `${NO_E2E} Use gusta-implement-task. Implement only taskId (or fix review findings) in this workspace, run only affected checks, fill result, and commit. Full coverage runs once on the shared final candidate after all live participating sessions are ready. Return JSON {"outcome":"completed","summary":"..."} and agentChecks only for named acceptance checks, otherwise [] (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only); without computer-use, preserve not-run with its reason for a capable host instead of adding E2E. The runner owns submit and dispatches the next lane task; do not submit, integrate, or claim another task. For a blocker return {"outcome":"blocked","summary":"reason"}; a planning decision may add decision with question/options/recommendation and committed partial work.`
         : 'Use gusta-review-task. Review the pinned commit against baseCommit, every task in tasks, and SSOT. Do not edit or commit. Return JSON {"verdict":"approved|changes_requested","summary":"...","findings":[{"priority":"P1|P2|P3","where":"file:line","message":"..."}]}. The runner owns review-finish.' }
     if (config.kind === 'builtin' && role === 'worker') payload.instruction = 'Use gusta-implement-task to edit and verify only taskId with affected checks. Shared full coverage runs once after all live participating sessions are ready. Do not commit or submit; the host runner owns scope validation, commit, submit and next lane task. Return outcome completed|blocked, summary, decision and agentChecks (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only). Keep agentChecks empty unless acceptance names one. Without computer-use return not-run with a reason for the integration host.'
+    if (remoteModel) {
+      payload.timeoutMs = config.timeoutMs
+      if (role === 'worker') payload.touches = current.touches ?? []
+    }
     const file = createWriteStream(log, { flags: 'a', mode: 0o600 })
     // A log write failure must not end the dispatch. The record never holds log content (it reaches
     // coordinator output): only the adapter's last plain stderr line, as the failure reason.

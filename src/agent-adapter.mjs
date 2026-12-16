@@ -267,6 +267,7 @@ export function providerEnvironment(provider, env, effort = null) {
   const childEnv = { ...env }
   // The provider is an independent foreground run, not a nested interactive session.
   delete childEnv.CLAUDECODE
+  delete childEnv.OPENROUTER_API_KEY
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
   return childEnv
 }
@@ -320,7 +321,11 @@ function checked(role, value, salvage = false) {
 
 // flags: the caller's providerFlags answer; none by default (this never probes the CLI).
 // model·effort: the route the host chose (null: the CLI's own setting).
-export async function executeAgentAdapter({ provider, model, effort = null, job, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {} }) {
+export async function executeAgentAdapter({ provider, model, effort = null, job, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, fetch = globalThis.fetch, signal }) {
+  if (provider === 'openrouter') {
+    const { runOpenRouter } = await import('./openrouter.mjs')
+    return runOpenRouter({ model, job, env, fetch, measurementDeps, signal })
+  }
   const { usageMeasurement, ...promptJob } = job
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()
   const collector = usageMeasurement || job.observe ? usageCollector(provider, model) : null
@@ -366,6 +371,8 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
         forced.unref()
       }
       process.on('SIGTERM', stop); process.on('SIGINT', stop)
+      signal?.addEventListener('abort', stop, { once: true })
+      if (signal?.aborted) stop()
       const limit = timeoutMs ? setTimeout(() => { timedOut = true; stop() }, timeoutMs) : null
       let exit
       try {
@@ -394,6 +401,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       } finally {
         clearTimeout(forced); clearTimeout(limit)
         process.off('SIGTERM', stop); process.off('SIGINT', stop)
+        signal?.removeEventListener('abort', stop)
       }
       provider === 'codex' ? watch(partial) : keep(partial)
       // A run the host or a limit here cut short is not classified: only what the tool itself reported.

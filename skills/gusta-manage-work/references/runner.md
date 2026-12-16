@@ -1,6 +1,6 @@
 # 실행기 연결
 
-`work run`은 같은 clone의 worktree 사이에서 워커·리뷰어 에이전트를 띄워 배정·리뷰·통합·묶음 검증을 모델 턴 없이 진행한다(다른 기기는 `work pull`로 받아 잇는다). 작업 목록·배정·승인·완료 기록의 정본은 gusta runtime이고, 사용자 목표·마감·예산은 시작 대화가 소유한다 — 남은 목표를 확인해 회복 가능한 일은 원래 마감·예산·검증 범위 안에서 새 단위 세션에 맡긴다.
+`work run`은 같은 clone의 worktree에서 배정·리뷰·통합·검증을 진행한다. 다른 기기는 `work pull`로 잇는다. 작업 기록은 gusta runtime이 정본이다. 시작 대화는 남은 목표를 원래 마감·예산·검증 범위에서 새 단위에 맡긴다.
 
 ## 일반 터미널: work run
 
@@ -10,7 +10,7 @@ npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify
 npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --json
 ```
 
-- `work doctor`·`--dry-run`은 모델을 부르지 않고 설치·옵션·한도를 확인한다(로그인·요금·모델 권한은 확인하지 않는다). 미리보기만으로 에이전트를 실행했다고 보고하지 않는다.
+- `work doctor`·`--dry-run`은 설치·옵션·한도만 확인한다. 로그인·요금·모델 권한 확인이나 실제 실행으로 보고하지 않는다.
 - 검증 명령은 [검증 절차](../../gusta-start/references/verification.md)의 단계 매핑대로 ARCH에서 가져온다: `--task-verify`(선택)는 태스크 제출 때 호스트가 도는 빠른 검사, `--verify`(필수)는 단위 통합마다의 빠른 통합 검사, `--group-verify`는 모든 단위 통합 뒤 결정론적 전체 검수 한 번이다(생략하면 나중에 `work finish`). 지원 브라우저 호환 검사와 production에만 허용한 E2E는 CI에만 둔다. 생략한 옵션은 묶음에 저장된 명령을 쓴다.
 - 명령에는 `GUSTA_TIER`(task|unit|group)·`GUSTA_DIFF_BASE`·`GUSTA_TASK`·`GUSTA_TASKS`가 전달된다. 예: `pnpm vitest related --run $(git diff --name-only "$GUSTA_DIFF_BASE" HEAD)`로 영향받는 테스트만 돌린다. 빈 선택이 통과로 끝나지 않게 구성한다. 워커·통합 후보 공간에는 의존성이 없을 수 있으니 ARCH 검증 결정의 `prepare:`나 명령에 준비를 담는다.
 - 한도: 작업별 timeout 1시간·전체 dispatch 200회·태스크별 역할별 실행 3회가 기본이고 `--timeout-ms`·`--max-dispatches`·`--max-task-runs`로 바꾼다. 반복 실패는 원인을 확인하고 다시 실행한다.
@@ -26,9 +26,9 @@ npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify
 
 ### 여러 에이전트와 OpenRouter
 
-- 같은 질문을 독립적으로 탐색하려면 `work scout --prompt-file <파일> --providers claude,codex --parallel 2`를 쓴다. 결과의 `slots`에서 실패한 슬롯과 성공한 제안을 함께 본다.
-- 사용자가 외부 전송과 OpenRouter 사용을 요청한 역할에만 `openrouter`를 지정한다. `work run`의 `--providers`·`--reviewer-provider`, `work scout`의 `--providers`·`--provider`에 쓴다. `--dry-run`으로 먼저 확인한다.
-- OpenRouter 탐색은 질문과 `--context <경로>`로 지정한 HEAD 파일만 읽는다. 워커는 `touches`가 필요하다. 새 파일은 경로를 명시한다. 리뷰는 제출 커밋 기준이다.
+- `work scout --prompt-file <파일> --providers claude,codex --parallel 2`로 같은 질문을 나눠 탐색한다. `slots`에서 실패와 제안을 함께 본다.
+- 외부 전송을 요청한 역할만 `openrouter`로 지정한다. `--openrouter-model <제공사/모델>`과 `--dry-run`으로 배정을 확인한다.
+- OpenRouter 탐색은 질문과 `--context <경로>`로 지정한 HEAD 파일을 읽는다. 워커는 `touches`에 새 파일 경로까지 지정한다. 리뷰는 제출 커밋 기준이다.
 
 ### 단일 도구와 혼합 워커
 
@@ -37,7 +37,7 @@ npx @haeram/gusta work start feature --workers 6 --reviewers 1 --max-pending 12 
 npx @haeram/gusta work run --work feature --providers codex,claude --verify '<단위 통합>' --json
 ```
 
-providers 목록은 워커 슬롯에 순환 배정한다(6슬롯에 `codex,claude`면 3·3, `codex,claude,claude`면 Codex 2·Claude 4, 리뷰어는 별도). 도구별 모델은 adapter 파일의 `workers` 배열로 정하고 `--adapter <file>`로 넘긴다:
+`--providers`는 워커 슬롯에 순환 배정한다. 도구별 모델은 `--adapter <file>`로 정한다.
 
 ```json
 {
@@ -54,7 +54,7 @@ providers 목록은 워커 슬롯에 순환 배정한다(6슬롯에 `codex,claud
 
 ## 읽기 전용 탐색: work scout
 
-네이티브 하위 세션이 없는 오케스트레이터(맡김·헤드리스·Codex)가 탐색을 맡길 때 쓴다. 채운 탐색 프롬프트 파일로 읽기 전용 세션 하나를 띄우고 제안 JSON(`summary`·`proposals[]`)과 토큰 사용량만 받는다. 묶음·배정·승인과 무관하다.
+탐색 한 건은 묶음 없이 `summary`·`proposals[]`와 토큰 사용량을 받는다.
 
 ```bash
 npx @haeram/gusta work scout --prompt-file <filled scout prompt> --json   # 도구는 SETTINGS agents에서 CLI가 배정
@@ -62,9 +62,9 @@ npx @haeram/gusta work scout --prompt-file <filled scout prompt> --json   # 도�
 
 ## Orca 또는 다른 coordinator
 
-가장 단순한 연결은 [세션 루프](workflow.md)다: 오케스트레이터는 에이전트 N개를 "gusta-implement-task로 남은 태스크를 구현해줘"로 띄우기만 한다. 에이전트마다 owner label을 다르게 하고, `wait`·timeout으로 끝난 에이전트는 같은 label로 다시 띄워 진행 중이던 단위를 잇게 하며, `complete`·`stalled`면 멈춘다. 검증 단계 명령은 start/configure로 묶음에 저장해 둔다.
+[세션 루프](workflow.md)는 각 에이전트에 다른 owner label로 남은 태스크 구현을 맡긴다. `wait`·timeout이면 같은 label로 잇고 `complete`·`stalled`면 멈춘다. 검증 명령은 start/configure로 저장한다.
 
-coordinator가 역할을 직접 나누면 같은 CLI를 단계별로 부른다: 빈 worker 슬롯은 `work next`, worker 완료는 `work submit`, 빈 reviewer 슬롯은 `work review-claim`, 리뷰 완료는 `work review-finish`, 통합·finish는 `work integrate`/`work finish`(next가 백그라운드로 시작하기도 한다). 알림은 중복될 수 있으니 runtime의 attempt/review 상태로 처리 여부를 확인하고, 재시작 뒤에도 runtime을 먼저 읽는다. Orca의 task/dispatch ID는 추적용으로만 매핑하고 의존성·선점·승인·통합을 두 시스템에서 따로 결정하지 않는다.
+역할별로 `work next`→`work submit`, `work review-claim`→`work review-finish`, `work integrate`→`work finish`를 부른다. next도 통합·마감을 시작한다. 중복 알림·재시작 때는 runtime의 attempt/review 상태를 먼저 본다. Orca ID는 추적용으로만 쓴다.
 
 Orca 명령은 [공식 orchestration 문서](https://www.onorca.dev/docs/cli/orchestration)와 설치된 CLI의 `orca skills get orchestration --full`로 실제 버전을 확인한다. `work doctor`가 orca를 못 찾으면 Orca Settings → General → Orca CLI에서 등록하거나([공식 안내](https://www.onorca.dev/docs/troubleshooting)) `ORCA_CLI_COMMAND`로 실행 파일 경로를 준다.
 

@@ -21,6 +21,8 @@ Before your first run, [check the permissions and remote settings](#check-the-de
 
 When you invoke a skill, your current conversation coordinates the work. To start from a terminal, choose a [terminal coordinator](docs/cli.md#조정자-선택) with `npx @haeram/gusta vibe settings --set orchestrator=codex` or `orchestrator=claude`. Preview with `npx @haeram/gusta run --dry-run`, then run `npx @haeram/gusta` to begin pending work.
 
+You can [delegate to multiple agents](docs/cli.md#여러-에이전트에-맡기기) from the same conversation. Try `npx @haeram/gusta work scout --providers claude,codex --prompt-file question.md --dry-run` to preview two independent scouts. OpenRouter is optional and requires explicit selection.
+
 ## Plan a feature, then build it
 
 Describe the feature in a sentence. GUSTA creates `spec/` if it doesn't exist yet.

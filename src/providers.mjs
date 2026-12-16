@@ -1,3 +1,5 @@
+import { SkillPackageError } from './errors.mjs'
+
 // An interactive start invokes the installed entry skill in the provider's own UI.
 // Only headless jobs use the capability probe and permission flags.
 export const STRICT_MCP = '--strict-mcp-config'
@@ -15,5 +17,23 @@ export const PROVIDERS = {
     required: ['--sandbox', '--output-schema', '--output-last-message', '--json'],
     optional: [],
   },
+  // Remote requests are opt-in per role. Never add an API to CLI discovery,
+  // automatic routing, interactive entry, or the fallback order.
+  openrouter: { roles: ['scout', 'worker', 'reviewer'] },
 }
-export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS))
+export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].entry))
+
+export function openRouterStatus(env = process.env) {
+  return { provider: 'openrouter', roles: PROVIDERS.openrouter.roles, configured: Boolean(env.OPENROUTER_API_KEY?.trim()), explicitOnly: true }
+}
+
+export function openRouterModel(options, model) {
+  const env = options.env ?? process.env
+  const value = model ?? options.openrouterModel ?? env.OPENROUTER_MODEL
+  const key = env.OPENROUTER_API_KEY?.trim()
+  if (typeof value !== 'string' || !/^[\w.-]+\/[\w.:-]+$/.test(value) || value.startsWith('sk-') || (key?.length >= 8 && value.includes(key))) {
+    throw new SkillPackageError('OpenRouter 모델을 제공사/모델 형식으로 지정하세요 (--openrouter-model 또는 OPENROUTER_MODEL).')
+  }
+  if (!options.dryRun && !openRouterStatus(env).configured) throw new SkillPackageError('OPENROUTER_API_KEY 환경 변수가 필요합니다.')
+  return value
+}

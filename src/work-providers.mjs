@@ -5,7 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
-import { PROVIDERS } from './providers.mjs'
+import { PROVIDERS, openRouterModel, openRouterStatus } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { readLimits, activeLimits, limitBlocks } from './provider-limits.mjs'
@@ -14,6 +14,7 @@ const execute = promisify(execFile)
 const adapter = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
 // Preserve the existing auto-probe priority, independent of the settings display order.
 const supported = ['codex', ...AGENT_TOOLS.filter((name) => name !== 'codex')]
+const workProviders = [...supported, 'openrouter']
 const listed = (provider, help) => PROVIDERS[provider].optional.filter((flag) => help.includes(flag))
 // One answer per provider and PATH for this process: inspection fills it, providerFlags reuses it.
 const known = new Map()
@@ -51,7 +52,9 @@ export async function providerFlags(provider, { env = process.env, cwd, run = ex
 }
 
 export async function inspectProviders(options = {}) {
-  const providers = await Promise.all(supported.map((provider) => probe(provider, options.targetRoot ?? process.cwd(), options.env ?? process.env)))
+  const env = { ...(options.env ?? process.env) }
+  delete env.OPENROUTER_API_KEY
+  const providers = await Promise.all(supported.map((provider) => probe(provider, options.targetRoot ?? process.cwd(), env)))
   const selected = providers.find((entry) => entry.compatible)?.provider ?? null
   return { schemaVersion: 1, providers, autoProvider: selected, authentication: 'not-checked', modelRequests: 0 }
 }
@@ -95,6 +98,7 @@ export async function availableProvider(options = {}, inspect = inspectProviders
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now } = {}) {
   const requested = options.provider ?? 'auto'
+  if (requested === 'openrouter' && role === 'scout') return { tool: requested, model: openRouterModel(options, options.model), effort: null, source: 'explicit' }
   const value = (await readSettings({ root })).values.agents
   const agents = agentList(value)
   if (requested !== 'auto' || !agents) return { tool: await availableProvider(options, inspect), model: options.model ?? null, effort: options.effort ?? null, source: requested === 'auto' ? 'auto' : 'explicit' }
@@ -109,7 +113,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
 
 export async function workDoctor(options = {}) {
   const [providers, orca] = await Promise.all([inspectProviders(options), inspectOrca(options)])
-  return { ...providers, orca }
+  return { ...providers, orca, openrouter: openRouterStatus(options.env) }
 }
 
 // The built-in adapter command line for one route ({ model, effort }, either may be null: the CLI's
@@ -130,14 +134,18 @@ export async function builtInAdapter(options = {}) {
     requests = options.workers
   } else if (options.providers !== undefined) {
     const providers = typeof options.providers === 'string' ? options.providers.split(',').map((value) => value.trim()) : options.providers
-    if (!Array.isArray(providers) || !providers.length || providers.some((value) => !supported.includes(value))) throw new SkillPackageError('providers는 codex,claude 목록이어야 합니다. 같은 도구를 반복해 비율을 지정할 수 있습니다.')
+    if (!Array.isArray(providers) || !providers.length || providers.some((value) => !workProviders.includes(value))) throw new SkillPackageError('providers는 codex,claude,openrouter 목록이어야 합니다. 같은 도구를 반복해 비율을 지정할 수 있습니다.')
     if (options.model !== undefined) throw new SkillPackageError('혼합 실행의 모델은 adapter 파일의 workers 항목별로 지정하세요.')
     requests = providers.map((provider) => ({ provider }))
   } else requests = [{ provider: options.provider ?? 'auto', model: options.model }]
   for (const value of [...requests.map((entry) => entry.provider), options.reviewerProvider ?? 'auto']) {
-    if (!['auto', ...supported].includes(value)) throw new SkillPackageError(`지원하지 않는 실행기: ${value}. auto, codex, claude 중 선택하세요.`)
+    if (!['auto', ...workProviders].includes(value)) throw new SkillPackageError(`지원하지 않는 실행기: ${value}. auto, codex, claude, openrouter 중 선택하세요.`)
   }
-  const inspection = await inspectProviders(options)
+  const hasApi = requests.some(({ provider }) => provider === 'openrouter') || options.reviewerProvider === 'openrouter'
+  if (options.openrouterModel !== undefined && !hasApi) throw new SkillPackageError('--openrouter-model에는 openrouter 역할이 필요합니다.')
+  const onlyApi = requests.every(entry => entry.provider === 'openrouter') && (!options.reviewerProvider || options.reviewerProvider === 'openrouter')
+  const inspection = onlyApi ? { providers: [] } : await inspectProviders(options)
+  if (hasApi) inspection.providers.push({ provider: 'openrouter', version: null, compatible: true, extraFlags: [] })
   const select = (requested) => {
     if (requested === 'auto') return null
     const entry = inspection.providers.find((item) => item.provider === requested && item.compatible)
@@ -145,6 +153,7 @@ export async function builtInAdapter(options = {}) {
     return entry
   }
   const configure = (entry, model) => {
+    if (entry?.provider === 'openrouter') model = openRouterModel(options, model)
     if (model !== undefined && (typeof model !== 'string' || !model.trim())) throw new SkillPackageError('model은 비어 있지 않은 문자열이어야 합니다.')
     if (!entry) return { command: process.execPath, args: null, provider: 'route', version: null, model: model ?? null }
     return { command: process.execPath, args: adapterArgs(entry.provider, { model }, entry.extraFlags), provider: entry.provider, version: entry.version, model: model ?? null }
@@ -154,8 +163,8 @@ export async function builtInAdapter(options = {}) {
   // A pinned worker's reviewer keeps its tool unless one is named; a routed worker's reviewer is routed too.
   const reviewer = options.reviewerProvider ? select(options.reviewerProvider) : worker.provider === 'route' ? null : select(worker.provider)
   const compatible = inspection.providers.filter((entry) => entry.compatible)
-  if (!compatible.length) throw new SkillPackageError('사용 가능한 codex·claude CLI가 없습니다. work doctor로 설치/호환성을 확인하세요.', inspection.providers.map((item) => JSON.stringify(item)))
+  if (!onlyApi && !compatible.some(entry => entry.provider !== 'openrouter')) throw new SkillPackageError('사용 가능한 codex·claude CLI가 없습니다. work doctor로 설치/호환성을 확인하세요.', inspection.providers.map((item) => JSON.stringify(item)))
   const roles = { worker, reviewer: configure(reviewer, options.reviewerModel ?? (workers.length === 1 && reviewer && reviewer.provider === worker.provider ? requests[0].model : undefined)) }
-  return { kind: 'builtin', roles, workers, compatible: compatible.map((entry) => entry.provider), flags: Object.fromEntries(compatible.map((entry) => [entry.provider, entry.extraFlags ?? []])),
+  return { kind: 'builtin', roles, workers, ...(hasApi ? { openrouter: openRouterStatus(options.env) } : {}), compatible: compatible.map((entry) => entry.provider), flags: Object.fromEntries(compatible.map((entry) => [entry.provider, entry.extraFlags ?? []])),
     ...Object.fromEntries(['timeoutMs', 'maxDispatches', 'maxTaskRuns'].filter((key) => options[key] !== undefined).map((key) => [key, Number(options[key])])) }
 }

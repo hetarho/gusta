@@ -21,6 +21,8 @@ GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. �
 
 스킬을 부른 대화가 조정자가 됩니다. 터미널에서도 시작하려면 `npx @haeram/gusta vibe settings --set orchestrator=codex` 또는 `orchestrator=claude`로 [터미널 조정자](docs/cli.md#조정자-선택)를 고르세요. `npx @haeram/gusta run --dry-run`으로 확인하고 `npx @haeram/gusta`로 남은 작업을 시작합니다.
 
+한 대화에서 [여러 에이전트에 탐색·구현·리뷰를 맡길 수 있습니다](docs/cli.md#여러-에이전트에-맡기기). 질문을 적은 파일로 `npx @haeram/gusta work scout --providers claude,codex --prompt-file question.md --dry-run`을 실행해 배정을 확인하세요. OpenRouter는 직접 지정할 때만 연결합니다.
+
 ## 기능 하나를 기획하고 구현하기
 
 만들고 싶은 기능을 한 문장으로 적어 보세요. `spec/`은 GUSTA가 만듭니다.

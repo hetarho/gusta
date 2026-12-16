@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { executeAgentAdapter, compactUsage } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
+import { openRouterStatus } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
@@ -22,6 +23,8 @@ export async function workScout(options = {}, injected = {}) {
   if (multi && (options.provider !== undefined || options.model !== undefined)) throw new SkillPackageError('--providers와 --provider/--model은 함께 쓸 수 없습니다.')
   const providers = multi ? String(options.providers).split(',').map(name => name.trim()) : [options.provider ?? 'auto']
   if (providers.length > 100 || providers.some(name => !name)) throw new SkillPackageError('--providers에는 1~100개의 도구 이름이 필요합니다.')
+  const remote = providers.includes('openrouter')
+  if (!remote && (options.openrouterModel !== undefined || options.context !== undefined)) throw new SkillPackageError('--context와 --openrouter-model은 openrouter를 지정할 때만 사용합니다.')
   const parallel = Number(options.parallel ?? 3)
   if (!Number.isInteger(parallel) || parallel < 1 || parallel > 8) throw new SkillPackageError('--parallel은 1~8 사이 정수입니다.')
   const started = deps.now()
@@ -40,14 +43,16 @@ export async function workScout(options = {}, injected = {}) {
     plans.push({ slot: plans.length + 1, provider, model: route.model ?? null, ...(route.effort ? { effort: route.effort } : {}), flags })
   }
   const timeLeft = () => {
+    if (options.signal?.aborted) throw new SkillPackageError('탐색이 중단됐습니다.')
     const left = deadline === null ? timeoutMs : Math.min(deadline - deps.now(), timeoutMs)
     if (left <= 0) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
     return left
   }
+  const context = remote ? await (await import('./openrouter-files.mjs')).scoutFiles(workspace, options.context ?? []) : null
   const slots = plans.map(({ flags, ...slot }) => slot)
   const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
-  if (options.dryRun) return { ...group, dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
-  const run = ({ provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt, settings, inspected, env: options.env, budget: timeLeft(), deps })
+  if (options.dryRun) return { ...group, ...(context ? { context: context.map(item => item.path), openrouter: openRouterStatus(options.env) } : {}), dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
+  const run = ({ provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt, context, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
   if (!multi) return run(plans[0])
   let next = 0
   async function take() {
@@ -65,15 +70,15 @@ export async function workScout(options = {}, injected = {}) {
   return { ...group, ok: slots.every(slot => slot.ok), ms: deps.now() - started }
 }
 
-async function runScout({ provider, model, effort, flags, workspace, prompt, settings, inspected, env, budget, deps }) {
+async function runScout({ provider, model, effort, flags, workspace, prompt, context, settings, inspected, env, signal, budget, deps }) {
   const started = deps.now()
   const measuredWorkspace = settings['usage-measurement'] ? inspected : null
   const measurementRun = measuredWorkspace ? usageRun(true, measuredWorkspace.git ? runtimeRoot(measuredWorkspace) : path.join(workspace, '.tmp/gusta/v1')) : null
-  const job = { schemaVersion: 1, role: 'scout', workspace, prompt, timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const job = { schemaVersion: 1, role: 'scout', workspace, prompt, ...(provider === 'openrouter' ? { context } : {}), timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   let result, failure
   let measurement
   // Provider progress stays out of the returned JSON; only a short failure tail is kept.
-  try { result = await deps.execute({ provider, model: model ?? undefined, effort: effort ?? null, job, env, log: () => {}, flags }) } catch (error) {
+  try { result = await deps.execute({ provider, model: model ?? undefined, effort: effort ?? null, job, env, signal, log: () => {}, flags }) } catch (error) {
     failure = new SkillPackageError(error.message, (error.details ?? []).map((detail) => String(detail).slice(-2000)))
   } finally {
     if (measurementRun) {
@@ -85,5 +90,5 @@ async function runScout({ provider, model, effort, flags, workspace, prompt, set
     if (measurement) { failure.measurement = measurement; failure.details.push(measurement.chatSummary) }
     throw failure
   }
-  return { schemaVersion: 1, ok: true, provider, model, ...(effort ? { effort } : {}), ms: deps.now() - started, summary: result.summary, proposals: result.proposals, usage: compactUsage(result.usage), ...(measurement ? { measurement } : {}) }
+  return { schemaVersion: 1, ok: true, provider, model, ...(effort ? { effort } : {}), ms: deps.now() - started, summary: result.summary, proposals: result.proposals, usage: compactUsage(result.usage), ...(result.reportedUsd != null ? { reportedUsd: result.reportedUsd } : {}), ...(measurement ? { measurement } : {}) }
 }

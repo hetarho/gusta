@@ -185,7 +185,8 @@ async function main() {
 
   if (command === 'agents') {
     const { agentCatalog } = await import('../src/agent-catalog.mjs')
-    const result = await agentCatalog(options)
+    const { openRouterStatus } = await import('../src/providers.mjs')
+    const result = { ...await agentCatalog(options), openrouter: openRouterStatus() }
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     else {
       process.stdout.write(`SETTINGS agents: ${result.agents?.join(',') ?? (result.unset ? '미정 (/gusta init)' : '-')}\n`)
@@ -193,6 +194,7 @@ async function main() {
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'
         process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}${tool.error ? `\t${tool.error}` : ''}\n`)
       }
+      process.stdout.write(`openrouter\tAPI 키 ${result.openrouter.configured ? '설정됨' : '미설정'}\twork scout·run에서 명시 지정\n`)
       process.stdout.write(`조합 ${result.options.length}개 (허용 ${result.options.filter((option) => option.allowed).length}) — 전체는 --json\n`)
       const FIT = { speed: '속도', balance: '균형', capability: '성능' }
       for (const entry of result.conversation) {
