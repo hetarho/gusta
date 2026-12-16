@@ -3,6 +3,7 @@ import { createWriteStream } from 'node:fs'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CHAT_TOOLS } from './providers.mjs'
 import { builtInAdapter, adapterArgs } from './work-providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, runLabel } from './agent-route.mjs'
@@ -108,7 +109,7 @@ function slotPlan(config, limits) {
 
 async function adapterConfig(options) {
   let config
-  const providerOptions = ['provider', 'providers', 'openrouterModel', 'reviewerProvider', 'model', 'reviewerModel']
+  const providerOptions = ['provider', 'providers', 'openrouterModel', 'googleModel', 'reviewerProvider', 'model', 'reviewerModel']
   if (options.adapter) {
     if (providerOptions.some((key) => options[key] !== undefined)) fail('--adapter와 --provider/--model 옵션을 함께 지정할 수 없습니다.')
     const filename = path.resolve(options.adapter)
@@ -354,7 +355,7 @@ async function runGroup(options, deps, taken) {
     // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer at its
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
-    const remoteModel = pin.tool === 'openrouter'
+    const remoteModel = CHAT_TOOLS.includes(pin.tool)
     if (remoteModel) pin.effort = null
     const held = activeLimits(await readLimits(context.root), Date.now())
     const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, agents, catalog: remoteModel ? null : await loadCatalog(), explicit: pin,

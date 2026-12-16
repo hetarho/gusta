@@ -6,7 +6,7 @@ import { executeAgentAdapter } from '../src/agent-adapter.mjs'
 import { builtInAdapter, availableProvider } from '../src/work-providers.mjs'
 import { openRouterModel, openRouterStatus, AGENT_TOOLS } from '../src/providers.mjs'
 import { workScout } from '../src/work-scout.mjs'
-import { applyReplacements, scoutFiles } from '../src/openrouter-files.mjs'
+import { applyReplacements, scoutFiles } from '../src/agent-files.mjs'
 import { commit, fixture } from './helpers/work-fixture.mjs'
 
 const env = { OPENROUTER_API_KEY: 'sample-credential-123', OPENROUTER_MODEL: 'vendor/model' }
@@ -90,7 +90,7 @@ test('upstream failures, malformed JSON and truncation fail without leaking raw 
 test('no directory escape, repository secrets, symlink, or changed files in a replacement set', async t => {
   const { root } = await fixture(t)
   for (const name of ['.env.local', '../other', '/absolute', 'nested/.git/config', 'credentials.json', 'file.key', 'untracked']) {
-    await assert.rejects(scoutFiles(root, [name]), /OpenRouter/)
+    await assert.rejects(scoutFiles(root, [name]), /일반 파일/)
   }
   const originals = new Map([
     ['shared.txt', { path: 'shared.txt', content: 'base\n', mode: 0o644 }],

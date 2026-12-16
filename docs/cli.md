@@ -6,7 +6,7 @@
 
 Claude Code의 `/gusta`와 Codex의 `$gusta`는 부른 대화가 조정자다. 다른 도구를 터미널용으로 설정해도 대화를 옮기지 않는다. 스킬에서 쓰는 `gusta vibe …`, `gusta work …`, `gusta board` 등은 그대로 실행한다.
 
-터미널에서 시작할 때는 스킬을 설치한 프로젝트에서 `orchestrator`에 대화형 CLI 하나를 지정한다. 아래 예시에서 `gusta`는 `npx @haeram/gusta`로도 실행할 수 있다.
+터미널에서 시작할 때는 프로젝트의 `orchestrator`에 조정자 하나를 지정한다. Claude와 Codex는 설치한 스킬을 열고, Google과 OpenRouter는 GUSTA 내장 대화를 연다. 아래 예시에서 `gusta`는 `npx @haeram/gusta`로도 실행할 수 있다.
 
 ```bash
 gusta vibe settings --set orchestrator=codex --json
@@ -15,10 +15,37 @@ gusta run -- "다음 기능을 함께 기획해 줘"
 gusta
 ```
 
-- `gusta`는 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
-- `gusta run --dry-run`은 조정자와 스킬 경로를 JSON으로 보여 준다. 모델과 도구를 실행하지 않는다. `gusta --help`는 설정과 관계없이 도움말만 보여 준다.
-- `orchestrator`는 `claude`, `codex`, `off` 중 하나다. 기본값 `off`에서는 인자 없는 명령이 도움말을 보여 준다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
+- Claude와 Codex에서 `gusta`는 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
+- `gusta run --dry-run`은 조정자와 진입 방식, 선택한 모델 또는 스킬 경로를 JSON으로 보여 준다. 모델은 호출하지 않는다. `gusta --help`는 설정과 관계없이 도움말만 보여 준다.
+- `orchestrator`는 `claude`, `codex`, `google`, `openrouter`, `off` 중 하나다. 기본값 `off`에서는 인자 없는 명령이 도움말을 보여 준다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
 - 조정자는 해당 CLI의 로그인·대화형 권한 설정을 사용한다. 작업 배정과 사용량 한도 전환은 기존 `agents` 설정을 따른다. 이 두 설정은 독립적이다.
+
+### Google 계정과 구독 사용
+
+[Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)를 설치하고 `agy`를 열어 구독한 개인 Google 계정으로 로그인한다. `agy models`로 사용할 수 있는 모델을 확인한다. [Google AI Pro·Ultra의 CLI 한도와 추가 크레딧](https://antigravity.google/pricing)은 로그인한 계정 설정을 따른다. GUSTA가 구독 등급이나 잔여량을 확인하지는 않는다.
+
+```bash
+gusta vibe settings --set orchestrator=google
+gusta run --dry-run
+gusta
+```
+
+`google`은 `agy`의 저장된 로그인을 사용한다. GUSTA가 OAuth 토큰을 읽거나 다른 서비스로 넘기지 않는다. API 키·ADC 관련 환경 변수는 전달하지 않는다. `agy`를 개인 계정 로그인 모드로 설정해 둔다. 선택한 모델을 생략하면 CLI 기본값을 쓴다. 작업자 모델은 `GUSTA_GOOGLE_MODEL` 또는 `--google-model`로 지정한다. [헤드리스 실행](https://antigravity.google/docs/cli/headless/)은 빈 임시 디렉터리에서 계획 모드와 터미널 샌드박스를 요청하며 CLI 자체의 권한·로그 보관 정책이 적용된다.
+
+```bash
+gusta work scout --provider google --prompt-file question.md --context src/index.mjs --dry-run
+gusta work run --work feature --providers google,codex --reviewer-provider claude --dry-run
+```
+
+### GUSTA 내장 대화
+
+`orchestrator=google` 또는 `orchestrator=openrouter`로 설정한다. 별도 프로젝트 스킬 설치가 필요 없다. OpenRouter는 아래의 API 키와 모델을 설정한다. `gusta run --model <모델> -- "<요청>"`은 이번 조정자만 모델을 지정한다. 요청 없이 `gusta`를 열면 입력 전에는 모델을 부르지 않는다.
+
+- 자연어로 질문하거나 탐색·작업 묶음 생성·실행·중단을 요청한다. 실행 제안에 표시된 대상과 전송 범위를 보고 `/approve`로 한 번 실행하거나 `/cancel`로 버린다. 모델이 셸 명령이나 검증 명령을 지정할 수 없다.
+- `/agents`, `/board [묶음]`, `/status [묶음]`은 로컬 조회다. `/scout claude,google <질문>`, `/start <묶음> <태스크 ID들>`, `/run <묶음> [워커 목록] [리뷰어]`, `/stop <묶음>`은 같은 미리보기와 승인 절차를 거친다.
+- `/start`는 지정한 태스크만 별도 작업 공간에 연결한다. 프로젝트의 빠른 task 검사를 단위 통합에, batch 검사를 묶음 검증에 사용한다. 검증 명령을 직접 구성할 때는 `work start`를 쓴다. `/run`은 기존 실행기를 백그라운드로 시작한다. 대화를 종료해도 실행기는 유지된다.
+- 조정자에는 입력한 질문과 최근 대화를 보낸다. 로컬 조회와 실행 결과는 `/share [질문]`으로 직전 결과를 직접 공유할 때만 조정자에게 전달한다. 공유 전에 표시된 내용을 확인한다. 탐색과 구현을 승인하면 담당 도구가 아래 범위의 자료를 별도로 받는다.
+- `/usage`는 조정자의 요청 수와 보고된 사용량을 보여 준다. `/clear`는 메모리 대화와 대기 중인 제안을 지운다. `/help`로 명령을 확인하고 `/exit`로 마친다.
 
 ## 여러 에이전트에 맡기기
 
@@ -45,8 +72,8 @@ gusta work run --work feature --status
 ```
 
 - 기존 작업 묶음에 저장된 검증 명령과 동시 실행 한도를 사용한다. `--dry-run`에서 슬롯별 담당자를 확인한 뒤 플래그를 빼면 실행한다. 리뷰어를 생략하면 첫 워커와 같은 도구를 사용하므로, 구현과 리뷰에 다른 도구를 원하면 `--reviewer-provider`를 지정한다. 조정자는 `--detach`로 맡긴 실행을 `--status`로 확인하고 `--stop`으로 중단할 수 있다.
-- OpenRouter는 `work scout`과 `work run`에서 직접 지정한 역할에만 사용한다. 자동 배정·한도 대체·대화형 조정자에는 들어가지 않는다. 각 배정에 한 번씩 요청한다. 재배정과 리뷰도 과금될 수 있다. API 모델에 CLI의 `--effort`는 적용하지 않는다. 원격에 보낼 수 있는 자료만 지정한다.
-- 탐색은 질문과 `--context`로 이름을 지정한 HEAD의 텍스트 파일만 전송한다(반복 가능). 리뷰는 제출 커밋의 변경분과 해당 태스크의 규칙을 보낸다. 워커는 현재 태스크와 규칙, 수정 지시, `touches` 범위의 텍스트를 보낸다. 역할별 지침도 함께 보낸다.
+- Google과 OpenRouter는 조정자 설정 또는 `work scout`·`work run`의 명시적인 배정으로 사용한다. 기존 `agents` 자동 배정과 한도 대체에는 들어가지 않는다. 각 배정에 한 번씩 요청한다. 재배정과 리뷰도 과금될 수 있다. API 모델에 CLI의 `--effort`는 적용하지 않는다. 원격에 보낼 수 있는 자료만 지정한다.
+- Google과 OpenRouter 탐색은 질문과 `--context`로 이름을 지정한 HEAD의 텍스트 파일만 전송한다(반복 가능). 리뷰는 제출 커밋의 변경분과 해당 태스크의 규칙을 보낸다. 워커는 현재 태스크와 규칙, 수정 지시, `touches` 범위의 텍스트를 보낸다. 역할별 지침도 함께 보낸다.
 - OpenRouter에는 셸과 직접 파일 접근 권한을 주지 않는다. 워커는 현재 태스크 문서와 지정한 파일의 전체 교체안을 반환한다. 디렉터리를 지정하면 이미 추적 중인 파일만 대상이다. 새 파일은 `touches`에 파일 경로를 명시한다. 호스트가 경로·내용·변경 여부를 확인하고 작업 사본에 반영한 뒤 기존 검증 절차를 실행한다. 요청 크기는 지침과 스키마를 포함해 192 KiB 이내다. 파일은 최대 64개다. API 키·등록된 툴킷 비밀 값·일부 민감 경로를 검사하지만 모든 비밀을 식별할 수는 없다.
 
 ## 직접 설치하기

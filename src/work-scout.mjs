@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { executeAgentAdapter, compactUsage } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
-import { openRouterStatus } from './providers.mjs'
+import { googleStatus, requireGoogle } from './google.mjs'
+import { CHAT_TOOLS, openRouterStatus } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
@@ -14,8 +15,8 @@ import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 // public contract, and collect independent successes when a sibling fails.
 export async function workScout(options = {}, injected = {}) {
   const deps = { inspect: inspectProviders, execute: executeAgentAdapter, flags: providerFlags, now: Date.now, ...injected }
-  if (!options.promptFile) throw new SkillPackageError('--prompt-file이 필요합니다(채운 탐색 프롬프트).')
-  const prompt = await readFile(path.resolve(options.promptFile), 'utf8')
+  if (options.prompt === undefined && !options.promptFile) throw new SkillPackageError('--prompt-file이 필요합니다(채운 탐색 프롬프트).')
+  const prompt = options.prompt ?? await readFile(path.resolve(options.promptFile), 'utf8')
   const timeoutMs = Number(options.timeoutMs ?? 900000)
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new SkillPackageError('timeout-ms는 양의 정수입니다.')
   if (!prompt.trim()) throw new SkillPackageError('탐색 질문이 비어 있습니다.')
@@ -23,8 +24,11 @@ export async function workScout(options = {}, injected = {}) {
   if (multi && (options.provider !== undefined || options.model !== undefined)) throw new SkillPackageError('--providers와 --provider/--model은 함께 쓸 수 없습니다.')
   const providers = multi ? String(options.providers).split(',').map(name => name.trim()) : [options.provider ?? 'auto']
   if (providers.length > 100 || providers.some(name => !name)) throw new SkillPackageError('--providers에는 1~100개의 도구 이름이 필요합니다.')
-  const remote = providers.includes('openrouter')
-  if (!remote && (options.openrouterModel !== undefined || options.context !== undefined)) throw new SkillPackageError('--context와 --openrouter-model은 openrouter를 지정할 때만 사용합니다.')
+  const remote = providers.some(name => CHAT_TOOLS.includes(name))
+  if (!remote && options.context !== undefined) throw new SkillPackageError('--context는 google 또는 openrouter에 사용합니다.')
+  for (const tool of CHAT_TOOLS) {
+    if (options[tool + 'Model'] !== undefined && !providers.includes(tool)) throw new SkillPackageError(`--${tool}-model에는 ${tool} 역할이 필요합니다.`)
+  }
   const parallel = Number(options.parallel ?? 3)
   if (!Number.isInteger(parallel) || parallel < 1 || parallel > 8) throw new SkillPackageError('--parallel은 1~8 사이 정수입니다.')
   const started = deps.now()
@@ -35,6 +39,12 @@ export async function workScout(options = {}, injected = {}) {
   let inspection
   const runtime = inspected.git ? runtimeRoot(inspected) : null
   const routing = { root: workspace, runtime, inspect: () => inspection ??= deps.inspect(options), catalog: deps.catalog, now: deps.now }
+  const extra = {}
+  if (providers.includes('google')) {
+    extra.google = await googleStatus(options.env)
+    requireGoogle(extra.google, options.dryRun)
+  }
+  if (providers.includes('openrouter')) extra.openrouter = openRouterStatus(options.env)
   const plans = []
   for (const name of providers) {
     const route = await sessionRoute({ ...options, provider: name }, 'scout', routing)
@@ -48,10 +58,10 @@ export async function workScout(options = {}, injected = {}) {
     if (left <= 0) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
     return left
   }
-  const context = remote ? await (await import('./openrouter-files.mjs')).scoutFiles(workspace, options.context ?? []) : null
+  const context = remote ? await (await import('./agent-files.mjs')).scoutFiles(workspace, options.context ?? []) : null
   const slots = plans.map(({ flags, ...slot }) => slot)
   const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
-  if (options.dryRun) return { ...group, ...(context ? { context: context.map(item => item.path), openrouter: openRouterStatus(options.env) } : {}), dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
+  if (options.dryRun) return { ...group, ...(context ? { context: context.map(item => item.path), ...extra } : {}), dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
   const run = ({ provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt, context, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
   if (!multi) return run(plans[0])
   let next = 0
@@ -74,7 +84,7 @@ async function runScout({ provider, model, effort, flags, workspace, prompt, con
   const started = deps.now()
   const measuredWorkspace = settings['usage-measurement'] ? inspected : null
   const measurementRun = measuredWorkspace ? usageRun(true, measuredWorkspace.git ? runtimeRoot(measuredWorkspace) : path.join(workspace, '.tmp/gusta/v1')) : null
-  const job = { schemaVersion: 1, role: 'scout', workspace, prompt, ...(provider === 'openrouter' ? { context } : {}), timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const job = { schemaVersion: 1, role: 'scout', workspace, prompt, ...(CHAT_TOOLS.includes(provider) ? { context } : {}), timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   let result, failure
   let measurement
   // Provider progress stays out of the returned JSON; only a short failure tail is kept.

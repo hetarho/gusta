@@ -322,9 +322,9 @@ function checked(role, value, salvage = false) {
 // flags: the caller's providerFlags answer; none by default (this never probes the CLI).
 // model·effort: the route the host chose (null: the CLI's own setting).
 export async function executeAgentAdapter({ provider, model, effort = null, job, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, fetch = globalThis.fetch, signal }) {
-  if (provider === 'openrouter') {
-    const { runOpenRouter } = await import('./openrouter.mjs')
-    return runOpenRouter({ model, job, env, fetch, measurementDeps, signal })
+  if (PROVIDERS[provider]?.builtin) {
+    const { runStructuredAgent } = await import('./structured-agent.mjs')
+    return runStructuredAgent({ provider, model, job, env, fetch, measurementDeps, signal })
   }
   const { usageMeasurement, ...promptJob } = job
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()

@@ -18,10 +18,13 @@ export const PROVIDERS = {
     optional: [],
   },
   // Remote requests are opt-in per role. Never add an API to CLI discovery,
-  // automatic routing, interactive entry, or the fallback order.
-  openrouter: { roles: ['scout', 'worker', 'reviewer'] },
+  // automatic routing, or the fallback order.
+  google: { builtin: true, roles: ['scout', 'worker', 'reviewer'] },
+  openrouter: { builtin: true, roles: ['scout', 'worker', 'reviewer'] },
 }
 export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].entry))
+
+export const CHAT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].builtin))
 
 export function openRouterStatus(env = process.env) {
   return { provider: 'openrouter', roles: PROVIDERS.openrouter.roles, configured: Boolean(env.OPENROUTER_API_KEY?.trim()), explicitOnly: true }

@@ -8,7 +8,7 @@ import { assembleBrief, commitSource, renderBrief } from './spec-context.mjs'
 
 const MAX_FILES = 64
 export const MAX_INPUT = 192 * 1024
-const fail = message => { throw new SkillPackageError(`OpenRouter: ${message}`) }
+const fail = message => { throw new SkillPackageError(message) }
 const names = output => output.split('\0').filter(Boolean)
 const sensitive = /^(?:\.git|\.ssh|\.gnupg|\.aws|\.env(?:\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|credentials(?:\..*)?|secrets?(?:\..*)?|id_(?:rsa|ed25519|ecdsa)|.*\.(?:pem|key|p12|pfx|jks))$/i
 const checkPath = name => {
