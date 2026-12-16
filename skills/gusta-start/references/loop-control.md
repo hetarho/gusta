@@ -8,7 +8,7 @@
 
 | 요청 | 현재 단위·검증 | 다음 단위 | 마감 |
 |---|---|---|---|
-| `vibe loop --tag <tag> --stop` | 즉시 취소(`cancelled`) | 시작하지 않음 | 새 검증·push 없음 |
+| `vibe loop --tag <tag> --stop` | 즉시 취소(`cancelled`) | 시작하지 않음 | 새 검증·반영 없음, 커밋된 작업 사본만 올림 |
 | `--stop-after-unit` | 현재 단위와 마감 관문을 마침(원래 deadline 우선) | 시작하지 않음 | 검증된 것만 반영 |
 | `--configure` + push·`--deadline`·`--final-reserve-hours` | 취소하지 않음 | 바뀐 설정으로 | 명시한 값만 바뀌고 소비한 단위·이력은 유지 |
 
@@ -21,17 +21,18 @@
 
 ```sh
 npx @haeram/gusta vibe loop --tag <tag> --configure --deadline '<ISO with Z or offset>' --final-reserve-hours 1 --wait-ms 30000 --json
-npx @haeram/gusta vibe loop --tag <tag> --configure --push-each-unit --wait-ms 30000 --json
+npx @haeram/gusta vibe loop --tag <tag> --configure --no-push-each-unit --wait-ms 30000 --json
 npx @haeram/gusta vibe loop --tag <tag> --status --json
 ```
 
 - 접수 응답(`applied:false`·`request.status:pending`)은 확인이 아니다. `requests/<id>.json`이 `status:applied`이고 `actual`의 push·deadline·workDeadline·예약 값을 확인한 뒤에만 설정됐다고 말한다. `--wait-ms` 시간 초과는 취소도 적용도 아니다.
-- `--push-each-unit`은 단위마다 세션 브랜치만 원격에 올리고(land 반영은 공동 마감 한 번) SETTINGS의 작업 사본 설정을 따른다. 실제 발행은 결과의 `sessionBranch`·push 영수증으로 확인한다.
+- 작업 사본은 단위마다, 그리고 멈출 때 원격에 올라가고(land 반영은 공동 마감 한 번) `--no-push-each-unit`은 멈출 때만 올린다. 실제 발행은 결과의 `sessionBranch`와 그 `record`로 확인한다.
 
 ## 복구
 
-- 끝난 호스트의 보고서·메타데이터가 덜 정리됐으면(`metadata-error`) `vibe loop --tag <tag> --recover-metadata --json`. 기록과 정확히 일치하는 쓰기만 다시 적용할 뿐 모델·코드 복구·push·STOP 제거·예산 초기화는 없고, 성공해도 원래 실행·검증 실패가 해결된 것은 아니다. `.arbiter` 파일 때문에 거절되면 기록의 PID·host가 실제로 끝났는지 확인한 뒤 그 파일만 정리하고 다시 한다.
+- 끝난 호스트의 보고서·메타데이터가 덜 정리됐으면(`metadata-error`) `vibe loop --tag <tag> --recover-metadata --json`. 기록과 정확히 일치하는 쓰기만 다시 적용하고 작업 사본을 원격에 올릴 뿐(결과 `sessionBranch`) 모델·코드 복구·land 반영·STOP 제거·예산 초기화는 없고, 성공해도 원래 실행·검증 실패가 해결된 것은 아니다. `.arbiter` 파일 때문에 거절되면 기록의 PID·host가 실제로 끝났는지 확인한 뒤 그 파일만 정리하고 다시 한다.
 - `claim-lost`: 다른 기기가 먼저 가져간 태스크다. 그 결과를 정본으로 따른다.
+- 다른 기기에서 멈춘 세션은 같은 tag로 `vibe session open`·`vibe loop`를 실행해 잇는다. 결과에 `continued`가 있어야 이어받은 것이다.
 - 시작 전 미커밋 변경은 `vibe checkpoint --tag <tag>`로 보존하고 이어갈 것만 커밋한 뒤 시작한다.
 - spec 관문 거절(보고서 `rejected by spec gate`·`spec lint: fail`·`spec close: fail`)은 수리 단위가 한 번 돌고, 다시 어기면 parked다. 시작 대화는 그 문서를 고치거나 완료 보고를 새로 꾸미지 않는다.
 

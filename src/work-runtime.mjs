@@ -40,7 +40,8 @@ async function recovering(root) {
 }
 
 // Only short registry transactions hold this lock; Git and verification run outside it.
-export async function transaction(root, update) {
+// history false: the update brings its own history (a record merged from another device).
+export async function transaction(root, update, { history = true } = {}) {
   await mkdir(root, { recursive: true })
   const lock = path.join(root, 'lock')
   const owner = { id: randomUUID(), pid: process.pid, host: os.hostname(), at: new Date().toISOString() }
@@ -64,7 +65,7 @@ export async function transaction(root, update) {
     const state = await readRuntime(root)
     const previous = structuredClone(state)
     const result = await update(state)
-    recordProgress(previous, state)
+    if (history) recordProgress(previous, state)
     temporary = path.join(root, `state.${owner.id}.tmp`)
     await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, { flag: 'wx' })
     await rename(temporary, path.join(root, 'state.json'))

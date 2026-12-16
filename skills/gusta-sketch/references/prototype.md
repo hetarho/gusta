@@ -14,6 +14,7 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 `vibe ab start <slug> --variants <n> --shared-file <공통> [--scaffold-prompt <file> | --scaffold <ref>] [--setup '<의존성 설치>'] [--reuse <의존성 폴더> ...] [--copy <미추적 파일> ...] --json`
 - 미커밋 변경으로 거절되면 사용자 변경을 임의로 커밋하지 않고 묻는다.
 - shared: 변형 공통 글 — 목표·제약·지킬 결정(`vibe brief` 블록)·볼 화면·완료 기준.
+- start·run·exec·bench 결과의 `published.pushed:false`는 이유와 함께 보고한다 — 그 상태로는 다른 기기에서 이어 갈 수 없다.
 - setup은 lockfile대로 설치(`npm ci` 등). `--copy`는 `.env.local`처럼 git에 없지만 실행에 필요한 파일만. `--reuse node_modules`(모노레포는 폴더마다)는 설치 대신 복사한다 — 오래된 설치·절대 symlink·postinstall 결과에 기대면 쓰지 않는다.
 
 ## 3. 병렬 구현 — 하위 세션
@@ -21,6 +22,7 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 - 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번(`--provider`는 사용자가 고를 때만). 한 변형만은 `--variant <v> --prompt-file <file>`.
 - 결과에 scaffoldTouched·scaffoldResidue가 있으면 [scaffold](scaffold.md)대로 처리한다.
 - 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
+- 네이티브 하위 세션이 끝나면 `vibe ab publish <slug> --json`으로 변형을 커밋해 원격에 올린다.
 - 변형은 영향 단위 테스트와 빠른 검사만 돌린다.
 
 ## 4. 보여 주고 고르기
@@ -34,4 +36,4 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 ## 5. 남기기
 - 고르면 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
 - `pushed:false`면 이유를 보고에 남긴다 — 다른 기기는 그 브랜치를 볼 수 없다. scaffoldIncluded·scaffoldResidue가 있으면 그 내용을 4단계 태스크 impl notes에 mock이라고 적는다. 실제 데이터 연결이 남았으면 4단계에서 태스크로 만든다.
-- 고르지 않고 끝내면 `vibe ab stop <slug> --remove`(미커밋 변경으로 거절되면 버릴지 묻는다). 나중에 보겠다면 서버·hub를 두고 `vibe ab status <slug>`의 hub URL을 다시 준다 — 이 단계는 저장되지 않는다.
+- 고르지 않고 끝내면 `vibe ab stop <slug> --remove`(미커밋 변경으로 거절되면 버릴지 묻는다). 나중에 보겠다면 서버·hub를 두고 `vibe ab status <slug>`의 hub URL을 다시 준다.

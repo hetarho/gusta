@@ -83,7 +83,29 @@ npx @haeram/gusta work --help
 
 `context --json`은 Git/worktree와 현재 작업 모드를 보여 줍니다. 일반 `board`는 현재 checkout의 파일만 읽는 조회 명령이고, `work board`가 작업 묶음의 기준 커밋과 공유 실행 기록을 함께 보여 줍니다. 보드의 claimable은 조회 시점의 후보이며 선점 자체는 claim이 수행합니다. JSON의 `schemaVersion`은 1입니다.
 
-작업 묶음의 원자적 선점은 같은 로컬 clone 안에서 동작합니다. 다른 worktree·다른 기기(clone)와의 중복은 [조정 브랜치](branching.md#조정-브랜치)가 막습니다 — 세션은 SETTINGS push와 무관하게 조정 브랜치의 세션 행으로 선점하고(같은 clone은 즉시, 다른 기기는 CLI가 그 브랜치를 올려서), 다른 세션은 시작할 때 그 행과 `wip/<tag>` 스냅샷으로 진행 중인 일을 알아채고 그 태스크를 건너뜁니다. 작업 묶음의 워커·리뷰어는 조정 브랜치에 쓰지 않습니다(조정자만). fan-out 경쟁 구현은 포함하지 않습니다. 자동 실행은 아래의 기본 실행기 또는 command 어댑터로 연결합니다. 기획 공간의 수동 Git 작업은 CLI 예약을 따르지 않으므로 통합 중 같은 checkout에서 다른 변경을 실행하지 않아야 합니다. 기존 프로젝트의 `spec/FORMAT.md`·`STATE.md`는 install로 자동 이관되지 않으며, 작업 묶음은 기존 task 골격을 이용하는 선택 기능입니다. 다른 clone에도 Git에 저장된 태스크·실행 이력 체크포인트가 남지만 현재 프로세스·선점 소유권과 명령 출력 로그는 전파되지 않습니다.
+작업 묶음의 원자적 선점은 같은 로컬 clone 안에서 동작합니다. 다른 worktree·다른 기기(clone)와의 중복은 [조정 브랜치](branching.md#조정-브랜치)가 막습니다 — 세션은 SETTINGS push와 무관하게 조정 브랜치의 세션 행으로 선점하고(같은 clone은 즉시, 다른 기기는 CLI가 그 브랜치를 올려서), 다른 세션은 시작할 때 그 행과 `wip/<tag>` 스냅샷으로 진행 중인 일을 알아채고 그 태스크를 건너뜁니다. 작업 묶음의 워커·리뷰어는 조정 브랜치에 쓰지 않습니다(조정자만). fan-out 경쟁 구현은 포함하지 않습니다. 자동 실행은 아래의 기본 실행기 또는 command 어댑터로 연결합니다. 기획 공간의 수동 Git 작업은 CLI 예약을 따르지 않으므로 통합 중 같은 checkout에서 다른 변경을 실행하지 않아야 합니다. 기존 프로젝트의 `spec/FORMAT.md`·`STATE.md`는 install로 자동 이관되지 않으며, 작업 묶음은 기존 task 골격을 이용하는 선택 기능입니다. 다른 기기는 원격 사본에서 묶음을 받아 이어 갑니다([다른 기기에서 이어 가기](#다른-기기에서-이어-가기)).
+
+### 다른 기기에서 이어 가기
+
+작업 묶음은 한 기기에만 남지 않습니다. SETTINGS `session-push`(기본 켬)를 따라, `work run`이 어떤 이유로 멈추든(완료·실패·사용량 한도·중단·호스트 오류·결정 대기) CLI가 그 자리의 묶음을 원격에 올립니다. 실행기 없이 세션이 직접 진행할 때는 턴을 끝내는 명령이 올립니다 — `work submit`·`update --status blocked`·`release`·`review-finish`·`integrate`·`sync`·`finish`·`runner-recover`와 더 할 일이 없는 `work next`.
+
+- 올리는 것: 묶음 브랜치, 묶음 브랜치에 아직 없는 커밋을 가진 단위 브랜치, 단위 작업 공간의 미커밋 파일 스냅샷(`wip/<attempt 앞 8자>`), 묶음 기록(`work-record/<묶음>`의 부모 없는 커밋 하나 — 프로젝트 파일이 없어 코드 CI를 돌리지 않습니다).
+- 기록에는 기기가 공유하는 것만 실립니다(배정·제출·리뷰·결정 요청·검증 요약·이력). worktree 경로·프로세스·제공자 세션·로그·명령 출력은 그 기기에 남습니다.
+- 결과의 `published`가 올렸는지(`pushed`), 아니면 이유(`reason`)와 다음 명령(`next`)을 알립니다. `session-push: false`이거나 원격이 없으면 로컬에만 남고 그렇게 알립니다. land·plan·deploy·조정 브랜치와 툴킷 secret 값이 든 커밋은 올리지 않습니다.
+- `--push`는 이와 별개입니다: 통합된 단위를 지정한 브랜치에 반영하는 설정이고, 작업 사본은 검증을 다시 돌리지 않습니다.
+
+```bash
+# 다른 기기(같은 원격의 clone)에서: 기획 공간과 진행 중 단위의 worktree·미커밋 변경을 다시 만든다
+npx @haeram/gusta work pull --work feature --json
+# 이어서 실행기로, 또는 세션이 직접(work next --work feature --owner <단위의 owner>)
+npx @haeram/gusta work run --work feature --json
+# push가 실패했거나 work 명령 없이 세션이 끝났으면 손으로 올린다
+npx @haeram/gusta work publish --work feature --json
+```
+
+묶음이 없는 기기에서 `work` 명령을 실행하면 오류가 `work pull`을 안내합니다. 두 기기가 따로 진행했으면 덮어쓰지 않습니다. 늦게 올리는 쪽은 `remote-ahead`로 멈추고 `work run`도 받기 전에는 시작하지 않으며, `work pull`이 단위마다 바뀐 쪽을 따라 합칩니다(브랜치는 fast-forward만). 같은 단위나 브랜치를 양쪽에서 바꿨으면 이름을 알리고 아무것도 바꾸지 않습니다 — 브랜치는 그 작업 공간에서 원격 브랜치를 merge하고, 단위는 버릴 쪽 기기에서 `work release` 뒤 다시 받습니다. 세션과 실행기는 기기마다 새로 시작합니다: 올릴 때 다른 기기의 실행기가 맡고 있던 단위는 blocked로 받아, 그 기기에서 멈춘 것을 확인한 뒤 `work update --status doing`으로 재개합니다.
+
+정리(`vibe prune`, `prune-branches`)는 원격 사본에도 같은 규칙을 씁니다. 단위 브랜치와 스냅샷은 로컬에서 지운 뒤 다음에 올릴 때, 기록은 묶음을 닫을 때, 묶음 브랜치는 원격의 기준 브랜치가 그 커밋을 가진 뒤 지웁니다. 이 기기가 보지 못한 원격 기록(다른 기기의 새 작업)은 남깁니다.
 
 ### 줄기(lane)로 나누고 단계별로 검증하기
 
@@ -164,8 +186,8 @@ npx @haeram/gusta work sync --work feature --json
 
 보드의 `summary`는 총량·완료·남은 일·실행·리뷰·blocked 수를 보여 줍니다. STATE의 선택적 `## work` 표는 같은 요약과 상세 JSON 링크를 저장합니다. 완료 태스크의 acceptance·검증 근거는 `tasks/done/`, 배정·실행 도구·수정 요청·재시도 이력은 `spec/work/feature.json`에 남습니다. STATE는 마지막 저장 시점의 체크포인트이고 실행 중 최신 상태는 보드에서 확인합니다.
 
-실행기는 통합할 때마다 기록을 저장하고 정상 완료·한도 도달·처리한 종료 신호 뒤 최종 기록을 커밋합니다. 저장에 실패하면 결과의 `snapshotError`와 `failures`에 원인을 남깁니다. 미커밋 기획 변경을 정리한 뒤 `work sync`로 다시 저장할 수 있습니다. 실행 중 수동 sync는 거부합니다. sync 커밋은 STATE와 실행 기록만 바꾸므로 리뷰 승인을 무효화하지 않습니다. 새 clone에서도 `work history`로 저장된 이력을 조회할 수 있지만 과거 워커의 실행 권한을 복원하지는 않습니다.
+실행기는 통합할 때마다 기록을 저장하고 정상 완료·한도 도달·처리한 종료 신호 뒤 최종 기록을 커밋합니다. 저장에 실패하면 결과의 `snapshotError`와 `failures`에 원인을 남깁니다. 미커밋 기획 변경을 정리한 뒤 `work sync`로 다시 저장할 수 있습니다. 실행 중 수동 sync는 거부합니다. sync 커밋은 STATE와 실행 기록만 바꾸므로 리뷰 승인을 무효화하지 않습니다. 새 clone에서도 `work history`로 저장된 이력을 조회할 수 있고, 진행 중인 단위는 `work pull`로 받아 이어 갑니다.
 
 리뷰는 제출 커밋에 묶입니다. P1/P2 finding이 있으면 승인할 수 없고, 코드 변경은 재제출이 필요합니다. 합친 결과는 통합 검증이 다시 확인합니다. 이 리뷰는 기존 gusta-review-code의 사용자 채택형 개선 제안과 별도로 동작합니다.
 
-runner는 대기 중 모델을 반복 호출하지 않고 프로세스 완료를 기다립니다. 작업자가 긴 작업 중 최신 정책을 읽는 절차는 스킬에서 수행하며, heartbeat만으로 에이전트의 문맥이 자동 갱신되지는 않습니다. 전부 통합하면 completed, 더 진행할 수 없는 작업이 남으면 needs-attention과 목록을 반환합니다. 재시도/실행 횟수 제한과 중단 복구를 지원합니다. 자동 cleanup은 하지 않으며, 대상 브랜치 반영·push는 묶음에 `--push <branch>`가 있을 때만 통합 단위마다 합니다.
+runner는 대기 중 모델을 반복 호출하지 않고 프로세스 완료를 기다립니다. 작업자가 긴 작업 중 최신 정책을 읽는 절차는 스킬에서 수행하며, heartbeat만으로 에이전트의 문맥이 자동 갱신되지는 않습니다. 전부 통합하면 completed, 더 진행할 수 없는 작업이 남으면 needs-attention과 목록을 반환합니다. 재시도/실행 횟수 제한과 중단 복구를 지원합니다. 자동 cleanup은 하지 않으며, 대상 브랜치 반영·push는 묶음에 `--push <branch>`가 있을 때만 통합 단위마다 합니다. 작업 사본은 실행이 멈출 때 `session-push`를 따라 올리고 결과의 `published`로 알립니다.

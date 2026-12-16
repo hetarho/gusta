@@ -461,11 +461,20 @@ test('ideation 단계 기록: stage·views·prototype을 지키면 통과하고 
       assert.ok(errors.some((e) => e.includes(expected)), `${expected}: ${errors.join('\n')}`)
     })
   }
-  // 단계를 끝내기 전에 채운 섹션, 버린 화면 파일은 경고다. stage 없는 기존 문서는 1단계로 읽는다.
+  // 진행 중인 단계의 절에는 지금까지 정한 것이 들어 있다: 멈출 때마다 저장하므로 다음 단계의 절이 채워져 있어도,
+  // 2단계를 끝내기 전의 폴더에 고르는 중인 초안이 있어도 경고가 아니다. stage 0은 아직 마친 단계가 없는 문서다.
+  const DRAFTS = { ...VIEWS, 'outline/wizard.html': '<main/>\n', 'outline/index.html': '<main/>\n' }
+  for (const [content, views] of [[STAGED_IDEATION.replace('stage:3', 'stage:2'), VIEWS], [STAGED_IDEATION.replace(' | stage:3', ''), DRAFTS], [STAGED_IDEATION.replace('stage:3', 'stage:0'), DRAFTS], [IDEATION.replace('| clarify', '| stage:0 | clarify'), {}]]) {
+    await withFixture({ state: IDEATION_STATE, ideation: { 'outline.md': content, ...views } }, async (root) => {
+      const result = await lintSpec({ targetRoot: root })
+      assert.deepEqual(result.errors, [])
+      assert.ok(!result.warnings.some((w) => w.includes('ideation')), result.warnings.join('\n'))
+    })
+  }
+  // 2단계를 끝낸 뒤 남은 버린 화면 파일은 경고다. stage 없는 기존 문서는 1단계로 읽는다.
   const warned = [
-    [STAGED_IDEATION.replace('stage:3', 'stage:2'), VIEWS, 'stage 2인데 ## prototype가 채워져 있습니다'],
-    [STAGED_IDEATION.replace(' | stage:3', ''), VIEWS, 'stage 1인데 ## views가 채워져 있습니다'],
     [STAGED_IDEATION, { ...VIEWS, 'outline/wizard.html': '<main/>\n' }, 'ideation/outline/wizard.html: views의 [o] 줄이 가리키지 않는 화면'],
+    [STAGED_IDEATION.replace('stage:3', 'stage:2'), DRAFTS, 'ideation/outline/index.html: views의 [o] 줄이 가리키지 않는 화면'],
   ]
   for (const [content, views, expected] of warned) {
     await withFixture({ state: IDEATION_STATE, ideation: { 'outline.md': content, ...views } }, async (root) => {

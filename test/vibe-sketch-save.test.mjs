@@ -1,0 +1,183 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdir, readFile, readdir, writeFile, rm, access } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { machines, git, execute } from './helpers/vibe-fixture.mjs'
+import { sketchServe, sketchStop, renderSketch } from '../src/vibe-sketch.mjs'
+import { sketchSave } from '../src/vibe-sketch-save.mjs'
+import { vibePlanSync } from '../src/vibe-plan.mjs'
+import { lintSpec } from '../src/spec-lint.mjs'
+import { toolkitAdd } from '../src/toolkit.mjs'
+import { KIT, SECRET, ANSWERS, injected } from './helpers/toolkit-fixture.mjs'
+
+const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+const exists = (file) => access(file).then(() => true, () => false)
+const SLUG = 'tag-filter'
+const DOC = `spec/ideation/${SLUG}.md`
+const ideation = ({ stage, views = '- -', open = '- Should a tag be shared between projects?' }) => `# IDEATION ${SLUG}
+> st:open@261216 | stage:${stage} | filter the list by tag
+
+## vision
+Finding one entry among many takes too long.
+
+## explored
+- [o] Filter by tag ← the list already carries tags
+- [x] Full-text search ← needs an index v1 does not have
+
+## shape
+- flow: list → pick a tag → filtered list
+- v1: one tag at a time / not: saved filters
+
+## views
+${views}
+
+## prototype
+- -
+
+## domains
+- [?] TAG: tags and filtering
+
+## open
+${open}
+`
+const draw = async (root, files) => {
+  for (const [name, text] of Object.entries(files)) {
+    const file = path.join(root, '.tmp/sketch', SLUG, name)
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, text)
+  }
+}
+const drawn = async (root) => (await readdir(path.join(root, '.tmp/sketch', SLUG)).catch(() => [])).filter((name) => name !== '.synced').sort()
+const kept = async (root, ref) => (await git(root, 'ls-tree', '-r', '--name-only', ref, '--', `spec/ideation/${SLUG}/`)).split('\n').filter(Boolean).map((file) => path.basename(file))
+const save = (root) => sketchSave({ targetRoot: root, slug: SLUG })
+// The wireframe server itself is not under test here: serve is asked only for what it brings back.
+const serve = async (t, root) => {
+  t.after(() => sketchStop({ targetRoot: root, slug: SLUG }, { alive: () => false }).catch(() => {}))
+  return sketchServe({ targetRoot: root, slug: SLUG }, { start: async () => ({ pid: 2 ** 22 + 1, port: 4999 }), alive: () => false })
+}
+
+test('a sketch stopped in the middle of a stage goes on from another device: what is settled and the wireframes drawn so far, the stage still open', async (t) => {
+  const { a, b, remote } = await machines(t)
+  // Stage 1 stops on a question: no stage is finished yet.
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  await writeFile(path.join(a, DOC), ideation({ stage: 0 }))
+  const first = await save(a)
+  assert.deepEqual([first.ok, first.stage, first.changed, first.remote], [true, 0, true, 'origin/main'], JSON.stringify(first))
+  assert.equal(await git(remote, 'show', `main:${DOC}`), ideation({ stage: 0 }).trimEnd())
+  // Only spec/ paths are in the commit, and the STATE row was added for the document.
+  assert.deepEqual((await git(a, 'show', '--name-only', '--format=', first.commit)).split('\n').sort(), ['spec/STATE.md', DOC])
+  assert.match(await git(remote, 'show', 'main:spec/STATE.md'), /## ideation\n\| id \| st \|\n\|---\|---\|\n\| tag-filter \| open@261216 \|\n\n## ssot/)
+  assert.deepEqual((await lintSpec({ targetRoot: a })).errors, [])
+
+  // Stage 2 stops with drafts on screen: every draft goes along, nothing else from .tmp.
+  await writeFile(path.join(a, DOC), ideation({ stage: 1, views: '- [x] wizard: step by step ← too slow for repeat use', open: '- Cards or table?' }))
+  await draw(a, { 'kit.css': '.c-Card {}\n', 'index.html': '<iframe src="cards.html"></iframe>\n', 'cards.html': '<main>cards</main>\n', 'table.html': '<main>table</main>\n', 'icons/tag.svg': '<svg/>\n', 'notes.md': 'scratch\n' })
+  const second = await save(a)
+  assert.deepEqual([second.ok, second.remote, second.wireframes.copied], [true, 'origin/main', ['cards.html', 'icons/tag.svg', 'index.html', 'kit.css', 'table.html']])
+  assert.deepEqual(await kept(remote, 'main'), ['cards.html', 'tag.svg', 'index.html', 'kit.css', 'table.html'])
+  const lint = await lintSpec({ targetRoot: a })
+  assert.deepEqual([lint.errors, lint.warnings.filter((warning) => warning.includes('ideation'))], [[], []])
+  // Nothing new: no commit, and it is already there.
+  assert.deepEqual(await save(a).then((again) => [again.ok, again.changed, again.commit, again.plan.reason, again.remote]), [true, false, null, 'up-to-date', 'origin/main'])
+
+  // The other device continues stage 2 from those drafts.
+  await vibePlanSync({ targetRoot: b })
+  assert.match(await readFile(path.join(b, DOC), 'utf8'), /stage:1 [\s\S]*Cards or table\?/)
+  const received = await serve(t, b)
+  assert.deepEqual(received.restored, ['cards.html', 'icons/tag.svg', 'index.html', 'kit.css', 'table.html'])
+  assert.equal(await readFile(path.join(b, '.tmp/sketch', SLUG, 'cards.html'), 'utf8'), '<main>cards</main>\n')
+  assert.match(renderSketch('serve', received), /저장된 와이어프레임을 받았습니다: cards\.html/)
+  // It redraws one draft, drops another and saves at its own stop.
+  await draw(b, { 'cards.html': '<main>cards v2</main>\n', 'index.html': '<iframe src="cards.html"></iframe><!-- v2 -->\n' })
+  await rm(path.join(b, '.tmp/sketch', SLUG, 'table.html'))
+  await writeFile(path.join(b, DOC), ideation({ stage: 1, views: '- [x] wizard: step by step ← too slow for repeat use\n- [x] table: dense table ← hides the tag colours', open: '- -' }))
+  const third = await save(b)
+  assert.deepEqual([third.ok, third.remote, third.wireframes], [true, 'origin/main', { copied: ['cards.html', 'index.html'], removed: ['table.html'] }])
+  assert.deepEqual(await kept(remote, 'main'), ['cards.html', 'tag.svg', 'index.html', 'kit.css'])
+
+  // Back on the first device: its untouched drafts follow, the one it edited meanwhile stays and is reported.
+  await draw(a, { 'index.html': '<iframe src="cards.html"></iframe><!-- mine -->\n' })
+  await vibePlanSync({ targetRoot: a })
+  const back = await serve(t, a)
+  assert.deepEqual([back.restored, back.removed, back.conflicts], [['cards.html'], ['table.html'], ['index.html']])
+  assert.equal(await readFile(path.join(a, '.tmp/sketch', SLUG, 'cards.html'), 'utf8'), '<main>cards v2</main>\n')
+  assert.match(await readFile(path.join(a, '.tmp/sketch', SLUG, 'index.html'), 'utf8'), /mine/)
+  assert.equal((await serve(t, a)).restored, undefined)
+
+  // The stage ends: only the kept view and its assets stay beside the document; the drafts stay in .tmp.
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] cards: card grid → ${SLUG}/cards.html\n- [x] table: dense table ← hides the tag colours`, open: '- -' }))
+  const done = await save(a)
+  assert.deepEqual([done.ok, done.stage, done.remote, done.wireframes.removed], [true, 2, 'origin/main', ['index.html']])
+  assert.deepEqual(await kept(remote, 'main'), ['cards.html', 'tag.svg', 'kit.css'])
+  assert.deepEqual(await drawn(a), ['cards.html', 'icons', 'index.html', 'kit.css', 'notes.md'])
+  const closed = await lintSpec({ targetRoot: a })
+  assert.deepEqual([closed.errors, closed.warnings.filter((warning) => warning.includes('ideation'))], [[], []])
+  // A kept view that was never drawn is refused before anything is committed.
+  const head = await git(a, 'rev-parse', 'HEAD')
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] cards: card grid → ${SLUG}/cards.html\n- [o] board: kanban → ${SLUG}/board.html` }))
+  await assert.rejects(save(a), (error) => { assert.match(error.message, /## views의 \[o\] 줄이 가리키는 와이어프레임이 없습니다/); assert.deepEqual(error.details, [`${SLUG}/board.html`]); return true })
+  assert.equal(await git(a, 'rev-parse', 'HEAD'), head)
+})
+
+test('what cannot reach the remote stays on this device and the result says why; the next save sends it', async (t) => {
+  const { a, remote, temporary } = await machines(t)
+  await assert.rejects(save(a), /spec\/ideation\/tag-filter\.md가 없습니다.*템플릿/)
+  await assert.rejects(sketchSave({ targetRoot: a, slug: 'Bad Name' }), /vibe sketch save <slug>/)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  await writeFile(path.join(a, DOC), ideation({ stage: 0 }))
+  await git(a, 'remote', 'set-url', 'origin', path.join(temporary, 'gone.git'))
+  const failed = await save(a)
+  assert.deepEqual([failed.ok, failed.remote, Boolean(failed.commit)], [false, null, true], JSON.stringify(failed))
+  assert.match(renderSketch('save', failed), /원격에 올리지 못했습니다.*다른 기기에서 이어 갈 수 없다고 보고하세요/)
+  await git(a, 'remote', 'set-url', 'origin', remote)
+  const sent = await save(a)
+  assert.deepEqual([sent.ok, sent.changed, sent.remote], [true, false, 'origin/main'], JSON.stringify(sent))
+  assert.equal(await git(remote, 'show', `main:${DOC}`), ideation({ stage: 0 }).trimEnd())
+  assert.match(renderSketch('save', sent), /스케치 tag-filter 저장: origin\/main에 올렸습니다/)
+
+  // Other uncommitted work in the checkout: the sketch is committed, and the line says what keeps it here.
+  await writeFile(path.join(a, 'app.txt'), 'one\n'); await git(a, 'add', 'app.txt'); await git(a, 'commit', '-q', '-m', 'app')
+  await writeFile(path.join(a, 'app.txt'), 'two\n')
+  await writeFile(path.join(a, DOC), ideation({ stage: 0, open: '- Which colours?' }))
+  const held = await save(a)
+  assert.deepEqual([held.ok, held.changed, held.remote], [false, true, null], JSON.stringify(held))
+  assert.match(renderSketch('save', held), /원격에 올리지 못했습니다\(커밋하지 않은 변경이 있습니다/)
+  assert.equal(await git(a, 'status', '--porcelain'), 'M app.txt')
+  await git(a, 'commit', '-q', '-am', 'app two')
+  assert.deepEqual(await save(a).then((again) => [again.ok, again.changed, again.remote]), [true, false, 'origin/main'])
+
+  // No plan branch (SETTINGS plan -): the sketch still reaches the remote, as the planning backup copy.
+  await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- plan: -\n'); await git(a, 'add', 'spec/SETTINGS.md'); await git(a, 'commit', '-q', '-m', 'no plan branch')
+  await writeFile(path.join(a, DOC), ideation({ stage: 0, open: '- -' }))
+  const copied = await save(a)
+  assert.deepEqual([copied.ok, copied.changed, copied.backup], [true, true, true], JSON.stringify(copied)); assert.match(copied.remote, /^origin\/gusta-plan-[0-9a-f]+$/)
+  assert.equal(await git(remote, 'show', `${copied.remote.slice('origin/'.length)}:${DOC}`), ideation({ stage: 0, open: '- -' }).trimEnd())
+  assert.notEqual(await git(remote, 'show', `main:${DOC}`), ideation({ stage: 0, open: '- -' }).trimEnd())
+
+  // Work copies turned off too: saved here only, and the line says so.
+  await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- plan: -\n- push: false\n- session-push: false\n'); await git(a, 'add', 'spec/SETTINGS.md'); await git(a, 'commit', '-q', '-m', 'local planning')
+  await writeFile(path.join(a, DOC), ideation({ stage: 0, open: '- Later.' }))
+  const local = await save(a)
+  assert.deepEqual([local.ok, local.changed, local.remote, local.reason], [true, true, null, 'plan-disabled'], JSON.stringify(local))
+  assert.match(renderSketch('save', local), /이 기기에만 저장했습니다\(plan-disabled\)/)
+})
+
+test('a toolkit secret in a draft is refused before it is copied or committed; the CLI prints one line', async (t) => {
+  const { a, temporary } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }))
+  await draw(a, { 'cards.html': '<main>cards</main>\n' })
+  const run = (...args) => execute(process.execPath, [cli, 'vibe', 'sketch', 'save', SLUG, ...args, '--target', a], { encoding: 'utf8' })
+  assert.match((await run()).stdout, /^스케치 tag-filter 저장: origin\/main에 올렸습니다 \([0-9a-f]{12}\)\.\n$/)
+  assert.deepEqual(JSON.parse((await run('--json')).stdout).changed, false)
+
+  process.env.GUSTA_SECRETS_HOME = path.join(temporary, 'config-home')
+  await toolkitAdd({ path: KIT, targetRoot: a, answersValue: ANSWERS, secret: [`SAMPLE_KIT_API_KEY=${SECRET}`] }, injected(temporary))
+  if (await git(a, 'status', '--porcelain')) { await git(a, 'add', '-A'); await git(a, 'commit', '-q', '-m', 'kit') }
+  const head = await git(a, 'rev-parse', 'HEAD')
+  await draw(a, { 'table.html': `<main data-key="${SECRET}">table</main>\n` })
+  await assert.rejects(save(a), /스케치 저장에 secret 값이 들어 있어 내보내지 않았습니다/)
+  assert.equal(await git(a, 'rev-parse', 'HEAD'), head)
+  assert.equal(await exists(path.join(a, 'spec/ideation', SLUG, 'table.html')), false)
+})

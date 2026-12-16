@@ -20,7 +20,7 @@ user-invocable: false
 
 ## 1. 시작
 - spec/이 없거나 스택·구조·검증 명령·제품 단계를 정하거나 바꿔야 하면 gusta-create-architecture부터 한다.
-- 인자가 ideation slug이거나 같은 주제의 open/ready ideation이 있으면 그 문서의 `stage:`(마친 단계) 다음 단계부터 이어 간다 — 마친 단계는 사용자가 원할 때만 다시 열고, 저장되지 않은 단계는 처음부터 한다.
+- 인자가 ideation slug이거나 같은 주제의 open/ready ideation이 있으면 그 문서의 `stage:`(마친 단계) 다음 단계부터 이어 간다 — 마친 단계는 사용자가 원할 때만 다시 열고, 문서에 이미 적힌 것은 다시 묻지 않는다.
 - 인자 `review/<slug>`가 있으면 그것부터, 요청이 없으면 남은 기획 재료(ideation, SSOT pending, 채택된 review, `vibe inbox list --kind decided`)를 보여 고르게 한다. pending·채택 review는 물을 것이 없으면 바로 4단계로. 잠정 결정을 바꾸면 gusta-update-ssot 뒤 `vibe inbox resolve --id <id> --log '<한 줄>'`.
 - `vibe log --text 'sketch <slug> start'`(slug=영문 kebab).
 
@@ -36,7 +36,7 @@ user-invocable: false
 - 어느 단계든 건너뛸 수 있다. 선택이 끝나면 다음 단계로 직접 진행한다. 멈춤·수정 요청은 우선한다.
 - 배치·흐름이 갈리면 지금 정한 것과 비교할 차이를 짚고 시각화를 제안한다. 형식과 개수를 한 번에 고르게 한다(추천 2안 / 3안 / 말로 계속). 이미 정한 것은 다시 묻지 않는다.
 - 동작감·성능이나 남은 안의 차이는 코드 비교를 제안한다(추천 2안, 2~6개). 선택 전에는 만들지 않는다. 비교가 필요 없으면 바로 4단계로 간다.
-- **단계 저장**: 라운드마다가 아니라 단계를 마칠 때만, [단계 기록](references/ideation.md)대로 그 단계 결과와 `stage:`를 쓰고 기획 커밋 뒤 `vibe plan-push`한다. 다른 기기는 `vibe plan-sync` 뒤 `/gusta <slug> 기획 이어가기`로 이어 간다.
+- **저장**: 질문하고 멈출 때와 단계를 마칠 때마다 [단계 기록](references/ideation.md)대로 지금까지 정한 것을 쓰고 `vibe sketch save <slug>`한다. `stage:`는 단계를 마쳤을 때만 올린다. 다른 기기는 `vibe plan-sync` 뒤 `/gusta <slug> 기획 이어가기`로 이어 간다.
 
 ## 3. 1단계 — 아이디어
 - 요구사항 묶음(여러 줄·파일·이슈 본문)이면 해석표를 한 번에 채우고, 짧은 구상이면 추천 초안부터 보인다. 해석표는 대화에만 둔다(요구사항·분류·대상·추천안).

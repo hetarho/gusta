@@ -27,6 +27,12 @@ export class LoopMetadata {
     this.journal.expectedReport = current
     await atomicJSON(this.file, this.journal)
   }
+  // The report came with the branch of a session another device's host went on with (HEAD holds it as it
+  // is here): this host owns it from here on.
+  async adopt() {
+    const current = await contents(path.join(this.root, this.report))
+    if (current !== null && current === await headText(this.root, this.report)) await atomicJSON(this.file, { ...this.journal, expectedReport: current })
+  }
   async writeReport(text) {
     const file = path.join(this.root, this.report), before = await contents(file)
     if (before !== this.journal.expectedReport) throw new Error('host report changed outside the loop; preserving it')
@@ -85,7 +91,7 @@ export async function recoverLoopMetadata(root, directory, state, { beat } = {})
   const metadata = new LoopMetadata(root, directory, state.report, state.tag, state.runId, { beat })
   metadata.journal = journal
   await metadata.applyOperation()
-  // Do not start units, publish code, alter task rows, or clear STOP. Just release our session row.
+  // Do not start units, land code, alter task rows, or clear STOP. Just release our session row.
   await metadata.beat(true)
   let text = await contents(path.join(root, state.report))
   if (text !== metadata.journal.expectedReport) throw new Error('report recovery conflict')

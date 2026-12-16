@@ -14,8 +14,9 @@ const DOMAIN_ID = /^[A-Z]{2,6}$/
 const DOC_ST = /^(open|ready|converted)@\d{6}$/ // ideation · review
 const IDEATION_SECTIONS = ['vision', 'explored', 'shape', 'domains', 'open']
 const IDEATION_DOMAIN = /^-\s+(?:\[(o|x|\?)\]\s+)?([A-Z]{2,6}):\s+\S/
-// gusta-sketch의 단계 기록: stage = 마지막으로 끝낸 단계, views(2단계)·prototype(3단계)은 [o] 남김 / [x] 버림.
-const IDEATION_STAGES = { views: 2, prototype: 3 }
+// gusta-sketch의 단계 기록: stage = 마지막으로 끝냈거나 건너뛴 단계(0 = 아직 없음), views(2단계)·prototype(3단계)은 [o] 남김 / [x] 버림.
+// 다음 단계의 절에는 그 단계에서 지금까지 정한 것이 들어 있다(멈출 때마다 저장).
+const IDEATION_STAGES = ['views', 'prototype']
 const IDEATION_KEPT = /^-\s+\[(o|x)\]\s+([^\s:]+):\s+\S/
 const VIEW_FILE = /\.(html|css|svg)$/
 const FINDING_LINE = /^-\s+F(\d+)\s+\[(o|x|\?)\]\s+P[123]\s+\S/
@@ -147,7 +148,7 @@ function keptLines({ lines = [], section, file, errors }) {
 }
 
 // folder: ideation/<slug>/ 안 파일의 상대 경로(없으면 null). 남긴 화면 파일은 활성 문서일 때만 확인한다 —
-// 전환하면 폴더째 지운다.
+// 전환하면 폴더째 지운다. 2단계를 끝내기 전의 폴더에는 고르는 중인 초안이 함께 있다.
 function ideationChecks({ content, file, slug, archived, folder = null, ssotInfo, errors, warnings }) {
   const fields = quoteFields(quoteLine(content) ?? '')
   const st = fields.get('st')
@@ -161,14 +162,10 @@ function ideationChecks({ content, file, slug, archived, folder = null, ssotInfo
   }
   // stage 없음 = 단계 기록 이전 문서(1단계).
   const stage = fields.get('stage')
-  if (stage !== undefined && !/^[123]$/.test(stage)) errors.push(`${file}: stage 형식 오류: ${stage} (1|2|3 — 마지막으로 끝낸 단계)`)
-  const reached = /^[123]$/.test(stage ?? '') ? Number(stage) : 1
+  if (stage !== undefined && !/^[0-3]$/.test(stage)) errors.push(`${file}: stage 형식 오류: ${stage} (0|1|2|3 — 마지막으로 끝냈거나 건너뛴 단계)`)
+  const reached = /^[0-3]$/.test(stage ?? '') ? Number(stage) : 1
   const kept = {}
-  for (const [name, needs] of Object.entries(IDEATION_STAGES)) {
-    kept[name] = keptLines({ lines: parts.get(name), section: name, file, errors })
-    const filled = (parts.get(name) ?? []).some((line) => IDEATION_KEPT.test(line.trim()))
-    if (filled && reached < needs) warnings.push(`${file}: stage ${reached}인데 ## ${name}가 채워져 있습니다 — ${needs}단계를 끝냈으면 stage:${needs}로 올립니다.`)
-  }
+  for (const name of IDEATION_STAGES) kept[name] = keptLines({ lines: parts.get(name), section: name, file, errors })
   const shown = new Set()
   for (const { name, target } of kept.views) {
     const view = target?.startsWith(`${slug}/`) ? target.slice(slug.length + 1) : null
@@ -176,7 +173,7 @@ function ideationChecks({ content, file, slug, archived, folder = null, ssotInfo
     else if (!archived && !converted && !folder?.has(view)) errors.push(`${file}: views의 [o] ${name} 파일 ideation/${target}이 없습니다.`)
     else shown.add(view)
   }
-  if (!archived && !converted) for (const view of folder ?? []) {
+  if (!archived && !converted && reached >= 2) for (const view of folder ?? []) {
     if (view.endsWith('.html') && !shown.has(view)) warnings.push(`ideation/${slug}/${view}: views의 [o] 줄이 가리키지 않는 화면입니다 — 버린 화면이면 지웁니다.`)
   }
   for (const { name, target } of kept.prototype) {

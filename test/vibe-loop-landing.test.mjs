@@ -263,7 +263,24 @@ test('default remote copy includes the closing report without pushing land or ch
   assert.equal(await remoteHead(root, branch), head)
   assert.match(await git(root, 'show', head + ':' + result.report), /loop stopped:/)
   assert.equal(await git(root, 'show', head + ':T001.txt'), 'done')
-  assert.equal((await events(result)).filter((entry) => entry.type === 'session-branch-pushed' && entry.at === 'unit').length, 0)
+  // The copy left after the unit and again with the closing report; neither is a land push.
+  assert.deepEqual((await events(result)).filter((entry) => entry.type === 'session-branch-pushed').map((entry) => entry.at), ['unit', 'close'])
+})
+
+test('a cancelled loop still leaves its committed work on the remote work branch', async (t) => {
+  const { root } = await project(t, 2)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- coord: session-ledger\n')
+  await git(root, 'commit', '-qam', 'default publication settings')
+  const land = await remoteHead(root, 'delivery')
+  const stopped = await vibeLoop({ targetRoot: root, tag: 'stop01', provider: 'codex', maxUnits: 2 }, { ...base, ci: () => assert.fail('no land push'), execute: async (options, job) => {
+    const done = await complete(options, job)
+    await vibeLoop({ targetRoot: options.targetRoot, tag: 'stop01', stop: true })
+    await new Promise((resolve) => setTimeout(resolve, 1150))
+    return done
+  } })
+  assert.equal(stopped.reason, 'stop-file', stopped.error)
+  assert.deepEqual([stopped.sessionBranch.pushed, await remoteHead(root, stopped.sessionBranch.branch)], [true, await git(stopped.sessionWorkspace.root, 'rev-parse', 'HEAD')])
+  assert.equal(await git(root, 'show', `${stopped.sessionBranch.head}:T001.txt`), 'done'); assert.equal(await remoteHead(root, 'delivery'), land)
 })
 
 test('a failed closing copy cannot reuse a successful ready receipt as proof of publication', async (t) => {
@@ -283,6 +300,9 @@ test('a failed closing copy cannot reuse a successful ready receipt as proof of 
   const retried = await execute(process.execPath, [cli, 'vibe', 'session', 'publish', '--tag', retry.tag, '--json'], { cwd: retry.targetRoot })
   assert.equal(JSON.parse(retried.stdout).ok, true)
   assert.equal(await remoteHead(root, result.sessionBranch.branch), result.sessionBranch.head)
+  // The retry sends the rest of the work copy too: the record another device goes on from.
+  assert.equal(JSON.parse(retried.stdout).sessionBranch.record.pushed, true)
+  assert.match(await git(root, 'ls-remote', 'origin', `refs/gusta/loops/${retry.tag}`), /refs\/gusta\/loops\/save02$/)
   await git(retry.targetRoot, 'commit', '--allow-empty', '-qm', 'later work')
   await assert.rejects(retrySessionPush(retry), /실패 기록/)
 })

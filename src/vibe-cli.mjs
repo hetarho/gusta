@@ -1,11 +1,14 @@
 import { SkillPackageError } from './errors.mjs'
 
 const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
-  vibe yammy open --tag <tag> [--hours <hours>]  설정 시간·범위로 격리 실행 시작. 같은 tag는 같은 마감으로 재개
+  vibe yammy open --tag <tag> [--hours <hours>]  설정 시간·범위로 격리 실행 시작. 같은 tag는 같은 마감으로 재개(이 기기에 없고 원격에 있으면 받아서)
   vibe yammy status|next|close --tag <tag> [--reason <text>]        남은 시간 확인, 동일 기준에서 다음 후보 시작, 또는 마감
+                                                원격 사본(SETTINGS session-push): open·next·save·close가 끝날 때마다 실행 기록과 미검토 후보의 커밋을
+                                                브랜치 밖 refs/gusta/yammy/<tag>/에 올리고 published로 알린다(후보 목록에 나오지 않음). 미검토 커밋 없이 마감하면 지운다
   vibe yammy save --tag <tag> --file <review>     현재 검토된 후보를 원격에 보존 (실패 시 같은 명령으로 재시도)
-  vibe yammy list [--tag <tag>]                   검토된 후보와 선택에 필요한 SHA 확인
+  vibe yammy list [--tag <tag>]                   검토된 후보와 선택에 필요한 SHA 확인. runs는 원격에 사본이 있는 실행과 그 tag(후보가 아님)
   vibe yammy pick --tag <tag> --commit <sha> ...  고른 후보만 새 통합 작업 공간에 준비. 반영·배포는 별도
+  vibe yammy journal --file <name.jsonl>          실험 기록(JSONL)을 원격 사본 refs/gusta/journal/<name>과 맞춘다: 이 기기의 새 줄은 올리고 없는 줄은 받는다
   vibe session publish --tag <tag>             해당 세션 worktree에서 실패한 마감 업로드만 재시도. 같은 HEAD·작업 브랜치만 가능
   vibe session open --kind start|self-improve|self-improve-remote --tag <tag> [--from-head]
                                                 전용 하위 브랜치·worktree를 준비하고 root를 반환. 계획·구현은 그 경로에서만.
@@ -15,6 +18,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 살아 있는 참여 세션의 준비 뒤 고정 후보에서 전체 검수 한 번. 늦은 세션은 다음 통합.
                                                 head가 이미 land에 있는 다른 ready 세션은 landed(관문 밖·미검증)로 기록하고 검수에서 뺀다.
                                                 finish --no-push: 검수 뒤 로컬 land에만 반영(held). 다음 finish·push가 검증된 그대로 발행
+                                                로컬 반영 커밋은 작업 사본으로 원격에 남긴다(session-push, 결과 landedCopy)
                                                 push: false(원격 있음)면 기준점은 이 clone의 land이고, 원격 land에만 있는 커밋은 후보에 함께 merge
                                                 검수된 관문: 후보가 이미 land에 있으면 누구의 finish든 landed로 기록, land가 후보에 없는 커밋으로
                                                 움직였으면 소유자(--token)의 finish가 기록으로 옮기고 다음 finish가 새 후보를 잡는다
@@ -43,7 +47,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 마감이 지난 실패 관문은 다음 finish·withdraw·plan-push가 expired로 옮긴다
   vibe loop --tag <tag> [--max-units 100] [--max-hours 8]
     [--deadline <ISO>] [--final-reserve-hours <measured>] [--batch-size 3] [--permission-mode bypass|acceptEdits] [--allow-tool <rule> ...]
-    [--verify <batch command> ...] [--push-each-unit] [--detach] [--dry-run] [--adapter <json-file>] [--notify-command <command>] [--json]
+    [--verify <batch command> ...] [--no-push-each-unit] [--detach] [--dry-run] [--adapter <json-file>] [--notify-command <command>] [--json]
     [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>]] [--effort low|medium|high|xhigh|max|ultra]
                                                 --dry-run --json의 launch.command를 launch.wait 방식으로 실행한다.
                                                 종료 결과는 objectiveComplete와 continuation(kind: done|run|user, next)를 담는다.
@@ -56,7 +60,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 끝 예약(실측 전체 검증+영향 범위 수정 단위+CI)에는 새 단위 없이 공유 통합 관문·수정
                                                 --tasks: 그 태스크(와 이번 실행이 그것을 위해 만든 태스크)만, 끝나면 마감 관문
                                                 --request-file <path>: 그 요청을 첫 단위가 기획(SSOT·태스크·plan-push)하고, 만들거나 고친 태스크와 그 dep만 실행
-                                                session-push 기본 true: 마감한 작업 브랜치를 원격에 보존(sessionBranch). --push-each-unit도 land는 마감 때만 반영
+                                                session-push 기본 true: 단위마다, 그리고 어떻게 멈추든 작업 브랜치·남은 스냅샷·사다리를 원격 작업 사본으로
+                                                올린다(결과 sessionBranch와 그 record; land는 마감 때만). --no-push-each-unit: 멈출 때만 올린다
+                                                다른 기기는 같은 tag로 vibe session open 뒤 vibe loop를 실행하면 그 사본을 합쳐 멈춘 지점부터 잇는다
                                                 --timeout-ms: 단위 하나의 상한(explore는 timebox+30분). 넘기거나 단위가 continue로
                                                 끝나면 새 단위가 이어받고, 다시 그러면 쪼개고, 그래도 안 끝나면 주차. loop는 계속
                                                 단위가 남긴 미커밋 변경은 결과와 무관하게 스냅샷(refs/gusta/units)으로 넘긴다
@@ -71,7 +77,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 모델 호출 없이 그 사건(또는 종료·대기 끝)까지 기다려 사건 한 줄과 cursor를 돌려준다.
                                                 진행 보고: 백그라운드로 걸어 두고, 돌아올 때마다 한 줄 보고 후 --after <cursor>로 다시 건다
                                                 현재 run(--run: detach 출력의 runId, 없으면 loop.json의 run)의 사건만 센다
-  vibe loop --tag <tag> --recover-metadata     종료된 호스트의 정확히 소유한 메타데이터만 복구; 작업 재시작 없음
+  vibe loop --tag <tag> --recover-metadata     종료된 호스트의 정확히 소유한 메타데이터만 복구하고 작업 사본을 원격에 올린다(sessionBranch); 작업 재시작 없음
   vibe ci wait [--commit HEAD] [--branch <branch>] [--repo owner/repo]
     [--diff-base <sha>] [--timeout-ms 3600000] [--no-run-ms 120000] [--poll-ms 15000]
                                                 확인하지 못하면 통과가 아니라 unchecked: reason이 actions-not-run(인증된 조회에 실행 없음)·no-run-on-public-page(인증 없이
@@ -89,7 +95,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe sync                                     원격 push 브랜치를 HEAD에 반영 (STATE는 섹션 단위 병합)
   vibe plan-sync                                기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 HEAD에 합침 — 기획·채번 전
   vibe plan-push [--commit <sha> ...]           spec/만 바꾼 기획 커밋(기본 HEAD)을 기획 브랜치에 올리고 다시 합침.
-                                                원격에 기획 브랜치가 없으면 로컬 반영 후 spec/ 사본(planBackup)을 별도 브랜치에 보존. ID 충돌이면 거절
+                                                원격 기획 브랜치에 올리지 못하면(원격에 없음·거절·plan -) spec/ 사본(planBackup)을 별도 브랜치에 보존. ID 충돌이면 거절
   vibe claim --tag <tag> [--task T###] [--mode pair|autopilot] [--host <name>]
                                                 조정 브랜치에서 태스크 선점(같은 clone의 worktree는 하나만 성공). push 대상·깨끗한
                                                 트리·커밋이 필요 없고 작업 트리는 그대로다. 원격이 있고 coord-push가 켜져 있으면
@@ -127,12 +133,13 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 owner가 확인한 줄 삭제(+ --log 한 줄). id는 list·add·status가 준다
   vibe inbox list [--kind <kind>] [--ref <ref>] [--no-fetch]
   vibe log [--text <text> | --file <path>] [--tag <tag>] [--no-fetch]
-                                                활동 기록 한 줄(최신이 위, 20줄 유지; 다음 사건과 함께 올라간다). 본문 없으면 목록.
+                                                활동 기록 한 줄(최신이 위, 20줄 유지; 세션 행이 있으면 그 세션의 다음 사건과 함께, 없으면 바로 올라간다). 본문 없으면 목록.
                                                 inbox·log·beat·claim은 작업 묶음의 워커·리뷰어 checkout에서 거절한다
   vibe checkpoint --tag <tag> [--message <text>] [--handoff] [--next <text>]
                                                 작업 트리 스냅샷을 wip/<tag>로 보존. --handoff는 최종 검증 없이 명시한 원격 인계(push false여도 WIP만 push).
                                                 이 세션 행의 커밋·at도 갱신해 올린다(오래 걸리는 작업이 죽은 세션으로 보이지 않게)
-  vibe prune [--tag <tag>] [--work <name>]      마감 정리: 합쳐진 작업 묶음·단위의 worktree·브랜치, 이 세션의 wip/<tag>.
+  vibe prune [--tag <tag>] [--work <name>]      마감 정리: 합쳐진 작업 묶음·단위의 worktree·브랜치, 이 세션의 wip/<tag>,
+                                                반영된 loop 세션의 스냅샷·기록(refs/gusta/units·loops, 원격 포함; -leak은 보존).
                                                 spec/SETTINGS.md prune-branches가 false면 건너뜀. 안 합쳐진 커밋·미커밋 변경은 보존
   vibe settings [--set <key>=<value> ...]       spec/SETTINGS.md의 유효 설정(없으면 기본값) 보기·바꾸기 (커밋은 호출자)
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
@@ -141,8 +148,12 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 marker는 도구 명령에 직접 쓴 임의 리터럴. --session 보고만 하면 세션 전체; adapter 합계와 더하지 않음
   vibe observe add --text '<무엇이 어디서>' [--ref <경로|ID>] [--tag <tag>] | observe show
                                                 SETTINGS observe=true일 때 이상한 점 한 줄 메모(false면 기록 안 함)·요약(메모·비싼 세션·튀는 세션·느린 task 검사)
-  vibe design [start --tag <tag> [--scope <text>] | verify [--verify <command> ...] [--timeout-ms <ms>] | end]
+  vibe design [start --tag <tag> [--scope <text>] [--new] | save | verify [--verify <command> ...] [--timeout-ms <ms>] | end]
                                                 디자인 모드(gusta-design-mode): 이 checkout의 Git 디렉터리에 디자인 중 상태 쓰기·task 검사·삭제.
+                                                save는 작업 트리(미추적 포함, 무시 파일 제외)를 커밋 없이 스냅샷해 원격 refs/gusta/design/<tag>에 올린다
+                                                (SETTINGS session-push, 결과 published — 브랜치가 아니라 브랜치 CI가 돌지 않는다). start도 올린다.
+                                                다른 기기의 start --tag <같은 tag>는 그 브랜치·편집·디자인 중 상태를 받아 온다(restored).
+                                                다른 기기가 이어 간 디자인은 덮어쓰지 않고 거절하며, 내 열린 디자인이 원격에 있으면 --new 없이 새로 시작하지 않는다.
                                                 verify는 미커밋 트리의 task 검사만 실행하고 batch(--verify 포함)·CI를 보류.
                                                 end·커밋 뒤 공동 통합에 제출한다. 디자인 중 이 checkout의 push·맡김은 거절
   vibe ab start <slug> [--variants 2] [--base HEAD] [--base-port 4101] [--setup <install command>] [--reuse <dir> ...] [--copy <untracked file> ...] [--shared-file <file>] [--scaffold-prompt <file> | --scaffold <ref>] [--timeout-ms <ms>]
@@ -167,12 +178,21 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 (못 빼면 변형 그대로·scaffoldIncluded, 옮겨 쓴 mock 줄·경로는 scaffoldResidue). 로컬·원격에 이미 있는 브랜치는 거절.
                                                 원격이 있으면 SETTINGS push와 무관하게 push(실패는 pushError, keep은 유지). 비교를 정리하고
                                                 조정 브랜치 log에 keep 줄(접근은 --approach 또는 저장된 접근 첫 줄, 약 100자)
+  vibe ab publish <slug> | resume <slug> [--setup <install command>] [--reuse <dir> ...] [--copy <untracked file> ...] [--base-port 4101]
+                                                원격 사본(SETTINGS session-push): start·run·exec·bench·hub 메모가 끝날 때마다 변형 브랜치와 비교 기록(ab/<slug>/record)을
+                                                올리고 결과의 published로 알린다. publish는 변형 worktree의 미커밋 편집을 커밋해 다시 올린다(하위 세션을 직접 띄웠을 때·push 실패 뒤).
+                                                resume은 다른 기기에서 받아 이어 간다: 변형 worktree·포트·의존성을 다시 만들고(옵션은 start 때 값이 기본) 양쪽의 실행·측정·메모를 합친다.
+                                                keep·stop --remove는 원격 사본도 지운다(기록은 항상, 브랜치는 prune-branches대로)
   vibe ab status <slug> | stop <slug> [--remove] [--prune-branches]
                                                 A/B 비교(gusta-sketch 3단계 프로토타입): 변형마다 브랜치·형제 worktree·포트. 변형 세션은 그 worktree만 고치고
                                                 커밋·서버·측정·정리는 CLI가 한다. status는 hub URL·메모·choose
   vibe sketch serve <slug> [--port 0] [--ttl-ms 28800000] [--json]
                                                 스케치(gusta-sketch): <checkout>/.tmp/sketch/<slug>/의 정적 파일을 127.0.0.1 포트 하나로(no-store).
                                                 같은 slug의 살아 있는 서버는 재사용(reused). .tmp/는 info/exclude로 무시(.gitignore 안 고침). ttl 뒤 스스로 종료
+                                                spec/ideation/<slug>/에 저장된 와이어프레임이 새로 와 있으면 .tmp로 받아 온다(restored, 여기서 고친 초안은 conflicts로 남김)
+  vibe sketch save <slug> [--json]              멈출 때마다 저장: .tmp/sketch/<slug>/의 와이어프레임(html·css·svg)을 spec/ideation/<slug>/로 복사하고
+                                                (stage 2 이상이면 ## views의 [o]가 가리키는 html만 남김) STATE ideation 행을 맞춘 뒤
+                                                ideation 문서·그 폴더·STATE만 커밋해 기획 브랜치에 올린다(plan-push). 결과의 remote가 올라간 곳, 없으면 reason
   vibe sketch stop <slug> | --all [--json]      기록된 스케치 서버 정지·기록 삭제
   vibe sketch status [--json]                   기록된 스케치 서버와 alive
   vibe preflight [--probe <command> [--provider claude|codex] [--allow-tool <rule> ...]]
@@ -201,11 +221,11 @@ const allowed = {
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
   claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote'], inbox: ['tag', 'kind', 'ref', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
-  awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms'],
+  awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
-  sketch: ['port', 'ttl-ms'],
+  sketch: ['port', 'ttl-ms', 'remote'],
 }
-const flags = { session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'] }
+const flags = { session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async (options) => (await import('./vibe-yammy.mjs')).vibeYammy(options),

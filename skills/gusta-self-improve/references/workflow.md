@@ -20,7 +20,7 @@ work run --work <run> --autopilot --timeout-ms <ms> --verify-timeout-ms <ms> --m
 {"head":"<reviewed SHA>","level":"performance","title":"<one change>","evidence":"<before/after or observation>","checks":"<checks and result>","author":"<writer>","reviewer":"<independent reviewer>","passed":true,"verdict":"approved"}
 ```
 
-- 원래 checkout에서 `vibe yammy save --tag <tag> --file <file>`. 원격 보존 실패면 원인을 해결한 뒤 같은 save를 재시도한다. `no-remote`·`push-disabled`는 로컬 보존으로만 보고한다. 실패·기각 후보는 전송하지 않고 `vibe yammy next --tag <tag> --reason '<보류 이유>'`로 다음 후보를 연다. 미완료 상태는 지우지 않는다.
+- 원래 checkout에서 `vibe yammy save --tag <tag> --file <file>`. 원격 보존 실패면 원인을 해결한 뒤 같은 save를 재시도한다. `no-remote`·`push-disabled`는 로컬 보존으로만 보고한다. 실패·기각 후보는 저장하지 않고 `vibe yammy next --tag <tag> --reason '<보류 이유>'`로 다음 후보를 연다. 미완료 상태는 지우지 않는다.
 - `vibe yammy next --tag <tag>`는 새 후보가 필요한 때만 부른다. `close` 뒤에는 사용자가 선택하기 전까지 반영하지 않는다.
 
 ## 선택 반영

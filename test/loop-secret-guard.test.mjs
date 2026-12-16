@@ -6,6 +6,7 @@ import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 import { KIT, SECRET, ANSWERS, injected } from './helpers/toolkit-fixture.mjs'
 import { toolkitAdd } from '../src/toolkit.mjs'
 import { publishSessionBranch } from '../src/session-publish.mjs'
+import { publishLoopCopy, portable } from '../src/loop-remote.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
@@ -119,7 +120,8 @@ test('units get the kit secret in their environment only; a unit that commits it
   // Nothing any remote ref holds carries the value in any form: land, the session branch, the coordination branches.
   const published = await everything(remote)
   assert.ok(published.includes('T001 complete')); assert.ok(!carries(published))
-  assert.deepEqual((await git(remote, 'for-each-ref', '--format=%(refname)')).split('\n').filter((ref) => ref.startsWith('refs/gusta/')), [])
+  // Beside the branch the remote gets the session's record only: the leak ref never leaves the device.
+  assert.deepEqual((await git(remote, 'for-each-ref', '--format=%(refname)')).split('\n').filter((ref) => ref.startsWith('refs/gusta/')), ['refs/gusta/loops/leak0001'])
   // What the host keeps and reports is redacted: unit logs, events, the manifest, the report.
   for (const log of logs) assert.equal(await readFile(log, 'utf8'), 'calling the service with [secret:api]\n')
   const report = await readFile(path.join(session, result.report), 'utf8')
@@ -163,8 +165,23 @@ test('a kit that reached a secret\'s spend cap starts no more of its tasks; the 
   assert.equal(result.integration.ok, true, JSON.stringify(result.integration))
 })
 
+test('without a planning branch, a spec/ that carries a value is not copied to the remote', async (t) => {
+  const { root, remote } = await project(t, { settings: '- plan: -\n' })
+  const copies = () => git(remote, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads/gusta-plan-*')
+  await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- next -->\n`)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan: note')
+  const kept = await vibePlanPush({ targetRoot: root }), before = await copies()
+  assert.deepEqual([kept.reason, kept.planBackup.pushed, before], ['plan-disabled', true, `${kept.planBackup.branch} ${kept.planBackup.head}`])
+  await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- ${SECRET} -->\n`)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan: key')
+  const refused = await vibePlanPush({ targetRoot: root })
+  assert.deepEqual([refused.ok, refused.reason, refused.planBackup.pushed, refused.planBackup.reason], [false, 'plan-backup-failed', false, 'secret-leak'])
+  assert.match(refused.nextAction, /secret 값이 있어 기획 사본을 올리지 않았습니다/)
+  assert.equal(await copies(), before); assert.ok(!carries(JSON.stringify(refused)))
+})
+
 test('a value is refused wherever a session could send it out: inbox and log lines, a planning commit, a working-tree snapshot', async (t) => {
-  const { root } = await project(t)
+  const { root, remote } = await project(t)
   const refused = (what) => (error) => { assert.match(error.message, new RegExp(`${what}에 secret 값이 들어 있어 내보내지 않았습니다`)); assert.deepEqual(error.details, ['secret api']); assert.ok(!carries(JSON.stringify([error.message, error.details]))); return true }
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', text: `the service answers 401 with ${SECRET}` }), refused('inbox 줄'))
   await assert.rejects(vibeLog({ targetRoot: root, tag: 'coord001', text: `tried ${BASE64}` }), refused('log 줄'))
@@ -176,6 +193,8 @@ test('a value is refused wherever a session could send it out: inbox and log lin
   await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- ${SECRET} -->\n`)
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan: note')
   await assert.rejects(vibePlanPush({ targetRoot: root }), refused('기획 커밋 [0-9a-f]{12}'))
+  // A refused value leaves no copy behind either.
+  assert.equal(await git(remote, 'for-each-ref', 'refs/heads/gusta-plan-*'), '')
   await git(root, 'reset', '-q', '--hard', 'HEAD~1')
 
   await writeFile(path.join(root, 'scratch.txt'), `KEY=${SECRET}\n`)
@@ -224,4 +243,32 @@ for (const check of ['secrets', 'spending']) test(`a failed ${check} check stops
   assert.equal(result.ok, false)
   assert.equal(result.error, 'guard unavailable')
   assert.equal(result.units, 0)
+})
+
+test('a kept snapshot that holds a secret value stays on the device; the clean ones and the record reach the remote', async (t) => {
+  const { root, remote } = await project(t)
+  await git(root, 'push', '-q', 'origin', 'feature-work')
+  const tag = 'copy0001'
+  // Snapshots the way a cut unit leaves them: a commit on HEAD under refs/gusta/units/<tag>/, the tree back at HEAD.
+  const keep = async (name, file, text) => {
+    await writeFile(path.join(root, file), text); await git(root, 'add', file)
+    const commit = await git(root, 'commit-tree', await git(root, 'write-tree'), '-p', 'HEAD', '-m', `snapshot ${name}`)
+    await git(root, 'update-ref', `refs/gusta/units/${tag}/${name}`, commit); await git(root, 'reset', '-q', '--hard')
+    return { ref: `refs/gusta/units/${tag}/${name}`, commit }
+  }
+  // A unit cut by a usage limit is snapshotted before anything reads what it wrote.
+  const clean = await keep('aaaa0000-1', 'half.txt', 'half\n'), dirty = await keep('aaaa0000-2-usage-limit1', 'out.json', `{"key":"${BASE64}"}\n`)
+  const context = await vibeSession({ targetRoot: root })
+  const ladder = (extra = {}) => portable({ tag, recovery: { reason: 'interrupted', taskId: 'T001', cuts: 1, snapshot: { ...dirty, files: ['out.json'], fileCount: 1 }, ...extra } }, 'feature-work')
+  const sent = await publishLoopCopy(context, { tag, record: ladder() })
+  assert.deepEqual([sent.pushed, sent.withheld, sent.refs], [true, [dirty.ref], { [clean.ref]: clean.commit }])
+  assert.deepEqual((await git(remote, 'for-each-ref', '--format=%(refname)', 'refs/gusta/loops/', 'refs/gusta/units/')).split('\n'), [`refs/gusta/loops/${tag}`, clean.ref])
+  // The record names no snapshot the remote did not get; the rest of the ladder is there.
+  const record = JSON.parse(await git(remote, 'show', `refs/gusta/loops/${tag}:record.json`))
+  assert.deepEqual([record.recovery.taskId, record.recovery.cuts, record.recovery.snapshot], ['T001', 1, undefined])
+  assert.ok(!carries(await everything(remote)))
+  // A record that would carry a value itself is not sent, and the one on the remote stays.
+  const refused = await publishLoopCopy(context, { tag, record: ladder({ next: `retry with ${SECRET}` }), last: sent })
+  assert.deepEqual([refused.pushed, refused.reason], [false, 'secret-leak'])
+  assert.equal(await git(remote, 'rev-parse', `refs/gusta/loops/${tag}`), sent.state)
 })

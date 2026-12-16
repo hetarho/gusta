@@ -141,6 +141,56 @@ test('coord-push false: 이 clone 안에서만 조정하고 조정 브랜치를 
   const other = path.join(temporary, 'other tree')
   await git(a, 'worktree', 'add', '-q', '-b', 'feat/other', other)
   assert.deepEqual((await vibeStatus({ targetRoot: other, tag: 'bbbb' }, never)).held, [{ id: 'T001', tag: 'aaaa', reason: 'claimed' }])
+  // 세션 끝과 행 없는 log 줄도 이 clone에만 남고, 결과가 그렇게 말한다.
+  assert.deepEqual((await vibeLog({ targetRoot: a, text: 'closing note' }, never)).coordination.push, { pushed: false, reason: 'disabled' })
+  const ended = await vibeBeat({ targetRoot: a, tag: 'aaaa', end: true }, never)
+  assert.deepEqual([ended.removed, ended.coordination.push, ended.coordination.unpublished], [true, { pushed: false, reason: 'disabled' }, false])
+})
+
+test('사람에게 남기는 inbox 줄과 세션 끝은 backoff 중에도 조정 브랜치를 한 번 올리고, 행 없는 쓰는 쪽의 log 줄은 다음 사건을 기다리지 않는다', async (t) => {
+  const { a, remote } = await machines(t)
+  const url = await git(a, 'remote', 'get-url', 'origin'), gone = path.join(path.dirname(url), 'gone.git')
+  await vibeBeat({ targetRoot: a, tag: 'aaaa', mode: 'pair' })
+  // 행이 있는 세션의 log 줄은 그 세션의 다음 사건을 기다린다.
+  assert.equal((await vibeLog({ targetRoot: a, text: 'half way', tag: 'aaaa' })).coordination.push.reason, 'deferred')
+  // 원격이 끊겨 backoff가 시작되면, 보통 사건은 원격이 돌아와도 10분 동안 이 clone에만 쌓인다.
+  await git(a, 'remote', 'set-url', 'origin', gone)
+  assert.equal((await vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' })).coordination.push.reason, 'network')
+  await git(a, 'remote', 'set-url', 'origin', url)
+  const quiet = await vibeBeat({ targetRoot: a, tag: 'cccc', mode: 'pair' })
+  assert.deepEqual([quiet.coordination.push.reason, quiet.coordination.unpublished, (await sessions(remote)).log], ['backoff', true, []])
+  // 사람에게 남기는 줄: 세션이 거기서 멈출 수 있으므로 backoff를 기다리지 않고 밀린 것까지 한 번에 올린다.
+  const parked = await vibeInbox({ targetRoot: a, step: 'add', kind: 'parked', text: 'which plan?', tag: 'aaaa' })
+  assert.deepEqual([parked.coordination.push.pushed, parked.coordination.unpublished, parked.coordination.next], [true, false, undefined])
+  let shared = await sessions(remote)
+  assert.deepEqual([shared.active.map((row) => row.tag).sort(), shared.inbox.length, shared.log.map((line) => line.slice(9))], [['aaaa', 'cccc'], 1, ['half way']])
+  assert.equal((await vibeStatus({ targetRoot: a })).coordination.push.backoff, undefined)
+  // 세션 끝도 같다: 닿지 못하면 그 한 번으로 끝나고 다시 올릴 명령을 알린다.
+  await git(a, 'remote', 'set-url', 'origin', gone)
+  const offline = await vibeBeat({ targetRoot: a, tag: 'cccc', end: true })
+  assert.deepEqual([offline.removed, offline.coordination.push.reason, offline.coordination.unpublished], [true, 'network', true])
+  assert.match(offline.coordination.next, /vibe beat --tag cccc --end/)
+  assert.equal((await vibeLog({ targetRoot: a, text: 'last step', tag: 'aaaa' })).coordination.push.reason, 'deferred')
+  await git(a, 'remote', 'set-url', 'origin', url)
+  const ended = await vibeBeat({ targetRoot: a, tag: 'aaaa', end: true })
+  assert.deepEqual([ended.removed, ended.coordination.push.pushed, ended.coordination.unpublished], [true, true, false])
+  shared = await sessions(remote)
+  assert.deepEqual([shared.active, shared.log.map((line) => line.slice(9))], [[], ['last step', 'half way']])
+  // 끝난 뒤(행 없음)나 tag 없이 쓴 log 줄은 실어 줄 다음 사건이 없다: 지금 올린다.
+  assert.equal((await vibeLog({ targetRoot: a, text: 'closing note', tag: 'aaaa' })).coordination.push.pushed, true)
+  assert.equal((await vibeLog({ targetRoot: a, text: 'planning note' })).coordination.push.pushed, true)
+  assert.deepEqual((await sessions(remote)).log.map((line) => line.slice(9)), ['planning note', 'closing note', 'last step', 'half way'])
+  // 원격에 닿지 못하면 backoff 중에도 줄마다 한 번만 시도하고, 올리지 못했다고 말한다.
+  await git(a, 'remote', 'set-url', 'origin', gone)
+  for (const text of ['first', 'second']) {
+    const local = await vibeInbox({ targetRoot: a, step: 'add', kind: 'suggest', text })
+    assert.deepEqual([local.added, local.coordination.push.reason, local.coordination.unpublished], [true, 'network', true])
+  }
+  // 원격이 돌아오면, 바꿀 것이 없는 세션 끝도 이 clone에 밀린 것을 올린다.
+  await git(a, 'remote', 'set-url', 'origin', url)
+  const retried = await vibeBeat({ targetRoot: a, tag: 'bbbb', end: true })
+  assert.deepEqual([retried.removed, retried.coordination.push.pushed, retried.coordination.unpublished, retried.coordination.next], [false, true, false, undefined])
+  assert.equal((await sessions(remote)).inbox.length, 3)
 })
 
 test('vibe inbox add·resolve·list와 vibe log: 쓰는 시점에 형식과 참조를 검사하고 한 번 호출로 끝난다', async (t) => {
@@ -204,7 +254,8 @@ test('vibe inbox add·resolve·list와 vibe log: 쓰는 시점에 형식과 참�
   assert.deepEqual((await sessions(root)).inbox, [])
   // log: 최신이 위. 본문 없이 부르면 목록이다. 본문은 --file로도.
   const logged = await vibeLog({ targetRoot: root, text: 'fix build: pin the "node" image | ci' }, at)
-  assert.deepEqual([logged.ok, logged.line, logged.coordination.push.reason], [true, '- 261013 fix build: pin the "node" image | ci', 'deferred'])
+  // No session row to carry the line later: it is published now, and without a remote the result says it stays here.
+  assert.deepEqual([logged.ok, logged.line, logged.coordination.push.reason], [true, '- 261013 fix build: pin the "node" image | ci', 'no-remote'])
   await writeFile(bodyFile, 'design hero: larger type\n')
   await vibeLog({ targetRoot: root, file: bodyFile }, clock('2026-10-14T01:00:00Z'))
   assert.deepEqual((await vibeLog({ targetRoot: root })).log, ['- 261014 design hero: larger type', '- 261013 fix build: pin the "node" image | ci', '- 261013 inbox confirmed: ARCH-1 node, T002 billing'])

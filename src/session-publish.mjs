@@ -13,15 +13,21 @@ const execute = promisify(execFile)
 export const runRemote = async (context, args) => (await execute('git', ['-C', context.root, ...args], { encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS,
   env: remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()) })).stdout
 
-// Ready submissions and the loop's closing report use the same non-forcing work-branch push.
-// The participant's pinned commit may differ from HEAD by the time the remote answers.
-export async function publishSessionBranch(context, injected = {}) {
+// Why this checkout's branch carries no work copy, known before any remote call; null when it may.
+export function workCopyRefusal(context) {
   const { branch, branches } = context
   if (!context.remote) return { pushed: false, reason: 'no-remote' }
   if (!(branches.sessionPush ?? (branches.push || branches.via === 'pr'))) return { pushed: false, reason: 'push-disabled' }
   const protectedRefs = [branches.land, branches.landTarget, branches.deploy, branches.plan, branches.coord, `${branches.coord}-integration`]
-  const refused = { pushed: false, reason: 'not-a-session-branch', branch: branch ?? null }
-  if (!branch || protectedRefs.includes(branch)) return refused
+  return !branch || protectedRefs.includes(branch) ? { pushed: false, reason: 'not-a-session-branch', branch: branch ?? null } : null
+}
+
+// Ready submissions and the loop's closing report use the same non-forcing work-branch push.
+// The participant's pinned commit may differ from HEAD by the time the remote answers.
+export async function publishSessionBranch(context, injected = {}) {
+  const { branch } = context, early = workCopyRefusal(context)
+  if (early) return early
+  const refused = { pushed: false, reason: 'not-a-session-branch', branch }
   const head = injected.head ?? (await git(context.root, ['rev-parse', 'HEAD'])).trim()
   const target = { remote: context.remote, branch, head }
   const run = injected.remote ?? ((args) => runRemote(context, args))
@@ -52,9 +58,11 @@ export async function retrySessionPush(options) {
   const state = await readFile(file, 'utf8').then(JSON.parse).catch(() => null)
   const copy = state?.sessionBranch
   if (!state || state.running !== false || state.secretLeak || state.tag !== tag || state.cwd !== context.root ||
-      copy?.reason !== 'push-failed' || copy.remote !== context.remote || copy.branch !== context.branch || copy.head !== context.workspace.git.head) {
+      ![copy, copy?.record].some((part) => part?.reason === 'push-failed') || copy.remote !== context.remote || copy.branch !== context.branch || copy.head !== context.workspace.git.head) {
     throw new SkillPackageError('이 작업 공간과 현재 커밋에 일치하는 마감 업로드 실패 기록이 없습니다.')
   }
-  const sessionBranch = await publishSessionBranch(context, { head: copy.head })
-  return { schemaVersion: 1, ok: sessionBranch.pushed, sessionBranch }
+  // The loop's work copy is its branch, then its kept snapshots and ladder (loop-remote.mjs imports this module).
+  const { withRecord, portable } = await import('./loop-remote.mjs')
+  const sessionBranch = (await withRecord(context, await publishSessionBranch(context, { head: copy.head }), { tag, record: portable(state, context.branch) })).receipt
+  return { schemaVersion: 1, ok: sessionBranch.pushed && sessionBranch.record?.pushed !== false, sessionBranch }
 }
