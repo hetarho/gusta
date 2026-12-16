@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GUSTA — We are curators</title>
+  <meta name="description" content="GUSTA is a kit for product engineers. AI makes several options and shows them to you. You choose. Our taste is the product.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="GUSTA — We are curators">
+  <meta property="og:description" content="A kit for product engineers. AI makes several options and shows them to you. You choose. Our taste is the product.">
+  <meta name="theme-color" content="#1d1510">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="alternate" hreflang="ko" href="ko/">
+  <script src="assets/lang.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="image" href="assets/img/hero.webp" fetchpriority="high">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/main.js" defer></script>
+</head>
+<body>
+  <canvas class="dust" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="GUSTA home">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="6" cy="6" r="3"/><circle cx="16" cy="6" r="3"/><circle cx="26" cy="6" r="3"/>
+          <circle cx="6" cy="16" r="3"/><circle class="pick" cx="16" cy="16" r="4"/><circle cx="26" cy="16" r="3"/>
+          <circle cx="6" cy="26" r="3"/><circle cx="16" cy="26" r="3"/><circle cx="26" cy="26" r="3"/>
+        </svg>
+        GUSTA
+      </a>
+      <nav class="nav" aria-label="Main">
+        <span class="sections">
+          <a href="#philosophy">Philosophy</a>
+          <a href="#see">See and choose</a>
+          <a href="#commands">Commands</a>
+          <a href="#name">Name</a>
+          <a href="#start">Start</a>
+        </span>
+        <a href="ko/" lang="ko" hreflang="ko" data-lang="ko">한국어</a>
+        <a href="https://github.com/hetarho/gusta">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-art" aria-hidden="true"><div class="dim"></div><div class="lit"></div></div>
+      <div class="wrap">
+        <p class="label">A kit for product engineers</p>
+        <h1 class="foil">We are curators.</h1>
+        <p class="motto" lang="la"><b>G</b>ustum <b>u</b>sque <b>s</b>ere, <b>t</b>uum <b>a</b>peri.</p>
+        <p class="motto-meaning">Cultivate your taste continuously, and open yours to the world.</p>
+        <p class="lead">AI makes several options and shows them to you. You choose. Our taste is the product.</p>
+        <div class="ticket">
+          <span class="stub" aria-hidden="true">Admit one</span>
+          <span class="pass">
+            <code>npx @haeram/gusta@latest install</code>
+            <button type="button" hidden data-copy="npx @haeram/gusta@latest install" data-copied="Copied">Copy</button>
+          </span>
+        </div>
+        <p class="pair"><a href="#commands">Two commands: <code>/gusta</code> and <code>/gusta-yammy</code></a></p>
+      </div>
+      <a class="enter" href="#philosophy">Enter the museum</a>
+    </section>
+
+    <section class="room" id="philosophy">
+      <div class="wrap">
+        <p class="label" data-reveal>Room I — Philosophy</p>
+        <h2 data-reveal>What reaches people is our taste.</h2>
+        <p class="prose" data-reveal>AI now makes the music, the images and the products. We still choose what to play, what to hang and what to ship.</p>
+        <p class="prose" data-reveal>A curator sets the concept of a show, chooses the works and decides the order people see them in. A product is made the same way. Put a show together below.</p>
+      </div>
+    </section>
+
+    <section class="curate" aria-label="Put a show together">
+      <div class="band">
+        <div class="wrap">
+          <div class="drawer" id="drawer">
+            <div class="inside">
+              <div class="wall" data-stacked="In the stack. Press Enter to hang it, or drag it onto the wall." data-hung="On the wall. Use the arrow keys to move it, or drag it.">
+                <div class="pile" role="group" aria-label="Chosen works, not hung yet"></div>
+              </div>
+            </div>
+          </div>
+          <p class="show" aria-live="polite">
+            <span data-when="wallpaper">An empty hall. Start with the wallpaper.</span>
+            <span data-when="music" hidden><b data-wall-name></b> walls. Now choose the music.</span>
+            <span data-when="content" hidden><b data-title></b> · Now choose the works.</span>
+            <span data-when="order" hidden><b data-title></b> · <span data-left></span> in the stack. Drag each one onto the wall.</span>
+            <span data-when="done" hidden><b data-title></b> · <span data-count></span> on the wall · The show is complete. <a href="#show">See your show</a></span>
+          </p>
+        </div>
+        <button type="button" class="pull" hidden aria-expanded="true" aria-controls="drawer" data-fold="Fold the wall away" data-open="Open the wall">Fold the wall away</button>
+      </div>
+
+      <div class="wrap">
+        <section class="act" id="concept" data-reveal>
+          <p class="step" aria-hidden="true">I</p>
+          <h3 class="foil">Set the concept</h3>
+          <p class="what">what kind of show this is</p>
+          <p class="how">Start with the big picture. Choose the wallpaper and the music, and this whole museum changes to match.</p>
+          <fieldset class="options wallpapers">
+            <legend>Wallpaper</legend>
+            <input type="radio" name="wallpaper" id="wp-walnut" value="walnut" data-title="Walnut"><label for="wp-walnut"><b>Walnut</b><span>Warm brown with a stripe</span></label>
+            <input type="radio" name="wallpaper" id="wp-midnight" value="midnight" data-title="Midnight"><label for="wp-midnight"><b>Midnight</b><span>Deep navy with a lattice</span></label>
+            <input type="radio" name="wallpaper" id="wp-forest" value="forest" data-title="Forest"><label for="wp-forest"><b>Forest</b><span>Dark green with fine dots</span></label>
+            <input type="radio" name="wallpaper" id="wp-ebony" value="ebony" data-title="Ebony"><label for="wp-ebony"><b>Ebony</b><span>Plain black, light on the works only</span></label>
+          </fieldset>
+          <fieldset class="options musics">
+            <legend>Music</legend>
+            <input type="radio" name="music" id="mu-serenade" value="serenade" data-title="Serenade"><label for="mu-serenade"><i aria-hidden="true">♪</i><b>Serenade</b><span>Slow and still, the lights low</span></label>
+            <input type="radio" name="music" id="mu-waltz" value="waltz" data-title="Waltz"><label for="mu-waltz"><i aria-hidden="true">♪</i><b>Waltz</b><span>Light and warm</span></label>
+            <input type="radio" name="music" id="mu-fanfare" value="fanfare" data-title="Fanfare"><label for="mu-fanfare"><i aria-hidden="true">♪</i><b>Fanfare</b><span>Loud and bright</span></label>
+          </fieldset>
+          <button type="button" class="sound" hidden aria-pressed="true" data-on="Sound on" data-off="Sound off">Sound on</button>
+          <p class="gusta"><b>In GUSTA</b>A product starts with the big picture too. Say what you want in one sentence. GUSTA opens it up into directions you may have missed, then helps you settle what matters and what to leave out.</p>
+        </section>
+
+        <section class="act" id="content" data-reveal>
+          <p class="step" aria-hidden="true">II</p>
+          <h3 class="foil">Choose the content</h3>
+          <p class="what">what goes in it</p>
+          <p class="how">AI made these eighteen works. Choose up to five for this show. The ones you choose are stacked by the wall.</p>
+          <p class="lock" data-lock="concept"><a href="#concept">Set the concept first.</a></p>
+          <fieldset class="storage">
+            <legend class="sr">Choose the works for this show</legend>
+            <input type="checkbox" id="w01" data-title="Harbour at Dawn" data-ratio="wide"><label for="w01"><img src="assets/img/works/01t.webp" alt="Harbour at Dawn" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w02" data-title="Orchard" data-ratio="square"><label for="w02"><img src="assets/img/works/02t.webp" alt="Orchard" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w03" data-title="Still Life with Pears" data-ratio="wide"><label for="w03"><img src="assets/img/works/03t.webp" alt="Still Life with Pears" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w04" data-title="Tide" data-ratio="square"><label for="w04"><img src="assets/img/works/04t.webp" alt="Tide" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w05" data-title="Pine and Mountain" data-ratio="wide"><label for="w05"><img src="assets/img/works/05t.webp" alt="Pine and Mountain" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w06" data-title="Shapes" data-ratio="square"><label for="w06"><img src="assets/img/works/06t.webp" alt="Shapes" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w07" data-title="After the Storm" data-ratio="wide"><label for="w07"><img src="assets/img/works/07t.webp" alt="After the Storm" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w08" data-title="Marble" data-ratio="square"><label for="w08"><img src="assets/img/works/08t.webp" alt="Marble" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w09" data-title="Mist over the Ridge" data-ratio="wide"><label for="w09"><img src="assets/img/works/09t.webp" alt="Mist over the Ridge" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w10" data-title="Nocturne" data-ratio="square"><label for="w10"><img src="assets/img/works/10t.webp" alt="Nocturne" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w11" data-title="Guitar and Bottle" data-ratio="wide"><label for="w11"><img src="assets/img/works/11t.webp" alt="Guitar and Bottle" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w12" data-title="Paper Moon" data-ratio="square"><label for="w12"><img src="assets/img/works/12t.webp" alt="Paper Moon" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w13" data-title="Gold Circle" data-ratio="wide"><label for="w13"><img src="assets/img/works/13t.webp" alt="Gold Circle" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w14" data-title="Velvet" data-ratio="square"><label for="w14"><img src="assets/img/works/14t.webp" alt="Velvet" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w15" data-title="Magnolia" data-ratio="wide"><label for="w15"><img src="assets/img/works/15t.webp" alt="Magnolia" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w16" data-title="Brass" data-ratio="square"><label for="w16"><img src="assets/img/works/16t.webp" alt="Brass" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w17" data-title="Two Fields" data-ratio="wide"><label for="w17"><img src="assets/img/works/17t.webp" alt="Two Fields" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w18" data-title="Signal" data-ratio="square"><label for="w18"><img src="assets/img/works/18t.webp" alt="Signal" width="160" height="160" loading="lazy"></label>
+          </fieldset>
+          <p class="full" hidden data-full>That is five. Put one back to choose another.</p>
+          <p class="gusta"><b>In GUSTA</b>You decide what goes in by looking. GUSTA draws several wireframes with your project’s UI components and shows them side by side. You keep the ones you like.</p>
+        </section>
+
+        <section class="act" id="order" data-reveal>
+          <p class="step" aria-hidden="true">III</p>
+          <h3 class="foil">Set the order</h3>
+          <p class="what">the order people meet it in: the UX</p>
+          <p class="how">Take the works off the stack one at a time and drag each to its place on the wall. Where you hang it is where people meet it. You can drag a hung work to move it, too.</p>
+          <p class="lock" data-lock="content"><a href="#content">Choose the works first.</a></p>
+          <noscript><p class="lock shown">Hanging the works needs JavaScript.</p></noscript>
+          <ol class="route" hidden aria-label="Viewing order"></ol>
+          <p class="gusta"><b>In GUSTA</b>What people meet, and in what order, is the UX. For anything you have to try before you can judge it, GUSTA builds several working prototypes and opens them side by side. You try them and pick one.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="room alt" id="show">
+      <div class="wrap" data-reveal>
+        <p class="label">Your show</p>
+        <div data-when="wallpaper music content order">
+          <h2>The show is not open yet.</h2>
+          <ol class="checks">
+            <li data-check="concept"><a href="#concept"><b>Concept</b><span data-concept data-none="Not set yet">Not set yet</span></a></li>
+            <li data-check="content"><a href="#content"><b>Content</b><span data-content data-none="Nothing chosen yet" data-some="{n} chosen">Nothing chosen yet</span></a></li>
+            <li data-check="order"><a href="#order"><b>Order</b><span data-order data-none="Nothing hung yet" data-some="{k} of {n} hung">Nothing hung yet</span></a></li>
+          </ol>
+        </div>
+        <div data-when="done" hidden>
+          <p class="plaque"><b data-title></b><span data-route></span></p>
+          <div class="gallery" role="list" aria-label="Your show, in order"></div>
+          <p class="count">Four wallpapers, three pieces of music and eighteen works make 13,281,840 possible shows. This is the one you chose.</p>
+          <button type="button" class="again" data-again>Start over</button>
+        </div>
+        <p class="closing">So in GUSTA, AI makes and you choose. <span class="foil">Our taste is the product.</span></p>
+      </div>
+    </section>
+
+    <section class="room" id="see">
+      <div class="wrap">
+        <p class="label" data-reveal>Room II — See and choose</p>
+        <h2 data-reveal>Several options in front of you. You choose.</h2>
+        <p class="prose" data-reveal>This is what sets GUSTA apart. You don’t have to ask for it: when something has to be decided, GUSTA offers several options, makes them and puts them in front of you. Options you don’t choose never reach the product.</p>
+        <ol class="exhibits">
+          <li data-reveal>
+            <figure class="frame"><div class="canvas"><img src="assets/img/see-wireframes.webp" alt="Three pencil wireframes in gilded frames, hung side by side. Only the middle one is brightly lit." width="1200" height="800" loading="lazy"></div></figure>
+            <h3>Several wireframes</h3>
+            <p>When a layout or a flow is still open, GUSTA offers to sketch it, then draws several wireframes with your project’s UI components. See them side by side on one page and keep the ones you like.</p>
+          </li>
+          <li data-reveal>
+            <figure class="frame"><div class="canvas"><img src="assets/img/see-prototypes.webp" alt="Two different screen designs in brass frames, side by side, each with a phone-sized version beside it." width="1200" height="800" loading="lazy"></div></figure>
+            <h3>Prototypes, side by side</h3>
+            <p>For feel or performance, things you have to try, GUSTA offers a comparison, then builds two to six versions in real code. Open them side by side at desktop and mobile widths, try them, and pick one.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="room alt" id="commands">
+      <div class="wrap">
+        <p class="label" data-reveal>Room III — Commands</p>
+        <h2 data-reveal>There are two commands.</h2>
+        <p class="prose" data-reveal>That is all there is to remember: <code>/gusta</code> when you build, and now and then <code>/gusta-yammy</code> for something special.</p>
+        <div class="commands">
+          <article data-reveal>
+            <h3 class="foil">/gusta</h3>
+            <p class="what">say it, and GUSTA takes it from there</p>
+            <p>Say what you want to build in one sentence. GUSTA decides what to ask, when to show you options, and when to implement and test.</p>
+            <code class="cmd">/gusta I want to filter the list by date</code>
+            <ol class="does">
+              <li><b>It asks.</b>Only what needs deciding. The decisions stay in <code>spec/</code>.</li>
+              <li><b>It shows.</b>For anything you have to see, it offers several wireframes or prototypes and brings them to you.</li>
+              <li><b>It builds.</b>It implements what you chose, tests and commits each task, then runs the integration checks.</li>
+            </ol>
+            <p class="auto">You don’t have to call it every time. With the GUSTA note in your project, any request that changes the project goes through GUSTA, even without <code>/gusta</code>.</p>
+          </article>
+        </div>
+        <aside class="special" data-reveal aria-labelledby="special">
+          <p class="seal" aria-hidden="true">Special</p>
+          <div class="card">
+            <p class="eyebrow">Museum café · Today’s special</p>
+            <h3 id="special">/gusta-yammy</h3>
+            <p class="pitch">Not sure what to work on next? Let it improve the product on its own.</p>
+            <p class="taste">You might taste something special.</p>
+            <p>No plan and no task list. Set a time, and Yammy looks for what to improve and serves each idea on its own plate. Taste them and keep the ones you like. What you don’t choose never reaches the product.</p>
+            <code class="cmd">/gusta-yammy</code>
+            <p class="small">With no time given, it looks for performance improvements for up to two hours.</p>
+          </div>
+          <figure class="frame"><div class="canvas"><img src="assets/img/see-candidates.webp" alt="Five small framed charts in a row. Two are lit and carry a gold rosette." width="1200" height="800" loading="lazy"></div></figure>
+        </aside>
+        <p class="note" data-reveal>In Codex they are <code>$gusta</code> and <code>$gusta-yammy</code>. The full flow is in the <a href="https://github.com/hetarho/gusta/blob/main/docs/workflow.md">workflow guide</a> (Korean).</p>
+      </div>
+    </section>
+
+    <section class="room" id="name">
+      <div class="wrap">
+        <p class="label" data-reveal>Room IV — The name</p>
+        <h2 data-reveal><i lang="la">Gusta</i>: taste it. <i lang="es">Me gusta</i>: I like it.</h2>
+        <p class="prose" data-reveal><i lang="la">Gusta</i> is Latin for “taste!”, and in Spanish <i lang="es">me gusta</i> means “I like it”. To taste, then pick what you like: the name stands for taste. The first letters of the motto spell GUSTA.</p>
+        <ol class="acrostic">
+          <li data-reveal><b class="foil">G</b><i lang="la">gustum</i><span>taste</span></li>
+          <li data-reveal><b class="foil">U</b><i lang="la">usque</i><span>continuously</span></li>
+          <li data-reveal><b class="foil">S</b><i lang="la">sere</i><span>sow and cultivate</span></li>
+          <li data-reveal><b class="foil">T</b><i lang="la">tuum</i><span>yours</span></li>
+          <li data-reveal><b class="foil">A</b><i lang="la">aperi</i><span>open</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="room alt" id="start">
+      <div class="wrap">
+        <p class="label" data-reveal>Room V — Start</p>
+        <h2 data-reveal>Start now.</h2>
+        <ol class="steps">
+          <li data-reveal>
+            <h3>Install</h3>
+            <p>You need Git, Node.js 20+ and either Claude Code or Codex, the two tools GUSTA supports today. Run these at the root of your repository. The project can use any language.</p>
+            <pre class="term"><code>npx @haeram/gusta@latest install
+npx @haeram/gusta@latest check</code></pre>
+          </li>
+          <li data-reveal>
+            <h3>Commit the skills and open a new chat</h3>
+            <p>Review and commit the installed skills in <code>.claude/skills/</code>, <code>.codex/skills/</code> and <code>.codex/gusta/</code> along with <code>.gusta-lock.json</code>.</p>
+          </li>
+          <li data-reveal>
+            <h3>Say what you want</h3>
+            <p>In Codex, use <code>$gusta</code>.</p>
+            <pre class="term"><code>/gusta I want to filter the list by date.</code></pre>
+          </li>
+        </ol>
+        <p class="note" data-reveal>Unattended coding sessions run commands without approval by default. <a href="https://github.com/hetarho/gusta#check-the-defaults-before-you-run">Check the permission and remote defaults</a> before your first run.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p lang="la">Gustum usque sere, tuum aperi.</p>
+      <ul>
+        <li><a href="https://github.com/hetarho/gusta">GitHub</a></li>
+        <li><a href="https://www.npmjs.com/package/@haeram/gusta">npm</a></li>
+        <li><a href="https://github.com/hetarho/gusta/blob/main/docs/workflow.md">Guides (Korean)</a></li>
+        <li><a href="https://github.com/hetarho/gusta/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="https://github.com/hetarho/gusta/blob/main/LICENSE">MIT license</a></li>
+      </ul>
+      <small>Every picture in this museum was made by AI. Someone chose which ones to hang.</small>
+    </div>
+  </footer>
+</body>
+</html>
