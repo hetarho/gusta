@@ -231,7 +231,7 @@ npx @haeram/gusta toolkit status
 
 ## Yammy
 
-일반적인 실행은 `/gusta-yammy`가 담당합니다. 아래는 같은 clone에서 실행을 재개하거나 다른 기기에서 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
+일반적인 실행은 `/gusta-yammy`가 담당합니다. 아래는 실행을 재개하거나(다른 기기에서도) 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
 
 ```bash
 npx @haeram/gusta vibe yammy open --tag trial01 --hours 1.5 --json
@@ -242,11 +242,14 @@ npx @haeram/gusta vibe yammy next --tag trial01 --json
 npx @haeram/gusta vibe yammy close --tag trial01 --json
 npx @haeram/gusta vibe yammy list --tag trial01 --json
 npx @haeram/gusta vibe yammy pick --tag trial01 --commit <selected-sha> --json
+npx @haeram/gusta vibe yammy journal --file <name.jsonl> --json
 ```
 
 - `open`은 같은 tag면 원래 예산으로 재개합니다. `status`의 `remainingMs`·`canStart`로 새 배정 여부를 판단합니다. 보류한 초안은 `next --reason '<이유>'`로 남깁니다.
 - 작업 폴더 준비에 실패하면 `prepare-failed`가 남고 새 작업을 배정하거나 저장할 수 없습니다. 준비 명령을 고친 뒤 새 tag로 시작하세요. 마감 뒤에는 새 후보를 시작할 수 없지만, 이미 검토한 결과는 실행을 닫기 전까지 저장할 수 있습니다.
 - `save`의 [검토 JSON](../skills/gusta-self-improve/references/workflow.md)은 실제로 검토한 후보의 HEAD와 일치해야 합니다. 원격 실패는 `save --tag <tag>`로 같은 커밋을 재시도합니다.
+- `open`·`next`·`save`·`close`는 끝날 때마다 실행 기록과 미검토 후보의 커밋을 원격 `refs/gusta/yammy/<tag>/`에 올리고 `published`로 알립니다. 실패(`push-failed`)는 `next`의 명령으로 다시 올립니다. 실행 기록이 없는 기기에서는 `open --tag <같은 tag>`가 원격 사본을 받아 이어 갑니다. tag는 `list`의 `runs`에 있습니다(후보 목록과 따로 나옵니다). `remote-ahead`는 다른 기기가 더 진행했다는 뜻이며 `open`으로 먼저 받습니다. 미검토 커밋 없이 `close`하면 사본을 지우고 `remoteCopy.removed`로 알립니다.
+- `journal`은 [실험 기록](../skills/gusta-self-improve-remote/references/experiments.md)을 원격 `refs/gusta/journal/<파일 이름>`과 맞춥니다. 이 기기에 없는 줄은 받고 새 줄은 올립니다.
 - 자동 업로드를 끈 상태에서 저장한 후보는 같은 복제본에서 계속 고를 수 있습니다. 설정을 다시 켜도 이전 후보를 자동으로 올리지 않습니다. 업로드에 실패한 후보는 재시도가 성공할 때까지 목록에 나오지 않습니다.
 - `list`는 검토를 마친 후보만 반환합니다. `pick`은 사용자 선택마다 `--commit`을 반복하며 목록의 전체 SHA를 받습니다. 응답의 새 tag와 작업 공간에서 [검수](branching.md#검증과-push)합니다. 선택만으로는 통합이나 배포가 실행되지 않습니다.
 - 명시적인 배포 요청에는 `vibe deploy --verified-commit <landed-sha> --diff-base <pick-base> --wait-ci`로 양쪽 커밋을 확인합니다. 선택 밖의 변경이 있으면 일반 배포로 우회하지 않습니다.

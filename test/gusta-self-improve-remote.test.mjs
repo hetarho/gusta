@@ -126,9 +126,11 @@ test('the packaged command hashes contracts and returns semantic exit codes', as
   await writeFile(attemptFile, JSON.stringify(attempt))
   const accepted = await execute(process.execPath, [script, 'evaluate', contractFile, attemptFile, '--journal', path.join(root, 'attempts.jsonl')])
   assert.equal(JSON.parse(accepted.stdout).verdict, 'keep')
+  // A recorded attempt names the command that keeps the journal's remote copy; a bare comparison has none.
+  assert.equal(JSON.parse(accepted.stdout).next, `vibe yammy journal --file ${path.join(root, 'attempts.jsonl')}`)
   attempt.gate.passed = false
   await writeFile(attemptFile, JSON.stringify(attempt))
-  await assert.rejects(execute(process.execPath, [script, 'evaluate', contractFile, attemptFile]), (error) => error.code === 2 && JSON.parse(error.stdout).verdict === 'discard')
+  await assert.rejects(execute(process.execPath, [script, 'evaluate', contractFile, attemptFile]), (error) => error.code === 2 && JSON.parse(error.stdout).verdict === 'discard' && !('next' in JSON.parse(error.stdout)))
   attempt.gate.passed = null
   await writeFile(attemptFile, JSON.stringify(attempt))
   await assert.rejects(execute(process.execPath, [script, 'evaluate', contractFile, attemptFile]), (error) => error.code === 3 && JSON.parse(error.stdout).verdict === 'inconclusive')
