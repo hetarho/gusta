@@ -55,7 +55,7 @@ const renderEnv = (values) => Object.entries(values).map(([key, value]) => `${ke
 
 async function readEnvFile(file) {
   try { return parseEnv(await readFile(file, 'utf8')) } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return {}
+    if (error.code === 'ENOENT') return {}
     throw error
   }
 }
@@ -88,7 +88,10 @@ export async function removeKitSecrets(root, kit, { env = process.env } = {}) {
 // Every secret the installed kits declare (INTAKE.md) with its value on this device, or null.
 export async function readKitSecrets(root, { env = process.env } = {}) {
   const secrets = []
-  for (const { name, intake } of await readKits(root)) {
+  for (const { name, kit, intake } of await readKits(root)) {
+    if ((kit?.st?.startsWith('installed@') && !intake) || intake?.malformed.some((line) => /^- secret\b/.test(line))) {
+      throw new SkillPackageError(`spec/kits/${name}/INTAKE.md에서 툴킷 보호 설정을 확인할 수 없습니다.`)
+    }
     if (!intake?.secrets.length || !KIT_NAME.test(name)) continue
     const values = await readEnvFile(await secretsFile(root, name, { env }))
     for (const entry of intake.secrets) secrets.push({ kit: name, id: entry.id, env: entry.env, value: values[entry.env] ?? null, spendCap: entry.spendCap })
@@ -124,7 +127,7 @@ export async function spendStatus(root, { env = process.env } = {}) {
     const cap = { amount: secret.spendCap.amount, currency: secret.spendCap.currency }, entry = { kit: secret.kit, id: secret.id, cap, meter: secret.spendCap.meter }
     let text = null
     try { text = await readFile(path.join(root, secret.spendCap.meter), 'utf8') } catch (error) {
-      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') { status.push({ ...entry, spent: null, exceeded: true, error: error.message }); continue }
+      if (error.code !== 'ENOENT') { status.push({ ...entry, spent: null, exceeded: true, error: error.message }); continue }
     }
     if (text === null) { status.push({ ...entry, spent: 0, exceeded: false }); continue }
     let spent = null

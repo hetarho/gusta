@@ -204,3 +204,27 @@ test('outdated: lock 버전·npm 최신·그 사이 CHANGELOG 항목을 돌려�
   const offline = await packageVersions({ targetRoot: root }, { view: async () => { throw Object.assign(new Error('offline'), { stderr: 'ENOTFOUND' }) } })
   assert.deepEqual([offline.latest, offline.outdated, offline.error], [null, false, 'ENOTFOUND'])
 })
+
+test('duplicate settings never acknowledge an ineffective write', async (t) => {
+  const { root } = await fixture(t, 0)
+  const file = path.join(root, 'spec/SETTINGS.md')
+  const before = '# SETTINGS\n- session-push: true\n- session-push: true\n- permission-mode: bypass\n- permission-mode: bypass\n'
+  await writeFile(file, before)
+  const result = await vibeSettings({ root, set: ['session-push=false', 'permission-mode=acceptEdits'] })
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join(' '), /session-push/)
+  assert.match(result.errors.join(' '), /permission-mode/)
+  assert.deepEqual(result.changed, [])
+  assert.equal(await readFile(file, 'utf8'), before)
+  await assert.rejects(readSetting({ root }, 'session-push'), /SETTINGS/)
+  await assert.rejects(readSetting({ root }, 'permission-mode'), /SETTINGS/)
+})
+
+test('Windows settings keep their line endings and effective permissions', async (t) => {
+  const { root } = await fixture(t, 0)
+  const file = path.join(root, 'spec/SETTINGS.md')
+  await writeFile(file, '# SETTINGS\r\n- permission-mode: acceptEdits\r\n')
+  assert.equal(await readSetting({ root }, 'permission-mode'), 'acceptEdits')
+  assert.equal((await vibeSettings({ root, set: ['session-push=false'] })).ok, true)
+  assert.ok(!(await readFile(file, 'utf8')).replaceAll('\r\n', '').includes('\n'))
+})

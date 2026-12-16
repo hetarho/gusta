@@ -12,7 +12,7 @@ import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox, vibeLog } from '../src/vibe-inbox.mjs'
 import { vibePlanPush } from '../src/vibe-plan.mjs'
 import { vibeCheckpoint } from '../src/vibe.mjs'
-import { leakedCommits, leakedFiles } from '../src/secret-guard.mjs'
+import { leakedCommits, leakedFiles, openSecretGuard } from '../src/secret-guard.mjs'
 import { secretForms } from '../src/toolkit-secrets.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
 
@@ -196,4 +196,32 @@ test('a work branch cannot publish a kit secret removed from the tip but still p
   assert.equal(receipt.reason, 'secret-leak')
   assert.equal(carries(JSON.stringify(receipt)), false)
   assert.equal(await git(root, 'ls-remote', '--heads', 'origin', context.branch), '')
+})
+
+test('an unreadable kit directory stops the guard, spend checks and session publication', async (t) => {
+  const { root } = await fixture(t, 1)
+  const guard = await openSecretGuard(root)
+  assert.deepEqual(await guard.exceeded(), [])
+  await writeFile(path.join(root, 'spec/kits'), 'invalid directory')
+  await assert.rejects(openSecretGuard(root), { code: 'ENOTDIR' })
+  await assert.rejects(guard.exceeded(), { code: 'ENOTDIR' })
+  const result = await publishSessionBranch({ root, remote: 'origin', branch: 'work', branches: { sessionPush: true } },
+    { remote: async ([step]) => { assert.equal(step, 'ls-remote'); return '' } })
+  assert.equal(result.pushed, false)
+  assert.match(result.error, /ENOTDIR/)
+})
+
+for (const check of ['secrets', 'spending']) test(`a failed ${check} check stops the loop before dispatch`, async (t) => {
+  const { root } = await fixture(t, 1)
+  await git(root, 'switch', '-qc', 'feature')
+  let started = false
+  const stop = async () => { throw new Error('guard unavailable') }
+  const result = await vibeLoop({ targetRoot: root, tag: 'guard01', provider: 'codex', maxUnits: 1 }, {
+    ...base, secrets: check === 'secrets' ? stop : async () => ({ ...await openSecretGuard(root), exceeded: stop }),
+    execute: async () => { started = true },
+  })
+  assert.equal(started, false)
+  assert.equal(result.ok, false)
+  assert.equal(result.error, 'guard unavailable')
+  assert.equal(result.units, 0)
 })

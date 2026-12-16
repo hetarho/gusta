@@ -15,7 +15,8 @@ const cli = new URL('../bin/gusta.mjs', import.meta.url).pathname
 const hash = (text) => createHash('sha256').update(text).digest('hex')
 const filesOnly = { inspect: async ({ targetRoot }) => ({ targetRoot: await realpath(targetRoot), git: null }) }
 async function fixture(t) {
-  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-upgrade-context-')))
+  // Leave room for the Unix socket name under macOS temporary directories.
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-up-')))
   const root = path.join(directory, 'project')
   await mkdir(root)
   t.after(() => rm(directory, { recursive: true, force: true }))

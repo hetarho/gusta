@@ -1,10 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.22.4
+
+Released: 2026-12-16.
 
 - Codex lists only `$gusta` and `$gusta-yammy`. Run `gusta install` to move
   the 21 internal skills to `.codex/gusta/`, then start a new session.
   Use `$gusta start` or `$gusta sketch` to select a step directly.
+
+## 0.22.3
+
+Released: 2026-12-15.
+
+- Duplicate settings now block execution and edits until each key appears once. Settings retain CRLF line endings.
+- Skill checks and upgrades accept CRLF checkouts of LF text files. Partial upgrades record each agent's version, and `outdated` flags mixed installations.
+- Yammy blocks work after a failed setup and keeps locally saved candidates visible when upload settings change. A failed upload still requires a retry.
+- Solo integration recognizes held work already included in a newer remote commit.
+- Local planning can reserve task numbers with `plan: -`. Reservation errors distinguish remote refusals from competing writers.
+- Planning status reuses identical task trees across branches and limits concurrent Git reads.
+- Toolkit protection checks stop unattended work when secrets or spending limits cannot be checked.
+- The English and Korean quick starts now cover planning, execution, Yammy, permissions and remote saves.
 
 ## 0.22.2
 

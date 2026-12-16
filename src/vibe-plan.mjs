@@ -11,7 +11,7 @@ import { TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { openIntegration, gateExpired } from './integration-gate.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
-import { publishSessionBranch } from './session-publish.mjs'
+import { publishSessionBranch, runRemote } from './session-publish.mjs'
 
 // Planning documents have one home: the SETTINGS plan branch (unset: land, else the repository
 // default branch). Every checkout merges
@@ -249,10 +249,13 @@ export async function reserveTaskIds(options = {}) {
   const count = Number(options.count ?? 1)
   if (!Number.isSafeInteger(count) || count < 1 || count > 50) fail('--count에는 1~50이 필요합니다.')
   if (!/^[A-Za-z0-9]{2,8}$/.test(options.tag ?? '')) fail('--tag에는 영숫자 2-8자의 세션 tag가 필요합니다.')
-  const shared = Boolean(remote) && context.settings.values['coord-push']
+  // Local plans share reservations within this clone. Yammy still reserves across devices.
+  const shared = Boolean(remote && (context.plan || context.yammy)) && context.settings.values['coord-push']
+  const remoteReservations = async () => (await runRemote(context, ['ls-remote', remote, `${RESERVATION_PREFIX}*`]))
+    .split('\n').map((line) => line.split('\t')[1]).filter(Boolean)
   const width = (ids) => Math.max(3, ...ids.map((id) => String(id).length))
   for (let attempt = 0; attempt < 5; attempt++) {
-    const tip = context.yammy && !context.plan ? { commit: context.workspace.git.head, label: null } : await planTip(context)
+    const tip = !context.plan ? { commit: context.workspace.git.head, label: null } : await planTip(context)
     const used = []
     const names = (await git(root, ['ls-tree', '-r', '--name-only', tip.commit, '--', 'spec/tasks'])).split('\n').map((file) => path.basename(file))
     used.push(...names.map(idNumber))
@@ -261,7 +264,7 @@ export async function reserveTaskIds(options = {}) {
       if (tree.branch) used.push(...(await git(root, ['ls-tree', '-r', '--name-only', `refs/heads/${tree.branch}`, '--', 'spec/tasks'], [128]) ?? '').split('\n').map((file) => idNumber(path.basename(file))))
     }
     const local = (await git(root, ['for-each-ref', '--format=%(refname)', RESERVATION_PREFIX])).split('\n').filter(Boolean)
-    const remoteRefs = shared ? (await execute('git', ['-C', root, 'ls-remote', remote, `${RESERVATION_PREFIX}*`], { encoding: 'utf8' }).then(({ stdout }) => stdout, () => '')).split('\n').map((line) => line.split('\t')[1]).filter(Boolean) : []
+    const remoteRefs = shared ? await remoteReservations() : []
     used.push(...[...local, ...remoteRefs].map((ref) => idNumber(ref.slice(RESERVATION_PREFIX.length))))
     const max = Math.max(0, ...used.filter(Number.isSafeInteger))
     const digits = width([max + count])
@@ -278,11 +281,15 @@ export async function reserveTaskIds(options = {}) {
     }
     if (!shared) return { schemaVersion: 1, ok: true, ids, plan: tip.label, published: false }
     try {
-      await execute('git', ['-C', root, 'push', '--quiet', '--atomic', ...ids.map((id) => `--force-with-lease=${RESERVATION_PREFIX}${id}:`), remote, ...ids.map((id) => `${commit}:${RESERVATION_PREFIX}${id}`)], { encoding: 'utf8' })
+      await runRemote(context, ['push', '--quiet', '--atomic', ...ids.map((id) => `--force-with-lease=${RESERVATION_PREFIX}${id}:`), remote, ...ids.map((id) => `${commit}:${RESERVATION_PREFIX}${id}`)])
       return { schemaVersion: 1, ok: true, ids, plan: tip.label, published: true }
     } catch (error) {
-      for (const id of ids) await git(root, ['update-ref', '-d', `${RESERVATION_PREFIX}${id}`], [1]).catch(() => {})
-      if (!/rejected|stale info|already exists|fetch first/i.test(error.stderr ?? error.message)) return { schemaVersion: 1, ok: true, ids: [], published: false, error: (error.stderr || error.message).trim().slice(-400) }
+      for (const id of ids) await git(root, ['update-ref', '-d', `${RESERVATION_PREFIX}${id}`, commit])
+      // A policy refusal also says "rejected". Retry only if a requested ref now exists.
+      const claimed = new Set(await remoteReservations())
+      if (!ids.some((id) => claimed.has(RESERVATION_PREFIX + id))) {
+        fail('원격에 태스크 번호를 예약하지 못했습니다. 저장소 권한과 원격 정책, 연결 상태를 확인하세요.', [(error.stderr || error.message).trim().slice(-400)])
+      }
     }
   }
   return fail('태스크 번호를 예약하지 못했습니다(다른 기기가 계속 먼저 예약). 잠시 뒤 다시 실행하세요.')
@@ -299,12 +306,24 @@ export async function unpublishedPlanning(root, planCommit) {
     reserved.set(ref.slice(RESERVATION_PREFIX.length), { id: ref.slice(RESERVATION_PREFIX.length), tag, reservedAt: at, branches: [] })
   }
   if (!reserved.size) return []
-  const idsIn = async (commit) => new Set((await git(root, ['ls-tree', '-r', '--name-only', commit, '--', 'spec/tasks'], [128]) ?? '').split('\n').map((file) => path.posix.basename(file).split('.')[0]))
-  if (planCommit) for (const id of await idsIn(planCommit)) reserved.delete(id)
+  const idsIn = async (tree) => new Set((await git(root, ['ls-tree', '-rz', '--name-only', tree], [128]) ?? '')
+    .split('\0').map((file) => path.posix.basename(file).split('.')[0]).filter((id) => reserved.has(id)))
+  if (planCommit) for (const id of await idsIn(`${planCommit}:spec/tasks`)) reserved.delete(id)
   if (!reserved.size) return []
-  for (const ref of (await git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads'])).split('\n').filter(Boolean)) {
-    if (yammyBranch(ref.slice('refs/heads/'.length))) continue
-    for (const id of await idsIn(ref)) reserved.get(id)?.branches.push(ref.slice('refs/heads/'.length))
+  // Read each distinct task tree once, retaining every branch name in Git's original order.
+  const refs = (await git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads'])).split('\n')
+    .filter((ref) => ref && !yammyBranch(ref.slice('refs/heads/'.length)))
+  if (!refs.length) return []
+  const batch = await gitInput(root, ['cat-file', '--batch-check'], refs.map((ref) => `${ref}:spec/tasks\n`).join(''))
+  const trees = batch.toString().split('\n').map((line) => line.match(/^([0-9a-f]{40,64}) tree /)?.[1])
+  const unique = [...new Set(trees.filter(Boolean))], byTree = new Map()
+  // Bound Git processes even when every branch has a different tree.
+  const concurrency = 4
+  for (let i = 0; i < unique.length; i += concurrency) {
+    await Promise.all(unique.slice(i, i + concurrency).map(async (tree) => byTree.set(tree, await idsIn(tree))))
+  }
+  for (const [index, ref] of refs.entries()) {
+    for (const id of byTree.get(trees[index]) ?? []) reserved.get(id).branches.push(ref.slice('refs/heads/'.length))
   }
   return [...reserved.values()].filter((entry) => entry.branches.length)
 }
@@ -314,11 +333,11 @@ export async function unpublishedPlanning(root, planCommit) {
 export async function pruneReservations(options = {}) {
   const context = await planContext(options)
   const { root, remote } = context
-  const shared = Boolean(remote) && context.branches.coordPush
+  const shared = Boolean(remote && context.plan) && context.branches.coordPush
   const local = (await git(root, ['for-each-ref', '--format=%(refname) %(committerdate:unix)', RESERVATION_PREFIX])).split('\n').filter(Boolean).map((line) => line.split(' '))
   const remoteRefs = shared ? (await execute('git', ['-C', root, 'ls-remote', remote, `${RESERVATION_PREFIX}*`], { encoding: 'utf8' }).then(({ stdout }) => stdout, () => '')).split('\n').map((line) => line.split('\t')[1]).filter(Boolean) : []
   if (!local.length && !remoteRefs.length) return { pruned: [], kept: [] }
-  const tip = await planTip(context).catch(() => null)
+  const tip = context.plan ? await planTip(context).catch(() => null) : null
   const planned = new Set(tip ? (await git(root, ['ls-tree', '-r', '--name-only', tip.commit, '--', 'spec/tasks'])).split('\n').map((file) => path.basename(file).match(/^(T\d+)\./)?.[1]).filter(Boolean) : [])
   const weekAgo = Date.now() / 1000 - 7 * 24 * 3600
   const gone = new Set([...local.filter(([ref, time]) => planned.has(ref.slice(RESERVATION_PREFIX.length)) || Number(time) < weekAgo).map(([ref]) => ref),

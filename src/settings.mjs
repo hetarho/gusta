@@ -68,18 +68,25 @@ const coerce = (raw) => raw === 'true' ? true : raw === 'false' ? false : raw
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 
 export function parseSettings(text) {
-  const values = {}, errors = [], unknown = []
-  for (const line of text.split('\n')) {
+  const values = {}, errors = [], unknown = [], seen = new Set(), duplicates = new Set()
+  const lines = text.split(/\r?\n/)
+  for (const line of lines) {
     const match = line.match(LINE)
     if (!match) continue
     const [, key, raw] = match
     if (!Object.hasOwn(SETTINGS, key)) { unknown.push(key); continue }
+    if (seen.has(key)) {
+      errors.push(`Duplicate setting ${key}. Keep one line per key.`)
+      duplicates.add(key)
+      continue
+    }
+    seen.add(key)
     const value = coerce(raw)
     if (!SETTINGS[key].accepts(value)) errors.push(`${key}: ${raw || '(empty)'} (${SETTINGS[key].values})`)
     else values[key] = value
   }
-  if (text.trim() && !text.split('\n').includes(TITLE)) errors.push(`title is not '${TITLE}'`)
-  return { values, errors, unknown }
+  if (text.trim() && !lines.includes(TITLE)) errors.push(`title is not '${TITLE}'`)
+  return { values, errors, unknown, ...(duplicates.size ? { duplicates: [...duplicates] } : {}) }
 }
 
 // STATE cfg push/plan before they moved here (read only while SETTINGS lacks the key; migrate moves them).
@@ -178,13 +185,14 @@ function renderLine(key, value) {
 // Replace each key's line in place (keeping everything else), or append it; a new file gets
 // the title and preamble. The caller commits.
 export function applySettings(text, changes) {
-  const lines = text === null ? [TITLE, PREAMBLE, ''] : text.replace(/\n$/, '').split('\n')
+  const eol = text?.includes('\r\n') ? '\r\n' : '\n'
+  const lines = text === null ? [TITLE, PREAMBLE, ''] : text.replace(/\r?\n$/, '').split(/\r?\n/)
   for (const [key, value] of Object.entries(changes)) {
     const index = lines.findIndex((line) => line.match(LINE)?.[1] === key)
     if (index === -1) lines.push(renderLine(key, value))
     else lines[index] = renderLine(key, value)
   }
-  return `${lines.join('\n')}\n`
+  return lines.join(eol) + eol
 }
 
 function parseChanges(pairs = []) {
@@ -203,6 +211,7 @@ export async function writeSettings(root, changes) {
   const file = path.join(root, SETTINGS_FILE)
   const before = await readOptional(file)
   const parsed = before === null ? { values: {} } : parseSettings(before)
+  if (parsed.duplicates) return []
   const changed = Object.keys(changes).filter((key) => before === null || parsed.values[key] !== changes[key])
   if (changed.length) {
     await mkdir(path.dirname(file), { recursive: true })

@@ -7,7 +7,7 @@ import { inspectWorkspace, git, showMany } from './workspace.mjs'
 import { legacyCfg, parseSettings, applySettings, effectiveSettings, SETTINGS_FILE } from './settings.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
-import { LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
+import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, legacySections } from './coord-doc.mjs'
 import { COORD_BRANCH, openCoord } from './coord-branch.mjs'
@@ -325,11 +325,22 @@ export async function packageVersions(options = {}, { view = (name) => execute('
   const workspace = await inspectWorkspace(options)
   const root = workspace.git?.root ?? workspace.targetRoot
   const lock = await readOptional(path.join(root, LOCK_FILE))
-  let installed = null
-  try { installed = lock ? JSON.parse(lock).packageVersion ?? null : null } catch { installed = null }
+  let metadata
+  try { metadata = JSON.parse(lock ?? 'null') } catch { metadata = null }
+  // Older locks have only packageVersion. After a partial update, report
+  // changes from the oldest installed agent so no migration is missed.
+  const agentVersions = {}
+  for (const agent of Object.keys(AGENT_CONFIG)) {
+    const version = metadata?.agentVersions?.[agent]
+    if (typeof version === 'string') agentVersions[agent] = version
+  }
+  const versions = Object.values(agentVersions)
+  const installed = versions.length ? versions.reduce((a, b) => newer(a, b) ? b : a)
+    : typeof metadata?.packageVersion === 'string' ? metadata.packageVersion : null
+  const mixed = new Set(versions).size > 1
   const running = (await getPackageInfo()).version
   let latest = null, error = null
   try { latest = await view(PACKAGE_NAME) } catch (caught) { error = (caught.stderr || caught.message || '').trim().slice(-300) }
   const changes = installed ? changesSince(await readOptional(CHANGELOG) ?? '', installed, running) : []
-  return { schemaVersion: 1, ok: true, installed, running, latest, outdated: Boolean(latest && (!installed || newer(latest, installed))), changes, error }
+  return { schemaVersion: 1, ok: true, installed, agentVersions, mixed, running, latest, outdated: mixed || Boolean(latest && (!installed || newer(latest, installed))), changes, error }
 }

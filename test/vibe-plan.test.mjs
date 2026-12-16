@@ -3,8 +3,9 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, rename, realpath, access } fro
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { execute, git, machines } from './helpers/vibe-fixture.mjs'
-import { vibePlanSync, vibePlanPush } from '../src/vibe-plan.mjs'
+import { execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
+import { vibeSettings } from '../src/settings.mjs'
+import { reserveTaskIds, unpublishedPlanning, RESERVATION_PREFIX, vibePlanSync, vibePlanPush } from '../src/vibe-plan.mjs'
 
 const STATE = `# STATE
 > state
@@ -156,7 +157,6 @@ test('cfg plan이 -이면 아무것도 하지 않는다', async (t) => {
 
 test('vibe status shows reserved tasks committed here but never published to the plan branch, until plan-push', async (t) => {
   const { one } = await project(t)
-  const { reserveTaskIds } = await import('../src/vibe-plan.mjs')
   const { vibeStatus } = await import('../src/vibe.mjs')
   const { ids } = await reserveTaskIds({ targetRoot: one, tag: 'aaaa' })
   assert.deepEqual(ids, ['T002'])
@@ -174,7 +174,6 @@ test('vibe status shows reserved tasks committed here but never published to the
 
 test('vibe task reserve hands each number out once: across devices through the remote, past this clone\'s unpublished tasks', async (t) => {
   const { a, b } = await machines(t)
-  const { reserveTaskIds } = await import('../src/vibe-plan.mjs')
   const first = await reserveTaskIds({ targetRoot: a, tag: 'aaaa', count: 2 })
   assert.deepEqual([first.ids, first.published], [['T003', 'T004'], true])
   // The other device has not fetched anything: the remote reservations still keep it off those numbers.
@@ -229,4 +228,44 @@ test('a local-only planning branch saves a remote spec-only history and retry ne
   assert.equal(await git(origin, 'rev-parse', branch + '^'), head)
   assert.equal(await git(origin, 'rev-parse', 'main'), original)
   assert.equal(await git(origin, 'branch', '--list', 'planning'), '')
+})
+
+test('reserved work on shared task trees lists every local branch except Yammy', async (t) => {
+  const { one } = await project(t, { remote: false })
+  const { ids: [id] } = await reserveTaskIds({ targetRoot: one, tag: 'tree01' })
+  await writeFile(path.join(one, 'spec/tasks', `${id}.item.md`), 'example')
+  await git(one, 'add', '.')
+  await git(one, 'commit', '-qm', 'plan')
+  await git(one, 'branch', 'shared')
+  await git(one, 'branch', 'yammy/test01/1')
+  for (const base of [null, 'main', 'missing']) {
+    const tasks = await unpublishedPlanning(one, base)
+    assert.deepEqual(tasks.map((item) => item.branches), [['feat-one', 'shared']])
+  }
+  assert.deepEqual(await unpublishedPlanning(one, 'shared'), [])
+})
+
+test('a remote policy refusal releases local reservations and reports the real failure', async (t) => {
+  const { a, remote } = await machines(t)
+  await mkdir(path.join(remote, 'hooks'), { recursive: true })
+  await writeFile(path.join(remote, 'hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  await assert.rejects(reserveTaskIds({ targetRoot: a, tag: 'deny01', count: 2 }), /원격 정책/)
+  assert.equal(await git(a, 'for-each-ref', '--format=%(refname)', RESERVATION_PREFIX), '')
+})
+
+test('a single local planning writer can reserve successive numbers with plan disabled', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  const origin = path.join(temporary, 'remote.git')
+  await execute('git', ['init', '-q', '--bare', origin])
+  await git(root, 'remote', 'add', 'origin', origin)
+  await vibeSettings({ root, set: ['plan=-'] })
+  const options = { targetRoot: root, tag: 'test01' }
+  const first = await reserveTaskIds(options)
+  const next = await reserveTaskIds(options)
+  assert.equal(first.published, false)
+  assert.equal(next.published, false)
+  assert.equal(first.ids.length, 1)
+  assert.equal(next.ids.length, 1)
+  assert.notEqual(first.ids[0], next.ids[0])
+  assert.equal(await git(origin, 'for-each-ref', '--format=%(refname)'), '')
 })
