@@ -58,9 +58,11 @@ export async function retrySessionPush(options) {
   const state = await readFile(file, 'utf8').then(JSON.parse).catch(() => null)
   const copy = state?.sessionBranch
   if (!state || state.running !== false || state.secretLeak || state.tag !== tag || state.cwd !== context.root ||
-      copy?.reason !== 'push-failed' || copy.remote !== context.remote || copy.branch !== context.branch || copy.head !== context.workspace.git.head) {
+      ![copy, copy?.record].some((part) => part?.reason === 'push-failed') || copy.remote !== context.remote || copy.branch !== context.branch || copy.head !== context.workspace.git.head) {
     throw new SkillPackageError('이 작업 공간과 현재 커밋에 일치하는 마감 업로드 실패 기록이 없습니다.')
   }
-  const sessionBranch = await publishSessionBranch(context, { head: copy.head })
-  return { schemaVersion: 1, ok: sessionBranch.pushed, sessionBranch }
+  // The loop's work copy is its branch, then its kept snapshots and ladder (loop-remote.mjs imports this module).
+  const { withRecord, portable } = await import('./loop-remote.mjs')
+  const sessionBranch = (await withRecord(context, await publishSessionBranch(context, { head: copy.head }), { tag, record: portable(state, context.branch) })).receipt
+  return { schemaVersion: 1, ok: sessionBranch.pushed && sessionBranch.record?.pushed !== false, sessionBranch }
 }

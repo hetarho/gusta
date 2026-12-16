@@ -14,6 +14,7 @@ import { coordView } from './vibe-coord.mjs'
 import { isStale } from './coord-doc.mjs'
 import { pruneReservations } from './vibe-plan.mjs'
 import { openIntegration } from './integration-gate.mjs'
+import { dropLoopCopy, recordedTags, recordedBranch } from './loop-remote.mjs'
 
 // prune-branches (spec/SETTINGS.md): once work ends, the CLI deletes what it created and nothing
 // still needs — worktrees, branches, checkpoint refs and wip/* snapshots. Anything holding commits
@@ -180,13 +181,13 @@ async function pruneWip(context, tag) {
 // stays, with the reason. A session whose HEAD land holds can still be at work.
 async function pruneSessions(context, held = new Map()) {
   const { root, remote } = context
-  const pruned = [], kept = []
+  const pruned = [], kept = [], tags = []
   const land = context.branches.land ?? context.branches.landTarget
-  if (!land) return { pruned, kept }
+  if (!land) return { pruned, kept, tags }
   const tracking = remote ? `refs/remotes/${remote}/${land}` : null
   const fetched = tracking ? await fetchBranch(root, remote, `refs/heads/${land}`, tracking).catch(() => false) : false
   const landRef = fetched ? tracking : `refs/heads/${land}`
-  if (!(await commitOf(root, landRef))) return { pruned, kept }
+  if (!(await commitOf(root, landRef))) return { pruned, kept, tags }
   const view = await coordView(context, { fetch: false }).catch(() => null)
   // Participants of the shared gate, as this clone last saw them: working or ready means a live session.
   const shared = await openIntegration(context).then((store) => store.read({ fetch: false })).catch((error) => ({ ok: false, error: error.message }))
@@ -209,6 +210,7 @@ async function pruneSessions(context, held = new Map()) {
     if (await exists(tree.path)) await git(root, ['worktree', 'remove', '--force', tree.path])
     else await git(root, ['worktree', 'prune'])
     await git(root, ['branch', '-D', tree.branch]); pruned.push(tree.path, tree.branch)
+    if (tag) tags.push(tag)
     // A local landing cannot replace the last remote copy. Delete only the remote tip we
     // proved to be in remote land, even if another device advances it during cleanup.
     if (remote && fetched) {
@@ -216,6 +218,32 @@ async function pruneSessions(context, held = new Map()) {
       const tip = (await git(root, ['ls-remote', '--heads', remote, ref], [2, 128]))?.split(/\s/)[0]
       if (tip && await commitOf(root, tip) && await contains(root, tip, tracking) && await git(root, ['push', '--quiet', `--force-with-lease=${ref}:${tip}`, remote, `:${ref}`], [1, 128]) !== null) pruned.push(`${remote}/${tree.branch}`)
     }
+  }
+  return { pruned, kept, tags }
+}
+
+// What a loop session left beside its branch — the snapshots of its unfinished units and the record
+// another device goes on from (loop-remote.mjs) — goes, here and on the remote, once the session's
+// checkout and branch are gone. tags: the sessions this sweep removed. A tag an earlier sweep could not
+// finish is found by the record this device still holds for it.
+async function pruneLoopCopies(context, tags) {
+  const { root } = context, pruned = [], kept = []
+  const candidates = [...new Set([...tags, ...await recordedTags(root)])]
+  if (!candidates.length) return { pruned, kept }
+  const view = await coordView(context, { fetch: false })
+  const here = new Set()
+  for (const tree of context.workspace.git.worktrees) {
+    const gitDir = tree.path && await exists(tree.path) ? (await git(tree.path, ['rev-parse', '--absolute-git-dir'], [128]).catch(() => null))?.trim() : null
+    const tag = gitDir ? JSON.parse(await readFile(path.join(gitDir, 'gusta-session.json'), 'utf8').catch(() => '{}')).tag : null
+    if (tag) here.add(tag)
+  }
+  for (const tag of candidates) {
+    if (here.has(tag)) continue
+    // Found by its record alone: only when that record's work branch is gone from this device.
+    const branch = tags.includes(tag) ? null : await recordedBranch(root, tag)
+    if (!tags.includes(tag) && (!branch || await commitOf(root, `refs/heads/${branch}`))) continue
+    const copy = await dropLoopCopy(context, tag, { keep: (ref) => view.doc.inbox.some((line) => line.includes(ref)) })
+    pruned.push(...copy.pruned); kept.push(...copy.kept)
   }
   return { pruned, kept }
 }
@@ -279,7 +307,8 @@ export async function vibePrune(options = {}) {
   const held = await heldByWork(context)
   for (const entry of work.kept) if (entry.path && !held.has(path.resolve(entry.path))) held.set(path.resolve(entry.path), entry.reason)
   const sessions = await pruneSessions(context, held).catch((error) => ({ pruned: [], kept: [{ path: 'session worktrees', reason: error.message }] }))
+  const copies = await pruneLoopCopies(context, sessions.tags ?? []).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/units/*', reason: error.message }] }))
   const sketches = await pruneSketches(context).catch((error) => ({ pruned: [], kept: [{ ref: `${SKETCH_BRANCH}*`, reason: error.message }] }))
-  const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept, ...sketches.kept]
-  return { schemaVersion: 1, ok: true, pruned: [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...sketches.pruned], cleaned: work.cleaned, kept: kept.slice(0, 20), keptCount: kept.length }
+  const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept, ...copies.kept, ...sketches.kept]
+  return { schemaVersion: 1, ok: true, pruned: [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned], cleaned: work.cleaned, kept: kept.slice(0, 20), keptCount: kept.length }
 }

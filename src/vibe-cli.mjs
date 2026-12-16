@@ -65,7 +65,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 마감이 지난 실패 관문은 다음 finish·withdraw·plan-push가 expired로 옮긴다
   vibe loop --tag <tag> [--max-units 100] [--max-hours 8]
     [--deadline <ISO>] [--final-reserve-hours <measured>] [--batch-size 3] [--permission-mode bypass|acceptEdits] [--allow-tool <rule> ...]
-    [--verify <batch command> ...] [--push-each-unit] [--detach] [--dry-run] [--adapter <json-file>] [--notify-command <command>] [--json]
+    [--verify <batch command> ...] [--no-push-each-unit] [--detach] [--dry-run] [--adapter <json-file>] [--notify-command <command>] [--json]
     [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>]] [--effort low|medium|high|xhigh|max|ultra]
                                                 --dry-run --json의 launch.command를 launch.wait 방식으로 실행한다.
                                                 종료 결과는 objectiveComplete와 continuation(kind: done|run|user, next)를 담는다.
@@ -78,7 +78,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 끝 예약(실측 전체 검증+영향 범위 수정 단위+CI)에는 새 단위 없이 공유 통합 관문·수정
                                                 --tasks: 그 태스크(와 이번 실행이 그것을 위해 만든 태스크)만, 끝나면 마감 관문
                                                 --request-file <path>: 그 요청을 첫 단위가 기획(SSOT·태스크·plan-push)하고, 만들거나 고친 태스크와 그 dep만 실행
-                                                session-push 기본 true: 마감한 작업 브랜치를 원격에 보존(sessionBranch). --push-each-unit도 land는 마감 때만 반영
+                                                session-push 기본 true: 단위마다, 그리고 어떻게 멈추든 작업 브랜치·남은 스냅샷·사다리를 원격 작업 사본으로
+                                                올린다(결과 sessionBranch와 그 record; land는 마감 때만). --no-push-each-unit: 멈출 때만 올린다
+                                                다른 기기는 같은 tag로 vibe session open 뒤 vibe loop를 실행하면 그 사본을 합쳐 멈춘 지점부터 잇는다
                                                 --timeout-ms: 단위 하나의 상한(explore는 timebox+30분). 넘기거나 단위가 continue로
                                                 끝나면 새 단위가 이어받고, 다시 그러면 쪼개고, 그래도 안 끝나면 주차. loop는 계속
                                                 단위가 남긴 미커밋 변경은 결과와 무관하게 스냅샷(refs/gusta/units)으로 넘긴다
@@ -93,7 +95,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 모델 호출 없이 그 사건(또는 종료·대기 끝)까지 기다려 사건 한 줄과 cursor를 돌려준다.
                                                 진행 보고: 백그라운드로 걸어 두고, 돌아올 때마다 한 줄 보고 후 --after <cursor>로 다시 건다
                                                 현재 run(--run: detach 출력의 runId, 없으면 loop.json의 run)의 사건만 센다
-  vibe loop --tag <tag> --recover-metadata     종료된 호스트의 정확히 소유한 메타데이터만 복구; 작업 재시작 없음
+  vibe loop --tag <tag> --recover-metadata     종료된 호스트의 정확히 소유한 메타데이터만 복구하고 작업 사본을 원격에 올린다(sessionBranch); 작업 재시작 없음
   vibe ci wait [--commit HEAD] [--branch <branch>] [--repo owner/repo]
     [--diff-base <sha>] [--timeout-ms 3600000] [--no-run-ms 120000] [--poll-ms 15000]
                                                 확인하지 못하면 통과가 아니라 unchecked: reason이 actions-not-run(인증된 조회에 실행 없음)·no-run-on-public-page(인증 없이
@@ -154,7 +156,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe checkpoint --tag <tag> [--message <text>] [--handoff] [--next <text>]
                                                 작업 트리 스냅샷을 wip/<tag>로 보존. --handoff는 최종 검증 없이 명시한 원격 인계(push false여도 WIP만 push).
                                                 이 세션 행의 커밋·at도 갱신해 올린다(오래 걸리는 작업이 죽은 세션으로 보이지 않게)
-  vibe prune [--tag <tag>] [--work <name>]      마감 정리: 합쳐진 작업 묶음·단위의 worktree·브랜치, 이 세션의 wip/<tag>.
+  vibe prune [--tag <tag>] [--work <name>]      마감 정리: 합쳐진 작업 묶음·단위의 worktree·브랜치, 이 세션의 wip/<tag>,
+                                                반영된 loop 세션의 스냅샷·기록(refs/gusta/units·loops, 원격 포함; -leak은 보존).
                                                 spec/SETTINGS.md prune-branches가 false면 건너뜀. 안 합쳐진 커밋·미커밋 변경은 보존
   vibe settings [--set <key>=<value> ...]       spec/SETTINGS.md의 유효 설정(없으면 기본값) 보기·바꾸기 (커밋은 호출자)
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
