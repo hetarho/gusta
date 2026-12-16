@@ -1,12 +1,14 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
+import { homedir } from 'node:os'
+import { randomUUID } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, isBranch } from './spec-format.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
+import { AGENT_TOOLS, COORDINATORS } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
-// A missing file or key means the default, so projects need no migration when a key is added.
+// Missing project keys inherit the user setting before the package default.
 // `?` marks a choice nobody made yet: gusta-init asks for it before work starts.
 const oneOf = (...values) => ({ values: values.join('|'), accepts: (value) => values.includes(value) })
 const branchOr = (...special) => ({ values: `${special.join('|')}|<branch>`, accepts: (value) => special.includes(value) || (isBranch(value) && !['true', 'false'].includes(value)) })
@@ -60,23 +62,25 @@ export const SETTINGS = {
     note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. Every candidate still needs a user selection' },
   agents: { default: '?', required: true, values: '?|<claude,codex in fallback order>', accepts: (value) => value === '?' || agentList(value) !== null,
     note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
-  orchestrator: { default: 'off', ...oneOf('off', ...AGENT_TOOLS, ...CHAT_TOOLS),
-    note: 'terminal coordinator. google and openrouter use built-in chat. off = show help. Calling a skill always keeps the current session as coordinator. Worker routing follows agents' },
+  orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS),
+    note: 'terminal coordinator. agy opens Antigravity CLI with the shared skill. google and openrouter use built-in chat. off = show help. Calling a skill always keeps the current session as coordinator. Worker routing follows agents' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
-const PREAMBLE = '> Package behavior the owner chose. Show or change with /gusta preference (`vibe settings`); decide unset (?) keys with /gusta init. A missing key uses its default.'
+const PREAMBLE = '> Package behavior the owner chose. Show or change with /gusta preference (`vibe settings`); decide unset (?) keys with /gusta init. Missing keys inherit global preferences, then package defaults.'
 const LINE = /^-\s+([\w-]+):\s*([^#]*?)\s*(?:#.*)?$/
+const keysIn = text => new Set((text ?? '').split(/\r?\n/).map(line => line.match(LINE)?.[1]).filter(Boolean))
 const coerce = (raw) => raw === 'true' ? true : raw === 'false' ? false : raw
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 
-export function parseSettings(text) {
+export function parseSettings(text, ignored = new Set()) {
   const values = {}, errors = [], unknown = [], seen = new Set(), duplicates = new Set()
   const lines = text.split(/\r?\n/)
   for (const line of lines) {
     const match = line.match(LINE)
     if (!match) continue
     const [, key, raw] = match
+    if (ignored.has(key)) continue
     if (!Object.hasOwn(SETTINGS, key)) { unknown.push(key); continue }
     if (seen.has(key)) {
       errors.push(`Duplicate setting ${key}. Keep one line per key.`)
@@ -105,16 +109,27 @@ export function legacyCfg(stateText) {
 // Every key with its effective value and source. Branch keys fall back to the legacy STATE cfg:
 // cfg push <branch> meant "land on <branch> and push it"; cfg plan named the planning branch.
 // An invalid value fails closed: callers that act on a setting must not guess what the owner meant.
-export function effectiveSettings(text, stateText = null) {
+export function effectiveSettings(text, stateText = null, globalText = null) {
   const parsed = text === null ? { values: {}, errors: [], unknown: [] } : parseSettings(text)
   const legacy = legacyCfg(stateText)
   const legacyPush = isBranch(legacy.push) && !['-', '?'].includes(legacy.push) ? legacy.push : null
   const fallback = { land: legacyPush, push: legacyPush ? true : undefined, plan: legacy.plan && legacy.plan !== '?' && SETTINGS.plan.accepts(legacy.plan) ? legacy.plan : null }
+  // Only absent keys inherit. An explicit "?", false, or invalid project value
+  // must never enable a global action. Legacy branch choices are local too.
+  let inherited = {}
+  if (globalText) {
+    const shadowed = keysIn(text)
+    for (const [key, value] of Object.entries(fallback)) if (value != null) shadowed.add(key)
+    const global = parseSettings(globalText, shadowed)
+    inherited = global.values
+    parsed.errors.push(...global.errors.map(error => `global: ${error}`))
+  }
   const settings = Object.entries(SETTINGS).map(([key, spec]) => {
     const fromFile = Object.hasOwn(parsed.values, key) && !(parsed.values[key] === '?' && fallback[key] != null)
     const fromLegacy = !fromFile && fallback[key] != null
-    const value = fromFile ? parsed.values[key] : fromLegacy ? fallback[key] : spec.default
-    return { key, value, default: spec.default, source: fromFile ? 'file' : fromLegacy ? 'legacy-cfg' : 'default', values: spec.values, note: spec.note }
+    const source = fromFile ? 'file' : fromLegacy ? 'legacy-cfg' : Object.hasOwn(inherited, key) ? 'global' : 'default'
+    const value = fromFile ? parsed.values[key] : fromLegacy ? fallback[key] : inherited[key] ?? spec.default
+    return { key, value, default: spec.default, source, values: spec.values, note: spec.note }
   })
   const unset = settings.filter((entry) => SETTINGS[entry.key].required && entry.value === '?').map((entry) => entry.key)
   const legacyKeys = ['push', 'plan'].filter((key) => legacy[key] !== null)
@@ -146,6 +161,20 @@ async function readOptional(file) {
   }
 }
 
+export function globalSettingsFile() {
+  const base = process.env.XDG_CONFIG_HOME
+  return path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), '.config'), 'gusta', 'SETTINGS.md')
+}
+
+export const readGlobalSettings = () => readOptional(globalSettingsFile())
+
+async function resolveSettings(root) {
+  const [local, state, global] = await Promise.all([
+    readOptional(path.join(root, SETTINGS_FILE)), readOptional(path.join(root, 'spec/STATE.md')), readGlobalSettings(),
+  ])
+  return effectiveSettings(local, state, global)
+}
+
 async function settingsRoot(options) {
   if (options.root) return options.root
   const workspace = await inspectWorkspace(options)
@@ -154,8 +183,11 @@ async function settingsRoot(options) {
 
 export async function readSettings(options) {
   const root = await settingsRoot(options)
-  const result = effectiveSettings(await readOptional(path.join(root, SETTINGS_FILE)), await readOptional(path.join(root, 'spec/STATE.md')))
-  if (result.errors.length) fail(`${SETTINGS_FILE} 값이 잘못됐습니다. /gusta preference로 고치세요.`, result.errors)
+  const result = await resolveSettings(root)
+  if (result.errors.length) {
+    const global = result.errors.some(message => message.startsWith('global:'))
+    fail(`${global ? globalSettingsFile() : SETTINGS_FILE} 값이 잘못됐습니다. /gusta preference로 고치세요.`, result.errors)
+  }
   return { ...result, values: Object.fromEntries(result.settings.map((entry) => [entry.key, entry.value])) }
 }
 
@@ -187,9 +219,9 @@ function renderLine(key, value) {
 
 // Replace each key's line in place (keeping everything else), or append it; a new file gets
 // the title and preamble. The caller commits.
-export function applySettings(text, changes) {
+export function applySettings(text, changes, unset = []) {
   const eol = text?.includes('\r\n') ? '\r\n' : '\n'
-  const lines = text === null ? [TITLE, PREAMBLE, ''] : text.replace(/\r?\n$/, '').split(/\r?\n/)
+  const lines = text === null ? [TITLE, PREAMBLE, ''] : text.replace(/\r?\n$/, '').split(/\r?\n/).filter(line => !unset.includes(line.match(LINE)?.[1]))
   for (const [key, value] of Object.entries(changes)) {
     const index = lines.findIndex((line) => line.match(LINE)?.[1] === key)
     if (index === -1) lines.push(renderLine(key, value))
@@ -210,24 +242,47 @@ function parseChanges(pairs = []) {
   return changes
 }
 
-export async function writeSettings(root, changes) {
-  const file = path.join(root, SETTINGS_FILE)
-  const before = await readOptional(file)
-  const parsed = before === null ? { values: {} } : parseSettings(before)
-  if (parsed.duplicates) return []
-  const changed = Object.keys(changes).filter((key) => before === null || parsed.values[key] !== changes[key])
-  if (changed.length) {
-    await mkdir(path.dirname(file), { recursive: true })
-    await writeFile(file, applySettings(before, Object.fromEntries(changed.map((key) => [key, changes[key]]))))
+async function editSettings(file, changes, unset = [], global = false) {
+  for (const key of unset) {
+    if (!Object.hasOwn(SETTINGS, key)) fail(`알 수 없는 설정: ${key}`)
+    if (Object.hasOwn(changes, key)) fail(`같은 설정을 지정하고 해제할 수 없습니다: ${key}`)
   }
-  return changed
+  if (!Object.keys(changes).length && !unset.length) return []
+  const before = await readOptional(file)
+  const parsed = parseSettings(before ?? '')
+  if (parsed.duplicates) return []
+  const changed = Object.keys(changes).filter(key => parsed.values[key] !== changes[key])
+  const present = keysIn(before)
+  const removed = [...new Set(unset)].filter(key => present.has(key))
+  if (!changed.length && !removed.length) return []
+  const text = applySettings(before, Object.fromEntries(changed.map(key => [key, changes[key]])), removed)
+  await mkdir(path.dirname(file), { recursive: true, ...(global ? { mode: 0o700 } : {}) })
+  if (global) {
+    const temp = `${file}.${randomUUID()}.tmp`
+    try {
+      await writeFile(temp, text, { flag: 'wx', mode: 0o600 })
+      await rename(temp, file)
+    } finally { await rm(temp, { force: true }) }
+  } else await writeFile(file, text)
+  return [...changed, ...removed]
 }
 
-// vibe settings [--set key=value ...]: show the effective settings; --set writes spec/SETTINGS.md.
+export async function writeSettings(root, changes) {
+  return editSettings(path.join(root, SETTINGS_FILE), changes)
+}
+
 export async function vibeSettings(options = {}) {
   const changes = parseChanges(options.set)
+  if (options.global) {
+    if (options.targetRoot !== undefined) fail('--global과 --target은 함께 사용할 수 없습니다.')
+    const file = globalSettingsFile()
+    const changed = await editSettings(file, changes, options.unset, true)
+    const result = effectiveSettings(await readGlobalSettings())
+    for (const entry of result.settings) if (entry.source === 'file') entry.source = 'global'
+    return { schemaVersion: 1, ok: !result.errors.length, file, ...result, changed }
+  }
   const root = await settingsRoot(options)
-  const changed = await writeSettings(root, changes)
-  const result = effectiveSettings(await readOptional(path.join(root, SETTINGS_FILE)), await readOptional(path.join(root, 'spec/STATE.md')))
+  const changed = await editSettings(path.join(root, SETTINGS_FILE), changes, options.unset)
+  const result = await resolveSettings(root)
   return { schemaVersion: 1, ok: !result.errors.length, file: SETTINGS_FILE, ...result, changed }
 }

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute } from './helpers/vibe-fixture.mjs'
+import { agentPrompt } from '../src/agent-adapter.mjs'
 import { installSkills } from '../src/installer.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 
@@ -13,9 +14,9 @@ async function setup(t) {
   const bin = path.join(temporary, 'tools')
   await mkdir(bin)
   const log = path.join(temporary, 'calls')
-  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH }
+  const env = { ...process.env, XDG_CONFIG_HOME: path.join(temporary, 'config'), PATH: bin + path.delimiter + process.env.PATH }
   for (const key of ['GUSTA_ORCHESTRATOR', 'GUSTA_ROLE', 'GUSTA_VIBE_UNIT']) delete env[key]
-  for (const name of ['codex', 'claude']) {
+  for (const name of ['codex', 'claude', 'agy', 'copilot', 'gemini', 'opencode']) {
     await writeFile(path.join(bin, name), `#!/usr/bin/env node
 require('node:fs').appendFileSync(${JSON.stringify(log)},JSON.stringify({provider:'${name}',args:process.argv.slice(2),cwd:process.cwd(),owner:process.env.GUSTA_ORCHESTRATOR})+'\\n')
 process.exitCode=Number(process.env.TEST_CHILD_CODE ?? 0)
@@ -60,3 +61,72 @@ for (const [provider, entry, other] of [['codex', '$gusta', 'claude'], ['claude'
     assert.deepEqual(calls, [entry, entry + ' ' + request].map(prompt => ({ provider, args: [prompt], cwd: root, owner: provider })))
   })
 }
+
+test('shared skill hosts use their own interactive CLI and never replace a skill session or select workers', async t => {
+  const { root, run, log, env } = await setup(t)
+  await run(['preference', '--global', '--set', 'orchestrator=agy', '--set', 'agents=codex'])
+  await assert.rejects(run(['run', '--dry-run']), /install --agent agy/)
+  await run(['install', '--agent', 'agy'])
+  const read = file => readFile(path.join(root, file), 'utf8')
+  const lock = await read('.gusta-lock.json')
+  assert.deepEqual(JSON.parse(lock).agents, ['shared'])
+  assert.deepEqual((await readdir(path.join(root, '.agents/skills'))).sort(), ['gusta', 'gusta-yammy'])
+  assert.equal((await readdir(path.join(root, '.agents/gusta'))).length, 21)
+  assert.match(await read('.agents/skills/gusta/SKILL.md'), /\.agents\/gusta\/gusta-<name>\/SKILL.md/)
+  assert.match(await read('.agents/skills/gusta-yammy/SKILL.md'), /\.agents\/gusta\/gusta-self-improve\/SKILL.md/)
+  assert.match(await read('.agents/skills/gusta/agents/openai.yaml'), /Gusta/)
+  assert.doesNotMatch(await read('.agents/skills/gusta/SKILL.md'), /^argument-hint:/m)
+  assert.doesNotMatch(await read('.agents/gusta/gusta-start/SKILL.md'), /^user-invocable:/m)
+  await assert.rejects(read('spec/SETTINGS.md'), { code: 'ENOENT' })
+  const prompt = await agentPrompt({ role: 'unit', workspace: root, tag: 'planning' }, 'codex')
+  assert.match(prompt, /\.agents\/gusta\/gusta-start\/references/)
+  for (const host of ['google', 'cursor', 'copilot', 'gemini', 'opencode', 'shared']) await run(['check', '--agent', host])
+  await run(['install'])
+  assert.equal(await read('.gusta-lock.json'), lock)
+  await assert.rejects(run([], { env: { ...env, GUSTA_ORCHESTRATOR: 'codex' } }), /다시 열 수 없습니다/)
+  const args = '한 줄\n--help $(exit 3)'
+  const calls = []
+  for (const [name, flag] of [['agy', '--prompt-interactive'], ['copilot', '-i'], ['gemini', '--prompt-interactive'], ['opencode', '--prompt']]) {
+    if (name !== 'agy') await run(['preference', '--set', 'orchestrator=' + name])
+    const plan = JSON.parse((await run(['run', '--dry-run'])).stdout)
+    assert.deepEqual([plan.orchestrator, plan.skill, plan.modelRequests], [name, path.join('.agents', 'skills', 'gusta', 'SKILL.md'), 0])
+    if (name === 'agy') {
+      assert.equal(plan.entry, '/gusta')
+      await assert.rejects(readFile(log), { code: 'ENOENT' })
+      await run([])
+      calls.push({ provider: name, args: [flag, '/gusta'], cwd: root, owner: name })
+    }
+    await run(['run', '--', args], { cwd: path.join(root, 'spec') })
+    calls.push({ provider: name, args: [flag, plan.entry + ' ' + args], cwd: root, owner: name })
+  }
+  assert.deepEqual((await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line)), calls)
+  await run(['preference', '--unset', 'orchestrator'])
+  const values = JSON.parse((await run(['preference', '--json'])).stdout).settings
+  assert.equal(values.find(s => s.key === 'agents').value, 'codex')
+  assert.equal(values.find(s => s.key === 'orchestrator').value, 'agy')
+  assert.match((await run(['preference'])).stdout, /^orchestrator\s+agy\s+global$/m)
+  await run(['preference', '--set', 'orchestrator=codex'])
+  assert.equal(JSON.parse((await run(['run', '--dry-run'])).stdout).skill, path.join('.agents', 'skills', 'gusta', 'SKILL.md'))
+  await assert.rejects(run(['preference', '--set', 'agents=agy']))
+  await run(['preference', '--set', 'agent-block=true'])
+  const result = JSON.parse((await run(['agent-block', '--json'])).stdout)
+  assert.deepEqual(result.files.map(file => file.path), ['AGENTS.md'])
+  await run(['check'])
+})
+
+test('shared skills can be added to an existing installation without opting in other tools or replacing local edits', async t => {
+  const { root, run } = await setup(t)
+  await run(['install', '--agent', 'claude'])
+  await run(['install'])
+  const target = path.join(root, '.agents/skills/gusta/SKILL.md')
+  await assert.rejects(readFile(target), { code: 'ENOENT' })
+  await run(['install', '--agent', 'shared', '--dry-run'])
+  await assert.rejects(readFile(target), { code: 'ENOENT' })
+  await run(['install', '--agent', 'shared'])
+  await run(['check'])
+  const lock = JSON.parse(await readFile(path.join(root, '.gusta-lock.json'), 'utf8'))
+  assert.deepEqual(lock.agents, ['claude', 'shared'])
+  await writeFile(target, 'local entry')
+  await assert.rejects(run(['install']), /충돌/)
+  assert.equal(await readFile(target, 'utf8'), 'local entry')
+})

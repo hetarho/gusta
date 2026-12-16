@@ -27,20 +27,29 @@ function toNativePath(portablePath) {
 }
 
 function normalizeAgents(agents, files) {
-  // Older update skills pass no --agent. Only a fresh install defaults to both.
-  if (agents === undefined) {
-    const installed = agentsForFiles(files)
-    return installed.length ? installed : Object.keys(AGENT_CONFIG).sort()
+  // Codex discovers both .codex/skills and .agents/skills. Pick one physical
+  // layout so adding a shared client doesn't list every command twice.
+  const installed = agentsForFiles(files)
+  const selected = new Set(agents ?? (installed.length ? installed : ['claude', 'shared']))
+  if (selected.has('codex') && (selected.has('shared') || installed.includes('shared'))) {
+    selected.delete('codex')
+    selected.add('shared')
   }
-  const uniqueAgents = [...new Set(agents)]
+  const uniqueAgents = [...selected]
   if (uniqueAgents.length === 0) {
     throw new SkillPackageError('설치하거나 검사할 에이전트를 하나 이상 선택해야 합니다.')
   }
-  const invalid = uniqueAgents.filter((agent) => !AGENT_CONFIG[agent])
+  const invalid = uniqueAgents.filter((agent) => !Object.hasOwn(AGENT_CONFIG, agent))
   if (invalid.length > 0) {
     throw new SkillPackageError(`지원하지 않는 에이전트입니다: ${invalid.join(', ')}`)
   }
   return uniqueAgents.sort()
+}
+
+// Switching to shared replaces only lock-owned Codex files, after the same
+// conflict checks as an ordinary update. Untracked files never enter the plan.
+function managedRoots(agents) {
+  return skillRoots(agents.includes('shared') ? [...agents, 'codex'] : agents)
 }
 
 function selectedRoot(relativePath, roots) {
@@ -160,6 +169,14 @@ async function readDestinationState(absolutePath) {
   }
 }
 
+// Some clients enforce the open skill schema. Strip only host-specific YAML
+// directives from shared copies. Discovery of private skills is path-based.
+function portableSkill(contents) {
+  const text = contents.toString('utf8')
+  return Buffer.from(text.replace(/^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/, header =>
+    header.replace(/^(?:argument-hint|user-invocable):[^\n]*\n/gm, '')))
+}
+
 async function createDesiredFiles({ skillsRoot, agents }) {
   const skills = await discoverSkills({ skillsRoot })
   const desired = new Map()
@@ -170,7 +187,8 @@ async function createDesiredFiles({ skillsRoot, agents }) {
       const root = skill.metadata.userInvocable ? publicRoot : internalRoot
       for (const file of skill.files) {
         if (!include(file.relativePath)) continue
-        const contents = await readFile(file.absolutePath)
+        const bytes = await readFile(file.absolutePath)
+        const contents = agent === 'shared' && file.relativePath === 'SKILL.md' ? portableSkill(bytes) : bytes
         const relativePath = `${root}/${skill.name}/${file.relativePath}`
         desired.set(relativePath, {
           contents,
@@ -211,7 +229,7 @@ export async function installSkills({
   const lock = await readLock(resolvedTarget)
   const selectedAgents = normalizeAgents(agents, lock.files)
   const { desired, skills } = await createDesiredFiles({ skillsRoot, agents: selectedAgents })
-  const roots = skillRoots(selectedAgents)
+  const roots = managedRoots(selectedAgents)
   const previousSelected = new Map(
     Object.entries(lock.files).filter(([relativePath]) => selectedRoot(relativePath, roots)),
   )
@@ -345,7 +363,7 @@ export async function checkSkills({
     else if (!current.matches(source.hash)) mismatches.push({ type: 'changed', relativePath })
   }
 
-  const roots = skillRoots(selectedAgents)
+  const roots = managedRoots(selectedAgents)
   for (const relativePath of Object.keys(lock.files)) {
     if (selectedRoot(relativePath, roots) && !desired.has(relativePath)) {
       await assertSafeDestinationParents(resolvedTarget, relativePath)

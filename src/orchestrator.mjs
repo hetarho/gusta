@@ -4,7 +4,7 @@ import { constants } from 'node:os'
 import path from 'node:path'
 import { AGENT_CONFIG } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { PROVIDERS, openRouterModel, openRouterStatus } from './providers.mjs'
+import { COORDINATORS, SHARED_CLIENTS, PROVIDERS, openRouterModel, openRouterStatus } from './providers.mjs'
 import { googleStatus, requireGoogle, googleModel } from './google.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
@@ -18,13 +18,13 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const provider = await readSetting({ root }, 'orchestrator')
   if (provider === 'off') {
     if (bare) return null
-    throw new SkillPackageError('터미널 조정자를 먼저 설정하세요. gusta vibe settings --set orchestrator=claude|codex|google|openrouter')
+    throw new SkillPackageError(`터미널 조정자를 먼저 설정하세요. gusta preference --set orchestrator=${COORDINATORS.join('|')}`)
   }
   if (!dryRun && (env.GUSTA_ORCHESTRATOR || env.GUSTA_VIBE_UNIT || env.GUSTA_ROLE)) {
     throw new SkillPackageError('이미 실행 중인 세션에서는 조정자를 다시 열 수 없습니다. 현재 대화의 GUSTA 스킬을 사용하세요.')
   }
 
-  if (PROVIDERS[provider].builtin) {
+  if (PROVIDERS[provider]?.builtin) {
     const google = provider === 'google'
     const status = google ? await googleStatus(env) : openRouterStatus(env)
     if (google) {
@@ -38,17 +38,21 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     return runChat({ root, provider, model, request, env: { ...env, GUSTA_ORCHESTRATOR: provider } }, deps)
   }
   if (model !== undefined) throw new SkillPackageError('--model은 내장 대화(google, openrouter)에서만 사용할 수 있습니다.')
-  const entry = PROVIDERS[provider].entry
-  const skill = path.join(AGENT_CONFIG[provider].root, 'gusta', 'SKILL.md')
-  const installed = await stat(path.join(root, skill)).then((file) => file.isFile(), (error) => {
-    if (error.code === 'ENOENT') return false
-    throw error
-  })
-  if (!installed) throw new SkillPackageError(`${skill}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
+  const client = SHARED_CLIENTS[provider]
+  const entry = (client ?? PROVIDERS[provider]).entry
+  const layouts = client ? ['shared'] : provider === 'codex' ? ['codex', 'shared'] : [provider]
+  const candidates = layouts.map(layout => path.join(AGENT_CONFIG[layout].root, 'gusta', 'SKILL.md'))
+  let skill
+  for (const candidate of candidates) {
+    try {
+      if ((await stat(path.join(root, candidate))).isFile()) { skill = candidate; break }
+    } catch (error) { if (error.code !== 'ENOENT') throw error }
+  }
+  if (!skill) throw new SkillPackageError(`${candidates.join(' 또는 ')}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
   if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, modelRequests: 0 }
   const prompt = request ? `${entry} ${request}` : entry
   const exitCode = await new Promise((resolve, reject) => {
-    const child = launch(provider, [prompt], {
+    const child = launch(provider, client ? [client.flag, prompt] : [prompt], {
       cwd: root, stdio: 'inherit', shell: false, env: { ...env, GUSTA_ORCHESTRATOR: provider },
     })
     child.once('error', (error) => reject(error.code === 'ENOENT'

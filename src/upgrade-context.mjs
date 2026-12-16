@@ -3,7 +3,7 @@ import { constants } from 'node:fs'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { inspectWorkspace, git, gitInput } from './workspace.mjs'
-import { effectiveSettings, SETTINGS_FILE } from './settings.mjs'
+import { effectiveSettings, readGlobalSettings, SETTINGS_FILE } from './settings.mjs'
 import { LOCK_FILE, PACKAGE_NAME } from './constants.mjs'
 import { isSafeLockPath } from './installer.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -189,7 +189,7 @@ export async function upgradeContext(options = {}, injected = {}) {
     } catch (error) { problem(LOCK_FILE, error) }
   }
   const unavailable = [SETTINGS_FILE, 'spec/STATE.md'].filter((name) => entries.some((entry) => entry.path === name && !['text', 'instruction', 'missing'].includes(entry.kind)))
-  const settings = unavailable.length ? { available: false, unavailable } : { available: true, ...effectiveSettings(contents.get(SETTINGS_FILE) ?? null, contents.get('spec/STATE.md') ?? null) }
+  const settings = unavailable.length ? { available: false, unavailable } : { available: true, ...effectiveSettings(contents.get(SETTINGS_FILE) ?? null, contents.get('spec/STATE.md') ?? null, await readGlobalSettings()) }
   for (const message of settings.errors ?? []) problem(SETTINGS_FILE, { code: 'INVALID_SETTINGS', message })
   if (workspace.git) {
     try {

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
@@ -197,12 +197,21 @@ async function unitSkills(job, root) {
   return { note: `${close} ${other}`, text: `\n\ngusta-implement-task skill (already loaded):\n${body}` }
 }
 
+// A shared-only install can still hand a unit, implementation or review to a local CLI.
+async function promptSkillRoot(workspace, provider) {
+  const config = AGENT_CONFIG[provider] ?? AGENT_CONFIG.claude
+  const own = config.internalRoot ?? config.root
+  const shared = AGENT_CONFIG.shared.internalRoot
+  const installed = root => stat(path.join(workspace, root, 'gusta-start/SKILL.md')).then(file => file.isFile(), () => false)
+  if (await installed(own)) return own
+  return await installed(shared) ? shared : own
+}
+
 // The full prompt a session gets; A/B runs save it next to their log for debugging.
 export async function agentPrompt(job, provider = 'claude') {
-  const config = AGENT_CONFIG[provider] ?? AGENT_CONFIG.claude
-  const root = config.internalRoot ?? config.root
   if (job.role === 'unit') {
     if (!job.workspace || job.resume) fail('단위는 workspace와 새 세션이 필요합니다 (resume 금지).')
+    const root = await promptSkillRoot(job.workspace, provider)
     // A unit runs one task or one planning slice: it gets the unit contract, not the whole gusta-start
     // skill, whose start-conversation steps a unit never takes.
     const contract = await readFile(new URL('../skills/gusta-start/references/unit.md', import.meta.url), 'utf8')
@@ -240,6 +249,7 @@ export async function agentPrompt(job, provider = 'claude') {
     const what = job.directive?.note ? `Coordinator note: ${job.directive.note}` : job.correction ? 'Fix the correction findings in the assignment first.' : `Continue with taskId ${job.taskId}.`
     return `${override}\nContinue the same assignment in this workspace. ${what} The planning branch has been merged into your workspace where needed; re-read only the files the note or the brief names.\n\n${assignment}`
   }
+  const root = await promptSkillRoot(job.workspace, provider)
   const name = job.role === 'worker' ? 'gusta-implement-task' : 'gusta-review-task'
   const skill = await readFile(new URL(`../skills/${name}/SKILL.md`, import.meta.url), 'utf8')
   const reference = job.role === 'worker' ? await readFile(new URL('../skills/gusta-implement-task/references/work-group.md', import.meta.url), 'utf8') : ''

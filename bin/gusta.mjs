@@ -1,20 +1,26 @@
 #!/usr/bin/env node
 
 import { SkillPackageError } from '../src/errors.mjs'
+import { AGENT_CONFIG } from '../src/constants.mjs'
+import { COORDINATORS, SHARED_CLIENTS } from '../src/providers.mjs'
+
+const installations = { all: Object.keys(AGENT_CONFIG), both: ['claude', 'codex'], claude: ['claude'], codex: ['codex'], shared: ['shared'] }
+for (const name of [...Object.keys(SHARED_CLIENTS), 'google', 'cursor']) installations[name] = installations.shared
 
 const HELP = `GUSTA — Gustum usque sere, tuum aperi.
 A kit for product engineers who curate: AI makes the options, you choose.
 
-기획·구현은 /gusta, 자율 개선은 /gusta-yammy로 부릅니다 (Codex는 $gusta, $gusta-yammy). 아래는 설치·검증·세션 도구 CLI입니다.
+기획·구현은 /gusta, 자율 개선은 /gusta-yammy로 부릅니다 (Codex는 $gusta, $gusta-yammy). agy에서도 /gusta로 시작합니다. 터미널에서는 gusta preference로 조정자를 설정하세요.
 
 사용법:
   gusta                             설정한 대화형 조정자 열기 (기본: 도움말)
   gusta run [--target <path>] [--model <id>] [--dry-run] [-- <요청>]
-                                    gusta vibe settings --set orchestrator=claude|codex|google|openrouter|off
+                                    gusta preference --set orchestrator=${COORDINATORS.join('|')}|off
+  gusta preference [--global] [--set key=value ...] [--unset key ...] [--json]
   gusta list
   gusta validate [--allow-empty]
-  gusta install [--target <path>] [--agent both|claude|codex] [--dry-run] [--force]
-  gusta check [--target <path>] [--agent both|claude|codex]
+  gusta install [--target <path>] [--agent <name>] [--dry-run] [--force]
+  gusta check [--target <path>] [--agent <name>]
   gusta agent-block [--target <path>] [--check] [--remove] [--json]
                                  CLAUDE.md/AGENTS.md의 gusta 관리 블록을 마커 사이에만 적용 (SETTINGS agent-block이 true일 때만 씀)
   gusta agents [--target <path>] [--json]
@@ -38,7 +44,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
 
 옵션:
   --target <path>  설치·검사·조회할 프로젝트 (기본값: 현재 폴더)
-  --agent <name>   claude, codex 또는 both (처음은 both, 이후에는 설치된 도구)
+  --agent <name>   ${Object.keys(installations).join(', ')} (처음은 all, 이후에는 설치된 도구)
   --dry-run        파일을 바꾸지 않고 설치 계획만 출력
   --force          충돌한 로컬 파일을 패키지 버전으로 교체
   --allow-empty    validate에서 빈 skills/ 폴더 허용
@@ -94,10 +100,8 @@ function parseOptions(args, command) {
       index += consumed
     } else if (argument === '--agent' || argument.startsWith('--agent=')) {
       const { value, consumed } = takeValue(args, index, '--agent')
-      if (!['both', 'claude', 'codex'].includes(value)) {
-        throw new SkillPackageError(`--agent는 both, claude, codex 중 하나여야 합니다: ${value}`)
-      }
-      options.agents = value === 'both' ? ['claude', 'codex'] : [value]
+      if (!Object.hasOwn(installations, value)) throw new SkillPackageError(`--agent는 ${Object.keys(installations).join(', ')} 중 하나여야 합니다: ${value}`)
+      options.agents = installations[value]
       index += consumed
     } else {
       throw new SkillPackageError(`알 수 없는 옵션입니다: ${argument}`)
@@ -139,6 +143,7 @@ async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
   if (command === 'work') return (await import('../src/work-cli.mjs')).runWorkCLI(rawArgs)
+  if (command === 'preference') return (await import('../src/vibe-cli.mjs')).runVibeCLI(['settings', ...rawArgs], { preference: true })
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
   const bare = process.argv.length === 2
@@ -193,9 +198,10 @@ async function main() {
     const { openRouterStatus } = await import('../src/providers.mjs')
     const { googleStatus } = await import('../src/google.mjs')
     const [catalog, google] = await Promise.all([agentCatalog(options), googleStatus()])
-    const result = { ...catalog, google, openrouter: openRouterStatus() }
+    const result = { ...catalog, google, openrouter: openRouterStatus(), coordinators: COORDINATORS }
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     else {
+      process.stdout.write(`터미널 조정자 선택 (orchestrator): ${result.coordinators.join(', ')}\n`)
       process.stdout.write(`SETTINGS agents: ${result.agents?.join(',') ?? (result.unset ? '미정 (/gusta init)' : '-')}\n`)
       for (const tool of result.tools) {
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'

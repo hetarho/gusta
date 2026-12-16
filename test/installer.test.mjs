@@ -26,7 +26,7 @@ async function createFixture() {
   return { root, skillsRoot, targetRoot, skillRoot }
 }
 
-test('하나의 원본을 Claude와 Codex 구조에 맞게 설치한다', async () => {
+test('새 프로젝트에 Claude, Codex와 공용 스킬을 설치한다', async () => {
   const fixture = await createFixture()
   const result = await installSkills({
     skillsRoot: fixture.skillsRoot,
@@ -45,20 +45,21 @@ test('하나의 원본을 Claude와 Codex 구조에 맞게 설치한다', async 
   )
   assert.match(
     await readFile(
-      path.join(fixture.targetRoot, '.codex/skills/create-plan/agents/openai.yaml'),
+      path.join(fixture.targetRoot, '.agents/skills/create-plan/agents/openai.yaml'),
       'utf8',
     ),
     /display_name/,
   )
   const lock = JSON.parse(await readFile(path.join(fixture.targetRoot, LOCK_FILE), 'utf8'))
   assert.equal(lock.packageVersion, '1.0.0')
-  assert.deepEqual(lock.agents, ['claude', 'codex'])
+  assert.deepEqual(lock.agents, ['claude', 'shared'])
+  await assert.rejects(readdir(path.join(fixture.targetRoot, '.codex/skills')), { code: 'ENOENT' })
 })
 
 test('Codex에는 두 진입점만 보이고 두 진입점에서 내부 스킬과 자료를 읽을 수 있다', async (t) => {
   const targetRoot = await mkdtemp(path.join(os.tmpdir(), 'gusta-layout-'))
   t.after(() => rm(targetRoot, { recursive: true, force: true }))
-  const { skillNames } = await installSkills({ targetRoot })
+  const { skillNames } = await installSkills({ targetRoot, agents: ['claude', 'codex'] })
   const entries = ['gusta', 'gusta-yammy']
   const internal = skillNames.filter((name) => !entries.includes(name))
   const list = async (root) => (await readdir(path.join(targetRoot, root))).sort()
@@ -90,7 +91,7 @@ test('Codex 갱신은 잠금 파일에 기록된 내부 스킬만 옮기며 로�
   const old = path.join(targetRoot, '.codex/skills/create-plan')
   const moved = path.join(targetRoot, '.codex/gusta/create-plan')
   const lock = () => readFile(path.join(targetRoot, LOCK_FILE), 'utf8')
-  await installSkills(fixture)
+  await installSkills({ ...fixture, agents: ['claude', 'codex'] })
   const before = await lock()
   const original = await readFile(path.join(skillRoot, 'SKILL.md'), 'utf8')
   await writeFile(path.join(skillRoot, 'SKILL.md'), original.replace('description:', 'user-invocable: false\ndescription:'))
@@ -160,7 +161,7 @@ test('소비자 프로젝트의 로컬 수정은 --force 없이는 덮어쓰지 
     targetRoot: fixture.targetRoot,
     packageVersion: '1.0.0',
   })
-  const installedSkill = path.join(fixture.targetRoot, '.codex/skills/create-plan/SKILL.md')
+  const installedSkill = path.join(fixture.targetRoot, '.agents/skills/create-plan/SKILL.md')
   await writeFile(installedSkill, 'local edit\n')
 
   await assert.rejects(
@@ -211,7 +212,7 @@ test('0.5 → 0.6 lock upgrades both agents and new references without overwriti
   await mkdir(path.join(fixture.targetRoot, 'spec'), { recursive: true })
   const format = path.join(fixture.targetRoot, 'spec/FORMAT.md')
   await writeFile(format, '# Project notation\ncustom contracts\n')
-  await installSkills({ ...fixture, packageVersion: '0.5.0' })
+  await installSkills({ ...fixture, agents: ['claude', 'codex'], packageVersion: '0.5.0' })
   await mkdir(path.join(fixture.skillRoot, 'references'))
   await writeFile(path.join(fixture.skillRoot, 'references/tiers.md'), '# Conditional verification\n')
   await installSkills({ ...fixture, packageVersion: '0.6.0' })
@@ -242,7 +243,7 @@ test('partial upgrades keep the version of an unselected agent even on legacy lo
   const fixture = await createFixture()
   const file = path.join(fixture.targetRoot, LOCK_FILE)
   const check = () => packageVersions({ targetRoot: fixture.targetRoot }, { view: async () => '1.1.0' })
-  await installSkills({ ...fixture, packageVersion: '1.0.0' })
+  await installSkills({ ...fixture, agents: ['claude', 'codex'], packageVersion: '1.0.0' })
   const lock = JSON.parse(await readFile(file, 'utf8'))
   delete lock.agentVersions
   await writeFile(file, JSON.stringify(lock))
@@ -253,4 +254,27 @@ test('partial upgrades keep the version of an unselected agent even on legacy lo
   await installSkills({ ...fixture, agents: ['claude'], packageVersion: '1.1.0' })
   const both = await check()
   assert.deepEqual([both.installed, both.mixed, both.outdated], ['1.1.0', false, false])
+})
+
+test('공용 설치로 전환하면 Codex의 중복 진입점만 정리하고 수정본과 관리 밖 파일을 보존한다', async t => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const file = path.join(fixture.targetRoot, '.codex/skills/create-plan/SKILL.md')
+  const note = path.join(path.dirname(file), 'notes.md')
+  await installSkills({ ...fixture, agents: ['codex'] })
+  const original = await readFile(file)
+  await writeFile(note, 'owner notes')
+  await writeFile(file, 'custom')
+  const shared = { ...fixture, agents: ['shared'] }
+  await assert.rejects(installSkills(shared), /충돌/)
+  assert.equal(await readFile(file, 'utf8'), 'custom')
+  await writeFile(file, original)
+  assert.equal((await installSkills({ ...shared, dryRun: true })).counts.remove, 3)
+  assert.deepEqual(await installedAgents(fixture.targetRoot), ['codex'])
+  await installSkills(shared)
+  await assert.rejects(readFile(file), { code: 'ENOENT' })
+  assert.equal(await readFile(note, 'utf8'), 'owner notes')
+  assert.deepEqual(await installedAgents(fixture.targetRoot), ['shared'])
+  assert.ok((await checkSkills({ ...fixture, agents: ['codex'] })).ok)
+  assert.equal((await installSkills({ ...fixture, agents: ['codex'] })).counts.create, 0)
 })

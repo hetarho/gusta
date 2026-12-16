@@ -1,21 +1,25 @@
 ---
 name: gusta-preference
 description: >-
-  spec/SETTINGS.md를 표로 보여 주고 사용자가 말한 값만 바꾼다. 미정 설정을 처음 정하는 일은 gusta-init.
+  프로젝트·전역 설정을 표로 보여 주고 사용자가 말한 값만 바꾼다. 미정 설정을 처음 정하는 일은 gusta-init.
 user-invocable: false
 ---
 
 # gusta-preference — 패키지 동작 설정
 
-**역할: 설정 안내.** `spec/SETTINGS.md`를 보여 주고 사용자가 말하거나 승인한 값만 바꾼다.
+**역할: 설정 안내.** 유효한 값과 출처를 보여 주고 사용자가 말하거나 승인한 값만 바꾼다.
 
-## 1. 보기
+## 1. 범위와 조회
+- 기본 범위는 프로젝트다. 프로젝트에 없는 키만 전역값을 쓰고, 두 곳 다 없으면 기본값을 쓴다. 명시한 `?`·`off`·`false`도 프로젝트 선택이다.
+- 전역·모든 프로젝트·`--global` 요청이면 `npx @haeram/gusta preference --global --json`으로 조회한다. 바꿀 때는 같은 명령에 `--set <key>=<value>`, 전역값을 지울 때는 `--unset <key>`를 붙인다. 저장 위치·영향을 알리고 종료한다. 프로젝트 파일과 Git은 건드리지 않는다.
+- 전역 설정은 해당 키가 없는 모든 프로젝트에 적용된다. 권한·원격 발행·자동 실행에 영향을 주는 변경은 적용 범위와 효과를 먼저 설명한다.
 - `npx @haeram/gusta vibe settings --json`을 한 번 실행해 `settings`를 표(키 | 값 | 기본값 | 출처 | 뜻)로 보여 준다. 뜻은 `note`를 cfg.lang으로 옮긴다. 출처가 `legacy-cfg`이면 `npx @haeram/gusta migrate`로 옮기라고 알린다. 값이 `?`인 키는 gusta-init으로 정한다.
 - `errors`가 있으면 그 줄과 허용 값(`values`)을 알린다.
 - 인자 없이 불렸으면 여기서 끝낸다(바꿀지 묻지 않는다).
 
 ## 2. 바꾸기
-- `orchestrator`는 다음 터미널 대화를 정한다. 스킬을 부른 현재 대화와 자동 배정 목록 `agents`는 유지한다. Google·OpenRouter로 설정할 때도 `agents`에 추가하지 않는다.
+- 전역값을 다시 따르려면 아래 프로젝트 변경 절차에서 `--set` 대신 `--unset <key>`를 쓴다. 지운 뒤의 유효값과 출처를 확인한다.
+- `orchestrator`는 다음 터미널 대화를 정한다. 스킬을 부른 현재 대화와 자동 배정 목록 `agents`는 유지한다. `agy`는 Antigravity CLI에서 스킬을 연다. `google`·`openrouter`는 내장 대화를 연다. `agents`는 Claude·Codex의 작업 배정 순서다.
 - 쓰기·커밋 전에 land·deploy·plan·기본 브랜치 위라면 자기 소유 하위 브랜치로 옮긴다(다른 세션·미커밋 사용자 변경은 건드리지 않는다).
 - 그 설정에 겹치는 지침·활성 문서·실행 근거를 [프로젝트 규칙 대조](../gusta-update/references/project-rules.md)대로 확인하고, 정책 차이는 맞추는 안과 영향을 보여 주고 묻는다.
 - 승인한 키·값만 `vibe settings --set <key>=<value> --json`으로 쓰고 SETTINGS.md를 직접 편집하지 않는다. 승인된 운영 문서도 맞추고, SSOT 정책 변경은 gusta-update-ssot로 한다.

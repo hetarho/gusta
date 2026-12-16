@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import path from 'node:path'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
-import { legacyCfg, parseSettings, applySettings, effectiveSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
+import { legacyCfg, parseSettings, applySettings, effectiveSettings, readGlobalSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
@@ -250,7 +250,8 @@ export async function migrateSpec(options = {}, deps = {}) {
   const disk = { state: await readOptional(files.state), settings: await readOptional(files.settings) }
   if (disk.state === null) throw new SkillPackageError('spec/STATE.md가 없습니다. 새 프로젝트는 gusta-create-architecture로 시작하세요.')
   // Invalid owner choices are evidence to preserve, not absent keys for a migration to fill.
-  const before = effectiveSettings(disk.settings, disk.state)
+  const global = await readGlobalSettings()
+  const before = effectiveSettings(disk.settings, disk.state, global)
   const invalidInput = before.errors.length > 0
   const chosen = (key, fallback) => before.settings.find((entry) => entry.key === key)?.value ?? fallback
   const coord = invalidInput || !workspace.git ? null
@@ -262,7 +263,7 @@ export async function migrateSpec(options = {}, deps = {}) {
   const history = coord ? await historyOf() : undefined
   const original = { ...disk, sessions: held.text, ...(history ? { history } : {}) }
   const { result: current, applied: ran } = invalidInput ? { result: original, applied: [] } : runMigrations(original)
-  const settings = effectiveSettings(current.settings, current.state)
+  const settings = effectiveSettings(current.settings, current.state, global)
   const ok = !settings.errors.length
   const place = { ...Object.fromEntries(Object.entries(files).map(([key, file]) => [key, path.relative(root, file)])), sessions: `${coord?.branch}:${SESSIONS_FILE}` }
   const applied = ok ? ran.map(({ id, summary, changed }) => ({ id, summary, files: changed.map((key) => place[key]) })) : []

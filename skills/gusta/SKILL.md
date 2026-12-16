@@ -36,6 +36,7 @@ argument-hint: "[요청 또는 스킬 이름과 인자]"
 - 목적이 갈릴 때만 `npx @haeram/gusta vibe status --section route --json`을 보고 원하는 결과를 한 번 묻는다(추천과 대안, 선택지형 질문 도구 우선). 내부 스킬은 추천하지 않는다.
 
 ## 2. 넘기기
-- Codex에서 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.codex/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에 맡길 때도 해당 경로를 넘긴다.
+- 이 파일이 `.agents/skills`에 있으면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.agents/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에도 같은 경로를 넘긴다.
+- `.codex/skills`에서 열었다면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.codex/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에 맡길 때도 해당 경로를 넘긴다.
 - 그 밖에는 Skill 도구로 `gusta-<name>`에 요청을 넘긴다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.
 - 이 스킬을 부른 대화가 조정자다. 별도 조정자를 띄우지 않는다. gusta-start로 넘겼으면 이 대화가 시작 대화다.

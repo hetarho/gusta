@@ -10,6 +10,7 @@ user-invocable: false
 **역할: 설정 인터뷰.** 미정(`?`) 설정만 묻고 `vibe settings --set`으로 쓴다(값 변경은 gusta-preference). 맡김·실행기 세션에서는 실행하지 않고 묻지 않는다 — land 미정이면 현재 브랜치에 커밋만 하고 "브랜치 전략 미정"을 inbox parked에 남기며, agent-block 미정이면 지침 파일을 쓰지 않고, version 미정이면 버전을 올리지 않고 미정으로 둔다. agents 미정이면 태스크 `run:`을 비워 둔다.
 
 ## 1. 확인
+- `source: global`로 이미 정한 값은 다시 묻거나 프로젝트에 복사하지 않는다.
 - 쓰기·커밋 전에 land·deploy·plan·기본 브랜치 위라면 자기 소유 하위 브랜치로 옮긴다(다른 세션·미커밋 사용자 변경은 건드리지 않는다).
 - `npx @haeram/gusta vibe settings --json`으로 `unset`·`legacy`를 본다. `legacy`가 있으면 `npx @haeram/gusta migrate` 뒤 다시 본다. `unset`이 비면 아래 대조만 하고 원래 일로 돌아간다.
 - [프로젝트 규칙 대조](../gusta-update/references/project-rules.md)대로 기존 브랜치·기획 발행·배포 규칙과 원래 작업의 검증 연결(검사별 연결 완료 조건)을 확인하고, 차이는 맞추는 안과 함께 묻는다. 미연결 검증은 gusta-create-architecture/gusta-update로 넘기고 초기화 미완료로 보고한다(미연결 전체 스크립트를 대신 실행시키지 않는다).

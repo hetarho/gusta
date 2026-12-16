@@ -15,6 +15,11 @@ export const AGENT_CONFIG = Object.freeze({
       return true
     },
   },
+  shared: {
+    root: '.agents/skills',
+    internalRoot: '.agents/gusta',
+    include: () => true,
+  },
 })
 
 // Both roots belong to the same install, including older copies under the public root.

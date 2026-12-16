@@ -159,7 +159,7 @@ export async function agentBlockTargets(targetRoot = process.cwd(), injected = {
     // With no CLAUDE.md, Claude Code reads AGENTS.md; creating a CLAUDE.md would stop that and drop the project's rules.
     picks.push(['claude', own && !deferred ? own : own || shared.exists ? shared : candidates[0]])
   }
-  if (agents.includes('codex')) picks.push(['codex', shared])
+  for (const agent of ['codex', 'shared']) if (agents.includes(agent)) picks.push([agent, shared])
   const targets = []
   for (const [agent, entry] of picks) {
     const same = targets.find((target) => target.file === entry.real)

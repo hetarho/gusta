@@ -1,5 +1,16 @@
 import { SkillPackageError } from './errors.mjs'
 
+// Interactive clients can host the shared skill without being headless worker
+// adapters. Only these fixed executables and arguments may come from a setting.
+const sharedPrompt = 'Use the gusta skill in .agents/skills/gusta/SKILL.md.'
+
+export const SHARED_CLIENTS = Object.freeze({
+  agy: { flag: '--prompt-interactive', entry: '/gusta' },
+  copilot: { flag: '-i', entry: sharedPrompt },
+  gemini: { flag: '--prompt-interactive', entry: sharedPrompt },
+  opencode: { flag: '--prompt', entry: sharedPrompt },
+})
+
 // An interactive start invokes the installed entry skill in the provider's own UI.
 // Only headless jobs use the capability probe and permission flags.
 export const STRICT_MCP = '--strict-mcp-config'
@@ -25,6 +36,8 @@ export const PROVIDERS = {
 export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].entry))
 
 export const CHAT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].builtin))
+
+export const COORDINATORS = Object.freeze([...AGENT_TOOLS, ...Object.keys(SHARED_CLIENTS), ...CHAT_TOOLS])
 
 // CLI probes, local CLI workers and project scripts do not need the router credential.
 export function withoutRouterKey(env = process.env) {
