@@ -5,9 +5,9 @@
 > ***G**ustum **u**sque **s**ere, **t**uum **a**peri.*
 > Cultivate your taste continuously, and open yours to the world.
 
-GUSTA is a **kit for product engineers**, the people who build products. AI makes several options and puts them in front of you. You choose. There are only two commands: `/gusta` and `/gusta-yammy`.
+GUSTA is a **kit for product engineers**, the people who build products. AI makes several options and puts them in front of you. You choose. Start with either of two skills, `/gusta` or `/gusta-yammy`.
 
-It runs in Claude Code and Codex today.
+Use the skills in Claude Code or Codex. In the [terminal](#coordinate-multiple-tools-from-the-terminal), Google and OpenRouter can coordinate research, implementation and review for existing tasks.
 
 ## Philosophy — we are curators
 
@@ -28,7 +28,7 @@ When something has to be decided, GUSTA offers several options without being ask
 
 Options you don't choose never reach the product.
 
-## There are two commands
+## Two entry skills
 
 | Command | When to use it |
 | --- | --- |
@@ -81,7 +81,7 @@ By default, Yammy spends **up to two hours** looking for performance improvement
 
 ## Install
 
-You need Git, Node.js 20+ and either Claude Code or Codex. Run these commands at the root of your repository. The project can use any language.
+To install the skills, you need Git, Node.js 20+ and either Claude Code or Codex. Run these commands at the root of your repository. The project can use any language.
 
 ```bash
 npx @haeram/gusta@latest install
