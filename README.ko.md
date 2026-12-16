@@ -19,10 +19,6 @@ GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. �
 
 처음 실행하기 전에 [권한과 원격 저장 설정](#맡기기-전에-확인할-설정)을 확인하세요. 이미 GUSTA를 쓰고 있다면 `/gusta update`로 스킬과 기획 문서를 함께 업데이트할 수 있습니다.
 
-스킬을 부른 대화가 조정자가 됩니다. [터미널에서 시작](docs/cli.md#조정자-선택)할 때 Google 구독을 쓰려면 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)에 로그인하고 `npx @haeram/gusta vibe settings --set orchestrator=google`을 실행하세요. `google`과 `openrouter`는 GUSTA 내장 대화를 열고 `claude`와 `codex`는 각 도구의 스킬을 엽니다. `npx @haeram/gusta run --dry-run`으로 확인하고 `npx @haeram/gusta`로 시작하세요.
-
-한 대화에서 [여러 에이전트에 탐색·구현·리뷰를 맡길 수 있습니다](docs/cli.md#여러-에이전트에-맡기기). 질문을 적은 파일로 `npx @haeram/gusta work scout --providers claude,codex --prompt-file question.md --dry-run`을 실행해 배정을 확인하세요. OpenRouter는 직접 지정할 때만 연결합니다.
-
 ## 기능 하나를 기획하고 구현하기
 
 만들고 싶은 기능을 한 문장으로 적어 보세요. `spec/`은 GUSTA가 만듭니다.
@@ -68,6 +64,20 @@ Yammy는 개선안마다 브랜치를 따로 만듭니다. 효과와 테스트 �
 | 자동 호출 | `CLAUDE.md`나 `AGENTS.md`에 GUSTA 안내를 추가하면 프로젝트를 바꿀 때는 GUSTA를 먼저 쓰고, 질문에는 바로 답합니다. | 직접 부를 때만 쓰기 · `/gusta preference auto-call false` |
 
 **작업 브랜치 업로드를 꺼도** 세션 기록과 기획 문서는 따로 동기화합니다. [기획 커밋은 통합 브랜치에 바로 올라갈 수 있습니다.](docs/branching.md#브랜치-전략)
+
+### 터미널에서 여러 도구에 맡기기
+
+스킬을 부르면 그 대화가 작업을 조정합니다. 터미널에서 시작할 때는 [조정자 하나를 선택](docs/cli.md#조정자-선택)합니다. `claude`와 `codex`는 설치한 스킬을 엽니다. `google`과 `openrouter`는 스킬 설치 없이 내장 대화로 기존 태스크를 조회하고 탐색·구현·리뷰를 맡길 수 있습니다.
+
+Google 구독을 쓰려면 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)에서 `agy`를 열어 로그인하고 아래 명령을 실행하세요. [OpenRouter](docs/cli.md#openrouter-연결)는 API 키와 모델을 설정한 뒤 `orchestrator=openrouter`를 선택하세요.
+
+```bash
+npx @haeram/gusta vibe settings --set orchestrator=google
+npx @haeram/gusta run --dry-run
+npx @haeram/gusta
+```
+
+내장 대화에서 `/board`로 태스크를 확인하거나 `/scout claude,google 구현 전에 확인할 점은?`으로 [병렬 탐색](docs/cli.md#여러-에이전트에-맡기기)을 제안하세요. 전송할 내용을 확인하고 `/approve`로 한 번 승인하거나 `/cancel`로 취소합니다. 조정자 설정과 작업자 배정은 별개입니다.
 
 대화에 쓸 모델과 권한 모드를 추천받으려면 터미널에서 `npx @haeram/gusta agents`를 실행하세요.
 

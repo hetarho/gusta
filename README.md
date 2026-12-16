@@ -19,10 +19,6 @@ Open a **new chat**. The examples use Claude Code syntax. Codex lists only `$gus
 
 Before your first run, [check the permissions and remote settings](#check-the-defaults-before-you-run). For an existing installation, use `/gusta update` to update the skills and migrate the spec.
 
-When you invoke a skill, your current conversation coordinates the work. To [start from a terminal](docs/cli.md#조정자-선택), use `npx @haeram/gusta vibe settings --set orchestrator=google` for a signed-in [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli) account. Google and OpenRouter use GUSTA’s built-in chat. Set `orchestrator=claude` or `orchestrator=codex` to open the corresponding skill. Preview with `npx @haeram/gusta run --dry-run`, then run `npx @haeram/gusta`.
-
-You can [delegate to multiple agents](docs/cli.md#여러-에이전트에-맡기기) from the same conversation. Try `npx @haeram/gusta work scout --providers claude,codex --prompt-file question.md --dry-run` to preview two independent scouts. OpenRouter is optional and requires explicit selection.
-
 ## Plan a feature, then build it
 
 Describe the feature in a sentence. GUSTA creates `spec/` if it doesn't exist yet.
@@ -66,6 +62,20 @@ Run `/gusta preference` to see the current settings. The commands below update `
 | Automatic use | Optional instructions in `CLAUDE.md` or `AGENTS.md` ask the agent to use GUSTA for project changes and answer questions directly. | Make GUSTA opt-in with `/gusta preference auto-call false`. |
 
 **Turning off work branch uploads** still allows session records and specs to sync. [Planning commits can go directly to the integration branch](docs/branching.md#브랜치-전략).
+
+### Coordinate multiple tools from the terminal
+
+When you invoke a skill, your current conversation coordinates the work. For a terminal session, [select one coordinator](docs/cli.md#조정자-선택). `claude` and `codex` open the installed skill. With `google` or `openrouter`, the built-in chat can inspect existing tasks and delegate research, implementation and review without installing skills.
+
+To use your Google subscription, open `agy` and sign in to the [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli), then run the commands below. For [OpenRouter](docs/cli.md#openrouter-연결), set the API key and model and choose `orchestrator=openrouter`.
+
+```bash
+npx @haeram/gusta vibe settings --set orchestrator=google
+npx @haeram/gusta run --dry-run
+npx @haeram/gusta
+```
+
+In the built-in chat, try `/board` to view tasks or `/scout claude,google What should we check first?` to preview [parallel research](docs/cli.md#여러-에이전트에-맡기기). Review what will be shared, then type `/approve` to run once or `/cancel` to discard. You choose workers independently of the coordinator.
 
 For model and permission recommendations for your chat, run `npx @haeram/gusta agents` in a terminal.
 
