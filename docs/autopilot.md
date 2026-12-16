@@ -20,7 +20,7 @@ npx @haeram/gusta vibe loop --tag k3f9 --configure --push-each-unit --wait-ms 30
 npx @haeram/gusta vibe loop --tag k3f9 --status --json
 # 현재 단위와 마감 검증을 끝낸 뒤 정지
 npx @haeram/gusta vibe loop --tag k3f9 --stop-after-unit --json
-# 즉시 취소(실행 중 단위도 종료, 새 마감 검증·push 없음)
+# 즉시 취소(실행 중 단위도 종료, 새 마감 검증·반영 없음 — 커밋된 작업 사본은 원격에 올림)
 npx @haeram/gusta vibe loop --tag k3f9 --stop --json
 ```
 

@@ -8,7 +8,7 @@
 
 | 요청 | 현재 단위·검증 | 다음 단위 | 마감 |
 |---|---|---|---|
-| `vibe loop --tag <tag> --stop` | 즉시 취소(`cancelled`) | 시작하지 않음 | 새 검증·push 없음 |
+| `vibe loop --tag <tag> --stop` | 즉시 취소(`cancelled`) | 시작하지 않음 | 새 검증·반영 없음, 커밋된 작업 사본만 올림 |
 | `--stop-after-unit` | 현재 단위와 마감 관문을 마침(원래 deadline 우선) | 시작하지 않음 | 검증된 것만 반영 |
 | `--configure` + push·`--deadline`·`--final-reserve-hours` | 취소하지 않음 | 바뀐 설정으로 | 명시한 값만 바뀌고 소비한 단위·이력은 유지 |
 

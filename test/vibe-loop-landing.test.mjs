@@ -266,6 +266,22 @@ test('default remote copy includes the closing report without pushing land or ch
   assert.equal((await events(result)).filter((entry) => entry.type === 'session-branch-pushed' && entry.at === 'unit').length, 0)
 })
 
+test('a cancelled loop still leaves its committed work on the remote work branch', async (t) => {
+  const { root } = await project(t, 2)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- coord: session-ledger\n')
+  await git(root, 'commit', '-qam', 'default publication settings')
+  const land = await remoteHead(root, 'delivery')
+  const stopped = await vibeLoop({ targetRoot: root, tag: 'stop01', provider: 'codex', maxUnits: 2 }, { ...base, ci: () => assert.fail('no land push'), execute: async (options, job) => {
+    const done = await complete(options, job)
+    await vibeLoop({ targetRoot: options.targetRoot, tag: 'stop01', stop: true })
+    await new Promise((resolve) => setTimeout(resolve, 1150))
+    return done
+  } })
+  assert.equal(stopped.reason, 'stop-file', stopped.error)
+  assert.deepEqual([stopped.sessionBranch.pushed, await remoteHead(root, stopped.sessionBranch.branch)], [true, await git(stopped.sessionWorkspace.root, 'rev-parse', 'HEAD')])
+  assert.equal(await git(root, 'show', `${stopped.sessionBranch.head}:T001.txt`), 'done'); assert.equal(await remoteHead(root, 'delivery'), land)
+})
+
 test('a failed closing copy cannot reuse a successful ready receipt as proof of publication', async (t) => {
   const { root } = await project(t)
   const result = await vibeLoop({ targetRoot: root, tag: 'save02', provider: 'codex', maxUnits: 1 }, {

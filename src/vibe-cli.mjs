@@ -185,6 +185,11 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 (못 빼면 변형 그대로·scaffoldIncluded, 옮겨 쓴 mock 줄·경로는 scaffoldResidue). 로컬·원격에 이미 있는 브랜치는 거절.
                                                 원격이 있으면 SETTINGS push와 무관하게 push(실패는 pushError, keep은 유지). 비교를 정리하고
                                                 조정 브랜치 log에 keep 줄(접근은 --approach 또는 저장된 접근 첫 줄, 약 100자)
+  vibe ab publish <slug> | resume <slug> [--setup <install command>] [--reuse <dir> ...] [--copy <untracked file> ...] [--base-port 4101]
+                                                원격 사본(SETTINGS session-push): start·run·exec·bench·hub 메모가 끝날 때마다 변형 브랜치와 비교 기록(ab/<slug>/record)을
+                                                올리고 결과의 published로 알린다. publish는 변형 worktree의 미커밋 편집을 커밋해 다시 올린다(하위 세션을 직접 띄웠을 때·push 실패 뒤).
+                                                resume은 다른 기기에서 받아 이어 간다: 변형 worktree·포트·의존성을 다시 만들고(옵션은 start 때 값이 기본) 양쪽의 실행·측정·메모를 합친다.
+                                                keep·stop --remove는 원격 사본도 지운다(기록은 항상, 브랜치는 prune-branches대로)
   vibe ab status <slug> | stop <slug> [--remove] [--prune-branches]
                                                 A/B 비교(gusta-sketch 3단계 프로토타입): 변형마다 브랜치·형제 worktree·포트. 변형 세션은 그 worktree만 고치고
                                                 커밋·서버·측정·정리는 CLI가 한다. status는 hub URL·메모·choose

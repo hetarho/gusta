@@ -11,12 +11,13 @@ import { runtimeRoot } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 
-test('explicit handoff preserves unverified WIP remotely when final push is disabled and retries unchanged snapshots', async (t) => {
+test('a snapshot is a work copy: local only with session-push false, where an explicit handoff still preserves unverified WIP remotely', async (t) => {
   const { root, temporary, initial } = await fixture(t)
   const remote = path.join(temporary, 'remote.git')
   await execute('git', ['init', '--bare', '-q', remote])
   await git(root, 'remote', 'add', 'origin', remote)
   await writeFile(path.join(root, 'unfinished.txt'), 'still fails verification\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- session-push: false\n')
   const index = await git(root, 'write-tree')
   const local = await vibeCheckpoint({ targetRoot: root, tag: 'save' })
   assert.equal(local.pushed, false)
@@ -31,6 +32,11 @@ test('explicit handoff preserves unverified WIP remotely when final push is disa
   assert.equal(await git(root, 'rev-parse', 'HEAD'), initial)
   assert.equal(await git(root, 'write-tree'), index)
   assert.equal((await vibeCheckpoint({ targetRoot: root, tag: 'save', handoff: true })).pushed, true)
+  // By default the snapshot reaches the remote without being asked: another device goes on from it.
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n')
+  const copied = await vibeCheckpoint({ targetRoot: root, tag: 'save' })
+  assert.deepEqual([copied.changed, copied.pushed], [true, true])
+  assert.equal((await execute('git', ['--git-dir', remote, 'rev-parse', 'wip/save'])).stdout.trim(), copied.commit)
 })
 
 test('failed handoff keeps a local snapshot and explicitly reports remote failure', async (t) => {

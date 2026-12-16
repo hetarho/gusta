@@ -473,7 +473,8 @@ export async function vibeCheckpoint(options = {}, injected = {}) {
   const context = await vibeSession(options)
   const { root, remote } = context
   if (options.handoff && !remote) fail('원격 인계에는 Git remote가 필요합니다. --remote로 지정하세요.')
-  const publish = Boolean(remote && (context.target || options.handoff))
+  // A snapshot is a work copy: it goes to the remote under the same rule as a session branch (SETTINGS session-push).
+  const publish = Boolean(remote && (context.target || context.branches.sessionPush || options.handoff))
   const local = `refs/heads/wip/${options.tag}`
   const tracking = remote ? `refs/remotes/${remote}/wip/${options.tag}` : null
   let fetchError = null

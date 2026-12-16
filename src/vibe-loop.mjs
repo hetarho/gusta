@@ -1896,8 +1896,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       catch { /* metadataStep recorded a separate operational error and durable journal */ }
       // Ready covers the submitted commit. The report, a repair or a local landing can advance
       // HEAD afterwards. Only the last receipt describes this session's remote copy.
-      const stoppedWaiting = appliedConfig.pushEachUnit && stopReason === 'stop-file' && integrationState?.waiting && sessionBranch?.pushed
-      if (deps.integration && count && !error && !landConflict && (!controller.signal.aborted || stoppedWaiting) && !secretLeak && context.remote && context.branches.sessionPush && (closedOk || integrationState)) {
+      // However the session stops (a cancellation, a host error, a land conflict, no unit at all), its
+      // committed work goes to the remote work branch: another device goes on from there.
+      if (deps.integration && !secretLeak && context.remote && context.branches.sessionPush) {
         const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
         if (head !== integrationState?.pushed && !(sessionBranch?.pushed && sessionBranch.head === head)) {
           const sent = await publishSession('close')

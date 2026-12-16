@@ -124,7 +124,7 @@ async function readBody(request, limit) {
 // Every request reads the record again, so reruns and restarts show without restarting the hub.
 // POSTs must be JSON: a cross-origin page cannot send that without a preflight this hub never allows.
 // Only loopback Host names are served, so a rebound DNS name cannot reach the hub.
-function hubHandler({ recordFile, feedbackFile, alive = processAlive, now = () => new Date().toISOString() }) {
+function hubHandler({ recordFile, feedbackFile, alive = processAlive, now = () => new Date().toISOString(), saved = () => {} }) {
   let queue = Promise.resolve()
   return async (request, response) => {
     const send = (status, type, body) => { response.writeHead(status, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' }); response.end(body) }
@@ -143,6 +143,7 @@ function hubHandler({ recordFile, feedbackFile, alive = processAlive, now = () =
       const next = queue.then(async () => {
         const updated = applyFeedback(await readFeedback(feedbackFile), action, body, Object.keys(record.variants), now())
         await atomicJSON(feedbackFile, updated)
+        saved(record.slug)
         return updated
       })
       queue = next.catch(() => {})
@@ -158,8 +159,16 @@ const listen = (server, port, host) => new Promise((resolve, reject) => {
 // Detached entry (bin/gusta-ab-hub.mjs): listens on a free port and tells the CLI which. `localhost`
 // may resolve to ::1 first, so the same port answers on both loopbacks (127.0.0.1 only without IPv6).
 // It exits by itself once the comparison record is gone (kept or removed).
-export async function hubMain([recordFile, feedbackFile, readyFile], { exit = (code) => process.exit(code), checkMs = 30000 } = {}) {
-  const handler = hubHandler({ recordFile, feedbackFile })
+// publish(root, slug): the person's notes and choice go to the remote copy a few seconds after the last
+// one, so they are there when the person walks away without telling the session.
+export async function hubMain([recordFile, feedbackFile, readyFile, root], { exit = (code) => process.exit(code), checkMs = 30000, publish = null, publishMs = 3000 } = {}) {
+  let pending = null
+  const saved = (slug) => {
+    if (!publish || !root) return
+    clearTimeout(pending)
+    pending = setTimeout(() => { Promise.resolve().then(() => publish(root, slug)).catch(() => {}) }, publishMs)
+  }
+  const handler = hubHandler({ recordFile, feedbackFile, saved })
   let servers = null
   for (let attempt = 1; !servers; attempt++) {
     const first = await listen(http.createServer(handler), 0, '127.0.0.1')
@@ -172,5 +181,5 @@ export async function hubMain([recordFile, feedbackFile, readyFile], { exit = (c
   await atomicJSON(readyFile, { pid: process.pid, port })
   const timer = setInterval(() => access(recordFile).catch(() => exit(0)), checkMs)
   timer.unref()
-  return { port, close: () => { clearInterval(timer); for (const server of servers) server.close() } }
+  return { port, close: () => { clearInterval(timer); clearTimeout(pending); for (const server of servers) server.close() } }
 }

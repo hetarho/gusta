@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Work no longer stays on one device when a session stops.
+  - A/B comparisons (`vibe ab`, the prototype stage) keep a remote copy:
+    every `start`, `run`, `exec` and `bench`, and each hub note or choice,
+    pushes the variant branches and the comparison record
+    (`ab/<slug>/record`). A variant session that dies has its partial work
+    committed and pushed. Each result reports `published`.
+  - `vibe ab resume <slug>` continues a comparison on another device: it
+    rebuilds the worktrees, ports and dependencies and merges runs,
+    measurements and notes from both devices. `vibe ab publish <slug>`
+    commits pending variant edits and retries a failed push.
+  - `vibe ab keep` and `vibe ab stop --remove` also remove the remote copy.
+  - `vibe loop` pushes the session branch however it stops, including
+    `--stop`, a host error and a land conflict.
+  - `vibe checkpoint` pushes `wip/<tag>` by default. It no longer needs
+    `--handoff` or `push: true`.
+  - All of these follow `session-push`. Set it to `false` to keep work
+    local.
+
 ## 0.22.4
 
 Released: 2026-12-16.
