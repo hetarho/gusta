@@ -15,7 +15,7 @@
 - **검증**: 정본은 `skills/gusta-start/references/verification.md`다. 구현은 항상 하위 브랜치에서, gusta-start·두 self-improve는 전용 worktree에서 한다. 자동 E2E는 제품 단계 production에만 있고 CI에서만 돈다. 실제 수행한 acceptance·증거·미실행만 보고한다.
 
 ## 이 저장소
-스펙 주도 개발(SDD) 스킬셋 GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
+프로덕트 엔지니어용 kit GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
 
 스킬 23종 = spec 16 + 진입 2 + 메타 4 + gusta-create-toolkit. `/gusta`는 기획·실행, `/gusta-yammy`는 자율 개선. 후보는 격리하고 고른 것만 반영한다.
 
@@ -29,6 +29,7 @@
 - 세션 조정: `coord-doc`·`coord-branch`·`vibe-coord` — 조정 전용 orphan 브랜치의 SESSIONS.md를 CLI만 쓴다.
 - 실행: `vibe-loop`·`loop-*`(단계 검사 등)·`external-wait`·`secret-guard`·`provider-limits`, `work-*`(작업 묶음), `agent-catalog`·`agent-route`(도구·모델 선택).
 - 그 밖: `agent-block`(대상 CLAUDE.md·AGENTS.md 관리 블록), `migrate`(spec/ 구조 이관 — 구조를 바꾸면 이관 하나를 추가), `prune`, `version-bump`, `verification-plan`·`e2e-policy`, `workspace-prepare`, `toolkit*`, `vibe-ab*`·`vibe-sketch`·`vibe-design`.
+- `site/`: 웹사이트. README와 맞춘다.
 - 모듈별 설계 결정과 그 이유: [설계 노트](docs/design-notes.md) — 그 모듈을 바꿀 때만 해당 절을 읽는다.
 
 ## 스킬 설계 원칙 (수정 시 유지할 것)

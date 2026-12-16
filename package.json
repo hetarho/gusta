@@ -1,7 +1,7 @@
 {
   "name": "@haeram/gusta",
   "version": "0.23.0",
-  "description": "A Spec-Driven Development (SDD) framework for code curators — Cultivate and exhibit your taste.",
+  "description": "A kit for product engineers who curate — AI makes the options, you choose. Cultivate and exhibit your taste.",
   "type": "module",
   "bin": {
     "gusta": "bin/gusta.mjs"
@@ -40,6 +40,8 @@
   "homepage": "https://github.com/hetarho/gusta#readme",
   "keywords": [
     "gusta",
+    "product-engineering",
+    "curation",
     "spec-driven-development",
     "sdd",
     "agent-skills",
