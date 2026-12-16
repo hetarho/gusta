@@ -180,7 +180,10 @@ test('deploy(로컬): 버전 커밋을 land 위에 먼저 만들고 deploy를 �
   await git(a, 'checkout', '-q', '-b', 'next')
   const head = await change(a, 'feature')
   // Work done on land itself: nothing for vibe push to move, and landing there is no release anyway.
-  assert.deepEqual(await vibePush({ targetRoot: a }), { schemaVersion: 1, ok: true, pushed: null, reason: 'push-disabled' })
+  // The branch is land itself, and push is false: it is never sent as a work copy, and the result says so.
+  const { sessionBranch: { next, ...copy }, ...stayed } = await vibePush({ targetRoot: a })
+  assert.deepEqual([stayed, copy], [{ schemaVersion: 1, ok: true, pushed: null, reason: 'push-disabled' }, { pushed: false, reason: 'not-a-session-branch', branch: 'next' }])
+  assert.match(next, /^next is not sent as a work copy .* vibe checkpoint --tag <tag>/)
   const first = await vibeDeploy({ targetRoot: a })
   assert.deepEqual([first.from, first.to, first.version], ['next', 'main', patch('1.0.0', '1.0.1')])
   assert.deepEqual([await git(a, 'rev-parse', 'next'), await git(a, 'rev-parse', 'main'), await git(a, 'rev-parse', 'HEAD'), await git(a, 'rev-parse', `${first.deployed}^`)], [first.deployed, first.deployed, first.deployed, head])

@@ -422,6 +422,26 @@ test('heavy lock은 무거운 검사를 하나씩만 실행한다', async (t) =>
   assert.equal(peak, 1)
 })
 
+test('land current: 커밋한 작업은 반영된 것으로 기록되고, 작업 브랜치 사본이 session-push대로 원격에 올라간다', async (t) => {
+  // A clone knows the repository's default branch (origin/HEAD): the plan branch stays main, not this work branch.
+  const { b: a } = await machines(t)
+  const settings = '# SETTINGS\n- land: current\n- push: false\n', remoteHeads = async () => (await git(a, 'ls-remote', '--heads', 'origin')).stdout.trim().split('\n').map((line) => line.split('\t').reverse().join(' '))
+  await writeFile(path.join(a, 'spec/SETTINGS.md'), settings)
+  const base = await commitAll(a, 'settings')
+  await git(a, 'checkout', '-q', '-b', 'feat')
+  await writeFile(path.join(a, 'feature.txt'), 'one\n')
+  const head = await commitAll(a, 'feature')
+  const landed = await vibePush({ targetRoot: a })
+  assert.deepEqual([landed.ok, landed.pushed, landed.reason, landed.sessionBranch], [true, null, 'push-disabled', { pushed: true, remote: 'origin', branch: 'feat', head }])
+  assert.ok((await remoteHeads()).includes(`refs/heads/feat ${head}`))
+  assert.ok(!(await remoteHeads()).includes(`refs/heads/main ${base}`))
+  // session-push false: 이 기기에만 남고, 결과가 그렇게 말한다.
+  await writeFile(path.join(a, 'spec/SETTINGS.md'), `${settings}- session-push: false\n`)
+  await commitAll(a, 'local only')
+  assert.deepEqual((await vibePush({ targetRoot: a })).sessionBranch, { pushed: false, reason: 'push-disabled' })
+  assert.ok((await remoteHeads()).includes(`refs/heads/feat ${head}`))
+})
+
 test('land 전략: push false면 land를 먼저 합쳐 로컬 land를 fast-forward하고, deploy는 land로만 fast-forward한다', async (t) => {
   const { a, temporary } = await machines(t)
   await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- land: next\n- push: false\n- deploy: main\n')
@@ -433,6 +453,9 @@ test('land 전략: push false면 land를 먼저 합쳐 로컬 land를 fast-forwa
   let landed = await vibePush({ targetRoot: a, verifiedCommit: first })
   assert.deepEqual([landed.mode, landed.target, landed.merged, landed.local, landed.landed], ['local', 'next', false, 'ff', first])
   assert.equal((await git(a, 'rev-parse', 'next')).stdout.trim(), first)
+  // The landing moved this clone's land only: the work branch carries it to the remote, land does not.
+  assert.deepEqual(landed.sessionBranch, { pushed: true, remote: 'origin', branch: 'feat', head: first })
+  assert.equal((await git(a, 'ls-remote', '--heads', 'origin', 'feat', 'next')).stdout.trim(), `${first}\trefs/heads/feat`)
   // land moved meanwhile in its own checkout: it is merged in first, and changed code needs a new gate.
   const other = path.join(temporary, 'next checkout')
   await git(a, 'worktree', 'add', '-q', other, 'next')
@@ -482,7 +505,13 @@ test('preflight는 push 대상이 없으면 커밋만으로 보고 묻지 않는
   assert.deepEqual(unset.needsUser.filter((check) => check.name !== 'ci-access').map((check) => check.name), ['agents'])
   assert.deepEqual([unset.reason, unset.hint], ['needs-init', '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'])
   assert.match(unset.checks.find((check) => check.name === 'branch-settings').detail, /land 미정/)
-  assert.deepEqual(await vibePush({ targetRoot: a }), { schemaVersion: 1, ok: true, pushed: null, reason: 'land-unset' })
+  // main is the plan branch (and the remote's default): never sent as a work copy.
+  const { sessionBranch: { next, ...copy }, ...committed } = await vibePush({ targetRoot: a, tag: 'aaaa' })
+  assert.deepEqual([committed, copy], [{ schemaVersion: 1, ok: true, pushed: null, reason: 'land-unset' }, { pushed: false, reason: 'not-a-session-branch', branch: 'main' }])
+  // What the result names does send them: the snapshot branch holds the commits main keeps to itself.
+  assert.match(next, /^main is not sent as a work copy .* vibe checkpoint --tag aaaa keeps them on the remote as wip\/<tag>\.$/)
+  const snapshot = await vibeCheckpoint({ targetRoot: a, tag: 'aaaa' }), head = (await git(a, 'rev-parse', 'HEAD')).stdout.trim()
+  assert.deepEqual([snapshot.pushed, (await git(a, 'merge-base', (await git(a, 'ls-remote', 'origin', 'refs/heads/wip/aaaa')).stdout.split('\t')[0], head)).stdout.trim()], [true, head])
   const { a: ready } = await machines(t)
   const result = await vibePreflight({ targetRoot: ready, provider: 'claude' })
   assert.equal(result.checks.find((check) => check.name === 'push-permission').ok, true)

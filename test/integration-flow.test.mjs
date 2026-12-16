@@ -692,6 +692,71 @@ test('with push false and a remote, a gate builds on the land this clone advance
   assert.equal(await remoteTip(), planning)
 })
 
+test('a local landing leaves the landed commits on the remote as a work copy, never as land, and says where', async (t) => {
+  const { root, remoteTip, planningPush } = await localLandingProject(t)
+  const remoteHead = async (branch) => (await git(root, 'ls-remote', '--heads', 'origin', branch)).split(/\s/)[0]
+  const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'copy0001' }), branch = await git(session.root, 'branch', '--show-current')
+  const head = await commitIn(session.root, 'work.txt'), planning = await planningPush('plan')
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'copy0001', noPush: true, solo: true })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  // The candidate merges what the remote land gained: it is more than the head ready published.
+  assert.notEqual(landed.landed, head)
+  assert.deepEqual(landed.landedCopy, { pushed: true, remote: 'origin', branch, head: landed.landed })
+  assert.deepEqual([await remoteHead(branch), await git(session.root, 'rev-parse', 'HEAD'), await git(root, 'rev-parse', 'delivery'), await remoteTip()], [landed.landed, landed.landed, landed.landed, planning])
+  assert.equal(await git(root, 'ls-remote', '--heads', 'origin', 'integration/*'), '')
+  // Standing on the landed commit is nothing new: finishing again neither claims a gate nor reruns checks.
+  assert.equal((await finalizeIntegration({ targetRoot: session.root, tag: 'copy0001', noPush: true, solo: true })).alreadyLanded, true)
+
+  // A checkout that cannot take the landed commits (uncommitted edits made meanwhile) is left alone:
+  // the candidate goes up under its own branch and stays there as the landing's only copy.
+  const busy = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'copy0002' }), busyBranch = await git(busy.root, 'branch', '--show-current')
+  const busyHead = await commitIn(busy.root, 'more.txt'), next = await planningPush('later')
+  const kept = await finalizeIntegration({ targetRoot: busy.root, tag: 'copy0002', noPush: true, solo: true }, { localLand: async (context, gate) => {
+    await git(root, 'update-ref', 'refs/heads/delivery', gate.candidate)
+    await writeFile(path.join(busy.root, 'scratch.txt'), 'not committed\n')
+    return { ok: true, landed: gate.candidate, mode: 'local' }
+  } })
+  assert.equal(kept.ok, true, JSON.stringify(kept))
+  assert.deepEqual(kept.landedCopy, { pushed: true, remote: 'origin', branch: kept.gate.branch, head: kept.landed })
+  assert.match(kept.gate.branch, /^integration\//)
+  assert.deepEqual([await remoteHead(kept.gate.branch), await remoteHead(busyBranch), await git(busy.root, 'rev-parse', 'HEAD'), await remoteTip()], [kept.landed, busyHead, busyHead, next])
+  assert.ok(!kept.cleanup.pruned.includes(`origin/${kept.gate.branch}`))
+})
+
+test('a local landing finished from a protected branch does not move that branch: the candidate carries the copy', async (t) => {
+  const { root, remoteTip } = await localLandingProject(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: false\n- plan: roadmap\n- coord: session-ledger\n')
+  await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'planning branch')
+  const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'guard001' })
+  await commitIn(session.root, 'work.txt')
+  // Verified, and waiting for the word to land: the person lands it from the planning checkout.
+  const waiting = await finalizeIntegration({ targetRoot: session.root, tag: 'guard001', solo: true })
+  assert.deepEqual([waiting.reason, waiting.gate.phase], ['waiting-publication', 'verified'])
+  await git(root, 'switch', '-qc', 'roadmap')
+  const planning = await git(root, 'rev-parse', 'HEAD'), published = await remoteTip()
+  const landed = await finalizeIntegration({ targetRoot: root, tag: 'guard001', token: waiting.gate.token, noPush: true })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual(landed.landedCopy, { pushed: true, remote: 'origin', branch: waiting.gate.branch, head: landed.landed })
+  assert.deepEqual([await git(root, 'rev-parse', 'roadmap'), await git(root, 'rev-parse', 'delivery'), await remoteTip()], [planning, landed.landed, published])
+  assert.equal(await git(root, 'ls-remote', '--heads', 'origin', 'roadmap'), '')
+  assert.equal((await git(root, 'ls-remote', '--heads', 'origin', waiting.gate.branch)).split(/\s/)[0], landed.landed)
+})
+
+test('with session-push false, or without a remote, a local landing stays on this device and the result says so', async (t) => {
+  const { root, remoteTip } = await localLandingProject(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: false\n- session-push: false\n- coord: session-ledger\n')
+  await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'local-only code')
+  const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'quiet001' }), published = await remoteTip()
+  await commitIn(session.root, 'work.txt')
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'quiet001', noPush: true, solo: true })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual([landed.landedCopy, await git(root, 'rev-parse', 'delivery'), await remoteTip()], [{ pushed: false, reason: 'push-disabled' }, landed.landed, published])
+  assert.deepEqual((await git(root, 'ls-remote', '--heads', 'origin')).split('\n').map((line) => line.split('refs/heads/')[1]).sort(), ['delivery', 'session-ledger-integration'])
+  const alone = await project(t), one = await openSessionWorkspace({ targetRoot: alone.root, kind: 'start', tag: 'alone001' })
+  await commitIn(one.root, 'work.txt')
+  assert.deepEqual((await finalizeIntegration({ targetRoot: one.root, tag: 'alone001', solo: true })).landedCopy, { pushed: false, reason: 'no-remote' })
+})
+
 test('a verified gate land already holds is recorded landed by another session\'s finish, which then lands its own work', async (t) => {
   const { root, remoteTip } = await localLandingProject(t)
   const stuck = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'stuck001' })

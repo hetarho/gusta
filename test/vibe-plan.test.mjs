@@ -96,7 +96,15 @@ test('두 worktree가 같은 번호를 만들면 먼저 올린 쪽이 이기고,
   assert.equal(first.merge, 'none')
   assert.ok(await present(path.join(main, 'spec/tasks/T002.alpha.md')))
 
-  await assert.rejects(vibePlanPush({ targetRoot: two }), (error) => /태스크 ID 충돌/.test(error.message) && error.details.some((line) => line.startsWith('T002:')))
+  // The refused planning commit does not stay on this device alone: its spec/ is kept on the remote, and the refusal says where.
+  let copy
+  await assert.rejects(vibePlanPush({ targetRoot: two }), (error) => {
+    copy = error.details.map((line) => line.match(/spec\/ 사본: origin\/(gusta-plan-[0-9a-f]{12}) \(([0-9a-f]{12})\)/)).find(Boolean)
+    return /태스크 ID 충돌/.test(error.message) && error.details.some((line) => line.startsWith('T002:')) && Boolean(copy)
+  })
+  assert.ok((await git(origin, 'rev-parse', copy[1])).startsWith(copy[2]))
+  assert.deepEqual([await git(origin, 'ls-tree', '--name-only', copy[1]), await git(origin, 'show', `${copy[1]}:spec/tasks/T002.beta.md`)], ['spec', task('T002', 'beta').trim()])
+  assert.equal(await git(origin, 'rev-parse', 'main'), first.published)
   await assert.rejects(vibePlanSync({ targetRoot: two }), /태스크 ID 충돌/)
   // Renumber the unpublished planning commit and publish again.
   await rename(path.join(two, 'spec/tasks/T002.beta.md'), path.join(two, 'spec/tasks/T003.beta.md'))
@@ -146,13 +154,58 @@ test('발행 뒤 worktree가 태스크를 완료 처리해도 main에 합칠 때
   assert.doesNotMatch(await readFile(path.join(main, 'spec/STATE.md'), 'utf8'), /\| T002 \|/)
 })
 
-test('cfg plan이 -이면 아무것도 하지 않는다', async (t) => {
-  const { one } = await project(t)
+test('cfg plan이 -이면 기획 브랜치에는 아무것도 하지 않고, 기획 커밋의 spec/ 사본만 원격에 남긴다', async (t) => {
+  const { one, origin } = await project(t)
   const state = await readFile(path.join(one, 'spec/STATE.md'), 'utf8')
   await writeFile(path.join(one, 'spec/STATE.md'), state.replace('- plan: main', '- plan: -'))
   await git(one, 'commit', '-qam', 'opt out')
+  const main = await git(origin, 'rev-parse', 'main')
   assert.equal((await vibePlanSync({ targetRoot: one })).reason, 'plan-disabled')
-  assert.equal((await vibePlanPush({ targetRoot: one })).reason, 'plan-disabled')
+  await planTask(one, 'T002', 'alpha')
+  const kept = await vibePlanPush({ targetRoot: one })
+  assert.deepEqual([kept.ok, kept.pushed, kept.reason, kept.planBackup.pushed], [true, null, 'plan-disabled', true])
+  assert.deepEqual([await git(origin, 'ls-tree', '--name-only', kept.planBackup.branch), await git(origin, 'rev-parse', kept.planBackup.branch), await git(origin, 'rev-parse', 'main')], ['spec', kept.planBackup.head, main])
+  assert.match(await git(origin, 'show', `${kept.planBackup.branch}:spec/STATE.md`), /\| T002 \| alpha \|/)
+  assert.deepEqual((await git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads')).split('\n').sort(), [kept.planBackup.branch, 'main'])
+  // session-push false: 이 checkout에만 남는다.
+  await writeFile(path.join(one, 'spec/SETTINGS.md'), '# SETTINGS\n- session-push: false\n')
+  await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'local only')
+  assert.deepEqual(await vibePlanPush({ targetRoot: one }), { schemaVersion: 1, ok: true, pushed: null, reason: 'plan-disabled' })
+  assert.equal(await git(origin, 'rev-parse', kept.planBackup.branch), kept.planBackup.head)
+  // 원격이 없어도 마찬가지다.
+  const { one: alone } = await project(t, { remote: false })
+  await writeFile(path.join(alone, 'spec/STATE.md'), state.replace('- plan: main', '- plan: -'))
+  await git(alone, 'commit', '-qam', 'opt out')
+  assert.deepEqual(await vibePlanPush({ targetRoot: alone }), { schemaVersion: 1, ok: true, pushed: null, reason: 'plan-disabled' })
+})
+
+test('기획 브랜치에 올리지 못한 기획 커밋(내용 충돌·기획 브랜치 없음)도 spec/ 사본이 원격에 남고, 거절이 그 위치를 알린다', async (t) => {
+  const { origin, one, two } = await project(t)
+  const reword = async (root, goal) => {
+    const file = path.join(root, 'spec/tasks/T001.first.md')
+    await writeFile(file, (await readFile(file, 'utf8')).replace('## goal\nfirst', `## goal\n${goal}`))
+    await git(root, 'commit', '-qam', `goal: ${goal}`)
+  }
+  const copied = (found) => (line) => { const match = line.match(/spec\/ 사본: origin\/(gusta-plan-[0-9a-f]{12}) \(([0-9a-f]{12})\)/); if (match) found.push(match[1]); return Boolean(match) }
+  await reword(one, 'ship it'); await reword(two, 'drop it')
+  const published = (await vibePlanPush({ targetRoot: one })).published
+  const found = []
+  await assert.rejects(vibePlanPush({ targetRoot: two }), (error) => /충돌했습니다/.test(error.message) && error.details.includes('spec/tasks/T001.first.md') && error.details.some(copied(found)))
+  assert.match(await git(origin, 'show', `${found[0]}:spec/tasks/T001.first.md`), /## goal\ndrop it/)
+  assert.equal(await git(origin, 'rev-parse', 'main'), published)
+  // SETTINGS가 가리키는 기획 브랜치가 어디에도 없을 때.
+  await writeFile(path.join(two, 'spec/SETTINGS.md'), '# SETTINGS\n- plan: roadmap\n')
+  await git(two, 'add', '-A'); await git(two, 'commit', '-qm', 'choose plan')
+  await planTask(two, 'T009', 'later')
+  await assert.rejects(vibePlanPush({ targetRoot: two }), (error) => /기획 브랜치 roadmap이 없습니다/.test(error.message) && error.details.some(copied(found)))
+  assert.match(await git(origin, 'show', `${found[1]}:spec/STATE.md`), /\| T009 \| later \|/)
+  assert.equal(await git(origin, 'branch', '--list', 'roadmap'), '')
+  // session-push false면 사본도 올리지 않고, 거절 문구는 그대로다.
+  await writeFile(path.join(two, 'spec/SETTINGS.md'), '# SETTINGS\n- plan: roadmap\n- session-push: false\n')
+  await git(two, 'add', '-A'); await git(two, 'commit', '-qm', 'local only')
+  const tip = await git(origin, 'rev-parse', found[1])
+  await assert.rejects(vibePlanPush({ targetRoot: two }), (error) => /기획 브랜치 roadmap이 없습니다/.test(error.message) && error.details.length === 0)
+  assert.equal(await git(origin, 'rev-parse', found[1]), tip)
 })
 
 test('vibe status shows reserved tasks committed here but never published to the plan branch, until plan-push', async (t) => {

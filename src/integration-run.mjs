@@ -17,7 +17,7 @@ import { SkillPackageError } from './errors.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
-import { publishSessionBranch } from './session-publish.mjs'
+import { publishSessionBranch, workCopyRefusal } from './session-publish.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
 import { STALE_MINUTES } from './coord-doc.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
@@ -103,10 +103,29 @@ async function localLand(context, gate) {
   return { ok: true, landed: gate.candidate, mode: 'local' }
 }
 
+// A local landing (push: false, or --no-push) moves this clone's land only. Under the rule of every
+// work copy (SETTINGS session-push) the landed commits go to the remote too, before the shared
+// record says landed: on this checkout's branch, fast-forwarded to them as a loop does, or — when
+// the checkout cannot take them (another cohort's candidate, uncommitted edits, a protected or
+// diverged branch) — on the candidate's own branch. Never on land. With nothing to send (no remote,
+// session-push off) the checkout stays where it is. A failed copy is reported and the landing stands.
+async function copyLanding(context, gate) {
+  const { root } = context, landed = gate.candidate, candidate = { ...context, branch: gate.branch ?? `integration/${gate.token}` }
+  if (workCopyRefusal(candidate)) return publishSessionBranch(candidate, { head: landed })
+  let copy = null
+  if (!workCopyRefusal(context) && !(await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim() && (await git(root, ['merge-base', '--is-ancestor', 'HEAD', landed], [1])) !== null) {
+    await git(root, ['merge', '--ff-only', '--quiet', landed])
+    copy = await publishSessionBranch(context, { head: landed })
+  }
+  if (!copy || copy.reason === 'not-a-session-branch' || /rejected|non-fast-forward|fetch first|stale info/i.test(copy.error ?? '')) copy = await publishSessionBranch(candidate, { head: landed })
+  return copy.pushed || !copy.head ? copy : { ...copy, next: `git push ${copy.remote} ${landed}:refs/heads/${copy.branch}` }
+}
+
 // After a landing: the finished tasks it carries leave unlanded (so status stops holding them), and
 // the candidate this host made goes (prune-branches) — worktree, local branch and the copy it
-// published. A candidate that is not clean or not in land stays and is reported with the reason.
-async function settle(context, gate, landed) {
+// published. A candidate that is not clean or not in land stays and is reported with the reason,
+// and so does a remote candidate branch that is a local landing's only copy off this device.
+async function settle(context, gate, landed, copy = null) {
   const coordination = await recordLanded(context, landed).catch((error) => ({ error: error.message }))
   const cleanup = { pruned: [], kept: [] }
   try {
@@ -119,7 +138,7 @@ async function settle(context, gate, landed) {
     }
     const branch = gate.branch?.startsWith('integration/') ? gate.branch : null
     if (branch && !cleanup.kept.length && (await git(context.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], [1]))?.trim()) { await git(context.root, ['branch', '-D', branch]); cleanup.pruned.push(branch) }
-    if (branch && !cleanup.kept.length && context.remote && (await git(context.root, ['ls-remote', '--heads', context.remote, `refs/heads/${branch}`], [2, 128]))?.trim()) {
+    if (branch && !cleanup.kept.length && context.remote && !(copy && !(copy.pushed && copy.branch !== branch)) && (await git(context.root, ['ls-remote', '--heads', context.remote, `refs/heads/${branch}`], [2, 128]))?.trim()) {
       if (await git(context.root, ['push', '--quiet', context.remote, '--delete', branch], [1, 128]) !== null) cleanup.pruned.push(`${context.remote}/${branch}`)
     }
   } catch (error) { cleanup.kept.push({ path: gate.path ?? null, reason: error.message }) }
@@ -428,10 +447,15 @@ async function finishCandidate(options, injected, submitted) {
     return pending('waiting-pr', gate, { verified: true, ...result })
   }
   if (context.remote && !context.branches.push && !options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'The candidate is verified; code publication is disabled. Preserve it and publish only when authorized. Do not rerun full verification.' })
-  const completed = await store.complete({ token: gate.token, candidate: gate.candidate }, { localLand: (entry) => (injected.localLand ?? localLand)(context, entry), hold: Boolean(options.noPush) })
+  let landedCopy = null
+  const completed = await store.complete({ token: gate.token, candidate: gate.candidate }, { hold: Boolean(options.noPush), localLand: async (entry) => {
+    const moved = await (injected.localLand ?? localLand)(context, entry)
+    if (moved?.ok !== false) landedCopy = await copyLanding(context, entry)
+    return moved
+  } })
   if (!completed.ok) return { schemaVersion: 1, ...completed }
   const contained = completed.value.contained ?? null
-  const settled = await settle(context, gate, contained ?? gate.candidate)
+  const settled = { ...await settle(context, gate, contained ?? gate.candidate, landedCopy), ...(landedCopy ? { landedCopy } : {}) }
   const held = Boolean(completed.value.held)
   // A gate this session took over landed someone else's cohort: its own work goes through its own gate next.
   const took = gate.adopted?.findLast((entry) => entry.by === options.tag)

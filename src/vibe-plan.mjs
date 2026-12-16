@@ -126,29 +126,40 @@ export async function vibePlanSync(options = {}) {
   return { schemaVersion: 1, ok: true, action: result.action, plan: context.plan, tip: tip.commit, head: result.head, remote: tip.remote }
 }
 
-// A local or pending planning branch can contain unpublished code. Keep its spec tree
-// separately, without exposing that history or creating a remote land branch. A single backup
-// per clone and plan advances by fast-forward. Retrying an already applied commit is safe.
+// A planning commit that did not reach a remote plan branch — a local or pending one, none at all
+// (plan: -), an ID collision, a conflict — must not stay on this device alone, and its branch can
+// contain unpublished code. Keep its spec tree separately, without exposing that history or creating
+// a remote land branch. A single backup per clone and plan advances by fast-forward. Retrying an
+// already applied commit is safe. session-push or coord-push false, or no remote: nothing is kept.
 async function preservePlan(context, commit, result) {
   const { root, remote, plan, branches } = context
   if (!remote || !branches.sessionPush || !branches.coordPush) return result
   const key = createHash('sha256').update(`${context.workspace.git.commonDir}\n${plan}`).digest('hex').slice(0, 12)
   const branch = `gusta-plan-${key}`, tracking = `refs/remotes/${remote}/${branch}`
   const entry = await git(root, ['ls-tree', commit, '--', 'spec'])
+  // Without a planning branch every commit is asked about, also one of a project that has no spec/ yet.
+  if (!plan && !entry) return result
   if (!entry.startsWith('040000 tree ')) fail('기획 사본으로 보존할 spec/이 없습니다.')
   const tree = (await gitInput(root, ['mktree'], entry)).toString().trim()
   const prior = await exists(root, tracking) ? await sha(root, tracking) : null
   const head = prior && await treeOf(root, prior) === tree ? prior : await commitTree(root, tree, prior ? [prior] : [], 'gusta: save local planning documents')
   const planBackup = await publishSessionBranch({ ...context, branch }, { head })
-  return { ...result, planBackup, ...(result.ok && !planBackup.pushed ? { ok: false, reason: 'plan-backup-failed', nextAction: '원격 권한과 기획 사본 브랜치를 확인한 뒤 같은 기획 커밋으로 plan-push를 다시 실행하세요.' } : {}) }
+  return { ...result, planBackup, ...(result.ok && !planBackup.pushed ? { ok: false, reason: 'plan-backup-failed', nextAction: planBackup.reason === 'secret-leak'
+    ? 'spec/에 secret 값이 있어 기획 사본을 올리지 않았습니다. 값을 환경변수 이름으로 바꾼 기획 커밋으로 plan-push를 다시 실행하세요.'
+    : '원격 권한과 기획 사본 브랜치를 확인한 뒤 같은 기획 커밋으로 plan-push를 다시 실행하세요.' } : {}) }
 }
+// The line a refusal adds about the copy: where the refused planning commit's spec/ is now.
+const backupNote = ({ pushed, remote, branch, head, reason }) => pushed
+  ? `거절된 기획 커밋의 spec/ 사본: ${remote}/${branch} (${head.slice(0, 12)}) — 다른 기기는 여기서 받고, 원인을 고친 뒤 plan-push를 다시 실행하세요.`
+  : `기획 사본을 올리지 못했습니다(${reason}) — 이 기획 커밋은 이 기기에만 있습니다.`
 
 // After a planning commit: replay spec-only commits onto the plan branch (push when it lives
 // on the remote, fast-forward the local branch otherwise), then merge the result back.
 export async function vibePlanPush(options = {}) {
   const context = await planContext(options)
   if (context.yammy) fail('Yammy 기획은 후보에만 저장합니다. vibe yammy save를 사용하세요.')
-  if (!context.plan) return { schemaVersion: 1, ok: true, pushed: null, reason: 'plan-disabled' }
+  // No planning branch (plan: -): the commit stays on this branch, and its spec/ still leaves the device.
+  if (!context.plan) return preservePlan(context, await sha(context.root, options.commit?.at(-1) ?? 'HEAD'), { schemaVersion: 1, ok: true, pushed: null, reason: 'plan-disabled' })
   const { root, plan } = context
   if (await dirty(root)) fail('커밋하지 않은 변경이 있습니다. 기획 문서를 먼저 커밋하세요.')
   const commits = []
@@ -162,6 +173,18 @@ export async function vibePlanPush(options = {}) {
     // A planning commit goes straight to the shared planning branch: no secret value rides in it.
     await refuseSecrets(root, await git(root, ['show', '--format=%B', '--no-color', '--text', commit]), `기획 커밋 ${commit.slice(0, 12)}`)
   }
+  // A refusal past this point (no plan branch, an ID collision, a conflict, a local plan branch that
+  // cannot move) leaves a checked planning commit off the plan branch: its spec/ is kept first, and
+  // the refusal says where.
+  try { return await publishPlan(context, commits) } catch (error) {
+    const { planBackup } = await preservePlan(context, commits.at(-1).commit, {}).catch(() => ({}))
+    if (planBackup && error instanceof SkillPackageError) error.details = [...error.details, backupNote(planBackup)]
+    throw error
+  }
+}
+
+async function publishPlan(context, commits) {
+  const { root, plan } = context
   // A plan branch distinct from land retains its independent canonical numbering flow.
   // When they resolve to the same branch, planning must share the integration CAS fence.
   const authority = context.branches.land && plan === context.branches.land ? await openIntegration(context) : null
@@ -229,7 +252,7 @@ export async function vibePlanPush(options = {}) {
     const receipt = await mergeInto(context, current, plan)
     const result = { schemaVersion: 1, ok: !['conflict', 'collision'].includes(receipt.action), pushed: tip.remote ? current : null, published: current, plan, remote: tip.remote, local, merge: receipt.action, attempts: attempt }
     if (!result.ok) Object.assign(result, { error: `${plan}에는 올렸지만 이 checkout에 합치지 못했습니다. 충돌을 해결한 뒤 plan-sync하세요.`, details: receipt.conflicts ?? receipt.duplicates })
-    return tip.remote || !result.ok ? result : preservePlan(context, current, result)
+    return tip.remote ? result : preservePlan(context, current, result)
   }
   if (lastPending) return pending(lastPending)
   return pending({ ok: false, reason: 'planning-publication-failed', error: last ?? '다른 checkout이 계속 먼저 반영했습니다.' })

@@ -285,11 +285,12 @@ export async function openCoord(context = {}, deps = {}) {
   // A remote that cannot be reached is an answer ({ reason, error }), not a throw — and so is a
   // branch of this name that is not a coordination branch (`foreign-branch`).
   // While the remote backs off (REMOTE_BACKOFF_MINUTES after an auth, timeout or network failure)
-  // nothing reaches it: `backoff` says why and when it is tried again.
-  async function sync({ attempts = 5 } = {}) {
+  // nothing reaches it: `backoff` says why and when it is tried again. force: the remote is tried
+  // once anyway — a writer's last event has no next event to wait for.
+  async function sync({ attempts = 5, force = false } = {}) {
     if (!push) return { action: 'none', reason: 'disabled', lost: [] }
     if (!remote) return { action: 'none', reason: 'no-remote', lost: [] }
-    const waiting = await backoff()
+    const waiting = force ? null : await backoff()
     if (waiting) return { action: 'none', reason: 'backoff', backoff: shown(waiting), lost: [] }
     let fetched
     try { fetched = await fetchRemote() } catch (error) {
@@ -308,7 +309,8 @@ export async function openCoord(context = {}, deps = {}) {
   // the next event publishes again. A remote with no branch at all is skipped — the first
   // branch pushed would become the hosting default branch. A branch of this name that holds
   // code, here or on the remote, is never pushed or pushed over (`foreign-branch`).
-  async function publish({ attempts = 3 } = {}) {
+  // force: see sync — a remote that still fails ends the call at that one failure and backs off again.
+  async function publish({ attempts = 3, force = false } = {}) {
     const lost = []
     try {
       if (!push) return { pushed: false, reason: 'disabled', lost }
@@ -317,7 +319,7 @@ export async function openCoord(context = {}, deps = {}) {
       if (found) return { pushed: false, ...refusal(found), lost }
       let rejected = null
       for (let attempt = 1; attempt <= attempts; attempt += 1) {
-        const synced = await sync()
+        const synced = await sync({ force })
         lost.push(...synced.lost)
         if (synced.backoff) return { pushed: false, reason: 'backoff', backoff: synced.backoff, lost }
         if (synced.error) return { pushed: false, reason: synced.reason, error: synced.error, lost }

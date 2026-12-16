@@ -242,7 +242,9 @@ export async function openIntegration(context, injected = {}) {
       let previous = state.participants[id]
       // rejoin 'runner': only a hold the declared runner has not tried and could execute (no human-owned check).
       if (rejoin === 'runner') rejoin = Boolean(previous?.hold && !previous.hold.runner && !previous.hold.human)
-      if (previous?.status === 'landed' && previous.head === head) return { id, alreadyLanded: true, landed: previous.landed, ...(previous.reconciled ? { reconciled: true } : {}) }
+      // Landed, and standing on what it submitted or on the commit that landing produced (a local
+      // landing fast-forwards the session's checkout to it): nothing new to integrate.
+      if (previous?.status === 'landed' && [previous.head, previous.landed].includes(head)) return { id, alreadyLanded: true, landed: previous.landed, ...(previous.reconciled ? { reconciled: true } : {}) }
       // A frozen participant cannot quietly replace the input under an existing gate.
       if (state.gate?.cohort.some((entry) => entry.id === id) && previous?.head !== head) return wait('candidate-frozen', { token: state.gate.token })
       if (previous && previous.owner !== owner) return wait('participant-owner-changed')

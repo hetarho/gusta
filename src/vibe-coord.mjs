@@ -93,7 +93,11 @@ const registration = async (coord, tag) => ((await readJSON(coord.file)) ?? {}).
 // publish: 'changed' pushes what this event committed; 'always' also when it committed nothing
 // (a claim must learn what the remote holds); false leaves it for the next event. Publishing
 // never throws: `unpublished` says the remote still lacks what this clone holds.
-export async function coordWrite(context, mutate, { tag = null, message, publish = 'changed', injected = {}, coord: opened } = {}) {
+// flush: an event its writer may stop at — true for a session end, a handoff or a line left for the
+// person, 'unregistered' for a line whose writer has no session row (no later event of its own would
+// carry it). It publishes whatever this clone still holds unpublished (an earlier log line, a write
+// made during the remote backoff) and does not wait the backoff out: the remote is tried once.
+export async function coordWrite(context, mutate, { tag = null, message, publish = 'changed', flush = false, injected = {}, coord: opened } = {}) {
   const coord = opened ?? await coordFor(context, injected)
   const written = await coord.store.update(async (text, at) => {
     const value = await mutate(text, at)
@@ -101,13 +105,18 @@ export async function coordWrite(context, mutate, { tag = null, message, publish
     const swept = sweepStale(value.text, { now: at.now, keep: [tag, ...(value.released ?? [])] })
     return { ...value, text: swept.text, swept: swept.removed }
   }, { message })
-  const pushed = publish === 'always' || (publish === 'changed' && written.changed) ? await coord.store.publish() : null
   const row = tag ? rowOf(written.text, tag) : null
+  const last = flush === true || (flush === 'unregistered' && !row)
+  const due = publish === 'always' || (publish === 'changed' && written.changed) || (last && (written.changed || await coord.store.unpublished()))
+  const pushed = due ? await coord.store.publish({ force: last }) : null
   await remember(coord, { ...(pushed ? { publish: { at: isoMinute(), ...compact(pushed) } } : {}), ...(row ? { session: { tag, row } } : {}) })
   const lost = tag ? (pushed?.lost ?? []).filter((entry) => entry.tag === tag).map(({ task, owner, reason }) => ({ task, owner, reason })) : []
+  const unpublished = await coord.store.unpublished()
   return { value: written.value, changed: written.changed, store: coord.store,
     coordination: { branch: coord.branch, changed: written.changed, push: pushed ? compact(pushed) : { pushed: false, reason: written.changed ? 'deferred' : 'unchanged' },
-      lost, unpublished: await coord.store.unpublished(), ...(written.value.swept?.length ? { swept: written.value.swept } : {}) } }
+      lost, unpublished, ...(written.value.swept?.length ? { swept: written.value.swept } : {}),
+      // The remote did not take it and no event of this writer may follow: what brings it there.
+      ...(last && unpublished ? { next: `The coordination branch is on this device only (${pushed?.reason ?? 'unpublished'}). Once the remote answers: vibe beat --tag ${tag ?? '<tag>'} --end publishes it.` } : {}) } }
 }
 
 // Work-group workers and reviewers do not write coordination: their progress is the runtime's,
@@ -154,7 +163,7 @@ export async function beatSession(context, options, injected = {}) {
   assertSessionTag(tag)
   const coord = await coordFor(context, injected)
   if (options.end) {
-    const ended = await coordWrite(context, (text, { now }) => applyEvent(text, { type: 'release', tag, now }), { tag, message: `gusta ${tag}: session end`, injected, coord })
+    const ended = await coordWrite(context, (text, { now }) => applyEvent(text, { type: 'release', tag, now }), { tag, message: `gusta ${tag}: session end`, flush: true, injected, coord })
     await remember(coord, { session: { tag, forget: true } })
     // The shared participant ends with the session, or it would hold every later gate as working.
     const integration = participantSummary(await endIntegration(context, tag, injected).catch((error) => ({ ok: false, reason: 'integration-error', error: error.message })))
@@ -255,8 +264,9 @@ export async function recordLanded(context, commit, injected = {}) {
 
 // vibe checkpoint: an event of its own — the row's commit and `at` move even when nothing else
 // did, so a long task does not read as a dead session elsewhere. A session without a row here is
-// registered as vibe claim registers it: a snapshot is a sign of life.
-export async function recordCheckpoint(context, tag, injected = {}) {
+// registered as vibe claim registers it: a snapshot is a sign of life. handoff: the session stops
+// here for another device, so the event is flushed like a session end.
+export async function recordCheckpoint(context, tag, injected = {}, { handoff = false } = {}) {
   assertSessionTag(tag)
   const coord = await coordFor(context, injected)
   const known = await registration(coord, tag)
@@ -266,7 +276,7 @@ export async function recordCheckpoint(context, tag, injected = {}) {
     if (!rowOf(text, tag)) who.mode ??= DEFAULT_MODE
     const beat = applyEvent(text, { type: 'beat', tag, now, ...who, ...where })
     return { text: beat.text, changed: beat.text !== text }
-  }, { tag, message: `gusta ${tag}: checkpoint`, injected, coord })
+  }, { tag, message: `gusta ${tag}: checkpoint`, flush: handoff, injected, coord })
   return written.coordination
 }
 
