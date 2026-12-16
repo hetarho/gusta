@@ -29,7 +29,17 @@ export function localAction(input) {
   if (['board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
   if (action === 'run' && args.length <= 3) return { action, work, providers: list(providers), reviewer }
   if (action === 'start') return { action, work, tasks: args.slice(1) }
-  if (action === 'scout' && args.length > 1) return { action, providers: list(args[0]), question: args.slice(1).join(' ') }
+  if (action === 'scout' && args.length > 1) {
+    const context = []
+    let index = 1
+    while (args[index] === '--context') {
+      const file = args[index + 1]
+      if (!file || file === '--context') fail('--context 뒤에 HEAD 파일 경로를 지정하세요.')
+      context.push(file)
+      index += 2
+    }
+    return { action, providers: list(args[0]), context, question: args.slice(index).join(' ') }
+  }
   fail('명령과 인자를 확인하세요. /help로 사용법을 볼 수 있습니다.')
 }
 
@@ -97,10 +107,16 @@ export async function prepareAction(intent, { root, env, signal }) {
   }
   if (action === 'scout') {
     if (!question?.trim() || !providers.length) fail('/scout <도구 목록> <질문> 형식으로 입력하세요.')
-    const options = { ...scoped, providers: providers.join(','), prompt: question, ...(context.length ? { context } : {}), signal }
+    const expectedHead = context.length ? await revision(root) : null
+    const options = { ...scoped, providers: providers.join(','), prompt: question, ...(context.length ? { context, expectedHead } : {}), signal }
     const plan = await workScout({ ...options, dryRun: true })
     checkAccess(plan)
-    const changes = context.length ? [`HEAD  ${await revision(root)}`, `공유 파일  ${JSON.stringify(context)}`] : []
+    const remote = [...new Set(providers.filter(name => CHAT_TOOLS.includes(name)))]
+    const changes = remote.length ? [
+      ...(context.length ? [`HEAD  ${expectedHead}`] : []),
+      `${remote.join(', ')}  ${context.length ? '공유 파일  ' + JSON.stringify(plan.context) : '질문만 전송'}`,
+    ] : []
+    if (remote.length && providers.some(name => !CHAT_TOOLS.includes(name))) changes.push('Claude·Codex는 작업 공간을 직접 읽을 수 있습니다.')
     return preview([`병렬 탐색  최대 ${plan.parallel}개 동시 실행`, ...slots(plan.slots),
       `질문  ${JSON.stringify(question)}`, ...changes], async () => {
       const result = await workScout(options)

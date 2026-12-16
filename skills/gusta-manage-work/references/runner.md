@@ -10,7 +10,7 @@ npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify
 npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --json
 ```
 
-- `work doctor`·`--dry-run`은 설치·옵션·한도만 확인한다. 로그인·요금·모델 권한 확인이나 실제 실행으로 보고하지 않는다.
+- `work doctor`·`--dry-run`으로 설치·옵션과 배정을 확인한다. Google 로그인은 `google.authentication`이 `signed-in`일 때만 확인됐다고 알린다. 요금·잔여 한도·모델 접근 권한이나 실행 성공을 추정하지 않는다.
 - 검증 명령은 [검증 절차](../../gusta-start/references/verification.md)의 단계 매핑대로 ARCH에서 가져온다: `--task-verify`(선택)는 태스크 제출 때 호스트가 도는 빠른 검사, `--verify`(필수)는 단위 통합마다의 빠른 통합 검사, `--group-verify`는 모든 단위 통합 뒤 결정론적 전체 검수 한 번이다(생략하면 나중에 `work finish`). 지원 브라우저 호환 검사와 production에만 허용한 E2E는 CI에만 둔다. 생략한 옵션은 묶음에 저장된 명령을 쓴다.
 - 명령에는 `GUSTA_TIER`(task|unit|group)·`GUSTA_DIFF_BASE`·`GUSTA_TASK`·`GUSTA_TASKS`가 전달된다. 예: `pnpm vitest related --run $(git diff --name-only "$GUSTA_DIFF_BASE" HEAD)`로 영향받는 테스트만 돌린다. 빈 선택이 통과로 끝나지 않게 구성한다. 워커·통합 후보 공간에는 의존성이 없을 수 있으니 ARCH 검증 결정의 `prepare:`나 명령에 준비를 담는다.
 - 한도: 작업별 timeout 1시간·전체 dispatch 200회·태스크별 역할별 실행 3회가 기본이고 `--timeout-ms`·`--max-dispatches`·`--max-task-runs`로 바꾼다. 반복 실패는 원인을 확인하고 다시 실행한다.
@@ -28,7 +28,9 @@ npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify
 
 - `work scout --prompt-file <파일> --providers claude,codex --parallel 2`로 같은 질문을 나눠 탐색한다. `slots`에서 실패와 제안을 함께 본다.
 - 외부 전송을 요청한 역할만 `google`(Antigravity CLI의 개인 계정 로그인)·`openrouter`로 지정한다. `--dry-run`으로 배정을 확인한다. 모델 지정은 `--google-model <ID>`·`--openrouter-model <제공사/모델>`이다.
-- Google·OpenRouter 탐색은 질문과 `--context <경로>`로 지정한 HEAD 파일을 읽는다. 워커는 `touches`에 새 파일 경로까지 지정한다. 리뷰는 제출 커밋 기준이다.
+- Google·OpenRouter 탐색에는 질문과 `--context <경로>`로 지정한 HEAD 파일만 전달한다. 코드 근거가 필요하면 전송할 파일을 먼저 확인한다.
+- 워커에는 현재 태스크와 규칙, `touches`의 파일만 전달한다. 새 파일은 경로까지 명시한다. 리뷰는 제출 커밋과 해당 태스크 범위 전체를 본다.
+- 리뷰어를 생략하면 첫 워커와 같은 도구가 리뷰한다. 구현만 외부에 맡기는 요청이면 `--reviewer-provider`로 허용된 리뷰어를 따로 지정한다. `agents` 자동 배정에 Google·OpenRouter를 넣지 않는다.
 
 ### 단일 도구와 혼합 워커
 

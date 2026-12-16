@@ -77,7 +77,7 @@ npx @haeram/gusta run --dry-run
 npx @haeram/gusta
 ```
 
-내장 대화에서 `/board`로 태스크를 확인하거나 `/scout claude,google 구현 전에 확인할 점은?`으로 [병렬 탐색](docs/cli.md#여러-에이전트에-맡기기)을 제안하세요. 전송할 내용을 확인하고 `/approve`로 한 번 승인하거나 `/cancel`로 취소합니다. 조정자 설정과 작업자 배정은 별개입니다.
+내장 대화에서 `/board`로 태스크를 확인하거나 `/scout claude,google --context README.md 설치 안내에서 빠진 내용은?`으로 [병렬 탐색](docs/cli.md#여러-에이전트에-맡기기)을 제안하세요. 전송할 내용을 확인하고 `/approve`로 한 번 승인하거나 `/cancel`로 취소합니다. 조정자 설정과 작업자 배정은 별개입니다.
 
 대화에 쓸 모델과 권한 모드를 추천받으려면 터미널에서 `npx @haeram/gusta agents`를 실행하세요.
 

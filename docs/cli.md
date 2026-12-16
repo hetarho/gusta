@@ -22,7 +22,7 @@ gusta
 
 ### Google 계정과 구독 사용
 
-[Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)를 설치하고 `agy`를 열어 구독한 개인 Google 계정으로 로그인한다. `agy models`로 사용할 수 있는 모델을 확인한다. [Google AI Pro·Ultra의 CLI 한도와 추가 크레딧](https://antigravity.google/pricing)은 로그인한 계정 설정을 따른다. GUSTA가 구독 등급이나 잔여량을 확인하지는 않는다.
+[Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)를 설치하고 `agy`를 열어 구독한 개인 Google 계정으로 로그인한다. `agy models`로 모델을, 지원되는 버전에서는 `agy usage`로 한도를 확인한다. [Google AI Pro·Ultra의 CLI 한도와 추가 크레딧](https://antigravity.google/pricing)은 로그인한 계정 설정을 따른다. GUSTA가 구독 등급이나 잔여량을 확인하지는 않는다.
 
 ```bash
 gusta vibe settings --set orchestrator=google
@@ -43,6 +43,7 @@ gusta work run --work feature --providers google,codex --reviewer-provider claud
 
 - 자연어로 질문하거나 탐색·작업 묶음 생성·실행·중단을 요청한다. 실행 제안에 표시된 대상과 전송 범위를 보고 `/approve`로 한 번 실행하거나 `/cancel`로 버린다. 모델이 셸 명령이나 검증 명령을 지정할 수 없다.
 - `/agents`, `/board [묶음]`, `/status [묶음]`은 로컬 조회다. `/scout claude,google <질문>`, `/start <묶음> <태스크 ID들>`, `/run <묶음> [워커 목록] [리뷰어]`, `/stop <묶음>`은 같은 미리보기와 승인 절차를 거친다.
+- `/scout google,openrouter --context src/index.mjs <질문>`처럼 질문 앞에 `--context <경로>`를 반복하면 지정한 HEAD 파일을 공유한다. 내장 명령은 공백 없는 경로를 지원한다. 공백이 있는 경로는 `work scout`에서 따옴표로 감싼다. 파일을 생략하면 두 도구에는 질문만 보낸다. Claude와 Codex 탐색은 프로젝트를 직접 읽을 수 있다.
 - `/start`는 변경 사항을 커밋한 뒤 사용한다. 지정한 태스크만 별도 작업 공간에 연결한다. 프로젝트의 빠른 task 검사를 단위 통합에, batch 검사를 묶음 검증에 사용한다. 검증 명령을 직접 구성할 때는 `work start`를 쓴다. `/run`은 기존 실행기를 백그라운드로 시작한다. 대화를 종료해도 실행기는 유지된다.
 - 조정자에는 입력한 질문과 최근 대화를 보낸다. 로컬 조회와 실행 결과는 `/share [질문]`으로 직전 결과를 직접 공유할 때만 조정자에게 전달한다. 공유 전에 표시된 내용을 확인한다. 탐색과 구현을 승인하면 담당 도구가 아래 범위의 자료를 별도로 받는다.
 - `/usage`는 조정자의 정상 응답 수와 해당 응답에 보고된 사용량만 보여 준다. `/clear`는 메모리 대화와 대기 중인 제안을 지운다. `/help`로 명령을 확인하고 `/exit`로 마친다. 터미널에서 Ctrl+C로 진행 중인 모델 요청이나 탐색을 중단할 수 있다. 표준 입력이 터미널이 아닐 때 `-- <요청>`을 주면 한 번만 처리한다. 승인 없이 끝난 제안은 폐기한다.

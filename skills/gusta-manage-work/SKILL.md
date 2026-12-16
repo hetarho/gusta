@@ -16,8 +16,8 @@ user-invocable: false
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
 5. `vibe brief <ID> --summary`로 범위를 잡고 complete·`next`로 누락을 확인해 필요한 블록만 원문째 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
-여러 도구로 탐색·실행을 요청받으면 [실행기 연결](references/runner.md)을 읽는다. 탐색만 맡길 때는 작업 묶음을 만들지 않는다.
-작은 단독 작업은 gusta-implement-task로 보낸다. 작업 묶음을 만들거나 운영할 때만 [전체 절차](references/workflow.md)를 읽는다.
+- 도구를 지정하거나 병렬로 맡기면 [실행기 연결](references/runner.md)을 읽고 지정한 역할과 도구를 유지한다. 탐색만 맡길 때는 작업 묶음을 만들지 않는다.
+- 도구 지정이 없는 작은 단독 작업은 gusta-implement-task로 보낸다. 작업 묶음을 만들거나 운영할 때만 [전체 절차](references/workflow.md)를 읽는다.
 SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작하고 마감 응답(실패·주차 포함)에 summary·로컬 artifact를 붙인다.
 
 - 검증 단계·소유권을 정할 때 [최종 검증 절차](../gusta-start/references/verification.md)를 읽는다. 직렬 맡김은 `vibe loop`로 한다.

@@ -15,6 +15,7 @@ user-invocable: false
 - 인자 없이 불렸으면 여기서 끝낸다(바꿀지 묻지 않는다).
 
 ## 2. 바꾸기
+- `orchestrator`는 다음 터미널 대화를 정한다. 스킬을 부른 현재 대화와 자동 배정 목록 `agents`는 유지한다. Google·OpenRouter로 설정할 때도 `agents`에 추가하지 않는다.
 - 쓰기·커밋 전에 land·deploy·plan·기본 브랜치 위라면 자기 소유 하위 브랜치로 옮긴다(다른 세션·미커밋 사용자 변경은 건드리지 않는다).
 - 그 설정에 겹치는 지침·활성 문서·실행 근거를 [프로젝트 규칙 대조](../gusta-update/references/project-rules.md)대로 확인하고, 정책 차이는 맞추는 안과 영향을 보여 주고 묻는다.
 - 승인한 키·값만 `vibe settings --set <key>=<value> --json`으로 쓰고 SETTINGS.md를 직접 편집하지 않는다. 승인된 운영 문서도 맞추고, SSOT 정책 변경은 gusta-update-ssot로 한다.

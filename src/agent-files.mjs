@@ -23,11 +23,12 @@ function textOnly(text) {
 
 // Resolve a single immutable tree. Never follow a tracked symlink or take a
 // working copy of a file just because the user named it in a scout request.
-export async function scoutFiles(root, paths) {
+export async function scoutFiles(root, paths, expectedHead) {
   if (!Array.isArray(paths) || paths.length > MAX_FILES) fail(`--context는 최대 ${MAX_FILES}개입니다.`)
   if (!paths.length) return []
   paths.forEach(checkPath)
   const commit = (await git(root, ['rev-parse', '--verify', 'HEAD'])).trim()
+  if (expectedHead && commit !== expectedHead) fail('공유할 HEAD가 변경됐습니다. 다시 요청하세요.')
   const files = []
   let size = 0
   for (const name of new Set(paths)) {

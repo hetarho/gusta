@@ -58,7 +58,7 @@ export async function workScout(options = {}, injected = {}) {
     if (left <= 0) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
     return left
   }
-  const context = remote ? await (await import('./agent-files.mjs')).scoutFiles(workspace, options.context ?? []) : null
+  const context = remote ? await (await import('./agent-files.mjs')).scoutFiles(workspace, options.context ?? [], options.expectedHead) : null
   const slots = plans.map(({ flags, ...slot }) => slot)
   const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
   if (options.dryRun) return { ...group, ...(context ? { context: context.map(item => item.path), ...extra } : {}), dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }

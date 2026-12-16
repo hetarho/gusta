@@ -75,7 +75,7 @@ npx @haeram/gusta run --dry-run
 npx @haeram/gusta
 ```
 
-In the built-in chat, try `/board` to view tasks or `/scout claude,google What should we check first?` to preview [parallel research](docs/cli.md#여러-에이전트에-맡기기). Review what will be shared, then type `/approve` to run once or `/cancel` to discard. You choose workers independently of the coordinator.
+In the built-in chat, try `/board` to view tasks or `/scout claude,google --context README.md What is missing from setup?` to preview [parallel research](docs/cli.md#여러-에이전트에-맡기기). Review what will be shared, then type `/approve` to run once or `/cancel` to discard. You choose workers independently of the coordinator.
 
 For model and permission recommendations for your chat, run `npx @haeram/gusta agents` in a terminal.
 

@@ -189,3 +189,24 @@ test('chat pins approved tasks, detects changed HEAD and starts and stops the pr
     if ((await workRunStatus(group)).running) await stopWorkRun(group)
   }
 })
+
+test('local Google scouts show and pin explicit HEAD files without sending the question to the coordinator', async t => {
+  const { root, temporary } = await fixture(t)
+  const { env, calls, log } = await fakeGoogle(temporary, "reply({summary:'checked', proposals:[]})")
+  const chat = createChat({ root, provider: 'google', env })
+  await assert.rejects(chat.turn('/scout google --context'), /경로/)
+  assert.match(await chat.turn('/scout google summarize'), /질문만 전송/)
+  await chat.turn('/cancel')
+  const request = '/scout google --context shared.txt --context spec/FORMAT.md summarize both'
+  const plan = await chat.turn(request)
+  assert.match(plan, /공유 파일.*shared.txt.*FORMAT.md/)
+  await writeFile(path.join(root, 'shared.txt'), 'new version')
+  await commit(root)
+  await assert.rejects(chat.turn('/approve'), /변경/)
+  await assert.rejects(readFile(log), { code: 'ENOENT' })
+  await chat.turn(request)
+  await writeFile(path.join(root, 'shared.txt'), 'uncommitted')
+  assert.match(await chat.turn('/approve'), /checked/)
+  assert.deepEqual((await calls()).map(call => call.data), [{ question: 'summarize both',
+    files: [{ path: 'shared.txt', content: 'new version' }, { path: 'spec/FORMAT.md', content: '# FORMAT\n' }] }])
+})
