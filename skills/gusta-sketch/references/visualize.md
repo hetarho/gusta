@@ -7,5 +7,4 @@
 - **파일**: 안마다 `.tmp/sketch/<slug>/<name>.html`(name=영문 kebab, 동작 코드 없는 정적 목업, 외부 리소스 없이 kit.css·인라인 SVG만). `index.html`은 모든 안을 나란히(iframe) 보이고 안마다 이름·한 줄 접근·장단점, 추천 하나를 표시한다.
 - `vibe sketch serve <slug> --json`의 url을 알려 준다. 고친 페이지는 새로고침이면 보인다.
 - 라운드마다 시안 갱신 → 짧은 요약 + 선택지형 질문(남길 안·합칠 점·버릴 이유) → 반영. 시안이 정할 수 없는 동작감·성능 질문은 3단계 추천으로 넘긴다.
-- **마칠 때**: 남긴 안의 html과 kit.css를 `spec/ideation/<slug>/`로 복사하고 [단계 기록](ideation.md)대로 views를 쓴다. 버린 안 파일은 `.tmp`에만 남는다.
-- **이어 가기**: 다른 기기·세션에서 남긴 안을 다시 보거나 고치려면 `spec/ideation/<slug>/`를 `.tmp/sketch/<slug>/`로 복사해 serve한다.
+- **마칠 때**: [단계 기록](ideation.md)대로 views를 쓰고 `stage:2`로 저장한다. 버린 안 파일은 `.tmp`에만 남는다.

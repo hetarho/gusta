@@ -7,10 +7,12 @@ import { inspectWorkspace, git } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { atomicJSON, processAlive, readJSON, controlTransaction } from './loop-control.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { sketchSave, restoreWireframes } from './vibe-sketch-save.mjs'
 
 // Sketches: a planning skill (gusta-sketch) writes one self-contained HTML page under the checkout's
 // .tmp/sketch/<slug>/ and this host serves it on one loopback port, so no session hand-rolls a server.
-// Records live in the clone's runtime; every server leaves by itself after its TTL.
+// Records live in the clone's runtime; every server leaves by itself after its TTL. What a sketch has
+// settled so far goes to the planning branch with `save` (src/vibe-sketch-save.mjs).
 const fail = (message, details) => { throw new SkillPackageError(message, details) }
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/
 const TTL_MS = 8 * 60 * 60 * 1000
@@ -141,7 +143,8 @@ async function ensureIgnored(root, run) {
   await appendFile(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}/.tmp/\n`)
 }
 
-const served = (record, reused) => ({ schemaVersion: 1, ok: true, slug: record.slug, dir: record.dir, url: sketchUrl(record.port), port: record.port, pid: record.pid, reused })
+const served = (record, reused, received) => ({ schemaVersion: 1, ok: true, slug: record.slug, dir: record.dir, url: sketchUrl(record.port), port: record.port, pid: record.pid, reused,
+  ...(received.restored.length || received.removed.length ? { restored: received.restored, removed: received.removed } : {}), ...(received.conflicts.length ? { conflicts: received.conflicts } : {}) })
 
 export async function sketchServe(options = {}, injected = {}) {
   const deps = { ...DEFAULTS, ...injected }
@@ -151,19 +154,21 @@ export async function sketchServe(options = {}, injected = {}) {
   const dir = path.join(ctx.root, '.tmp', 'sketch', slug)
   await mkdir(dir, { recursive: true })
   await ensureIgnored(ctx.root, deps.git)
+  // Wireframes another device saved (they came with the planning branch) are drawn on from here.
+  const received = await restoreWireframes(ctx.root, slug)
   const file = recordFile(ctx, slug)
   return locked(ctx, slug, async () => {
     const current = await readJSON(file).catch(() => null)
     if (current && deps.alive(current.pid) && await deps.probe(sketchUrl(current.port), current.pid)) {
       // The runtime is shared by the clone's worktrees: another checkout's sketch of this name stays theirs.
       if (current.dir !== dir) fail(`다른 checkout이 스케치 ${slug}를 서빙 중입니다. 다른 이름을 쓰거나 vibe sketch stop ${slug} 후 다시 시작하세요.`, [current.dir])
-      if (!port || port === current.port) return served(current, true)
+      if (!port || port === current.port) return served(current, true, received)
       await halt(current.pid, deps) // another port was asked for: this server makes way
     }
     const { pid, port: bound } = await deps.start({ records: ctx.records, slug, dir, port, ttlMs, readyMs: deps.readyMs })
     const record = { schemaVersion: 1, slug, dir, port: bound, pid, startedAt: deps.now() }
     await atomicJSON(file, record)
-    return served(record, false)
+    return served(record, false, received)
   })
 }
 
@@ -199,11 +204,16 @@ export async function sketchStatus(options = {}, injected = {}) {
   return { schemaVersion: 1, ok: true, sketches }
 }
 
-export const SKETCH_STEPS = { serve: sketchServe, stop: sketchStop, status: sketchStatus }
+export const SKETCH_STEPS = { serve: sketchServe, save: sketchSave, stop: sketchStop, status: sketchStatus }
 
 // The line a person reads without --json.
 export function renderSketch(step, result) {
   if (step === 'serve') return `스케치 ${result.slug}: ${result.url}${result.reused ? ' (실행 중인 서버 재사용)' : ''}\n  ${path.join(result.dir, 'index.html')}을 고치고 새로고침하면 바로 보입니다.\n`
+    + (result.restored ? `  spec/ideation/${result.slug}/에 저장된 와이어프레임을 받았습니다: ${[...result.restored, ...result.removed.map((file) => `-${file}`)].join(', ')}\n` : '')
+    + (result.conflicts ? `  여기서 고친 초안은 그대로 뒀습니다(저장된 것과 다름): ${result.conflicts.join(', ')}\n` : '')
+  if (step === 'save') return result.remote ? `스케치 ${result.slug} 저장: ${result.remote}${result.backup ? '(기획 사본)' : ''}에 올렸습니다${result.commit ? ` (${result.commit.slice(0, 12)})` : ''}.\n`
+    : ['plan-disabled', 'no-remote', 'plan-branch-not-on-remote'].includes(result.reason) ? `스케치 ${result.slug} 저장: 이 기기에만 저장했습니다(${result.reason}).\n`
+      : `스케치 ${result.slug} 저장: 원격에 올리지 못했습니다(${result.plan.error ?? result.reason}) — 다른 기기에서 이어 갈 수 없다고 보고하세요.\n${(result.plan.details ?? []).map((line) => `  ${line}\n`).join('')}${result.plan.nextAction ? `  ${result.plan.nextAction}\n` : ''}`
   if (step === 'stop') return result.stopped.length ? `정지: ${result.stopped.join(', ')}\n` : '정지할 스케치 서버가 없습니다.\n'
   if (!result.sketches.length) return '기록된 스케치 서버가 없습니다.\n'
   return result.sketches.map((entry) => `${entry.slug}  ${entry.url}  ${entry.alive ? '실행 중' : '멈춤'}  ${entry.dir}`).join('\n') + '\n'

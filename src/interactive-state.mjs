@@ -6,6 +6,8 @@ import path from 'node:path'
 // gusta-design-mode design). It lives in the checkout's own Git directory — never committed, never
 // merged, invisible to other worktrees and clones. STATE cannot hold it: STATE rides along with
 // every planning commit (plan-push) to the planning branch and from there into every worktree.
+// Another device goes on with an open design from its remote snapshot (src/vibe-design-remote.mjs),
+// which writes this state on that device; `published` names the remote this checkout's design is on.
 const FILE = 'gusta-interactive.json'
 
 const location = (workspace) => workspace.git?.gitDir ? path.join(workspace.git.gitDir, FILE) : null

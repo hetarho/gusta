@@ -1,0 +1,165 @@
+import { copyFile, mkdir, readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import path from 'node:path'
+import { inspectWorkspace, git } from './workspace.mjs'
+import { designOf } from './interactive-state.mjs'
+import { vibeSession } from './vibe-session.mjs'
+import { vibePlanPush } from './vibe-plan.mjs'
+import { parseState, renderState } from './state-doc.mjs'
+import { sections, quoteLine, quoteFields } from './spec-format.mjs'
+import { refuseSecrets } from './secret-guard.mjs'
+import { SkillPackageError } from './errors.mjs'
+
+// What a sketch has settled so far, kept where another device finds it. The ideation document is the
+// record; the wireframes are drawn in the git-ignored .tmp/sketch/<slug>/, so `save` copies them beside the
+// document (spec/ideation/<slug>/), commits only those spec/ paths and publishes the commit to the planning
+// branch — at every stop of the conversation, not only when a stage ends. `serve` brings the wireframes
+// another device saved back into .tmp. `.synced` in the .tmp folder remembers what both sides last agreed
+// on, so a file is copied only towards the side that did not change it.
+const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
+const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/
+const VIEW_FILE = /\.(html|css|svg)$/
+const SYNCED = '.synced'
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+const draftsOf = (root, slug) => path.join(root, '.tmp', 'sketch', slug)
+const viewsOf = (root, slug) => path.join(root, 'spec', 'ideation', slug)
+
+// Relative path → content hash of the wireframe files under dir (html·css·svg, no symlinks).
+async function wireframes(dir, prefix = '') {
+  const found = new Map()
+  for (const entry of await readdir(path.join(dir, prefix), { withFileTypes: true }).catch(() => [])) {
+    const name = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) for (const [file, hash] of await wireframes(dir, name)) found.set(file, hash)
+    else if (entry.isFile() && VIEW_FILE.test(entry.name)) found.set(name, digest(await readFile(path.join(dir, name))))
+  }
+  return found
+}
+const readSynced = async (drafts) => { try { return JSON.parse(await readFile(path.join(drafts, SYNCED), 'utf8')) } catch { return {} } }
+const writeSynced = (drafts, synced) => writeFile(path.join(drafts, SYNCED), `${JSON.stringify(synced, null, 2)}\n`)
+async function put(from, to, file) {
+  await mkdir(path.dirname(path.join(to, file)), { recursive: true })
+  await copyFile(path.join(from, file), path.join(to, file))
+}
+// Removes a file and the folders it leaves empty, top itself too.
+async function drop(top, file) {
+  await rm(path.join(top, file), { force: true })
+  for (let dir = path.dirname(path.join(top, file)); dir.startsWith(top); dir = path.dirname(dir)) if (!(await rmdir(dir).then(() => true, () => false))) break
+}
+
+// The wireframes the document keeps: the files its `## views` [o] lines point at.
+function keptViews(text, slug) {
+  const targets = (sections(text).get('views') ?? []).map((line) => line.trim().match(/^-\s+\[o\]\s.*→\s*(\S+)$/)?.[1])
+  return new Set(targets.filter((target) => target?.startsWith(`${slug}/`)).map((target) => target.slice(slug.length + 1)))
+}
+
+// spec/ideation/<slug>/ → .tmp/sketch/<slug>/: what the planning branch brought since this checkout last
+// agreed with it. A draft edited here since then stays and is reported (conflicts).
+export async function restoreWireframes(root, slug) {
+  const drafts = draftsOf(root, slug), views = viewsOf(root, slug)
+  const [theirs, ours, synced] = [await wireframes(views), await wireframes(drafts), await readSynced(drafts)]
+  const restored = [], removed = [], conflicts = []
+  for (const file of new Set([...theirs.keys(), ...Object.keys(synced)])) {
+    const [next, base, mine] = [theirs.get(file), synced[file], ours.get(file)]
+    if (next === base) continue
+    if (mine !== base && mine !== next) { conflicts.push(file); continue }
+    if (next === undefined) { if (mine !== undefined) { await drop(drafts, file); removed.push(file) }; delete synced[file] } else {
+      if (mine !== next) { await put(views, drafts, file); restored.push(file) }
+      synced[file] = next
+    }
+  }
+  if (restored.length || removed.length) { await mkdir(drafts, { recursive: true }); await writeSynced(drafts, synced) }
+  return { restored: restored.sort(), removed: removed.sort(), conflicts: conflicts.sort() }
+}
+
+// .tmp/sketch/<slug>/ → spec/ideation/<slug>/. While stage 2 is open every draft goes; once it has
+// ended only the kept views (and their css·svg) stay, so a dropped draft leaves the document's folder.
+async function saveWireframes(root, slug, { kept, stage }) {
+  const drafts = draftsOf(root, slug), views = viewsOf(root, slug)
+  const [ours, theirs, synced] = [await wireframes(drafts), await wireframes(views), await readSynced(drafts)]
+  const wanted = (file) => stage < 2 || !file.endsWith('.html') || kept.has(file)
+  const missing = [...kept].filter((file) => !ours.has(file) && !theirs.has(file))
+  if (missing.length) fail(`## views의 [o] 줄이 가리키는 와이어프레임이 없습니다. .tmp/sketch/${slug}/에 그리거나 줄을 고친 뒤 다시 실행하세요.`, missing.map((file) => `${slug}/${file}`))
+  const copied = [], removed = [], next = {}
+  for (const [file, hash] of ours) {
+    if (!wanted(file)) continue
+    if (theirs.get(file) !== hash) { await put(drafts, views, file); copied.push(file) }
+    next[file] = hash
+  }
+  for (const file of theirs.keys()) {
+    if (ours.has(file) && wanted(file)) continue
+    // Not drawn here: a file this checkout once had and deleted goes; one it never received stays.
+    if (wanted(file) && !(file in synced)) continue
+    await drop(views, file)
+    removed.push(file)
+  }
+  if (ours.size) await writeSynced(drafts, next)
+  return { copied: copied.sort(), removed: removed.sort() }
+}
+
+// The STATE ideation row of an active document, with the st the document says.
+function withIdeationRow(state, slug, st) {
+  const blocks = parseState(state), row = `| ${slug} | ${st} |`
+  let block = blocks.find((entry) => entry.name === 'ideation')
+  if (!block) {
+    block = { name: 'ideation', body: ['| id | st |', '|---|---|'] }
+    const before = blocks.findIndex((entry) => entry.name === 'ssot')
+    blocks.splice(before < 0 ? blocks.length : before, 0, block)
+  }
+  const index = block.body.findIndex((line) => line.trim().startsWith('|') && line.split('|')[1]?.trim() === slug)
+  if (index >= 0 && block.body[index].split('|')[2]?.trim() === st) return state
+  if (index >= 0) block.body[index] = row
+  else block.body.push(row)
+  return renderState(blocks)
+}
+
+// vibe sketch save <slug>: one call per stop. Returns { ok, slug, stage, commit, wireframes, plan, remote }:
+// remote is where another device finds this state ('<remote>/<plan branch>', or the planning backup
+// branch), null when it stays on this device — `reason` then says why.
+export async function sketchSave(options = {}) {
+  const slug = options.slug
+  if (!SLUG.test(slug ?? '')) fail('스케치 이름(slug)은 소문자·숫자·하이픈 40자 이내입니다: vibe sketch save <slug>')
+  const workspace = await inspectWorkspace(options)
+  if (!workspace.git?.head) fail('커밋이 있는 Git checkout 안에서 실행하세요.')
+  const root = workspace.git.root, doc = `spec/ideation/${slug}.md`, folder = `spec/ideation/${slug}`, stateFile = 'spec/STATE.md'
+  if (await designOf(workspace)) fail('이 checkout은 디자인 중입니다(vibe design). 디자인을 마감한 뒤 저장하세요.')
+  const text = await readFile(path.join(root, doc), 'utf8').catch(() => null)
+  if (text === null) fail(`${doc}가 없습니다. gusta-sketch의 ideation 템플릿을 그 경로로 복사해 지금까지 정한 것을 쓴 뒤 다시 실행하세요.`)
+  const fields = quoteFields(quoteLine(text) ?? ''), st = fields.get('st') ?? '', stage = /^[0-3]$/.test(fields.get('stage') ?? '') ? Number(fields.get('stage')) : 1
+  const state = await readFile(path.join(root, stateFile), 'utf8').catch(() => null)
+  if (state === null) fail('spec/STATE.md가 없습니다.')
+  const drawn = [...(await wireframes(draftsOf(root, slug))).keys()].map((file) => readFile(path.join(draftsOf(root, slug), file), 'utf8'))
+  // Everything saved here goes straight to the shared planning branch: no secret value rides in it.
+  await refuseSecrets(root, [text, state, ...await Promise.all(drawn)].join('\n'), '스케치 저장')
+  const saved = await saveWireframes(root, slug, { kept: keptViews(text, slug), stage })
+  const rowed = /^(open|ready)@\d{6}$/.test(st) ? withIdeationRow(state, slug, st) : state
+  if (rowed !== state) await writeFile(path.join(root, stateFile), rowed)
+  // The folder is a path only while a file of it exists here or in the index.
+  const paths = [doc, stateFile, ...((await wireframes(viewsOf(root, slug))).size || (await git(root, ['ls-files', '--', folder])).trim() ? [folder] : [])]
+  await git(root, ['add', '-A', '--', ...paths])
+  let commit = null
+  if ((await git(root, ['diff', '--cached', '--quiet', '--', ...paths], [1])) === null) {
+    try { await git(root, ['commit', '--quiet', '-m', `sketch ${slug}: saved after stage ${stage}`, '--', ...paths]) } catch (error) { fail('스케치를 커밋하지 못했습니다.', [String(error.stderr || error.message).trim().slice(-400)]) }
+    commit = (await git(root, ['rev-parse', 'HEAD'])).trim()
+  }
+  const session = await vibeSession(options)
+  // Nothing new and already there: no push. Nothing new but not there: the last commit of this sketch goes again.
+  const last = commit ?? (await git(root, ['log', '-1', '--format=%H', '--', doc, folder])).trim()
+  const plan = !commit && (await published(session, { ok: true }, [doc, folder])).remote ? { ok: true, pushed: null, reason: 'up-to-date' }
+    : await vibePlanPush({ targetRoot: options.targetRoot, remote: options.remote, commit: [last] }).catch((error) => {
+      if (!(error instanceof SkillPackageError)) throw error
+      return { ok: false, pushed: null, error: error.message, details: error.details }
+    })
+  return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, plan, ...await published(session, plan, [doc, folder]) }
+}
+
+// Where the saved state is on the remote: the planning branch as last fetched holds the same document and wireframes.
+async function published(session, plan, paths) {
+  const { root, remote } = session, branch = session.branches.plan
+  if (plan.planBackup?.pushed) return { remote: `${plan.planBackup.remote}/${plan.planBackup.branch}`, backup: true }
+  if (plan.ok === false) return { remote: null, reason: plan.reason ?? 'plan-push-failed' }
+  if (!branch) return { remote: null, reason: 'plan-disabled' }
+  if (!remote) return { remote: null, reason: 'no-remote' }
+  const objects = async (ref) => (await Promise.all(paths.map((file) => git(root, ['rev-parse', '--verify', '--quiet', `${ref}:${file}`], [1, 128])))).map((id) => id?.trim() || null).join()
+  const there = await objects(`refs/remotes/${remote}/${branch}`)
+  return there !== ',' && there === await objects('HEAD') ? { remote: `${remote}/${branch}` } : { remote: null, reason: 'plan-branch-not-on-remote' }
+}

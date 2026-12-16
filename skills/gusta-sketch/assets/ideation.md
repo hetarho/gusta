@@ -1,5 +1,5 @@
 # IDEATION <slug>
-> st:open@<YYMMDD> | stage:<last finished stage> | <one-line want>
+> st:open@<YYMMDD> | stage:<last finished stage, 0 before the first> | <one-line want>
 
 ## vision
 <problem · target · core value>
