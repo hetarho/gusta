@@ -20,6 +20,35 @@ gusta
 - `orchestrator`는 `claude`, `codex`, `off` 중 하나다. 기본값 `off`에서는 인자 없는 명령이 도움말을 보여 준다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
 - 조정자는 해당 CLI의 로그인·대화형 권한 설정을 사용한다. 작업 배정과 사용량 한도 전환은 기존 `agents` 설정을 따른다. 이 두 설정은 독립적이다.
 
+## 여러 에이전트에 맡기기
+
+스킬에서 시작한 대화와 터미널에서 연 대화가 같은 `work` 명령을 사용한다. `work doctor --json`으로 설치된 CLI와 OpenRouter 키 설정 여부를 확인한다. 실제 로그인·결제·모델 접근 권한은 검사하지 않는다.
+
+### 병렬 탐색
+
+```bash
+gusta work scout --prompt-file question.md --providers claude,codex --parallel 2 --dry-run
+gusta work scout --prompt-file question.md --providers claude,codex --parallel 2
+```
+
+`--providers`는 순서대로 번호를 부여한다. 같은 도구를 반복할 수 있다. 최대 동시 실행 수는 `--parallel`(기본 3, 최대 8)로 제한한다. 각 세션이 독립적으로 탐색하며 결과는 입력 순서로 모은다. 실패한 슬롯이 있으면 성공한 제안을 함께 반환하고 종료 코드 1을 낸다. 단일 `--provider`의 기존 응답 형식은 유지한다.
+
+### OpenRouter 연결
+
+환경 변수 `OPENROUTER_API_KEY`와 `OPENROUTER_MODEL`(`제공사/모델`)을 사용자 환경에 설정한다. 키는 저장소·설정 파일·명령 인자에 넣지 않는다. `--openrouter-model`은 이번 실행의 기본 모델을 정한다. 개별 `--model`·`--reviewer-model`이나 어댑터의 슬롯별 모델이 우선한다. [구조화된 출력](https://openrouter.ai/docs/guides/features/structured-outputs)을 지원하는 모델과 [데이터 수집 거부](https://openrouter.ai/docs/guides/routing/provider-selection)가 가능한 경로가 필요하다.
+
+```bash
+gusta work scout --prompt-file question.md --providers codex,openrouter --context src/index.mjs --dry-run
+gusta work run --work feature --providers codex,claude --reviewer-provider openrouter --dry-run
+gusta work run --work feature --providers codex,openrouter --reviewer-provider claude --dry-run
+gusta work run --work feature --status
+```
+
+- 기존 작업 묶음에 저장된 검증 명령과 동시 실행 한도를 사용한다. `--dry-run`에서 슬롯별 담당자를 확인한 뒤 플래그를 빼면 실행한다. 조정자는 `--detach`로 맡긴 실행을 `--status`로 확인하고 `--stop`으로 중단할 수 있다.
+- OpenRouter는 `work scout`과 `work run`에서 직접 지정한 역할에만 사용한다. 자동 배정·한도 대체·대화형 조정자에는 들어가지 않는다. 호출마다 비용이 발생할 수 있다. 원격에 보낼 수 있는 자료만 지정한다.
+- 탐색은 질문과 `--context`로 이름을 지정한 HEAD의 텍스트 파일만 전송한다(반복 가능). 리뷰는 제출 커밋의 변경분과 해당 태스크의 규칙을 보낸다. 워커는 현재 태스크와 규칙, 수정 지시, `touches` 범위의 텍스트를 보낸다. 역할별 지침도 함께 보낸다.
+- OpenRouter에는 셸과 직접 파일 접근 권한을 주지 않는다. 워커는 현재 태스크 문서와 지정한 파일의 전체 교체안을 반환한다. 디렉터리를 지정하면 이미 추적 중인 파일만 대상이다. 새 파일은 `touches`에 파일 경로를 명시한다. 호스트가 경로·내용·변경 여부를 확인하고 작업 사본에 반영한 뒤 기존 검증 절차를 실행한다. 입력이 너무 크거나 비밀 값·민감 경로·바이너리 등이 감지되면 범위를 줄이거나 로컬 CLI를 사용한다.
+
 ## 직접 설치하기
 
 ### npx로 설치하기

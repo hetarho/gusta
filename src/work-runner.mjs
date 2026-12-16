@@ -96,6 +96,16 @@ async function needsInit(options) {
 }
 const routedConfig = (config) => config.kind === 'builtin' && [config.roles?.worker, config.roles?.reviewer, ...(config.workers ?? [])].some((entry) => entry?.provider === 'route')
 
+const slotAdapter = (config, role, slot) => role === 'worker' && config.workers?.length ? config.workers[(slot - 1) % config.workers.length] : config.roles?.[role] ?? config
+
+function slotPlan(config, limits) {
+  return ['worker', 'reviewer'].flatMap((role) => Array.from({ length: limits[role + 's'] }, (_, index) => {
+    const slot = index + 1
+    const adapter = slotAdapter(config, role, slot)
+    return { role, slot, provider: adapter.provider ?? 'custom', model: adapter.model ?? null }
+  }))
+}
+
 async function adapterConfig(options) {
   let config
   const providerOptions = ['provider', 'providers', 'reviewerProvider', 'model', 'reviewerModel']
@@ -174,7 +184,8 @@ async function runGroup(options, deps, taken) {
   await e2eGate(stored.path, { task: taskVerify, unit: verify }, deps)
   if (options.dryRun) {
     const group = groupOf(await readRuntime(context.root), options.work)
-    return { schemaVersion: 1, dryRun: true, work: group.id, limits: workLimits(group.limits), adapter: config, agents, verify, taskVerify, groupVerify, autopilot, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
+    const limits = workLimits(group.limits)
+    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, agents, verify, taskVerify, groupVerify, autopilot, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
   }
   // Another device went on with this group since this one last saw it: its state comes first.
   const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
@@ -338,7 +349,7 @@ async function runGroup(options, deps, taken) {
     // It lives under its unit, so pruning the merged unit removes it (prune-branches).
     const log = path.join(dispatchLogDir(context.root, attempt.id), `dispatch-${id}.log`)
     await mkdir(path.dirname(log), { recursive: true })
-    const adapter = role === 'worker' && config.workers?.length ? config.workers[(slot - 1) % config.workers.length] : config.roles?.[role] ?? config
+    const adapter = slotAdapter(config, role, slot)
     const key = role === 'worker' ? `worker:${attempt.id}:${attempt.taskId}` : `reviewer:${attempt.id}`
     // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer at its
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
@@ -753,7 +764,7 @@ export async function workRunStatus(options, deps = {}) {
   if (runner) {
     const health = runnerHealth(runner, alive, (deps.now ?? Date.now)())
     const dispatches = Object.values(state.attempts).filter((entry) => entry.dispatch?.runner === runner.id && ['starting', 'running'].includes(entry.dispatch.status))
-      .map(({ id, taskId, dispatch }) => ({ id: dispatch.id, attempt: id, taskId, role: dispatch.role, status: dispatch.status, log: dispatch.log ?? null }))
+      .map(({ id, taskId, dispatch }) => ({ id: dispatch.id, attempt: id, taskId, role: dispatch.role, slot: dispatch.slot, provider: dispatch.provider, model: dispatch.model ?? null, startedAt: dispatch.startedAt, status: dispatch.status, log: dispatch.log ?? null }))
     return { schemaVersion: 1, work: group.id, state: health, running: health === 'running', runId: runner.id, pid: runner.pid, host: runner.host, log: runner.log ?? null,
       startedAt: runner.startedAt, heartbeatAt: runner.heartbeatAt ?? null, ...(runner.decisionWait ? { decisionWait: runner.decisionWait } : {}), ...(runner.limitWait ? { limitWait: runner.limitWait } : {}), dispatches,
       ...(health === 'host-lost' ? { next: `work runner-recover --work ${group.id}` } : {}) }

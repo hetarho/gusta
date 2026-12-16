@@ -9,33 +9,71 @@ import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 
-// One read-only headless session that returns proposals only. Orchestrators that cannot
-// start native subagents (autopilot, headless or Codex runs) delegate exploration here,
-// so code and logs are read in a short-lived context instead of the orchestrator's.
+// Resolve every slot before starting any billable work. Keep a single scout's
+// public contract, and collect independent successes when a sibling fails.
 export async function workScout(options = {}, injected = {}) {
   const deps = { inspect: inspectProviders, execute: executeAgentAdapter, flags: providerFlags, now: Date.now, ...injected }
   if (!options.promptFile) throw new SkillPackageError('--prompt-file이 필요합니다(채운 탐색 프롬프트).')
   const prompt = await readFile(path.resolve(options.promptFile), 'utf8')
   const timeoutMs = Number(options.timeoutMs ?? 900000)
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new SkillPackageError('timeout-ms는 양의 정수입니다.')
+  if (!prompt.trim()) throw new SkillPackageError('탐색 질문이 비어 있습니다.')
+  const multi = options.providers !== undefined
+  if (multi && (options.provider !== undefined || options.model !== undefined)) throw new SkillPackageError('--providers와 --provider/--model은 함께 쓸 수 없습니다.')
+  const providers = multi ? String(options.providers).split(',').map(name => name.trim()) : [options.provider ?? 'auto']
+  if (providers.length > 100 || providers.some(name => !name)) throw new SkillPackageError('--providers에는 1~100개의 도구 이름이 필요합니다.')
+  const parallel = Number(options.parallel ?? 3)
+  if (!Number.isInteger(parallel) || parallel < 1 || parallel > 8) throw new SkillPackageError('--parallel은 1~8 사이 정수입니다.')
   const started = deps.now()
   const workspace = path.resolve(options.targetRoot ?? process.cwd())
   const settings = (await readSettings({ targetRoot: workspace })).values
   const inspected = await inspectWorkspace({ targetRoot: workspace })
   const deadline = inspected.git ? await yammyDeadline(runtimeRoot(inspected), inspected.git.branch, deps.now) : null
-  // The CLI assigns the tool·model·effort within SETTINGS agents (--provider only when the person names one).
-  const route = await sessionRoute(options, 'scout', { root: workspace, runtime: inspected.git ? runtimeRoot(inspected) : null, inspect: deps.inspect, ...(deps.catalog ? { catalog: deps.catalog } : {}), now: deps.now })
-  const provider = route.tool
-  const flags = await deps.flags(provider, { env: options.env ?? process.env })
-  if (deadline !== null && deadline <= deps.now()) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
+  let inspection
+  const runtime = inspected.git ? runtimeRoot(inspected) : null
+  const routing = { root: workspace, runtime, inspect: () => inspection ??= deps.inspect(options), catalog: deps.catalog, now: deps.now }
+  const plans = []
+  for (const name of providers) {
+    const route = await sessionRoute({ ...options, provider: name }, 'scout', routing)
+    const provider = route.tool
+    const flags = await deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
+    plans.push({ slot: plans.length + 1, provider, model: route.model ?? null, ...(route.effort ? { effort: route.effort } : {}), flags })
+  }
+  const timeLeft = () => {
+    const left = deadline === null ? timeoutMs : Math.min(deadline - deps.now(), timeoutMs)
+    if (left <= 0) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
+    return left
+  }
+  const slots = plans.map(({ flags, ...slot }) => slot)
+  const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
+  if (options.dryRun) return { ...group, dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
+  const run = ({ provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt, settings, inspected, env: options.env, budget: timeLeft(), deps })
+  if (!multi) return run(plans[0])
+  let next = 0
+  async function take() {
+    while (next < plans.length) {
+      const index = next++
+      try {
+        const { schemaVersion, ...answer } = await run(plans[index])
+        Object.assign(slots[index], answer)
+      } catch (error) {
+        Object.assign(slots[index], { ok: false, error: error.message, details: error.details ?? [] })
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: group.parallel }, take))
+  return { ...group, ok: slots.every(slot => slot.ok), ms: deps.now() - started }
+}
+
+async function runScout({ provider, model, effort, flags, workspace, prompt, settings, inspected, env, budget, deps }) {
+  const started = deps.now()
   const measuredWorkspace = settings['usage-measurement'] ? inspected : null
   const measurementRun = measuredWorkspace ? usageRun(true, measuredWorkspace.git ? runtimeRoot(measuredWorkspace) : path.join(workspace, '.tmp/gusta/v1')) : null
-  const budget = deadline === null ? timeoutMs : Math.max(1, Math.min(deadline - deps.now(), timeoutMs))
   const job = { schemaVersion: 1, role: 'scout', workspace, prompt, timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   let result, failure
   let measurement
   // Provider progress stays out of the returned JSON; only a short failure tail is kept.
-  try { result = await deps.execute({ provider, model: route.model ?? undefined, effort: route.effort ?? null, job, env: options.env, log: () => {}, flags }) } catch (error) {
+  try { result = await deps.execute({ provider, model: model ?? undefined, effort: effort ?? null, job, env, log: () => {}, flags }) } catch (error) {
     failure = new SkillPackageError(error.message, (error.details ?? []).map((detail) => String(detail).slice(-2000)))
   } finally {
     if (measurementRun) {
@@ -47,5 +85,5 @@ export async function workScout(options = {}, injected = {}) {
     if (measurement) { failure.measurement = measurement; failure.details.push(measurement.chatSummary) }
     throw failure
   }
-  return { schemaVersion: 1, ok: true, provider, model: route.model ?? null, ...(route.effort ? { effort: route.effort } : {}), ms: deps.now() - started, summary: result.summary, proposals: result.proposals, usage: compactUsage(result.usage), ...(measurement ? { measurement } : {}) }
+  return { schemaVersion: 1, ok: true, provider, model, ...(effort ? { effort } : {}), ms: deps.now() - started, summary: result.summary, proposals: result.proposals, usage: compactUsage(result.usage), ...(measurement ? { measurement } : {}) }
 }
