@@ -332,7 +332,13 @@ test('원격 실패 backoff: 인증·시간 초과·네트워크로 실패하면
   await git(a, 'worktree', 'add', '-q', '-b', 'feat/tree', tree)
   assert.equal((await (await openCoord({ cwd: tree }, deps)).publish()).reason, 'backoff')
   assert.deepEqual([calls, await store.backoff(), await store.unpublished()], [[], expected, true])
+  // force(쓰는 쪽의 마지막 사건): backoff 중에도 원격을 한 번은 부른다. 또 실패하면 그 한 번으로 끝나고 backoff가 다시 시작된다.
+  assert.deepEqual([(await store.publish({ force: true })).reason, calls, (await store.backoff()).until], ['auth', ['fetch'], '2026-10-13T08:03Z'])
+  assert.deepEqual([(await store.sync({ force: true })).reason, calls], ['auth', ['fetch', 'fetch']])
+  calls.length = 0
+  assert.equal((await store.publish()).reason, 'backoff')
   // 시간이 지나면 다시 시도하고, 닿으면 기록을 지운다.
+  clock += 9 * 60000
   clock += 2 * 60000
   respond = () => null
   assert.equal((await store.publish()).pushed, true)

@@ -163,8 +163,23 @@ test('a kit that reached a secret\'s spend cap starts no more of its tasks; the 
   assert.equal(result.integration.ok, true, JSON.stringify(result.integration))
 })
 
+test('without a planning branch, a spec/ that carries a value is not copied to the remote', async (t) => {
+  const { root, remote } = await project(t, { settings: '- plan: -\n' })
+  const copies = () => git(remote, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads/gusta-plan-*')
+  await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- next -->\n`)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan: note')
+  const kept = await vibePlanPush({ targetRoot: root }), before = await copies()
+  assert.deepEqual([kept.reason, kept.planBackup.pushed, before], ['plan-disabled', true, `${kept.planBackup.branch} ${kept.planBackup.head}`])
+  await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- ${SECRET} -->\n`)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan: key')
+  const refused = await vibePlanPush({ targetRoot: root })
+  assert.deepEqual([refused.ok, refused.reason, refused.planBackup.pushed, refused.planBackup.reason], [false, 'plan-backup-failed', false, 'secret-leak'])
+  assert.match(refused.nextAction, /secret 값이 있어 기획 사본을 올리지 않았습니다/)
+  assert.equal(await copies(), before); assert.ok(!carries(JSON.stringify(refused)))
+})
+
 test('a value is refused wherever a session could send it out: inbox and log lines, a planning commit, a working-tree snapshot', async (t) => {
-  const { root } = await project(t)
+  const { root, remote } = await project(t)
   const refused = (what) => (error) => { assert.match(error.message, new RegExp(`${what}에 secret 값이 들어 있어 내보내지 않았습니다`)); assert.deepEqual(error.details, ['secret api']); assert.ok(!carries(JSON.stringify([error.message, error.details]))); return true }
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', text: `the service answers 401 with ${SECRET}` }), refused('inbox 줄'))
   await assert.rejects(vibeLog({ targetRoot: root, tag: 'coord001', text: `tried ${BASE64}` }), refused('log 줄'))
@@ -176,6 +191,8 @@ test('a value is refused wherever a session could send it out: inbox and log lin
   await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- ${SECRET} -->\n`)
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan: note')
   await assert.rejects(vibePlanPush({ targetRoot: root }), refused('기획 커밋 [0-9a-f]{12}'))
+  // A refused value leaves no copy behind either.
+  assert.equal(await git(remote, 'for-each-ref', 'refs/heads/gusta-plan-*'), '')
   await git(root, 'reset', '-q', '--hard', 'HEAD~1')
 
   await writeFile(path.join(root, 'scratch.txt'), `KEY=${SECRET}\n`)

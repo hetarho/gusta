@@ -36,6 +36,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 살아 있는 참여 세션의 준비 뒤 고정 후보에서 전체 검수 한 번. 늦은 세션은 다음 통합.
                                                 head가 이미 land에 있는 다른 ready 세션은 landed(관문 밖·미검증)로 기록하고 검수에서 뺀다.
                                                 finish --no-push: 검수 뒤 로컬 land에만 반영(held). 다음 finish·push가 검증된 그대로 발행
+                                                로컬 반영 커밋은 작업 사본으로 원격에 남긴다(session-push, 결과 landedCopy)
                                                 push: false(원격 있음)면 기준점은 이 clone의 land이고, 원격 land에만 있는 커밋은 후보에 함께 merge
                                                 검수된 관문: 후보가 이미 land에 있으면 누구의 finish든 landed로 기록, land가 후보에 없는 커밋으로
                                                 움직였으면 소유자(--token)의 finish가 기록으로 옮기고 다음 finish가 새 후보를 잡는다
@@ -110,7 +111,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe sync                                     원격 push 브랜치를 HEAD에 반영 (STATE는 섹션 단위 병합)
   vibe plan-sync                                기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 HEAD에 합침 — 기획·채번 전
   vibe plan-push [--commit <sha> ...]           spec/만 바꾼 기획 커밋(기본 HEAD)을 기획 브랜치에 올리고 다시 합침.
-                                                원격에 기획 브랜치가 없으면 로컬 반영 후 spec/ 사본(planBackup)을 별도 브랜치에 보존. ID 충돌이면 거절
+                                                원격 기획 브랜치에 올리지 못하면(원격에 없음·거절·plan -) spec/ 사본(planBackup)을 별도 브랜치에 보존. ID 충돌이면 거절
   vibe claim --tag <tag> [--task T###] [--mode pair|autopilot] [--host <name>]
                                                 조정 브랜치에서 태스크 선점(같은 clone의 worktree는 하나만 성공). push 대상·깨끗한
                                                 트리·커밋이 필요 없고 작업 트리는 그대로다. 원격이 있고 coord-push가 켜져 있으면
@@ -148,7 +149,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 owner가 확인한 줄 삭제(+ --log 한 줄). id는 list·add·status가 준다
   vibe inbox list [--kind <kind>] [--ref <ref>] [--no-fetch]
   vibe log [--text <text> | --file <path>] [--tag <tag>] [--no-fetch]
-                                                활동 기록 한 줄(최신이 위, 20줄 유지; 다음 사건과 함께 올라간다). 본문 없으면 목록.
+                                                활동 기록 한 줄(최신이 위, 20줄 유지; 세션 행이 있으면 그 세션의 다음 사건과 함께, 없으면 바로 올라간다). 본문 없으면 목록.
                                                 inbox·log·beat·claim은 작업 묶음의 워커·리뷰어 checkout에서 거절한다
   vibe checkpoint --tag <tag> [--message <text>] [--handoff] [--next <text>]
                                                 작업 트리 스냅샷을 wip/<tag>로 보존. --handoff는 최종 검증 없이 명시한 원격 인계(push false여도 WIP만 push).

@@ -35,6 +35,7 @@ import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
+import { publishSessionBranch } from './session-publish.mjs'
 
 export { vibeSession }
 const execute = promisify(execFile)
@@ -242,6 +243,18 @@ async function settleLanded(context, result, commit) {
   return coordination ? { ...result, coordination } : result
 }
 
+// A landing that moved nothing on the remote (push: false, land current or undecided) still leaves
+// its commits there as a work copy, under the rule of every work copy (SETTINGS session-push): this
+// branch, never land, plan or deploy. sessionBranch says where they are, or why they stay here and
+// what sends them; a failed copy is reported and the landing stands.
+async function copyLanded(context, result, head, tag) {
+  const copy = await publishSessionBranch(context, { head })
+  const next = copy.pushed ? null
+    : copy.reason === 'not-a-session-branch' ? `${copy.branch ?? 'A detached checkout'} is not sent as a work copy (land, plan, deploy or the default branch), so these commits are on this device only. vibe checkpoint --tag ${tag ?? '<tag>'} keeps them on the remote as wip/<tag>.`
+    : copy.head ? `git push ${copy.remote} ${head}:refs/heads/${copy.branch}` : null
+  return { ...result, sessionBranch: next ? { ...copy, next } : copy }
+}
+
 // Land HEAD the way SETTINGS says: land-via pr opens a PR into land; push: true publishes to the
 // push branch (a rejection means someone pushed first — sync and retry); otherwise a land branch
 // other than this one takes the work as a local merge. Nothing to do is not an error.
@@ -271,7 +284,8 @@ export async function vibePush(options = {}, injected = {}) {
     // Land is this branch and nothing is pushed: what is committed here has landed. An undecided
     // land commits on the current branch too (gusta-start), so it lands the same way — or its
     // finished tasks would wait in unlanded for good.
-    return settleLanded(context, { schemaVersion: 1, ok: true, pushed: null, reason: branches.unset ? 'land-unset' : 'push-disabled' }, 'HEAD')
+    const head = await sha(context.root, 'HEAD')
+    return settleLanded(context, await copyLanded(context, { schemaVersion: 1, ok: true, pushed: null, reason: branches.unset ? 'land-unset' : 'push-disabled' }, head, options.tag), head)
   }
   if (await designOf(context.workspace)) fail('이 checkout은 디자인 중입니다(vibe design). 사용자에게 디자인이 끝났는지 확인하고 gusta-design-mode 마감(vibe design verify → end → 커밋) 뒤 push하세요.')
   if (branches.via === 'pr' && branches.landTarget) return landByPR(context, options)
@@ -327,7 +341,7 @@ async function landLocal(context, options) {
   const landed = bump.commit ?? head
   const moved = await advanceBranch(context, land, landed)
   if (['dirty', 'diverged', 'moved'].includes(moved)) fail(`${land}에 반영하지 못했습니다(${moved === 'dirty' ? '그 브랜치 checkout에 커밋하지 않은 변경' : '그 사이 브랜치가 움직임'}). 다시 실행하세요.`, [landed])
-  return settleLanded(context, { schemaVersion: 1, ok: true, pushed: null, landed, target: land, mode: 'local', merged, local: moved, version: await adoptBump(root, bump) }, landed)
+  return settleLanded(context, await copyLanded(context, { schemaVersion: 1, ok: true, pushed: null, landed, target: land, mode: 'local', merged, local: moved, version: await adoptBump(root, bump) }, landed, options.tag), landed)
 }
 
 // land-via pr: publish this branch and open a PR into land (gh when available; otherwise the
@@ -501,7 +515,7 @@ export async function vibeCheckpoint(options = {}, injected = {}) {
   const branch = `wip/${options.tag}`
   // A coordination event too: the session's row gets its commit and a fresh `at` and is published,
   // so a long task does not read as a dead session elsewhere. The snapshot stands whatever it says.
-  const coordination = await (async () => await isDelegated(context) ? { skipped: 'worker-checkout' } : recordCheckpoint(context, options.tag, injected))()
+  const coordination = await (async () => await isDelegated(context) ? { skipped: 'worker-checkout' } : recordCheckpoint(context, options.tag, injected, { handoff: Boolean(options.handoff) }))()
     .catch((error) => ({ error: error.message }))
   return { schemaVersion: 1, ...(options.handoff ? { ok: pushed, purpose: 'handoff' } : {}), changed, commit, tree, branch, remote,
     remoteBranch: remote ? `${remote}/${branch}` : null, pushed, pushError, ...(fetchError ? { fetchError } : {}), coordination,

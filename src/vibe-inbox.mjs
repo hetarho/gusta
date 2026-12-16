@@ -128,7 +128,8 @@ export async function vibeInbox(options = {}, injected = {}) {
       line = whole ?? `- ${yymmdd(new Date(now))} ${options.kind} ${refs.join(' ') || '-'}: ${text}`
       if (!INBOX_LINE.test(line) || /[\r\n]/.test(line)) fail('inbox 줄 형식 오류 (- YYMMDD decided|parked|suggest|waiting <refs>: <text>)', [line])
       return applyEvent(current, { type: 'inbox-add', line })
-    }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox ${options.kind ?? 'line'}` })
+    // A line left for the person is where a session stops or parks: it does not wait out the remote backoff.
+    }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox ${options.kind ?? 'line'}`, flush: true })
     return { schemaVersion: 1, ok: true, added: written.changed, id: lineId(line), line, coordination: written.coordination }
   }
   // resolve: the owner settled these lines — they go, and --log leaves the one line that says so.
@@ -146,7 +147,7 @@ export async function vibeInbox(options = {}, injected = {}) {
     for (const line of resolved) text = applyEvent(text, { type: 'inbox-resolve', line }).text
     if (resolved.length && note) text = applyEvent(text, { type: 'log', line: `- ${yymmdd(new Date(now))} ${note}` }).text
     return { text, changed: text !== current }
-  }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox resolve` })
+  }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox resolve`, flush: 'unregistered' })
   // What was asked for and is not there: gone already, or still in STATE's old inbox, which this
   // command does not edit (writes go to the branch only).
   const settled = new Set([...resolved.map(lineId), ...resolved.map((line) => line.trim())])
@@ -158,7 +159,8 @@ export async function vibeInbox(options = {}, injected = {}) {
 }
 
 // vibe log --text <text> | --file <path>: one activity line, newest on top (20 kept). Without a
-// body it lists the log.
+// body it lists the log. A line of a session that has a row waits for that session's next event (its
+// end at the latest); any other line has no later event to ride on and is published now.
 export async function vibeLog(options = {}, injected = {}) {
   const target = await backend(options, 'log', injected)
   const text = await body(options)
@@ -172,6 +174,6 @@ export async function vibeLog(options = {}, injected = {}) {
   const written = await target.write((current, { now }) => {
     line = `- ${yymmdd(new Date(now))} ${note}`
     return applyEvent(current, { type: 'log', line })
-  }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: log`, publish: false })
+  }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: log`, publish: false, flush: 'unregistered' })
   return { schemaVersion: 1, ok: true, line, coordination: written.coordination }
 }
