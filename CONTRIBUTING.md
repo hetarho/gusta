@@ -20,7 +20,7 @@ npm run check
 
 ## 웹사이트
 
-`site/`는 GUSTA 소개 사이트입니다. 빌드 단계가 없는 정적 파일이고, Netlify가 `netlify.toml`대로 `site/`를 그대로 게시합니다.
+`site/`는 GUSTA 소개 사이트(<https://gusta-cli.netlify.app>)입니다. 빌드 단계가 없는 정적 파일이고, Netlify가 `netlify.toml`대로 `site/`를 그대로 게시합니다.
 
 ```bash
 python3 -m http.server --directory site 4173   # http://localhost:4173

@@ -9,6 +9,8 @@ GUSTA is a **kit for product engineers**, the people who build products. AI make
 
 Use the skills in Claude Code or Codex. In the [terminal](#coordinate-multiple-tools-from-the-terminal), Google and OpenRouter can coordinate research, implementation and review for existing tasks.
 
+On the [website](https://gusta-cli.netlify.app/) you can pick a concept, choose the works and set their order to open an exhibition of your own.
+
 ## Philosophy — we are curators
 
 AI now makes the music, the images and the products. We still choose what to play, what to hang and what to ship. Whatever we make, what reaches people in the end is our taste.
