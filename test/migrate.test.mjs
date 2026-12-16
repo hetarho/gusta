@@ -332,6 +332,16 @@ test('syncFormat: 직전 템플릿 그대로인 줄만 새 템플릿으로 바�
   assert.deepEqual(formatDrift(PACKAGED, PROJECT, null).extra.map(({ provenance }) => provenance), Array(6).fill('unknown'))
 })
 
+test('FORMAT에 프로젝트가 먼저 작성한 설정이 있으면 같은 키를 중복 삽입하지 않는다', () => {
+  const base = '- SETTINGS.md\n  - `agents` old\n'
+  const ours = '- SETTINGS.md\n  - `orchestrator` local rule\n  - `agents` old\n'
+  const incoming = '- SETTINGS.md\n  - `orchestrator` default off\n  - `agents` new\n'
+  const synced = syncFormat(base, ours, incoming)
+  assert.equal(synced, ours.replace('old', 'new'))
+  assert.equal(syncFormat(base, synced, incoming), synced)
+  assert.deepEqual(formatDrift(incoming, synced, base).missing.map(({ line }) => line), ['- `orchestrator` default off'])
+})
+
 const COPY = '.claude/skills/gusta-create-architecture/assets/FORMAT.md', CODEX_COPY = '.codex/skills/gusta-create-architecture/assets/FORMAT.md'
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 const lockOf = (version, files) => JSON.stringify({ schemaVersion: 1, packageName: '@haeram/gusta', packageVersion: version, files: Object.fromEntries(Object.entries(files).map(([file, text]) => [file, { sha256: sha(text) }])) })
@@ -341,6 +351,8 @@ test('previousTemplate: 커밋된 lock의 해시와 맞는 설치 사본만 직�
   const noLog = async () => assert.fail('HEAD holds an older install')
   assert.deepEqual(await previousTemplate('/p', '0.2.0', { show: read({ 'HEAD:.gusta-lock.json': lockOf('0.1.0', { [COPY]: PREVIOUS }), [`HEAD:${COPY}`]: PREVIOUS }), log: noLog }),
     { version: '0.1.0', source: `HEAD:${COPY}`, text: PREVIOUS })
+  const crlf = PREVIOUS.replaceAll('\n', '\r\n')
+  assert.equal((await previousTemplate('/p', '0.2.0', { show: read({ 'HEAD:.gusta-lock.json': lockOf('0.1.0', { [COPY]: PREVIOUS }), [`HEAD:${COPY}`]: crlf }), log: noLog })).text, crlf)
   // 고친 사본은 템플릿이 아니다: 다른 에이전트의 고치지 않은 사본이 있으면 그것을 쓴다.
   const edited = { 'HEAD:.gusta-lock.json': lockOf('0.1.0', { [COPY]: PREVIOUS, [CODEX_COPY]: PREVIOUS }), [`HEAD:${COPY}`]: `${PREVIOUS}- local edit\n` }
   assert.deepEqual(await previousTemplate('/p', '0.2.0', { show: read(edited), log: noLog }), { reason: 'no-unmodified-copy', version: '0.1.0' })
@@ -389,4 +401,35 @@ test('migrateSpec: 커밋된 직전 설치본으로 FORMAT 줄의 출처를 가�
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'install running')
   const found = await previousTemplate(root, (await getPackageInfo()).version)
   assert.deepEqual([found.version, found.source, found.text], ['0.0.1', `${await git(root, 'rev-parse', 'HEAD')}^:${COPY}`, older])
+})
+
+test('기존 업데이트 명령은 설치한 도구만 갱신하고 프로젝트 설정을 보존한다', async (t) => {
+  const { root } = await fixture(t, 0)
+  const run = async (...args) => (await execute(process.execPath, [cli, ...args], { cwd: root })).stdout
+  const file = path.join(root, '.gusta-lock.json')
+  const settings = path.join(root, 'spec/SETTINGS.md')
+  const original = '# SETTINGS\n- agents: codex,claude\n- agent-block: false\n- land: current\n- version: off\n'
+  await writeFile(settings, original)
+  await run('install', '--agent', 'codex')
+  const legacy = JSON.parse(await readFile(file, 'utf8'))
+  legacy.packageVersion = '0.1.0'
+  delete legacy.agentVersions
+  delete legacy.agents
+  await writeFile(file, JSON.stringify(legacy))
+  await run('install', '--dry-run')
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), legacy)
+  await run('install')
+  await run('agent-block')
+  await run('check')
+  const upgraded = await readFile(file, 'utf8')
+  assert.deepEqual(JSON.parse(upgraded).agentVersions, { codex: (await getPackageInfo()).version })
+  await assert.rejects(readFile(path.join(root, '.claude/skills/gusta/SKILL.md')), { code: 'ENOENT' })
+  await run('install')
+  assert.equal(await readFile(file, 'utf8'), upgraded)
+  assert.equal(JSON.parse(await run('migrate')).ok, true)
+  assert.equal(await readFile(settings, 'utf8'), original)
+  const { settings: values } = JSON.parse(await run('vibe', 'settings', '--json'))
+  assert.equal(values.find(({ key }) => key === 'orchestrator').value, 'off')
+  await run('install', '--agent', 'both')
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).agents, ['claude', 'codex'])
 })

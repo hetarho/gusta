@@ -11,6 +11,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -25,7 +26,12 @@ function toNativePath(portablePath) {
   return portablePath.split('/').join(path.sep)
 }
 
-function normalizeAgents(agents = ['claude', 'codex']) {
+function normalizeAgents(agents, files) {
+  // Older update skills pass no --agent. Only a fresh install defaults to both.
+  if (agents === undefined) {
+    const installed = agentsForFiles(files)
+    return installed.length ? installed : Object.keys(AGENT_CONFIG).sort()
+  }
   const uniqueAgents = [...new Set(agents)]
   if (uniqueAgents.length === 0) {
     throw new SkillPackageError('설치하거나 검사할 에이전트를 하나 이상 선택해야 합니다.')
@@ -201,9 +207,9 @@ export async function installSkills({
   packageVersion,
 } = {}) {
   const resolvedTarget = path.resolve(targetRoot)
-  const selectedAgents = normalizeAgents(agents)
   await assertSafeTargetRoot(resolvedTarget)
   const lock = await readLock(resolvedTarget)
+  const selectedAgents = normalizeAgents(agents, lock.files)
   const { desired, skills } = await createDesiredFiles({ skillsRoot, agents: selectedAgents })
   const roots = skillRoots(selectedAgents)
   const previousSelected = new Map(
@@ -288,12 +294,15 @@ export async function installSkills({
       schemaVersion: 1,
       packageName: PACKAGE_NAME,
       packageVersion: info.version,
-      installedAt: new Date().toISOString(),
+      installedAt: lock.installedAt,
       agents: installed,
       agentVersions,
       files: sortObject(retainedFiles),
     }
-    await writeFile(path.join(resolvedTarget, LOCK_FILE), `${JSON.stringify(nextLock, null, 2)}\n`)
+    if (!lock.installedAt || actions.some(({ type }) => type !== 'unchanged') || !isDeepStrictEqual(lock, nextLock)) {
+      nextLock.installedAt = new Date().toISOString()
+      await writeFile(path.join(resolvedTarget, LOCK_FILE), `${JSON.stringify(nextLock, null, 2)}\n`)
+    }
   }
 
   const counts = { create: 0, update: 0, remove: 0, unchanged: 0 }
@@ -320,9 +329,9 @@ export async function checkSkills({
   agents,
 } = {}) {
   const resolvedTarget = path.resolve(targetRoot)
-  const selectedAgents = normalizeAgents(agents)
   await assertSafeTargetRoot(resolvedTarget)
   const lock = await readLock(resolvedTarget)
+  const selectedAgents = normalizeAgents(agents, lock.files)
   const { desired, skills } = await createDesiredFiles({ skillsRoot, agents: selectedAgents })
   const mismatches = []
 

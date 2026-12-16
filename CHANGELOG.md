@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.23.1
+
+Released: 2026-12-16.
+
+- Choose Claude Code, Codex, Google or OpenRouter as the terminal coordinator.
+  Google uses a signed-in Antigravity CLI. The `orchestrator` setting defaults to
+  `off`. A skill keeps its calling session in charge. Existing `agents`
+  preferences still control worker fallback.
+- Dispatch tasks to multiple sessions and preview the context shared with remote providers.
+- An optional Rust engine speeds up skill listing, validation and bulk archive checks.
+  Other platforms use the JavaScript path.
+- `/gusta update` preserves the set of installed tools. By default, `install`
+  and `check` follow the tools in `.gusta-lock.json`. A new installation
+  still includes both tools. Use `install --agent both` to add the other one.
+  Repeating an unchanged install preserves the lock file. Migration accepts
+  committed templates with CRLF line endings and preserves local rules.
+
 ## 0.23.0
 
 Released: 2026-12-16.

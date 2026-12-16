@@ -38,7 +38,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
 
 옵션:
   --target <path>  설치·검사·조회할 프로젝트 (기본값: 현재 폴더)
-  --agent <name>   claude, codex 또는 both (기본값: both)
+  --agent <name>   claude, codex 또는 both (처음은 both, 이후에는 설치된 도구)
   --dry-run        파일을 바꾸지 않고 설치 계획만 출력
   --force          충돌한 로컬 파일을 패키지 버전으로 교체
   --allow-empty    validate에서 빈 skills/ 폴더 허용
@@ -61,7 +61,7 @@ function takeValue(args, index, option) {
 }
 
 function parseOptions(args, command) {
-  const options = { agents: ['claude', 'codex'] }
+  const options = {}
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index]

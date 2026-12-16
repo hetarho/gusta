@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import path from 'node:path'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
-import { legacyCfg, parseSettings, applySettings, effectiveSettings, SETTINGS_FILE } from './settings.mjs'
+import { legacyCfg, parseSettings, applySettings, effectiveSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
@@ -174,8 +174,14 @@ function merge(base, ours, theirs) {
 // come back. Pure. A merge that would not give back its own result on a second run is not applied
 // (the project text returns), so a synced text always returns unchanged.
 export function syncFormat(previous, project, packaged) {
-  const [base, theirs] = [previous, packaged].map((text) => text.split(/\r?\n/))
-  const merged = merge(base, project.split(/\r?\n/), theirs)
+  const [base, ours, incoming] = [previous, project, packaged].map((text) => text.split(/\r?\n/))
+  // An owner may already have documented a newly introduced setting. Keep
+  // that rule and let formatDrift report the difference for review.
+  const settingKey = (line) => /^  - `([\w-]+)`/.exec(line)?.[1]
+  const existing = new Set(ours.map(settingKey).filter((key) => key && Object.hasOwn(SETTINGS, key)))
+  for (const line of base) existing.delete(settingKey(line))
+  const theirs = incoming.filter((line) => !existing.has(settingKey(line)))
+  const merged = merge(base, ours, theirs)
   const text = merged.join(project.includes('\r\n') ? '\r\n' : '\n')
   return text !== project && same(merge(base, merged, theirs), merged) ? text : project
 }
@@ -204,7 +210,12 @@ export async function previousTemplate(root, running, { show = (specs) => showMa
       if (!index) revs.push(...((await log()) ?? '').split('\n').filter(Boolean).map((commit) => `${commit}^`))
       continue
     }
-    const found = copies.findIndex((file, at) => typeof texts[at] === 'string' && lock.files[file]?.sha256 === digest(texts[at]))
+    const found = copies.findIndex((file, at) => {
+      const expected = lock.files[file]?.sha256, text = texts[at]
+      if (!expected || typeof text !== 'string') return false
+      // As in the installer, a Git checkout may have changed only line endings.
+      return expected === digest(text) || (text.includes('\r\n') && expected === digest(text.replaceAll('\r\n', '\n')))
+    })
     const version = lock.packageVersion ?? null
     return found < 0 ? { reason: 'no-unmodified-copy', version } : { version, source: `${revs[index]}:${copies[found]}`, text: texts[found] }
   }

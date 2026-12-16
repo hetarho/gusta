@@ -20,11 +20,14 @@ user-invocable: false
 - `gusta outdated`의 installed·latest·`changes`를 본다. `error`면 조회 실패를 알리고 멈춘다.
 - 최신 버전이어도 설치·이관 전에 [프로젝트 규칙 대조](references/project-rules.md)를 끝낸다. 제품 단계가 미정이면 [제품 지원 정책](../gusta-create-architecture/references/product-support.md)의 최초 추천으로 연결한다.
 - package.json 의존성에 @haeram/gusta가 있으면 그 패키지 관리자로 올린다(예: `npm i -D @haeram/gusta@latest`, lockfile 포함).
-- `outdated`가 false면 설치 갱신만 건너뛰고 이관 확인(`gusta migrate --dry-run`)은 한다.
+- `outdated`가 false면 설치 갱신만 건너뛴다. `spec/STATE.md`가 있으면 이관 확인(`gusta migrate --dry-run`)은 한다.
 
 ## 3. 갱신과 이관
+- `--agent`를 생략해 잠금 파일에 기록된 도구만 갱신한다. 도구를 추가해 달라는 요청이 있을 때만 `--agent both`를 쓴다.
+- 기존 SETTINGS의 `agents` 순서와 `orchestrator` 선택을 유지한다. `orchestrator`가 없으면 기본값은 `off`다. 별도 요청 없이 공급자를 활성화하거나 인증을 요구하지 않는다.
 - `gusta install --dry-run`에 충돌이 있으면 목록을 보여 주고 `--force`로 덮어쓸지 묻는다. 그다음 `gusta install`, `gusta agent-block`, `gusta check` 순서로 실행한다.
 - `gusta agent-block`이 broken을 보고하면 그 파일·줄을 보여 주고 고칠 방법을 승인받아 마커만 정리한 뒤 다시 실행한다.
+- `spec/STATE.md`가 없으면 설치 확인까지만 하고 이관과 spec lint를 건너뛰어 4절로 간다.
 - `gusta migrate --dry-run`의 `applied`를 보여 주고(expert는 id·파일, novice는 무엇이 어디로 옮겨지는지) `gusta migrate`를 실행한다.
 - 이관은 STATE의 active·inbox·log를 조정 브랜치(SETTINGS `coord`, 기본 `gusta`)의 SESSIONS.md로 옮긴다. 같은 이름의 코드 브랜치 때문에 거절되면 `vibe settings --set coord=<다른 이름>` 뒤 다시 실행한다. 옛 버전 기기와는 선점이 서로 보이지 않으니 모든 기기를 함께 올리라고 보고한다.
 - `migrate`가 남긴 `format.missing`·`format.extra`는 줄별 `provenance`로 판단하고(`unknown`은 프로젝트 줄, 출처를 다시 추적하지 않는다) 규칙 대조 3절대로 처리한다. 승인 전에는 의도적인 규칙·예외를 유지하고 역사 기록과 FORMAT 전체를 덮어쓰지 않는다.
