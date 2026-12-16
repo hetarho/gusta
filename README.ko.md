@@ -5,9 +5,18 @@
 > ***G**ustum **u**sque **s**ere, **t**uum **a**peri.*
 > 취향을 늘 심어 가꾸고, 네 취향을 세상에 열어 보여라.
 
-GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니다. AI가 여러 안을 만들어 눈앞에 보여 주고, 우리는 그중에서 고릅니다. `/gusta`와 `/gusta-yammy` 두 스킬로 시작합니다.
+GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니다. AI가 여러 안을 만들어 눈앞에 보여 주고, 우리는 그중에서 고릅니다.
 
-스킬은 Claude Code와 Codex에서 사용합니다. [터미널](#터미널에서-여러-도구에-맡기기)에서는 Google과 OpenRouter도 기존 태스크의 탐색·구현·리뷰를 조정할 수 있습니다.
+[스킬을 설치](#설치하기)한 뒤 개발 도구에서 바로 시작하거나, 터미널에서 `gusta`를 실행하세요.
+
+| 어디서 시작하나요 | 어떻게 부르나요 | 누가 작업을 조정하나요 |
+| --- | --- | --- |
+| Claude Code · [Antigravity CLI](https://antigravity.google/docs/skills/) (`agy`) | `/gusta` 또는 `/gusta-yammy` | 지금 대화 |
+| Codex | `$gusta` 또는 `$gusta-yammy` | 지금 대화 |
+| Gemini CLI · GitHub Copilot · OpenCode 등 `.agents/skills`를 읽는 도구 | “gusta 스킬로 기획해 줘” | 지금 대화 |
+| [터미널](#터미널에서-여러-도구에-맡기기) | `gusta` | 전역 또는 프로젝트에서 고른 도구 |
+
+예를 들어 `agy`에서 `/gusta`로 시작해 Claude와 Codex에 각각 탐색을 맡길 수 있습니다. 터미널 기본 도구가 Codex여도 작업을 조정하는 대화는 `agy`에 남습니다.
 
 [웹사이트](https://gusta-cli.netlify.app/ko/)에서 컨셉과 작품, 순서를 직접 골라 전시를 열어 볼 수 있습니다.
 
@@ -85,18 +94,20 @@ GUSTA는 작업별로 테스트하고 커밋한 뒤 변경 사항을 모아 통�
 
 ## 설치하기
 
-스킬을 설치하려면 Git과 Node.js 20 이상, 그리고 Claude Code나 Codex가 필요합니다. 프로젝트에서 어떤 언어를 쓰든 Git 저장소 최상위 폴더에서 실행하면 됩니다.
+Git과 Node.js 20 이상이 필요합니다. 저장소 최상위 폴더에서 실행하세요.
 
 ```bash
 npx @haeram/gusta@latest install
 npx @haeram/gusta@latest check
 ```
 
-GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. 그곳에서도 스킬을 쓸 수 있도록 `.claude/skills/`·`.codex/skills/`·`.codex/gusta/`에 설치된 파일을 확인하고 `.gusta-lock.json`과 함께 커밋하세요.
+GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. 그곳에서도 스킬을 쓸 수 있도록 새로 설치한 `.claude/skills/`·`.agents/skills/`·`.agents/gusta/`의 파일을 확인하고 `.gusta-lock.json`과 함께 커밋하세요.
 
-이제 **새 대화**를 열고 `/gusta`로 시작하세요. Codex 목록에는 `$gusta`와 `$gusta-yammy`만 보입니다. 특정 단계를 지정하려면 `$gusta sketch`처럼 입력하세요.
+**기존 프로젝트**는 `/gusta update`(Codex는 `$gusta update`)로 이미 설치한 스킬을 갱신합니다. `agy` 등에서 쓸 공용 스킬을 추가하려면 `npx @haeram/gusta@latest install --agent shared`를 한 번 실행하세요. 공용 스킬만 설치할 때도 같은 명령을 씁니다. Codex는 공용 스킬을 읽으므로 이때 기존 Codex 설치본은 중복되지 않게 이동합니다. [설치 위치와 충돌 처리](docs/cli.md#설치-위치)를 확인하세요.
 
-처음 실행하기 전에 [권한과 원격 저장 설정](#맡기기-전에-확인할-설정)을 확인하세요. 이미 GUSTA를 쓰고 있다면 `/gusta update`로 스킬과 기획 문서를 함께 업데이트할 수 있습니다.
+이제 **새 대화**를 열고 `/gusta`로 시작하세요. `agy`에서는 `/skills reload`로 다시 읽을 수도 있습니다. Codex 목록에는 `$gusta`와 `$gusta-yammy`만 보입니다. 특정 단계를 지정하려면 `$gusta sketch`처럼 입력하세요.
+
+처음 실행하기 전에 [권한과 원격 저장 설정](#맡기기-전에-확인할-설정)을 확인하세요.
 
 ## 맡기기 전에 확인할 설정
 
@@ -110,17 +121,35 @@ GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. �
 
 **작업 브랜치 업로드를 꺼도** 세션 기록과 기획 문서는 따로 동기화합니다. [기획 커밋은 통합 브랜치에 바로 올라갈 수 있습니다.](docs/branching.md#브랜치-전략)
 
-### 터미널에서 여러 도구에 맡기기
+## 터미널에서 여러 도구에 맡기기
 
-스킬을 부르면 그 대화가 작업을 조정합니다. 터미널에서 시작할 때는 [조정자 하나를 선택](docs/cli.md#조정자-선택)합니다. `claude`와 `codex`는 설치한 스킬을 엽니다. `google`과 `openrouter`는 스킬 설치 없이 내장 대화로 기존 태스크를 조회하고 탐색·구현·리뷰를 맡길 수 있습니다.
-
-Google 구독을 쓰려면 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)에서 `agy`를 열어 로그인하고 아래 명령을 실행하세요. [OpenRouter](docs/cli.md#openrouter-연결)는 API 키와 모델을 설정한 뒤 `orchestrator=openrouter`를 선택하세요.
+`gusta` 한 명령으로 시작하려면 한 번 설치하고 기본 도구를 고르세요. 예를 들어 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)에 로그인하고 공용 스킬을 설치한 프로젝트에서 다음과 같이 실행합니다.
 
 ```bash
-npx @haeram/gusta vibe settings --set orchestrator=google
-npx @haeram/gusta run --dry-run
-npx @haeram/gusta
+npm install -g @haeram/gusta@latest
+gusta preference --global --set orchestrator=agy
+gusta run --dry-run
+gusta
 ```
+
+마지막 명령이 `agy`에서 `/gusta`를 엽니다. `gusta run -- "다음 기능을 기획해 줘"`처럼 요청도 같이 보낼 수 있습니다. `gusta` 자리에 `npx @haeram/gusta@latest`를 써도 됩니다.
+
+- **개발 도구에서 열기** · `claude`, `codex`, `agy`, `copilot`, `gemini`, `opencode` 중 설치한 도구를 고릅니다.
+- **GUSTA 내장 대화에서 열기** · `google`은 `agy`의 Google 구독 로그인을, [`openrouter`](docs/cli.md#openrouter-연결)는 API 키와 모델을 사용합니다. 기존 태스크를 대상으로 탐색·구현·리뷰를 조정합니다.
+- **일을 맡길 도구** · 어느 대화에서든 [같은 작업 명령](docs/cli.md#여러-에이전트에-맡기기)을 씁니다. 자동 실행과 한도 전환에는 `agents`에 정한 Claude Code·Codex를 씁니다. Google·OpenRouter는 작업별로 명시합니다.
+
+### 프로젝트마다 설정 바꾸기
+
+설정은 항목마다 **프로젝트 → 전역 → 기본값** 순으로 적용합니다. `gusta preference`로 현재 값과 출처를 확인하세요. 예를 들어 첫 명령은 이 프로젝트에서만 Codex를 기본으로 정합니다. 두 번째 명령은 다시 전역 선택을 따르게 합니다.
+
+```bash
+gusta preference --set orchestrator=codex
+gusta preference --unset orchestrator
+```
+
+전역값은 `~/.config/gusta/SETTINGS.md`에, 프로젝트 값은 `spec/SETTINGS.md`에 저장합니다. [저장 위치와 상속 규칙](docs/cli.md#설정-확인하기)을 확인하세요.
+
+### 내장 대화 예시
 
 내장 대화에서 `/board`로 태스크를 확인하거나 `/scout claude,google --context README.md 설치 안내에서 빠진 내용은?`으로 [병렬 탐색](docs/cli.md#여러-에이전트에-맡기기)을 제안하세요. 전송할 내용을 확인하고 `/approve`로 한 번 승인하거나 `/cancel`로 취소합니다. 조정자 설정과 작업자 배정은 별개입니다.
 

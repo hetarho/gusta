@@ -5,9 +5,18 @@
 > ***G**ustum **u**sque **s**ere, **t**uum **a**peri.*
 > Cultivate your taste continuously, and open yours to the world.
 
-GUSTA is a **kit for product engineers**, the people who build products. AI makes several options and puts them in front of you. You choose. Start with either of two skills, `/gusta` or `/gusta-yammy`.
+GUSTA is a **kit for product engineers**, the people who build products. AI makes several options and puts them in front of you. You choose.
 
-Use the skills in Claude Code or Codex. In the [terminal](#coordinate-multiple-tools-from-the-terminal), Google and OpenRouter can coordinate research, implementation and review for existing tasks.
+[Install the skills](#install), then start inside your development tool or run `gusta` in the terminal.
+
+| Start in | How to start | Who coordinates the work |
+| --- | --- | --- |
+| Claude Code or [Antigravity CLI](https://antigravity.google/docs/skills/) (`agy`) | `/gusta` or `/gusta-yammy` | The current conversation |
+| Codex | `$gusta` or `$gusta-yammy` | The current conversation |
+| Gemini CLI, GitHub Copilot, OpenCode or another client that reads `.agents/skills` | “Use the gusta skill to plan this feature” | The current conversation |
+| [Terminal](#coordinate-multiple-tools-from-the-terminal) | `gusta` | Your project or global choice |
+
+For example, start with `/gusta` in `agy` and ask Claude and Codex to investigate in parallel. The conversation in `agy` stays in charge even if Codex is your terminal default.
 
 On the [website](https://gusta-cli.netlify.app/) you can pick a concept, choose the works and set their order to open an exhibition of your own.
 
@@ -83,18 +92,20 @@ By default, Yammy spends **up to two hours** looking for performance improvement
 
 ## Install
 
-To install the skills, you need Git, Node.js 20+ and either Claude Code or Codex. Run these commands at the root of your repository. The project can use any language.
+You need Git and Node.js 20+. Run these commands at the root of your repository.
 
 ```bash
 npx @haeram/gusta@latest install
 npx @haeram/gusta@latest check
 ```
 
-Review and commit the installed skills in `.claude/skills/`, `.codex/skills/` and `.codex/gusta/` along with `.gusta-lock.json`. GUSTA starts implementation in a separate Git worktree, so it needs those files in Git.
+Review and commit the installed skills in `.claude/skills/`, `.agents/skills/` and `.agents/gusta/` along with `.gusta-lock.json`. GUSTA starts implementation in a separate Git worktree, so it needs those files in Git.
 
-Open a **new chat** and start with `/gusta`. Codex lists only `$gusta` and `$gusta-yammy`. To select a step, type its name after `$gusta`, for example `$gusta sketch`.
+**Existing projects** can use `/gusta update` (`$gusta update` in Codex) to refresh their installed skills. Run `npx @haeram/gusta@latest install --agent shared` once to add shared skills for `agy` and other compatible clients. The same command installs only the shared skills in a new project. Codex reads shared skills, so adding them moves managed Codex copies to the shared location to prevent duplicate entries.
 
-Before your first run, [check the permissions and remote settings](#check-the-defaults-before-you-run). For an existing installation, use `/gusta update` to update the skills and migrate the spec.
+Open a **new chat** and start with `/gusta`. In `agy` you can also run `/skills reload`. Codex lists only `$gusta` and `$gusta-yammy`. To select a step, type its name after `$gusta`, for example `$gusta sketch`.
+
+Before your first run, [check the permissions and remote settings](#check-the-defaults-before-you-run).
 
 ## Check the defaults before you run
 
@@ -108,17 +119,35 @@ Run `/gusta preference` to see the current settings. The commands below update `
 
 **Turning off work branch uploads** still allows session records and specs to sync. [Planning commits can go directly to the integration branch](docs/branching.md#브랜치-전략).
 
-### Coordinate multiple tools from the terminal
+## Coordinate multiple tools from the terminal
 
-When you invoke a skill, your current conversation coordinates the work. For a terminal session, [select one coordinator](docs/cli.md#조정자-선택). `claude` and `codex` open the installed skill. With `google` or `openrouter`, the built-in chat can inspect existing tasks and delegate research, implementation and review without installing skills.
-
-To use your Google subscription, open `agy` and sign in to the [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli), then run the commands below. For [OpenRouter](docs/cli.md#openrouter-연결), set the API key and model and choose `orchestrator=openrouter`.
+Install the `gusta` command once and choose your default tool. For example, sign in to the [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli) and run the following in a project with shared skills installed.
 
 ```bash
-npx @haeram/gusta vibe settings --set orchestrator=google
-npx @haeram/gusta run --dry-run
-npx @haeram/gusta
+npm install -g @haeram/gusta@latest
+gusta preference --global --set orchestrator=agy
+gusta run --dry-run
+gusta
 ```
+
+The last command opens `/gusta` in `agy`. To include a request, run `gusta run -- "Plan the next feature"`. You can also use `npx @haeram/gusta@latest` in place of `gusta`.
+
+- **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
+- **Open GUSTA’s built-in chat.** Use `google` with your signed-in `agy` account or [`openrouter`](docs/cli.md#openrouter-연결) with an API key and model. Both coordinate research, implementation and review for existing tasks.
+- **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code and Codex in the order set by `agents`. Select Google or OpenRouter explicitly for each assignment.
+
+### Change a preference for one project
+
+Each key uses the **project setting, then your global preference, then the package default**. Run `gusta preference` to see each value and its source. The first command below selects Codex for the current project. The second restores inheritance.
+
+```bash
+gusta preference --set orchestrator=codex
+gusta preference --unset orchestrator
+```
+
+Global preferences live in `~/.config/gusta/SETTINGS.md` (`$XDG_CONFIG_HOME/gusta/SETTINGS.md` if set). Project settings live in `spec/SETTINGS.md`.
+
+### Try the built-in chat
 
 In the built-in chat, try `/board` to view tasks or `/scout claude,google --context README.md What is missing from setup?` to preview [parallel research](docs/cli.md#여러-에이전트에-맡기기). Review what will be shared, then type `/approve` to run once or `/cancel` to discard. You choose workers independently of the coordinator.
 

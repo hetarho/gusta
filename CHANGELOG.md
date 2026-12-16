@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.23.3
+
+Released: 2026-12-16.
+
+- Open GUSTA skills directly in Antigravity CLI and other Agent Skills clients.
+  Fresh installs include the shared skills. Existing installations keep their
+  selected tools. Add shared skills once with `gusta install --agent shared`.
+  Codex reads that same copy, so the installer moves its managed files after
+  checking for local edits.
+- Choose `agy`, `copilot`, `gemini` or `opencode` to coordinate a terminal session.
+  `google` still opens built-in chat. Skills stay in the calling conversation.
+- Set personal defaults with `gusta preference --global --set key=value`.
+  Each missing project key inherits a global value before the package default.
+  `gusta preference --unset key` restores inheritance for that key.
+
 ## 0.23.2
 
 Released: 2026-12-16.

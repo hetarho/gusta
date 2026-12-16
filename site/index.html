@@ -263,17 +263,17 @@
         <ol class="steps">
           <li data-reveal>
             <h3>Install</h3>
-            <p>To install the skills, use Git, Node.js 20+ and Claude Code or Codex. Run these commands at the root of your repository. You can also <a href="https://github.com/hetarho/gusta#coordinate-multiple-tools-from-the-terminal">coordinate existing tasks from the terminal</a> with Google or OpenRouter.</p>
+            <p>You need Git and Node.js 20+. Start inside Claude Code, Codex, Antigravity CLI (<code>agy</code>) or a client that reads shared skills. Choose <a href="https://github.com/hetarho/gusta#coordinate-multiple-tools-from-the-terminal">which tool <code>gusta</code> opens in the terminal</a> globally or per project.</p>
             <pre class="term"><code>npx @haeram/gusta@latest install
 npx @haeram/gusta@latest check</code></pre>
           </li>
           <li data-reveal>
             <h3>Commit the skills and open a new chat</h3>
-            <p>Review and commit the installed skills in <code>.claude/skills/</code>, <code>.codex/skills/</code> and <code>.codex/gusta/</code> along with <code>.gusta-lock.json</code>.</p>
+            <p>Review and commit the installed skills in <code>.claude/skills/</code>, <code>.agents/skills/</code> and <code>.agents/gusta/</code> along with <code>.gusta-lock.json</code>.</p>
           </li>
           <li data-reveal>
             <h3>Say what you want</h3>
-            <p>In Codex, use <code>$gusta</code>.</p>
+            <p>Use <code>/gusta</code> in Claude Code or <code>agy</code>, and <code>$gusta</code> in Codex.</p>
             <pre class="term"><code>/gusta I want to filter the list by date.</code></pre>
           </li>
         </ol>
