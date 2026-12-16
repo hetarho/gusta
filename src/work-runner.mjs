@@ -789,6 +789,7 @@ export async function workRunStatus(options, deps = {}) {
 // handles (children stopped, attempts recorded). A stale record is never signalled.
 export async function stopWorkRun(options, deps = {}) {
   const status = await workRunStatus(options, deps)
+  if (options.expectedRunId && status.runId !== options.expectedRunId) fail('중단 대상이 변경됐습니다. 실행 상태를 다시 확인하세요.')
   if (['none', 'stopped'].includes(status.state)) fail('실행 중인 runner가 없습니다.', [status.state])
   if (status.state === 'host-lost') fail('runner 호스트가 이미 종료돼 기록만 남았습니다. work runner-recover로 정리하세요.', [String(status.pid)])
   if (status.state !== 'running') fail(`runner가 ${status.state} 상태라 신호를 보내지 않습니다(다른 호스트이거나 PID 재사용일 수 있음). 사람이 확인하세요.`, [String(status.pid)])

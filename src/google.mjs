@@ -17,7 +17,9 @@ function loginEnv(env) {
 }
 
 export function googleModel(options, model) {
-  const value = model ?? options.googleModel ?? (options.env ?? process.env).GUSTA_GOOGLE_MODEL ?? null
+  const env = options.env ?? process.env
+  const value = model ?? options.googleModel ?? env.GUSTA_GOOGLE_MODEL ?? null
+  if (value && [env.OPENROUTER_API_KEY, env.GOOGLE_API_KEY, env.GEMINI_API_KEY].some(key => key?.trim() === value)) fail('모델 ID를 확인하세요.')
   if (value !== null && (typeof value !== 'string' || !/^[a-zA-Z0-9][\w.-]{0,127}$/.test(value))) fail('agy models에 표시되는 모델 ID를 지정하세요.')
   return value
 }
@@ -61,7 +63,7 @@ export async function googleCompletion({ env, model, schema, messages, timeoutMs
     const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--json-schema', JSON.stringify(schema),
       '--disable-slash-commands', '--mode', 'plan', '--sandbox', ...(model ? ['--model', model] : [])]
     const content = messages.map(({ role, content }) => `${role.toUpperCase()}\n${content}`).join('\n\n')
-    const run = execute('agy', args, { cwd: dir, env: loginEnv(env), signal, windowsHide: true,
+    const run = execute('agy', args, { cwd: dir, env: { ...loginEnv(env), GUSTA_ROLE: 'google' }, signal, windowsHide: true,
       timeout: Math.min(timeoutMs ?? 120000, 2147483647), maxBuffer: 4 * 1024 * 1024 })
     run.child.stdin?.on('error', () => {})
     run.child.stdin?.end(JSON.stringify({ event: 'user', message: { content } }) + '\n')

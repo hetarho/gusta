@@ -19,7 +19,7 @@ GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. �
 
 처음 실행하기 전에 [권한과 원격 저장 설정](#맡기기-전에-확인할-설정)을 확인하세요. 이미 GUSTA를 쓰고 있다면 `/gusta update`로 스킬과 기획 문서를 함께 업데이트할 수 있습니다.
 
-스킬을 부른 대화가 조정자가 됩니다. 터미널에서도 시작하려면 `npx @haeram/gusta vibe settings --set orchestrator=codex` 또는 `orchestrator=claude`로 [터미널 조정자](docs/cli.md#조정자-선택)를 고르세요. `npx @haeram/gusta run --dry-run`으로 확인하고 `npx @haeram/gusta`로 남은 작업을 시작합니다.
+스킬을 부른 대화가 조정자가 됩니다. [터미널에서 시작](docs/cli.md#조정자-선택)할 때 Google 구독을 쓰려면 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)에 로그인하고 `npx @haeram/gusta vibe settings --set orchestrator=google`을 실행하세요. `google`과 `openrouter`는 GUSTA 내장 대화를 열고 `claude`와 `codex`는 각 도구의 스킬을 엽니다. `npx @haeram/gusta run --dry-run`으로 확인하고 `npx @haeram/gusta`로 시작하세요.
 
 한 대화에서 [여러 에이전트에 탐색·구현·리뷰를 맡길 수 있습니다](docs/cli.md#여러-에이전트에-맡기기). 질문을 적은 파일로 `npx @haeram/gusta work scout --providers claude,codex --prompt-file question.md --dry-run`을 실행해 배정을 확인하세요. OpenRouter는 직접 지정할 때만 연결합니다.
 

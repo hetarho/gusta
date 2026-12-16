@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, isBranch } from './spec-format.mjs'
-import { AGENT_TOOLS } from './providers.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
@@ -60,8 +60,8 @@ export const SETTINGS = {
     note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. Every candidate still needs a user selection' },
   agents: { default: '?', required: true, values: '?|<claude,codex in fallback order>', accepts: (value) => value === '?' || agentList(value) !== null,
     note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
-  orchestrator: { default: 'off', ...oneOf('off', ...AGENT_TOOLS),
-    note: 'interactive CLI started by gusta in a terminal. off = show help. Calling a skill always keeps the current session as coordinator. Worker routing follows agents' },
+  orchestrator: { default: 'off', ...oneOf('off', ...AGENT_TOOLS, ...CHAT_TOOLS),
+    note: 'terminal coordinator. google and openrouter use built-in chat. off = show help. Calling a skill always keeps the current session as coordinator. Worker routing follows agents' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'

@@ -30,6 +30,8 @@ const requiredCoreFiles = [
   'src/native.mjs',
   'src/providers.mjs',
   'src/orchestrator.mjs',
+  'src/chat-actions.mjs',
+  'src/chat.mjs',
   'src/openrouter.mjs',
   'src/agent-files.mjs',
   'src/google.mjs',

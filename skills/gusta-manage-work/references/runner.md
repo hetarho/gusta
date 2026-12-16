@@ -20,15 +20,15 @@ npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify
 
 ### 도구·모델
 
-기본(`--provider auto`)은 dispatch마다 태스크 `run:`을 SETTINGS `agents` 안에서 배정하고 한도·로그인 실패는 다음 조합으로 넘긴다. 실제 배정은 attempt의 `dispatch.route`·`workerRoute`에 남는다. 사용자가 도구를 고정할 때만 `--provider codex|claude`·`--providers`·`--reviewer-provider`를, 모델·에포트를 고정할 때만 `--model`·`--reviewer-model`·`--effort`를 넘긴다. 모델을 추정하거나 설치·로그인하지 않는다.
+기본(`--provider auto`)은 dispatch마다 태스크 `run:`을 SETTINGS `agents` 안에서 배정하고 한도·로그인 실패는 다음 조합으로 넘긴다. 실제 배정은 attempt의 `dispatch.route`·`workerRoute`에 남는다. 사용자가 도구를 고정할 때만 `--provider codex|claude|google|openrouter`·`--providers`·`--reviewer-provider`를, 모델·에포트를 고정할 때만 `--model`·`--reviewer-model`·`--effort`를 넘긴다. 모델을 추정하거나 설치·로그인하지 않는다.
 
 워커 권한은 SETTINGS `permission-mode`(그 실행만 `--permission-mode`)를 따르고 리뷰어는 항상 읽기 전용이다. acceptEdits에서는 새 worktree에 프로젝트 허용 목록이 적용되지 않으니, 워커가 실행할 명령은 `work start|configure --allow-tool 'Bash(pnpm run *)'`로 저장하고 `vibe preflight --probe '<명령>' --allow-tool ...`로 미리 실측한다.
 
-### 여러 에이전트와 OpenRouter
+### 여러 에이전트와 Google·OpenRouter
 
 - `work scout --prompt-file <파일> --providers claude,codex --parallel 2`로 같은 질문을 나눠 탐색한다. `slots`에서 실패와 제안을 함께 본다.
-- 외부 전송을 요청한 역할만 `openrouter`로 지정한다. `--openrouter-model <제공사/모델>`과 `--dry-run`으로 배정을 확인한다.
-- OpenRouter 탐색은 질문과 `--context <경로>`로 지정한 HEAD 파일을 읽는다. 워커는 `touches`에 새 파일 경로까지 지정한다. 리뷰는 제출 커밋 기준이다.
+- 외부 전송을 요청한 역할만 `google`(Antigravity CLI의 개인 계정 로그인)·`openrouter`로 지정한다. `--dry-run`으로 배정을 확인한다. 모델 지정은 `--google-model <ID>`·`--openrouter-model <제공사/모델>`이다.
+- Google·OpenRouter 탐색은 질문과 `--context <경로>`로 지정한 HEAD 파일을 읽는다. 워커는 `touches`에 새 파일 경로까지 지정한다. 리뷰는 제출 커밋 기준이다.
 
 ### 단일 도구와 혼합 워커
 

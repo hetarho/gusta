@@ -19,7 +19,7 @@ Open a **new chat**. The examples use Claude Code syntax. Codex lists only `$gus
 
 Before your first run, [check the permissions and remote settings](#check-the-defaults-before-you-run). For an existing installation, use `/gusta update` to update the skills and migrate the spec.
 
-When you invoke a skill, your current conversation coordinates the work. To start from a terminal, choose a [terminal coordinator](docs/cli.md#조정자-선택) with `npx @haeram/gusta vibe settings --set orchestrator=codex` or `orchestrator=claude`. Preview with `npx @haeram/gusta run --dry-run`, then run `npx @haeram/gusta` to begin pending work.
+When you invoke a skill, your current conversation coordinates the work. To [start from a terminal](docs/cli.md#조정자-선택), use `npx @haeram/gusta vibe settings --set orchestrator=google` for a signed-in [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli) account. Google and OpenRouter use GUSTA’s built-in chat. Set `orchestrator=claude` or `orchestrator=codex` to open the corresponding skill. Preview with `npx @haeram/gusta run --dry-run`, then run `npx @haeram/gusta`.
 
 You can [delegate to multiple agents](docs/cli.md#여러-에이전트에-맡기기) from the same conversation. Try `npx @haeram/gusta work scout --providers claude,codex --prompt-file question.md --dry-run` to preview two independent scouts. OpenRouter is optional and requires explicit selection.
 

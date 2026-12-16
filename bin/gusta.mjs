@@ -9,8 +9,8 @@ A Spec-Driven Development (SDD) framework for code curators.
 
 사용법:
   gusta                             설정한 대화형 조정자 열기 (기본: 도움말)
-  gusta run [--target <path>] [--dry-run] [-- <요청>]
-                                    gusta vibe settings --set orchestrator=claude|codex|off
+  gusta run [--target <path>] [--model <id>] [--dry-run] [-- <요청>]
+                                    gusta vibe settings --set orchestrator=claude|codex|google|openrouter|off
   gusta list
   gusta validate [--allow-empty]
   gusta install [--target <path>] [--agent both|claude|codex] [--dry-run] [--force]
@@ -65,8 +65,8 @@ function parseOptions(args, command) {
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index]
-    if (command === 'run' && !['-h', '--help', '--json', '--dry-run', '--target'].includes(argument) && !argument.startsWith('--target=')) {
-      throw new SkillPackageError('gusta run [--target <경로>] [--dry-run [--json]] [-- <요청>]')
+    if (command === 'run' && !['-h', '--help', '--json', '--dry-run'].includes(argument) && !/^--(target|model)(=|$)/.test(argument)) {
+      throw new SkillPackageError('gusta run [--target <경로>] [--model <id>] [--dry-run [--json]] [-- <요청>]')
     }
     if (argument === '-h' || argument === '--help') options.help = true
     else if (argument === '-v' || argument === '--version') options.version = true
@@ -81,6 +81,11 @@ function parseOptions(args, command) {
       const option = argument.split('=')[0]
       const { value, consumed } = takeValue(args, index, option)
       options[option.slice(2)] = value
+      index += consumed
+    }
+    else if (command === 'run' && /^--model(=|$)/.test(argument)) {
+      const { value, consumed } = takeValue(args, index, '--model')
+      options.model = value
       index += consumed
     }
     else if (argument === '--target' || argument.startsWith('--target=')) {
@@ -144,7 +149,7 @@ async function main() {
     const options = parseOptions(args, 'run')
     if (options.help) return process.stdout.write(HELP)
     if (options.json && !options.dryRun) {
-      throw new SkillPackageError('gusta run [--target <경로>] [--dry-run [--json]] [-- <요청>]')
+      throw new SkillPackageError('gusta run [--target <경로>] [--model <id>] [--dry-run [--json]] [-- <요청>]')
     }
     const { terminalSession } = await import('../src/orchestrator.mjs')
     const result = await terminalSession({ ...options, request, bare })

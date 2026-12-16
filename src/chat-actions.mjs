@@ -1,0 +1,154 @@
+import { SkillPackageError } from './errors.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus } from './providers.mjs'
+import { googleStatus, requireGoogle } from './google.mjs'
+import { inspectProviders } from './work-providers.mjs'
+import { workScout } from './work-scout.mjs'
+import { workStatus, workBoard, startWork } from './work-groups.mjs'
+import { workRun, workRunStatus } from './work-runner.mjs'
+import { approvedTasks, scopedBoard } from './work-policy.mjs'
+import { readTaskBoard } from './task-board.mjs'
+import { inspectWorkspace } from './workspace.mjs'
+import { readVerification } from './vibe-brief.mjs'
+import { readSettings } from './settings.mjs'
+
+const tools = [...AGENT_TOOLS, ...CHAT_TOOLS]
+const actions = ['answer', 'board', 'status', 'agents', 'scout', 'start', 'run', 'stop']
+const string = { type: 'string' }
+const strings = { type: 'array', items: string }
+const fields = { message: string, action: { type: 'string', enum: actions }, work: string, tasks: strings,
+  providers: { type: 'array', items: { type: 'string', enum: tools } }, reviewer: { type: 'string', enum: ['', ...tools] }, question: string, context: strings }
+export const actionSchema = { type: 'object', additionalProperties: false, required: Object.keys(fields), properties: fields }
+
+const fail = message => { throw new SkillPackageError(message) }
+const list = value => value ? value.split(',') : []
+export function localAction(input) {
+  const [command, ...args] = input.trim().split(/\s+/)
+  const action = command.slice(1)
+  const [work, providers, reviewer] = args
+  if (action === 'agents' && !args.length) return { action }
+  if (['board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
+  if (action === 'run' && args.length <= 3) return { action, work, providers: list(providers), reviewer }
+  if (action === 'start') return { action, work, tasks: args.slice(1) }
+  if (action === 'scout' && args.length > 1) return { action, providers: list(args[0]), question: args.slice(1).join(' ') }
+  fail('명령과 인자를 확인하세요. /help로 사용법을 볼 수 있습니다.')
+}
+
+const groupRequired = ['start', 'run', 'stop']
+const column = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
+const rows = items => items.length ? items.join('\n') : '표시할 항목이 없습니다.'
+function checkAccess(status) {
+  if (status.google) requireGoogle(status.google)
+  if (status.openrouter && !status.openrouter.configured) fail('OPENROUTER_API_KEY 환경 변수가 필요합니다.')
+}
+const slots = entries => entries.map(s => `${s.role ?? 'scout'} #${s.slot}  ${s.provider === 'route' ? 'auto' : s.provider}${s.model ? ' · ' + s.model : ''}`)
+const stateLine = s => `${s.work}  ${s.state}${s.outcome ? ' · ' + s.outcome : ''}`
+const commands = (title, commands) => commands?.length ? [`${title}  ${JSON.stringify(commands)}`] : []
+const preview = (lines, execute) => ({ preview: lines.join('\n'), execute })
+const revision = async root => (await inspectWorkspace({ targetRoot: root })).git?.head
+
+// Only construct options here. A model never supplies a shell command,
+// environment, adapter, filesystem root, launch flag, or permission mode.
+export async function prepareAction(intent, { root, env, signal }) {
+  const { action, work, providers = [], reviewer, question, tasks = [], context = [] } = intent
+  if (!actions.includes(action) || action === 'answer') fail('실행할 수 없는 요청입니다.')
+  if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail('작업 묶음 이름을 확인하세요.')
+  if (providers.length > 8 || providers.some(name => !tools.includes(name)) || (reviewer && !tools.includes(reviewer))) fail('도구 목록을 확인하세요. 한 번에 8개까지 지정할 수 있습니다.')
+  if (providers.length && !['scout', 'run'].includes(action)) fail('도구는 탐색·실행에만 지정할 수 있습니다.')
+  if (reviewer && action !== 'run') fail('리뷰어는 실행에만 지정할 수 있습니다.')
+  if (tasks.length && action !== 'start') fail('태스크를 지정하려면 /start로 승인 범위를 먼저 만드세요.')
+  if (context.length && action !== 'scout') fail('파일 경로는 탐색에만 지정할 수 있습니다.')
+  const target = { targetRoot: root }
+  const group = { ...target, work: work || undefined }
+  const scoped = { ...target, env }
+
+  if (action === 'agents') {
+    const [cli, google] = await Promise.all([inspectProviders(scoped), googleStatus(env)])
+    return { result: rows([
+      ...cli.providers.map(s => `${s.provider}  ${s.compatible ? '사용 가능' : '설치·호환성 확인 필요'}`),
+      `google  agy ${google.version ?? '-'} · ${google.compatible ? google.authentication : '설치·호환성 확인 필요'}`,
+      `openrouter  API 키 ${openRouterStatus(env).configured ? '설정됨' : '미설정'}`,
+    ]) }
+  }
+  if (action === 'board') {
+    const board = work ? await workBoard(group) : await readTaskBoard(target)
+    return { result: rows([
+      `${work || '현재 작업 공간'}  태스크 ${board.tasks.length} · 완료 ${board.doneIds.length}`,
+      ...board.tasks.map(t => `${t.id}  ${t.runtimeStatus ?? t.st}  ${column(t.title)}${t.waitingOn.length ? ' · 대기 ' + t.waitingOn.join(', ') : ''}`),
+      ...board.errors.map(e => '오류  ' + column(e)), ...board.warnings.map(e => '경고  ' + column(e)),
+    ]) }
+  }
+  if (action === 'status' && !work) {
+    const state = await workStatus(target)
+    return { result: rows([...state.groups.map(g => `${g.id}  ${g.status}`),
+      ...state.attempts.map(a => `  ${a.group} · ${a.taskId}  ${a.status}  ${a.dispatch?.provider ?? ''}`)]) }
+  }
+  if (action === 'status' || action === 'stop') {
+    const status = await workRunStatus(group)
+    if (action === 'status') return { result: rows([stateLine(status),
+      ...status.dispatches.map(d => `${d.taskId}  ${slots([d])[0]} · ${d.status}`),
+      ...(status.next ? [status.next] : []),
+      ...(status.result ? [`실행 ${status.result.dispatched ?? '-'} · 실패 ${status.result.failures ?? '-'} · 남음 ${status.result.remaining ?? '-'}`] : []),
+    ]) }
+    if (!status.running) fail('중단할 실행기가 없습니다.')
+    return preview([`실행 중단  ${work}`, `실행 ID  ${status.runId}`], async () => {
+      await workRun({ ...group, stop: true, expectedRunId: status.runId })
+      return `${work}에 중단을 요청했습니다. /status ${work}로 종료 여부를 확인하세요.`
+    })
+  }
+  if (action === 'scout') {
+    if (!question?.trim() || !providers.length) fail('/scout <도구 목록> <질문> 형식으로 입력하세요.')
+    const options = { ...scoped, providers: providers.join(','), prompt: question, ...(context.length ? { context } : {}), signal }
+    const plan = await workScout({ ...options, dryRun: true })
+    checkAccess(plan)
+    const changes = context.length ? [`HEAD  ${await revision(root)}`, `공유 파일  ${JSON.stringify(context)}`] : []
+    return preview([`병렬 탐색  최대 ${plan.parallel}개 동시 실행`, ...slots(plan.slots),
+      `질문  ${JSON.stringify(question)}`, ...changes], async () => {
+      const result = await workScout(options)
+      return rows(result.slots.flatMap(slot => [`${slots([slot])[0]}  ${slot.ok ? column(slot.summary) : '실패 · ' + column(slot.error)}`,
+        ...(slot.proposals ?? []).map(p => `  • ${column(p.title)} · ${column(p.where)} · ${column(p.change)}`)]))
+    })
+  }
+
+  const settings = (await readSettings({ root })).values
+  const publication = `원격 작업 사본  ${settings['session-push'] ? '켜짐' : '꺼짐'} · 조정 기록 ${settings['coord-push'] ? '켜짐' : '꺼짐'}`
+  if (action === 'start') {
+    const ids = approvedTasks(tasks)
+    const head = await revision(root)
+    if (!head) fail('커밋이 있는 Git 작업 공간이 필요합니다.')
+    const board = scopedBoard(await readTaskBoard({ ...target, ref: head }), { taskScope: ids })
+    if (!board.ok || board.tasks.length !== ids.length) fail('승인 범위에 활성 태스크만 지정하세요. /board로 확인할 수 있습니다.')
+    const verify = await readVerification(root)
+    const options = { ...target, name: work, workspace: 'new', tasks: ids, review: 'all', push: '-',
+      verify: verify.task, groupVerify: verify.batch }
+    return preview([`작업 묶음 생성  ${work} · 새 worktree · 전체 리뷰`, `HEAD  ${head}`,
+      ...board.tasks.map(t => `${t.id}  ${column(t.title)}`), ...commands('준비', verify.prepare),
+      ...commands('단위 검사', verify.task), ...commands('묶음 검사', verify.batch), publication,
+      ...(!verify.task.length ? ['실행 전 work configure --verify로 단위 검사를 지정해야 합니다.'] : [])], async () => {
+      const created = await startWork(options)
+      return `${created.id} 생성 완료 · ${created.branch}\n${verify.task.length ? '/run ' + work + ' 으로 시작하세요.' : 'work configure --work ' + work + ' --verify <명령>으로 단위 검사를 저장하세요.'}`
+    })
+  }
+
+  const options = { ...scoped, work, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
+  const plan = await workRun({ ...options, dryRun: true })
+  if (!plan.dryRun) fail(plan.hint ?? '실행기 설정을 확인하세요.')
+  checkAccess(plan.adapter)
+  const board = await workBoard(group)
+  const remote = plan.slots.filter(slot => CHAT_TOOLS.includes(slot.provider))
+  const sent = [
+    ...(remote.some(s => s.role === 'worker') ? ['워커 전송  태스크·규칙과 touches 파일', ...board.tasks.map(t => `  ${t.id}  ${JSON.stringify(t.touches)}`)] : []),
+    ...(remote.some(s => s.role === 'reviewer') ? ['리뷰어 전송  태스크·규칙과 제출 커밋 변경분'] : []),
+  ]
+  const details = [`백그라운드 실행  ${work} · ${board.commit}`, `대상  ${board.tasks.map(t => t.id).join(', ') || '없음'}`,
+    ...slots(plan.slots), ...sent,
+    ...(plan.slots.some(s => s.provider === 'route') ? ['자동 배정  ' + plan.agents.join(', ')] : []),
+    ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? ['CLI 워커 권한  ' + plan.permissionMode] : []),
+    `리뷰 ${board.group.review} · 최대 ${plan.adapter.maxDispatches}회 배정`,
+    ...commands('태스크 검사', plan.taskVerify), ...commands('단위 검사', plan.verify), ...commands('묶음 검사', plan.groupVerify),
+    publication, `통합 push  ${board.group.push || '꺼짐'}`]
+  return preview(details, async () => {
+    const launched = await workRun({ ...options, detach: true })
+    if (!launched.detached) fail(launched.hint ?? '실행기 시작 실패')
+    return `${work} 시작 · ${launched.runId}\n/status ${work} 로 확인하세요. 대화를 종료해도 실행이 계속됩니다.`
+  })
+}

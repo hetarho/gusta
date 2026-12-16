@@ -4,20 +4,40 @@ import { constants } from 'node:os'
 import path from 'node:path'
 import { AGENT_CONFIG } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { PROVIDERS } from './providers.mjs'
+import { PROVIDERS, openRouterModel, openRouterStatus } from './providers.mjs'
+import { googleStatus, requireGoogle, googleModel } from './google.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 
 // Skill entry never calls this launcher. The terminal opens exactly one interactive
 // conversation, independent of task routing, with the user's own CLI permissions.
-export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false }, { env = process.env, launch = spawn } = {}) {
+export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, model }, deps = {}) {
+  const { env = process.env, launch = spawn } = deps
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const provider = await readSetting({ root }, 'orchestrator')
   if (provider === 'off') {
     if (bare) return null
-    throw new SkillPackageError('터미널 조정자를 먼저 설정하세요. gusta vibe settings --set orchestrator=claude 또는 orchestrator=codex')
+    throw new SkillPackageError('터미널 조정자를 먼저 설정하세요. gusta vibe settings --set orchestrator=claude|codex|google|openrouter')
   }
+  if (!dryRun && (env.GUSTA_ORCHESTRATOR || env.GUSTA_VIBE_UNIT || env.GUSTA_ROLE)) {
+    throw new SkillPackageError('이미 실행 중인 세션에서는 조정자를 다시 열 수 없습니다. 현재 대화의 GUSTA 스킬을 사용하세요.')
+  }
+
+  if (PROVIDERS[provider].builtin) {
+    const google = provider === 'google'
+    const status = google ? await googleStatus(env) : openRouterStatus(env)
+    if (google) {
+      model = googleModel({ env }, model)
+      if (!dryRun) requireGoogle(status)
+    } else {
+      model = dryRun && model === undefined && !env.OPENROUTER_MODEL ? null : openRouterModel({ env, dryRun }, model)
+    }
+    if (dryRun) return { schemaVersion: 1, dryRun, root, orchestrator: provider, entry: 'builtin', model, [provider]: status, modelRequests: 0 }
+    const { runChat } = await import('./chat.mjs')
+    return runChat({ root, provider, model, request, env: { ...env, GUSTA_ORCHESTRATOR: provider } }, deps)
+  }
+  if (model !== undefined) throw new SkillPackageError('--model은 내장 대화(google, openrouter)에서만 사용할 수 있습니다.')
   const entry = PROVIDERS[provider].entry
   const skill = path.join(AGENT_CONFIG[provider].root, 'gusta', 'SKILL.md')
   const installed = await stat(path.join(root, skill)).then((file) => file.isFile(), (error) => {
@@ -26,10 +46,6 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   })
   if (!installed) throw new SkillPackageError(`${skill}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
   if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, modelRequests: 0 }
-  if (env.GUSTA_ORCHESTRATOR || env.GUSTA_VIBE_UNIT || env.GUSTA_ROLE) {
-    throw new SkillPackageError('이미 실행 중인 세션에서는 조정자를 다시 열 수 없습니다. 현재 대화의 GUSTA 스킬을 사용하세요.')
-  }
-
   const prompt = request ? `${entry} ${request}` : entry
   const exitCode = await new Promise((resolve, reject) => {
     const child = launch(provider, [prompt], {
