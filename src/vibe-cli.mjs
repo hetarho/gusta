@@ -1,22 +1,4 @@
-import { vibeStatus, vibeSync, vibePush, vibeDeploy, vibeClaim, vibeBeat, vibeCheckpoint, vibePreflight, vibeAwake, vibeCheck, vibeMergeState } from './vibe.mjs'
-import { vibePlanSync, vibePlanPush } from './vibe-plan.mjs'
-import { vibeLoop } from './vibe-loop.mjs'
-import { vibeCIWait } from './vibe-ci.mjs'
-import { AB_STEPS } from './vibe-ab.mjs'
-import { SKETCH_STEPS, renderSketch } from './vibe-sketch.mjs'
-import { vibeBrief, vibeFormat, renderBriefView } from './vibe-brief.mjs'
-import { vibeDesign } from './vibe-design.mjs'
-import { renderBrief } from './spec-context.mjs'
-import { vibeSettings } from './settings.mjs'
-import { vibePrune } from './prune.mjs'
-import { vibeTask } from './vibe-task.mjs'
-import { vibeInbox, vibeLog } from './vibe-inbox.mjs'
-import { vibeUsage } from './native-usage.mjs'
-import { vibeObserve } from './observe.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { vibeYammy } from './vibe-yammy.mjs'
-import { retrySessionPush } from './session-publish.mjs'
-import { vibeIntegration, openSessionWorkspace } from './integration-run.mjs'
 
 const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe yammy open --tag <tag> [--hours <hours>]  설정 시간·범위로 격리 실행 시작. 같은 tag는 같은 마감으로 재개
@@ -224,9 +206,49 @@ const allowed = {
   sketch: ['port', 'ttl-ms'],
 }
 const flags = { session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'] }
-const actions = { yammy: vibeYammy, session: (options) => { if (options.step === 'publish') return retrySessionPush(options); if (options.step !== 'open') throw new SkillPackageError('vibe session open --kind <kind> --tag <tag>'); return openSessionWorkspace(options) }, integration: vibeIntegration, loop: vibeLoop, ci: vibeCIWait, brief: vibeBrief, format: vibeFormat, status: vibeStatus, sync: vibeSync, 'plan-sync': vibePlanSync, 'plan-push': vibePlanPush, push: vibePush, deploy: vibeDeploy, claim: vibeClaim, beat: vibeBeat, task: vibeTask, inbox: vibeInbox, log: vibeLog, checkpoint: vibeCheckpoint, prune: vibePrune, settings: vibeSettings, usage: vibeUsage, observe: vibeObserve, preflight: vibePreflight, awake: vibeAwake, design: vibeDesign,
-  ab: (options) => { if (!Object.hasOwn(AB_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe ab <${Object.keys(AB_STEPS).join('|')}> <slug>`); return AB_STEPS[options.step](options) },
-  sketch: (options) => { if (!Object.hasOwn(SKETCH_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe sketch <${Object.keys(SKETCH_STEPS).join('|')}>`); return SKETCH_STEPS[options.step](options) } }
+// Keep unrelated providers, servers and orchestration code off short command paths.
+const actions = {
+  yammy: async (options) => (await import('./vibe-yammy.mjs')).vibeYammy(options),
+  integration: async (options) => (await import('./integration-run.mjs')).vibeIntegration(options),
+  loop: async (options) => (await import('./vibe-loop.mjs')).vibeLoop(options),
+  ci: async (options) => (await import('./vibe-ci.mjs')).vibeCIWait(options),
+  brief: async (options) => (await import('./vibe-brief.mjs')).vibeBrief(options),
+  format: async (options) => (await import('./vibe-brief.mjs')).vibeFormat(options),
+  status: async (options) => (await import('./vibe.mjs')).vibeStatus(options),
+  sync: async (options) => (await import('./vibe.mjs')).vibeSync(options),
+  'plan-sync': async (options) => (await import('./vibe-plan.mjs')).vibePlanSync(options),
+  'plan-push': async (options) => (await import('./vibe-plan.mjs')).vibePlanPush(options),
+  push: async (options) => (await import('./vibe.mjs')).vibePush(options),
+  deploy: async (options) => (await import('./vibe.mjs')).vibeDeploy(options),
+  claim: async (options) => (await import('./vibe.mjs')).vibeClaim(options),
+  beat: async (options) => (await import('./vibe.mjs')).vibeBeat(options),
+  task: async (options) => (await import('./vibe-task.mjs')).vibeTask(options),
+  inbox: async (options) => (await import('./vibe-inbox.mjs')).vibeInbox(options),
+  log: async (options) => (await import('./vibe-inbox.mjs')).vibeLog(options),
+  checkpoint: async (options) => (await import('./vibe.mjs')).vibeCheckpoint(options),
+  prune: async (options) => (await import('./prune.mjs')).vibePrune(options),
+  settings: async (options) => (await import('./settings.mjs')).vibeSettings(options),
+  usage: async (options) => (await import('./native-usage.mjs')).vibeUsage(options),
+  observe: async (options) => (await import('./observe.mjs')).vibeObserve(options),
+  preflight: async (options) => (await import('./vibe.mjs')).vibePreflight(options),
+  awake: async (options) => (await import('./vibe.mjs')).vibeAwake(options),
+  design: async (options) => (await import('./vibe-design.mjs')).vibeDesign(options),
+  session: async (options) => {
+    if (options.step === 'publish') return (await import('./session-publish.mjs')).retrySessionPush(options)
+    if (options.step !== 'open') throw new SkillPackageError('vibe session open --kind <kind> --tag <tag>')
+    return (await import('./integration-run.mjs')).openSessionWorkspace(options)
+  },
+  ab: async (options) => {
+    const { AB_STEPS } = await import('./vibe-ab.mjs')
+    if (!Object.hasOwn(AB_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe ab <${Object.keys(AB_STEPS).join('|')}> <slug>`)
+    return AB_STEPS[options.step](options)
+  },
+  sketch: async (options) => {
+    const { SKETCH_STEPS } = await import('./vibe-sketch.mjs')
+    if (!Object.hasOwn(SKETCH_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe sketch <${Object.keys(SKETCH_STEPS).join('|')}>`)
+    return SKETCH_STEPS[options.step](options)
+  },
+}
 
 // Top-level gusta commands a session may reach for under vibe by mistake.
 const TOP_LEVEL = ['lint', 'board', 'context', 'work', 'agents', 'migrate', 'outdated', 'install', 'agent-block', 'upgrade-context']
@@ -253,7 +275,7 @@ export async function runVibeCLI(args) {
   const action = args.shift()
   // Git calls the merge driver with three file paths and reads the exit code.
   if (action === 'merge-state') {
-    const result = await vibeMergeState(args)
+    const result = await (await import('./vibe.mjs')).vibeMergeState(args)
     if (result.conflicts.length) { process.stderr.write(`STATE 충돌: ${result.conflicts.join(', ')}\n`); process.exitCode = 1 }
     return
   }
@@ -287,7 +309,7 @@ export async function runVibeCLI(args) {
     else options[field] = value
   }
   if (action === 'check') {
-    try { process.exitCode = await vibeCheck(options, command) } catch (error) {
+    try { process.exitCode = await (await import('./vibe.mjs')).vibeCheck(options, command) } catch (error) {
       if (error.reason !== 'e2e-policy' || !options.json) throw error
       const { reason, stage, tier, rule, runner, command: refused } = error
       process.stdout.write(`${JSON.stringify({ schemaVersion: 1, ok: false, error: error.message, reason, stage, tier, rule, runner, command: refused })}\n`)
@@ -298,8 +320,12 @@ export async function runVibeCLI(args) {
   try {
     const result = await actions[action](options)
     // A brief is read by a model: markdown with an end line unless JSON is asked for.
-    process.stdout.write(action === 'brief' && !options.json ? (result.view ? renderBriefView(result) : renderBrief(result))
-      : action === 'sketch' && !options.json ? renderSketch(options.step, result) : `${JSON.stringify(result, null, 2)}\n`)
+    if (action === 'brief' && !options.json) {
+      process.stdout.write(result.view ? (await import('./vibe-brief.mjs')).renderBriefView(result)
+        : (await import('./spec-context.mjs')).renderBrief(result))
+    } else if (action === 'sketch' && !options.json) {
+      process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
+    } else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     if (result.ok === false || (action === 'brief' && (result.view ? result.sourceComplete === false : result.complete === false))) process.exitCode = 1
   } catch (error) {
     if (!(error instanceof SkillPackageError)) throw error

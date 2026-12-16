@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { git, inspectWorkspace } from './workspace.mjs'
+import { batchShow, git, inspectWorkspace } from './workspace.mjs'
 import { parseSsot, references, refId, quoteLine, quoteFields, sections, splitRefs, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { stageRule } from './e2e-policy.mjs'
@@ -44,7 +44,22 @@ export function commitSource(root, commit) {
   return {
     kind: 'commit', root, commit, head: commit, dirty: [],
     read: (relative) => git(root, ['show', `${commit}:${relative}`], [128]),
+    readBatch: (paths) => batchShow(root, paths.map((relative) => `${commit}:${relative}`)),
     list: async (directory) => (await git(root, ['ls-tree', '--name-only', '-z', `${commit}:${directory}`], [128]))?.split('\0').filter(Boolean) ?? [],
+  }
+}
+
+// Only full scans need bulk reads. Keep the source's iteration order and use its
+// single-file reader for unusual paths, oversized blobs and failed batches.
+async function* scanFiles(source, names, pathOf) {
+  const size = 128
+  for (let start = 0; start < names.length; start += size) {
+    const paths = names.slice(start, start + size).map(pathOf)
+    const batch = paths.length > 1 ? await source.readBatch?.(paths) : undefined
+    for (const [index, file] of paths.entries()) {
+      const text = batch?.[index]
+      yield [names[start + index], text === undefined ? await source.read(file) : text]
+    }
   }
 }
 
@@ -126,16 +141,25 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   }
   const known = new Set((await source.list('spec/ssot')).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3)).filter((id) => DOMAIN_ID.test(id)))
   const docs = new Map()
-  const doc = async (id) => {
+  const domainFile = (id) => `spec/ssot/${id}.md`
+  const doc = async (id, prefetched) => {
     if (!docs.has(id)) {
-      const file = `spec/ssot/${id}.md`
-      const text = known.has(id) ? await source.read(file) : null
+      const file = domainFile(id)
+      const text = prefetched !== undefined ? prefetched : known.has(id) ? await source.read(file) : null
       const entry = text === null ? null : { id, path: file, sha256: sha256(text), ...parseSsot(text) }
       if (entry && !entry.sections.has('chg')) issue('error', 'unbounded-doc', `${file}에 ## chg가 없습니다 — 잘린 문서이거나 골격 위반이라 마지막 블록의 끝을 확인할 수 없습니다.`)
       if (entry) for (const block of entry.duplicates) issue('error', 'duplicate-decision', `${file}:${block.start} ${block.id}가 두 번 있습니다 — 첫 블록만 실었습니다.`)
       docs.set(id, entry)
     }
     return docs.get(id)
+  }
+  async function* allDocs() {
+    const domains = [...known].sort()
+    if (source.readBatch) {
+      const unread = domains.filter((id) => !docs.has(id))
+      for await (const [id, text] of scanFiles(source, unread, domainFile)) await doc(id, text)
+    }
+    for (const domain of domains) yield [domain, await doc(domain)]
   }
   const state = await source.read('spec/STATE.md')
   const cfg = cfgOf(state)
@@ -240,8 +264,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   // referrers: decisions that point at a cited decision apply it elsewhere, so they constrain the change
   if (withReferrers && cited.length) {
     const wanted = new Set(cited)
-    for (const domain of [...known].sort()) {
-      const target = await doc(domain)
+    for await (const [, target] of allDocs()) {
       if (!target) continue
       for (const block of target.decisions.values()) {
         if (block.status === 'rejected' || wanted.has(block.id)) continue
@@ -381,8 +404,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   if (parsed.decisions.length) {
     const wanted = new Set(parsed.decisions)
     const found = new Map(parsed.decisions.map((id) => [id, { id, decisions: [], tasks: [] }]))
-    for (const domain of [...known].sort()) {
-      const target = await doc(domain)
+    for await (const [domain, target] of allDocs()) {
       if (!target) continue
       for (const block of target.decisions.values()) {
         for (const ref of refsIn(block.text, block.id)) {
@@ -395,8 +417,8 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
         for (const ref of refsIn(section.text ?? '', null)) if (wanted.has(refId(ref))) found.get(refId(ref)).decisions.push({ id: `${domain} ${name}`, kind: ref.kind })
       }
     }
-    for (const file of activeFiles) {
-      const fields = quoteFields(quoteLine((await source.read(`spec/tasks/${file}`)) ?? '') ?? '')
+    for await (const [file, text] of scanFiles(source, activeFiles, (name) => `spec/tasks/${name}`)) {
+      const fields = quoteFields(quoteLine(text ?? '') ?? '')
       for (const ref of splitRefs(fields.get('ssot'))) if (wanted.has(ref)) found.get(ref).tasks.push({ id: file.split('.')[0], st: fields.get('st') ?? null })
     }
     referrers.push(...found.values())

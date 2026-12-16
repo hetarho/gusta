@@ -405,6 +405,36 @@ test('a commit source reads the same blocks as git show', async (t) => {
   assert.deepEqual(result.referrers, [{ id: 'SEC-1', decisions: [{ id: 'AUTH-1', kind: 'canonical' }], tasks: [] }])
 })
 
+test('commit referrers batch full scans in order and never read the dirty checkout', async (t) => {
+  const files = Object.fromEntries(Array.from({ length: 130 }, (_, index) => {
+    const id = `T${1000 + index}`
+    return [`spec/tasks/${id}.sample.md`, task(id, 'SEC-1', 'SEC@1')]
+  }))
+  for (const id of ['AA', 'BB']) files[`spec/ssot/${id}.md`] = `# ${id}\n## decisions\n- ${id}-1 [o] see →SEC-1\n## chg\n`
+  const root = await project(t, { files })
+  const head = await git(root, 'rev-parse', 'HEAD')
+  await writeFile(path.join(root, 'spec/tasks/T1000.sample.md'), 'dirty')
+  await writeFile(path.join(root, 'spec/ssot/BB.md'), 'dirty')
+  const single = commitSource(root, head)
+  const batches = []
+  const source = { ...single, readBatch: async (paths) => {
+    batches.push(paths)
+    const texts = await single.readBatch(paths)
+    // Exercise a failed individual lookup without dropping the file or changing its position.
+    texts[0] = undefined
+    return texts
+  } }
+  const roots = ['SEC-1']
+  const brief = await assembleBrief({ source, roots })
+  assert.deepEqual(brief, await assembleBrief({ source: { ...single, readBatch: undefined }, roots }))
+  assert.equal(brief.referrers[0].tasks.length, 130)
+  assert.deepEqual(batches.filter(([file]) => file.startsWith('spec/tasks/')).map(group => group.length), [128, 6])
+  assert.ok(batches.some(paths => paths.includes('spec/ssot/BB.md')))
+  batches.length = 0
+  await assembleBrief({ source, roots: ['T001'], referrers: false })
+  assert.deepEqual(batches, [])
+})
+
 test('default scope (no cfg brief) carries the current rules of every cited domain whole, without chg', async (t) => {
   const root = await project(t, { cfg: '' })
   const result = await brief(root, ['T001'])
