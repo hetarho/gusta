@@ -5,7 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
-import { CHAT_TOOLS, PROVIDERS, openRouterModel, openRouterStatus } from './providers.mjs'
+import { CHAT_TOOLS, PROVIDERS, openRouterModel, openRouterStatus, withoutRouterKey } from './providers.mjs'
 import { googleModel, googleStatus, requireGoogle } from './google.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
@@ -44,7 +44,7 @@ export async function providerFlags(provider, { env = process.env, cwd, run = ex
   const key = knownKey(provider, env)
   if (!known.has(key)) known.set(key, (async () => {
     try {
-      const help = run(provider, PROVIDERS[provider].help, { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 })
+      const help = run(provider, PROVIDERS[provider].help, { cwd, env: withoutRouterKey(env), timeout: 5000, maxBuffer: 1024 * 1024 })
       help.child?.stdin?.end()
       return listed(provider, (await help).stdout)
     } catch { return [] }
@@ -53,15 +53,14 @@ export async function providerFlags(provider, { env = process.env, cwd, run = ex
 }
 
 export async function inspectProviders(options = {}) {
-  const env = { ...(options.env ?? process.env) }
-  delete env.OPENROUTER_API_KEY
+  const env = withoutRouterKey(options.env)
   const providers = await Promise.all(supported.map((provider) => probe(provider, options.targetRoot ?? process.cwd(), env)))
   const selected = providers.find((entry) => entry.compatible)?.provider ?? null
   return { schemaVersion: 1, providers, autoProvider: selected, authentication: 'not-checked', modelRequests: 0 }
 }
 
 export async function inspectOrca(options = {}) {
-  const env = options.env ?? process.env
+  const env = withoutRouterKey(options.env)
   const candidates = options.orcaCommand ? [options.orcaCommand] : env.ORCA_CLI_COMMAND ? [env.ORCA_CLI_COMMAND] : [
     'orca', 'orca-dev', 'orca-ide',
     ...(process.platform === 'darwin' ? ['/Applications/Orca.app/Contents/Resources/bin/orca', path.join(os.homedir(), 'Applications/Orca.app/Contents/Resources/bin/orca')] : []),

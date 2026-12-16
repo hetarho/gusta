@@ -26,6 +26,13 @@ export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => P
 
 export const CHAT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].builtin))
 
+// CLI probes, local CLI workers and project scripts do not need the router credential.
+export function withoutRouterKey(env = process.env) {
+  const child = { ...env }
+  delete child.OPENROUTER_API_KEY
+  return child
+}
+
 export function openRouterStatus(env = process.env) {
   return { provider: 'openrouter', roles: PROVIDERS.openrouter.roles, configured: Boolean(env.OPENROUTER_API_KEY?.trim()), explicitOnly: true }
 }

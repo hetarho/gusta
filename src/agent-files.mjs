@@ -79,7 +79,7 @@ async function snapshot(root, name) {
 export async function workerContext(job) {
   const { workspace, taskId, brief, touches } = job
   const task = brief?.tasks?.find(item => item.id === taskId)
-  if (!brief?.complete || !TASK_ID.test(taskId) || !task?.file?.startsWith(`spec/tasks/${taskId}.`) || !task.file.endsWith('.md')) fail('현재 태스크의 완전한 brief가 필요합니다.')
+  if (!brief?.complete || brief.tasks?.length !== 1 || !TASK_ID.test(taskId) || !task?.file?.startsWith(`spec/tasks/${taskId}.`) || !task.file.endsWith('.md')) fail('현재 태스크의 완전한 brief가 필요합니다.')
   // A lane can contain several tasks. Use only the current one's declared
   // paths, bounded by the claim the runner acquired before dispatch.
   const declared = splitRefs(quoteFields(quoteLine(task.content) ?? '').get('touches'))
@@ -108,7 +108,7 @@ export async function workerContext(job) {
     originals.set(name, file)
   }
   const data = {
-    taskId, brief: renderBrief({ ...brief, inbox: [] }), correction: job.correction?.findings ?? null, directive: job.directive?.note ?? null,
+    taskId, brief: renderBrief({ ...brief, inbox: [], verify: undefined, diffBase: undefined }), correction: job.correction?.findings ?? null, directive: job.directive?.note ?? null,
     files: [...originals.values()].map(({ path, content }) => ({ path, content })),
   }
   return { data, originals }

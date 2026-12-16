@@ -23,7 +23,7 @@ globalThis.fetch = async (url, options) => {
     const task = data.files.find(item => item.path.startsWith('spec/tasks/'))
     const content = task.content.replace('- [ ]','- [v]').split('## result')[0]+'## result\n- outcome: implemented\n- at: -\n- verified: pending host\n- limits: -\n'
     result = { outcome: 'completed', summary: 'done', decision: { question: '', options: [], recommendation: '' }, agentChecks: [],
-      files: [{path:task.path,content},{path:'one.txt',content:'added\n'}] }
+      files: [{path:task.path,content},{path:data.taskId === 'T002' ? 'two.txt' : 'one.txt',content:'added\n'}] }
   } else if (role === 'gusta_reviewer') {
     result = { verdict: 'approved', summary: 'reviewed', findings: [] }
   } else result = { summary: 'scouted', proposals: [] }
@@ -103,4 +103,38 @@ console.log(JSON.stringify({type:'thread.started'}))
   assert.deepEqual(result.failures, [])
   assert.equal(result.outcome, 'completed')
   assert.deepEqual((await f.calls()).map(c => c.role), ['gusta_reviewer'])
+})
+
+test('a remote worker gets only the active task, and host verification stays private', async t => {
+  const f = await setup(t)
+  for (const [name, output] of [['T001.first', 'one.txt'], ['T002.second', 'two.txt']]) {
+    const file = path.join(f.root, 'spec/tasks/' + name + '.md')
+    await writeFile(file, (await readFile(file, 'utf8')).replace('dep:-', 'dep:- | lane:feature | touches:' + output))
+  }
+  await commit(f.root)
+  const group = await startWork({ targetRoot: f.root, name: 'scoped', tasks: 'T001 T002', workers: 1, review: 'all',
+    verify: ['node -e "void 0 /* local-check-only */"'] })
+  const result = await runWork({ targetRoot: f.root, work: group.id, provider: 'openrouter', maxDispatches: 3, env: f.env })
+  assert.equal(result.outcome, 'completed', JSON.stringify(result.failures))
+  const [first, second, review] = await f.calls()
+  assert.match(first.brief, /implement T001/)
+  assert.match(second.brief, /implement T002/)
+  assert.doesNotMatch(first.brief, /implement T002/)
+  assert.doesNotMatch(second.brief, /implement T001/)
+  assert.doesNotMatch(first.brief + second.brief, /local-check-only/)
+  assert.match(review.brief, /implement T001/)
+  assert.match(review.brief, /implement T002/)
+})
+
+test('a work verification command does not inherit the coordinator’s OpenRouter key', async t => {
+  const f = await setup(t)
+  const file = path.join(f.root, 'spec/tasks/T001.first.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('dep:-', 'dep:- | touches:one.txt'))
+  await commit(f.root)
+  const group = await startWork({ targetRoot: f.root, name: 'checks', tasks: 'T001', workers: 1, review: 'all',
+    verify: ['node -e "if (process.env.OPENROUTER_API_KEY) process.exit(1)"'] })
+  const args = [cli, 'work', 'run', '--work', group.id, '--provider', 'openrouter', '--max-dispatches', '2', '--json']
+  const run = await execute(process.execPath, args, { env: f.env, cwd: f.root }).catch(error => error)
+  const result = JSON.parse(run.stdout)
+  assert.equal(result.outcome, 'completed', JSON.stringify(result.failures))
 })

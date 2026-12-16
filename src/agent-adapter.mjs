@@ -6,7 +6,7 @@ import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
-import { PROVIDERS, STRICT_MCP } from './providers.mjs'
+import { PROVIDERS, STRICT_MCP, withoutRouterKey } from './providers.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
 import { OBSERVE_HINT, recordObservation } from './observe.mjs'
@@ -264,10 +264,9 @@ export const claudeEffort = (effort) => effort === 'ultra' ? 'max' : effort
 // The environment one provider session starts with. CLAUDE_CODE_EFFORT_LEVEL outranks --effort, so a
 // routed Claude session sets it too: a value the user exported cannot change what the CLI chose.
 export function providerEnvironment(provider, env, effort = null) {
-  const childEnv = { ...env }
+  const childEnv = withoutRouterKey(env)
   // The provider is an independent foreground run, not a nested interactive session.
   delete childEnv.CLAUDECODE
-  delete childEnv.OPENROUTER_API_KEY
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
   return childEnv
 }
