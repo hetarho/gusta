@@ -147,13 +147,20 @@ test('what cannot reach the remote stays on this device and the result says why;
   await git(a, 'commit', '-q', '-am', 'app two')
   assert.deepEqual(await save(a).then((again) => [again.ok, again.changed, again.remote]), [true, false, 'origin/main'])
 
-  // Planning kept local (SETTINGS plan -): saved here, and the line says so.
-  await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- plan: -\n'); await git(a, 'add', 'spec/SETTINGS.md'); await git(a, 'commit', '-q', '-m', 'local planning')
+  // No plan branch (SETTINGS plan -): the sketch still reaches the remote, as the planning backup copy.
+  await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- plan: -\n'); await git(a, 'add', 'spec/SETTINGS.md'); await git(a, 'commit', '-q', '-m', 'no plan branch')
   await writeFile(path.join(a, DOC), ideation({ stage: 0, open: '- -' }))
-  const local = await save(a)
-  assert.deepEqual([local.ok, local.changed, local.remote, local.reason], [true, true, null, 'plan-disabled'])
-  assert.match(renderSketch('save', local), /이 기기에만 저장했습니다\(plan-disabled\)/)
+  const copied = await save(a)
+  assert.deepEqual([copied.ok, copied.changed, copied.backup], [true, true, true], JSON.stringify(copied)); assert.match(copied.remote, /^origin\/gusta-plan-[0-9a-f]+$/)
+  assert.equal(await git(remote, 'show', `${copied.remote.slice('origin/'.length)}:${DOC}`), ideation({ stage: 0, open: '- -' }).trimEnd())
   assert.notEqual(await git(remote, 'show', `main:${DOC}`), ideation({ stage: 0, open: '- -' }).trimEnd())
+
+  // Work copies turned off too: saved here only, and the line says so.
+  await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- plan: -\n- push: false\n- session-push: false\n'); await git(a, 'add', 'spec/SETTINGS.md'); await git(a, 'commit', '-q', '-m', 'local planning')
+  await writeFile(path.join(a, DOC), ideation({ stage: 0, open: '- Later.' }))
+  const local = await save(a)
+  assert.deepEqual([local.ok, local.changed, local.remote, local.reason], [true, true, null, 'plan-disabled'], JSON.stringify(local))
+  assert.match(renderSketch('save', local), /이 기기에만 저장했습니다\(plan-disabled\)/)
 })
 
 test('a toolkit secret in a draft is refused before it is copied or committed; the CLI prints one line', async (t) => {

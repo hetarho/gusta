@@ -1,24 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
 
-- Work no longer stays on one device when a session stops.
-  - A/B comparisons (`vibe ab`, the prototype stage) keep a remote copy:
-    every `start`, `run`, `exec` and `bench`, and each hub note or choice,
-    pushes the variant branches and the comparison record
-    (`ab/<slug>/record`). A variant session that dies has its partial work
-    committed and pushed. Each result reports `published`.
-  - `vibe ab resume <slug>` continues a comparison on another device: it
-    rebuilds the worktrees, ports and dependencies and merges runs,
-    measurements and notes from both devices. `vibe ab publish <slug>`
-    commits pending variant edits and retries a failed push.
+Released: 2026-12-16.
+
+- Stopped sessions keep their work on the Git remote for other devices.
+  Whatever ends or stops a session, another device continues from that
+  point. The copies follow `session-push`. Set it to `false` to keep work
+  local.
+- `vibe ab` keeps a remote copy of every A/B comparison.
+  Each `start`, `run`, `exec` and `bench`, and each hub note or choice,
+  pushes the variant branches and the record (`ab/<slug>/record`).
+  - `vibe ab resume <slug>` continues a comparison on another device.
+  - `vibe ab publish <slug>` commits pending variant edits and retries a push.
+  - A variant session that dies has its partial work committed and pushed.
   - `vibe ab keep` and `vibe ab stop --remove` also remove the remote copy.
-  - `vibe loop` pushes the session branch however it stops, including
-    `--stop`, a host error and a land conflict.
-  - `vibe checkpoint` pushes `wip/<tag>` by default. It no longer needs
-    `--handoff` or `push: true`.
-  - All of these follow `session-push`. Set it to `false` to keep work
-    local.
+- `vibe loop` pushes the session branch after every unit and at every stop.
+  The snapshots failed units left and the recovery state go with it. Run
+  `vibe session open --kind start --tag <tag>` and `vibe loop --tag <tag>`
+  on another device to continue. `--no-push-each-unit` defers the push to
+  the stop. `--recover-metadata` publishes after a lost host.
+- `vibe checkpoint` pushes `wip/<tag>` by default.
+  It no longer needs `--handoff` or `push: true`.
+- Work groups publish at every stop.
+  Branches, uncommitted unit snapshots and the record (`work-record/<name>`)
+  go up. `gusta work pull --work <name>` continues a group on another
+  device and `gusta work publish` retries a push.
+- Design mode saves every round with `vibe design save`.
+  Nothing is committed on a code branch. `vibe design start --tag <tag>`
+  restores the edits and the open design on another device.
+- `vibe sketch save <slug>` publishes a sketch in the middle of a stage.
+  It carries what is settled so far and the wireframes drawn. Another device
+  continues the stage after `vibe plan-sync`. An ideation `stage:` may be `0`.
+- Yammy pushes its run record and unreviewed candidates at every step.
+  They stay outside the candidate list. `vibe yammy open --tag <tag>`
+  continues a run on another device. `vibe yammy journal` syncs an
+  experiment journal.
+- A local landing with `push: false` pushes the landed commits first.
+  They go to a work branch before the record says landed. `vibe push` with
+  `land: current` pushes the work branch.
+- Planning commits that miss the plan branch go to a backup branch.
+  The refusal names `gusta-plan-<hash>`. With `plan: -`, a failed backup
+  now returns `ok: false`.
+- The session end and `inbox add` publish the coordination branch.
+  They do so even during the remote backoff.
+- These copies add branches and `refs/gusta/*` refs on the remote.
+  A push after each unit can start branch CI in your project.
 
 ## 0.22.4
 
