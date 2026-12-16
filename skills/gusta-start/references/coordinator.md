@@ -30,3 +30,4 @@ SKILL.md 2절의 조건일 때만 쓴다. 조정자(시작 대화)는 구현 단
 - `main-session`: 묶음에서 할 일은 끝났다. `vibe sync` 뒤 남은 explore 태스크와 그 후속을 `vibe loop --tasks`에 맡긴다.
 - `stalled`: 원인을 inbox `parked`·보고서에 남기고 묶음 밖의 다른 일로 간다 — 기다리지 않는다.
 - 실행기가 끝났는데 남은 일이 있으면 결과의 `outcome`·`failures`를 보고서 checks에 남긴다. 검증 명령 같은 묶음 설정이 원인이면 `work configure`로 고쳐 다시 실행하고, 코드는 고치지 않는다. 권한·설정 파일·디스크처럼 권한 창이 뜰 일은 parked로 남긴다(SKILL.md 3절).
+- 결과의 `published.pushed`가 false면 그 묶음은 이 기기에만 있다. `reason`·`next`를 보고서에 남긴다.

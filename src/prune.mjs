@@ -8,6 +8,7 @@ import { readTaskBoard } from './task-board.mjs'
 import { mainSessionTasks } from './task-graph.mjs'
 import { activeAttempt, scopedBoard } from './work-policy.mjs'
 import { cleanupWork, pruneCleanedAttempt, workInternals } from './work-groups.mjs'
+import { remoteLink, dropGroupRemote, publishWork, seenRef } from './work-remote.mjs'
 import { vibeSession, fetchBranch } from './vibe.mjs'
 import { coordView } from './vibe-coord.mjs'
 import { isStale } from './coord-doc.mjs'
@@ -57,6 +58,7 @@ async function pruneGroup(context, id) {
   }
   const pruned = []
   let kept = null
+  const tip = await commitOf(context.cwd, `refs/heads/${group.branch}`)
   if (await access(group.path).then(() => true, () => false)) {
     try { await requireClean(group.path) } catch (error) { return { kept: error.message } }
     await git(context.cwd, ['worktree', 'remove', '--force', group.path])
@@ -66,8 +68,22 @@ async function pruneGroup(context, id) {
     if (await git(context.cwd, ['branch', '-D', group.branch], [1]) === null) kept = `${group.branch}: 다른 작업 공간이 사용 중이라 보존합니다.`
     else pruned.push(group.branch)
   }
-  await transaction(context.root, (current) => { Object.assign(current.groups[id], { status: 'pruned', prunedAt: now(), prunedRefs: pruned, branchKept: kept }) })
-  return { pruned, kept }
+  const copy = await dropRemote(context, state, id, tip)
+  pruned.push(...copy.pruned)
+  await git(context.cwd, ['update-ref', '-d', seenRef(id)], [1, 128])
+  await transaction(context.root, (current) => { Object.assign(current.groups[id], { status: 'pruned', prunedAt: now(), prunedRefs: pruned, branchKept: kept, ...(copy.left ? { prunedTip: tip, remoteLeft: copy.left } : {}) }) })
+  return { pruned, kept, remoteKept: copy.left }
+}
+
+// A finished group's remote copy ends with it (src/work-remote.mjs). left: why some of it is still
+// there (the group branch is not on the remote's base yet, or the push failed) — a later sweep tries
+// again. Another device's newer copy is left to that device.
+async function dropRemote(context, state, id, tip) {
+  const link = await remoteLink(context, state.groups[id]).catch(() => null)
+  const copy = link ? await dropGroupRemote(link, state, id, tip) : null
+  if (!copy) return { pruned: [], left: null }
+  const left = copy.reason === 'push-failed' ? `원격 사본을 지우지 못했습니다: ${copy.error}` : copy.kept.length ? `${link.remote}/${copy.kept.join(' ')}: 원격의 기준 브랜치에 아직 합쳐지지 않아 원격 사본을 보존합니다.` : null
+  return { pruned: copy.removed.map((branch) => `${link.remote}/${branch}`), left }
 }
 
 // Attempts first (integrated or released, nobody working), then — with groups — the group
@@ -80,7 +96,14 @@ export async function pruneWork(options = {}) {
   const state = await readRuntime(context.root)
   const result = { cleaned: [], pruned: [], kept: [] }
   for (const group of Object.values(state.groups)) {
-    if (group.status !== 'active' || (options.work && group.id !== options.work)) continue
+    if (options.work && group.id !== options.work) continue
+    if (options.groups && group.status === 'pruned' && group.remoteLeft) {
+      const copy = await dropRemote(context, state, group.id, group.prunedTip ?? null)
+      result.pruned.push(...copy.pruned)
+      await transaction(context.root, (current) => { const entry = current.groups[group.id]; if (copy.left) entry.remoteLeft = copy.left; else delete entry.remoteLeft })
+      if (copy.left) result.kept.push({ work: group.id, reason: copy.left })
+    }
+    if (group.status !== 'active') continue
     for (const attempt of Object.values(state.attempts)) {
       if (attempt.group !== group.id || activeAttempt(attempt) || attempt.operation || attempt.status === 'failed') continue
       // A cleaned attempt is revisited only for what an older cleanup left behind.
@@ -115,6 +138,12 @@ export async function pruneWork(options = {}) {
       const closed = await pruneGroup(context, group.id)
       result.pruned.push(...(closed.pruned ?? []))
       if (closed.kept) result.kept.push({ work: group.id, path: group.path, reason: closed.kept })
+      if (closed.remoteKept) result.kept.push({ work: group.id, reason: closed.remoteKept })
+      // A group that stays: what this sweep removed here is removed from its remote copy too.
+      if (!closed.pruned && group.remoteCopy) {
+        const copy = await publishWork({ targetRoot: context.cwd, work: group.id })
+        result.pruned.push(...(copy.removed ?? []).map((branch) => `${copy.remote}/${branch}`))
+      }
     } catch (error) { result.kept.push({ work: group.id, path: group.path, reason: error.message }) }
   }
   return result

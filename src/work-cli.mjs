@@ -4,6 +4,8 @@ import { nextWork, claimReviewWaiting } from './work-wait.mjs'
 import { workRun, recoverRunner } from './work-runner.mjs'
 import { workDoctor } from './work-providers.mjs'
 import { workScout } from './work-scout.mjs'
+import { publishWork, publishedLine, workPublish, remoteTwin } from './work-remote.mjs'
+import { pullWork } from './work-pull.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
@@ -39,6 +41,12 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work brief --attempt <id>
   work history --work <name> [--task <T###>]
   work sync --work <name>
+  work publish --work <name> | pull --work <name>
+                                    원격 사본(SETTINGS session-push): run이 어떻게 멈추든, 그리고 submit·update --status blocked·release·review-finish·integrate·sync·
+                                    finish·runner-recover와 더 할 일이 없는 next가 끝날 때 묶음 브랜치·단위 브랜치·단위 작업 공간의 미커밋 스냅샷(wip/<attempt8>)·
+                                    묶음 기록(work-record/<name>)을 올리고 결과의 published로 알린다. publish는 손으로 다시 올린다(push 실패 뒤).
+                                    pull은 다른 기기에서 받아 이어 간다: 기획 공간과 진행 중 단위의 worktree·미커밋 변경을 다시 만들고, 양쪽이 진행했으면
+                                    단위별로 합친다(브랜치는 fast-forward만, 갈라진 것은 이름을 알리고 바꾸지 않는다)
   work update --attempt <id> [--status doing|blocked] [--reason <text>] [--decision-file <json>] [--note <text>]
   work submit --attempt <id> [--verify <command> ...]
   work integrate --attempt <id> [--verify <command> ...] [--auto-correct]
@@ -48,7 +56,7 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work recover (--attempt <id> | --work <name>)
   work unlock --lock-id <id>
 
-start 배정 한도: --workers <n> (4), --reviewers <n> (1), --max-pending <n> (8).\n공통: --target <path>, --json. 생성·통합 명령은 로컬 Git을 변경하며 원격 발행은 --push를 명시할 때만 소유 작업 브랜치로 합니다.
+start 배정 한도: --workers <n> (4), --reviewers <n> (1), --max-pending <n> (8).\n공통: --target <path>, --json. 생성·통합 명령은 로컬 Git을 변경합니다. 통합 단위마다의 발행(--push)은 명시할 때만 하고, 작업 사본은 세션이 멈출 때 올립니다(publish).
 auto: 배정 가능한 기존 linked worktree는 연결하고, 기획 공간에서는 새 worktree를 생성합니다.
 current: 현재 checkout을 사용합니다. new: 항상 별도 worktree를 만듭니다.
 lane: 같은 lane의 태스크는 한 작업 공간에서 순서대로 구현하고 함께 리뷰·통합합니다.
@@ -81,14 +89,30 @@ const allowed = {
   'review-update': ['review'], 'review-release': ['review', 'reason'],
   doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
   scout: ['prompt-file', 'provider', 'model', 'timeout-ms'],
-  history: ['work', 'task'], sync: ['work'],
+  history: ['work', 'task'], sync: ['work'], publish: ['work'], pull: ['work'],
   status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
   submit: ['attempt', 'verify', 'verify-timeout-ms'], integrate: ['attempt', 'verify', 'verify-timeout-ms'], finish: ['work', 'verify', 'verify-timeout-ms'], release: ['attempt', 'reason'],
   cleanup: ['attempt'], recover: ['attempt', 'work'], unlock: ['lock-id'],
 }
+// The commands that end a session's turn with something new in the group: their result carries the
+// remote copy (published). next counts when nothing is left for this session to do without a person
+// or another session; a lane step that goes straight on to its next task does not.
+const WAITS = ['complete', 'stalled', 'main-session', 'usage-limit', 'needs-login']
+const STOPS = {
+  submit: (result) => result.status !== 'doing', update: (result) => result.status === 'blocked', release: () => true, 'review-finish': () => true,
+  integrate: () => true, sync: () => true, finish: () => true, 'runner-recover': () => true,
+  next: (result, options) => WAITS.includes(result.action) || result.reason === 'needs-reviewer' || (!options.autopilot && ['blocked', 'decide'].includes(result.action)),
+}
+const copyOf = (options, result) => publishWork({ targetRoot: options.targetRoot, work: options.work ?? result?.work ?? result?.group, attempt: options.attempt })
+// A group this clone lacks may be on the remote, left there by another device.
+async function elsewhere(options, id, error) {
+  const twin = id ? await remoteTwin(options, id) : null
+  if (twin) error.message += ` 원격 ${twin.remote}에 있습니다: work pull --work ${id}로 받아 이어 가세요.`
+}
+
 const actions = { doctor: workDoctor, configure: configureWork, 'claim-next': claimNextWork, next: nextWork, resume: resumeWork, 'review-claim': claimReviewWaiting, 'review-finish': finishReview,
   'review-update': updateReview, 'review-release': releaseReview, run: workRun, 'runner-recover': recoverRunner, scout: workScout, start: startWork, claim: claimWork, status: workStatus, board: workBoard,
-  history: workHistory, sync: syncWork, brief: workBrief, update: updateWork, submit: submitWork, integrate: integrateWork, finish: finishWork, release: releaseWork,
+  history: workHistory, sync: syncWork, publish: workPublish, pull: pullWork, brief: workBrief, update: updateWork, submit: submitWork, integrate: integrateWork, finish: finishWork, release: releaseWork,
   cleanup: cleanupWork, recover: recoverWork, unlock: unlockWork }
 
 async function dispatch(args) {
@@ -124,7 +148,18 @@ async function dispatch(args) {
   const stop = new AbortController(), signals = ['SIGTERM', 'SIGHUP', 'SIGINT'], abort = () => stop.abort()
   if (['submit', 'integrate', 'finish'].includes(action)) { options.signal = stop.signal; for (const name of signals) process.once(name, abort) }
   let result
-  try { result = await actions[action](options) } finally { for (const name of signals) process.off(name, abort) }
+  try {
+    result = await actions[action](options)
+    if (STOPS[action]?.(result, options)) result = { ...result, published: await copyOf(options, result) }
+  } catch (error) {
+    // A step that threw still stopped: what it left is published and the error says where it is.
+    if (error.missingWork !== undefined && action !== 'pull') await elsewhere(options, error.missingWork, error)
+    else if (['submit', 'integrate', 'sync', 'finish'].includes(action)) {
+      const line = publishedLine(await copyOf(options))
+      if (Array.isArray(error.details)) error.details.push(line)
+    }
+    throw error
+  } finally { for (const name of signals) process.off(name, abort) }
   process.stdout.write(`${JSON.stringify(result, withoutLogs, 2)}\n`)
   if (result.ok === false) process.exitCode = 1
 }
