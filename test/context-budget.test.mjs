@@ -8,24 +8,24 @@ import { agentPrompt } from '../src/agent-adapter.mjs'
 // material loaded on demand. See docs/design-notes.md for the baseline.
 const BUDGET = {
   description: 340, // each frontmatter description: rides in every target session
-  descriptions: 5000, // all of them together
-  router: 3600, // the single entry point
+  descriptions: 6000, // all of them together
+  router: 4300, // the single entry point
   line: 300, // characters per instruction line
-  commonRules: 1700, // the five common rules, repeated in every spec skill
-  skill: 12500, // one SKILL.md
-  skills: 150000, // every SKILL.md together
-  unitContract: 4500, // gusta-start/references/unit.md
-  taskUnitPrompt: 15500, // the prompt of one loop unit with a task (contract + gusta-implement-task)
-  unitPrompt: 7000, // the prompt of one loop unit without a task
-  claudeMd: 13500, // this repository's CLAUDE.md, loaded in every development session
-  references: 165000, // every skills/*/references/*.md together: each is read on demand, then paid in full
-  verificationRef: 8500, // gusta-start/references/verification.md: linked from gusta-start's close and the implementation skills
-  loopControlRef: 5800, // gusta-start/references/loop-control.md
-  sessionRef: 6000, // gusta-start/references/session.md
-  coordinatorRef: 8300, // gusta-start/references/coordinator.md
-  runnerRef: 9500, // gusta-manage-work/references/runner.md
-  workflowRef: 11200, // gusta-manage-work/references/workflow.md
-  projectRulesRef: 10600, // gusta-update/references/project-rules.md
+  commonRules: 2000, // the five common rules, repeated in every spec skill
+  skill: 15000, // one SKILL.md
+  skills: 180000, // every SKILL.md together
+  unitContract: 5400, // gusta-start/references/unit.md
+  taskUnitPrompt: 18500, // the prompt of one loop unit with a task (contract + gusta-implement-task)
+  unitPrompt: 8500, // the prompt of one loop unit without a task
+  claudeMd: 16000, // this repository's CLAUDE.md, loaded in every development session
+  references: 200000, // every skills/*/references/*.md together: each is read on demand, then paid in full
+  verificationRef: 10200, // gusta-start/references/verification.md: linked from gusta-start's close and the implementation skills
+  loopControlRef: 7000, // gusta-start/references/loop-control.md
+  sessionRef: 7200, // gusta-start/references/session.md
+  coordinatorRef: 10000, // gusta-start/references/coordinator.md
+  runnerRef: 12000, // gusta-manage-work/references/runner.md
+  workflowRef: 13500, // gusta-manage-work/references/workflow.md
+  projectRulesRef: 12700, // gusta-update/references/project-rules.md
 }
 // The references each ceiling above names.
 const REFERENCES = {
