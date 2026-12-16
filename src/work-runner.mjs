@@ -175,7 +175,7 @@ async function runGroup(options, deps, taken) {
   // limits.json and this run's signed-out tools steer the next dispatch to another allowed combination.
   const signedOut = [], limitHits = [], overloads = new Map(), paused = new Map()
   let limitHold = null, limitStopped = null
-  const holding = () => Boolean(limitHold) && Date.now() < limitHold.until
+  const limitNow = deps.now ?? Date.now
   const stored = groupOf(await readRuntime(context.root), options.work)
   const deadline = await yammyDeadline(context.root, stored.branch)
   const verify = tierChecks(options, stored, 'unit')
@@ -357,7 +357,7 @@ async function runGroup(options, deps, taken) {
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
     const remoteModel = CHAT_TOOLS.includes(pin.tool)
     if (remoteModel) pin.effort = null
-    const held = activeLimits(await readLimits(context.root), Date.now())
+    const held = activeLimits(await readLimits(context.root), limitNow())
     const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, agents, catalog: remoteModel ? null : await loadCatalog(), explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     const route = routeRecord(routed)
@@ -602,8 +602,8 @@ async function runGroup(options, deps, taken) {
         continue
       }
       // A passed reset frees the hold; the tools are read again (a login may have changed meanwhile).
-      if (limitHold && !holding()) { limitHold = null; catalogRead = null }
-      if (dispatched < config.maxDispatches && !holding() && !limitStopped) {
+      if (limitHold && limitNow() >= limitHold.until) { limitHold = null; catalogRead = null }
+      if (dispatched < config.maxDispatches && !limitHold && !limitStopped) {
         for (let slot = 1; slot <= limits.workers && !stopping && dispatched < config.maxDispatches; slot += 1) {
           if ([...jobs.values()].some((job) => job.role === 'worker' && job.slot === slot)) continue
           const owner = `${run.id}/worker-${slot}`
@@ -646,15 +646,19 @@ async function runGroup(options, deps, taken) {
         if (limitStopped) break
         // Everything allowed is at a usage limit: wait for the first reset without a model call when it is
         // within limit-wait-ms, else end usage-limit (the attempts stay doing for a later run).
-        if (holding()) {
-          if (limitHold.until - Date.now() > limitWaitMs) { limitStopped = 'usage-limit'; run.limit = { until: new Date(limitHold.until).toISOString(), limits: limitHold.limits }; break }
+        if (limitHold) {
+          // A reset during routing left a slot unfilled. Retry it with a fresh
+          // catalog before deciding there is no work the runner can do.
+          const remaining = limitHold.until - limitNow()
+          if (remaining <= 0) continue
+          if (remaining > limitWaitMs) { limitStopped = 'usage-limit'; run.limit = { until: new Date(limitHold.until).toISOString(), limits: limitHold.limits }; break }
           if (!run.limitWait) {
             run.limitWait = { until: new Date(limitHold.until).toISOString(), limits: limitHold.limits }
             // work run --status shows the wait, like a decision wait.
             await transaction(context.root, (live) => { const runner = groupOf(live, group.id).runner; if (runner?.id === run.id) runner.limitWait = run.limitWait })
             process.stderr.write(`[work run] limit-wait ${JSON.stringify(run.limitWait)}\n`)
           }
-          await sleep(Math.min(pollMs, Math.max(1, limitHold.until - Date.now())))
+          await sleep(Math.min(pollMs, Math.max(1, limitHold.until - limitNow())))
           continue
         }
         if (run.limitWait) {

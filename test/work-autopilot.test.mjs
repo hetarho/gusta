@@ -15,6 +15,7 @@ import { runtimeRoot, readRuntime } from '../src/work-runtime.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { recordLimit } from '../src/provider-limits.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -473,4 +474,24 @@ test('맡김 work run: 모든 조합이 한도여도 리셋이 limit-wait-ms 안
   assert.deepEqual(calls.map(({ tool }) => tool), ['claude', 'claude'])
   assert.match(calls[1].note, /claude's usage-limit/)
   assert.deepEqual(result.limitHits.map(({ taskId, kind }) => [taskId, kind]), [['T001', 'usage-limit']])
+})
+
+test('work run: 배정 도중 사용량 한도가 풀리면 대기할 작업을 남기고 종료하지 않고 다시 배정한다', async (t) => {
+  const setup = await fixture(t)
+  const { env } = await fakeProvider(setup, ['claude'], { askDecision: false })
+  const group = await startWork({ ...setup, name: 'reset', verify: ['node -e "0"'], workers: 1 })
+  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n')
+  await commit(group.path, 'agents')
+  let time = Date.now(), reads = 0
+  const reset = time + 60000
+  await recordLimit(runtimeRoot(await inspectWorkspace(setup)), { tool: 'claude', kind: 'usage-limit', resetAt: new Date(reset).toISOString() })
+  // The dispatch has read the limit. It expires while the catalog is being read.
+  const catalog = () => {
+    time = reset
+    reads++
+    return buildCatalog({ claude: LIMIT_CLAUDE }, ['claude'])
+  }
+  const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, limitWaitMs: 1000 }, { catalog, now: () => time })
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.equal(reads, 2)
 })

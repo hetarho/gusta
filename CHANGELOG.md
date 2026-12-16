@@ -1,8 +1,13 @@
 # Changelog
 
-## 0.23.1
+## 0.23.2
 
 Released: 2026-12-16.
+
+The 0.23.1 Git tag did not ship to npm. This release includes those changes.
+
+- Resume pending work if a provider limit resets during dispatch.
+  The runner refreshes its catalog and retries the unfilled slot.
 
 - Choose Claude Code, Codex, Google or OpenRouter as the terminal coordinator.
   Google uses a signed-in Antigravity CLI. The `orchestrator` setting defaults to
