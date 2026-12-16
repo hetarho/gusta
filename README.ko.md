@@ -19,6 +19,8 @@ GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. �
 
 처음 실행하기 전에 [권한과 원격 저장 설정](#맡기기-전에-확인할-설정)을 확인하세요. 이미 GUSTA를 쓰고 있다면 `/gusta update`로 스킬과 기획 문서를 함께 업데이트할 수 있습니다.
 
+스킬을 부른 대화가 조정자가 됩니다. 터미널에서도 시작하려면 `npx @haeram/gusta vibe settings --set orchestrator=codex` 또는 `orchestrator=claude`로 [터미널 조정자](docs/cli.md#조정자-선택)를 고르세요. `npx @haeram/gusta run --dry-run`으로 확인하고 `npx @haeram/gusta`로 남은 작업을 시작합니다.
+
 ## 기능 하나를 기획하고 구현하기
 
 만들고 싶은 기능을 한 문장으로 적어 보세요. `spec/`은 GUSTA가 만듭니다.

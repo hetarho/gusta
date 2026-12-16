@@ -2,6 +2,24 @@
 
 [README](../README.ko.md) · [개발 흐름](workflow.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · **CLI**
 
+## 조정자 선택
+
+Claude Code의 `/gusta`와 Codex의 `$gusta`는 부른 대화가 조정자다. 다른 도구를 터미널용으로 설정해도 대화를 옮기지 않는다. 스킬에서 쓰는 `gusta vibe …`, `gusta work …`, `gusta board` 등은 그대로 실행한다.
+
+터미널에서 시작할 때는 스킬을 설치한 프로젝트에서 `orchestrator`에 대화형 CLI 하나를 지정한다. 아래 예시에서 `gusta`는 `npx @haeram/gusta`로도 실행할 수 있다.
+
+```bash
+gusta vibe settings --set orchestrator=codex --json
+gusta run --dry-run
+gusta run -- "다음 기능을 함께 기획해 줘"
+gusta
+```
+
+- `gusta`는 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
+- `gusta run --dry-run`은 조정자와 스킬 경로를 JSON으로 보여 준다. 모델과 도구를 실행하지 않는다. `gusta --help`는 설정과 관계없이 도움말만 보여 준다.
+- `orchestrator`는 `claude`, `codex`, `off` 중 하나다. 기본값 `off`에서는 인자 없는 명령이 도움말을 보여 준다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
+- 조정자는 해당 CLI의 로그인·대화형 권한 설정을 사용한다. 작업 배정과 사용량 한도 전환은 기존 `agents` 설정을 따른다. 이 두 설정은 독립적이다.
+
 ## 직접 설치하기
 
 ### npx로 설치하기

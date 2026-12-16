@@ -6,7 +6,7 @@ import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
-import { OPTIONAL_FLAGS, STRICT_MCP } from './work-providers.mjs'
+import { PROVIDERS, STRICT_MCP } from './providers.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
 import { OBSERVE_HINT, recordObservation } from './observe.mjs'
@@ -250,13 +250,13 @@ export async function agentPrompt(job, provider = 'claude') {
 
 const WORKER_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep']
 
-// The optional flags one Claude session gets: those its CLI supports (work-providers OPTIONAL_FLAGS),
+// The optional flags one Claude session gets: those its CLI supports (PROVIDERS),
 // --strict-mcp-config only while SETTINGS headless-mcp is isolate. Isolated means no MCP server at all:
 // no --mcp-config either, since the checkout's .mcp.json is code a worker can commit and passing it
 // would skip the approval project servers need (a reviewer would run the server it is reviewing).
 export function claudeOptionalFlags(flags = [], { headlessMcp = 'isolate' } = {}) {
   if (!['isolate', 'inherit'].includes(headlessMcp)) fail('지원하지 않는 headless-mcp 값입니다.')
-  return flags.filter((flag) => OPTIONAL_FLAGS.claude.includes(flag) && (flag !== STRICT_MCP || headlessMcp === 'isolate'))
+  return flags.filter((flag) => PROVIDERS.claude.optional.includes(flag) && (flag !== STRICT_MCP || headlessMcp === 'isolate'))
 }
 
 // Claude has no ultra: its deepest level is max.
@@ -273,7 +273,7 @@ export function providerEnvironment(provider, env, effort = null) {
 
 // allowTools extends what a worker runs without a prompt: new worktrees are never-trusted
 // folders, so the project's own permission allowlist does not apply to them.
-// flags: optional provider flags the installed CLI was found to support (work-providers OPTIONAL_FLAGS);
+// flags: optional provider flags the installed CLI was found to support (PROVIDERS);
 // headlessMcp: see claudeOptionalFlags. effort: the routed reasoning effort (null: the CLI's setting).
 export function providerArguments(provider, role, files, model, { allowTools = [], resume = null, session = null, permissionMode = 'acceptEdits', flags = [], headlessMcp = 'isolate', effort = null } = {}) {
   const writes = WRITES.includes(role)

@@ -5,26 +5,16 @@ import path from 'node:path'
 import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
+import { PROVIDERS } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { readLimits, activeLimits, limitBlocks } from './provider-limits.mjs'
 
 const execute = promisify(execFile)
 const adapter = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
-const supported = ['codex', 'claude']
-const requiredFlags = {
-  codex: ['--sandbox', '--output-schema', '--output-last-message', '--json'],
-  claude: ['--print', '--output-format', '--json-schema', '--permission-mode', '--allowedTools', '--tools', '--permission-prompts'],
-}
-// Passed only when the installed CLI lists them: an older CLI fails on an unknown flag.
-// --exclude-dynamic-system-prompt-sections moves cwd, git status and memory paths out of the
-// system prompt, so sessions in different worktrees read one cached prompt instead of each writing it.
-// --strict-mcp-config loads only the MCP servers named by --mcp-config (none are): an unattended session
-// gets no user, account or project MCP server (SETTINGS headless-mcp; agent-adapter claudeOptionalFlags).
-export const STRICT_MCP = '--strict-mcp-config'
-export const OPTIONAL_FLAGS = { codex: [], claude: ['--exclude-dynamic-system-prompt-sections', STRICT_MCP] }
-const helpArgs = (provider) => provider === 'codex' ? ['exec', '--help'] : ['--help']
-const listed = (provider, help) => OPTIONAL_FLAGS[provider].filter((flag) => help.includes(flag))
+// Preserve the existing auto-probe priority, independent of the settings display order.
+const supported = ['codex', ...AGENT_TOOLS.filter((name) => name !== 'codex')]
+const listed = (provider, help) => PROVIDERS[provider].optional.filter((flag) => help.includes(flag))
 // One answer per provider and PATH for this process: inspection fills it, providerFlags reuses it.
 const known = new Map()
 const knownKey = (provider, env) => `${provider}\0${env.PATH ?? ''}`
@@ -33,9 +23,9 @@ async function probe(provider, cwd, env) {
   try {
     const [{ stdout: version }, { stdout: help }] = await Promise.all([
       execute(provider, ['--version'], { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 }),
-      execute(provider, helpArgs(provider), { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 }),
+      execute(provider, PROVIDERS[provider].help, { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 }),
     ])
-    const missing = requiredFlags[provider].filter((flag) => !help.includes(flag))
+    const missing = PROVIDERS[provider].required.filter((flag) => !help.includes(flag))
     const extraFlags = listed(provider, help)
     known.set(knownKey(provider, env), Promise.resolve(extraFlags))
     return { provider, available: true, compatible: missing.length === 0, version: version.trim(), missing, extraFlags }
@@ -48,11 +38,11 @@ async function probe(provider, cwd, env) {
 // when it ran, else one cached `--help`. A failed probe (even a synchronous spawn error) means none.
 // The cache lives for the process: a CLI updated mid-run keeps its first answer until the next run.
 export async function providerFlags(provider, { env = process.env, cwd, run = execute } = {}) {
-  if (!OPTIONAL_FLAGS[provider]?.length) return []
+  if (!PROVIDERS[provider]?.optional?.length) return []
   const key = knownKey(provider, env)
   if (!known.has(key)) known.set(key, (async () => {
     try {
-      const help = run(provider, helpArgs(provider), { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 })
+      const help = run(provider, PROVIDERS[provider].help, { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 })
       help.child?.stdin?.end()
       return listed(provider, (await help).stdout)
     } catch { return [] }
@@ -123,7 +113,7 @@ export async function workDoctor(options = {}) {
 }
 
 // The built-in adapter command line for one route ({ model, effort }, either may be null: the CLI's
-// own setting); flags are the provider's supported OPTIONAL_FLAGS.
+// own setting); flags are the provider's supported optional flags.
 export const adapterArgs = (provider, { model = null, effort = null } = {}, flags = []) => [adapter, '--provider', provider, ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...flags.flatMap((flag) => ['--provider-flag', flag])]
 
 // The built-in adapter's roles. A provider the run names (--provider, --providers, workers, a reviewer

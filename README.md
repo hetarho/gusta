@@ -19,6 +19,8 @@ Open a **new chat**. The examples use Claude Code syntax. Codex lists only `$gus
 
 Before your first run, [check the permissions and remote settings](#check-the-defaults-before-you-run). For an existing installation, use `/gusta update` to update the skills and migrate the spec.
 
+When you invoke a skill, your current conversation coordinates the work. To start from a terminal, choose a [terminal coordinator](docs/cli.md#조정자-선택) with `npx @haeram/gusta vibe settings --set orchestrator=codex` or `orchestrator=claude`. Preview with `npx @haeram/gusta run --dry-run`, then run `npx @haeram/gusta` to begin pending work.
+
 ## Plan a feature, then build it
 
 Describe the feature in a sentence. GUSTA creates `spec/` if it doesn't exist yet.

@@ -37,4 +37,4 @@ argument-hint: "[요청 또는 스킬 이름과 인자]"
 ## 2. 넘기기
 - Codex에서 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.codex/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에 맡길 때도 해당 경로를 넘긴다.
 - 그 밖에는 Skill 도구로 `gusta-<name>`에 요청을 넘긴다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.
-- gusta-start로 넘겼으면 이 대화가 시작 대화다.
+- 이 스킬을 부른 대화가 조정자다. 별도 조정자를 띄우지 않는다. gusta-start로 넘겼으면 이 대화가 시작 대화다.

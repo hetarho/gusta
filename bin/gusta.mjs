@@ -1,14 +1,6 @@
 #!/usr/bin/env node
 
-import { agentBlock, checkSkills, discoverSkills, installSkills, lintSpec, inspectWorkspace, readSetting, readTaskBoard, SkillPackageError } from '../src/index.mjs'
-import { getPackageInfo } from '../src/package-info.mjs'
-import { runWorkCLI } from '../src/work-cli.mjs'
-import { runVibeCLI } from '../src/vibe-cli.mjs'
-import { runToolkitCLI } from '../src/toolkit-cli.mjs'
-import { inspectWork } from '../src/work-groups.mjs'
-import { migrateSpec, packageVersions } from '../src/migrate.mjs'
-import { upgradeContext, saveUpgradeContext } from '../src/upgrade-context.mjs'
-import { agentCatalog, sandboxHint } from '../src/agent-catalog.mjs'
+import { SkillPackageError } from '../src/errors.mjs'
 
 const HELP = `GUSTA — Gustum usque sere, tuum aperi.
 A Spec-Driven Development (SDD) framework for code curators.
@@ -16,6 +8,9 @@ A Spec-Driven Development (SDD) framework for code curators.
 기획·구현은 /gusta, 자율 개선은 /gusta-yammy로 부릅니다 (Codex는 $gusta, $gusta-yammy). 아래는 설치·검증·세션 도구 CLI입니다.
 
 사용법:
+  gusta                             설정한 대화형 조정자 열기 (기본: 도움말)
+  gusta run [--target <path>] [--dry-run] [-- <요청>]
+                                    gusta vibe settings --set orchestrator=claude|codex|off
   gusta list
   gusta validate [--allow-empty]
   gusta install [--target <path>] [--agent both|claude|codex] [--dry-run] [--force]
@@ -70,6 +65,9 @@ function parseOptions(args, command) {
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index]
+    if (command === 'run' && !['-h', '--help', '--json', '--dry-run', '--target'].includes(argument) && !argument.startsWith('--target=')) {
+      throw new SkillPackageError('gusta run [--target <경로>] [--dry-run [--json]] [-- <요청>]')
+    }
     if (argument === '-h' || argument === '--help') options.help = true
     else if (argument === '-v' || argument === '--version') options.version = true
     else if (argument === '--dry-run') options.dryRun = true
@@ -135,12 +133,30 @@ function printCounts(result) {
 async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
-  if (command === 'work') return runWorkCLI(rawArgs)
-  if (command === 'vibe') return runVibeCLI(rawArgs)
-  if (command === 'toolkit') return runToolkitCLI(rawArgs)
+  if (command === 'work') return (await import('../src/work-cli.mjs')).runWorkCLI(rawArgs)
+  if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
+  if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
+  const bare = process.argv.length === 2
+  if (bare || command === 'run') {
+    const separator = rawArgs.indexOf('--')
+    const args = separator < 0 ? rawArgs : rawArgs.slice(0, separator)
+    const request = separator < 0 ? '' : rawArgs.slice(separator + 1).join(' ')
+    const options = parseOptions(args, 'run')
+    if (options.help) return process.stdout.write(HELP)
+    if (options.json && !options.dryRun) {
+      throw new SkillPackageError('gusta run [--target <경로>] [--dry-run [--json]] [-- <요청>]')
+    }
+    const { terminalSession } = await import('../src/orchestrator.mjs')
+    const result = await terminalSession({ ...options, request, bare })
+    if (!result) process.stdout.write(HELP)
+    else if (result.dryRun) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    else process.exitCode = result.exitCode
+    return
+  }
   const options = parseOptions(rawArgs, command)
 
   if (options.version || command === 'version') {
+    const { getPackageInfo } = await import('../src/package-info.mjs')
     const info = await getPackageInfo()
     process.stdout.write(`${info.version}\n`)
     return
@@ -150,12 +166,14 @@ async function main() {
     return
   }
   if (['migrate', 'outdated'].includes(command)) {
+    const { migrateSpec, packageVersions } = await import('../src/migrate.mjs')
     const result = command === 'migrate' ? await migrateSpec(options) : await packageVersions(options)
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     if (result.ok === false || (result.lint && !result.lint.ok)) process.exitCode = 1
     return
   }
   if (command === 'upgrade-context') {
+    const { upgradeContext, saveUpgradeContext } = await import('../src/upgrade-context.mjs')
     const result = options.out ? await saveUpgradeContext(options) : await upgradeContext(options)
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     if (!result.ok) process.exitCode = 1
@@ -166,6 +184,7 @@ async function main() {
   }
 
   if (command === 'agents') {
+    const { agentCatalog } = await import('../src/agent-catalog.mjs')
     const result = await agentCatalog(options)
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     else {
@@ -188,6 +207,8 @@ async function main() {
   }
 
   if (command === 'context') {
+    const { inspectWork } = await import('../src/work-groups.mjs')
+    const { inspectWorkspace } = await import('../src/workspace.mjs')
     const result = await inspectWorkspace(options)
     result.work = await inspectWork(options)
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
@@ -206,6 +227,7 @@ async function main() {
   }
 
   if (command === 'board') {
+    const { readTaskBoard } = await import('../src/task-board.mjs')
     const result = await readTaskBoard(options)
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     else {
@@ -224,6 +246,7 @@ async function main() {
   }
 
   if (command === 'list') {
+    const { discoverSkills } = await import('../src/skill-set.mjs')
     const skills = await discoverSkills({ allowEmpty: true })
     if (skills.length === 0) process.stdout.write('등록된 스킬이 없습니다.\n')
     else {
@@ -235,18 +258,23 @@ async function main() {
   }
 
   if (command === 'validate') {
+    const { discoverSkills } = await import('../src/skill-set.mjs')
     const skills = await discoverSkills({ allowEmpty: options.allowEmpty })
     process.stdout.write(`스킬 검증 완료: ${skills.length}개\n`)
     return
   }
 
   if (command === 'install') {
+    const { installSkills } = await import('../src/installer.mjs')
     const result = await installSkills(options)
     printCounts(result)
     return
   }
 
   if (command === 'check') {
+    const { agentBlock } = await import('../src/agent-block.mjs')
+    const { readSetting } = await import('../src/settings.mjs')
+    const { checkSkills } = await import('../src/installer.mjs')
     const result = await checkSkills(options)
     if (!result.ok) {
       throw new SkillPackageError(
@@ -262,6 +290,7 @@ async function main() {
   }
 
   if (command === 'agent-block') {
+    const { agentBlock } = await import('../src/agent-block.mjs')
     const result = await agentBlock(options)
     if (options.json) {
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
@@ -278,6 +307,7 @@ async function main() {
   }
 
   if (command === 'lint') {
+    const { lintSpec } = await import('../src/spec-lint.mjs')
     const result = await lintSpec(options)
     for (const warning of result.warnings) process.stdout.write(`경고: ${warning}\n`)
     // 검토 후보는 구조 위반이 아니라 gusta-doc-review가 판단할 의미 품질 신호다 — 종료 코드에 영향을 주지 않는다.
@@ -301,13 +331,14 @@ async function main() {
   throw new SkillPackageError(`알 수 없는 명령입니다: ${command}`)
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   if (error instanceof SkillPackageError) {
     process.stderr.write(`오류: ${error.message}\n`)
     for (const detail of error.details) process.stderr.write(`  - ${detail}\n`)
   } else {
     process.stderr.write(`${error.stack ?? error.message}\n`)
   }
+  const { sandboxHint } = await import('../src/agent-catalog.mjs')
   const hint = sandboxHint(error)
   if (hint) process.stderr.write(`${hint}\n`)
   process.exitCode = 1
