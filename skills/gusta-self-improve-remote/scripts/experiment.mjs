@@ -106,7 +106,8 @@ async function main(args) {
   const contract = JSON.parse(await readFile(contractFile, 'utf8'))
   if (action === 'hash') { process.stdout.write(`${contractHash(contract)}\n`); return }
   const attempt = JSON.parse(await readFile(attemptFile, 'utf8'))
-  const result = journal ? await recordAttempt(journal, contract, attempt) : evaluateAttempt(contract, attempt)
+  // The journal's remote copy is the CLI's to keep (settings, secret check): the result names the command.
+  const result = journal ? { ...await recordAttempt(journal, contract, attempt), next: `vibe yammy journal --file ${path.resolve(journal)}` } : evaluateAttempt(contract, attempt)
   process.stdout.write(`${JSON.stringify(result)}\n`)
   process.exitCode = { keep: 0, discard: 2, inconclusive: 3 }[result.verdict]
 }

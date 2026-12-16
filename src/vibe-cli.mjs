@@ -19,11 +19,14 @@ import { retrySessionPush } from './session-publish.mjs'
 import { vibeIntegration, openSessionWorkspace } from './integration-run.mjs'
 
 const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
-  vibe yammy open --tag <tag> [--hours <hours>]  설정 시간·범위로 격리 실행 시작. 같은 tag는 같은 마감으로 재개
+  vibe yammy open --tag <tag> [--hours <hours>]  설정 시간·범위로 격리 실행 시작. 같은 tag는 같은 마감으로 재개(이 기기에 없고 원격에 있으면 받아서)
   vibe yammy status|next|close --tag <tag> [--reason <text>]        남은 시간 확인, 동일 기준에서 다음 후보 시작, 또는 마감
+                                                원격 사본(SETTINGS session-push): open·next·save·close가 끝날 때마다 실행 기록과 미검토 후보의 커밋을
+                                                브랜치 밖 refs/gusta/yammy/<tag>/에 올리고 published로 알린다(후보 목록에 나오지 않음). 미검토 커밋 없이 마감하면 지운다
   vibe yammy save --tag <tag> --file <review>     현재 검토된 후보를 원격에 보존 (실패 시 같은 명령으로 재시도)
-  vibe yammy list [--tag <tag>]                   검토된 후보와 선택에 필요한 SHA 확인
+  vibe yammy list [--tag <tag>]                   검토된 후보와 선택에 필요한 SHA 확인. runs는 원격에 사본이 있는 실행과 그 tag(후보가 아님)
   vibe yammy pick --tag <tag> --commit <sha> ...  고른 후보만 새 통합 작업 공간에 준비. 반영·배포는 별도
+  vibe yammy journal --file <name.jsonl>          실험 기록(JSONL)을 원격 사본 refs/gusta/journal/<name>과 맞춘다: 이 기기의 새 줄은 올리고 없는 줄은 받는다
   vibe session publish --tag <tag>             해당 세션 worktree에서 실패한 마감 업로드만 재시도. 같은 HEAD·작업 브랜치만 가능
   vibe session open --kind start|self-improve|self-improve-remote --tag <tag> [--from-head]
                                                 전용 하위 브랜치·worktree를 준비하고 root를 반환. 계획·구현은 그 경로에서만.
