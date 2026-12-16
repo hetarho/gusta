@@ -94,6 +94,7 @@ export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 �
   'integration-waiting': '공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요',
   'external-wait': '세션 밖에서 도는 작업을 기다리는 태스크가 남았습니다 — 끝난 뒤 다시 실행하면 완료 조건을 확인해 이어서 합니다',
   design: '이 checkout에 디자인이 열려 있어 실행을 멈췄습니다 — /gusta design-mode로 디자인을 마친 뒤 다시 실행하세요',
+  'session-moved': '다른 기기가 같은 tag의 작업을 이어 갔습니다 — 이 기기가 커밋한 작업은 작업 브랜치로 올렸고 제출하지 않았습니다. 어느 기기에서 이어 갈지 사용자에게 확인하세요',
   'gate-failed': '최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요',
   'gate-failed-again': '수리 단위 세션 뒤에도 최종 관문이 다시 실패했습니다 — 보고서의 실패 명령·로그를 사용자에게 보고하세요',
   'land-conflict': '그사이 land에 반영된 변경과 충돌했고, 호스트가 띄운 병합 단위 세션 한 번으로 풀리지 않았습니다 — landConflict의 충돌 파일을 사용자에게 보고하세요' }
@@ -180,7 +181,8 @@ const STOPPED = {
   cancelled: () => 'the run was cancelled: the remaining work is preserved',
   'max-hours': () => 'the run reached its deadline: the owner decides the next time budget',
   'operational-error': () => 'the host could not keep its own records (heartbeat, supervisor or metadata) and stopped: operationalErrors names the write that failed, and vibe loop --recover-metadata repairs records only',
-  'host-lost': () => 'the host process ended without closing the run: the owner checks the session branch before restarting',
+  'host-lost': () => 'the host process ended without closing the run: vibe loop --recover-metadata closes its report and puts the committed work on the remote, and the owner checks the session branch before restarting',
+  'session-moved': () => 'another device went on with the session while this host ran (the record on the remote is not this host\'s): the owner decides where it continues, and a new run of the tag on this device merges that copy first',
   'needs-init': () => 'the owner must choose the AI tools for units with /gusta init before the run starts',
   'needs-sketch': () => 'nothing runnable is left while untasked SSOT changes, reviews or ideation remain: the owner plans them into tasks with /gusta sketch',
   'needs-login': () => 'the AI tools left failed sign-in: the owner signs in (gusta agents shows which) and then asks for the run again',
