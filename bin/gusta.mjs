@@ -3,7 +3,7 @@
 import { SkillPackageError } from '../src/errors.mjs'
 
 const HELP = `GUSTA — Gustum usque sere, tuum aperi.
-A Spec-Driven Development (SDD) framework for code curators.
+A kit for product engineers who curate: AI makes the options, you choose.
 
 기획·구현은 /gusta, 자율 개선은 /gusta-yammy로 부릅니다 (Codex는 $gusta, $gusta-yammy). 아래는 설치·검증·세션 도구 CLI입니다.
 

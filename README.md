@@ -2,7 +2,82 @@
 
 **English** · [한국어](README.ko.md)
 
-GUSTA is a set of skills for spec-driven development in **Claude Code and Codex**. Plan a feature in chat, then let the agent implement and test it. Decisions and tasks live in `spec/` alongside your code, so you can pick up the work in a new session.
+> ***G**ustum **u**sque **s**ere, **t**uum **a**peri.*
+> Cultivate your taste continuously, and open yours to the world.
+
+GUSTA is a **kit for product engineers**, the people who build products. AI makes several options and puts them in front of you. You choose. There are only two commands: `/gusta` and `/gusta-yammy`.
+
+It runs in Claude Code and Codex today.
+
+## Philosophy — we are curators
+
+AI now makes the music, the images and the products. We still choose what to play, what to hang and what to ship. Whatever we make, what reaches people in the end is our taste.
+
+A curator sets the concept of a show, chooses the works and decides the order people see them in. A product is made the same way: its concept, its content, and the order in which people meet it.
+
+So in GUSTA, AI makes and you choose. **Our taste is the product.**
+
+## See it, then choose
+
+When something has to be decided, GUSTA offers several options without being asked, makes them and shows them to you. You compare them with your own eyes and choose.
+
+| What to decide | What GUSTA shows you | What you do |
+| --- | --- | --- |
+| Screen layout and flow | Several wireframes drawn with your project's UI components | See them side by side on one page and keep the ones you like |
+| Feel, performance, implementation approach | Two to six prototypes built in real code | Open them side by side at desktop and mobile widths, try them, and pick one |
+
+Options you don't choose never reach the product.
+
+## There are two commands
+
+| Command | When to use it |
+| --- | --- |
+| `/gusta` | You know what to build. Say it in a sentence, and GUSTA does the asking, the showing and the building. |
+| `/gusta-yammy` | The special. When you don't know what to work on, let it improve the product on its own. |
+
+In Codex they are `$gusta` and `$gusta-yammy`.
+
+### `/gusta` — say it, and GUSTA takes it from there
+
+Describe what you want in a sentence. GUSTA creates `spec/` if it doesn't exist yet.
+
+```text
+/gusta I want to filter the list by date.
+```
+
+Should the filter offer presets like “Today” or let people pick a date range? GUSTA asks, and for anything you need to see before deciding it offers wireframes or prototypes itself. It saves the decisions in `spec/ssot/` and the implementation plan in `spec/tasks/`, so you can pick up the work in a new session. Planning leaves your product code untouched.
+
+You don't have to type `/gusta` every time. With the GUSTA note in your project, any request that changes the project goes through GUSTA ([automatic use](#check-the-defaults-before-you-run)).
+
+Once you have a plan, **preview the task list** with `npx @haeram/gusta board` in a terminal. Use `/gusta init` in chat to choose an agent and branch strategy if you haven't already.
+
+| In chat | What happens |
+| --- | --- |
+| `/gusta` | **Runs the remaining tasks** or explains what's blocking them. |
+| `/gusta Implement the date filter now` | Updates the spec, then runs only the tasks for this request and their unfinished prerequisites. |
+| `/gusta review-code` | Proposes improvements for you to review without editing code. |
+
+GUSTA checks and commits each task, then runs the project's integration checks. The report shows what passed, what went untested and where the commits ended up. Run `npx @haeram/gusta vibe inbox list` to review the agent's decisions and anything it left for you, such as an unresolved data deletion policy.
+
+## The special — `/gusta-yammy`
+
+Not sure what to work on next? Let it improve the product on its own. You might taste something special.
+
+```text
+/gusta-yammy
+```
+
+No plan and no task list. For the time you set, Yammy looks for what to improve and serves each idea on its own branch. Taste the evidence and test results and keep the ones you like. Only what you choose is verified and integrated, and the rest never reaches the product.
+
+```text
+/gusta-yammy Look for performance improvements for 30 minutes
+/gusta-yammy Show me the candidates
+/gusta-yammy Apply only option 2
+```
+
+Asking GUSTA to find work on its own also starts Yammy.
+
+By default, Yammy spends **up to two hours** looking for performance improvements. The 30-minute limit above applies to that run only. Use `/gusta preference yammy-hours 1` to set a one-hour default or `/gusta preference yammy-level quality` to include bugs and maintainability.
 
 ## Install
 
@@ -15,41 +90,9 @@ npx @haeram/gusta@latest check
 
 Review and commit the installed skills in `.claude/skills/`, `.codex/skills/` and `.codex/gusta/` along with `.gusta-lock.json`. GUSTA starts implementation in a separate Git worktree, so it needs those files in Git.
 
-Open a **new chat**. The examples use Claude Code syntax. Codex lists only `$gusta` and `$gusta-yammy`. To select a step, type its name after `$gusta`, for example `$gusta sketch`.
+Open a **new chat** and start with `/gusta`. Codex lists only `$gusta` and `$gusta-yammy`. To select a step, type its name after `$gusta`, for example `$gusta sketch`.
 
 Before your first run, [check the permissions and remote settings](#check-the-defaults-before-you-run). For an existing installation, use `/gusta update` to update the skills and migrate the spec.
-
-## Plan a feature, then build it
-
-Describe the feature in a sentence. GUSTA creates `spec/` if it doesn't exist yet.
-
-```text
-/gusta I want to filter the list by date.
-```
-
-Should the filter offer presets like “Today” or let people pick a date range? GUSTA helps you decide, with wireframes or prototypes if useful. It saves the decisions in `spec/ssot/` and the implementation plan in `spec/tasks/`. Planning leaves your product code untouched.
-
-Once you have a plan, **preview the task list** with `npx @haeram/gusta board` in a terminal. Use `/gusta init` in chat to choose an agent and branch strategy if you haven't already.
-
-| In chat | What happens |
-| --- | --- |
-| `/gusta` | **Runs the remaining tasks** or explains what's blocking them. |
-| `/gusta Implement the date filter now` | Updates the spec, then runs only the tasks for this request and their unfinished prerequisites. |
-| `/gusta review-code` | Proposes improvements for you to review without editing code. |
-
-GUSTA checks and commits each task, then runs the project's integration checks. The report shows what passed, what went untested and where the commits ended up. Run `npx @haeram/gusta vibe inbox list` to review the agent's decisions and anything it left for you, such as an unresolved data deletion policy.
-
-## Let Yammy find improvements
-
-```text
-/gusta-yammy Look for performance improvements for 30 minutes
-/gusta-yammy Show me the candidates
-/gusta-yammy Apply only option 2
-```
-
-Yammy tries each idea on its own branch. Compare the evidence and test results, then choose which changes to integrate. Asking GUSTA to find work on its own also starts Yammy.
-
-By default, Yammy spends **up to two hours** looking for performance improvements. The 30-minute limit above applies to that run only. Use `/gusta preference yammy-hours 1` to set a one-hour default or `/gusta preference yammy-level quality` to include bugs and maintainability.
 
 ## Check the defaults before you run
 
@@ -78,6 +121,18 @@ npx @haeram/gusta
 In the built-in chat, try `/board` to view tasks or `/scout claude,google --context README.md What is missing from setup?` to preview [parallel research](docs/cli.md#여러-에이전트에-맡기기). Review what will be shared, then type `/approve` to run once or `/cancel` to discard. You choose workers independently of the coordinator.
 
 For model and permission recommendations for your chat, run `npx @haeram/gusta agents` in a terminal.
+
+## The name
+
+*Gusta* is Latin for “taste!”, and in Spanish *me gusta* means “I like it”. To taste, then pick what you like: the name stands for taste. The first letters of the motto above spell GUSTA.
+
+| Letter | Latin | Meaning |
+| --- | --- | --- |
+| **G** | *gustum* | taste |
+| **U** | *usque* | continuously |
+| **S** | *sere* | sow and cultivate |
+| **T** | *tuum* | yours |
+| **A** | *aperi* | open |
 
 ## Guides
 

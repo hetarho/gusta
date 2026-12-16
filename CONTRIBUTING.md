@@ -18,6 +18,22 @@ npm run check
 - `npm run release:check`: 스킬이 하나 이상 있는지까지 검사합니다.
 - `prepublishOnly`: 배포 직전에 `release:check`를 다시 실행합니다.
 
+## 웹사이트
+
+`site/`는 GUSTA 소개 사이트입니다. 빌드 단계가 없는 정적 파일이고, Netlify가 `netlify.toml`대로 `site/`를 그대로 게시합니다.
+
+```bash
+python3 -m http.server --directory site 4173   # http://localhost:4173
+```
+
+- 영어(`site/index.html`)와 한국어(`site/ko/index.html`)는 구조가 같습니다. 한쪽을 바꾸면 다른 쪽도 바꿉니다.
+- 철학과 이름 문구는 README와 같이 바꿉니다.
+- 그림(`site/assets/img/`)은 모두 AI 이미지 생성으로 만들었습니다. 작품은 `works/NN.webp`(가로형 1040×780, 정사각형 780×780)와 목록용 `works/NNt.webp`(160×160)가 한 쌍입니다.
+- 벽지를 추가하면 `style.css`의 벽지 변수 묶음과 견본 카드, 첫 화면 그림 `hero-<이름>.webp`, `main.js`가 미리 받는 목록을 함께 추가합니다.
+- 벽지 수(4)·음악 수(3)·작품 수(18)·고를 수 있는 한도(5)를 바꾸면 ‘열 수 있는 전시’ 문장의 숫자도 다시 계산합니다.
+- 호버 효과는 호버한 요소의 자리나 크기를 바꾸지 않습니다. 움직임이 필요하면 그 안쪽 요소만 움직입니다.
+- 응답 헤더는 `netlify.toml`에 있습니다. 외부 스크립트·폰트나 인라인 스타일을 추가하면 Content-Security-Policy도 함께 고칩니다.
+
 ## 릴리스
 
 `package.json`의 버전을 올려 `main`에 푸시하면 GitHub Actions(`release.yml`)가 npm에 자동 배포합니다. 이미 배포된 버전이면 배포를 건너뛰므로, 버전을 올리지 않은 일반 푸시는 안전합니다.

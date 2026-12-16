@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GUSTA — 우리는 큐레이터다</title>
+  <meta name="description" content="GUSTA는 제품을 만드는 프로덕트 엔지니어를 위한 kit입니다. AI가 여러 안을 만들어 보여 주고, 우리는 고릅니다. 우리의 취향이 곧 제품입니다.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="GUSTA — 우리는 큐레이터다">
+  <meta property="og:description" content="프로덕트 엔지니어를 위한 kit. AI가 여러 안을 만들어 보여 주고, 우리는 고릅니다. 우리의 취향이 곧 제품입니다.">
+  <meta name="theme-color" content="#1d1510">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="alternate" hreflang="en" href="../">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="image" href="../assets/img/hero.webp" fetchpriority="high">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=Noto+Serif+KR:wght@600&amp;display=swap">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/main.js" defer></script>
+</head>
+<body>
+  <canvas class="dust" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="GUSTA 홈">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="6" cy="6" r="3"/><circle cx="16" cy="6" r="3"/><circle cx="26" cy="6" r="3"/>
+          <circle cx="6" cy="16" r="3"/><circle class="pick" cx="16" cy="16" r="4"/><circle cx="26" cy="16" r="3"/>
+          <circle cx="6" cy="26" r="3"/><circle cx="16" cy="26" r="3"/><circle cx="26" cy="26" r="3"/>
+        </svg>
+        GUSTA
+      </a>
+      <nav class="nav" aria-label="주 메뉴">
+        <span class="sections">
+          <a href="#philosophy">철학</a>
+          <a href="#see">보고 고르기</a>
+          <a href="#commands">명령어</a>
+          <a href="#name">이름</a>
+          <a href="#start">시작</a>
+        </span>
+        <a href="../" lang="en" hreflang="en" data-lang="en">English</a>
+        <a href="https://github.com/hetarho/gusta">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-art" aria-hidden="true"><div class="dim"></div><div class="lit"></div></div>
+      <div class="wrap">
+        <p class="label">프로덕트 엔지니어를 위한 kit</p>
+        <h1 class="foil">우리는 큐레이터다.</h1>
+        <p class="motto" lang="la"><b>G</b>ustum <b>u</b>sque <b>s</b>ere, <b>t</b>uum <b>a</b>peri.</p>
+        <p class="motto-meaning">취향을 늘 심어 가꾸고, 네 취향을 세상에 열어 보여라.</p>
+        <p class="lead">AI가 여러 안을 만들어 보여 주고, 우리는 고릅니다. 우리의 취향이 곧 제품입니다.</p>
+        <div class="ticket">
+          <span class="stub" aria-hidden="true">입장권</span>
+          <span class="pass">
+            <code>npx @haeram/gusta@latest install</code>
+            <button type="button" hidden data-copy="npx @haeram/gusta@latest install" data-copied="복사됨">복사</button>
+          </span>
+        </div>
+        <p class="pair"><a href="#commands">명령어는 <code>/gusta</code>와 <code>/gusta-yammy</code> 두 개입니다</a></p>
+      </div>
+      <a class="enter" href="#philosophy">박물관으로 들어가기</a>
+    </section>
+
+    <section class="room" id="philosophy">
+      <div class="wrap">
+        <p class="label" data-reveal>제1전시실 — 철학</p>
+        <h2 data-reveal>사용자에게 전해지는 것은 결국 우리의 취향입니다.</h2>
+        <p class="prose" data-reveal>음악도, 이미지도, 제품도 이제 AI가 만듭니다. 그래도 무엇을 틀고, 무엇을 걸고, 무엇을 내놓을지는 우리가 고릅니다.</p>
+        <p class="prose" data-reveal>큐레이터는 전시의 컨셉을 정하고, 걸 작품을 고르고, 보여 줄 순서를 정합니다. 제품도 그렇게 만듭니다. 아래에서 전시 하나를 직접 완성해 보세요.</p>
+      </div>
+    </section>
+
+    <section class="curate" aria-label="전시 완성하기">
+      <div class="band">
+        <div class="wrap">
+          <div class="drawer" id="drawer">
+            <div class="inside">
+              <div class="wall" data-stacked="쌓아 둔 작품입니다. Enter를 누르면 벽에 걸고, 끌어서 벽에 걸 수도 있습니다." data-hung="벽에 건 작품입니다. 화살표 키나 끌기로 자리를 옮깁니다.">
+                <div class="pile" role="group" aria-label="고른 작품, 아직 걸지 않음"></div>
+              </div>
+            </div>
+          </div>
+          <p class="show" aria-live="polite">
+            <span data-when="wallpaper">빈 전시장입니다. 벽지부터 고르세요.</span>
+            <span data-when="music" hidden><b data-wall-name></b> 벽지. 이제 음악을 고르세요.</span>
+            <span data-when="content" hidden><b data-title></b> · 이제 작품을 고르세요.</span>
+            <span data-when="order" hidden><b data-title></b> · 쌓아 둔 작품 <span data-left></span>점을 하나씩 끌어서 벽에 거세요.</span>
+            <span data-when="done" hidden><b data-title></b> · <span data-count></span>점 · 전시가 완성되었습니다. <a href="#show">완성된 전시 보기</a></span>
+          </p>
+        </div>
+        <button type="button" class="pull" hidden aria-expanded="true" aria-controls="drawer" data-fold="전시 벽 접기" data-open="전시 벽 펼치기">전시 벽 접기</button>
+      </div>
+
+      <div class="wrap">
+        <section class="act" id="concept" data-reveal>
+          <p class="step" aria-hidden="true">I</p>
+          <h3 class="foil">컨셉을 정한다</h3>
+          <p class="what">어떤 전시로 만들지</p>
+          <p class="how">큰 틀부터 정합니다. 벽지와 음악을 고르면 이 박물관 전체가 그 컨셉으로 바뀝니다.</p>
+          <fieldset class="options wallpapers">
+            <legend>벽지</legend>
+            <input type="radio" name="wallpaper" id="wp-walnut" value="walnut" data-title="호두"><label for="wp-walnut"><b>호두</b><span>줄무늬가 있는 따뜻한 갈색</span></label>
+            <input type="radio" name="wallpaper" id="wp-midnight" value="midnight" data-title="심야"><label for="wp-midnight"><b>심야</b><span>마름모 무늬의 깊은 남색</span></label>
+            <input type="radio" name="wallpaper" id="wp-forest" value="forest" data-title="숲"><label for="wp-forest"><b>숲</b><span>잔 점무늬의 짙은 녹색</span></label>
+            <input type="radio" name="wallpaper" id="wp-ebony" value="ebony" data-title="흑단"><label for="wp-ebony"><b>흑단</b><span>무늬 없는 검정, 작품에만 빛</span></label>
+          </fieldset>
+          <fieldset class="options musics">
+            <legend>음악</legend>
+            <input type="radio" name="music" id="mu-serenade" value="serenade" data-title="세레나데"><label for="mu-serenade"><i aria-hidden="true">♪</i><b>세레나데</b><span>느리고 고요하게, 낮은 조명</span></label>
+            <input type="radio" name="music" id="mu-waltz" value="waltz" data-title="왈츠"><label for="mu-waltz"><i aria-hidden="true">♪</i><b>왈츠</b><span>가볍고 따뜻하게</span></label>
+            <input type="radio" name="music" id="mu-fanfare" value="fanfare" data-title="팡파르"><label for="mu-fanfare"><i aria-hidden="true">♪</i><b>팡파르</b><span>크고 환하게</span></label>
+          </fieldset>
+          <button type="button" class="sound" hidden aria-pressed="true" data-on="소리 켬" data-off="소리 끔">소리 켬</button>
+          <p class="gusta"><b>GUSTA에서는</b>제품도 큰 틀부터 정합니다. 만들 것을 한 문장으로 말하면 GUSTA가 놓친 방향까지 넓혀 보여 주고, 무엇이 핵심이고 무엇을 하지 않을지 함께 좁힙니다.</p>
+        </section>
+
+        <section class="act" id="content" data-reveal>
+          <p class="step" aria-hidden="true">II</p>
+          <h3 class="foil">콘텐츠를 고른다</h3>
+          <p class="what">그 안에 무엇을 담을지</p>
+          <p class="how">AI가 만든 작품 열여덟 점입니다. 이 전시에 걸 작품을 다섯 점까지 고르세요. 고른 작품은 벽 앞에 쌓아 둡니다.</p>
+          <p class="lock" data-lock="concept"><a href="#concept">먼저 컨셉을 정하세요.</a></p>
+          <fieldset class="storage">
+            <legend class="sr">이 전시에 걸 작품 고르기</legend>
+            <input type="checkbox" id="w01" data-title="새벽의 항구" data-ratio="wide"><label for="w01"><img src="../assets/img/works/01t.webp" alt="새벽의 항구" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w02" data-title="과수원" data-ratio="square"><label for="w02"><img src="../assets/img/works/02t.webp" alt="과수원" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w03" data-title="배가 있는 정물" data-ratio="wide"><label for="w03"><img src="../assets/img/works/03t.webp" alt="배가 있는 정물" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w04" data-title="밀물" data-ratio="square"><label for="w04"><img src="../assets/img/works/04t.webp" alt="밀물" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w05" data-title="소나무와 산" data-ratio="wide"><label for="w05"><img src="../assets/img/works/05t.webp" alt="소나무와 산" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w06" data-title="도형" data-ratio="square"><label for="w06"><img src="../assets/img/works/06t.webp" alt="도형" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w07" data-title="폭풍이 지난 뒤" data-ratio="wide"><label for="w07"><img src="../assets/img/works/07t.webp" alt="폭풍이 지난 뒤" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w08" data-title="대리석" data-ratio="square"><label for="w08"><img src="../assets/img/works/08t.webp" alt="대리석" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w09" data-title="능선의 안개" data-ratio="wide"><label for="w09"><img src="../assets/img/works/09t.webp" alt="능선의 안개" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w10" data-title="녹턴" data-ratio="square"><label for="w10"><img src="../assets/img/works/10t.webp" alt="녹턴" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w11" data-title="기타와 병" data-ratio="wide"><label for="w11"><img src="../assets/img/works/11t.webp" alt="기타와 병" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w12" data-title="종이 달" data-ratio="square"><label for="w12"><img src="../assets/img/works/12t.webp" alt="종이 달" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w13" data-title="금빛 원" data-ratio="wide"><label for="w13"><img src="../assets/img/works/13t.webp" alt="금빛 원" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w14" data-title="벨벳" data-ratio="square"><label for="w14"><img src="../assets/img/works/14t.webp" alt="벨벳" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w15" data-title="목련" data-ratio="wide"><label for="w15"><img src="../assets/img/works/15t.webp" alt="목련" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w16" data-title="브라스" data-ratio="square"><label for="w16"><img src="../assets/img/works/16t.webp" alt="브라스" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w17" data-title="두 개의 면" data-ratio="wide"><label for="w17"><img src="../assets/img/works/17t.webp" alt="두 개의 면" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w18" data-title="신호" data-ratio="square"><label for="w18"><img src="../assets/img/works/18t.webp" alt="신호" width="160" height="160" loading="lazy"></label>
+          </fieldset>
+          <p class="full" hidden data-full>다섯 점을 모두 골랐습니다. 한 점을 빼면 다른 작품을 고를 수 있습니다.</p>
+          <p class="gusta"><b>GUSTA에서는</b>무엇을 담을지는 눈으로 보고 정합니다. GUSTA가 프로젝트의 UI 컴포넌트로 와이어프레임을 여러 장 그려 나란히 보여 주고, 우리는 남길 안을 고릅니다.</p>
+        </section>
+
+        <section class="act" id="order" data-reveal>
+          <p class="step" aria-hidden="true">III</p>
+          <h3 class="foil">순서를 정한다</h3>
+          <p class="what">어떤 순서로 만나게 할지, 곧 UX</p>
+          <p class="how">쌓아 둔 작품을 하나씩 꺼내 벽의 원하는 자리로 끌어다 거세요. 건 자리가 관람 순서입니다. 걸어 둔 작품도 끌어서 옮길 수 있습니다.</p>
+          <p class="lock" data-lock="content"><a href="#content">먼저 작품을 고르세요.</a></p>
+          <noscript><p class="lock shown">작품을 걸려면 JavaScript가 필요합니다.</p></noscript>
+          <ol class="route" hidden aria-label="관람 순서"></ol>
+          <p class="gusta"><b>GUSTA에서는</b>사용자가 무엇을 어떤 순서로 만나는지가 UX입니다. 써 봐야 알 수 있는 것은 GUSTA가 실제로 동작하는 프로토타입을 여러 개 만들어 나란히 띄웁니다. 우리는 써 보고 하나를 고릅니다.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="room alt" id="show">
+      <div class="wrap" data-reveal>
+        <p class="label">당신의 전시</p>
+        <div data-when="wallpaper music content order">
+          <h2>전시는 아직 준비 중입니다.</h2>
+          <ol class="checks">
+            <li data-check="concept"><a href="#concept"><b>컨셉</b><span data-concept data-none="아직 정하지 않았습니다">아직 정하지 않았습니다</span></a></li>
+            <li data-check="content"><a href="#content"><b>콘텐츠</b><span data-content data-none="아직 고르지 않았습니다" data-some="{n}점을 골랐습니다">아직 고르지 않았습니다</span></a></li>
+            <li data-check="order"><a href="#order"><b>순서</b><span data-order data-none="아직 걸지 않았습니다" data-some="{n}점 중 {k}점을 걸었습니다">아직 걸지 않았습니다</span></a></li>
+          </ol>
+        </div>
+        <div data-when="done" hidden>
+          <p class="plaque"><b data-title></b><span data-route></span></p>
+          <div class="gallery" role="list" aria-label="완성한 전시, 관람 순서대로"></div>
+          <p class="count">벽지 네 가지, 음악 세 가지, 작품 열여덟 점으로 열 수 있는 전시는 13,281,840가지입니다. 이 전시는 그중에서 당신이 고른 하나입니다.</p>
+          <button type="button" class="again" data-again>처음부터 다시 꾸미기</button>
+        </div>
+        <p class="closing">그래서 GUSTA에서는 AI가 만들고 사람이 고릅니다. <span class="foil">우리의 취향이 곧 제품입니다.</span></p>
+      </div>
+    </section>
+
+    <section class="room" id="see">
+      <div class="wrap">
+        <p class="label" data-reveal>제2전시실 — 보고 고르기</p>
+        <h2 data-reveal>여러 안을 눈앞에 놓고, 고르게 합니다.</h2>
+        <p class="prose" data-reveal>GUSTA가 다른 도구와 가장 다른 점입니다. 따로 시키지 않아도, 정해야 할 것이 생기면 GUSTA가 먼저 여러 안을 제안하고 만들어 눈앞에 놓습니다. 고르지 않은 안은 제품에 들어가지 않습니다.</p>
+        <ol class="exhibits">
+          <li data-reveal>
+            <figure class="frame"><div class="canvas"><img src="../assets/img/see-wireframes.webp" alt="금빛 액자에 넣어 나란히 건 연필 와이어프레임 석 장. 가운데 한 장에만 밝은 조명이 켜져 있다." width="1200" height="800" loading="lazy"></div></figure>
+            <h3>와이어프레임 여러 장</h3>
+            <p>배치나 흐름에 고를 것이 남으면 GUSTA가 먼저 시안을 제안하고, 프로젝트의 UI 컴포넌트로 와이어프레임을 여러 장 그려 옵니다. 한 페이지에서 나란히 보고 남길 안을 고릅니다.</p>
+          </li>
+          <li data-reveal>
+            <figure class="frame"><div class="canvas"><img src="../assets/img/see-prototypes.webp" alt="황동 액자에 넣어 나란히 건 서로 다른 화면 디자인 둘. 각각 옆에 휴대폰 크기 화면이 함께 걸려 있다." width="1200" height="800" loading="lazy"></div></figure>
+            <h3>나란히 띄운 프로토타입</h3>
+            <p>동작감이나 성능처럼 써 봐야 아는 것은 GUSTA가 먼저 비교를 제안하고, 실제 코드로 두 개에서 여섯 개까지 만들어 옵니다. 데스크톱과 모바일 폭으로 나란히 띄워 써 보고 하나를 고릅니다.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="room alt" id="commands">
+      <div class="wrap">
+        <p class="label" data-reveal>제3전시실 — 명령어</p>
+        <h2 data-reveal>명령어는 두 개입니다.</h2>
+        <p class="prose" data-reveal>외울 것은 이것뿐입니다. 만들 때는 <code>/gusta</code>, 그리고 가끔은 별미 <code>/gusta-yammy</code>.</p>
+        <div class="commands">
+          <article data-reveal>
+            <h3 class="foil">/gusta</h3>
+            <p class="what">말하면 GUSTA가 진행합니다</p>
+            <p>만들고 싶은 것을 한 문장으로 말하세요. 무엇을 물을지, 언제 여러 안을 보여 줄지, 언제 구현하고 테스트할지는 GUSTA가 정합니다.</p>
+            <code class="cmd">/gusta 목록에 날짜 필터가 있으면 좋겠어</code>
+            <ol class="does">
+              <li><b>묻습니다.</b>정해야 할 것만 골라 묻고, 정한 내용은 <code>spec/</code>에 남깁니다.</li>
+              <li><b>보여 줍니다.</b>봐야 정할 수 있는 것은 먼저 제안하고, 와이어프레임과 프로토타입 여러 안으로 가져옵니다.</li>
+              <li><b>만듭니다.</b>고른 대로 구현하고, 작업마다 테스트하고 커밋한 뒤 통합 검사를 실행합니다.</li>
+            </ol>
+            <p class="auto">매번 부르지 않아도 됩니다. 프로젝트에 GUSTA 안내를 넣어 두면, 프로젝트를 바꾸는 요청은 <code>/gusta</code>를 붙이지 않아도 GUSTA가 맡습니다.</p>
+          </article>
+        </div>
+        <aside class="special" data-reveal aria-labelledby="special">
+          <p class="seal" aria-hidden="true">별미</p>
+          <div class="card">
+            <p class="eyebrow">뮤지엄 카페 · 오늘의 별미</p>
+            <h3 id="special">/gusta-yammy</h3>
+            <p class="pitch">뭘 해야 할지 모르겠다면, 스스로 개선하도록 시켜 보세요.</p>
+            <p class="taste">별미를 맛볼 수도 있습니다.</p>
+            <p>기획도 할 일 목록도 필요 없습니다. 시간만 정해 두면 Yammy가 고칠 곳을 스스로 찾아 개선안을 한 접시씩 차려 놓습니다. 맛보고 마음에 드는 것만 고르세요. 고르지 않은 것은 제품에 들어가지 않습니다.</p>
+            <code class="cmd">/gusta-yammy</code>
+            <p class="small">시간을 말하지 않으면 최대 두 시간 동안 성능 개선을 찾습니다.</p>
+          </div>
+          <figure class="frame"><div class="canvas"><img src="../assets/img/see-candidates.webp" alt="작은 액자에 든 그래프 다섯 점이 한 줄로 걸려 있다. 그중 두 점에만 조명이 켜져 있고 금빛 리본이 달려 있다." width="1200" height="800" loading="lazy"></div></figure>
+        </aside>
+        <p class="note" data-reveal>Codex에서는 <code>$gusta</code>와 <code>$gusta-yammy</code>입니다. 자세한 흐름은 <a href="https://github.com/hetarho/gusta/blob/main/docs/workflow.md">개발 흐름 문서</a>에 있습니다.</p>
+      </div>
+    </section>
+
+    <section class="room" id="name">
+      <div class="wrap">
+        <p class="label" data-reveal>제4전시실 — 이름</p>
+        <h2 data-reveal><i lang="la">Gusta</i>, 맛보라. <i lang="es">Me gusta</i>, 마음에 든다.</h2>
+        <p class="prose" data-reveal><i lang="la">Gusta</i>는 라틴어로 “맛보라”, 스페인어 <i lang="es">me gusta</i>로는 “마음에 든다”는 뜻입니다. 맛보고 마음에 드는 것을 고르는 일, 곧 취향을 이름으로 삼았습니다. 표어의 첫 글자를 모으면 GUSTA가 됩니다.</p>
+        <ol class="acrostic">
+          <li data-reveal><b class="foil">G</b><i lang="la">gustum</i><span>취향을</span></li>
+          <li data-reveal><b class="foil">U</b><i lang="la">usque</i><span>늘</span></li>
+          <li data-reveal><b class="foil">S</b><i lang="la">sere</i><span>심어 가꾸고</span></li>
+          <li data-reveal><b class="foil">T</b><i lang="la">tuum</i><span>네 취향을</span></li>
+          <li data-reveal><b class="foil">A</b><i lang="la">aperi</i><span>열어 보여라</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="room alt" id="start">
+      <div class="wrap">
+        <p class="label" data-reveal>제5전시실 — 시작</p>
+        <h2 data-reveal>지금 시작하세요.</h2>
+        <ol class="steps">
+          <li data-reveal>
+            <h3>설치하기</h3>
+            <p>Git, Node.js 20 이상, 그리고 Claude Code나 Codex가 필요합니다. 지금은 이 두 도구를 지원합니다. 프로젝트에서 어떤 언어를 쓰든 Git 저장소 최상위 폴더에서 실행하면 됩니다.</p>
+            <pre class="term"><code>npx @haeram/gusta@latest install
+npx @haeram/gusta@latest check</code></pre>
+          </li>
+          <li data-reveal>
+            <h3>스킬을 커밋하고 새 대화 열기</h3>
+            <p><code>.claude/skills/</code>·<code>.codex/skills/</code>·<code>.codex/gusta/</code>에 설치된 파일을 확인하고 <code>.gusta-lock.json</code>과 함께 커밋하세요.</p>
+          </li>
+          <li data-reveal>
+            <h3>원하는 것을 말하기</h3>
+            <p>Codex에서는 <code>$gusta</code>로 부릅니다.</p>
+            <pre class="term"><code>/gusta 목록에 날짜 필터가 있으면 좋겠어</code></pre>
+          </li>
+        </ol>
+        <p class="note" data-reveal>구현 세션은 기본적으로 승인 없이 명령을 실행합니다. 처음 맡기기 전에 <a href="https://github.com/hetarho/gusta/blob/main/README.ko.md#맡기기-전에-확인할-설정">권한과 원격 저장 설정</a>을 확인하세요.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p lang="la">Gustum usque sere, tuum aperi.</p>
+      <ul>
+        <li><a href="https://github.com/hetarho/gusta">GitHub</a></li>
+        <li><a href="https://www.npmjs.com/package/@haeram/gusta">npm</a></li>
+        <li><a href="https://github.com/hetarho/gusta/blob/main/docs/workflow.md">개발 흐름 문서</a></li>
+        <li><a href="https://github.com/hetarho/gusta/blob/main/CHANGELOG.md">변경 이력</a></li>
+        <li><a href="https://github.com/hetarho/gusta/blob/main/LICENSE">MIT 라이선스</a></li>
+      </ul>
+      <small>이 박물관의 그림은 모두 AI가 만들었습니다. 무엇을 걸지는 사람이 골랐습니다.</small>
+    </div>
+  </footer>
+</body>
+</html>
