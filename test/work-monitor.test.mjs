@@ -87,3 +87,42 @@ test('editor projection fits a frame and prioritizes decisions from a large boar
   assert.ok(result.omitted.tasks > 0)
   assert.ok(chatFrame({ type: 'monitor', result }))
 })
+
+test('answers bind to the exact question and attempt, not a label reused by another decision', async t => {
+  const setup = await fixture(t)
+  const { root } = setup
+  const work = 'team'
+  await startWork({ ...setup, name: work })
+  const attempt = await claimWork({ ...setup, work, task: 'T001' })
+  const decisionFile = path.join(setup.temporary, 'question.json')
+  const block = async question => {
+    await writeFile(decisionFile, JSON.stringify({ question, options: ['text', 'json'], recommendation: 'json' }))
+    return updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'format', decisionFile })
+  }
+  await block('Which format?')
+  const env = { ...process.env, OPENROUTER_API_KEY: 'private-answer-value' }
+  const chat = createChat({ root, env })
+  const other = createChat({ root, env })
+  const command = '/reply team T001 json  using\ntwo lines'
+  await assert.rejects(chat.turn('/reply team T001 ' + env.OPENROUTER_API_KEY), /비밀/)
+  await assert.rejects(chat.turn('/reply team T002 text'), /질문/)
+  const oldKey = (await workMonitor({ ...setup, work })).tasks[0].assignment.decision.key
+  const preview = await chat.turn(command, undefined, oldKey)
+  assert.ok(preview.includes('json  using\\ntwo lines'))
+  assert.match(preview, /Which format\?/)
+  await block('Which output format?')
+  await assert.rejects(chat.turn('/approve'), /변경/)
+  await assert.rejects(other.turn(command, undefined, oldKey), /변경/)
+  await assert.rejects(updateWork({ ...setup, attempt: attempt.id, status: 'doing', note: 'stale', expectedDecision: oldKey }), /변경/)
+  const key = (await workMonitor({ ...setup, work })).tasks[0].assignment.decision.key
+  await Promise.all([chat.turn(command), other.turn(command)])
+  const attempts = await Promise.allSettled([chat.turn('/approve'), other.turn('/approve')])
+  assert.equal(attempts.filter(item => item.status === 'fulfilled').length, 1)
+  await assert.rejects(updateWork({ ...setup, attempt: attempt.id, status: 'doing', note: 'duplicate', expectedDecision: key }), /변경/)
+  const runtime = runtimeRoot(await inspectWorkspace(setup))
+  const entry = JSON.parse(await readFile(path.join(runtime, 'state.json'), 'utf8')).attempts[attempt.id]
+  assert.equal(entry.directive.note, 'json  using\ntwo lines')
+  assert.equal(entry.decision.answer, entry.directive.note)
+  assert.equal(entry.status, 'doing')
+  await assert.rejects(chat.turn(command), /질문/)
+})

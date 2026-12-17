@@ -495,3 +495,41 @@ test('work run: 배정 도중 사용량 한도가 풀리면 대기할 작업을 
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   assert.equal(reads, 2)
 })
+
+test('pair mode resumes an answered worker before an unrelated slow sibling finishes', async t => {
+  const setup = await fixture(t)
+  const { env, log, release } = await fakeProvider(setup, 'claude', { holdTask: 'T002' })
+  const group = await startWork({ ...setup, name: 'pair', verify: ['node -e "0"'], workers: 2 })
+  const runtime = runtimeRoot(await inspectWorkspace(setup))
+  const waitFor = async predicate => {
+    const until = Date.now() + 30000
+    while (Date.now() < until) {
+      const values = Object.values((await readRuntime(runtime)).attempts)
+      const found = values.find(predicate)
+      if (found) return found
+      await sleep(40)
+    }
+    assert.fail('timed out waiting for a worker transition')
+  }
+  const control = new AbortController()
+  const run = runWork({ ...setup, work: group.id, provider: 'claude', env, waitForDecisions: true,
+    pollMs: 50, decisionWaitMs: 60000, stopSignal: control.signal })
+  try {
+    const attempt = await waitFor(a => a.taskId === 'T001' && a.status === 'blocked' && a.decision)
+    await waitFor(a => a.taskId === 'T002' && a.dispatch?.status === 'running')
+    await answer(setup, group, { attempt })
+    await waitFor(a => a.taskId === 'T001' && a.status === 'integrated')
+    const calls = (await readFile(log, 'utf8')).trim().split('\n').map(JSON.parse)
+    const worker = calls.filter(call => call.role === 'worker' && call.taskId === 'T001')
+    assert.equal(worker.length, 2)
+    assert.equal(worker[1].resume, worker[0].session)
+    assert.ok(worker[1].note)
+    assert.ok(calls.every(call => call.mode === 'pair'))
+    await writeFile(release, '')
+    assert.equal((await run).outcome, 'completed')
+  } finally {
+    control.abort()
+    await writeFile(release, '')
+    await run
+  }
+})

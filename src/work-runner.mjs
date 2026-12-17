@@ -1,5 +1,6 @@
 import { access, readFile, readdir, rm, mkdir, open, writeFile } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -40,6 +41,21 @@ const positive = (value, fallback, name) => {
   const number = Number(value ?? fallback)
   if (!Number.isSafeInteger(number) || number < 1) fail(`${name}: 양의 정수가 필요합니다.`)
   return number
+}
+
+// Check only the registry while idle. Reconsider unrelated changes and new
+// planning commits once per minute, not a full Git claim scan per poll.
+async function waitForAnswer(root, waiting, pollMs, signal, deadline = Infinity) {
+  const until = Math.min(deadline, Date.now() + 60000)
+  while (!signal.aborted && Date.now() < until) {
+    try { await delay(Math.min(pollMs, until - Date.now()), undefined, { signal }) }
+    catch (error) { if (signal.aborted) return; throw error }
+    const { attempts } = await readRuntime(root)
+    if (waiting.some(q => {
+      const a = attempts[q.attempt]
+      return a?.status !== 'blocked' || a.decision?.answeredAt || a.decision?.at !== q.requestedAt
+    })) return
+  }
 }
 
 export async function recoverRunner(options) {
@@ -150,9 +166,10 @@ async function runGroup(options, deps, taken) {
   const undecided = await needsInit(options)
   if (undecided) return undecided
   const config = await adapterConfig(options)
-  // Autopilot: nobody answers. Planning decisions are filed for the coordinator, and the
-  // runner waits for them (no model calls) instead of ending while they are open.
+  // The interactive host can keep an idle runner while a person decides,
+  // without turning on unattended edits, retries or provisional decisions.
   const autopilot = Boolean(options.autopilot)
+  const waitForDecisions = autopilot || Boolean(options.waitForDecisions)
   const decisionWaitMs = positive(options.decisionWaitMs, (autopilot ? 15 : 120) * 60 * 1000, 'decision-wait-ms')
   const checkpointMs = positive(options.checkpointMs, 30 * 60 * 1000, 'checkpoint-ms')
   const pollMs = positive(options.pollMs, 5000, 'poll-ms')
@@ -186,14 +203,14 @@ async function runGroup(options, deps, taken) {
   if (options.dryRun) {
     const group = groupOf(await readRuntime(context.root), options.work)
     const limits = workLimits(group.limits)
-    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, agents, verify, taskVerify, groupVerify, autopilot, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
+    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, agents, verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
   }
   // Another device went on with this group since this one last saw it: its state comes first.
   const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
   if (twin) fail(`원격 ${twin.remote}의 작업 묶음 ${stored.id}를 다른 기기가 진행했습니다. work pull --work ${stored.id}로 받은 뒤 다시 실행하세요.`)
   const run = { adapter: config.kind, providers: config.roles ? Object.fromEntries(Object.entries(config.roles).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }])) : null,
     workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null,
-    id: options.runId ?? randomUUID(), pid: process.pid, host: os.hostname(), startedAt: now(), autopilot, decisionWaitMs, permissionMode: mode, ...(options.hostLog ? { log: options.hostLog } : {}) }
+    id: options.runId ?? randomUUID(), pid: process.pid, host: os.hostname(), startedAt: now(), autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, ...(options.hostLog ? { log: options.hostLog } : {}) }
   const group = await transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
     if (group.runner) runnerExists(group.runner)
@@ -388,8 +405,10 @@ async function runGroup(options, deps, taken) {
     const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
     const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
-    await transaction(context.root, (state) => {
+    const reserved = await transaction(context.root, (state) => {
       const entry = attemptOf(state, attempt.id)
+      if (role === 'worker' && (entry.status !== 'doing' || entry.owner !== current.owner || entry.taskId !== current.taskId ||
+        JSON.stringify(entry.directive ?? null) !== JSON.stringify(directive))) return false
       entry.dispatch = { id, runner: run.id, role, slot, provider, model: route?.model ?? adapter.model ?? null, ...(route ? { route } : {}), status: 'starting', pid: null, host: os.hostname(), startedAt: now(), log }
       if (role === 'worker') {
         entry.resumes = resume ? (entry.resumes ?? 0) + 1 : 0
@@ -397,7 +416,9 @@ async function runGroup(options, deps, taken) {
         // The reviewer of this attempt matches the capability it ran on.
         if (route) entry.workerRoute = route
       }
+      return true
     })
+    if (!reserved) return
     jobs.set(id, job)
     dispatched += 1
     lastActivity = Date.now()
@@ -583,6 +604,9 @@ async function runGroup(options, deps, taken) {
       if (await lostTarget()) { targetLost ??= { at: now(), error: `${group.path} is missing` }; stop(); break }
       let state = await readRuntime(context.root)
       const entries = () => Object.values(state.attempts).filter((entry) => entry.group === group.id)
+      const questions = () => entries().filter(entry => entry.status === 'blocked' && entry.decision && !entry.decision.answeredAt)
+        .map(entry => ({ attempt: entry.id, taskId: entry.taskId, question: entry.decision.question, requestedAt: entry.decision.at }))
+      const beforeClaims = questions()
       const approved = entries().find((entry) => entry.status === 'approved' && !integrationFailures.has(integrationKey(entry)))
       if (approved && !groupOf(state, group.id).operation) {
         await recordDecisionWait([])
@@ -675,16 +699,24 @@ async function runGroup(options, deps, taken) {
           integrationStalled = true
           break
         }
-        // Unattended, a filed decision is answered by the coordinator: wait for it instead of ending.
-        const waiting = entries().filter((entry) => entry.status === 'blocked' && entry.decision && !entry.decision.answeredAt)
-          .map((entry) => ({ attempt: entry.id, taskId: entry.taskId, question: entry.decision.question, requestedAt: entry.decision.at }))
-        if (!autopilot || !waiting.length || stopping) break
+        // An answer can arrive between filling the last slot and checking
+        // the idle queue. Give that worker a turn even if it was the last question.
+        if (beforeClaims.some(q => state.attempts[q.attempt]?.status === 'doing') && dispatched < config.maxDispatches) continue
+        const waiting = questions()
+        if (!waitForDecisions || !waiting.length || stopping || dispatched >= config.maxDispatches) break
         await recordDecisionWait(waiting)
-        if (Date.now() - lastActivity > decisionWaitMs) { decisionTimedOut = true; break }
-        await sleep(pollMs)
+        if (Date.now() - lastActivity >= decisionWaitMs) { decisionTimedOut = true; break }
+        await waitForAnswer(context.root, waiting, pollMs, abort.signal, lastActivity + decisionWaitMs)
         continue
       }
-      await Promise.race([...jobs.values()].map((job) => job.promise))
+      // A long-running sibling must not hold up an answered, free slot.
+      const pending = [...jobs.values()].map(job => job.promise)
+      if (!beforeClaims.length || !waitForDecisions) await Promise.race(pending)
+      else {
+        const wake = new AbortController()
+        try { await Promise.race([...pending, waitForAnswer(context.root, beforeClaims, pollMs, wake.signal)]) }
+        finally { wake.abort() }
+      }
     }
   } catch (error) {
     if (!(await lostTarget())) throw error

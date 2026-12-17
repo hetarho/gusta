@@ -67,6 +67,16 @@ function matches(schema, value) {
   return [schema.type].flat().includes(value === null ? 'null' : typeof value)
 }
 
+export async function agentGuard(root, env = process.env) {
+  const secrets = await heldSecrets(root, { env })
+  for (const id of ['OPENROUTER_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']) {
+    if (env[id]?.trim()) secrets.push({ id, value: env[id].trim() })
+  }
+  return text => {
+    if (findSecretLeaks(text, secrets).length || /sk-or-v1-[a-z0-9_-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text)) fail('비밀 값이 감지되어 처리를 중단했습니다.')
+  }
+}
+
 // Both transports accept only one structured answer per request. Pass the
 // validator explicitly so a conversation cannot become a worker or vice versa.
 export async function structuredReply({ provider, model, job, messages, schema, env, fetch = globalThis.fetch, signal, measurementDeps }, accept) {
@@ -74,13 +84,7 @@ export async function structuredReply({ provider, model, job, messages, schema, 
   const google = provider === 'google'
   if (!google && provider !== 'openrouter') fail('내장 대화를 지원하지 않는 도구입니다.')
   model = google ? googleModel({ env }, model) : openRouterModel({ env }, model)
-  const secrets = await heldSecrets(job.workspace, { env })
-  for (const id of ['OPENROUTER_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY']) {
-    if (env[id]?.trim()) secrets.push({ id, value: env[id].trim() })
-  }
-  const guard = text => {
-    if (findSecretLeaks(text, secrets).length || /sk-or-v1-[a-z0-9_-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text)) fail('비밀 값이 감지되어 처리를 중단했습니다.')
-  }
+  const guard = await agentGuard(job.workspace, env)
   const request = { model, messages, name: `gusta_${job.role}`, schema }
   for (const { content } of messages) guard(content)
   const serialized = JSON.stringify(request)

@@ -1,7 +1,7 @@
 import { inspectWorkspace } from './workspace.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
-import { groupBoard } from './work-groups.mjs'
+import { groupBoard, decisionKey } from './work-groups.mjs'
 import { runnerHealth } from './work-runner.mjs'
 import { activeAttempt, unitTasks, overlaps } from './work-policy.mjs'
 import { planUnits } from './task-graph.mjs'
@@ -45,8 +45,8 @@ function assignment(entry, work) {
     dispatch: dispatch && { provider: dispatch.provider, role: dispatch.role, slot: dispatch.slot,
       status: dispatch.status, startedAt: dispatch.startedAt, finishedAt: dispatch.finishedAt, summary: brief(dispatch.summary) },
     review: review && { verdict: review.verdict, summary: brief(review.summary), findings: review.findings?.length ?? 0 },
-    decision: pending(entry) ? { question: brief(decision.question, 800), at: decision.at,
-      options: decision.options.slice(0, 12).map(item => brief(item)), recommendation: brief(decision.recommendation) } : undefined,
+    decision: pending(entry) ? { key: decisionKey(entry), question: brief(decision.question, 800), at: decision.at,
+      options: (decision.options ?? []).slice(0, 12).map(item => brief(item)), recommendation: brief(decision.recommendation) } : undefined,
   }
 }
 
@@ -123,7 +123,7 @@ export function monitorText(result) {
       a && a.group !== work ? a.group : '', d && [d.role, d.provider, d.status].join(' '), a?.review?.verdict,
       task.waitingOn.length ? '선행 ' + task.waitingOn.join(' ') : '', task.conflicts.length ? '경로 중복 ' + task.conflicts.join(' ') : '',
       a?.queued && '전달 대기'].filter(Boolean).join(' · '))
-    if (a?.decision && a.taskId === task.id) lines.push('  질문  ' + a.decision.question, ...a.decision.options.map(text => '  • ' + text), '  추천  ' + a.decision.recommendation)
+    if (a?.decision && a.taskId === task.id) lines.push('  질문  ' + a.decision.question, ...a.decision.options.map(text => '  • ' + text), '  추천  ' + a.decision.recommendation, '  /reply ' + work + ' ' + task.id + ' <답변>')
     else if (a?.reason || a?.review?.summary || d?.summary) lines.push('  ' + (a?.reason || a?.review?.summary || d.summary))
   }
   if (history.length) lines.push('최근 활동', ...history.slice(0, 6).map(e => [e.at, e.group, e.taskId, e.status, e.provider, e.dispatch, e.verdict, e.outcome].filter(Boolean).join(' ')))

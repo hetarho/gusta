@@ -772,12 +772,20 @@ async function readDecision(file) {
   return { question: decision.question, options: decision.options, recommendation: decision.recommendation }
 }
 
+// Only the exact pending question seen by the user can be answered. Heartbeats
+// and unrelated activity on other tasks do not invalidate an approval.
+export function decisionKey(attempt) {
+  if (attempt.status !== 'blocked' || !attempt.decision || attempt.decision.answeredAt || attempt.directive) return null
+  return digest(JSON.stringify([attempt.id, attempt.group, attempt.taskId, attempt.decision, attempt.dispatch?.id]))
+}
+
 export async function updateWork(options) {
   const decision = options.decisionFile ? await readDecision(options.decisionFile) : null
   const context = await repository(options)
   return transaction(context.root, (state) => {
     const attempt = attemptOf(state, options.attempt)
     notIntegrating(groupOf(state, attempt.group), attempt)
+    if (options.expectedDecision !== undefined && (!options.expectedDecision || options.expectedDecision !== decisionKey(attempt))) fail('결정 요청이 변경되거나 이미 처리됐습니다.')
     if (!['doing', 'blocked', 'ready', 'approved', 'changes_requested'].includes(attempt.status)) fail(`이 실행은 갱신할 수 없습니다: ${attempt.status}`)
     if (options.status && !['doing', 'blocked'].includes(options.status)) fail('상태는 doing 또는 blocked만 지정할 수 있습니다. ready는 submit으로 검증합니다.')
     if (options.status === 'blocked' && !options.reason?.trim()) fail('blocked에는 --reason이 필요합니다.')

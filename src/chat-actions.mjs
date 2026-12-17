@@ -1,10 +1,11 @@
 import { workMonitor, monitorText } from './work-monitor.mjs'
+import { agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus } from './providers.mjs'
 import { googleStatus, requireGoogle } from './google.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { workScout } from './work-scout.mjs'
-import { workStatus, workBoard, startWork } from './work-groups.mjs'
+import { workStatus, workBoard, startWork, updateWork, decisionKey } from './work-groups.mjs'
 import { workRun, workRunStatus } from './work-runner.mjs'
 import { approvedTasks, scopedBoard } from './work-policy.mjs'
 import { readTaskBoard } from './task-board.mjs'
@@ -28,6 +29,11 @@ export function localAction(input) {
   const [work, providers, reviewer] = args
   if (action === 'agents' && !args.length) return { action }
   if (['monitor', 'board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
+  if (action === 'reply') {
+    const match = input.trim().match(/^\/reply\s+(\S+)\s+(T\d+)\s+([\s\S]+)$/)
+    if (!match) fail('/reply <묶음> <태스크> <답변> 형식으로 입력하세요.')
+    return { action, work: match[1], task: match[2], note: match[3].trim() }
+  }
   if (action === 'run' && args.length <= 3) return { action, work, providers: list(providers), reviewer }
   if (action === 'start') return { action, work, tasks: args.slice(1) }
   if (action === 'scout' && args.length > 1) {
@@ -44,7 +50,7 @@ export function localAction(input) {
   fail('명령과 인자를 확인하세요. /help로 사용법을 볼 수 있습니다.')
 }
 
-const groupRequired = ['start', 'run', 'stop']
+const groupRequired = ['start', 'run', 'stop', 'reply']
 const column = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
 const rows = items => items.length ? items.join('\n') : '표시할 항목이 없습니다.'
 function checkAccess(status) {
@@ -61,7 +67,7 @@ const revision = async root => (await inspectWorkspace({ targetRoot: root })).gi
 // environment, adapter, filesystem root, launch flag, or permission mode.
 export async function prepareAction(intent, { root, env, signal, onScout }) {
   const { action, work, providers = [], reviewer, question, tasks = [], context = [] } = intent
-  if ((action !== 'monitor' && !actions.includes(action)) || action === 'answer') fail('실행할 수 없는 요청입니다.')
+  if ((!['monitor', 'reply'].includes(action) && !actions.includes(action)) || action === 'answer') fail('실행할 수 없는 요청입니다.')
   if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail('작업 묶음 이름을 확인하세요.')
   if (providers.length > 8 || providers.some(name => !tools.includes(name)) || (reviewer && !tools.includes(reviewer))) fail('도구 목록을 확인하세요. 한 번에 8개까지 지정할 수 있습니다.')
   if (providers.length && !['scout', 'run'].includes(action)) fail('도구는 탐색·실행에만 지정할 수 있습니다.')
@@ -129,6 +135,24 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
 
   const settings = (await readSettings({ root })).values
   const publication = `원격 작업 사본  ${settings['session-push'] ? '켜짐' : '꺼짐'} · 조정 기록 ${settings['coord-push'] ? '켜짐' : '꺼짐'}`
+  if (action === 'reply') {
+    const board = await workBoard(group)
+    const attempt = board.attempts.find(a => a.taskId === intent.task && decisionKey(a))
+    if (!attempt) fail('답변을 기다리는 질문이 없거나 전달 대기 중인 지시가 있습니다.')
+    const expectedDecision = decisionKey(attempt)
+    if (intent.expectedDecision && intent.expectedDecision !== expectedDecision) fail('질문이 변경됐습니다. 다시 확인해 주세요.')
+    const { question, options, recommendation, at } = attempt.decision
+    const guard = await agentGuard(root, env)
+    guard(intent.note)
+    guard(JSON.stringify(attempt.decision))
+    return preview([`결정 답변  ${work} · ${intent.task} · ${at}`, `질문  ${JSON.stringify(question)}`,
+      `선택지  ${JSON.stringify(options)}`, `추천  ${JSON.stringify(recommendation)}`, `내 답변  ${JSON.stringify(intent.note)}`,
+      '다음 워커에게 전달하고 작업 기록에 저장합니다. 기획 변경은 먼저 커밋하세요.', publication,
+      `기획  ${board.commit} · 요청 ${expectedDecision}`], async () => {
+      await updateWork({ ...target, attempt: attempt.id, status: 'doing', note: intent.note, expectedDecision })
+      return `${intent.task} 답변 저장 완료 · 다음 배정 때 전달합니다. /monitor ${work} 로 확인하고 실행기가 멈췄다면 /run ${work} 으로 재개하세요.`
+    })
+  }
   if (action === 'start') {
     const ids = approvedTasks(tasks)
     const head = await revision(root)
@@ -147,7 +171,7 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
     })
   }
 
-  const options = { ...scoped, work, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
+  const options = { ...scoped, work, waitForDecisions: true, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
   const plan = await workRun({ ...options, dryRun: true })
   if (!plan.dryRun) fail(plan.hint ?? '실행기 설정을 확인하세요.')
   checkAccess(plan.adapter)
@@ -158,7 +182,7 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
     ...(remote.some(s => s.role === 'reviewer') ? ['리뷰어 전송  태스크·규칙과 제출 커밋 변경분'] : []),
   ]
   const details = [`백그라운드 실행  ${work} · ${board.commit}`, `대상  ${board.tasks.map(t => t.id).join(', ') || '없음'}`,
-    ...slots(plan.slots), ...sent,
+    ...slots(plan.slots), ...sent, '질문만 남으면 최대 2시간 답변 대기 · /reply로 재개',
     ...(plan.slots.some(s => s.provider === 'route') ? ['자동 배정  ' + plan.agents.join(', ')] : []),
     ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? ['CLI 워커 권한  ' + plan.permissionMode] : []),
     `리뷰 ${board.group.review} · 최대 ${plan.adapter.maxDispatches}회 배정`,

@@ -18,6 +18,7 @@ const help = `질문을 입력하면 조정자에게 보냅니다. 조회 결과
   /scout <도구,도구> [--context 경로] <질문>   탐색 제안
   /start <묶음> <태스크 ID들>    새 작업 공간 제안
   /run <묶음> [도구,도구] [리뷰어]   백그라운드 실행 제안
+  /reply <묶음> <태스크> <답변>  결정 요청에 답변 제안
   /stop <묶음>                   실행기 중단 제안
   /approve   제안 1회 승인       /cancel   제안 취소
 
@@ -76,7 +77,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     return result
   }
 
-  async function turn(line, signal) {
+  async function turn(line, signal, expectedDecision) {
     const input = line.trim()
     if (!input) return ''
     if (input === '/help') return inlinePreview ? help : help
@@ -118,6 +119,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     last = undefined
     const intent = input.startsWith('/') && !share ? localAction(input) :
       await ask(share ? input.slice(6).trim() || '공유한 결과를 요약하고 다음 단계를 알려주세요.' : input, shared, signal)
+    if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
     const answer = intent.message ? visible(intent.message) : ''
     if (intent.action === 'answer') return answer
     const plan = await prepareAction(intent, options)
