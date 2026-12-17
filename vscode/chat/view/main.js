@@ -66,6 +66,8 @@ function updateComposer() {
   $('#submit').title = state.active ? '응답 중단 (Esc)' : '보내기 (Enter)'
   $('#submit').setAttribute('aria-label', $('#submit').title)
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
+  $('#retry').hidden = busy || !state.nextRound?.retry || team
+  $('#crosscheck').hidden = busy || !state.nextRound?.check || team
   $('#share').hidden = busy || !state.provider || !state.canShare || team
 }
 function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }

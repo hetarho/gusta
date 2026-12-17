@@ -109,3 +109,4 @@ code {padding:1px 3px}
 #board .answerChoices {display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
 #board .answerChoices button {border:1px solid var(--edge);white-space:normal;overflow-wrap:anywhere;text-align:left}
 #board pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.followup {flex-wrap:wrap;font-size:.92em}.followup button {border-color:var(--edge);margin:2px 0 6px}

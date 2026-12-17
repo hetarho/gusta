@@ -24,6 +24,8 @@ export async function workScout(options = {}, injected = {}) {
   if (multi && (options.provider !== undefined || options.model !== undefined)) throw new SkillPackageError('--providers와 --provider/--model은 함께 쓸 수 없습니다.')
   const providers = multi ? String(options.providers).split(',').map(name => name.trim()) : [options.provider ?? 'auto']
   if (providers.length > 100 || providers.some(name => !name)) throw new SkillPackageError('--providers에는 1~100개의 도구 이름이 필요합니다.')
+  if (options.prompts && (!multi || !Array.isArray(options.prompts) || options.prompts.length !== providers.length ||
+      options.prompts.some(text => typeof text !== 'string' || !text.trim()))) throw new SkillPackageError('참여자별 검토 질문을 확인하세요.')
   const remote = providers.some(name => CHAT_TOOLS.includes(name))
   if (!remote && options.context !== undefined) throw new SkillPackageError('--context는 google 또는 openrouter에 사용합니다.')
   for (const tool of CHAT_TOOLS) {
@@ -62,7 +64,7 @@ export async function workScout(options = {}, injected = {}) {
   const slots = plans.map(({ flags, ...slot }) => slot)
   const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
   if (options.dryRun) return { ...group, ...(context ? { context: context.map(item => item.path), ...extra } : {}), dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
-  const run = ({ provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt, context, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
+  const run = ({ slot, provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt: options.prompts?.[slot - 1] ?? prompt, context, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
   if (!multi) return run(plans[0])
   let next = 0
   const notify = (index, status) => {

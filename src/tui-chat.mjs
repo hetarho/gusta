@@ -35,6 +35,8 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
         choose: () => prompt('병렬 탐색', '/scout claude,codex', 'Claude와 Codex에 함께 보낼 질문을 입력하세요. Enter로 실행안을 확인합니다.') },
       { label: '결과 종합 요청', command: '/share', hint: '직전 결과를 현재 조정자에게 공유하고 추천안을 받습니다.',
         choose: () => prompt('결과 종합', '/share', '직전 로컬 결과와 함께 보낼 요청을 입력하세요. 예) 의견 차이와 다음 단계를 정리해 줘') },
+      ...(chat.nextRound?.retry ? [{ label: '실패한 탐색만 다시 요청', command: '/retry', hint: '성공한 결과는 유지합니다.', choose: () => send('/retry') }] : []),
+      ...(chat.nextRound?.check ? [{ label: '서로의 제안 검토', command: '/crosscheck', hint: '다른 참여자의 보고서 발췌를 공유하기 전에 검토합니다.', choose: () => send('/crosscheck') }] : []),
       { label: '팀 작업 관리', command: '/monitor', hint: '작업 선택, 답변, 작업자·검토자 배정과 중단을 관리합니다.',
         choose: () => workPicker(ui, { root, back: team, send }) },
       { label: '진행 상황', command: '/status', hint: '작업 묶음과 에이전트 실행 상태를 확인합니다.', choose: () => send('/status') },

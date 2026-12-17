@@ -95,7 +95,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     }
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? approval ?? { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', text, error, approval, canShare: chat.canShare,
+    send({ type: 'answer', text, error, approval, canShare: chat.canShare, nextRound: chat.nextRound,
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
   }
   return {

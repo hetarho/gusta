@@ -81,6 +81,7 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
         state.partial = ''
         state.approval = event.approval
         state.canShare = event.canShare
+        state.nextRound = event.nextRound
         append(state.speaker, event.text, event.error)
         if (event.completed) {
           refresh()

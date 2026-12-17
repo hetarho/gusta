@@ -4,6 +4,7 @@ import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus } from './providers.mjs'
 import { googleStatus, requireGoogle } from './google.mjs'
 import { inspectProviders } from './work-providers.mjs'
+import { prepareFollowup, scoutResult } from './scout-round.mjs'
 import { workScout } from './work-scout.mjs'
 import { workStatus, workBoard, startWork, updateWork, decisionKey, configureWork } from './work-groups.mjs'
 import { workRun, workRunStatus } from './work-runner.mjs'
@@ -27,7 +28,7 @@ export function localAction(input) {
   const [command, ...args] = input.trim().split(/\s+/)
   const action = command.slice(1)
   const [work, providers, reviewer] = args
-  if (action === 'agents' && !args.length) return { action }
+  if (['agents', 'retry', 'crosscheck'].includes(action) && !args.length) return { action }
   if (['monitor', 'board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
   if (action === 'check' && args.length === 2) return { action, work, script: args[1] }
   if (action === 'reply') {
@@ -66,8 +67,9 @@ const revision = async root => (await inspectWorkspace({ targetRoot: root })).gi
 
 // Only construct options here. A model never supplies a shell command,
 // environment, adapter, filesystem root, launch flag, or permission mode.
-export async function prepareAction(intent, { root, env, signal, onScout }) {
+export async function prepareAction(intent, { root, env, signal, onScout, round }) {
   const { action, work, providers = [], reviewer, question, tasks = [], context = [] } = intent
+  if (action === 'retry' || action === 'crosscheck') return prepareFollowup(action, round, { root, env, signal, onScout, revision, checkAccess })
   if ((!['monitor', 'reply', 'check'].includes(action) && !actions.includes(action)) || action === 'answer') fail('실행할 수 없는 요청입니다.')
   if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail('작업 묶음 이름을 확인하세요.')
   if (providers.length > 8 || providers.some(name => !tools.includes(name)) || (reviewer && !tools.includes(reviewer))) fail('도구 목록을 확인하세요. 한 번에 8개까지 지정할 수 있습니다.')
@@ -116,6 +118,8 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
   }
   if (action === 'scout') {
     if (!question?.trim() || !providers.length) fail('/scout <도구 목록> <질문> 형식으로 입력하세요.')
+    const guard = await agentGuard(root, env)
+    guard(question)
     const expectedHead = context.length ? await revision(root) : null
     const options = { ...scoped, providers: providers.join(','), prompt: question, ...(context.length ? { context, expectedHead } : {}), signal }
     const plan = await workScout({ ...options, dryRun: true })
@@ -129,8 +133,7 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
     return preview([`병렬 탐색  최대 ${plan.parallel}개 동시 실행`, ...slots(plan.slots),
       `질문  ${JSON.stringify(question)}`, ...changes], async () => {
       const result = await workScout({ ...options, onScout })
-      return rows(result.slots.flatMap(slot => [`${slots([slot])[0]}  ${slot.ok ? column(slot.summary) : '실패 · ' + column(slot.error)}`,
-        ...(slot.proposals ?? []).map(p => `  • ${column(p.title)} · ${column(p.where)} · ${column(p.change)}`)]))
+      return scoutResult(intent, result.slots, expectedHead, guard)
     })
   }
 

@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { stripVTControlCharacters } from 'node:util'
 import { actionSchema, localAction, prepareAction } from './chat-actions.mjs'
-import { structuredReply } from './structured-agent.mjs'
+import { nextRound } from './scout-round.mjs'
+import { structuredReply, agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 
@@ -16,6 +17,7 @@ const help = `질문을 입력하면 조정자에게 보냅니다. 조회 결과
   /share [질문]                  직전 로컬 결과를 조정자에게 전송
 
   /scout <도구,도구> [--context 경로] <질문>   탐색 제안
+  /retry     실패한 탐색만 재요청  /crosscheck  서로의 보고서 검토
   /start <묶음> <태스크 ID들>    새 작업 공간 제안
   /run <묶음> [도구,도구] [리뷰어]   백그라운드 실행 제안
   /check <묶음> <스크립트>       등록된 단위 검사가 없을 때 선택
@@ -42,7 +44,7 @@ ${routes}`
 }
 
 export function createChat({ root, provider, model, env, fetch, coordinator, onScout, inlinePreview = true }) {
-  let pending, last, guide
+  let pending, last, guide, round
   const history = []
   const usage = { calls: 0, input: 0, output: 0, tokens: 0, cost: 0, priced: 0 }
   function local(text) {
@@ -52,7 +54,11 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
   async function ask(request, shared, signal) {
     if (!provider) fail('대화할 조정자를 먼저 선택하세요.')
     if (coordinator) {
+      const guard = await agentGuard(root, env)
+      guard(request)
+      if (shared) guard(shared)
       const text = await coordinator.ask(request, shared, signal)
+      guard(text)
       usage.calls++
       const proposal = text.match(/(?:^|\n)GUSTA_ACTION (\/(?:scout|start|run|stop) [^\n]+)$/u)
       if (!proposal) return { action: 'answer', message: text }
@@ -86,7 +92,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       .replace('           /exit     대화 종료', '')
     if (input === '/usage') return `조정자 응답 ${usage.calls}회 · 토큰 보고 ${usage.tokens}회 (입력 ${usage.input} · 출력 ${usage.output}) · ${usage.priced ? '보고 비용 $' + usage.cost.toFixed(6) + ' (' + usage.priced + '회)' : '비용 미보고'}`
     if (input === '/clear') {
-      pending = last = undefined
+      pending = last = round = undefined
       history.length = 0
       coordinator?.clear()
       return '대화와 제안을 지웠습니다.'
@@ -96,7 +102,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       pending = undefined
       return message
     }
-    const options = { root, env, signal, onScout }
+    const options = { root, env, signal, onScout, round }
     if (input === '/approve') {
       if (!pending) fail('승인할 제안이 없습니다.')
       const { intent, preview, binding } = pending
@@ -104,7 +110,9 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       const current = await prepareAction(intent, options)
       if (current.preview !== preview || current.binding !== binding) fail('제안 내용이 변경됐습니다. 다시 요청하세요.')
       signal?.throwIfAborted()
-      return local(await current.execute())
+      const result = await current.execute()
+      round = result.round
+      return local(result.text ?? result)
     }
     if (pending) fail('먼저 /approve로 승인하거나 /cancel로 제안을 취소하세요.')
     if (/^\/config(?:\s|$)/.test(input)) {
@@ -138,6 +146,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     get proposal() {
       return pending && { action: pending.intent.action, work: pending.intent.work, preview: pending.preview }
     },
+    get nextRound() { return nextRound(round) },
     get canShare() { return Boolean(last) },
   }
 }
