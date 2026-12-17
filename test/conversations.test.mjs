@@ -37,8 +37,8 @@ const response = message => ({ message, action: 'answer', work: '', tasks: [], p
 test('CLI, Google, OpenRouter and Claude share only ordinary exchanges on send, without replaying a live session', async t => {
   const { root, temporary, file } = await project(t)
   const codex = await fakeCoordinator(root, 'codex')
-  const claude = await fakeCoordinator(root, 'claude')
   const google = await fakeGoogle(temporary, 'reply(' + JSON.stringify(response('from Google')) + ')')
+  const claude = await fakeCoordinator(root, 'claude', google.env)
   const initial = await openConversation(root, 'new')
   const send = connect(root, initial, 'codex', codex.env)
   await send('what to build?')

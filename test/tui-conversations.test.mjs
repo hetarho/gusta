@@ -100,7 +100,8 @@ test('Chat history follows the project across coordinators, new chats and a rest
 
 test('Changing a coordinator discards approvals and keeps the ordinary conversation', async t => {
   const { root, temporary } = await project(t, 'claude')
-  const { env, calls } = await fakeCoordinator(temporary, 'claude')
+  const google = await fakeGoogle(temporary, 'process.exit(1)')
+  const { env, calls } = await fakeCoordinator(temporary, 'claude', google.env)
   await fakeCoordinator(temporary, 'codex')
   const ui = await createMenu({ targetRoot: root, env, screen: 'chat' })
   await ui.page.submit('다른 도구에 질문')

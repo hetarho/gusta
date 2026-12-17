@@ -176,6 +176,19 @@ function parseAnswers(output) {
   return { root, gitDir, commonDir, head }
 }
 
+// Git can see a worktree registration between directory creation and the
+// commondir write, or during removal. Retry only that specific read race,
+// never accept an incomplete list or retry a worktree mutation.
+async function listWorktrees(target, run) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await run(target, ['worktree', 'list', '--porcelain', '-z']) }
+    catch (error) {
+      if (attempt >= 3 || error.code !== 128 || !/failed to read .*worktrees.*commondir:/.test(error.stderr ?? '')) throw error
+      await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)))
+    }
+  }
+}
+
 // Discovery only: neither branch names nor environment-specific hints grant ownership.
 // Three git calls in one round for a work tree with a commit; any other checkout is inspected
 // one question at a time, as before.
@@ -184,7 +197,7 @@ export async function inspectWorkspace({ targetRoot } = {}, run = git) {
   const settled = (promise) => { promise.catch(() => {}); return promise }
   const answers = run(target, ['rev-parse', '--is-inside-work-tree', '--show-toplevel', '--absolute-git-dir', '--git-common-dir', 'HEAD']).then(parseAnswers, () => null)
   const branch = settled(run(target, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1]))
-  const worktrees = settled(run(target, ['worktree', 'list', '--porcelain', '-z']))
+  const worktrees = settled(listWorktrees(target, run))
   const known = await answers
   if (!known) return inspectEach(target, run)
   return describe(target, { ...known, branch: await branch, worktrees: await worktrees })
@@ -212,7 +225,7 @@ async function inspectEach(target, run) {
     run(target, ['rev-parse', '--git-common-dir']),
     run(target, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1]),
     run(target, ['rev-parse', '--verify', '--quiet', 'HEAD'], [1]),
-    run(target, ['worktree', 'list', '--porcelain', '-z']),
+    listWorktrees(target, run),
   ])
   return describe(target, { root, gitDir, commonDir, branch, head, worktrees })
 }

@@ -160,3 +160,22 @@ test('board는 Git 없는 프로젝트에서도 동작하고 잘못된 파일·�
   assert.ok(result.errors.some((error) => error.includes('st 형식 오류')))
   assert.ok(result.errors.some((error) => error.includes('T###.<slug>.md')))
 })
+test('worktree discovery retries an incomplete registration but still reports persistent and unrelated errors', async t => {
+  const { root } = await fixture(t)
+  const { git: run } = await import('../src/workspace.mjs')
+  let reads = 0
+  const probe = (stderr, failures) => async (cwd, args, allowed) => {
+    if (args[0] === 'worktree' && ++reads <= failures) throw Object.assign(new Error('read failed'), { code: 128, stderr })
+    return run(cwd, args, allowed)
+  }
+  const race = 'fatal: failed to read .git/worktrees/example/commondir: Success'
+  const result = await inspectWorkspace({ targetRoot: root }, probe(race, 1))
+  assert.equal(result.git.worktrees.length, 1)
+  assert.equal(reads, 2)
+  reads = 0
+  await assert.rejects(inspectWorkspace({ targetRoot: root }, probe(race, 5)), /read failed/)
+  assert.equal(reads, 4)
+  reads = 0
+  await assert.rejects(inspectWorkspace({ targetRoot: root }, probe('bad repository', 1)), /read failed/)
+  assert.equal(reads, 1)
+})
