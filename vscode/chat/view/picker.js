@@ -1,5 +1,8 @@
 'use strict'
 
+const modeNames = { plan: '읽기 전용', acceptEdits: '편집', bypass: '바이패스' }
+const localTool = provider => ['claude', 'codex'].includes(provider)
+
 function icon(id) {
   const ns = 'http://www.w3.org/2000/svg'
   const svg = document.createElementNS(ns, 'svg')
@@ -30,11 +33,16 @@ function showAgent(button, agent, fallback) {
 // scout. Only Apply changes a selection. Escape leaves the caller untouched.
 function agentPicker() {
   const dialog = $('#picker'), tools = $('#tools'), models = $('#models'), field = $('#customModel')
-  let chosen, suggestions, loading = false, commit, role
+  let chosen, suggestions, loading = false, commit, role, access
   function update() {
     const { provider, model } = chosen
     for (const button of tools.children) button.ariaPressed = String(provider === button.dataset.tool)
     for (const button of models.children) button.ariaPressed = String(model === button.value)
+    $('#permissions').hidden = role !== '조정자' || !localTool(provider) || !state.defaultAccess
+    for (const button of $('#modes').children) button.ariaPressed = String(access === button.value)
+    $('#modeHint').textContent = access === 'bypass'
+      ? '추가 승인 없이 명령을 실행하고 파일과 Git을 변경합니다. 프로젝트 밖과 네트워크에도 접근할 수 있습니다.'
+      : access === 'acceptEdits' ? '파일을 편집합니다. 명령 실행은 도구가 허용하는 범위로 제한됩니다.' : '프로젝트를 읽고 실행할 작업을 제안합니다.'
     const remote = provider === 'openrouter'
     const valid = !model || !/^sk-/i.test(model) && (remote
       ? /^[a-z0-9][\w.-]*\/[a-z0-9][\w.:-]*$/i : /^[a-z0-9][\w.-]*$/i).test(model)
@@ -42,7 +50,7 @@ function agentPicker() {
     field.setAttribute('aria-invalid', String(!valid))
     $('#pickHint').textContent = !valid ? (remote ? '제공사/모델 형식으로 입력하세요.' : '영문, 숫자, 점, 밑줄, 하이픈을 사용하세요.') :
       !state.modelSelection ? '모델을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.' :
-      role === '조정자' ? '조정자나 모델을 바꾸면 새 대화가 시작됩니다.' :
+      role === '조정자' ? '선택을 바꾸면 새 대화가 시작됩니다.' :
       role === '조사' ? '선택한 모델은 코드를 변경하지 않고 조사합니다.' : '실행 전 배정안에서 모델을 확인할 수 있습니다.'
   }
   function list() {
@@ -64,6 +72,7 @@ function agentPicker() {
   function open(title, current, save) {
     role = title
     commit = save
+    access = state.access || state.defaultAccess
     chosen = { provider: current?.provider || state.provider || 'claude', model: current?.model || '' }
     $('#pickTitle').textContent = title + ' 선택'
     tools.replaceChildren()
@@ -88,6 +97,7 @@ function agentPicker() {
     dialog.showModal()
     tools.querySelector('[aria-pressed=true]').focus()
   }
+  for (const button of $('#modes').children) button.onclick = () => { access = button.value; update() }
   field.oninput = () => { chosen.model = field.value.trim(); update() }
   $('#closePicker').onclick = () => dialog.close()
   dialog.onclick = e => { if (e.target === dialog) dialog.close() }
@@ -95,7 +105,7 @@ function agentPicker() {
     e.preventDefault()
     if (!dialog.open || $('#apply').disabled) return
     dialog.close()
-    commit({ provider: chosen.provider, ...(chosen.model ? { model: chosen.model } : {}) })
+    commit({ provider: chosen.provider, ...(chosen.model ? { model: chosen.model } : {}), ...($('#permissions').hidden ? {} : { access }) })
   }
   return {
     open,

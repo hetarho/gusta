@@ -100,7 +100,10 @@ code {padding:1px 3px}
 #choices .row svg {width:14px}
 .hint {justify-content:space-between;padding-right:4px}
 @media(prefers-reduced-motion: reduce){*{animation:none!important}}
-@media(max-height:360px){#input{min-height:34px}.hint{display:none}}
+@media(max-height:360px){#input{min-height:34px}.hint #access[hidden]~span{display:none}}
+#access {color:var(--text);font-weight:600}
+#access[data-mode="bypass"] {color:var(--accent)}
+@media(max-width:323px){#access:not([hidden])~span{display:none}}
 #tabs {display:flex;flex:none;align-items:center;gap:1px;padding:2px;background:var(--inset);border-radius:8px}
 #tabs button {min-height:24px;padding:3px 10px;border-radius:6px}
 #tabs button[aria-pressed=true] {background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 4px #0002}
@@ -168,8 +171,11 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 @media(max-width:270px){#tools {grid-template-columns:1fr}}
 #tools button {padding:10px 8px;border:1px solid var(--line);background:var(--inset);justify-content:start;border-radius:9px}
 #tools button svg {width:18px;height:18px}
-#models {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-#models button {border:1px solid var(--line);border-radius:7px;padding:5px 8px;white-space:normal;word-break:break-all;font-size:.94em}
+#models,#modes {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#models button,#modes button {border:1px solid var(--line);border-radius:7px;padding:5px 8px;white-space:normal;word-break:break-all;font-size:.94em}
+#modes button {flex:1 0 auto;word-break:keep-all}
+#modeHint {font-size:.92em;margin:7px 0 0;color:var(--text)}
+#permissions:has([value="bypass"][aria-pressed=true]) #modeHint {color:var(--accent)}
 #models small {color:var(--dim)}
 #picker button[aria-pressed]:hover {background:var(--hover)}
 #picker button[aria-pressed=true] {background:var(--tint);border-color:var(--accent);color:var(--accent)}

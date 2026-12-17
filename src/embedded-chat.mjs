@@ -4,8 +4,8 @@ import { AGENT_TOOLS } from './providers.mjs'
 
 // Command previews, approval checks and local-only results belong to the chat,
 // regardless of which surface displays it.
-export function embeddedChat({ root, orchestrator: provider, model, skill, env, progress = () => {}, onScout, inlinePreview }) {
+export function embeddedChat({ root, orchestrator: provider, model, access, skill, env, progress = () => {}, onScout, inlinePreview }) {
   const options = { root, provider, model, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
-  const coordinator = AGENT_TOOLS.includes(provider) ? cliCoordinator({ ...options, skill, progress }) : undefined
+  const coordinator = AGENT_TOOLS.includes(provider) ? cliCoordinator({ ...options, access, skill, progress }) : undefined
   return createChat({ ...options, coordinator, onScout, inlinePreview })
 }

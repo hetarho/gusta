@@ -5,6 +5,7 @@
 Released: 2026-12-17.
 
 - Choose a coordinator and model in GUSTA for VS Code 0.2.2. The picker lists models from the project machine, accepts custom IDs and keeps unsent drafts when switching conversations.
+- Choose read-only, edit or bypass access for Claude and Codex in VS Code. Confirming bypass lets the coordinator run commands and modify files directly without individual approvals, including on resumed turns. Use it only in a trusted, isolated environment.
 - Start implementation from chat. Assign committed tasks to workers in separate worktrees, review the models and optional instructions, and approve the run. Research stays read-only.
 - Choose models per worker, reviewer or research participant in chat with `provider:model`. Retries and cross-checks keep the selected research models. Use `gusta run --model` with Claude and Codex as well as Google and OpenRouter.
 

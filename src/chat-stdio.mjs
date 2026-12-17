@@ -29,7 +29,7 @@ export async function serveChat({ input = process.stdin, output = process.stdout
     if (opening || message.type !== 'open') return
     opening = true
     await checkChatFolder(message.cwd, cwd)
-    session = await editorChat({ targetRoot: cwd, env, emit: send, provider: message.provider, model: message.model })
+    session = await editorChat({ targetRoot: cwd, env, emit: send, provider: message.provider, model: message.model, access: message.access })
     if (closed) session.dispose()
   }
   const decode = chatDecoder(message => { handle(message).catch(fail) })

@@ -62,6 +62,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.connection = 'ready'
         state.provider = event.provider
         state.model = event.model
+        state.access = event.access
+        state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
         state.project = event.name
         break
@@ -128,7 +130,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     channel?.dispose()
     channel = undefined
   }
-  function start(provider, model) {
+  function start(provider, model, access) {
     close()
     const current = generation
     state = blank()
@@ -136,9 +138,10 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     state.connection = 'connecting'
     state.provider = provider
     state.model = model
+    state.access = access
     render()
     try {
-      channel = connect({ vscode, cli, protocol, folder, provider, model, receive(event) {
+      channel = connect({ vscode, cli, protocol, folder, provider, model, access, receive(event) {
         if (current === generation && !disposed && workspace.isTrusted) accept(event)
       } })
     } catch (error) {
@@ -170,12 +173,14 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (!workspace.isTrusted) return
     if (message.type === 'folder' && !state.active) return chooseFolder()
     if (!folder || !folders().includes(folder)) return
-    if (message.type === 'new' && !state.active) return start(state.provider, state.model)
+    if (message.type === 'new' && !state.active) return start(state.provider, state.model, state.access)
     if (state.connection !== 'ready') return
     if (message.type === 'models' && state.modelSelection) return channel.send({ type: 'models' })
     if (message.type === 'provider' && !state.active && !state.approval && tools.includes(message.provider)) {
       if (message.model !== undefined && (!state.modelSelection || !protocol.validChatModel(message.provider, message.model))) return
-      return start(message.provider, message.model)
+      if (message.access !== undefined && (!state.defaultAccess || !['claude', 'codex'].includes(message.provider) ||
+          !['plan', 'acceptEdits', 'bypass'].includes(message.access))) return
+      return start(message.provider, message.model, message.access)
     }
     if (message.type === 'monitor' && Number.isSafeInteger(message.request) &&
         (message.work === null || typeof message.work === 'string' && message.work.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(message.work))) {
@@ -202,7 +207,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     },
     newChat() {
       if (state.active) return window.showInformationMessage('진행 중인 응답을 먼저 중단하세요.')
-      start(state.provider, state.model)
+      start(state.provider, state.model, state.access)
     },
     dispose() { disposed = true; close() },
   }

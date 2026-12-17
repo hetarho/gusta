@@ -115,6 +115,21 @@ test('an explicit coordinator model reaches the remote host and must be acknowle
   assert.match(t.events.at(-1).text, /모델/)
 })
 
+test('the selected access mode is bound to the opening frame and must match the CLI response', async () => {
+  for (const access of ['plan', 'bypass', undefined]) {
+    const t = transport()
+    const c = t.connect({ provider: 'claude', access: 'bypass' })
+    t.launch()
+    t.emit({ type: 'hello', version: 1 })
+    await tick()
+    assert.equal(decode(t.sent[0]).access, 'bypass')
+    t.emit({ type: 'ready', provider: 'claude', access })
+    await tick()
+    assert.equal(t.events.at(-1).type, access === 'bypass' ? 'ready' : 'fatal')
+    c.dispose()
+  }
+})
+
 test('remote startup, incompatible CLI and malformed output fail closed without replaying a request', async () => {
   for (const step of ['close', 'outdated', 'broken']) {
     const t = transport()

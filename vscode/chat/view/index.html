@@ -88,7 +88,7 @@
           <button id="submit" class="primary" title="보내기 (Enter)" aria-label="보내기"><svg><use href="#send"/></svg></button>
         </div>
       </div>
-      <div class="hint"><button data-send="/help">/ 명령어</button><span>Shift + Enter 줄바꿈</span></div>
+      <div class="hint"><button data-send="/help">/ 명령어</button><button id="access" aria-haspopup="dialog" hidden></button><span>Shift + Enter 줄바꿈</span></div>
     </section>
   </main>
   <dialog id="picker" aria-labelledby="pickTitle">
@@ -99,6 +99,15 @@
         <h3>모델</h3>
         <div id="models" role="group" aria-label="모델"></div>
         <input id="customModel" type="text" maxlength="128" autocomplete="off" spellcheck="false" aria-label="모델 ID 직접 입력" placeholder="모델 ID 직접 입력">
+      </div>
+      <div id="permissions" hidden>
+        <h3>조정자 권한</h3>
+        <div id="modes" role="group" aria-label="조정자 권한">
+          <button type="button" value="plan">읽기 전용</button>
+          <button type="button" value="acceptEdits">편집</button>
+          <button type="button" value="bypass">바이패스</button>
+        </div>
+        <p id="modeHint"></p>
       </div>
       <p id="pickHint"></p>
       <button id="apply" class="primary">선택 완료</button>

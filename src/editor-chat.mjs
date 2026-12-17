@@ -7,7 +7,7 @@ import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from '.
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
-import { readSetting } from './settings.mjs'
+import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -25,14 +25,18 @@ export async function checkChatFolder(requested, cwd) {
   }
 }
 
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model }) {
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access }) {
   checkCoordinatorEnvironment(env)
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
-  const configured = await readSetting({ root }, 'orchestrator')
+  const { values } = await readSettings({ root })
+  const configured = values.orchestrator
   const provider = choice || (editorProviders.includes(configured) ? configured : null)
   if (provider && !editorProviders.includes(provider)) fail('지원하는 대화 도구를 선택하세요.')
   if (model !== undefined && !validChatModel(provider, model)) fail('조정자의 모델 ID를 확인하세요.')
+  // SETTINGS suggests a selection. Only an explicit choice in the opening
+  // frame enables writing. Earlier clients and legacy conversations stay read-only.
+  if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = AGENT_TOOLS.includes(provider) ? await coordinatorSkill(root, provider) : {}
   let active, approval, disposed = false
   let painted = 0
@@ -43,8 +47,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000) })
   }
   const onScout = slot => send({ type: 'scout', ...slot })
-  const chat = embeddedChat({ root, orchestrator: provider, model, env, skill, progress, onScout, inlinePreview: false })
-  send({ type: 'ready', provider, model, modelSelection: true, configured, name: path.basename(root) })
+  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false })
+  send({ type: 'ready', provider, model, modelSelection: true, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   let catalog
   async function models() {
     // Discover on demand on the project machine. Never forward auth or CLI output.

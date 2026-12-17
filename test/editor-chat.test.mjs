@@ -149,6 +149,56 @@ test('the project host offers model IDs only and preserves explicit models acros
   }
 })
 
+test('only explicit editor access enables direct work and the mode survives resume without changing scouts', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  for (const provider of [undefined, 'openrouter', 'google']) {
+    await assert.rejects(editorChat({ ...setup, provider, access: 'bypass' }), /권한/)
+  }
+  await assert.rejects(editorChat({ ...setup, provider: 'claude', access: 'unknown' }), /권한/)
+  for (const provider of ['claude', 'codex']) {
+    for (const access of [undefined, 'plan', 'acceptEdits', 'bypass']) {
+      const session = await editorChat({ ...setup, env, provider, model: 'example', access })
+      t.after(() => session.dispose())
+      assert.equal(events.at(-1).defaultAccess, 'bypass')
+      assert.equal(events.at(-1).access, access)
+      for (const text of ['switch to the requested branch', 'verify the change']) await session.receive({ type: 'send', text })
+      const pair = (await calls()).slice(-2)
+      const writes = access === 'acceptEdits' || access === 'bypass'
+      assert.equal(pair[0].prompt.includes('Carry out'), writes)
+      assert.equal(pair[0].prompt.includes('Do not execute work'), !writes)
+      assert.ok(pair[1].args.includes(provider === 'claude' ? '--resume' : 'resume'))
+      for (const { args } of pair) {
+        assert.equal(args[args.indexOf('--model') + 1], 'example')
+        if (provider === 'claude') {
+          assert.equal(args[args.indexOf('--permission-mode') + 1], access === 'bypass' ? 'bypassPermissions' : access || 'plan')
+          const tools = args[args.indexOf('--tools') + 1].split(',')
+          for (const tool of ['Bash', 'Edit', 'Write']) assert.equal(tools.includes(tool), writes)
+        } else {
+          assert.equal(args.includes('--dangerously-bypass-approvals-and-sandbox'), access === 'bypass')
+          if (access === 'bypass') assert.ok(!args.includes('--sandbox') && !args.includes('-a'))
+          else assert.equal(args[args.indexOf('--sandbox') + 1], writes ? 'workspace-write' : 'read-only')
+        }
+      }
+      if (access === 'bypass') {
+        await session.receive({ type: 'send', text: '/scout ' + provider + ' inspect' })
+        const { approval } = events.at(-1)
+        assert.ok(approval, events.at(-1).text)
+        await session.receive({ type: 'decision', id: approval.id, approve: true })
+        const { args } = (await calls()).at(-1)
+        assert.ok(args.includes(provider === 'claude' ? 'plan' : 'read-only'))
+      }
+      session.dispose()
+    }
+  }
+  await vibeSettings({ root, set: ['permission-mode=acceptEdits'] })
+  const chat = await editorChat(setup)
+  assert.equal(events.at(-1).defaultAccess, 'acceptEdits')
+  chat.dispose()
+})
+
 test('packaged command supplies one interactive chat over pipes and shuts down on close', { timeout: 15000 }, async t => {
   const { targetRoot: cwd, env } = await project(t)
   const child = spawn(process.execPath, [cli, 'chat', '--stdio'], { cwd, env })

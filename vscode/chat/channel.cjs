@@ -5,7 +5,7 @@ const localHelp = '프로젝트가 있는 컴퓨터에서 Node.js 20 이상을 �
 
 // One connection per conversation, never a generic command runner. The CLI
 // verifies its own cwd before it accepts the first message.
-function connectChat({ vscode, cli, protocol, folder, provider, model, receive, spawnChild = spawn, timeout = 15000 }) {
+function connectChat({ vscode, cli, protocol, folder, provider, model, access, receive, spawnChild = spawn, timeout = 15000 }) {
   const remote = folder.uri.scheme === 'vscode-remote'
   const cwd = remote ? folder.uri.path : folder.uri.fsPath
   const help = remote ? remoteHelp : localHelp
@@ -40,10 +40,11 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, receive, 
     if (event.type === 'hello' && !greeted) {
       if (event.version !== 1) return fail('지원하지 않는 연결 버전입니다. ' + help)
       greeted = true
-      write(protocol.chatFrame({ type: 'open', cwd, provider, model }))
+      write(protocol.chatFrame({ type: 'open', cwd, provider, model, access }))
     } else if (event.type === 'fatal') fail(event.text)
     else if (event.type === 'ready' && greeted && !ready) {
       if (model && event.model !== model) return fail('선택한 모델을 적용할 수 없습니다. ' + help)
+      if (event.access !== access || access && event.provider !== provider) return fail('선택한 조정자 권한을 적용할 수 없습니다. ' + help)
       clearTimeout(timer)
       ready = true
       receive(event)

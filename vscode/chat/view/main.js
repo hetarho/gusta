@@ -62,6 +62,12 @@ function updateComposer() {
   $('#team').disabled = busy
   $('#choices').hidden = !team
   $('#provider').disabled = busy
+  const access = $('#access')
+  access.hidden = team || !localTool(state.provider)
+  access.disabled = busy
+  access.dataset.mode = state.access || ''
+  access.textContent = modeNames[state.access] || (state.defaultAccess ? '권한 선택' : '읽기 전용')
+  access.title = state.defaultAccess ? '조정자 권한 변경 · 새 대화 시작' : '권한을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.'
   $('#implement').disabled = busy
   const label = team ? '여러 에이전트에게 보낼 질문' : state.provider ? names[state.provider] + '에게 메시지 보내기' : '메시지를 입력하세요'
   input.placeholder = label
@@ -159,7 +165,7 @@ function submit(text, fromInput = false, expectedDecision) {
     text = '/scout ' + tools.join(',') + ' ' + text
   }
   if (text.length > 24000) return hint('한 번에 24,000자까지 보낼 수 있습니다.')
-  if (!text.startsWith('/') && !state.provider) {
+  if (!text.startsWith('/') && (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access)) {
     $('#provider').click()
     return
   }
@@ -191,8 +197,8 @@ window.addEventListener('message', event => {
 })
 $('#folder').onclick = () => send('folder')
 $('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
-$('#provider').onclick = () => picker.open('조정자', state, choice => {
-  if (choice.provider === state.provider && choice.model === state.model) return input.focus()
+$('#access').onclick = $('#provider').onclick = () => picker.open('조정자', state, choice => {
+  if (choice.provider === state.provider && choice.model === state.model && choice.access === state.access) return input.focus()
   keepDraft = true
   send('provider', choice)
 })
