@@ -74,10 +74,10 @@ gusta work run --work feature --providers google,codex --reviewer-provider claud
 
 ### GUSTA 내장 대화
 
-`orchestrator=google` 또는 `orchestrator=openrouter`로 설정한다. 별도 프로젝트 스킬 설치가 필요 없다. OpenRouter는 아래의 API 키와 모델을 설정한다. `gusta run --model <모델> -- "<요청>"`은 이번 조정자만 모델을 지정한다. 요청 없이 `gusta`를 열면 입력 전에는 모델을 부르지 않는다.
+`gusta`를 열고 **설정 → orchestrator**에서 Claude, Codex, Google 또는 OpenRouter를 선택한다. VS Code에서는 **F1 → GUSTA: Open Chat**을 실행한 뒤 입력창 아래에서 이번 대화의 조정자를 선택한다. 기본 대화에는 별도 프로젝트 스킬 설치가 필요 없다. OpenRouter는 아래의 API 키와 모델을 설정한다. 요청 없이 열면 입력 전에는 모델을 부르지 않는다.
 
 - 자연어로 질문하거나 탐색·작업 묶음 생성·실행·중단을 요청한다. 실행 제안에 표시된 대상과 전송 범위를 보고 `/approve`로 한 번 실행하거나 `/cancel`로 버린다. 모델이 셸 명령이나 검증 명령을 지정할 수 없다.
-- `/agents`, `/board [묶음]`, `/status [묶음]`은 로컬 조회다. `/scout claude,google <질문>`, `/start <묶음> <태스크 ID들>`, `/run <묶음> [워커 목록] [리뷰어]`, `/stop <묶음>`은 같은 미리보기와 승인 절차를 거친다.
+- `/agents`, `/board [묶음]`, `/status [묶음]`, `/monitor [묶음] [태스크]`는 로컬 조회다. `/scout claude,google <질문>`, `/start <묶음> <태스크 ID들>`, `/run <묶음> [워커 목록] [리뷰어]`, `/stop <묶음>`은 같은 미리보기와 승인 절차를 거친다. VS Code에서는 승인과 취소 버튼을 사용한다.
 - `/scout google,openrouter --context src/index.mjs <질문>`처럼 질문 앞에 `--context <경로>`를 반복하면 지정한 HEAD 파일을 공유한다. 내장 명령은 공백 없는 경로를 지원한다. 공백이 있는 경로는 `work scout`에서 따옴표로 감싼다. 파일을 생략하면 두 도구에는 질문만 보낸다. Claude와 Codex 탐색은 프로젝트를 직접 읽을 수 있다.
 - `/start`는 변경 사항을 커밋한 뒤 사용한다. 지정한 태스크만 별도 작업 공간에 연결한다. 프로젝트의 빠른 task 검사를 단위 통합에, batch 검사를 묶음 검증에 사용한다. 검증 명령을 직접 구성할 때는 `work start`를 쓴다. `/run`은 기존 실행기를 백그라운드로 시작한다. 대화를 종료해도 실행기는 유지된다.
 - 조정자에는 입력한 질문과 최근 대화를 보낸다. 로컬 조회와 실행 결과는 `/share [질문]`으로 직전 결과를 직접 공유할 때만 조정자에게 전달한다. 공유 전에 표시된 내용을 확인한다. 탐색과 구현을 승인하면 담당 도구가 아래 범위의 자료를 별도로 받는다.

@@ -105,7 +105,7 @@ gusta check
 
 전역 설치 없이 스킬만 쓰려면 `npx @haeram/gusta@latest install`을 실행하세요. 이 경우 셸에 `gusta` 명령은 추가되지 않습니다.
 
-**VS Code**에서 [GUSTA](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)를 로컬에 설치하고 명령 팔레트에서 **GUSTA: Show Sidebar**를 실행하세요. SSH로 연결할 때도 로컬 확장으로 프로젝트 루트의 보드와 설정을 엽니다. 대화에는 원격 터미널의 `gusta` 명령을 사용합니다. [설치 및 업데이트 안내](vscode/README.md)를 참고하세요.
+**VS Code** 1.106 이상에서 [GUSTA](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)를 로컬에 설치하고 **F1 → GUSTA: Open Chat**을 실행하세요. 오른쪽에서 대화와 작업 관리를 시작할 수 있습니다. 빈 창에서는 먼저 폴더를 고르세요. **GUSTA: Show Sidebar**로 태스크 문서와 설정을 엽니다. SSH 연결에서는 원격 터미널의 셸 통합과 GUSTA CLI 0.23.5 이상이 필요합니다. [설치 및 업데이트 안내](vscode/README.md)를 참고하세요.
 
 GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. 그곳에서도 스킬을 쓸 수 있도록 새로 설치한 `.claude/skills/`·`.agents/skills/`·`.agents/gusta/`의 파일을 확인하고 `.gusta-lock.json`과 함께 커밋하세요.
 
@@ -140,7 +140,8 @@ gusta
 
 마지막 명령이 [터미널 화면](docs/cli.md#터미널-화면)을 엽니다. 홈에서 바로 요청을 입력하거나 Ctrl+O로 프로젝트를 찾으세요. 폴더 이름으로 검색하고 →로 들어가거나 Enter로 열 수 있습니다. Tab을 누르면 최근 프로젝트가 나옵니다. `gusta run`은 바로 `agy`에서 `/gusta`를 엽니다. `gusta run -- "다음 기능을 기획해 줘"`처럼 요청도 같이 보낼 수 있습니다. `gusta` 자리에 `npx @haeram/gusta@latest`를 써도 됩니다.
 
-- **GUSTA에서 대화하기** · `claude`나 `codex`를 고르면 같은 화면에서 후속 질문을 이어갑니다. Ctrl+G로 두 에이전트에게 의견을 묻고 결과를 조정자와 공유하세요. 도구 자체 화면은 `gusta run`으로 엽니다.
+- **GUSTA에서 대화하기** · `claude`나 `codex`를 고르면 같은 화면에서 후속 질문을 이어갑니다. Ctrl+G로 두 에이전트에게 의견을 묻고 서로의 보고서를 검토하게 하거나, 결과를 조정자와 공유하세요. 도구 자체 화면은 `gusta run`으로 엽니다.
+- **팀 작업 관리** · Ctrl+G에서 태스크와 작업자, 검토자, 배정 한도를 고르고 실행안을 확인한 뒤 승인하세요. 대화를 닫은 후에도 `gusta work monitor`로 진행 상황과 질문을 확인할 수 있습니다.
 - **개발 도구에서 열기** · `claude`, `codex`, `agy`, `copilot`, `gemini`, `opencode` 중 설치한 도구를 고릅니다.
 - **GUSTA 내장 대화에서 열기** · `google`은 `agy`의 Google 구독 로그인을, [`openrouter`](docs/cli.md#openrouter-연결)는 API 키와 모델을 사용합니다. 기존 태스크를 대상으로 탐색·구현·리뷰를 조정합니다.
 - **일을 맡길 도구** · 어느 대화에서든 [같은 작업 명령](docs/cli.md#여러-에이전트에-맡기기)을 씁니다. 자동 실행과 한도 전환에는 `agents`에 정한 Claude Code·Codex를 씁니다. Google·OpenRouter는 작업별로 명시합니다.

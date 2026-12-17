@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.5
+
+Released: 2026-12-17.
+
+- Manage workers and reviewers from Ctrl+G. Select prerequisites together, limit concurrent workers and cap assignments, reviews and retries per run.
+- Inspect tasks, decisions, reviews and final verification with `gusta work monitor`. Reply to a pending question and resume the affected worker while other assignments continue.
+- Retry failed research requests or ask agents to cross-check one another’s findings. Pass committed dependency outcomes and limitations to downstream CLI workers with `work run --handoff`.
+- Connect the right-hand chat and work board in GUSTA for VS Code 0.2.0. Keep background jobs separate from the conversation, and review a fresh proposal if the execution plan changes.
+
 ## 0.23.4
 
 Released: 2026-12-17.

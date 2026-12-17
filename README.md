@@ -103,7 +103,7 @@ gusta check
 
 For skills alone, run `npx @haeram/gusta@latest install`. This leaves the shell's PATH unchanged.
 
-**VS Code** users can [install GUSTA](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) locally and run **GUSTA: Show Sidebar** from the Command Palette. For SSH projects, open the repository root and use the remote CLI for chat. See the [installation and update guide](vscode/README.md).
+**VS Code** 1.106+ users can [install GUSTA](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) on the local desktop. Run **F1 → GUSTA: Open Chat** for the chat and work board on the right. In an empty window choose a folder first. Use **GUSTA: Show Sidebar** for task documents and settings. In an SSH window, chat uses VS Code shell integration and GUSTA CLI 0.23.5+ in the remote project. See the [installation and update guide](vscode/README.md).
 
 Review and commit the installed skills in `.claude/skills/`, `.agents/skills/` and `.agents/gusta/` along with `.gusta-lock.json`. GUSTA starts implementation in a separate Git worktree, so it needs those files in Git.
 
@@ -138,7 +138,8 @@ gusta
 
 The last command opens the terminal UI. Type a request or press Ctrl+O to browse projects. Type to filter folders, press → to browse inside or Enter to open. Tab switches to recent projects. Run `gusta run` to open `/gusta` in `agy` directly. To include a request, run `gusta run -- "Plan the next feature"`. You can also use `npx @haeram/gusta@latest` in place of `gusta`.
 
-- **Chat inside GUSTA.** Select `claude` or `codex` to keep follow-up questions in the same terminal. Press Ctrl+G to consult both agents and share their findings with the coordinator. Use `gusta run` for the provider’s own interface.
+- **Chat inside GUSTA.** Select `claude` or `codex` to keep follow-up questions in the same terminal. Press Ctrl+G to consult both agents, ask them to cross-check reports or share results with the coordinator. Use `gusta run` for the provider’s own interface.
+- **Manage a team.** In the Ctrl+G menu, select tasks, choose workers and reviewers, and set a dispatch limit. Review each proposal before approving it. Use `gusta work monitor` to see progress and pending questions after closing chat.
 - **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
 - **Open GUSTA’s built-in chat.** Use `google` with your signed-in `agy` account or [`openrouter`](docs/cli.md#openrouter-연결) with an API key and model. Both coordinate research, implementation and review for existing tasks.
 - **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code and Codex in the order set by `agents`. Select Google or OpenRouter explicitly for each assignment.
