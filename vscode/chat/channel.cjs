@@ -1,17 +1,18 @@
 const { spawn } = require('node:child_process')
 
-const remoteHelp = '원격 터미널에서 gusta --version과 셸 통합을 확인하세요. npm install -g @haeram/gusta@latest 로 CLI를 업데이트할 수 있습니다.'
-const localHelp = '프로젝트가 있는 컴퓨터에서 Node.js 20 이상을 설치하고 VS Code를 다시 열어 주세요.'
-
 // One connection per conversation, never a generic command runner. The CLI
 // verifies its own cwd before it accepts the first message.
-function connectChat({ vscode, cli, protocol, folder, provider, model, access, receive, spawnChild = spawn, timeout = 15000 }) {
+function connectChat({ vscode, cli, protocol, folder, provider, model, access, language, conversation, receive, spawnChild = spawn, timeout = 15000 }) {
   const remote = folder.uri.scheme === 'vscode-remote'
   const cwd = remote ? folder.uri.path : folder.uri.fsPath
-  const help = remote ? remoteHelp : localHelp
+  const t = language?.t ?? (english => english)
+  const help = () => remote
+    ? t('Check gusta --version and shell integration on the remote host. Update with npm install -g @haeram/gusta@latest.',
+        '원격 터미널에서 gusta --version과 셸 통합을 확인하세요. npm install -g @haeram/gusta@latest 로 CLI를 업데이트할 수 있습니다.')
+    : t('Install Node.js 20+ on the project machine and reopen VS Code.', '프로젝트가 있는 컴퓨터에서 Node.js 20 이상을 설치하고 VS Code를 다시 열어 주세요.')
   const subscriptions = []
   let closed = false, greeted = false, ready = false, write, shutdown
-  const timer = setTimeout(() => fail('GUSTA에 연결하지 못했습니다. ' + help), timeout)
+  const timer = setTimeout(() => fail(t('Could not connect to GUSTA. ', 'GUSTA에 연결하지 못했습니다. ') + help()), timeout)
   timer.unref()
   function dispose() {
     if (closed) return
@@ -31,20 +32,20 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, access, r
       write(protocol.chatFrame(message))
       return true
     } catch {
-      fail('대화 메시지를 보낼 수 없습니다. ' + help)
+      fail(t('Could not send this message. ', '대화 메시지를 보낼 수 없습니다. ') + help())
       return false
     }
   }
   const decode = protocol.chatDecoder(event => {
     if (closed) return
     if (event.type === 'hello' && !greeted) {
-      if (event.version !== 1) return fail('지원하지 않는 연결 버전입니다. ' + help)
+      if (event.version !== 1) return fail(t('Unsupported protocol version. ', '지원하지 않는 연결 버전입니다. ') + help())
       greeted = true
-      write(protocol.chatFrame({ type: 'open', cwd, provider, model, access }))
+      write(protocol.chatFrame({ type: 'open', cwd, provider, model, access, conversation, language: language?.value }))
     } else if (event.type === 'fatal') fail(event.text)
     else if (event.type === 'ready' && greeted && !ready) {
-      if (model && event.model !== model) return fail('선택한 모델을 적용할 수 없습니다. ' + help)
-      if (event.access !== access || access && event.provider !== provider) return fail('선택한 조정자 권한을 적용할 수 없습니다. ' + help)
+      if (model && event.model !== model) return fail(t('Could not apply the selected model. ', '선택한 모델을 적용할 수 없습니다. ') + help())
+      if (event.access !== access || access && event.provider !== provider) return fail(t('Could not apply the selected coordinator access. ', '선택한 조정자 권한을 적용할 수 없습니다. ') + help())
       clearTimeout(timer)
       ready = true
       receive(event)
@@ -52,9 +53,9 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, access, r
   })
   function read(chunk) {
     if (closed) return
-    try { decode(chunk) } catch { fail('GUSTA 연결 데이터를 읽을 수 없습니다. ' + help) }
+    try { decode(chunk) } catch { fail(t('Could not read GUSTA connection data. ', 'GUSTA 연결 데이터를 읽을 수 없습니다. ') + help()) }
   }
-  const ended = () => fail(ready ? '대화 연결이 종료되었습니다. 실행 상태를 확인한 뒤 다시 연결하세요.' : help)
+  const ended = () => fail(ready ? t('Chat disconnected. Check progress before reconnecting.', '대화 연결이 종료되었습니다. 실행 상태를 확인한 뒤 다시 연결하세요.') : help())
 
   if (remote) {
     const { window } = vscode
