@@ -15,8 +15,12 @@ import { chatDecoder, chatFrame } from '../src/chat-frames.mjs'
 async function project(t) {
   const { root, temporary } = await fixture(t)
   const old = process.env.XDG_CONFIG_HOME
+  const oldState = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = path.join(temporary, 'state')
   process.env.XDG_CONFIG_HOME = path.join(temporary, 'config')
   t.after(() => {
+    if (oldState === undefined) delete process.env.XDG_STATE_HOME
+    else process.env.XDG_STATE_HOME = oldState
     if (old === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = old
   })
@@ -108,7 +112,7 @@ test('streaming coordinator resumes, isolates local data and reports each approv
   }
   await session.receive({ type: 'interrupt' })
   await request
-  assert.match(events.at(-1).text, /중단/)
+  assert.match(events.at(-1).text, /Request stopped/)
   assert.equal(events.at(-1).error, true)
   session.dispose()
 })
@@ -124,8 +128,8 @@ test('the project host offers model IDs only and preserves explicit models acros
   for (const [provider, model] of [['codex', 'test-coder'], ['claude', 'sonnet']]) {
     const session = await editorChat({ ...setup, env, provider, model })
     t.after(() => session.dispose())
-    assert.equal(events.at(-1).model, model)
-    assert.ok(events.at(-1).modelSelection)
+    assert.equal(events.at(-2).model, model)
+    assert.ok(events.at(-2).modelSelection)
     await session.receive({ type: 'models' })
     const catalog = events.at(-1)
     assert.deepEqual(catalog.models.codex, ['test-coder'])
@@ -163,8 +167,8 @@ test('only explicit editor access enables direct work and the mode survives resu
     for (const access of [undefined, 'plan', 'acceptEdits', 'bypass']) {
       const session = await editorChat({ ...setup, env, provider, model: 'example', access })
       t.after(() => session.dispose())
-      assert.equal(events.at(-1).defaultAccess, 'bypass')
-      assert.equal(events.at(-1).access, access)
+      assert.equal(events.at(-2).defaultAccess, 'bypass')
+      assert.equal(events.at(-2).access, access)
       for (const text of ['switch to the requested branch', 'verify the change']) await session.receive({ type: 'send', text })
       const pair = (await calls()).slice(-2)
       const writes = access === 'acceptEdits' || access === 'bypass'
@@ -196,7 +200,7 @@ test('only explicit editor access enables direct work and the mode survives resu
   }
   await vibeSettings({ root, set: ['permission-mode=acceptEdits'] })
   const chat = await editorChat(setup)
-  assert.equal(events.at(-1).defaultAccess, 'acceptEdits')
+  assert.equal(events.at(-2).defaultAccess, 'acceptEdits')
   chat.dispose()
 })
 
@@ -212,7 +216,7 @@ console.log('private@example.test\\taccount\\nprivate-key\\tkey\\n--option\\topt
 console.error('private diagnostic')`, { mode: 0o755 })
   const session = await editorChat({ targetRoot, env: { ...env, PATH: folder + path.delimiter + env.PATH, GOOGLE_API_KEY: 'private-key' }, emit })
   t.after(() => session.dispose())
-  assert.ok(events.at(-1).googleModels)
+  assert.ok(events.at(-2).googleModels)
   await session.receive({ type: 'models', provider: 'other' })
   await assert.rejects(readFile(log), { code: 'ENOENT' })
   for (let i = 0; i < 2; i++) {
@@ -238,7 +242,7 @@ test('packaged command supplies one interactive chat over pipes and shuts down o
     if (event.type === 'answer' || event.type === 'fatal') send({ type: 'close' })
   }))
   assert.deepEqual(await exited, [0, null], stderr)
-  assert.deepEqual(events.map(e => e.type), ['hello', 'ready', 'start', 'answer'])
+  assert.deepEqual(events.map(e => e.type), ['hello', 'ready', 'history', 'start', 'answer'])
   assert.match(events.at(-1).text, /scout/)
 })
 
@@ -268,4 +272,35 @@ test('editor monitoring keeps its own request id and does not consume a pending 
   assert.equal(events.at(-1).request, 5)
   assert.deepEqual(events.at(-1).result.tasks.map(t => t.id), ['T001'])
   assert.equal(events.filter(e => e.request === 4).length, 0)
+})
+test('editor shares a selected chat across providers and starts an independent new chat', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'codex')
+  await fakeCoordinator(root, 'claude')
+  const first = await editorChat({ ...setup, env, provider: 'codex' })
+  const { conversation } = events[0]
+  await first.receive({ type: 'send', text: 'remember the layout question' })
+  assert.equal(events.findLast(e => e.type === 'history').conversations[0].id, conversation)
+  first.dispose()
+  const next = await editorChat({ ...setup, env, provider: 'claude', conversation })
+  assert.equal(events.at(-1).messages[0].text, 'remember the layout question')
+  await next.receive({ type: 'send', text: 'continue that answer' })
+  assert.match((await calls()).at(-1).prompt, /remember the layout question/)
+  next.dispose()
+  await vibeSettings({ root, set: ['orchestrator=agy'] })
+  const third = await editorChat({ ...setup, env, conversation: 'new' })
+  assert.equal(events.at(-2).provider, 'google')
+  assert.notEqual(events.at(-1).conversation, conversation)
+  assert.deepEqual(events.at(-1).messages, [])
+  assert.equal(events.at(-1).conversations[0].count, 2)
+  await third.receive({ type: 'choices', action: 'list', request: 1 })
+  assert.deepEqual(events.at(-1).result.groups, [])
+  await third.receive({ type: 'choices', action: 'finish', request: 2 })
+  assert.equal(events.at(-1).request, 1)
+  await third.receive({ type: 'language', language: 'ko' })
+  await third.receive({ type: 'choices', action: 'select', request: 3, id: '../other', revision: '', selected: [] })
+  assert.match(events.at(-1).error, /새로 고침/)
+  assert.equal((await calls()).length, 2)
+  third.dispose()
 })

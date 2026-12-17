@@ -1,4 +1,5 @@
 const { spawn } = require('node:child_process')
+const { launcher } = require('./runtime.cjs')
 
 // One connection per conversation, never a generic command runner. The CLI
 // verifies its own cwd before it accepts the first message.
@@ -7,12 +8,13 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, access, l
   const cwd = remote ? folder.uri.path : folder.uri.fsPath
   const t = language?.t ?? (english => english)
   const help = () => remote
-    ? t('Check gusta --version and shell integration on the remote host. Update with npm install -g @haeram/gusta@latest.',
-        '원격 터미널에서 gusta --version과 셸 통합을 확인하세요. npm install -g @haeram/gusta@latest 로 CLI를 업데이트할 수 있습니다.')
+    ? t('Check Node.js 20+, shell integration and write access to the remote user cache.',
+        '원격 서버의 Node.js 20 이상, 셸 통합, 사용자 캐시 쓰기 권한을 확인하세요.')
     : t('Install Node.js 20+ on the project machine and reopen VS Code.', '프로젝트가 있는 컴퓨터에서 Node.js 20 이상을 설치하고 VS Code를 다시 열어 주세요.')
   const subscriptions = []
+  const runtime = remote && cli ? launcher(vscode, folder.uri, cli, 'chat --stdio') : null
   let closed = false, greeted = false, ready = false, write, shutdown
-  const timer = setTimeout(() => fail(t('Could not connect to GUSTA. ', 'GUSTA에 연결하지 못했습니다. ') + help()), timeout)
+  const timer = setTimeout(() => fail(t('Could not connect to GUSTA. ', 'GUSTA에 연결하지 못했습니다. ') + help()), runtime ? 45000 : timeout)
   timer.unref()
   function dispose() {
     if (closed) return
@@ -38,6 +40,10 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, access, l
   }
   const decode = protocol.chatDecoder(event => {
     if (closed) return
+    if (event.type === 'stage' && runtime && !greeted) {
+      runtime.stage(event).catch(() => fail(help()))
+      return
+    }
     if (event.type === 'hello' && !greeted) {
       if (event.version !== 1) return fail(t('Unsupported protocol version. ', '지원하지 않는 연결 버전입니다. ') + help())
       greeted = true
@@ -66,7 +72,7 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, access, l
     function launch(integration) {
       if (!integration || launched || closed) return
       launched = true
-      try { integration.executeCommand('gusta chat --stdio') } catch { ended() }
+      try { integration.executeCommand(runtime?.command ?? 'gusta chat --stdio') } catch { ended() }
     }
     subscriptions.push(
       window.onDidCloseTerminal(terminal => { if (terminal === term) ended() }),

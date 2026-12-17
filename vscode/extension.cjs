@@ -15,7 +15,7 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
   const cli = path.join(bundle, 'bin/gusta.mjs')
   const language = displayLanguage(context.globalState)
   const { t } = language
-  const remote = remoteProject(vscode, load, t)
+  const remote = remoteProject(vscode, load, t, cli)
   const isRemote = uri => uri?.scheme === 'vscode-remote'
   const folderId = folder => isRemote(folder.uri) ? folder.uri.toString() : folder.uri.fsPath
   const projectRoot = async folder => isRemote(folder.uri) ? folder.uri : settingsRoot({ targetRoot: folder.uri.fsPath })
@@ -144,7 +144,7 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
   function terminal(root, chat = false) {
     if (isRemote(root)) return remote.terminal(root, chat ? 'gusta tui --chat' : 'gusta tui')
     const args = chat ? ['tui', '--chat'] : ['tui']
-    window.createTerminal({ name: 'GUSTA', cwd: root, shellPath: 'node', shellArgs: [cli, ...args] }).show()
+    window.createTerminal({ name: 'GUSTA', cwd: root, env: { GUSTA_VSCODE: '1' }, shellPath: 'node', shellArgs: [cli, ...args] }).show()
   }
   async function run(root, ...args) {
     try { return (await execute('node', [cli, ...args], { cwd: root, windowsHide: true })).stdout.trim() }

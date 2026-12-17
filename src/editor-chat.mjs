@@ -11,6 +11,8 @@ import { googleModels } from './google.mjs'
 import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { translator } from './ui-language.mjs'
+import { openConversation } from './conversations.mjs'
 
 export const editorProviders = [...AGENT_TOOLS, ...CHAT_TOOLS]
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
@@ -26,13 +28,14 @@ export async function checkChatFolder(requested, cwd) {
   }
 }
 
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access }) {
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access, language = 'en', conversation: requested }) {
   checkCoordinatorEnvironment(env)
+  const t = translator(() => language)
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const { values } = await readSettings({ root })
-  const configured = values.orchestrator
-  const provider = choice || (editorProviders.includes(configured) ? configured : null)
+  const configured = values.orchestrator === 'agy' ? 'google' : values.orchestrator
+  const provider = choice === 'agy' ? 'google' : choice || (editorProviders.includes(configured) ? configured : null)
   if (provider && !editorProviders.includes(provider)) fail('지원하는 대화 도구를 선택하세요.')
   if (model !== undefined && !validChatModel(provider, model)) fail('조정자의 모델 ID를 확인하세요.')
   // SETTINGS suggests a selection. Only an explicit choice in the opening
@@ -48,8 +51,33 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000) })
   }
   const onScout = slot => send({ type: 'scout', ...slot })
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false })
-  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
+  const conversation = await openConversation(root, requested)
+  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation })
+  const initial = await conversation.snapshot()
+  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, choices: true, delegate: true, history: true,
+    conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
+  send({ type: 'history', ...initial })
+  // Choices are structured UI events, never fed to a provider or interpreted as commands.
+  let browsing = false
+  const discovery = new AbortController()
+  async function browse({ action, request, id, revision, selected }) {
+    if (!Number.isSafeInteger(request) || request < 0 || !['list', 'select', 'prepare', 'clear', 'dismiss', 'preview'].includes(action)) return
+    const reply = fields => send({ type: 'choices', request, ...fields })
+    if (browsing) return reply({ error: t('Already refreshing. Try again shortly.', '목록을 새로 고치는 중입니다. 잠시 후 다시 시도하세요.') })
+    browsing = true
+    try {
+      const { choices } = await import('./choices.mjs')
+      if (disposed) return
+      const { prepared, ...result } = await choices({ targetRoot: root, action, id, revision, selected, language, signal: discovery.signal })
+      // Keep verification commands local. Bound large catalogs before framing over a remote PTY.
+      if (Buffer.byteLength(JSON.stringify(result)) > 740000) {
+        return reply({ error: t('Use gusta choices serve to review this large collection.', '목록이 큽니다. gusta choices serve로 확인하세요.') })
+      }
+      reply({ result })
+    } catch (error) {
+      reply({ error: plain(error instanceof SkillPackageError ? error.message : t('Could not read Choices.', '선택 목록을 열지 못했습니다.')).slice(0, 800) })
+    } finally { browsing = false }
+  }
   let catalog, googleCatalog
   async function models(tool) {
     if (tool === 'google') {
@@ -95,11 +123,11 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim()) return
     line = line.trim()
     if (message.type === 'send' && line === '/approve') {
-      send({ type: 'notice', text: '실행안을 읽고 승인 버튼을 눌러 주세요.' })
+      send({ type: 'notice', text: t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.') })
       return
     }
     if (line.length > 24000) {
-      send({ type: 'notice', text: '메시지는 24,000자까지 보낼 수 있습니다.' })
+      send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }
     const speaker = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) ? provider : null
@@ -111,25 +139,35 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     let text, error = false
     try {
       text = await chat.turn(line, signal, message.expectedDecision)
+      if (line === '/clear' || chat.history) {
+        if (line === '/clear') await conversation.clear()
+        else await conversation.append({ user: line, answer: text, provider, history: chat.history })
+        send({ type: 'history', updated: true, ...await conversation.snapshot() })
+      }
     } catch (reason) {
       error = true
-      text = signal.aborted ? '요청을 중단했습니다.' : plain(reason.message).slice(0, 2400)
+      text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
       active = null
     }
     // A button is bound to one particular preview in one live process.
-    approval = chat.pending ? approval ?? { id: randomUUID(), ...chat.proposal } : null
+    approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
     send({ type: 'answer', text, error, approval, canShare: chat.canShare, nextRound: chat.nextRound,
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
   }
   return {
     async receive(message) {
       if (disposed) return
+      if (message.type === 'language') {
+        if (['en', 'ko'].includes(message.language)) language = message.language
+        return
+      }
+      if (message.type === 'choices') return browse(message)
       if (message.type === 'interrupt') return active?.abort()
       if (message.type === 'models') return models(message.provider)
       if (message.type === 'monitor') return monitor(message)
       return submit(message)
     },
-    dispose() { disposed = true; unwatch(); active?.abort() },
+    dispose() { disposed = true; unwatch(); active?.abort(); discovery.abort() },
   }
 }
