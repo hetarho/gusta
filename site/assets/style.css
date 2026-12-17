@@ -1896,6 +1896,99 @@ h2 i {
   margin: 0;
 }
 
+/* A local preview of the command. Only running it in a project changes that project. */
+.priorities {
+  min-inline-size: 0;
+  max-width: 60rem;
+  margin: 4.5rem auto 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.priorities legend {
+  padding-inline: 1rem;
+  color: var(--gold-hi);
+  font: 400 clamp(1.65rem, 4vw, 2.3rem)/1.2 var(--serif);
+  text-wrap: balance;
+}
+
+:lang(ko) .priorities legend {
+  font: 600 clamp(1.1rem, 3.3vw, 1.5rem)/1.5 var(--serif-ko);
+  letter-spacing: -0.03em;
+}
+
+.priorities-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  text-align: left;
+}
+
+@media (min-width: 48rem) {
+  .priorities-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.priorities label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 0.65rem;
+  align-content: start;
+  align-items: center;
+  padding: 1.15rem;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.priorities label:hover,
+.priorities label:has(:checked) {
+  border-color: var(--gold);
+}
+
+.priorities label:has(:checked) {
+  background: rgb(224 194 131 / 0.09);
+}
+
+.priorities input {
+  margin: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--gold);
+}
+
+.priorities strong {
+  color: var(--gold-hi);
+  font-size: 1.04rem;
+}
+
+.priorities small {
+  margin-left: 0.25rem;
+  color: var(--gold);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.priorities label span,
+.priorities p {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.priorities p {
+  margin: 1.6rem auto 0.8rem;
+}
+
+.priorities:has([value="speed"]:checked) .launch:not([data-mode="speed"]),
+.priorities:has([value="balanced"]:checked) .launch:not([data-mode="balanced"]),
+.priorities:has([value="tokens"]:checked) .launch:not([data-mode="tokens"]) {
+  display: none;
+}
+
 /* Commands: there are two. /gusta is the way through the museum. */
 
 .commands {

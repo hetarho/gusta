@@ -42,6 +42,8 @@ export const SETTINGS = {
     note: 'headless sessions the CLI starts to write code (vibe loop units, work run workers, gusta-sketch prototype variants, preflight probe): bypass = no permission prompts or sandbox, network allowed; acceptEdits = edits plus the allow-tool list only, Codex in its workspace-write sandbox (no network)' },
   'headless-mcp': { default: 'isolate', ...oneOf('isolate', 'inherit'),
     note: "MCP servers of the headless Claude sessions the CLI starts: isolate = none (no user, account or project .mcp.json servers); inherit = whatever the user's Claude setup loads, for projects whose headless sessions need MCP" },
+  'ab-mode': { default: 'balanced', ...oneOf('speed', 'balanced', 'tokens'),
+    note: 'prototype comparisons. speed starts independent variants together, balanced also shares selected code excerpts, tokens can wait for a shared file from another variant' },
   'usage-measurement': { default: false, ...oneOf(true, false),
     note: 'true = collect provider-reported CLI adapter usage and enable scoped native Claude start/report hooks; false = no measurement collection (preflight probes and unsupported hosts remain outside scope)' },
   observe: { default: false, ...oneOf(true, false),

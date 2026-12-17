@@ -206,6 +206,41 @@
             <p>For feel or performance, things you have to try, GUSTA offers a comparison, then builds two to six versions in real code. Open them side by side at desktop and mobile widths, try them, and pick one.</p>
           </li>
         </ol>
+        <fieldset class="priorities" data-reveal>
+          <legend>How should GUSTA build your prototypes?</legend>
+          <div class="priorities-list">
+            <label>
+              <input type="radio" name="ab-mode" value="speed">
+              <strong>Speed first</strong>
+              <span>Start every option at once. Each can proceed without waiting for another to finish.</span>
+            </label>
+            <label>
+              <input type="radio" name="ab-mode" value="balanced" checked>
+              <strong>Balanced <small>Default</small></strong>
+              <span>Share the relevant types and interfaces up front. All options still start together.</span>
+            </label>
+            <label>
+              <input type="radio" name="ab-mode" value="tokens">
+              <strong>Tokens first</strong>
+              <span>If only 1 and 3 need a file, build it in 1 and copy it to 3. Options 2 and 4 start right away.</span>
+            </label>
+          </div>
+          <p>Pick a priority and run the command in your project. It takes effect on your next comparison.</p>
+          <div aria-live="polite">
+            <div class="launch" data-mode="speed">
+              <code>gusta config set ab-mode speed</code>
+              <button type="button" hidden data-copy="gusta config set ab-mode speed" data-copied="Copied" aria-label="Speed first · Copy settings command">Copy</button>
+            </div>
+            <div class="launch" data-mode="balanced">
+              <code>gusta config set ab-mode balanced</code>
+              <button type="button" hidden data-copy="gusta config set ab-mode balanced" data-copied="Copied" aria-label="Balanced · Copy settings command">Copy</button>
+            </div>
+            <div class="launch" data-mode="tokens">
+              <code>gusta config set ab-mode tokens</code>
+              <button type="button" hidden data-copy="gusta config set ab-mode tokens" data-copied="Copied" aria-label="Tokens first · Copy settings command">Copy</button>
+            </div>
+          </div>
+        </fieldset>
       </div>
     </section>
 

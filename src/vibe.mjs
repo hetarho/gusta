@@ -598,7 +598,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
   const attention = shared?.ok ? integrationAttention(shared.state) : []
   const result = { schemaVersion: 1, ...(attention.length ? { attention } : {}), tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
-    settings: { land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, sessionPush: context?.branches.sessionPush, ...(settings.values['usage-measurement'] ? { 'usage-measurement': true } : {}), deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
+    settings: { 'ab-mode': settings.values['ab-mode'], land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, sessionPush: context?.branches.sessionPush, ...(settings.values['usage-measurement'] ? { 'usage-measurement': true } : {}), deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
     ...(settings.values.observe ? { observe: OBSERVE_HINT } : {}) }
   // Which way to go, from this checkout alone: the same answer for the whole status and for the
   // route section, which the entry skill reads before it has picked a skill.

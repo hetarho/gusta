@@ -11,8 +11,9 @@ import { runtimeRoot, canonicalDestination } from './work-runtime.mjs'
 import { atomicJSON, processAlive, controlTransaction } from './loop-control.mjs'
 import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
-import { readSetting, readSettings, permissionMode } from './settings.mjs'
+import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
+import { commonContext, planShares, receiveFiles, fileInstructions } from './ab-reuse.mjs'
 import { vibeLog } from './vibe-inbox.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
@@ -41,7 +42,7 @@ async function context(options) {
   const identity = `${path.basename(main)}-${createHash('sha256').update(workspace.git.commonDir).digest('hex').slice(0, 8)}`
   // copy: the comparison is kept on the remote under the rule of every work copy (SETTINGS session-push).
   const session = await vibeSession({ ...options, inspection: workspace })
-  return { root: workspace.git.root, main, identity, runtime: runtimeRoot(workspace), workspace, remote: session.remote, copy: session.branches.sessionPush }
+  return { root: workspace.git.root, main, identity, mode: session.settings.values['ab-mode'], runtime: runtimeRoot(workspace), workspace, remote: session.remote, copy: session.branches.sessionPush }
 }
 const recordFile = (ctx, slug) => path.join(ctx.runtime, 'ab', `${slug}.json`)
 const dirOf = (ctx, slug) => path.join(ctx.runtime, 'ab', slug)
@@ -331,10 +332,15 @@ export function scaffoldWarnings(modified) {
 // Paths whose net content differs between two commits.
 const netChanges = async (cwd, from, to) => fields(await git(cwd, ['diff', '--name-only', '-z', '--no-renames', from, to]))
 
+// Records created before comparison priorities had independent parallel sessions.
+const priority = record => ({ mode: record.mode ?? 'speed', ...(record.context ? { context: record.context } : {}) })
+
 export async function abStart(options = {}, injected = {}) {
   const deps = { inspect: inspectProviders, execute: executeAgentAdapter, copy: copyTree, ...injected }
   const ctx = await context(options), slug = slugOf(options)
   if (await exists(recordFile(ctx, slug))) fail(`비교 ${slug}가 이미 있습니다. vibe ab status ${slug} 또는 stop --remove 후 다시 시작하세요.`)
+  const mode = options.mode ?? ctx.mode
+  if (!SETTINGS['ab-mode'].accepts(mode)) fail(`--mode는 ${SETTINGS['ab-mode'].values} 중 하나입니다.`)
   const count = Number(options.variants ?? 2)
   if (!Number.isInteger(count) || count < 2 || count > NAMES.length) fail(`variants는 2~${NAMES.length}입니다.`)
   if ((await git(ctx.root, ['status', '--porcelain'])).trim()) fail('미커밋 변경이 있습니다. 변형은 커밋된 기준에서 시작합니다 — 사용자 변경을 먼저 정리하세요.')
@@ -350,9 +356,10 @@ export async function abStart(options = {}, injected = {}) {
   const brief = options.scaffoldPrompt ? await readFile(path.resolve(options.scaffoldPrompt), 'utf8') : null
   const session = brief ? await sessionOptions(ctx, options, deps) : null
   // prep: what resume needs to set the variants up again on another device.
-  const record = { schemaVersion: 1, slug, base: origin, createdAt: new Date().toISOString(), variants: {}, ...(shared.trim() ? { shared } : {}),
+  const record = { schemaVersion: 1, slug, base: origin, mode, ...(options.context?.length ? { context: [...new Set(options.context)] } : {}), createdAt: new Date().toISOString(), variants: {}, ...(shared.trim() ? { shared } : {}),
     prep: { ...(options.setup ? { setup: options.setup } : {}), ...(reuse.length ? { reuse } : {}), ...(copies.length ? { copy: copies } : {}), basePort: port } }
   const prep = { setup: options.setup, timeoutMs: options.timeoutMs, copy: deps.copy }
+  await commonContext(ctx.root, record)
   // start owns the record until it returns; its writes still take the lock so none interleaves with another command's.
   const store = () => locked(ctx, slug, () => save(ctx, record))
   for (const name of ['feedback.json', 'hub.json']) await rm(fileOf(ctx, slug, name), { force: true })
@@ -382,7 +389,7 @@ export async function abStart(options = {}, injected = {}) {
   const installed = depsReport(Object.fromEntries(await Promise.all(Object.entries(record.variants).map(async ([name, variant]) => [name, await prepare(ctx, slug, prep, { name, ...variant }, blockers)]))))
   const run = record.scaffoldRun
   const files = await scaffoldFiles(ctx.root, record), warnings = scaffoldWarnings(files.modified)
-  return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, base: record.base, ...(scaffold ? { origin, scaffold, scaffoldFiles: { added: files.added, modified: files.modified } } : {}),
+  return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(scaffold ? { origin, scaffold, scaffoldFiles: { added: files.added, modified: files.modified } } : {}),
     ...(warnings.length ? { scaffoldWarnings: warnings } : {}),
     ...(run ? { scaffoldRun: { summary: run.summary, view: run.view, path: run.path, ms: run.ms, usage: run.usage, log: run.log, promptPath: run.promptPath, ...(run.measurement ? { measurement: run.measurement } : {}) } } : {}),
     variants: Object.entries(record.variants).map(([name, variant]) => ({ variant: name, branch: variant.branch, path: variant.path, port: variant.port, url: urlOf(variant) })), ...installed.report })
@@ -402,25 +409,33 @@ function scaffoldRule(record, files) {
 // [scaffold rule][shared text] then [variant line][approach][follow-up]: everything before the variant
 // line is the same for every variant (one cacheable prefix), and a follow-up repeats the first run's
 // prompt before what is new, so a fresh session knows the goal and the approach it continues.
-function variantPrompt(record, name, files, { approach, followUp, note }) {
+function variantPrompt(record, name, files, { approach, followUp, note, context, instructions }) {
   const variant = record.variants[name], last = variant.runs.at(-1)
   return [scaffoldRule(record, files),
-    record.shared?.trim(), `Variant ${name} of ${record.slug}. $PORT for this variant: ${variant.port}.`, approach,
+    record.shared?.trim(), context,
+    record.mode === 'tokens' && 'Build only what is needed to compare the requested behavior. Preserve the checks. Skip unrelated polish and abstractions.',
+    `Variant ${name} of ${record.slug}. $PORT for this variant: ${variant.port}.`, instructions, approach,
     ...(followUp === undefined ? [] : [last && `Your last run's summary: ${last.summary}`, note && `The person's note on this variant: ${note}`,
       `Your branch already contains this work; change only what is asked.\n\nFollow-up request:\n${followUp}`])].filter(Boolean).join('\n\n')
 }
 
 // One variant session: a first run with its approach or a follow-up on the same branch. The result is
 // saved under the record lock as soon as the session ends.
-async function runVariant(ctx, record, name, session, deps, { approach, followUp }) {
+async function runVariant(ctx, record, name, session, deps, { approach, followUp, context, outgoing = [], incoming = [] }) {
   const slug = record.slug, variant = record.variants[name]
   // Only a hub note written after the last run is news to the session.
   const hubNote = followUp === undefined ? null : (await readFeedback(fileOf(ctx, slug, 'feedback.json'))).notes[name]
   const note = hubNote && Date.parse(hubNote.at) > Date.parse(variant.runs.at(-1).at) ? hubNote.note : null
   const files = await scaffoldFiles(ctx.root, record)
-  // The approach stays with the variant: a follow-up repeats it without the coordinator rewriting it.
-  const prompt = variantPrompt(record, name, files, { approach: approach ?? variant.approach, followUp, note })
-  const run = await busy(ctx, slug, [name], () => headless(deps.execute, session, { role: 'variant', cwd: variant.path, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true }))
+  const run = await busy(ctx, slug, [name], async () => {
+    const transfers = incoming.length ? await receiveFiles(ctx.root, record, name, incoming) : []
+    const instructions = fileInstructions(outgoing, transfers)
+    // Follow-ups rely on the current worktree, never on stale excerpts or a second copy.
+    const prompt = variantPrompt(record, name, files, { approach: approach ?? variant.approach, followUp, note,
+      context: variant.runs.length ? '' : context, instructions })
+    const result = await headless(deps.execute, session, { role: 'variant', cwd: variant.path, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true })
+    return transfers.length ? { ...result, transfers } : result
+  })
   if (followUp !== undefined) run.followUp = true
   const live = await update(ctx, slug, (current) => { current.variants[name].runs.push(run); if (approach !== undefined) current.variants[name].approach = approach })
   // A scaffold-line edit or copy is caught here, before the person compares: keep could not take the scaffold out cleanly.
@@ -434,6 +449,7 @@ export async function abRun(options = {}, injected = {}) {
   const deps = { inspect: inspectProviders, execute: executeAgentAdapter, ...injected }
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
   if (options.all) return runAll(ctx, record, options, deps)
+  if (options.share) fail('--share는 --all과 함께 사용합니다.')
   if (options.promptDir) fail('--prompt-dir는 --all과 함께 씁니다.')
   if (!options.variant) fail('--variant가 필요합니다(모든 변형을 한 번에: --all --prompt-dir <dir>).')
   const [name] = pick(record, options), variant = record.variants[name]
@@ -442,11 +458,12 @@ export async function abRun(options = {}, injected = {}) {
   const approach = options.promptFile ? await readFile(path.resolve(options.promptFile), 'utf8') : undefined
   const followUp = options.followUpFile ? await readFile(path.resolve(options.followUpFile), 'utf8') : undefined
   const session = await sessionOptions(ctx, options, deps)
-  const result = await runVariant(ctx, record, name, session, deps, { approach, followUp }).catch(async (error) => { throw await unsent(ctx, slug, error) })
-  return sent(ctx, slug, { schemaVersion: 1, slug, ...result })
+  const excerpt = variant.runs.length ? '' : await commonContext(ctx.root, record)
+  const result = await runVariant(ctx, record, name, session, deps, { approach, followUp, context: excerpt }).catch(async (error) => { throw await unsent(ctx, slug, error) })
+  return sent(ctx, slug, { schemaVersion: 1, slug, ...priority(record), ...result })
 }
 
-// --all: every variant with <dir>/<v>.md runs at once in this one process, so a background launch wakes
+// --all: only recipients wait for their own producers. One process means a background launch wakes
 // the coordinator once instead of once per variant. One failed session does not stop or drop the others.
 async function runAll(ctx, record, options, deps) {
   if (options.variant || options.promptFile || options.followUpFile) fail('--all은 --prompt-dir의 <v>.md로만 실행합니다(--variant·--prompt-file·--follow-up-file 없이).')
@@ -455,12 +472,25 @@ async function runAll(ctx, record, options, deps) {
   const found = await Promise.all(names.map(async (name) => [name, await readFile(path.resolve(options.promptDir, `${name}.md`), 'utf8').catch(() => null)]))
   const approaches = found.filter(([, text]) => text !== null), skipped = found.filter(([, text]) => text === null).map(([name]) => name)
   if (!approaches.length) fail(`${options.promptDir}에 변형 프롬프트가 없습니다: ${names.map((name) => `${name}.md`).join(', ')}`)
+  const prompts = new Map(approaches)
+  const shares = await planShares(ctx.root, record, prompts, options.share)
+  const context = approaches.some(([name]) => !record.variants[name].runs.length) ? await commonContext(ctx.root, record) : ''
   const session = await sessionOptions(ctx, options, deps)
   // The residue marks once, before the parallel runs that all check against them.
   if (record.scaffold) await scaffoldMarks(ctx, record, await scaffoldFiles(ctx.root, record))
-  const variants = await Promise.all(approaches.map(([name, approach]) => runVariant(ctx, record, name, session, deps, { approach }).catch((error) =>
-    ({ ok: false, variant: name, error: error.message, ...(error.details?.length ? { details: error.details } : {}) }))))
-  return sent(ctx, record.slug, { schemaVersion: 1, ok: variants.every((entry) => entry.ok), slug: record.slug, variants, skipped })
+  const jobs = new Map()
+  async function build(name) {
+    const outgoing = shares.filter(edge => edge.from === name)
+    const incoming = await Promise.all(shares.filter(edge => edge.to === name).map(async edge => ({ ...edge, result: await start(edge.from) })))
+    return runVariant(ctx, record, name, session, deps, { approach: prompts.get(name), context, incoming, outgoing })
+  }
+  function start(name) {
+    if (!jobs.has(name)) jobs.set(name, build(name).catch(error =>
+      ({ ok: false, variant: name, error: error.message, ...(error.details?.length ? { details: error.details } : {}) })))
+    return jobs.get(name)
+  }
+  const variants = await Promise.all([...prompts.keys()].map(start))
+  return sent(ctx, record.slug, { schemaVersion: 1, ok: variants.every((entry) => entry.ok), slug: record.slug, ...priority(record), variants, skipped })
 }
 
 // Ready means the screen answers: after the port listens, one GET of the variant's view path. A 5xx
@@ -674,7 +704,8 @@ async function described(ctx, record) {
   for (const [name, variant] of Object.entries(record.variants)) {
     const ahead = Number((await git(ctx.root, ['rev-list', '--count', `${record.base}..${variant.branch}`]).catch(() => '0')).trim())
     const serving = Boolean(variant.server?.pid && processAlive(variant.server.pid))
-    variants.push({ variant: name, branch: variant.branch, path: variant.path, url: urlOf(variant), serving, commits: ahead, last: variant.runs.at(-1) ? { outcome: variant.runs.at(-1).outcome, summary: variant.runs.at(-1).summary, view: variant.runs.at(-1).view } : null })
+    variants.push({ variant: name, branch: variant.branch, path: variant.path, url: urlOf(variant), serving, commits: ahead,
+      ...(variant.runs[0]?.transfers ? { transfers: variant.runs[0].transfers } : {}), last: variant.runs.at(-1) ? { outcome: variant.runs.at(-1).outcome, summary: variant.runs.at(-1).summary, view: variant.runs.at(-1).view } : null })
   }
   return variants
 }
@@ -682,7 +713,7 @@ export async function abStatus(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
   // The hub's notes and choice are what the person said; a choice is intent, keeping stays `ab keep`.
   const hub = record.hub?.url && processAlive(record.hub.pid) ? record.hub.url : null
-  return { schemaVersion: 1, ok: true, slug, base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), createdAt: record.createdAt, hub, feedback: await readFeedback(fileOf(ctx, slug, 'feedback.json')), variants: await described(ctx, record) }
+  return { schemaVersion: 1, ok: true, slug, ...priority(record), base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), createdAt: record.createdAt, hub, feedback: await readFeedback(fileOf(ctx, slug, 'feedback.json')), variants: await described(ctx, record) }
 }
 
 // The remote copy after a step: one publish at a time per comparison (a hub note may land while a run
@@ -711,7 +742,13 @@ async function unsent(ctx, slug, error) {
 }
 // While a host session edits a variant's worktree, publish leaves its uncommitted files alone.
 async function busy(ctx, slug, names, run) {
-  await update(ctx, slug, (live) => { for (const name of names) live.variants[name].active = process.pid })
+  await update(ctx, slug, (live) => {
+    for (const name of names) {
+      const variant = live.variants[name]
+      if (variant.active && processAlive(variant.active)) fail(`변형 ${name}은 이미 실행 중입니다.`)
+      variant.active = process.pid
+    }
+  })
   try { return await run() } finally {
     await update(ctx, slug, (live) => { for (const name of names) if (live.variants[name]?.active === process.pid) delete live.variants[name].active }).catch(() => {})
   }
@@ -782,7 +819,7 @@ export async function abResume(options = {}, injected = {}) {
   const installed = depsReport(Object.fromEntries(await Promise.all(resumed.map(async (name) => [name, await prepare(ctx, slug, prep, { name, ...record.variants[name] }, blockers)]))))
   const missing = []
   for (const file of resumed.length ? copies : []) if (!(await exists(path.join(ctx.root, file)))) missing.push(file)
-  return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), resumed, feedback,
+  return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), resumed, feedback,
     variants: await described(ctx, record), ...installed.report, ...(missing.length ? { copyMissing: missing } : {}),
     next: `서버와 hub는 기기마다 따로다: vibe ab serve ${slug} --command '<개발 서버>'로 이 기기에서 다시 띄운다.` })
 }
@@ -1026,7 +1063,8 @@ export async function abKeep(options = {}) {
   // The variants' remote copy goes once the reference is on the remote: until then it is the only copy there.
   const remoteCopy = pushed ? await dropRemote(ctx, slug, record, { branches: prune }) : null
   const residue = kept.residue ?? []
-  return { schemaVersion: 1, ok: true, slug, kept: name, branch, commit, base: record.origin ?? record.base, pushed, remote, ...(pushError ? { pushError } : {}), ...(remoteCopy ? { remoteCopy } : {}),
+  return { schemaVersion: 1, ok: true, slug, kept: name, ...priority(record),
+    ...(winner.runs[0]?.transfers ? { transfers: winner.runs[0].transfers } : {}), branch, commit, base: record.origin ?? record.base, pushed, remote, ...(pushError ? { pushError } : {}), ...(remoteCopy ? { remoteCopy } : {}),
     logLine: logged?.line ?? null, ...(logged?.error ? { logError: logged.error } : {}), summary: winner.runs.at(-1)?.summary ?? null, branches: prune ? [] : trees.map(([, tree]) => tree.branch),
     ...(kept.tree ? { scaffold: record.scaffold, scaffoldFiles: { added: files.added, modified: files.modified } } : {}),
     ...(kept.conflicts ? { scaffoldIncluded: { commit: record.scaffold, files: files.all, conflicts: kept.conflicts } } : {}),

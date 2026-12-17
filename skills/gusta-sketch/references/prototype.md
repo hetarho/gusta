@@ -11,6 +11,10 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 - UI 비교에 백엔드·인증·시드 데이터가 필요하면 있는 샌드박스(Storybook, ARCH의 mock 스위치)를 $PORT로 띄우고, 없으면 [scaffold](scaffold.md)를 읽고 쓴다.
 
 ## 2. 준비
+- `vibe status --json`의 settings.ab-mode를 따른다. 이번만 우선순위를 말했으면 start에 `--mode speed|balanced|tokens`를 준다. 이어갈 때는 `vibe ab status`의 mode를 따른다.
+- 속도 우선(speed)은 각 안을 바로 병렬로 만든다. 균형(balanced, 기본)·토큰 우선(tokens)은 이미 찾은 공통 타입·호출 계약만 start에 `--context <경로>:<시작줄>-<끝줄>`로 필요한 만큼 붙인다. 발췌는 합계 8 KiB 이내로 하고 이를 위한 탐색 세션은 열지 않는다.
+- 추천 방식과 비교할 차이는 개별 접근에만 쓴다. 비밀값은 발췌와 공통 글에 넣지 않는다.
+
 `vibe ab start <slug> --variants <n> --shared-file <공통> [--scaffold-prompt <file> | --scaffold <ref>] [--setup '<의존성 설치>'] [--reuse <의존성 폴더> ...] [--copy <미추적 파일> ...] --json`
 - 미커밋 변경으로 거절되면 사용자 변경을 임의로 커밋하지 않고 묻는다.
 - shared: 변형 공통 글 — 목표·제약·지킬 결정(`vibe brief` 블록)·볼 화면·완료 기준.
@@ -18,10 +22,12 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 - setup은 lockfile대로 설치(`npm ci` 등). `--copy`는 `.env.local`처럼 git에 없지만 실행에 필요한 파일만. `--reuse node_modules`(모노레포는 폴더마다)는 설치 대신 복사한다 — 오래된 설치·절대 symlink·postinstall 결과에 기대면 쓰지 않는다.
 
 ## 3. 병렬 구현 — 하위 세션
-변형마다 그 변형의 접근만 `<dir>/<v>.md`에 쓰고 동시에 띄운다:
+변형마다 그 변형의 접근을 `<dir>/<v>.md`에 쓴다.
+- tokens에서 두 안 이상이 같은 독립 모듈을 새로 만들 때만 첫 run에 `--share a:c:src/util.ts`처럼 작성 안·받을 안·경로를 지정한다(여럿이면 반복). 실익이 작은 중복, 비교 축, mock은 제외한다.
+- 두 안에 같은 파일 경로와 인터페이스를 적고, 받을 안도 복사 없이 구현할 수 있게 요구사항을 남긴다. 결과의 transfers에 skipped가 있으면 그 안의 동작을 확인한다.
 - 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번(`--provider`는 사용자가 고를 때만). 한 변형만은 `--variant <v> --prompt-file <file>`.
 - 결과에 scaffoldTouched·scaffoldResidue가 있으면 [scaffold](scaffold.md)대로 처리한다.
-- 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
+- 발췌·파일 전달이 없을 때만 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
 - 네이티브 하위 세션이 끝나면 `vibe ab publish <slug> --json`으로 변형을 커밋해 원격에 올린다.
 - 변형은 영향 단위 테스트와 빠른 검사만 돌린다.
 
@@ -35,6 +41,6 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 
 ## 5. 남기기
 - 다른 기기에서도 고르려면 `vibe ab publish <slug>`로 최신 비교를 올리고 GUSTA → Choices를 안내한다. `choices list --json`의 `showcase:<slug>` 안에서 선택한 변형과 `vibe ab status <slug>`의 비교·hub 선택을 대조한다. 변경되거나 선택이 다르면 임의로 keep하지 않는다.
-- 고르면 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
+- 고르면 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 재사용할 독립 파일이 있으면 4단계 태스크 impl notes에 경로를 남긴다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
 - `pushed:false`면 이유를 보고에 남긴다 — 다른 기기는 그 브랜치를 볼 수 없다. scaffoldIncluded·scaffoldResidue가 있으면 그 내용을 4단계 태스크 impl notes에 mock이라고 적는다. 실제 데이터 연결이 남았으면 4단계에서 태스크로 만든다.
 - 고르지 않고 끝내면 `vibe ab stop <slug> --remove`(미커밋 변경으로 거절되면 버릴지 묻는다). 나중에 보겠다면 서버·hub를 두고 `vibe ab status <slug>`의 hub URL을 다시 준다.

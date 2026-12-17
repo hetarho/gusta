@@ -27,7 +27,7 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../g
 - 모델 없이 재는 지표(대표 작업이 읽을 파일·바이트, 목표 코드까지 여는 파일 수, `vibe ab exec`의 검사 시간)로 먼저 거른다. 움직이지 않는 가설은 실행 측정 전에 버린다.
 
 ## 3. 변형과 측정
-- `vibe ab start <slug> --variants <가설 수+1> --json`: a는 손대지 않은 기준선, 나머지는 가설 하나씩. 준비·`vibe ab run`은 [gusta-sketch 프로토타입 2·3절](../gusta-sketch/references/prototype.md)대로 하되 가설 검증에 필요한 만큼만 바꾸고 동작을 보존한다.
+- `vibe ab start <slug> --variants <가설 수+1> --mode speed --json`: a는 손대지 않은 기준선, 나머지는 가설 하나씩. 준비·`vibe ab run`은 [gusta-sketch 프로토타입 2·3절](../gusta-sketch/references/prototype.md)대로 하되 공통 코드 발췌·파일 전달은 건너뛴다. 가설 검증에 필요한 만큼만 바꾸고 동작을 보존한다.
 - 측정은 `vibe ab bench <slug> --prompt-file <대표 작업> --repeat <n> --command '<acceptance 검사>' --json`을 백그라운드로 한 번 돌리고 기다리는 동안 모델을 부르지 않는다. 처음이면 `--variant a`로 cv부터 본다.
 - 지표·임계값은 [실험 루프](../gusta-self-improve-remote/references/experiments.md)처럼 측정 전에 고정한다. cv보다 작은 차이, 검사 실패·미완료가 섞인 차이는 미확정이다 — 반복을 늘릴지는 예산 안에서 사용자가 정한다.
 

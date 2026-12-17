@@ -42,6 +42,18 @@ GUSTA는 정해야 할 것이 생기면 따로 시키지 않아도 여러 안을
 
 고르지 않은 안은 제품에 들어가지 않습니다.
 
+### 프로토타입을 만들 때 무엇을 우선할까요?
+
+| 우선순위 | 여러 안을 만드는 방법 | 프로젝트 설정 |
+| --- | --- | --- |
+| 속도 우선 | 각 안이 다른 안의 구현을 기다리지 않고 동시에 시작합니다. | `/gusta config ab-mode speed` |
+| **균형 (기본)** | 기획 중 확인한 공통 타입과 호출 방법을 필요한 줄만 공유하고 동시에 시작합니다. | `/gusta config ab-mode balanced` |
+| 토큰 우선 | 공통 맥락에 더해, 여러 안에 필요한 독립 파일은 한 번만 만들고 해당 안에 복사합니다. | `/gusta config ab-mode tokens` |
+
+예를 들어 1·3안에만 같은 모듈이 필요하면 토큰 우선에서는 3안만 1안을 기다립니다. 2·4안은 곧바로 시작합니다. 복사한 뒤에는 각 안을 따로 수정할 수 있습니다. 비교할 차이와 검증 기준은 그대로 유지합니다.
+
+Codex에서는 `$gusta config ab-mode tokens`, 터미널에서는 `gusta config set ab-mode tokens`를 쓰세요. 새 비교부터 적용되며 기존 비교는 시작할 때의 설정을 유지합니다. [이번 비교만 변경하거나 공유할 파일 지정하기](docs/workflow.md#프로토타입--vibe-ab) · [6개 모델 실험과 한계](docs/history/variant-reuse/README.md)
+
 ## 두 가지 진입 스킬
 
 프로젝트 폴더에서 `npx @haeram/gusta@latest install`을 한 번 실행하세요. 새 대화에서 Claude Code와 Antigravity CLI는 `/gusta`, Codex는 `$gusta`로 시작합니다.

@@ -42,6 +42,18 @@ When something has to be decided, GUSTA offers several options without being ask
 
 Options you don't choose never reach the product.
 
+### Choose how to build prototypes
+
+| Priority | How GUSTA builds the options | Project setting |
+| --- | --- | --- |
+| Speed first | Start all options together. Each builds its own implementation. | `/gusta config ab-mode speed` |
+| **Balanced (default)** | Share short excerpts of types and interfaces found during planning, then start all options together. | `/gusta config ab-mode balanced` |
+| Tokens first | Also build an independent module once and copy it only to the options that need it. | `/gusta config ab-mode tokens` |
+
+If only options 1 and 3 need the same module, Tokens first lets 3 wait for 1 while 2 and 4 start immediately. Each copy can then evolve independently. The behavior you want to compare and the required checks stay the same.
+
+In Codex use `$gusta config ab-mode tokens`. In a terminal use `gusta config set ab-mode tokens`. The setting applies to new comparisons. Resuming a comparison preserves its original priority. [Override one comparison or choose files to share](docs/workflow.md#프로토타입--vibe-ab) · [Six-model pilot and limitations](docs/history/variant-reuse/README.md)
+
 ## Two entry skills
 
 Run `npx @haeram/gusta@latest install` once in your project. Start a new chat with `/gusta` in Claude Code or Antigravity CLI, or `$gusta` in Codex.

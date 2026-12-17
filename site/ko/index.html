@@ -205,6 +205,41 @@
             <p>동작감이나 성능처럼 써 봐야 아는 것은 GUSTA가 먼저 비교를 제안하고, 실제 코드로 두 개에서 여섯 개까지 만들어 옵니다. 데스크톱과 모바일 폭으로 나란히 띄워 써 보고 하나를 고릅니다.</p>
           </li>
         </ol>
+        <fieldset class="priorities" data-reveal>
+          <legend>프로토타입을 만들 때 무엇을 우선할까요?</legend>
+          <div class="priorities-list">
+            <label>
+              <input type="radio" name="ab-mode" value="speed">
+              <strong>속도 우선</strong>
+              <span>모든 안을 동시에 시작합니다. 다른 안이 완성될 때까지 기다릴 필요가 없습니다.</span>
+            </label>
+            <label>
+              <input type="radio" name="ab-mode" value="balanced" checked>
+              <strong>균형 <small>기본값</small></strong>
+              <span>공통 타입과 함수 사용법을 미리 공유합니다. 각 안은 동시에 구현을 시작합니다.</span>
+            </label>
+            <label>
+              <input type="radio" name="ab-mode" value="tokens">
+              <strong>토큰 우선</strong>
+              <span>1·3안만 같은 파일을 쓴다면 1안에서 한 번 만들고 3안에 복사합니다. 2·4안은 바로 시작합니다.</span>
+            </label>
+          </div>
+          <p>우선순위를 고르고 프로젝트 폴더에서 아래 명령을 실행하세요. 다음 비교부터 적용됩니다.</p>
+          <div aria-live="polite">
+            <div class="launch" data-mode="speed">
+              <code>gusta config set ab-mode speed</code>
+              <button type="button" hidden data-copy="gusta config set ab-mode speed" data-copied="복사 완료" aria-label="속도 우선 · 설정 명령 복사">복사</button>
+            </div>
+            <div class="launch" data-mode="balanced">
+              <code>gusta config set ab-mode balanced</code>
+              <button type="button" hidden data-copy="gusta config set ab-mode balanced" data-copied="복사 완료" aria-label="균형 · 설정 명령 복사">복사</button>
+            </div>
+            <div class="launch" data-mode="tokens">
+              <code>gusta config set ab-mode tokens</code>
+              <button type="button" hidden data-copy="gusta config set ab-mode tokens" data-copied="복사 완료" aria-label="토큰 우선 · 설정 명령 복사">복사</button>
+            </div>
+          </div>
+        </fieldset>
       </div>
     </section>
 

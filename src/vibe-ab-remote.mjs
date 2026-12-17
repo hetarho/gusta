@@ -10,7 +10,7 @@ import { heldSecrets, leakedCommits, refuseSecrets } from './secret-guard.mjs'
 const RECORD = 'record'
 export const recordBranch = (slug) => `ab/${slug}/${RECORD}`
 const heads = (slug) => `refs/heads/ab/${slug}/*`
-const RUN = ['at', 'provider', 'model', 'outcome', 'summary', 'view', 'path', 'commit', 'changed', 'ms', 'usage', 'followUp']
+const RUN = ['at', 'provider', 'model', 'outcome', 'summary', 'view', 'path', 'commit', 'changed', 'ms', 'usage', 'followUp', 'transfers']
 const take = (value, keys) => Object.fromEntries(keys.filter((key) => value?.[key] !== undefined).map((key) => [key, value[key]]))
 const text = (value) => `${JSON.stringify(value, null, 2)}\n`
 const reason = (error) => String(error.stderr || error.message).trim().slice(-400)
@@ -19,7 +19,7 @@ const reason = (error) => String(error.stderr || error.message).trim().slice(-40
 export function portable(record) {
   const run = (entry) => take(entry, RUN)
   return {
-    ...take(record, ['schemaVersion', 'slug', 'base', 'origin', 'scaffold', 'createdAt', 'shared', 'prep']),
+    ...take(record, ['schemaVersion', 'slug', 'base', 'origin', 'scaffold', 'createdAt', 'mode', 'context', 'shared', 'prep']),
     ...(record.scaffoldTree ? { scaffoldTree: { branch: record.scaffoldTree.branch } } : {}),
     ...(record.scaffoldRun ? { scaffoldRun: run(record.scaffoldRun) } : {}),
     variants: Object.fromEntries(Object.entries(record.variants).map(([name, variant]) => [name, {
