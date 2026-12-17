@@ -38,7 +38,7 @@ Other GUSTA workflows are available in the user's Claude or Codex skill session.
 ${routes}`
 }
 
-export function createChat({ root, provider, model, env, fetch }) {
+export function createChat({ root, provider, model, env, fetch, coordinator }) {
   let pending, last, guide
   const history = []
   const usage = { calls: 0, input: 0, output: 0, tokens: 0, cost: 0, priced: 0 }
@@ -47,6 +47,13 @@ export function createChat({ root, provider, model, env, fetch }) {
     return last
   }
   async function ask(request, shared, signal) {
+    if (coordinator) {
+      const text = await coordinator.ask(request, shared, signal)
+      usage.calls++
+      const proposal = text.match(/(?:^|\n)GUSTA_ACTION (\/(?:scout|start|run|stop) [^\n]+)$/u)
+      if (!proposal) return { action: 'answer', message: text }
+      return { ...localAction(proposal[1]), message: text.slice(0, proposal.index).trim() }
+    }
     guide ??= await instructions()
     const messages = [{ role: 'system', content: guide }, { role: 'user', content: JSON.stringify({ request, history, shared }) }]
     const result = await structuredReply({ provider, model, job: { role: 'orchestrator', workspace: root, timeoutMs: 120000 },
@@ -75,6 +82,7 @@ export function createChat({ root, provider, model, env, fetch }) {
     if (input === '/clear') {
       pending = last = undefined
       history.length = 0
+      coordinator?.clear()
       return '대화와 제안을 지웠습니다.'
     }
     if (input === '/cancel') {

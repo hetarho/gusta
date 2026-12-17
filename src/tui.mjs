@@ -1,80 +1,86 @@
 import { emitKeypressEvents } from 'node:readline'
-import { stripVTControlCharacters } from 'node:util'
+import { clean, renderMenu } from './tui-view.mjs'
+export { renderMenu } from './tui-view.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { createMenu } from './tui-model.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
-const clean = text => stripVTControlCharacters(String(text)).replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ' ')
-
-// Reserve two cells for wide characters and keep untrusted text out of ANSI.
-function fit(text, width, tail = false) {
-  const chars = [...clean(text)]
-  let cells = 0, result = ''
-  for (const char of tail ? chars.reverse() : chars) {
-    cells += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff01-\uff60\u{1f000}-\u{3ffff}]/u.test(char) ? 2 : 1
-    if (cells > width) break
-    result = tail ? char + result : result + char
-  }
-  return result
+function edit(page, value, cursor) {
+  page.cursor = cursor
+  if (page.filter) page.filter(value)
+  else page.text = value
 }
 
-export function renderMenu(ui, { columns = 80, rows = 24, color = true } = {}) {
-  const { page } = ui
-  const width = Math.max(1, Math.min(columns - 5, 96))
-  const paint = (style, value) => color ? `\x1b[${style}m${value}\x1b[0m` : value
-  const lines = []
-  const line = (text, style = '0') => lines.push('  ' + paint(style, fit(text, width)))
-  const editing = page.submit !== undefined
-  const height = Math.max(1, rows - 11)
-  const start = Math.max(0, Math.min(page.index - Math.floor(height / 2), page.items.length - height))
-  const counter = page.items.length > height ? `  ${page.index + 1}/${page.items.length}` : ''
-  line(`GUSTA  ${ui.version}     /     ${page.title}${counter}`, '1;36')
-  line(ui.location, '2')
-  if (page.subtitle) line(page.subtitle, '33')
-  line('─'.repeat(width), '2')
-  if (editing) line('› ' + fit(page.text, width - 4, true) + '▏', '1')
-  else page.items.slice(start, start + height).forEach((item, i) => {
-    const selected = i + start === page.index
-    line((selected ? '› ' : '  ') + item.label, selected ? '1;30;46' : '0')
-  })
-  line('')
-  const hint = page.message || page.hint || page.items[page.index]?.hint || ''
-  const parts = []
-  for (const part of hint.split('\n')) {
-    let rest = clean(part)
-    while (rest && parts.length < 3) {
-      const head = fit(rest, width)
-      if (!head) break
-      parts.push(head)
-      rest = rest.slice(head.length).trimStart()
-    }
-  }
-  for (const part of parts) line(part, page.message ? '33' : '0')
-  line('─'.repeat(width), '2')
-  line(editing ? 'Enter 확인   Esc 취소   Ctrl+U 지우기' : `↑↓ 이동   Enter 선택   ${page.toggle ? 'Tab 범위   ' : ''}Esc 뒤로   q 종료`, '36')
-  return '\x1b[H\x1b[J' + lines.slice(0, rows).join('\r\n')
+function insert(page, text) {
+  const chars = [...page.text]
+  const cursor = page.cursor ?? chars.length
+  edit(page, chars.slice(0, cursor).join('') + text + chars.slice(cursor).join(''), cursor + [...text].length)
 }
 
 export function handleKey(ui, text, key) {
   const page = ui.page
-  if (key.ctrl && key.name === 'c') { ui.done = true; return }
-  if (key.name === 'escape') return page.back()
+  const { name, ctrl } = key
+  if (ui.abort && (name === 'escape' || (ctrl && name === 'c'))) return ui.abort.abort()
+  if (ctrl && name === 'c') { ui.done = true; return }
+  if (name === 'escape') {
+    if (page.filter && page.text) return edit(page, '', 0)
+    return page.back()
+  }
   page.message = null
-  if (page.submit) {
-    if (key.name === 'return' || key.name === 'enter') return page.submit(page.text.trim())
-    if (key.name === 'backspace') page.text = [...page.text].slice(0, -1).join('')
-    else if (key.ctrl && key.name === 'u') page.text = ''
-    else if (text && !key.ctrl && !key.meta && !/[\x00-\x1f\x7f]/u.test(text)) page.text += text
+  if (ctrl && name === 'g') return page.team?.()
+  if (ctrl && name === 'o') return page.open?.()
+  if (name === 'tab') return page.toggle?.()
+  if (name === 'return' || name === 'enter') {
+    if (page.kind === 'detail') return page.back()
+    if (page.submit) return page.submit(page.text.trim())
+    return page.items[page.index]?.choose?.()
+  }
+  const folders = page.kind === 'folders'
+  if (folders) {
+    if (ctrl && name === 'l') return page.direct()
+    if (name === 'left' || (name === 'backspace' && !page.text)) return page.parent()
+    if (name === 'right') return page.enter()
+    if (name === 'delete' && page.recent) return page.remove()
+    if (text === '~' && !page.text) return page.home()
+    if (text === '.' && !page.text && !page.recent) return page.toggleHidden()
+  }
+  if (page.text !== undefined) {
+    const chars = [...page.text]
+    const cursor = Math.min(page.cursor ?? chars.length, chars.length)
+    if (ctrl && name === 'u') return edit(page, '', 0)
+    if (name === 'backspace' && cursor) {
+      chars.splice(cursor - 1, 1)
+      return edit(page, chars.join(''), cursor - 1)
+    }
+    if (name === 'delete') {
+      chars.splice(cursor, 1)
+      return edit(page, chars.join(''), cursor)
+    }
+    if (name === 'left') { page.cursor = Math.max(0, cursor - 1); return }
+    if (name === 'right') { page.cursor = Math.min(chars.length, cursor + 1); return }
+    if (page.text && !folders && ['home', 'end'].includes(name)) {
+      page.cursor = name === 'home' ? 0 : chars.length
+      return
+    }
+    if (text && !ctrl && !key.meta && !/[\x00-\x1f\x7f]/u.test(text)) return insert(page, text)
+  } else if (name === 'q') { ui.done = true; return }
+  if (page.content !== undefined) {
+    const end = page.maxOffset ?? 0
+    const stride = Math.max(1, (page.height ?? 2) - 1)
+    const step = { up: -1, down: 1, pageup: -stride, pagedown: stride }[name]
+    if (step) page.offset = Math.max(0, Math.min(page.offset, end) + step)
+    if (name === 'home') page.offset = 0
+    if (name === 'end' || page.offset >= end) page.offset = page.kind === 'chat' ? Infinity : end
     return
   }
-  if (key.name === 'q') ui.done = true
-  if (key.name === 'tab') return page.toggle?.()
-  if (key.name === 'return' || key.name === 'enter') return page.items[page.index]?.choose?.()
   const count = page.items.length
-  if (['up', 'k'].includes(key.name)) page.index = (page.index + count - 1) % count
-  if (['down', 'j'].includes(key.name)) page.index = (page.index + 1) % count
-  if (key.name === 'home') page.index = 0
-  if (key.name === 'end') page.index = count - 1
+  if (!count) return
+  if (['up', 'k'].includes(name)) page.index = (page.index + count - 1) % count
+  if (['down', 'j'].includes(name)) page.index = (page.index + 1) % count
+  if (name === 'home') page.index = 0
+  if (name === 'end') page.index = count - 1
+  if (name === 'pageup') page.index = Math.max(0, page.index - 8)
+  if (name === 'pagedown') page.index = Math.min(count - 1, page.index + 8)
 }
 
 export async function runTUI(options = {}, { input = process.stdin, output = process.stdout } = {}) {
@@ -82,21 +88,22 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
   const ui = await createMenu(options)
   ui.version = (await getPackageInfo()).version
   const redraw = () => output.write(renderMenu(ui, { columns: output.columns || 80, rows: output.rows || 24, color: !Object.hasOwn(process.env, 'NO_COLOR') }))
+  ui.redraw = redraw
   const raw = Boolean(input.isRaw)
   emitKeypressEvents(input)
-  let finish, busy = false, pasting = false
+  let finish, busy = false, paste = null
   const closed = new Promise(resolve => { finish = resolve })
-  const interrupt = () => { ui.done = true; finish() }
+  const interrupt = () => { ui.done = true; ui.abort?.abort(); finish() }
   async function press(text, key) {
+    if (ui.abort && (key.name === 'escape' || (key.ctrl && key.name === 'c'))) return ui.abort.abort()
     if (key.ctrl && key.name === 'c') return interrupt()
     if (busy || ui.done) return
-    if (key.name === 'paste-start' || key.name === 'paste-end') {
-      pasting = key.name === 'paste-start'
-      if (!pasting) redraw()
-      return
-    }
-    if (pasting) {
-      if (ui.page.submit && text) ui.page.text += clean(text)
+    if (key.name === 'paste-start') { paste = ''; return }
+    if (paste !== null) {
+      if (key.name !== 'paste-end') { paste += text ?? ''; return }
+      if (ui.page.text !== undefined) insert(ui.page, clean(paste))
+      paste = null
+      redraw()
       return
     }
     busy = true

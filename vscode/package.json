@@ -3,7 +3,7 @@
   "displayName": "GUSTA",
   "description": "Browse GUSTA tasks, edit project and global settings, and start a terminal session.",
   "publisher": "haeram",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "repository": {"type": "git", "url": "https://github.com/hetarho/gusta.git", "directory": "vscode"},
   "engines": {"vscode": "^1.96.0"},

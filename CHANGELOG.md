@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.23.4
 
-- Open the terminal UI with `gusta`. Use `gusta run` to start a session directly.
+Released: 2026-12-17.
+
+- Open the full-screen terminal UI with `gusta`. Use Ctrl+O to browse folders and Tab for recent projects. Use `gusta run` to start a session directly.
+- Press Enter on a board task to read the original task and its dependencies.
+- Chat with Claude, Codex, Google or OpenRouter inside GUSTA. Use Ctrl+G to ask multiple agents, review a proposal, share results or assign work and review.
 - Use `gusta config` or `/gusta config` to manage settings. The CLI supports
   `list`, `get`, `set`, `unset` and `path`. Existing `preference` commands still work.
 - Open tasks, edit settings and launch a terminal session in the GUSTA VS Code extension.

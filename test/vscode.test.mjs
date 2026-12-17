@@ -92,9 +92,7 @@ test('VS Code confirms install and scoped settings, restores inheritance, and la
   await commands['gusta.install']()
   await commands['gusta.check']()
   assert.match(messages.at(-1), /스킬 동기화 상태 정상/)
-  const request = 'text; echo "$HOME"'
-  answers.push(request)
   await commands['gusta.run']()
   assert.equal(terminals[0].shellPath, 'node')
-  assert.deepEqual(terminals[0].shellArgs.slice(1), ['run', '--', request])
+  assert.deepEqual(terminals[0].shellArgs.slice(1), ['tui', '--chat'])
 })

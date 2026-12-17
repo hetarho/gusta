@@ -11,7 +11,7 @@ import { inspectWorkspace } from './workspace.mjs'
 
 // Skill entry never calls this launcher. The terminal opens exactly one interactive
 // conversation, independent of task routing, with the user's own CLI permissions.
-export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, model }, deps = {}) {
+export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model }, deps = {}) {
   const { env = process.env, launch = spawn } = deps
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
@@ -33,6 +33,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     } else {
       model = dryRun && model === undefined && !env.OPENROUTER_MODEL ? null : openRouterModel({ env, dryRun }, model)
     }
+    if (embedded) return { root, orchestrator: provider, model }
     if (dryRun) return { schemaVersion: 1, dryRun, root, orchestrator: provider, entry: 'builtin', model, [provider]: status, modelRequests: 0 }
     const { runChat } = await import('./chat.mjs')
     return runChat({ root, provider, model, request, env: { ...env, GUSTA_ORCHESTRATOR: provider } }, deps)
@@ -48,7 +49,9 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
       if ((await stat(path.join(root, candidate))).isFile()) { skill = candidate; break }
     } catch (error) { if (error.code !== 'ENOENT') throw error }
   }
+  if (embedded && !client) return { root, orchestrator: provider, skill }
   if (!skill) throw new SkillPackageError(`${candidates.join(' 또는 ')}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
+  if (embedded) return { root, orchestrator: provider, external: true }
   if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, modelRequests: 0 }
   const prompt = request ? `${entry} ${request}` : entry
   const exitCode = await new Promise((resolve, reject) => {

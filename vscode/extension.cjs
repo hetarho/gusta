@@ -128,12 +128,7 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
   }
 
   command('open', withProject(root => terminal(root, ['tui'])))
-  command('run', withProject(async root => {
-    const plan = JSON.parse(await run(root, 'run', '--dry-run'))
-    const request = await window.showInputBox({ title: 'Start Session · ' + plan.orchestrator,
-      prompt: 'Enter a request. Leaving this empty can start pending work.' })
-    if (request !== undefined) terminal(root, ['run', '--', request])
-  }))
+  command('run', withProject(root => terminal(root, ['tui', '--chat'])))
   command('install', withProject(async root => {
     const detail = await run(root, 'install', '--dry-run')
     if (await window.showWarningMessage('Install GUSTA skills?', { modal: true, detail }, 'Install') !== 'Install') return

@@ -116,7 +116,7 @@ export async function prepareAction(intent, { root, env, signal }) {
       ...(context.length ? [`HEAD  ${expectedHead}`] : []),
       `${remote.join(', ')}  ${context.length ? '공유 파일  ' + JSON.stringify(plan.context) : '질문만 전송'}`,
     ] : []
-    if (remote.length && providers.some(name => !CHAT_TOOLS.includes(name))) changes.push('Claude·Codex는 작업 공간을 직접 읽을 수 있습니다.')
+    if (providers.some(name => !CHAT_TOOLS.includes(name))) changes.push('Claude·Codex는 작업 공간을 직접 읽을 수 있습니다.')
     return preview([`병렬 탐색  최대 ${plan.parallel}개 동시 실행`, ...slots(plan.slots),
       `질문  ${JSON.stringify(question)}`, ...changes], async () => {
       const result = await workScout(options)

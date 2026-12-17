@@ -14,7 +14,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
 
 사용법:
   gusta                             터미널 화면 열기 (설정 · 작업 보드 · 대화 시작)
-  gusta tui [--target <path>]       다른 프로젝트에서 열기
+  gusta tui [--target <path>] [--chat]  프로젝트 또는 대화 열기
   gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
                                     예) gusta config set --global orchestrator codex
   gusta run [--target <path>] [--model <id>] [--dry-run] [-- <요청>]
@@ -156,10 +156,12 @@ async function main() {
   const bare = process.argv.length === 2
   if (command === 'tui' || (bare && process.stdin.isTTY && process.stdout.isTTY)) {
     if (rawArgs.includes('--help') || rawArgs.includes('-h')) return process.stdout.write(HELP)
+    const chat = rawArgs.indexOf('--chat')
+    if (chat >= 0) rawArgs.splice(chat, 1)
     if (rawArgs.length && !(rawArgs.length === 2 && rawArgs[0] === '--target') && !(rawArgs.length === 1 && /^--target=.+/.test(rawArgs[0]))) {
-      throw new SkillPackageError('gusta tui [--target <경로>]')
+      throw new SkillPackageError('gusta tui [--target <경로>] [--chat]')
     }
-    return (await import('../src/tui.mjs')).runTUI(parseOptions(rawArgs, 'tui'))
+    return (await import('../src/tui.mjs')).runTUI({ ...parseOptions(rawArgs, 'tui'), screen: chat >= 0 ? 'chat' : 'home' })
   }
   if (bare || command === 'run') {
     const separator = rawArgs.indexOf('--')

@@ -136,8 +136,9 @@ gusta run --dry-run
 gusta
 ```
 
-The last command opens the terminal UI. Use the arrow keys and Enter to edit settings, browse tasks or start a session. Run `gusta run` to open `/gusta` in `agy` directly. To include a request, run `gusta run -- "Plan the next feature"`. You can also use `npx @haeram/gusta@latest` in place of `gusta`.
+The last command opens the terminal UI. Type a request or press Ctrl+O to browse projects. Type to filter folders, press → to browse inside or Enter to open. Tab switches to recent projects. Run `gusta run` to open `/gusta` in `agy` directly. To include a request, run `gusta run -- "Plan the next feature"`. You can also use `npx @haeram/gusta@latest` in place of `gusta`.
 
+- **Chat inside GUSTA.** Select `claude` or `codex` to keep follow-up questions in the same terminal. Press Ctrl+G to consult both agents and share their findings with the coordinator. Use `gusta run` for the provider’s own interface.
 - **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
 - **Open GUSTA’s built-in chat.** Use `google` with your signed-in `agy` account or [`openrouter`](docs/cli.md#openrouter-연결) with an API key and model. Both coordinate research, implementation and review for existing tasks.
 - **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code and Codex in the order set by `agents`. Select Google or OpenRouter explicitly for each assignment.
