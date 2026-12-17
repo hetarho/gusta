@@ -228,8 +228,24 @@ const allowed = {
 const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
-  yammy: async (options) => (await import('./vibe-yammy.mjs')).vibeYammy(options),
-  integration: async (options) => (await import('./integration-run.mjs')).vibeIntegration(options),
+  yammy: async options => {
+    const result = await (await import('./vibe-yammy.mjs')).vibeYammy(options)
+    if (options.step !== 'close' || !result.ok) return result
+    try {
+      const { choices } = await import('./choices.mjs')
+      const language = await (await import('./ui-language.mjs')).readUiLanguage()
+      const targetRoot = options.targetRoot, id = 'yammy:' + options.tag
+      const { groups } = await choices({ targetRoot, language })
+      if (groups.some(g => g.id === id)) result.gallery = await choices({ targetRoot, language, id, action: 'preview' })
+    } catch { result.gallery = { retry: 'gusta choices serve' } }
+    return result
+  },
+  integration: async (options) => {
+    const result = await (await import('./integration-run.mjs')).vibeIntegration(options)
+    if (!result?.verified || !result.landed) return result
+    return (await import('./choice-finish.mjs')).afterChoiceLanding(options, result)
+      .catch(() => ({ ...result, choices: { cleaned: false } }))
+  },
   loop: async (options) => (await import('./vibe-loop.mjs')).vibeLoop(options),
   ci: async (options) => (await import('./vibe-ci.mjs')).vibeCIWait(options),
   brief: async (options) => (await import('./vibe-brief.mjs')).vibeBrief(options),

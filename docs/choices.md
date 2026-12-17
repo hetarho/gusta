@@ -1,0 +1,28 @@
+# Choices
+
+Open **Choices** from GUSTA’s home screen or the VS Code chat panel. You can compare work before choosing a chat provider. Switch projects to see that project’s choices. Use **Refresh** to pick up work from another computer.
+
+- **Sketch** lists saved draft screens before the visualization stage closes, and unresolved ideas. Select any number to keep for the next planning conversation.
+- **Showcase** lists an active A/B comparison. Choose one approach. The planner checks the selection against the comparison before keeping the prototype as a task reference.
+- **Yammy** lists independently reviewed improvements, including the checks, changed files and commit behind each. Select one or more. **Prepare for review** applies only the selected changes in a separate local worktree. Your checkout stays on its current branch. Inspect the changes and finish verification before landing them.
+
+Saving a selection records intent. It grants no permission to run commands, merge, push code or deploy. **Archive** hides the current set and retains the work. A change to the alternatives requires a new decision.
+
+## Use another machine
+
+Save sketches with `gusta vibe sketch save`, publish comparisons with `gusta vibe ab publish`, and close Yammy with `gusta vibe yammy close`. With a Git remote and work sharing enabled, open the same repository on the other machine. GUSTA reads reviewed candidate commits, saved planning documents and comparison records directly from Git. It shares only choice identifiers and fingerprints in `refs/gusta/choices/`. A stale view cannot overwrite a newer selection. An offline view is for reading cached work. With sharing disabled, selections stay in this clone.
+
+Yammy opens a browser gallery on close when reviewed candidates are available. Copy `gallery.url` from the result, or run `gusta choices serve` to reopen it. The URL is private. On a remote host use VS Code’s port forwarding or SSH local forwarding. The gallery runs on loopback, uses the project’s saved data and stops after 30 minutes of inactivity. No preview site, server address, machine path or generated HTML is committed. Stop it early with `gusta choices stop`. You can always regenerate it on another machine.
+
+## Command line
+
+`gusta choices list --json` shows group IDs, revisions, available option IDs, saved selections and any prepared branch on this machine. Use the revision from the view you inspected. Select multiple options by repeating `--option`.
+
+```sh
+gusta choices select <group> --revision <revision> --option <id>
+gusta choices prepare <group> --revision <new-revision>
+gusta choices clear <group> --revision <revision>
+gusta choices dismiss <group> --revision <revision>
+```
+
+The coordinator uses the selected IDs when you ask it to continue. During review, compare the prepared changes with the project’s verification policy. Only the standard integration gate can complete a landing. After a verified landing, the integration command cleans up the selected Yammy copies already on the destination when `prune-branches` is enabled. Retry with `gusta choices finish <group> --revision <revision>` after a delayed push. Cleanup cannot remove local worktrees on another machine. Unselected candidates, other people’s branches and modified worktrees are preserved.

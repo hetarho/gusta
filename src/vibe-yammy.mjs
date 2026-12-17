@@ -139,13 +139,13 @@ async function saveItem(context, run, file, options, now) {
 
 // The final commit carries the receipt, so a fresh clone can curate work without
 // another device's runtime files. Never treat a local in-progress tip as a candidate.
-async function catalog(context, tag) {
+export async function yammyCatalog(context, tag, cache) {
   const { root, remote } = context
   const suffix = `yammy/${tag ? tag + '/' : ''}`
-  const local = `refs/heads/${suffix}`, tracking = `refs/remotes/${remote}/${suffix}`
+  const local = `refs/heads/${suffix}`, tracking = `${cache ?? 'refs/remotes/' + remote}/${suffix}`
   // A failed upload or a deleted remote choice must not be resurrected from a local stamp.
   const shared = Boolean(remote && context.branches.sessionPush)
-  if (shared) {
+  if (shared && !cache) {
     await runRemote(context, ['fetch', '--quiet', '--no-tags', '--prune', '--no-prune-tags', remote, `+${local}*:${tracking}*`])
   }
   const rows = await git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(subject)', local, ...(shared ? [tracking] : [])])
@@ -324,12 +324,12 @@ export async function vibeYammy(options = {}, { now = Date.now } = {}) {
   if (step === 'list') {
     // Beside the candidates, never among them: the runs another device can go on with, by tag.
     const runs = context.remote && context.branches.sessionPush ? (await remoteRuns(context).catch(() => [])).filter((run) => !tag || run.tag === tag) : []
-    return receipt({ candidates: await catalog(context, tag), ...(runs.length ? { runs: runs.map((run) => ({ ...run, ...(run.closed ? {} : { next: `vibe yammy open --tag ${run.tag}` }) })) } : {}) })
+    return receipt({ candidates: await yammyCatalog(context, tag), ...(runs.length ? { runs: runs.map((run) => ({ ...run, ...(run.closed ? {} : { next: `vibe yammy open --tag ${run.tag}` }) })) } : {}) })
   }
   if (step === 'journal') return journal(context, options)
   if (context.yammy) fail('원래 checkout에서 vibe yammy를 실행하세요.')
   if (await designOf(context.workspace)) fail('이 checkout의 디자인을 마친 뒤 실행하세요.')
-  if (step === 'pick') return pick(context, options, await catalog(context, tag))
+  if (step === 'pick') return pick(context, options, await yammyCatalog(context, tag))
   const file = runFile(context, tag)
   return controlTransaction(file, async () => {
     // Every step that changes the run or stops at it ends with the run as the file has it on the remote.

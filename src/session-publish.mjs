@@ -10,7 +10,7 @@ import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
-export const runRemote = async (context, args) => (await execute('git', ['-C', context.root, ...args], { encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS,
+export const runRemote = async (context, args, signal) => (await execute('git', ['-C', context.root, ...args], { encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS, signal,
   env: remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()) })).stdout
 
 // Why this checkout's branch carries no work copy, known before any remote call; null when it may.

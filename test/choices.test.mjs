@@ -1,0 +1,178 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { fixture, execute, git, configure } from './helpers/vibe-fixture.mjs'
+import { vibeSettings } from '../src/settings.mjs'
+import { choices, sketchAsset } from '../src/choices.mjs'
+import { vibeYammy } from '../src/vibe-yammy.mjs'
+import { abStart, abStop } from '../src/vibe-ab.mjs'
+import { vibeIntegration } from '../src/integration-run.mjs'
+
+const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+const act = (targetRoot, action = 'list', group, selected) => choices({ targetRoot, action, id: group?.id, revision: group?.revision, selected })
+
+async function setup(t, shared = true) {
+  const { temporary, root } = await fixture(t, 0)
+  await vibeSettings({ targetRoot: root, set: ['land=main', 'plan=main', 'agents=codex', 'version=off', 'session-push=' + shared] })
+  const dir = path.join(root, 'spec/ideation/sample')
+  await mkdir(dir, { recursive: true })
+  await writeFile(dir + '.md', '# IDEATION sample\n> st:open@260101 | stage:1 | Compare layouts\n## vision\nCompare two layouts\n## explored\n- [o] Compare\n## shape\n- flow: browse\n## views\n## domains\n## open\n')
+  for (const file of ['index', 'grid', 'rows']) await writeFile(path.join(dir, file + '.html'), '<h1>' + file + '</h1>')
+  await git(root, 'add', '.')
+  await git(root, 'commit', '-qm', 'drafts')
+  const origin = path.join(temporary, 'origin.git')
+  const other = path.join(temporary, 'other')
+  if (shared) {
+    await execute('git', ['init', '-q', '--bare', '-b', 'main', origin])
+    await git(root, 'remote', 'add', 'origin', origin)
+    await git(root, 'push', '-q', 'origin', 'main')
+    await execute('git', ['clone', '-q', origin, other])
+    await configure(other, temporary)
+  }
+  const run = (step, options) => vibeYammy({ targetRoot: root, tag: 'pick1', step, ...options })
+  async function save(item, name) {
+    await writeFile(path.join(item.targetRoot, name), 'done')
+    await git(item.targetRoot, 'add', '.')
+    await git(item.targetRoot, 'commit', '-qm', 'one change')
+    const head = await git(item.targetRoot, 'rev-parse', 'HEAD')
+    const file = path.join(temporary, name + '.json')
+    await writeFile(file, JSON.stringify({ head, title: name, evidence: 'less waiting', checks: 'verified', author: 'one',
+      reviewer: 'two', passed: true, verdict: 'approved', level: 'performance' }))
+    return (await run('save', { file })).saved
+  }
+  return { root, other, temporary, origin, run, save, dir }
+}
+
+test('two clones see the same saved sketches, reject stale selections and archive without deleting files', async t => {
+  const { root, other, dir, origin } = await setup(t)
+  const initial = await act(root)
+  assert.deepEqual(initial.warnings, [])
+  const group = initial.groups[0]
+  assert.equal(group.shared, true)
+  assert.deepEqual(group.options.map(o => o.id), ['grid.html', 'rows.html'])
+  assert.equal(await sketchAsset(root, group.id, group.revision, '../base'), null)
+  assert.equal(await sketchAsset(root, group.id, group.revision, 'grid.html'), '<h1>grid</h1>')
+  assert.deepEqual((await act(other)).groups[0], group)
+  await assert.rejects(act(root, 'select', group, ['unknown']), /valid options/)
+  await assert.rejects(act(root, 'select', group, ['rows.html', 'rows.html']), /valid options/)
+  const saved = (await act(other, 'select', group, ['rows.html'])).groups[0]
+  assert.deepEqual(saved.selected, ['rows.html'])
+  await assert.rejects(act(root, 'clear', group), /out of date/)
+  assert.deepEqual((await act(root)).groups[0], saved)
+  const decision = await git(origin, 'show', 'refs/gusta/choices/sketch/sample:selection.json')
+  assert.ok(!decision.includes(root) && !decision.includes(other) && !decision.includes('Compare layouts'))
+  await writeFile(path.join(dir, 'rows.html'), '<b>updated</b>')
+  await git(root, 'commit', '-qam', 'changed draft')
+  await git(root, 'push', 'origin', 'main')
+  await assert.rejects(act(other, 'select', saved, ['rows.html']), /out of date/)
+  const updated = (await act(other)).groups[0]
+  assert.deepEqual(updated.selected, [])
+  assert.equal(await sketchAsset(other, updated.id, updated.revision, 'rows.html'), '<b>updated</b>')
+  assert.deepEqual((await act(other, 'dismiss', updated)).groups, [])
+  assert.deepEqual((await act(root)).groups, [])
+  const archived = (await choices({ targetRoot: root, archived: true })).groups[0]
+  assert.ok(archived.archived)
+  assert.equal((await act(root, 'clear', archived)).groups.length, 1)
+  assert.equal(await readFile(path.join(other, 'spec/ideation/sample/rows.html'), 'utf8'), '<h1>rows</h1>')
+  assert.equal(await git(other, 'status', '--porcelain'), '')
+})
+
+test('Showcase loads comparison metadata on a second machine without executing setup or creating a worktree', async t => {
+  const { root, other } = await setup(t)
+  const result = await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
+  assert.ok(result.published.pushed, JSON.stringify(result.published))
+  const before = await git(other, 'worktree', 'list')
+  const group = (await act(other)).groups.find(g => g.kind === 'showcase')
+  assert.deepEqual(group.options.map(o => o.id), ['a', 'b'])
+  await assert.rejects(act(other, 'select', group, ['a', 'b']), /valid options/)
+  await act(other, 'select', group, ['b'])
+  assert.deepEqual((await act(root)).groups.find(g => g.id === group.id).selected, ['b'])
+  assert.equal(await git(other, 'worktree', 'list'), before)
+  await abStop({ targetRoot: root, slug: 'compare', remove: true })
+  assert.ok(!(await act(other)).groups.some(g => g.kind === 'showcase'))
+})
+
+test('Yammy choices survive provider and device changes, prepare only reviewed commits, and require landing before cleanup', async t => {
+  const { root, other, origin, run, save } = await setup(t)
+  const first = await run('open')
+  assert.equal((await act(other)).groups.some(g => g.kind === 'yammy'), false)
+  const saved = await save(first, 'first.txt')
+  const second = await save(await run('next'), 'second.txt')
+  await run('close')
+  const initial = (await act(other)).groups.find(g => g.kind === 'yammy')
+  assert.deepEqual(initial.options.map(o => o.id), [saved, second])
+  assert.deepEqual(initial.options[1].files, ['second.txt'])
+  const selected = (await act(other, 'select', initial, [second])).groups.find(g => g.kind === 'yammy')
+  assert.deepEqual((await act(root)).groups.find(g => g.id === initial.id).selected, [second])
+  const { prepared } = await act(other, 'prepare', selected)
+  assert.equal((await act(other, 'prepare', selected)).prepared.branch, prepared.branch)
+  assert.equal(await git(prepared.targetRoot, 'diff', '--name-only', prepared.base), 'second.txt')
+  assert.equal(await git(other, 'rev-parse', 'HEAD'), prepared.base)
+  await assert.rejects(act(other, 'finish', selected), /passed integration/)
+  const result = await vibeIntegration({ step: 'finish', targetRoot: prepared.targetRoot, tag: prepared.tag, solo: true, noPush: true, verify: ['node --version'] })
+  assert.ok(result.verified, JSON.stringify(result))
+  await assert.rejects(act(other, 'finish', selected), /destination/)
+  await git(other, 'push', 'origin', 'main')
+  const done = await act(other, 'finish', selected)
+  assert.deepEqual(done.groups.find(g => g.id === initial.id).options.map(o => o.id), [saved])
+  assert.equal(await git(origin, 'rev-parse', 'yammy/pick1/1'), saved)
+  await assert.rejects(git(origin, 'rev-parse', 'yammy/pick1/2'))
+  assert.equal(await git(other, 'status', '--porcelain'), '')
+})
+
+test('CLI selections, local-only sessions and persistent language do not require a provider or a remote', async t => {
+  const { root, temporary } = await setup(t, false)
+  const env = { ...process.env, XDG_CONFIG_HOME: path.join(temporary, 'config') }
+  const command = async (...args) => (await execute(process.execPath, [cli, ...args], { cwd: root, env })).stdout.trim()
+  assert.equal(await command('language'), 'en')
+  assert.match(await command('--help'), /Compare sketches/)
+  assert.equal(await command('language', 'ko'), 'ko')
+  assert.match(await command('--help'), /후보 비교/)
+  await assert.rejects(command('language', 'invalid'))
+  const [group] = JSON.parse(await command('choices', 'list', '--json')).groups
+  assert.equal(group.shared, false)
+  const receipt = await command('choices', 'select', group.id, '--revision', group.revision, '--option', 'grid.html', '--json')
+  assert.deepEqual(JSON.parse(receipt).groups[0].selected, ['grid.html'])
+  assert.match(JSON.parse(receipt).notice, /이 기기/)
+  await assert.rejects(command('choices', 'select', group.id, '--option', 'rows.html'))
+  assert.equal(await git(root, 'status', '--porcelain'), '')
+})
+
+test('a reviewed run opens one private gallery, restricts HTTP actions and retires its workspace after verified integration', async t => {
+  const { root, run, save } = await setup(t, false)
+  const command = async (cwd, ...args) => JSON.parse((await execute(process.execPath, [cli, ...args, '--json'], { cwd })).stdout)
+  const candidate = await run('open')
+  const commit = await save(candidate, 'small.txt')
+  const closed = await command(root, 'vibe', 'yammy', 'close', '--tag', 'pick1')
+  t.after(() => choices({ targetRoot: root, action: 'stop' }).catch(() => {}))
+  const { url } = closed.gallery
+  const { origin } = new URL(url)
+  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{48}\/$/)
+  assert.equal((await command(root, 'choices', 'serve')).url, url)
+  assert.equal((await fetch(origin)).status, 404)
+  assert.equal((await fetch(url + 'package.json')).status, 404)
+  const { groups } = await (await fetch(url + 'choices')).json()
+  const [sketch, yammy] = groups
+  const asset = url + 'view/sample/' + sketch.revision + '/grid.html'
+  const page = await fetch(asset)
+  assert.match(page.headers.get('content-security-policy'), /sandbox; default-src 'none'/)
+  assert.equal(await page.text(), '<h1>grid</h1>')
+  const post = (action, group, source = origin) => fetch(url + 'choices', {
+    method: 'POST', headers: { origin: source, 'x-gusta': 'choices', 'content-type': 'application/json' },
+    body: JSON.stringify({ action, id: group.id, revision: group.revision, selected: [commit] }),
+  })
+  assert.equal((await post('select', yammy, 'https://example.org')).status, 403)
+  assert.equal((await post('prepare', yammy)).status, 400)
+  assert.equal((await post('dismiss', sketch)).status, 200)
+  assert.equal((await fetch(asset)).status, 404)
+  const [selected] = (await (await post('select', yammy)).json()).groups
+  assert.equal((await post('select', yammy)).status, 409)
+  const { prepared } = await act(root, 'prepare', selected)
+  const result = await command(prepared.targetRoot, 'vibe', 'integration', 'finish', '--tag', prepared.tag, '--solo', '--verify', 'node --version')
+  assert.ok(result.choices?.cleaned, JSON.stringify(result.choices ?? result))
+  assert.deepEqual((await act(root)).groups, [])
+  await assert.rejects(readFile(path.join(candidate.targetRoot, 'small.txt')))
+  await assert.rejects(fetch(url))
+})

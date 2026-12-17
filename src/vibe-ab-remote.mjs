@@ -57,16 +57,17 @@ export async function publishComparison(context, { slug, record, feedback, branc
   try {
     const theirs = await listRemote(context, slug), expected = record.published?.remote === remote ? record.published.state : null
     const ahead = (theirs[name] ?? null) === (expected ?? null) ? [] : [name]
-    const secrets = await heldSecrets(root), pushes = []
+    const secrets = await heldSecrets(root), pushes = [], tips = {}
     for (const branch of branches) {
       const tip = (await git(root, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`])).trim()
+      tips[branch] = tip
       if (theirs[branch] === tip) continue
       if (theirs[branch] && (await git(root, ['merge-base', '--is-ancestor', theirs[branch], tip], [1, 128])) === null) { ahead.push(branch); continue }
       if ((await leakedCommits(root, null, tip, secrets, { remote })).length) return { pushed: false, reason: 'secret-leak', remote, ref: branch }
       pushes.push(`${tip}:refs/heads/${branch}`)
     }
     if (ahead.length) return { pushed: false, reason: 'remote-ahead', remote, refs: ahead, next: `vibe ab resume ${slug}` }
-    const files = { 'record.json': text(portable(record)), 'feedback.json': text(feedback) }
+    const files = { 'record.json': text(portable(record)), 'feedback.json': text(feedback), 'tips.json': text(tips) }
     if (await refuseSecrets(root, Object.values(files).join('\n'), 'record').then(() => false, () => true)) return { pushed: false, reason: 'secret-leak', remote, ref: name }
     const tree = await recordTree(root, files)
     let state = theirs[name] ?? null
