@@ -20,26 +20,6 @@ const store = {
   },
 }
 
-// Copy buttons stay hidden where the clipboard is unavailable.
-for (const button of document.querySelectorAll('[data-copy]')) {
-  if (!navigator.clipboard) continue
-  const label = button.textContent
-  button.hidden = false
-  button.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(button.dataset.copy)
-    } catch {
-      return
-    }
-    button.textContent = button.dataset.copied
-    button.classList.add('stamped')
-    setTimeout(() => {
-      button.textContent = label
-      button.classList.remove('stamped')
-    }, 1600)
-  })
-}
-
 // An explicit language choice is remembered, so the root page stops redirecting (lang.js).
 for (const link of document.querySelectorAll('[data-lang]')) {
   link.addEventListener('click', () => store.set('gusta-lang', link.dataset.lang))

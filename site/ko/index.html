@@ -39,7 +39,7 @@
         <span class="sections">
           <a href="#philosophy">철학</a>
           <a href="#see">보고 고르기</a>
-          <a href="#commands">명령어</a>
+          <a href="#skills">스킬</a>
           <a href="#name">이름</a>
           <a href="#start">시작</a>
         </span>
@@ -58,13 +58,12 @@
         <p class="motto" lang="la"><b>G</b>ustum <b>u</b>sque <b>s</b>ere, <b>t</b>uum <b>a</b>peri.</p>
         <p class="motto-meaning">취향을 늘 심어 가꾸고, 네 취향을 세상에 열어 보여라.</p>
         <p class="lead">AI가 여러 안을 만들어 보여 주고, 우리는 고릅니다. 우리의 취향이 곧 제품입니다.</p>
-        <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">
-          <span class="stub" aria-hidden="true">입장권</span>
-          <span class="pass">VS Code에서 설치 <span aria-hidden="true">↗</span></span>
-        </a>
-        <div class="launch">
-          <code>npx @haeram/gusta@latest</code>
-          <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="복사됨" aria-label="터미널 명령 복사">복사</button>
+        <div class="entry-points">
+          <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">
+            <span class="stub" aria-hidden="true">입장권</span>
+            <span class="pass">VS Code 확장 설치 <span aria-hidden="true">↗</span></span>
+          </a>
+          <a class="tui-link" href="#terminal">터미널 UI로 시작하기 <span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <a class="enter" href="#philosophy">박물관으로 들어가기</a>
@@ -75,7 +74,9 @@
         <p class="label" data-reveal>제1전시실 — 철학</p>
         <h2 data-reveal>사용자에게 전해지는 것은 결국 우리의 취향입니다.</h2>
         <p class="prose" data-reveal>음악도, 이미지도, 제품도 이제 AI가 만듭니다. 그래도 무엇을 틀고, 무엇을 걸고, 무엇을 내놓을지는 우리가 고릅니다.</p>
-        <p class="prose" data-reveal>큐레이터는 전시의 컨셉을 정하고, 걸 작품을 고르고, 보여 줄 순서를 정합니다. 제품도 그렇게 만듭니다. 아래에서 전시 하나를 직접 완성해 보세요.</p>
+        <p class="prose" data-reveal>큐레이터는 전시의 컨셉을 정하고, 걸 작품을 고르고, 보여 줄 순서를 정합니다. 제품도 그렇게 만듭니다.</p>
+        <p class="prose" data-reveal>GUSTA는 여러 안을 만들 때 공통 코드를 재사용해 토큰도 아낍니다. <small><a href="https://github.com/hetarho/gusta/blob/main/docs/history/variant-reuse/README.md">벤치마크 <span aria-hidden="true">↗</span></a></small></p>
+        <p class="prose" data-reveal>아래에서 전시 하나를 직접 완성해 보세요.</p>
       </div>
     </section>
 
@@ -103,7 +104,7 @@
       <div class="wrap">
         <section class="act" id="concept" data-reveal>
           <p class="step" aria-hidden="true">I</p>
-          <h3 class="foil">컨셉을 정한다</h3>
+          <h3 class="foil">컨셉을 정하세요.</h3>
           <p class="what">어떤 전시로 만들지</p>
           <p class="how">큰 틀부터 정합니다. 벽지와 음악을 고르면 이 박물관 전체가 그 컨셉으로 바뀝니다.</p>
           <fieldset class="options wallpapers">
@@ -125,7 +126,7 @@
 
         <section class="act" id="content" data-reveal>
           <p class="step" aria-hidden="true">II</p>
-          <h3 class="foil">콘텐츠를 고른다</h3>
+          <h3 class="foil">콘텐츠를 고르세요.</h3>
           <p class="what">그 안에 무엇을 담을지</p>
           <p class="how">AI가 만든 작품 열여덟 점입니다. 이 전시에 걸 작품을 다섯 점까지 고르세요. 고른 작품은 벽 앞에 쌓아 둡니다.</p>
           <p class="lock" data-lock="concept"><a href="#concept">먼저 컨셉을 정하세요.</a></p>
@@ -156,7 +157,7 @@
 
         <section class="act" id="order" data-reveal>
           <p class="step" aria-hidden="true">III</p>
-          <h3 class="foil">순서를 정한다</h3>
+          <h3 class="foil">순서를 정하세요.</h3>
           <p class="what">어떤 순서로 만나게 할지, 곧 UX</p>
           <p class="how">쌓아 둔 작품을 하나씩 꺼내 벽의 원하는 자리로 끌어다 거세요. 건 자리가 관람 순서입니다. 걸어 둔 작품도 끌어서 옮길 수 있습니다.</p>
           <p class="lock" data-lock="content"><a href="#content">먼저 작품을 고르세요.</a></p>
@@ -205,77 +206,25 @@
             <p>동작감이나 성능처럼 써 봐야 아는 것은 GUSTA가 먼저 비교를 제안하고, 실제 코드로 두 개에서 여섯 개까지 만들어 옵니다. 데스크톱과 모바일 폭으로 나란히 띄워 써 보고 하나를 고릅니다.</p>
           </li>
         </ol>
-        <fieldset class="priorities" data-reveal>
-          <legend>프로토타입을 만들 때 무엇을 우선할까요?</legend>
-          <div class="priorities-list">
-            <label>
-              <input type="radio" name="ab-mode" value="speed">
-              <strong>속도 우선</strong>
-              <span>모든 안을 동시에 시작합니다. 다른 안이 완성될 때까지 기다릴 필요가 없습니다.</span>
-            </label>
-            <label>
-              <input type="radio" name="ab-mode" value="balanced" checked>
-              <strong>균형 <small>기본값</small></strong>
-              <span>공통 타입과 함수 사용법을 미리 공유합니다. 각 안은 동시에 구현을 시작합니다.</span>
-            </label>
-            <label>
-              <input type="radio" name="ab-mode" value="tokens">
-              <strong>토큰 우선</strong>
-              <span>1·3안만 같은 파일을 쓴다면 1안에서 한 번 만들고 3안에 복사합니다. 2·4안은 바로 시작합니다.</span>
-            </label>
-          </div>
-          <p>우선순위를 고르고 프로젝트 폴더에서 아래 명령을 실행하세요. 다음 비교부터 적용됩니다.</p>
-          <div aria-live="polite">
-            <div class="launch" data-mode="speed">
-              <code>gusta config set ab-mode speed</code>
-              <button type="button" hidden data-copy="gusta config set ab-mode speed" data-copied="복사 완료" aria-label="속도 우선 · 설정 명령 복사">복사</button>
-            </div>
-            <div class="launch" data-mode="balanced">
-              <code>gusta config set ab-mode balanced</code>
-              <button type="button" hidden data-copy="gusta config set ab-mode balanced" data-copied="복사 완료" aria-label="균형 · 설정 명령 복사">복사</button>
-            </div>
-            <div class="launch" data-mode="tokens">
-              <code>gusta config set ab-mode tokens</code>
-              <button type="button" hidden data-copy="gusta config set ab-mode tokens" data-copied="복사 완료" aria-label="토큰 우선 · 설정 명령 복사">복사</button>
-            </div>
-          </div>
-        </fieldset>
       </div>
     </section>
 
-    <section class="room alt" id="commands">
+    <section class="room alt" id="skills">
       <div class="wrap">
-        <p class="label" data-reveal>제3전시실 — 명령어</p>
-        <h2 data-reveal>두 스킬로 시작합니다.</h2>
-        <p class="prose" data-reveal>Claude Code나 Codex에서 쓰려면 프로젝트 폴더에서 <code>npx @haeram/gusta@latest install</code>을 한 번 실행하고 새 대화를 여세요.</p>
-        <div class="commands">
+        <p class="label" data-reveal>제3전시실 — 두 가지 스킬</p>
+        <h2 data-reveal>오늘은 무엇을 해 볼까요?</h2>
+        <div class="skills">
           <article data-reveal>
-            <h3 class="foil">/gusta</h3>
-            <p class="what">말하면 GUSTA가 진행합니다</p>
-            <p>만들고 싶은 것을 한 문장으로 말하세요. 무엇을 물을지, 언제 여러 안을 보여 줄지, 언제 구현하고 테스트할지는 GUSTA가 정합니다.</p>
-            <code class="cmd">/gusta 목록에 날짜 필터가 있으면 좋겠어</code>
-            <ol class="does">
-              <li><b>묻습니다.</b>정해야 할 것만 골라 묻고, 정한 내용은 <code>spec/</code>에 남깁니다.</li>
-              <li><b>보여 줍니다.</b>봐야 정할 수 있는 것은 먼저 제안하고, 와이어프레임과 프로토타입 여러 안으로 가져옵니다.</li>
-              <li><b>만듭니다.</b>고른 대로 구현하고, 작업마다 테스트하고 커밋한 뒤 통합 검사를 실행합니다.</li>
-            </ol>
-            <p class="auto">매번 부르지 않아도 됩니다. 프로젝트에 GUSTA 안내를 넣어 두면, 프로젝트를 바꾸는 요청은 <code>/gusta</code>를 붙이지 않아도 GUSTA가 맡습니다.</p>
+            <h3>GUSTA</h3>
+            <p class="invitation">만들고 싶은 게 있으세요?</p>
+            <p>“목록을 날짜별로 보고 싶어요.” 이렇게 한 문장으로 시작하세요. GUSTA가 필요한 것만 묻고 여러 안을 보여 드려요. 마음에 드는 안을 고르면 구현하고 테스트합니다.</p>
+          </article>
+          <article data-reveal>
+            <h3>Yammy</h3>
+            <p class="invitation">가끔은 별미도 즐기고 싶으시죠?</p>
+            <p>“30분 동안 느린 곳을 찾아봐 줘요.” Yammy가 개선할 곳을 찾아 여러 안을 준비합니다. 효과와 테스트 결과를 살펴보고 마음에 드는 안만 골라 보세요.</p>
           </article>
         </div>
-        <aside class="special" data-reveal aria-labelledby="special">
-          <p class="seal" aria-hidden="true">별미</p>
-          <div class="card">
-            <p class="eyebrow">뮤지엄 카페 · 오늘의 별미</p>
-            <h3 id="special">/gusta-yammy</h3>
-            <p class="pitch">뭘 해야 할지 모르겠다면, 스스로 개선하도록 시켜 보세요.</p>
-            <p class="taste">별미를 맛볼 수도 있습니다.</p>
-            <p>기획도 할 일 목록도 필요 없습니다. 시간만 정해 두면 Yammy가 고칠 곳을 스스로 찾아 개선안을 한 접시씩 차려 놓습니다. 맛보고 마음에 드는 것만 고르세요. 고르지 않은 것은 제품에 들어가지 않습니다.</p>
-            <code class="cmd">/gusta-yammy</code>
-            <p class="small">시간을 말하지 않으면 최대 두 시간 동안 성능 개선을 찾습니다.</p>
-          </div>
-          <figure class="frame"><div class="canvas"><img src="../assets/img/see-candidates.webp" alt="작은 액자에 든 그래프 다섯 점이 한 줄로 걸려 있다. 그중 두 점에만 조명이 켜져 있고 금빛 리본이 달려 있다." width="1200" height="800" loading="lazy"></div></figure>
-        </aside>
-        <p class="note" data-reveal>Codex에서는 <code>$gusta</code>와 <code>$gusta-yammy</code>입니다. 자세한 흐름은 <a href="https://github.com/hetarho/gusta/blob/main/docs/workflow.md">개발 흐름 문서</a>에 있습니다.</p>
       </div>
     </section>
 
@@ -303,20 +252,17 @@
             <a class="frame" href="../assets/img/gusta-vscode.png" aria-label="크게 보기 · 작업 목록과 시안 선택을 함께 연 VS Code 화면">
               <span class="canvas"><img src="../assets/img/gusta-vscode.png" alt="작업 목록과 시안 선택을 함께 연 VS Code 화면" width="1200" height="800" loading="lazy"></span>
             </a>
-            <h3>VS Code</h3>
-            <p>프로젝트 열기 → <b>F1 → GUSTA: Open Chat</b> → <b>Choices</b>에서 시안 비교</p>
+            <h3>VS Code 확장</h3>
+            <p>편집기에서 GUSTA와 대화하고 <b>Choices</b>에서 시안을 비교하세요.</p>
             <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta"><span class="pass">VS Code에서 설치 <span aria-hidden="true">↗</span></span></a>
           </li>
-          <li data-reveal>
+          <li id="terminal" data-reveal>
             <a class="frame" href="../assets/img/gusta-terminal.png" aria-label="크게 보기 · 바로 가기와 작업 현황이 보이는 GUSTA 터미널 홈">
               <span class="canvas"><img src="../assets/img/gusta-terminal.png" alt="바로 가기와 작업 현황이 보이는 GUSTA 터미널 홈" width="1200" height="800" loading="lazy"></span>
             </a>
-            <h3>터미널</h3>
-            <p>아래 명령을 실행하고 <b>Ctrl+O</b>로 프로젝트를 여세요.</p>
-            <div class="launch">
-              <code>npx @haeram/gusta@latest</code>
-              <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="복사됨" aria-label="터미널 명령 복사">복사</button>
-            </div>
+            <h3>터미널 UI</h3>
+            <p>프로젝트를 열고 키보드로 대화와 작업 목록을 오가며 시안을 고르세요.</p>
+            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.ko.md#터미널에서-여러-도구에-맡기기"><span class="pass">터미널 UI 시작 안내 <span aria-hidden="true">↗</span></span></a>
           </li>
         </ul>
         <p class="requirements">VS Code 1.106 이상 · 터미널은 Git과 Node.js 20 이상 · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">원격 연결 안내</a></p>

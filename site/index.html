@@ -40,7 +40,7 @@
         <span class="sections">
           <a href="#philosophy">Philosophy</a>
           <a href="#see">See and choose</a>
-          <a href="#commands">Commands</a>
+          <a href="#skills">Skills</a>
           <a href="#name">Name</a>
           <a href="#start">Start</a>
         </span>
@@ -59,13 +59,12 @@
         <p class="motto" lang="la"><b>G</b>ustum <b>u</b>sque <b>s</b>ere, <b>t</b>uum <b>a</b>peri.</p>
         <p class="motto-meaning">Cultivate your taste continuously, and open yours to the world.</p>
         <p class="lead">AI makes several options and shows them to you. You choose. Our taste is the product.</p>
-        <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">
-          <span class="stub" aria-hidden="true">Admit one</span>
-          <span class="pass">Install in VS Code <span aria-hidden="true">↗</span></span>
-        </a>
-        <div class="launch">
-          <code>npx @haeram/gusta@latest</code>
-          <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="Copied" aria-label="Copy terminal command">Copy</button>
+        <div class="entry-points">
+          <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">
+            <span class="stub" aria-hidden="true">Admit one</span>
+            <span class="pass">Install in VS Code <span aria-hidden="true">↗</span></span>
+          </a>
+          <a class="tui-link" href="#terminal">Start in the terminal UI <span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <a class="enter" href="#philosophy">Enter the museum</a>
@@ -76,7 +75,9 @@
         <p class="label" data-reveal>Room I — Philosophy</p>
         <h2 data-reveal>What reaches people is our taste.</h2>
         <p class="prose" data-reveal>AI now makes the music, the images and the products. We still choose what to play, what to hang and what to ship.</p>
-        <p class="prose" data-reveal>A curator sets the concept of a show, chooses the works and decides the order people see them in. A product is made the same way. Put a show together below.</p>
+        <p class="prose" data-reveal>A curator sets the concept of a show, chooses the works and decides the order people see them in. A product is made the same way.</p>
+        <p class="prose" data-reveal>GUSTA also saves tokens by reusing code across prototypes. <small><a href="https://github.com/hetarho/gusta/blob/main/docs/history/variant-reuse/README.md">Benchmark <span aria-hidden="true">↗</span></a></small></p>
+        <p class="prose" data-reveal>Put a show together below.</p>
       </div>
     </section>
 
@@ -104,7 +105,7 @@
       <div class="wrap">
         <section class="act" id="concept" data-reveal>
           <p class="step" aria-hidden="true">I</p>
-          <h3 class="foil">Set the concept</h3>
+          <h3 class="foil">Set your concept.</h3>
           <p class="what">what kind of show this is</p>
           <p class="how">Start with the big picture. Choose the wallpaper and the music, and this whole museum changes to match.</p>
           <fieldset class="options wallpapers">
@@ -126,7 +127,7 @@
 
         <section class="act" id="content" data-reveal>
           <p class="step" aria-hidden="true">II</p>
-          <h3 class="foil">Choose the content</h3>
+          <h3 class="foil">Choose your content.</h3>
           <p class="what">what goes in it</p>
           <p class="how">AI made these eighteen works. Choose up to five for this show. The ones you choose are stacked by the wall.</p>
           <p class="lock" data-lock="concept"><a href="#concept">Set the concept first.</a></p>
@@ -157,7 +158,7 @@
 
         <section class="act" id="order" data-reveal>
           <p class="step" aria-hidden="true">III</p>
-          <h3 class="foil">Set the order</h3>
+          <h3 class="foil">Arrange your exhibition.</h3>
           <p class="what">the order people meet it in: the UX</p>
           <p class="how">Take the works off the stack one at a time and drag each to its place on the wall. Where you hang it is where people meet it. You can drag a hung work to move it, too.</p>
           <p class="lock" data-lock="content"><a href="#content">Choose the works first.</a></p>
@@ -206,77 +207,25 @@
             <p>For feel or performance, things you have to try, GUSTA offers a comparison, then builds two to six versions in real code. Open them side by side at desktop and mobile widths, try them, and pick one.</p>
           </li>
         </ol>
-        <fieldset class="priorities" data-reveal>
-          <legend>How should GUSTA build your prototypes?</legend>
-          <div class="priorities-list">
-            <label>
-              <input type="radio" name="ab-mode" value="speed">
-              <strong>Speed first</strong>
-              <span>Start every option at once. Each can proceed without waiting for another to finish.</span>
-            </label>
-            <label>
-              <input type="radio" name="ab-mode" value="balanced" checked>
-              <strong>Balanced <small>Default</small></strong>
-              <span>Share the relevant types and interfaces up front. All options still start together.</span>
-            </label>
-            <label>
-              <input type="radio" name="ab-mode" value="tokens">
-              <strong>Tokens first</strong>
-              <span>If only 1 and 3 need a file, build it in 1 and copy it to 3. Options 2 and 4 start right away.</span>
-            </label>
-          </div>
-          <p>Pick a priority and run the command in your project. It takes effect on your next comparison.</p>
-          <div aria-live="polite">
-            <div class="launch" data-mode="speed">
-              <code>gusta config set ab-mode speed</code>
-              <button type="button" hidden data-copy="gusta config set ab-mode speed" data-copied="Copied" aria-label="Speed first · Copy settings command">Copy</button>
-            </div>
-            <div class="launch" data-mode="balanced">
-              <code>gusta config set ab-mode balanced</code>
-              <button type="button" hidden data-copy="gusta config set ab-mode balanced" data-copied="Copied" aria-label="Balanced · Copy settings command">Copy</button>
-            </div>
-            <div class="launch" data-mode="tokens">
-              <code>gusta config set ab-mode tokens</code>
-              <button type="button" hidden data-copy="gusta config set ab-mode tokens" data-copied="Copied" aria-label="Tokens first · Copy settings command">Copy</button>
-            </div>
-          </div>
-        </fieldset>
       </div>
     </section>
 
-    <section class="room alt" id="commands">
+    <section class="room alt" id="skills">
       <div class="wrap">
-        <p class="label" data-reveal>Room III — Commands</p>
-        <h2 data-reveal>Start with two skills.</h2>
-        <p class="prose" data-reveal>To use the skills in Claude Code or Codex, run <code>npx @haeram/gusta@latest install</code> in your project once, then open a new chat.</p>
-        <div class="commands">
+        <p class="label" data-reveal>Room III — Two skills</p>
+        <h2 data-reveal>What would you like to do today?</h2>
+        <div class="skills">
           <article data-reveal>
-            <h3 class="foil">/gusta</h3>
-            <p class="what">say it, and GUSTA takes it from there</p>
-            <p>Say what you want to build in one sentence. GUSTA decides what to ask, when to show you options, and when to implement and test.</p>
-            <code class="cmd">/gusta I want to filter the list by date</code>
-            <ol class="does">
-              <li><b>It asks.</b>Only what needs deciding. The decisions stay in <code>spec/</code>.</li>
-              <li><b>It shows.</b>For anything you have to see, it offers several wireframes or prototypes and brings them to you.</li>
-              <li><b>It builds.</b>It implements what you chose, tests and commits each task, then runs the integration checks.</li>
-            </ol>
-            <p class="auto">You don’t have to call it every time. With the GUSTA note in your project, any request that changes the project goes through GUSTA, even without <code>/gusta</code>.</p>
+            <h3>GUSTA</h3>
+            <p class="invitation">Have something in mind?</p>
+            <p>“I’d like to filter this list by date.” Start with a sentence like that. GUSTA asks a few questions and shows you options. Pick one and GUSTA builds and tests it.</p>
+          </article>
+          <article data-reveal>
+            <h3>Yammy</h3>
+            <p class="invitation">In the mood for a little something special?</p>
+            <p>“Spend 30 minutes looking for slow spots.” Yammy finds places to improve and prepares several options. Review the impact and test results, then keep your favorites.</p>
           </article>
         </div>
-        <aside class="special" data-reveal aria-labelledby="special">
-          <p class="seal" aria-hidden="true">Special</p>
-          <div class="card">
-            <p class="eyebrow">Museum café · Today’s special</p>
-            <h3 id="special">/gusta-yammy</h3>
-            <p class="pitch">Not sure what to work on next? Let it improve the product on its own.</p>
-            <p class="taste">You might taste something special.</p>
-            <p>No plan and no task list. Set a time, and Yammy looks for what to improve and serves each idea on its own plate. Taste them and keep the ones you like. What you don’t choose never reaches the product.</p>
-            <code class="cmd">/gusta-yammy</code>
-            <p class="small">With no time given, it looks for performance improvements for up to two hours.</p>
-          </div>
-          <figure class="frame"><div class="canvas"><img src="assets/img/see-candidates.webp" alt="Five small framed charts in a row. Two are lit and carry a gold rosette." width="1200" height="800" loading="lazy"></div></figure>
-        </aside>
-        <p class="note" data-reveal>In Codex they are <code>$gusta</code> and <code>$gusta-yammy</code>. The full flow is in the <a href="https://github.com/hetarho/gusta/blob/main/docs/workflow.md">workflow guide</a> (Korean).</p>
       </div>
     </section>
 
@@ -304,20 +253,17 @@
             <a class="frame" href="assets/img/gusta-vscode.png" aria-label="Enlarge · VS Code with tasks on the left and GUSTA design choices on the right">
               <span class="canvas"><img src="assets/img/gusta-vscode.png" alt="VS Code with tasks on the left and GUSTA design choices on the right" width="1200" height="800" loading="lazy"></span>
             </a>
-            <h3>VS Code</h3>
-            <p>Open a project and run <b>F1 → GUSTA: Open Chat</b>. Compare designs in <b>Choices</b>.</p>
+            <h3>VS Code extension</h3>
+            <p>Chat in your editor and compare prototypes in <b>Choices</b>.</p>
             <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta"><span class="pass">Install in VS Code <span aria-hidden="true">↗</span></span></a>
           </li>
-          <li data-reveal>
+          <li id="terminal" data-reveal>
             <a class="frame" href="assets/img/gusta-terminal.png" aria-label="Enlarge · GUSTA terminal with shortcuts and task status">
               <span class="canvas"><img src="assets/img/gusta-terminal.png" alt="GUSTA terminal with shortcuts and task status" width="1200" height="800" loading="lazy"></span>
             </a>
-            <h3>Terminal</h3>
-            <p>Run this command and press <b>Ctrl+O</b> to open a project.</p>
-            <div class="launch">
-              <code>npx @haeram/gusta@latest</code>
-              <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="Copied" aria-label="Copy terminal command">Copy</button>
-            </div>
+            <h3>Terminal UI</h3>
+            <p>Use your keyboard to switch between chats, follow tasks and choose a prototype.</p>
+            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.md#coordinate-multiple-tools-from-the-terminal"><span class="pass">Terminal UI guide <span aria-hidden="true">↗</span></span></a>
           </li>
         </ul>
         <p class="requirements">VS Code 1.106+ · Git and Node.js 20+ for the terminal · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">Remote setup</a></p>

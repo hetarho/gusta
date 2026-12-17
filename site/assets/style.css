@@ -190,10 +190,6 @@ button:focus-visible {
   outline-offset: 3px;
 }
 
-code {
-  font: 500 0.88em var(--mono);
-}
-
 img {
   max-width: 100%;
 }
@@ -469,13 +465,12 @@ h1 {
   line-height: 1.5;
 }
 
-/* The ticket opens the published VS Code extension. */
+/* Entry points */
 
 .ticket {
   display: inline-flex;
   align-items: stretch;
   max-width: 100%;
-  margin-top: 2.1rem;
   background: var(--brass);
   color: var(--ink);
   text-decoration: none;
@@ -528,65 +523,19 @@ h1 {
   }
 }
 
-.launch {
-  display: inline-flex;
-  max-width: 100%;
+.entry-points {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem 0.7rem;
-  padding: 0.4rem 0.55rem 0.4rem 0.9rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.4rem;
-  color: var(--text);
-  background: rgb(20 14 10 / 0.75);
+  gap: 0.85rem 1.75rem;
+  margin-top: 2.1rem;
 }
 
-.hero .launch {
-  margin-top: 1.2rem;
-}
-
-.launch code {
-  font-size: clamp(0.72rem, 3vw, 0.9rem);
-}
-
-.launch code::before {
-  content: "$ ";
-  color: var(--gold);
-}
-
-.launch button {
-  padding: 0.42rem 0.7rem;
-  border: 0;
-  border-radius: 0.25rem;
-  background: rgb(224 194 131 / 0.14);
-  color: var(--gold-hi);
-  font: 600 0.8rem/1.2 var(--sans);
-  cursor: pointer;
-}
-
-.launch button:hover {
-  background: rgb(224 194 131 / 0.24);
-}
-
-.launch button.stamped {
-  animation: stamp 0.5s var(--ease);
-}
-
-@keyframes stamp {
-  0% {
-    transform: scale(1.5) rotate(-9deg);
-    opacity: 0;
-  }
-
-  60% {
-    transform: scale(0.94) rotate(-3deg);
-    opacity: 1;
-  }
-
-  100% {
-    transform: none;
-  }
+.tui-link {
+  padding: 0.65rem 0;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .enter {
@@ -697,6 +646,11 @@ h2 i {
 .prose {
   max-width: 36rem;
   margin: 1.5rem auto 0;
+}
+
+.prose small a {
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 /* Things arrive as you walk past (main.js adds .pre to what is still below the fold). */
@@ -1896,304 +1850,53 @@ h2 i {
   margin: 0;
 }
 
-/* A local preview of the command. Only running it in a project changes that project. */
-.priorities {
-  min-inline-size: 0;
-  max-width: 60rem;
-  margin: 4.5rem auto 0;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid var(--rule);
-}
+/* Both skills share the same frame. */
 
-.priorities legend {
-  padding-inline: 1rem;
-  color: var(--gold-hi);
-  font: 400 clamp(1.65rem, 4vw, 2.3rem)/1.2 var(--serif);
-  text-wrap: balance;
-}
-
-:lang(ko) .priorities legend {
-  font: 600 clamp(1.1rem, 3.3vw, 1.5rem)/1.5 var(--serif-ko);
-  letter-spacing: -0.03em;
-}
-
-.priorities-list {
+.skills {
   display: grid;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
-  text-align: left;
-}
-
-@media (min-width: 48rem) {
-  .priorities-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.priorities label {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.5rem 0.65rem;
-  align-content: start;
-  align-items: center;
-  padding: 1.15rem;
-  border: 1px solid var(--rule);
-  background: var(--panel);
-  cursor: pointer;
-}
-
-.priorities label:hover,
-.priorities label:has(:checked) {
-  border-color: var(--gold);
-}
-
-.priorities label:has(:checked) {
-  background: rgb(224 194 131 / 0.09);
-}
-
-.priorities input {
-  margin: 0;
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--gold);
-}
-
-.priorities strong {
-  color: var(--gold-hi);
-  font-size: 1.04rem;
-}
-
-.priorities small {
-  margin-left: 0.25rem;
-  color: var(--gold);
-  font-size: 0.76rem;
-  font-weight: 500;
-}
-
-.priorities label span,
-.priorities p {
-  grid-column: 2;
-  color: var(--muted);
-  font-size: 0.95rem;
-  line-height: 1.65;
-}
-
-.priorities p {
-  margin: 1.6rem auto 0.8rem;
-}
-
-.priorities:has([value="speed"]:checked) .launch:not([data-mode="speed"]),
-.priorities:has([value="balanced"]:checked) .launch:not([data-mode="balanced"]),
-.priorities:has([value="tokens"]:checked) .launch:not([data-mode="tokens"]) {
-  display: none;
-}
-
-/* Commands: there are two. /gusta is the way through the museum. */
-
-.commands {
-  max-width: 44rem;
+  gap: 2rem;
+  max-width: 58rem;
   margin: 3rem auto 0;
 }
 
-.commands article {
-  position: relative;
-  padding: 2.4rem 1.4rem 2.2rem;
-  border: 1px solid var(--rule);
-  background: var(--panel);
-}
-
-.commands h3 {
+.skills h3 {
   margin: 0;
-  font: 600 clamp(2rem, 6vw, 3.2rem)/1.15 var(--mono);
-  letter-spacing: -0.04em;
-}
-
-.commands .what {
-  margin-top: 0.5rem;
-}
-
-.commands article > p:not(.what) {
-  max-width: 30rem;
-  margin: 1.1rem auto 0;
-}
-
-.cmd {
-  display: inline-block;
-  max-width: 100%;
-  margin-top: 1.3rem;
-  padding: 0.35rem 0.75rem;
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  background: rgb(0 0 0 / 0.36);
   color: var(--gold-hi);
-  font-size: 0.84rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  font: 400 clamp(1.9rem, 3.2vw, 2.4rem)/1.25 var(--serif);
+  text-wrap: balance;
 }
 
-/* What GUSTA then does by itself. */
-.does {
-  max-width: 31rem;
-  margin: 1.9rem auto 0;
-  padding: 0;
-  border-top: 1px solid var(--rule);
-  list-style: none;
+.skills article {
+  padding: clamp(1.25rem, 3.5vw, 2.5rem);
+  border-block: 1px solid var(--rule);
 }
 
-.does li {
-  padding: 1rem 0 1.05rem;
-  border-bottom: 1px solid var(--rule);
-  font-size: 0.96rem;
+.skills p {
+  margin: 1rem auto 0;
+  max-width: 25rem;
+  text-wrap: pretty;
 }
 
-.does b {
-  display: block;
-  margin-bottom: 0.15rem;
+.skills .invitation {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.55;
   color: var(--gold);
-  font: 400 1.5rem/1.25 var(--serif);
+  text-wrap: balance;
 }
 
-:lang(ko) .does b {
-  font: 600 1.15rem/1.5 var(--serif-ko);
-  letter-spacing: -0.02em;
-}
-
-.commands article > .auto {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.commands code:not(.cmd),
-.note code {
-  color: var(--gold-hi);
-}
-
-/* Yammy is not a room of the museum: it is the café's special, on a paper menu card laid a little askew. */
-
-.special {
-  position: relative;
-  display: grid;
-  gap: 1.8rem 2.6rem;
-  align-items: center;
-  max-width: 54rem;
-  margin: 5rem auto 0;
-  padding: 2.4rem 1.4rem 2.5rem;
-  border: 1px solid #b89a5b;
-  outline: 1px solid rgb(120 90 40 / 0.45);
-  outline-offset: -0.5rem;
-  background: radial-gradient(120% 90% at 50% 0%, #fbf4e2, transparent 70%), linear-gradient(165deg, #f6ecd4, #e8d6ae);
-  color: #33241a;
-  box-shadow: 0 1.8rem 2.8rem -1.2rem rgb(0 0 0 / 0.9);
-  rotate: -1.1deg;
-}
-
-@media (min-width: 52rem) {
-  .special {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    padding: 2.8rem 2.8rem 2.9rem;
+@media (min-width: 46rem) {
+  .skills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    row-gap: 0;
   }
-}
 
-.special .eyebrow {
-  margin: 0;
-  color: #6b4f1f;
-  font: 700 0.74rem/1.5 var(--caps);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-:lang(ko) .special .eyebrow {
-  font: 700 0.8rem/1.5 var(--sans);
-  letter-spacing: 0.14em;
-}
-
-.special h3 {
-  margin: 0.5rem 0 0;
-  color: #2a1a10;
-  font: 600 clamp(1.7rem, 5.4vw, 2.5rem)/1.2 var(--mono);
-  letter-spacing: -0.04em;
-}
-
-.special .pitch {
-  margin: 1.1rem 0 0;
-  font: 400 clamp(1.5rem, 4vw, 1.9rem)/1.25 var(--serif);
-}
-
-:lang(ko) .special .pitch {
-  font: 600 clamp(1.15rem, 3.4vw, 1.4rem)/1.55 var(--serif-ko);
-  letter-spacing: -0.03em;
-  word-break: keep-all;
-}
-
-.special .taste {
-  margin: 0.35rem 0 0;
-  color: #7a4a1e;
-  font: italic 400 clamp(1.5rem, 4vw, 1.9rem)/1.25 var(--serif);
-}
-
-:lang(ko) .special .taste {
-  font: 700 clamp(1.15rem, 3.4vw, 1.4rem)/1.55 var(--serif-ko);
-  letter-spacing: -0.03em;
-}
-
-.special .card > p:not([class]) {
-  max-width: 29rem;
-  margin: 1.2rem auto 0;
-  font-size: 0.97rem;
-}
-
-.special .cmd {
-  border-color: #2a1a10;
-  background: #2a1a10;
-  color: #f8e9c0;
-}
-
-.special .small {
-  margin: 0.9rem 0 0;
-  color: #5f4a35;
-  font-size: 0.86rem;
-}
-
-.special .frame {
-  width: 100%;
-  max-width: 22rem;
-  margin-inline: auto;
-}
-
-.special img {
-  width: 100%;
-  height: auto;
-}
-
-/* A brass seal, pressed on the corner of the card. */
-.special .seal {
-  position: absolute;
-  top: -1.5rem;
-  right: clamp(0.4rem, 4vw, 2rem);
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 4.4rem;
-  height: 4.4rem;
-  margin: 0;
-  border-radius: 50%;
-  background: var(--brass);
-  color: #2a1a10;
-  font: 700 0.72rem/1 var(--caps);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  box-shadow: 0 0 0 0.2rem #efe2c2, 0 0 0 0.26rem #b08c47, 0 0.6rem 1rem -0.3rem rgb(0 0 0 / 0.6);
-  rotate: 13deg;
-}
-
-:lang(ko) .special .seal {
-  font: 700 1.2rem/1 var(--serif-ko);
-  letter-spacing: 0;
-}
-
-.special + .note {
-  margin-top: 4rem;
+  .skills article {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+  }
 }
 
 /* Start */
@@ -2218,12 +1921,6 @@ h2 i {
   border-width: 0.12rem;
 }
 
-.screens .ticket,
-.screens .launch {
-  align-self: center;
-  margin: 0;
-}
-
 .screens p {
   text-wrap: balance;
 }
@@ -2236,10 +1933,6 @@ h2 i {
   margin: 2.5rem auto 0;
   font-size: 0.9rem;
   color: var(--muted);
-}
-
-.prose code {
-  color: var(--gold-hi);
 }
 
 .note {
