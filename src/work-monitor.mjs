@@ -123,7 +123,24 @@ export function coveredTasks(state) {
   return map
 }
 
-export async function workMonitor({ targetRoot, work, task }) {
+// Per editor connection, reuse just one immutable document snapshot.
+// groupBoard annotates tasks with current ownership, so return a fresh copy.
+export function monitorTaskReader(read = readTaskBoard) {
+  let last
+  return async options => {
+    const workspace = options.inspection
+    const root = workspace.git.root
+    const commit = await workInternals.head(root, options.ref)
+    if (last?.commit !== commit || last.root !== root || JSON.stringify(last.workspace.warnings) !== JSON.stringify(workspace.warnings)) {
+      const board = await read({ ...options, ref: commit })
+      if (!board.ok || board.warnings.length) return board
+      last = board
+    }
+    return { ...structuredClone(last), workspace }
+  }
+}
+
+export async function workMonitor({ targetRoot, work, task }, { readTasks = readTaskBoard } = {}) {
   if (task && !work) throw new SkillPackageError('태스크 상세 조회에는 작업 묶음이 필요합니다.')
   const workspace = await inspectWorkspace({ targetRoot })
   if (!workspace.git?.head) throw new SkillPackageError('커밋이 있는 Git 프로젝트를 열어 주세요.')
@@ -149,7 +166,7 @@ export async function workMonitor({ targetRoot, work, task }) {
   if (work) {
     try {
       const context = { workspace, root, cwd: workspace.git.root }
-      board = await groupBoard(context, state, state.groups[work])
+      board = await groupBoard(context, state, state.groups[work], readTasks)
       result.finalCheck = await finalCheck(context, board)
     } catch (error) {
       result.errors.push(brief(error.message))
@@ -164,7 +181,7 @@ export async function workMonitor({ targetRoot, work, task }) {
     }
     Object.assign(result, { limits: board.limits, summary: board.summary, verified: Boolean(board.verified?.current) })
   } else {
-    board = await readTaskBoard({ targetRoot, inspection: workspace, ref: workspace.git.head })
+    board = await readTasks({ targetRoot, inspection: workspace, ref: workspace.git.head })
   }
   const covered = coveredTasks(state)
   const units = planUnits(board.tasks, board.doneIds)

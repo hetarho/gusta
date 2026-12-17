@@ -1212,17 +1212,18 @@ export async function workBoard(options) {
 
 // Use the same ownership and overlap calculation for a live monitor and
 // a board query. A monitor reads its history and attempts from this snapshot.
-export async function groupBoard(context, state, group) {
-  const board = scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${group.branch}` }), group)
+export async function groupBoard(context, state, group, readTasks = readTaskBoard) {
+  const board = scopedBoard(await readTasks({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${group.branch}` }), group)
   const attempts = Object.values(state.attempts)
   const live = attempts.filter(active)
   const units = planUnits(board.tasks, board.doneIds, new Set(live.flatMap(unitTasks)))
   const usable = !group.operation && board.ok && board.warnings.length === 0
   const deferred = mainSessionTasks(board.tasks)
+  const unitsById = new Map(units.flatMap(unit => unit.ids.map(id => [id, unit])))
   for (const task of board.tasks) {
     task.mainSession = deferred.has(task.id)
     const attempt = live.find((entry) => unitTasks(entry).includes(task.id))
-    const unit = units.find((entry) => entry.ids.includes(task.id))
+    const unit = unitsById.get(task.id)
     task.attempt = attempt ?? null
     task.unit = unit?.key ?? (attempt?.lane ? `lane:${attempt.lane}` : task.id)
     task.claimable = Boolean(unit?.ready) && usable && !live.some((entry) => overlaps(unit.touches, entry.touches))

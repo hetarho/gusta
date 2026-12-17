@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
-import { editorMonitor, workMonitor, watchQuestions } from './work-monitor.mjs'
+import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
 import { readSetting } from './settings.mjs'
@@ -44,6 +44,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const chat = embeddedChat({ root, orchestrator: provider, env, skill, progress, onScout, inlinePreview: false })
   send({ type: 'ready', provider, configured, name: path.basename(root) })
   const unwatch = watchQuestions(workspace, questions => send({ type: 'questions', questions }))
+  const readTasks = monitorTaskReader()
   let reading = false, queued
   // Keep status reads separate from the turn queue, model history and /share.
   // A fast group switch supersedes a queued refresh, never a user turn.
@@ -57,7 +58,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
         const { work, request, fingerprint: previous } = queued
         queued = null
         try {
-          const result = editorMonitor(await workMonitor({ targetRoot: root, work }))
+          const result = editorMonitor(await workMonitor({ targetRoot: root, work }, { readTasks }))
           const fingerprint = createHash('sha256').update(JSON.stringify(result)).digest('hex')
           send({ type: 'monitor', request, fingerprint, ...(fingerprint === previous ? { unchanged: true } : { result }) })
         } catch (error) {

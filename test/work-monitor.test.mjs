@@ -3,7 +3,8 @@ import test from 'node:test'
 import { writeFile, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createChat } from '../src/chat.mjs'
-import { workMonitor, editorMonitor, watchQuestions } from '../src/work-monitor.mjs'
+import { workMonitor, editorMonitor, watchQuestions, monitorTaskReader } from '../src/work-monitor.mjs'
+import { readTaskBoard } from '../src/task-board.mjs'
 import { startWork, claimWork, updateWork } from '../src/work-groups.mjs'
 import { runtimeRoot, transaction } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -23,6 +24,36 @@ test('monitor reads committed tasks without initializing runtime, contacting a m
   await assert.rejects(chat.turn('/monitor missing'), /묶음/)
   const runtime = runtimeRoot(await inspectWorkspace({ targetRoot: root }))
   await assert.rejects(readFile(path.join(runtime, 'state.json')), { code: 'ENOENT' })
+})
+
+test('editor polls reuse only committed documents and see fresh claims, answers and changes of revision', async t => {
+  const setup = await fixture(t)
+  const { root } = setup
+  const work = 'team'
+  let reads = 0
+  const readTasks = monitorTaskReader(options => { reads++; return readTaskBoard(options) })
+  const poll = work => workMonitor({ ...setup, work }, { readTasks })
+  await startWork({ ...setup, name: work })
+  const before = await poll(work)
+  assert.equal(before.tasks[0].assignment, null)
+  await poll(work)
+  const attempt = await claimWork({ ...setup, work, task: 'T001', owner: 'editor' })
+  assert.equal((await poll(work)).tasks[0].assignment.owner, 'editor')
+  assert.equal(before.tasks[0].assignment, null)
+  const decisionFile = path.join(setup.temporary, 'question.json')
+  await writeFile(decisionFile, JSON.stringify({ question: 'Choose', options: ['one', 'two'], recommendation: 'one' }))
+  await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'choose', decisionFile })
+  assert.equal((await poll(work)).tasks[0].assignment.decision.question, 'Choose')
+  await updateWork({ ...setup, attempt: attempt.id, status: 'doing', note: 'two' })
+  assert.equal((await poll(work)).tasks[0].assignment.decision, undefined)
+  assert.equal(reads, 1)
+  const file = path.join(root, 'spec/tasks/T001.first.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('example', 'edited'))
+  assert.equal((await poll()).tasks[0].title, 'example')
+  await commit(root)
+  assert.equal((await poll()).tasks[0].title, 'edited')
+  assert.equal((await poll(work)).tasks[0].title, 'example')
+  assert.equal(reads, 3)
 })
 
 test('monitor distinguishes pending decisions from private directives and other groups', async t => {
