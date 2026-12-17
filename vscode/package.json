@@ -3,18 +3,18 @@
   "displayName": "GUSTA",
   "description": "Browse GUSTA tasks, edit project and global settings, and start a terminal session.",
   "publisher": "hetarho",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "MIT",
   "repository": {"type": "git", "url": "https://github.com/hetarho/gusta.git", "directory": "vscode"},
   "engines": {"vscode": "^1.96.0"},
-  "extensionKind": ["workspace"],
+  "extensionKind": ["ui", "workspace"],
   "capabilities": {
-    "untrustedWorkspaces": {"supported": false},
+    "untrustedWorkspaces": {"supported": "limited", "description": "GUSTA shows workspace trust guidance until you trust the folder."},
     "virtualWorkspaces": {"supported": false}
   },
   "categories": ["Other"],
   "main": "./extension.cjs",
-  "files": ["LICENSE", "extension.cjs", "gusta.svg", "cli/**"],
+  "files": ["LICENSE", "extension.cjs", "remote.cjs", "gusta.svg", "cli/**"],
   "contributes": {
     "viewsContainers": {
       "activitybar": [{"id": "gusta", "title": "GUSTA", "icon": "gusta.svg"}]
@@ -26,13 +26,14 @@
       ]
     },
     "commands": [
-      {"command": "gusta.open", "title": "Open Terminal UI", "category": "GUSTA", "icon": "$(terminal)"},
-      {"command": "gusta.run", "title": "Start Session", "category": "GUSTA", "icon": "$(play)"},
-      {"command": "gusta.install", "title": "Install Skills", "category": "GUSTA", "icon": "$(extensions)"},
-      {"command": "gusta.check", "title": "Check Skills", "category": "GUSTA", "icon": "$(check)"},
-      {"command": "gusta.editConfig", "title": "Edit Project Config", "category": "GUSTA", "icon": "$(edit)"},
-      {"command": "gusta.editGlobalConfig", "title": "Edit Global Config", "category": "GUSTA", "icon": "$(globe)"},
-      {"command": "gusta.refresh", "title": "Refresh", "category": "GUSTA", "icon": "$(refresh)"}
+      {"command": "gusta.showSidebar", "title": "Show Sidebar", "category": "GUSTA"},
+      {"command": "gusta.open", "title": "Open Terminal UI", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(terminal)"},
+      {"command": "gusta.run", "title": "Start Session", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(play)"},
+      {"command": "gusta.install", "title": "Install Skills", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(extensions)"},
+      {"command": "gusta.check", "title": "Check Skills", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(check)"},
+      {"command": "gusta.editConfig", "title": "Edit Project Config", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(edit)"},
+      {"command": "gusta.editGlobalConfig", "title": "Edit Global Config", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(globe)"},
+      {"command": "gusta.refresh", "title": "Refresh", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(refresh)"}
     ],
     "menus": {
       "view/title": [

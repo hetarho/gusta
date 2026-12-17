@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const stage = await mkdtemp(path.join(tmpdir(), 'gusta-vsix-'))
 try {
   // Only portable JavaScript and the bundled skills travel to the workspace host.
-  for (const file of ['package.json', 'README.md', 'extension.cjs', 'gusta.svg']) {
+  for (const file of ['package.json', 'README.md', 'extension.cjs', 'remote.cjs', 'gusta.svg']) {
     await cp(path.join(root, 'vscode', file), path.join(stage, file))
   }
   await cp(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'))

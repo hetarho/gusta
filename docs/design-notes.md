@@ -128,7 +128,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 ## CLI 진입과 Rust 실행 경로
 
 - 인자 없는 대화형 터미널은 `src/tui.mjs`가 화면과 키보드를 관리하고, `src/tui-model.mjs`가 메뉴와 선택을 처리한다. Claude와 Codex는 비대화형 세션을 재사용한다. Google과 OpenRouter도 같은 대화 화면과 실행 승인 절차를 사용한다. 공용 스킬 전용 도구를 실행할 때는 원래 터미널을 복원한다. `run`과 파이프의 동작은 그대로 유지한다.
-- `gusta config`·터미널 설정 화면·VS Code의 Config 뷰는 같은 `vibeSettings`를 사용한다. 값의 출처와 선택지는 설정 레지스트리에서 읽는다. VSIX는 빌드한 시점의 JS CLI와 스킬을 포함한다. 신뢰하는 작업 영역에서만 활성화하고, Start Session은 번들 CLI의 `tui --chat`을 연다.
+- `gusta config`·터미널 설정 화면·VS Code의 Config 뷰는 같은 `vibeSettings`를 사용한다. 값의 출처와 선택지는 설정 레지스트리에서 읽는다. VSIX는 빌드한 시점의 JS CLI와 스킬을 포함한다. 로컬 UI 호스트를 우선한다. 제한 모드에서는 신뢰 관리 안내만 표시한다. 로컬 폴더는 번들 CLI를 쓰고, 원격 URI의 작업과 설정은 VS Code 파일 API로 접근한다. 원격 명령은 선택한 폴더의 통합 터미널에서 `gusta`를 실행한다.
 
 - Codex는 `.agents/skills`와 `.codex/skills`를 둘 다 발견한다. 설치 대상으로 공용 경로를 선택하면 두 진입점과 내부 자료를 `.agents`에 한 번만 설치하고, 종전 Codex 사본 중 잠금 파일에 기록된 것만 같은 충돌 검사 뒤 정리한다. 기존 전용 설치에는 사용자가 요청할 때만 공용 경로를 추가한다.
 

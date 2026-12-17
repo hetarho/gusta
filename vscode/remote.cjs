@@ -1,0 +1,71 @@
+// A local UI extension sees remote folders as URIs. Never use their fsPath in
+// local Git, node:fs, a Node child process, or a shell command string.
+function remoteProject(vscode, load) {
+  const { workspace, window, Uri, FileType } = vscode
+  const file = (root, relative) => Uri.joinPath(root, ...relative.split('/'))
+  const optional = async (operation, fallback) => {
+    try { return await operation() } catch (error) {
+      if (error.code === 'FileNotFound') return fallback
+      throw error
+    }
+  }
+  const read = async uri => optional(async () => Buffer.from(await workspace.fs.readFile(uri)).toString('utf8'), null)
+
+  async function board(root) {
+    const { assembleTaskBoard } = await load('task-board')
+    const errors = []
+    async function list(relative) {
+      const entries = await optional(() => workspace.fs.readDirectory(file(root, relative)), null)
+      if (!entries) return null
+      const files = []
+      for (const [name, type] of entries) {
+        if (!name.endsWith('.md')) continue
+        if (type !== FileType.File || !/^T\d{3,}\.[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(name)) {
+          errors.push(`${relative}/${name}: invalid task file`)
+        } else files.push(name)
+      }
+      return files.sort()
+    }
+    const files = await list('spec/tasks')
+    if (!files) return null
+    const archive = await list('spec/tasks/done') ?? []
+    return assembleTaskBoard({ files, archive, root, errors, read: relative => read(file(root, relative)) })
+  }
+
+  async function settings(root, edit, previous) {
+    const { effectiveSettings, projectSettingsEdit, SETTINGS_FILE } = await load('settings')
+    const uri = file(root, SETTINGS_FILE)
+    let [text, state] = await Promise.all([read(uri), read(file(root, 'spec/STATE.md'))])
+    if (edit) {
+      if (previous !== text || workspace.textDocuments.some(doc => doc.uri.toString() === uri.toString() && doc.isDirty)) {
+        throw new Error('Remote settings have changed. Save your edits and refresh GUSTA before trying again.')
+      }
+      const plan = projectSettingsEdit(text, edit)
+      if (plan.changed.length) {
+        await workspace.fs.createDirectory(file(root, 'spec'))
+        await workspace.fs.writeFile(uri, Buffer.from(plan.text))
+        text = plan.text
+      }
+    }
+    const result = effectiveSettings(text, state)
+    // Only the remote shell knows the remote user's global settings file.
+    for (const entry of result.settings) if (entry.source === 'default') entry.source = 'inherited'
+    return { ...result, ok: !result.errors.length, text, file: uri.toString() }
+  }
+
+  function terminal(root, command) {
+    const term = window.createTerminal({ name: 'GUSTA', cwd: root })
+    term.show()
+    term.sendText(command)
+  }
+
+  async function install(root) {
+    terminal(root, 'gusta install --dry-run')
+    const chosen = await window.showInformationMessage('Review the remote installation plan in the GUSTA terminal. Install the skills in ' + root.path + '?', 'Install')
+    if (chosen === 'Install') terminal(root, 'gusta install')
+  }
+
+  return { board, settings, file, terminal, install }
+}
+
+module.exports = { remoteProject }

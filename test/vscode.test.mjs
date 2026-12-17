@@ -21,16 +21,17 @@ async function host(t, trusted = true) {
     if (prior === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = prior
   })
-  const commands = {}, views = {}, answers = [], terminals = [], messages = []
+  const commands = {}, views = {}, answers = [], terminals = [], messages = [], actions = []
   const workspace = {
-    isTrusted: trusted, workspaceFolders: [folder(root)], onDidChangeWorkspaceFolders: noop,
+    isTrusted: trusted, workspaceFolders: [folder(root)], textDocuments: [], onDidChangeWorkspaceFolders: noop, onDidGrantWorkspaceTrust: noop,
     createFileSystemWatcher: () => ({ onDidChange: noop, onDidCreate: noop, onDidDelete: noop }),
   }
   const api = {
-    workspace, Uri: { file: value => value }, TreeItemCollapsibleState: { Expanded: 2 },
+    workspace, FileType: { File: 1, Directory: 2 },
+    Uri: { file: value => value, joinPath: (uri, ...parts) => remoteUri(path.posix.join(uri.path, ...parts)) }, TreeItemCollapsibleState: { Expanded: 2 },
     TreeItem: class { constructor(label) { this.label = label } }, ThemeIcon: class {},
     EventEmitter: class { fire() {} },
-    commands: { registerCommand: (name, callback) => { commands[name] = callback } },
+    commands: { executeCommand: name => actions.push(name), registerCommand: (name, callback) => { commands[name] = callback } },
     window: {
       registerTreeDataProvider: (name, provider) => { views[name] = provider },
       showQuickPick: options => { const label = answers.shift(); return options.find(item => item.label === label) },
@@ -38,18 +39,33 @@ async function host(t, trusted = true) {
       showInputBox: () => answers.shift(),
       showWorkspaceFolderPick: () => answers.shift(),
       showErrorMessage: error => assert.fail(error),
-      showInformationMessage: text => messages.push(text),
-      createTerminal: options => ({ show: () => terminals.push(options) }),
+      showInformationMessage: (text, ...options) => { messages.push(text); if (options.length) return answers.shift() },
+      createTerminal: options => ({ show: () => terminals.push(options), sendText: text => { options.sent = text } }),
     },
   }
   await extension.activate({ subscriptions: [] }, api, pkg)
-  return { root, temporary, views, commands, workspace, answers, terminals, messages }
+  return { root, temporary, views, commands, workspace, answers, terminals, messages, actions }
 }
 
-test('VS Code activates only for trusted workspaces and opens the task in the selected root', async t => {
+test('the local extension can show the sidebar in a remote or restricted window without running project commands', async t => {
   assert.equal(manifest.publisher + '.' + manifest.name, 'hetarho.gusta')
-  assert.equal(manifest.capabilities.untrustedWorkspaces.supported, false)
-  assert.deepEqual((await host(t, false)).commands, {})
+  assert.deepEqual(manifest.extensionKind, ['ui', 'workspace'])
+  const container = manifest.contributes.viewsContainers.activitybar.find(view => view.id === 'gusta')
+  assert.match(await readFile(path.join(pkg, 'vscode', container.icon), 'utf8'), /<svg/)
+  assert.equal(manifest.capabilities.untrustedWorkspaces.supported, 'limited')
+  const { commands, actions, terminals, views, workspace } = await host(t, false)
+  await commands['gusta.showSidebar']()
+  assert.deepEqual(actions, ['gusta.tasks.focus'])
+  for (const [key, fn] of Object.entries(commands)) if (key !== 'gusta.showSidebar') await fn()
+  assert.deepEqual(terminals, [])
+  for (const view of Object.values(views)) assert.equal((await view.getChildren())[0].command.command, 'workbench.trust.manage')
+  workspace.isTrusted = true
+  assert.match((await views['gusta.tasks'].getChildren())[0].label, /Example/)
+  workspace.workspaceFolders.length = 0
+  assert.equal((await views['gusta.tasks'].getChildren())[0].command.command, 'workbench.action.files.openFolder')
+})
+
+test('VS Code opens the task in the selected local root', async t => {
   const { workspace, root, views, commands, temporary, answers, terminals } = await host(t)
   for (const { command } of manifest.contributes.commands) assert.equal(typeof commands[command], 'function', command)
   for (const { id } of manifest.contributes.views.gusta) assert.ok(views[id])
@@ -96,4 +112,61 @@ test('VS Code confirms install and scoped settings, restores inheritance, and la
   await commands['gusta.run']()
   assert.equal(terminals[0].shellPath, 'node')
   assert.deepEqual(terminals[0].shellArgs.slice(1), ['tui', '--chat'])
+})
+
+function remoteUri(pathname) {
+  return {
+    scheme: 'vscode-remote', authority: 'ssh-remote+example', path: pathname,
+    get fsPath() { assert.fail('Remote folder accessed through the local filesystem') },
+    toString() { return 'vscode-remote://ssh-remote+example' + pathname },
+  }
+}
+
+test('locally installed sidebar uses remote URIs, never local paths, for board, settings and terminal actions', async t => {
+  const { root, views, workspace, commands, terminals, answers } = await host(t)
+  const uri = remoteUri('/work/project with space')
+  workspace.workspaceFolders = [{ name: 'Remote', uri }]
+  const docs = new Map()
+  for (const name of ['spec/tasks/T001.example.md', 'spec/STATE.md']) {
+    docs.set(uri.path + '/' + name, Buffer.from((await readFile(path.join(root, name), 'utf8')).replace('Example', 'Remote task')))
+  }
+  const missing = () => { throw Object.assign(new Error('Missing'), { code: 'FileNotFound' }) }
+  workspace.fs = {
+    readDirectory: dir => dir.path === uri.path + '/spec/tasks' ? [['T001.example.md', 1]] : missing(),
+    readFile: file => docs.get(file.path) ?? missing(),
+    createDirectory: dir => assert.equal(dir.path, uri.path + '/spec'),
+    writeFile: (file, data) => docs.set(file.path, data),
+  }
+  const [task] = await views['gusta.tasks'].getChildren()
+  assert.match(task.label, /Remote task/)
+  assert.equal(task.command.arguments[0].toString(), uri.toString() + '/spec/tasks/T001.example.md')
+  const entry = async () => (await views['gusta.config'].getChildren())[0]
+  const choose = async (...values) => {
+    const row = await entry()
+    answers.push(...values)
+    await commands[row.command.command](...row.command.arguments)
+  }
+  assert.match((await entry()).description, /Inherited on remote/)
+  await choose('claude', undefined)
+  const file = uri.path + '/spec/SETTINGS.md'
+  assert.equal(docs.has(file), false)
+  await choose('claude', 'Save')
+  assert.match(docs.get(file).toString(), /orchestrator: claude/)
+  assert.match((await entry()).description, /claude · file/)
+  workspace.textDocuments.push({ uri: remoteUri(file), isDirty: true })
+  await assert.rejects(choose('codex', 'Save'), /Remote settings have changed/)
+  assert.match(docs.get(file).toString(), /orchestrator: claude/)
+  workspace.textDocuments.length = 0
+  await choose('Reset to inherited value', 'Save')
+  assert.doesNotMatch(docs.get(file).toString(), /orchestrator: claude/)
+  await assert.rejects(readFile(path.join(root, 'spec/SETTINGS.md')), { code: 'ENOENT' })
+  for (const name of ['open', 'run', 'editGlobalConfig', 'check', 'install']) await commands['gusta.' + name]()
+  answers.push('Install')
+  await commands['gusta.install']()
+  assert.deepEqual(terminals.map(t => t.sent), ['gusta tui', 'gusta tui --chat', 'gusta config --global', 'gusta check',
+    'gusta install --dry-run', 'gusta install --dry-run', 'gusta install'])
+  for (const terminal of terminals) {
+    assert.equal(terminal.cwd, uri)
+    assert.equal(terminal.shellPath, undefined)
+  }
 })

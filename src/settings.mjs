@@ -252,20 +252,29 @@ function parseChanges(pairs = []) {
   return changes
 }
 
-async function editSettings(file, changes, unset = [], global = false) {
+export function projectSettingsEdit(before, { set, unset = [] }) {
+  return planSettingsEdit(before, parseChanges(set), unset)
+}
+
+function planSettingsEdit(before, changes, unset) {
   for (const key of unset) {
     if (!Object.hasOwn(SETTINGS, key)) fail(`알 수 없는 설정: ${key}`)
     if (Object.hasOwn(changes, key)) fail(`같은 설정을 지정하고 해제할 수 없습니다: ${key}`)
   }
-  if (!Object.keys(changes).length && !unset.length) return []
-  const before = await readOptional(file)
   const parsed = parseSettings(before ?? '')
-  if (parsed.duplicates) return []
+  if (parsed.duplicates) return { text: before, changed: [] }
   const changed = Object.keys(changes).filter(key => parsed.values[key] !== changes[key])
   const present = keysIn(before)
   const removed = [...new Set(unset)].filter(key => present.has(key))
-  if (!changed.length && !removed.length) return []
+  if (!changed.length && !removed.length) return { text: before, changed: [] }
   const text = applySettings(before, Object.fromEntries(changed.map(key => [key, changes[key]])), removed)
+  return { text, changed: [...changed, ...removed] }
+}
+
+async function editSettings(file, changes, unset = [], global = false) {
+  if (!Object.keys(changes).length && !unset.length) return []
+  const { text, changed } = planSettingsEdit(await readOptional(file), changes, unset)
+  if (!changed.length) return []
   await mkdir(path.dirname(file), { recursive: true, ...(global ? { mode: 0o700 } : {}) })
   if (global) {
     const temp = `${file}.${randomUUID()}.tmp`
@@ -274,7 +283,7 @@ async function editSettings(file, changes, unset = [], global = false) {
       await rename(temp, file)
     } finally { await rm(temp, { force: true }) }
   } else await writeFile(file, text)
-  return [...changed, ...removed]
+  return changed
 }
 
 export async function writeSettings(root, changes) {

@@ -50,6 +50,11 @@ export async function readTaskBoard(options = {}) {
   const wanted = [...files.map((file) => `spec/tasks/${file}`), 'spec/STATE.md']
   const committed = commit ? new Map((await showMany(root, wanted.map((file) => `${commit}:${file}`))).map((content, index) => [wanted[index], content])) : null
   const read = async (relative) => commit ? committed.get(relative) : optionalRead(path.join(root, relative))
+  return assembleTaskBoard({ files, archive, read, errors, warnings, root, workspace, commit })
+}
+
+// The UI host can read a remote workspace through VS Code without local Git or filesystem access.
+export async function assembleTaskBoard({ files, archive, read, errors = [], warnings = [], root, workspace, commit = null }) {
   for (const file of [...files, ...archive]) {
     if (!/^T\d{3,}\.[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(file)) errors.push(`태스크 파일명 형식 오류: ${file}`)
   }
