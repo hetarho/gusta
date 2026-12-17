@@ -170,7 +170,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
 
   async function config(isGlobal, index = 0, message) {
     const settings = await vibeSettings({ root, global: isGlobal })
-    const entries = configEntries(settings, isGlobal)
+    const entries = configEntries(settings, isGlobal, t)
     const items = entries.map((entry, i) => {
       const { key, value, source, values, note } = entry
       const back = () => config(isGlobal, i)
@@ -187,7 +187,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
         const choices = !options.length
           ? [row(t('Enter value', '값 입력'), values, () => input(title, values, save, choose))]
           : options.map(option => row(option === String(value) ? option + '  ✓' : option,
-            key === 'orchestrator' ? coordinatorHint(option, t) : note, () => save(option)))
+            key === 'orchestrator' ? coordinatorHint(option, t) : entry.choiceHints?.[option] ?? note, () => save(option)))
         if (entry.canReset) {
           choices.push(row(t('Restore inheritance', '상속 복원'), t('Clear the override in this scope.', '이 범위에 저장한 값만 지웁니다.'), () => save()))
         }

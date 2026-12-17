@@ -98,6 +98,19 @@ test('the home mark fits the header or wordmark without moving the shortcut bar'
   }
 })
 
+test('Korean terminal explains all three prototype priorities and saves the underlying setting', async t => {
+  const root = await project(t)
+  await setUiLanguage('ko')
+  const ui = await createMenu({ targetRoot: root, screen: 'config' })
+  const entry = () => ui.page.items.find(item => item.label === 'ab-mode')
+  assert.equal(entry().value, 'balanced')
+  await entry().choose()
+  assert.deepEqual(ui.page.items.map(item => item.hint.split(' · ')[0]), ['속도 우선', '균형', '토큰 우선'])
+  await keys(ui, 'down', 'return')
+  assert.equal(entry().value, 'tokens')
+  assert.equal(entry().source, 'file')
+})
+
 test('selection and errors remain readable on resize, and control sequences are never rendered from task text', async t => {
   const ui = await createMenu({ targetRoot: await project(t), screen: 'config' })
   await keys(ui, 'end')

@@ -72,7 +72,7 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
   async function config(folder) {
     const settings = isRemote(folder.uri) ? await remote.settings(folder.uri) : await vibeSettings({ targetRoot: folder.uri.fsPath })
     const rows = settings.errors.map(error => item(error, 'error', '', error))
-    for (const entry of configEntries(settings, false)) {
+    for (const entry of configEntries(settings, false, t)) {
       const row = item(entry.key, entry.key === 'orchestrator' ? 'terminal' : 'settings',
         settingLabel(entry), entry.note + '\n' + entry.values)
       row.command = { command: 'gusta.editEntry', title: t('Edit Project Config', '프로젝트 설정 변경'), arguments: [folderId(folder), entry.key] }
@@ -112,7 +112,7 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
     const options = global ? { global: true } : { root }
     const scope = global ? t('Global', '전역') : t('Project', '프로젝트')
     const settings = isRemote(root) ? await remote.settings(root) : await vibeSettings(options)
-    const entries = configEntries(settings, global).map(entry => ({
+    const entries = configEntries(settings, global, t).map(entry => ({
       label: entry.key, description: settingLabel(entry), detail: entry.note, entry,
     }))
     const picked = key ? entries.find(item => item.label === key)
@@ -122,7 +122,10 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
     const title = scope + '  /  ' + entry.key + '  ·  ' + settingLabel(entry)
     const choices = !entry.choices.length
       ? [{ label: t('Enter a value…', '값 입력…'), input: true, description: entry.values }]
-      : entry.choices.map(label => ({ label, description: entry.source !== 'inherited' && label === String(entry.value) ? t('Current', '현재 값') : '' }))
+      : entry.choices.map(label => ({
+        label, detail: entry.choiceHints?.[label],
+        description: entry.source !== 'inherited' && label === String(entry.value) ? t('Current', '현재 값') : '',
+      }))
     if (entry.canReset) choices.push({ label: t('Reset to inherited value', '상속한 값으로 초기화'), reset: true })
     const choice = await window.showQuickPick(choices, { title, placeHolder: entry.note })
     if (!choice) return

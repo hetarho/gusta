@@ -172,6 +172,19 @@ test('locally installed sidebar uses remote URIs, never local paths, for board, 
   }
 })
 
+test('VS Code can set a prototype priority and restore the shared default in Korean', async t => {
+  const { views, commands, answers, root } = await host(t, true, { get: () => 'ko' })
+  const pick = async label => {
+    const entry = (await views['gusta.config'].getChildren()).find(row => row.label === 'ab-mode')
+    answers.push(label, '저장')
+    await commands[entry.command.command](...entry.command.arguments)
+    return readSetting({ root }, 'ab-mode')
+  }
+  assert.equal(await pick('tokens'), 'tokens')
+  assert.equal(await pick('speed'), 'speed')
+  assert.equal(await pick('상속한 값으로 초기화'), 'balanced')
+})
+
 test('English is the default and the VS Code language preference follows the user across projects', async t => {
   const values = new Map()
   const store = { get: key => values.get(key), update: async (key, value) => values.set(key, value) }

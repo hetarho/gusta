@@ -185,9 +185,17 @@ export async function settingsRoot(options) {
 
 // Both interactive clients offer the same choices. Branch names, durations and
 // agent lists use free input and still go through the registry's validators.
-export function configEntries(result, global) {
+export function configEntries(result, global, t = english => english) {
   return result.settings.map(entry => ({
     ...entry,
+    ...(entry.key === 'ab-mode' && {
+      note: t('Choose a priority for new prototype comparisons.', '새 프로토타입 비교의 우선순위를 선택하세요.'),
+      choiceHints: {
+        speed: t('Speed · Start all options independently.', '속도 우선 · 각 안을 독립적으로 동시에 시작합니다.'),
+        balanced: t('Balanced · Share code excerpts and start together.', '균형 · 공통 코드 일부를 공유하고 동시에 시작합니다.'),
+        tokens: t('Tokens · Only options reusing a new file wait for it.', '토큰 우선 · 새 파일을 재사용하는 안만 기다립니다.'),
+      },
+    }),
     choices: entry.values.includes('<') || !entry.values.includes('|') ? [] : entry.values.split('|'),
     canReset: entry.source === (global ? 'global' : 'file'),
   })).sort((a, b) => Number(b.key === 'orchestrator') - Number(a.key === 'orchestrator'))
