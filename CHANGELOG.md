@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.12 and VS Code 0.3.1
+
+Released: 2026-12-17.
+
+- Choose how to build prototypes in the terminal or VS Code project settings. Speed starts every option independently. Balanced, the default, shares selected code excerpts while starting options together. Tokens can also reuse a new file across just the options that need it.
+- Keep each comparison’s original setting when you resume it. If a shared file is unavailable, the other options can build it independently.
+
 ## VS Code 0.3.0
 
 Released: 2026-12-17.
