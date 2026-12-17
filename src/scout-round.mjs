@@ -46,7 +46,7 @@ export async function prepareFollowup(action, round, { root, env, signal, onScou
   const remote = providers.filter(name => CHAT_TOOLS.includes(name))
   const files = retry && remote.length && context.length
   if (files && head !== await revision(root)) fail('공유한 파일의 기준 커밋이 바뀌었습니다. 다시 탐색하세요.')
-  const options = { targetRoot: root, env, providers: providers.join(','), prompt: question, signal,
+  const options = { targetRoot: root, env, providers: providers.join(','), models: targets.map(t => t.model ?? undefined), prompt: question, signal,
     ...(files ? { expectedHead: head, context } : {}) }
   const guard = await agentGuard(root, env)
   guard(question)

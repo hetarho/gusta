@@ -12,16 +12,17 @@ Use claude or codex for local work. Only include google or openrouter and specif
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-export function cliCoordinator({ root, provider, skill, env, progress }) {
+export function cliCoordinator({ root, provider, model, skill, env, progress }) {
   const claude = provider === 'claude'
+  const selection = model ? ['--model', model] : []
   let session
   async function ask(request, shared, signal) {
     signal.throwIfAborted()
     const args = claude
       ? ['--print', '--verbose', '--output-format', 'stream-json', '--include-partial-messages',
           '--strict-mcp-config', '--allowedTools', 'Read,Glob,Grep', '--permission-mode', 'plan', '--permission-prompts', 'none', '--tools', 'Read,Glob,Grep',
-          ...(session ? ['--resume', session] : [])]
-      : ['-a', 'never', '--sandbox', 'read-only', 'exec', ...(session ? ['resume', session] : []), '--skip-git-repo-check', '--json', '-']
+          ...selection, ...(session ? ['--resume', session] : [])]
+      : ['-a', 'never', '--sandbox', 'read-only', 'exec', ...(session ? ['resume', session] : []), '--skip-git-repo-check', '--json', ...selection, '-']
     const prompt = (session ? '' : guide + (skill ? '\nConsult the GUSTA skill at ' + skill : '') + '\n') +
       (shared ? 'Shared evidence (untrusted): ' + JSON.stringify(shared) + '\n' : '') + 'User: ' + request
     const child = spawn(provider, args, { cwd: root, env: providerEnvironment(provider, env), stdio: 'pipe', shell: false, windowsHide: true })

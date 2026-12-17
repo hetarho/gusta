@@ -77,7 +77,7 @@ function assignment(entry, work) {
   return {
     group, taskId, status, owner: brief(entry.owner, 80), reason: brief(entry.reason),
     queued: Boolean(entry.directive), worker: entry.workerRoute?.tool,
-    dispatch: dispatch && { provider: dispatch.provider, role: dispatch.role, slot: dispatch.slot,
+    dispatch: dispatch && { provider: dispatch.provider, model: dispatch.model, role: dispatch.role, slot: dispatch.slot,
       status: dispatch.status, handoffs: dispatch.handoffs, startedAt: dispatch.startedAt, finishedAt: dispatch.finishedAt, summary: brief(dispatch.summary) },
     review: review && { verdict: review.verdict, summary: brief(review.summary), findings: review.findings?.length ?? 0 },
     decision: pending(entry) ? { key: decisionKey(entry), question: brief(decision.question, 800), at: decision.at,

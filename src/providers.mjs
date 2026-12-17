@@ -39,6 +39,14 @@ export const CHAT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PR
 
 export const COORDINATORS = Object.freeze([...AGENT_TOOLS, ...Object.keys(SHARED_CLIENTS), ...CHAT_TOOLS])
 
+// Model IDs cross the webview, the remote terminal and a provider argument
+// boundary. They must stay a single ID, even in a comma-separated assignment.
+export function validChatModel(provider, id) {
+  if (typeof id !== 'string' || id.length > 128 || /^sk-/i.test(id)) return false
+  if (provider === 'openrouter') return /^[a-z0-9][\w.-]*\/[a-z0-9][\w.:-]*$/i.test(id)
+  return (AGENT_TOOLS.includes(provider) || provider === 'google') && /^[a-z0-9][\w.-]*$/i.test(id)
+}
+
 // CLI probes, local CLI workers and project scripts do not need the router credential.
 export function withoutRouterKey(env = process.env) {
   const child = { ...env }

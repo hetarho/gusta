@@ -4,7 +4,7 @@ import { constants } from 'node:os'
 import path from 'node:path'
 import { AGENT_CONFIG } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { COORDINATORS, SHARED_CLIENTS, PROVIDERS, openRouterModel, openRouterStatus } from './providers.mjs'
+import { COORDINATORS, SHARED_CLIENTS, PROVIDERS, openRouterModel, openRouterStatus, validChatModel } from './providers.mjs'
 import { googleStatus, requireGoogle, googleModel } from './google.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
@@ -53,17 +53,17 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     const { runChat } = await import('./chat.mjs')
     return runChat({ root, provider, model, request, env: { ...env, GUSTA_ORCHESTRATOR: provider } }, deps)
   }
-  if (model !== undefined) throw new SkillPackageError('--model은 내장 대화(google, openrouter)에서만 사용할 수 있습니다.')
+  if (model !== undefined && !validChatModel(provider, model)) throw new SkillPackageError('선택한 조정자의 --model 지원 여부와 모델 ID를 확인하세요.')
   const client = SHARED_CLIENTS[provider]
   const entry = (client ?? PROVIDERS[provider]).entry
   const { skill, candidates } = await coordinatorSkill(root, provider)
-  if (embedded && !client) return { root, orchestrator: provider, skill }
+  if (embedded && !client) return { root, orchestrator: provider, skill, model }
   if (!skill) throw new SkillPackageError(`${candidates.join(' 또는 ')}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
   if (embedded) return { root, orchestrator: provider, external: true }
-  if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, modelRequests: 0 }
+  if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, model, modelRequests: 0 }
   const prompt = request ? `${entry} ${request}` : entry
   const exitCode = await new Promise((resolve, reject) => {
-    const child = launch(provider, client ? [client.flag, prompt] : [prompt], {
+    const child = launch(provider, client ? [client.flag, prompt] : model ? ['--model', model, prompt] : [prompt], {
       cwd: root, stdio: 'inherit', shell: false, env: { ...env, GUSTA_ORCHESTRATOR: provider },
     })
     child.once('error', (error) => reject(error.code === 'ENOENT'

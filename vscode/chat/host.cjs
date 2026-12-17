@@ -11,8 +11,8 @@ function chatPage(webview, vscode) {
   const resource = file => webview.asWebviewUri(vscode.Uri.file(path.join(directory, file))).toString()
   webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.file(directory)] }
   const mark = readFileSync(path.join(__dirname, '..', 'gusta.svg'), 'utf8')
-  const values = { nonce, mark, source: webview.cspSource, style: resource('style.css'), script: resource('main.js'), board: resource('board.js') }
-  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|mark|source|style|script|board)}}/g, (_, key) => values[key])
+  const values = { nonce, mark, source: webview.cspSource, style: resource('style.css'), script: resource('main.js'), board: resource('board.js'), picker: resource('picker.js') }
+  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|mark|source|style|script|board|picker)}}/g, (_, key) => values[key])
 }
 
 // The extension host owns the conversation. Hiding or rebuilding the webview
@@ -61,8 +61,13 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       case 'ready':
         state.connection = 'ready'
         state.provider = event.provider
+        state.model = event.model
+        state.modelSelection = event.modelSelection === true
         state.project = event.name
         break
+      case 'models':
+        post({ type: 'models', generation, models: event.models })
+        return
       case 'start':
         state.active = true
         state.error = ''
@@ -123,15 +128,17 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     channel?.dispose()
     channel = undefined
   }
-  function start(provider) {
+  function start(provider, model) {
     close()
     const current = generation
     state = blank()
     if (!workspace.isTrusted || !folder || !folders().includes(folder) || disposed) return render()
     state.connection = 'connecting'
+    state.provider = provider
+    state.model = model
     render()
     try {
-      channel = connect({ vscode, cli, protocol, folder, provider, receive(event) {
+      channel = connect({ vscode, cli, protocol, folder, provider, model, receive(event) {
         if (current === generation && !disposed && workspace.isTrusted) accept(event)
       } })
     } catch (error) {
@@ -163,9 +170,13 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (!workspace.isTrusted) return
     if (message.type === 'folder' && !state.active) return chooseFolder()
     if (!folder || !folders().includes(folder)) return
-    if (message.type === 'new' && !state.active) return start(state.provider)
-    if (message.type === 'provider' && !state.active && tools.includes(message.provider)) return start(message.provider)
+    if (message.type === 'new' && !state.active) return start(state.provider, state.model)
     if (state.connection !== 'ready') return
+    if (message.type === 'models' && state.modelSelection) return channel.send({ type: 'models' })
+    if (message.type === 'provider' && !state.active && !state.approval && tools.includes(message.provider)) {
+      if (message.model !== undefined && (!state.modelSelection || !protocol.validChatModel(message.provider, message.model))) return
+      return start(message.provider, message.model)
+    }
     if (message.type === 'monitor' && Number.isSafeInteger(message.request) &&
         (message.work === null || typeof message.work === 'string' && message.work.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(message.work))) {
       const { fingerprint } = message
@@ -191,7 +202,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     },
     newChat() {
       if (state.active) return window.showInformationMessage('진행 중인 응답을 먼저 중단하세요.')
-      start(state.provider)
+      start(state.provider, state.model)
     },
     dispose() { disposed = true; close() },
   }

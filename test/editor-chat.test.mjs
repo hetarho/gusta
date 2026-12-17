@@ -112,6 +112,43 @@ test('streaming coordinator resumes, isolates local data and reports each approv
   session.dispose()
 })
 
+test('the project host offers model IDs only and preserves explicit models across chat, investigation and cross-check', async t => {
+  const setup = await project(t)
+  const { targetRoot, events } = setup
+  const { env, calls } = await fakeCoordinator(targetRoot, 'claude')
+  await fakeCoordinator(targetRoot, 'codex')
+  for (const model of ['--help', 'a,b', '../file', 'a b', 'foo\nbar', 'sk-test', 1]) {
+    await assert.rejects(editorChat({ ...setup, provider: 'claude', model }), /모델/)
+  }
+  for (const [provider, model] of [['codex', 'test-coder'], ['claude', 'sonnet']]) {
+    const session = await editorChat({ ...setup, env, provider, model })
+    t.after(() => session.dispose())
+    assert.equal(events.at(-1).model, model)
+    assert.ok(events.at(-1).modelSelection)
+    await session.receive({ type: 'models' })
+    const catalog = events.at(-1)
+    assert.deepEqual(catalog.models.codex, ['test-coder'])
+    assert.ok(catalog.models.claude.includes('sonnet'))
+    assert.doesNotMatch(JSON.stringify(catalog), /private login/)
+    const send = text => session.receive({ type: 'send', text })
+    await send('one')
+    await send('two')
+    const selected = () => calls().then(rows => rows.slice(-2).map(({ args }) => args[args.indexOf('--model') + 1]))
+    assert.deepEqual(await selected(), [model, model])
+    if (provider === 'claude') {
+      for (const command of ['/scout claude:sonnet,codex:test-coder inspect', '/crosscheck']) {
+        await send(command)
+        const { approval } = events.at(-1)
+        assert.match(approval.preview, /claude · sonnet/)
+        assert.match(approval.preview, /codex · test-coder/)
+        await session.receive({ type: 'decision', id: approval.id, approve: true })
+        assert.deepEqual((await selected()).sort(), ['sonnet', 'test-coder'])
+      }
+    }
+    session.dispose()
+  }
+})
+
 test('packaged command supplies one interactive chat over pipes and shuts down on close', { timeout: 15000 }, async t => {
   const { targetRoot: cwd, env } = await project(t)
   const child = spawn(process.execPath, [cli, 'chat', '--stdio'], { cwd, env })

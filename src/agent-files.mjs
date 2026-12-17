@@ -110,6 +110,7 @@ export async function workerContext(job) {
   }
   const data = {
     taskId, brief: renderBrief({ ...brief, inbox: [], verify: undefined, diffBase: undefined }), correction: job.correction?.findings ?? null, directive: job.directive?.note ?? null,
+    ...(job.workerNote ? { workerNote: job.workerNote } : {}),
     files: [...originals.values()].map(({ path, content }) => ({ path, content })),
   }
   return { data, originals }

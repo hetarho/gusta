@@ -174,7 +174,8 @@ export async function builtInAdapter(options = {}) {
   const reviewer = options.reviewerProvider ? select(options.reviewerProvider) : worker.provider === 'route' ? null : select(worker.provider)
   const compatible = inspection.providers.filter((entry) => entry.compatible)
   if (needsCli && !compatible.some(entry => supported.includes(entry.provider))) throw new SkillPackageError('사용 가능한 codex·claude CLI가 없습니다. work doctor로 설치/호환성을 확인하세요.', inspection.providers.map((item) => JSON.stringify(item)))
-  const roles = { worker, reviewer: configure(reviewer, options.reviewerModel ?? (workers.length === 1 && reviewer && reviewer.provider === worker.provider ? requests[0].model : undefined)) }
+  const inheritedModel = !options.reviewerProvider && workers.length === 1 && reviewer ? requests[0].model : undefined
+  const roles = { worker, reviewer: configure(reviewer, options.reviewerModel ?? inheritedModel) }
   return { kind: 'builtin', roles, workers, ...special, compatible: compatible.map((entry) => entry.provider), flags: Object.fromEntries(compatible.map((entry) => [entry.provider, entry.extraFlags ?? []])),
     ...Object.fromEntries(['timeoutMs', 'maxDispatches', 'maxTaskRuns'].filter((key) => options[key] !== undefined).map((key) => [key, Number(options[key])])) }
 }

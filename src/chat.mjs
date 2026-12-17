@@ -16,10 +16,12 @@ const help = `질문을 입력하면 조정자에게 보냅니다. 조회 결과
   /monitor [묶음] [태스크]       담당·질문·검토·변경 파일
   /share [질문]                  직전 로컬 결과를 조정자에게 전송
 
-  /scout <도구,도구> [--context 경로] <질문>   탐색 제안
+  /scout <도구,도구> [--context 경로] <질문>   읽기 전용 조사
   /retry     실패한 탐색만 재요청  /crosscheck  서로의 보고서 검토
   /start <묶음> <태스크 ID들> [--workers 수]    새 작업 공간 제안
   /run <묶음> [도구,도구] [리뷰어] [--max-dispatches 수]   백그라운드 실행 제안
+  /scout과 /run에서 도구별 모델 지정 가능  예) claude:sonnet,codex
+  /run 끝에 --note <요청>을 붙이면 이번 실행의 모든 작업자에게 전달
   /check <묶음> <스크립트>       등록된 단위 검사가 없을 때 선택
   /reply <묶음> <태스크> <답변>  결정 요청에 답변 제안
   /stop <묶음>                   실행기 중단 제안

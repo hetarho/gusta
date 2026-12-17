@@ -1,3 +1,5 @@
+export { validChatModel } from './providers.mjs'
+
 // A remote VS Code terminal carries terminal escapes, partial lines and CRs.
 // Each complete line contains one data frame. The alphabet excludes shell
 // syntax, raw control characters, terminal directives and prompt newlines.

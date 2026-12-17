@@ -59,6 +59,9 @@ for (const [provider, entry, other] of [['codex', '$gusta', 'claude'], ['claude'
     await assert.rejects(run(['run', '--', request], { env: { ...env, TEST_CHILD_CODE: '17' } }), { code: 17 })
     const calls = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
     assert.deepEqual(calls, [entry, entry + ' ' + request].map(prompt => ({ provider, args: [prompt], cwd: root, owner: provider })))
+    await run(['run', '--model', 'example-model', '--', request])
+    assert.deepEqual(JSON.parse((await readFile(log, 'utf8')).trim().split('\n').at(-1)).args, ['--model', 'example-model', entry + ' ' + request])
+    await assert.rejects(run(['run', '--model=--help']), /모델/)
   })
 }
 

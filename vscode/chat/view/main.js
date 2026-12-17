@@ -6,6 +6,7 @@ const names = { claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 
 const input = $('#input')
 const historyBox = $('#messages')
 let state = {}, team = false, pending = false, keepDraft = false
+let scouts = []
 const send = (type, data = {}) => vscode.postMessage({ type, generation: state.generation, ...data })
 
 function element(tag, text, className) {
@@ -61,8 +62,10 @@ function updateComposer() {
   $('#team').disabled = busy
   $('#choices').hidden = !team
   $('#provider').disabled = busy
-  $('#input').placeholder = team ? '함께 검토할 질문을 입력하세요' : '메시지 입력  ·  / 명령'
-  $('#submit').disabled = !state.active && (busy || !input.value.trim())
+  $('#implement').disabled = busy
+  const label = team ? '여러 에이전트에게 보낼 질문' : state.provider ? names[state.provider] + '에게 메시지 보내기' : '메시지를 입력하세요'
+  input.placeholder = label
+  $('#submit').disabled = !state.active && (busy || !input.value.trim() || team && !scouts.length)
   $('#submit').title = state.active ? '응답 중단 (Esc)' : '보내기 (Enter)'
   $('#submit').setAttribute('aria-label', $('#submit').title)
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
@@ -73,7 +76,18 @@ function updateComposer() {
 function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
 function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
 
-const panel = workPanel()
+const picker = agentPicker(), panel = workPanel()
+
+function setScouts(next) {
+  scouts = next
+  agentListView($('#participants'), '조사', scouts, 8, setScouts)
+  updateComposer()
+}
+function startScout(active) {
+  team = active
+  setScouts(scouts)
+  input.focus()
+}
 
 function render(next) {
   const reset = state.generation !== next.generation
@@ -84,6 +98,8 @@ function render(next) {
     keepDraft = false
     team = false
     pending = false
+    picker.reset()
+    scouts = [{ provider: 'claude' }, { provider: 'codex' }]
     $('#thread').replaceChildren()
     delete $('#thread').dataset.revision
   }
@@ -101,9 +117,11 @@ function render(next) {
     return
   }
   pending = false
-  $('#welcome').hidden = !!state.messages.length || !!state.active
-  $('#provider').value = state.provider || ''
   const offline = state.connection === 'offline'
+  $('#welcome').hidden = !!state.messages.length || !!state.active || offline
+  showAgent($('#provider'), state, '조정자 선택')
+  $('#provider').setAttribute('aria-label', state.provider ? '조정자 선택 · ' + $('#provider').title : '조정자 선택')
+  if (offline || state.active || state.approval) $('#picker').close()
   $('#reconnect').hidden = !offline
   $('#approval').hidden = !state.approval
   $('#composer').hidden = !!state.approval || offline
@@ -123,27 +141,26 @@ function render(next) {
   $('#waiting small').textContent = state.scouts.length ? '탐색 결과를 모으는 중…' : state.speaker === 'GUSTA' ? '처리 중…' : '답변을 기다리는 중…'
   const status = { running: '탐색 중', completed: '완료', failed: '실패', cancelled: '중단' }
   $('#scouts').replaceChildren(...state.scouts.map(slot => {
-    const row = element('div', '#' + slot.slot + '  ' + names[slot.provider])
+    const row = element('div', '#' + slot.slot + '  ' + names[slot.provider] + (slot.model ? ' · ' + slot.model : ''))
     row.append(element('span', status[slot.status]))
     return row
   }))
   updateComposer()
   if (stick) scrollEnd()
-  if (done || reset || state.connection === 'ready' && state.messages.length === 0) { if (!panel.visible()) input.focus() }
+  if ((done || reset || state.connection === 'ready' && !state.messages.length) && !panel.visible() && !$('#picker').open) input.focus()
 }
 
 function submit(text, fromInput = false, expectedDecision) {
   text = text.trim()
   if (!text || state.active || state.approval || pending || state.connection !== 'ready') return
   if (fromInput && team) {
-    const tools = $$('#choices input:checked').map(item => item.value)
+    const tools = scouts.map(agentToken)
     if (!tools.length) return hint('한 개 이상의 도구를 선택해 주세요.')
     text = '/scout ' + tools.join(',') + ' ' + text
   }
   if (text.length > 24000) return hint('한 번에 24,000자까지 보낼 수 있습니다.')
   if (!text.startsWith('/') && !state.provider) {
-    hint('아래 목록에서 조정자를 먼저 선택하세요.')
-    $('#provider').focus()
+    $('#provider').click()
     return
   }
   send('submit', { text, expectedDecision })
@@ -160,6 +177,7 @@ window.addEventListener('message', event => {
   if (message.type === 'state') render(message)
   if (message.type === 'focus') panel.chat()
   if (message.generation === state.generation) {
+    if (message.type === 'models') picker.receive(message.models)
     if (message.type === 'monitor') panel.receive(message)
     if (message.type === 'questions') panel.questions(message.count)
     if (message.type === 'showQuestions') panel.jump(message.work)
@@ -173,16 +191,16 @@ window.addEventListener('message', event => {
 })
 $('#folder').onclick = () => send('folder')
 $('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
-$('#provider').onchange = e => {
+$('#provider').onclick = () => picker.open('조정자', state, choice => {
+  if (choice.provider === state.provider && choice.model === state.model) return input.focus()
   keepDraft = true
-  send('provider', { provider: e.target.value })
-}
+  send('provider', choice)
+})
 $('#reconnect').onclick = () => send('new')
-$('#team').onclick = $('#invite').onclick = () => {
-  team = !team
-  updateComposer()
-  input.focus()
-}
+$('#team').onclick = () => startScout(!team)
+$('#invite').onclick = () => startScout(true)
+$('#endScout').onclick = () => startScout(false)
+$('#implement').onclick = $('#openBoard').onclick = () => { startScout(false); panel.assign(input.value.trim()) }
 for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
 $('#share').onclick = () => submit('/share 공통점과 의견 차이를 구분해서 정리하고 다음 단계를 추천해 줘')
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })

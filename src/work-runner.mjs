@@ -216,7 +216,7 @@ async function runGroup(options, deps, taken) {
   const approval = options.expectedLaunch ? {
     commit: await workInternals.head(context.cwd, 'refs/heads/' + stored.branch),
     project: (await readSettings({ root: stored.path })).values, settings,
-    slots: slotPlan(config, workLimits(stored.limits)), maxDispatches: config.maxDispatches, permissionMode: mode,
+    slots: slotPlan(config, workLimits(stored.limits)), maxDispatches: config.maxDispatches, permissionMode: mode, workerNote: options.workerNote,
   } : null
   const group = await transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
@@ -444,6 +444,7 @@ async function runGroup(options, deps, taken) {
       mode: autopilot ? 'autopilot' : 'pair', resume, directive, sessionFile: job.sessionFile, allowTools: role === 'worker' ? liveGroup.allowTools ?? [] : [], ...(role === 'worker' ? { permissionMode: mode } : {}), headlessMcp: mcp,
       ...(measurementRun ? { usageMeasurement: measurementRun } : {}), ...(observeLog ? { observe: observeLog } : {}),
       brief, ...(handoffs.length ? { handoffs } : {}), risk: role === 'reviewer' ? current.risk ?? null : null,
+      ...(role === 'worker' && options.workerNote ? { workerNote: options.workerNote } : {}),
       instruction: role === 'worker'
         ? `${NO_E2E} Use gusta-implement-task. Implement only taskId (or fix review findings) in this workspace, run only affected checks, fill result, and commit. Full coverage runs once on the shared final candidate after all live participating sessions are ready. Return JSON {"outcome":"completed","summary":"..."} and agentChecks only for named acceptance checks, otherwise [] (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only); without computer-use, preserve not-run with its reason for a capable host instead of adding E2E. The runner owns submit and dispatches the next lane task; do not submit, integrate, or claim another task. For a blocker return {"outcome":"blocked","summary":"reason"}; a planning decision may add decision with question/options/recommendation and committed partial work.`
         : 'Use gusta-review-task. Review the pinned commit against baseCommit, every task in tasks, and SSOT. Do not edit or commit. Return JSON {"verdict":"approved|changes_requested","summary":"...","findings":[{"priority":"P1|P2|P3","where":"file:line","message":"..."}]}. The runner owns review-finish.' }

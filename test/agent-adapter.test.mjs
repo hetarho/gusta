@@ -132,6 +132,8 @@ test('단일/혼합 워커와 모델별 설정을 지원하고 모호한 설정�
   const individual = await builtInAdapter({ ...options, provider: 'claude', model: 'claude-model' })
   assert.equal(individual.workers[0].provider, 'claude')
   assert.equal(individual.roles.reviewer.model, 'claude-model')
+  const separate = await builtInAdapter({ ...options, workers: [{ provider: 'claude', model: 'claude-model' }], reviewerProvider: 'claude' })
+  assert.equal(separate.roles.reviewer.model, null)
   const configured = await builtInAdapter({ ...options, workers: [{ provider: 'claude', model: 'claude-model' }, { provider: 'codex', model: 'codex-model' }], reviewerProvider: 'codex' })
   assert.deepEqual(configured.workers.map((entry) => entry.model), ['claude-model', 'codex-model'])
   assert.equal(configured.roles.reviewer.model, null)

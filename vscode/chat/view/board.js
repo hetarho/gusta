@@ -34,8 +34,9 @@ function workPanel() {
   const status = key => Object.hasOwn(states, key) ? states[key] : key
   const busy = () => state.active || state.approval || pending || state.connection !== 'ready'
   const visible = () => !$('#work').hidden
-  let viewing = false, ready = false, selected = null, request = 0, timer, snapshot, previous = '', name = '', workers = '', reviewer = ''
+  let viewing = false, ready = false, selected = null, request = 0, timer, snapshot, previous = '', name = '', workers = [], reviewer = []
   let watch = false, autoOpen = false, capacity = '4', budget = '200'
+  let workerNote = '', originalDraft = ''
   const label = text => element('div', text, 'sub')
   const when = at => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   function action(text, click, style = '') {
@@ -71,7 +72,7 @@ function workPanel() {
       previous = ''
       snapshot = null
       board.replaceChildren()
-      workers = reviewer = ''
+      workers = reviewer = []
       budget = '200'
       board.scrollTop = 0
     }
@@ -80,7 +81,16 @@ function workPanel() {
     refresh()
   }
   $('#chatTab').onclick = chat
-  $('#workTab').onclick = $('#openBoard').onclick = () => switchGroup(selected)
+  $('#workTab').onclick = () => switchGroup(selected)
+  function assign(draft) {
+    if (busy()) return
+    if (draft && !state.modelSelection) return hint('입력한 요청을 작업자에게 보내려면 프로젝트의 GUSTA CLI를 업데이트하세요.')
+    if (draft.length > 4000) return hint('작업자에게 보낼 요청을 4,000자 이내로 줄여 주세요.')
+    workerNote = originalDraft = draft
+    switchGroup(null)
+    board.scrollTop = 0
+    groups.focus()
+  }
   $('#reload').onclick = refresh
   groups.onchange = () => switchGroup(groups.value || null)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
@@ -102,7 +112,9 @@ function workPanel() {
       selected = snapshot = null
       choices.clear()
       drafts.clear()
-      name = workers = reviewer = previous = ''
+      name = previous = ''
+      workers = reviewer = []
+      workerNote = originalDraft = ''
       capacity = '4'
       budget = '200'
       groups.replaceChildren(new Option('프로젝트 전체', ''))
@@ -136,9 +148,13 @@ function workPanel() {
       choices.clear()
       name = ''
     }
+    if (event.action === 'run') {
+      if (input.value.trim() === originalDraft && workerNote === originalDraft) input.value = ''
+      workerNote = originalDraft = ''
+    }
     if (event.work !== selected) {
       previous = ''
-      workers = reviewer = ''
+      workers = reviewer = []
       budget = '200'
       snapshot = null
       board.replaceChildren()
@@ -180,7 +196,7 @@ function workPanel() {
     if (a?.taskId && a.taskId !== task.id) detail.push('현재 ' + a.taskId)
     if (a?.dispatch) {
       const d = a.dispatch
-      detail.push((d.role === 'reviewer' ? '검토 ' : '담당 ') + (names[d.provider] || d.provider) + ' #' + d.slot)
+      detail.push((d.role === 'reviewer' ? '검토 ' : '담당 ') + (names[d.provider] || d.provider) + ' #' + d.slot + (d.model ? ' · ' + d.model : ''))
       if (d.handoffs?.length) detail.push('인계 ' + d.handoffs.join(' '))
       if (d.role === 'reviewer' && a.worker) detail.push('구현 ' + (names[a.worker] || a.worker))
     } else if (a?.owner) detail.push(a.owner)
@@ -194,8 +210,11 @@ function workPanel() {
     return row
   }
   function project(data) {
+    board.append(element('h2', '구현 맡기기', 'sectionTitle'),
+      label('작업자가 별도 공간에서 코드를 수정하고 검토자가 변경 사항을 확인합니다.'))
+    if (workerNote) board.append(label('작성한 요청은 작업자 배정 단계에서 확인하고 수정할 수 있습니다.'))
     if (data.groups.length) {
-      board.append(element('h2', '작업 묶음'))
+      board.append(element('h2', '기존 작업 이어가기'))
       for (const g of data.groups.slice(0, 6)) {
         const button = action('', () => switchGroup(g.id), 'groupLink')
         button.append(element('b', g.id), label(teamState(g)))
@@ -204,12 +223,12 @@ function workPanel() {
     }
     if (!data.tasks.length) {
       if (!data.errors.length) board.append(label(data.groups.length ? '현재 브랜치에 열린 태스크가 없습니다. 묶음을 선택해 통합 기록과 검증 결과를 확인하세요.' :
-        '열린 태스크가 없습니다. 프로젝트에 태스크를 작성하고 커밋한 뒤 새로 고침하세요.'))
+        '아직 배정할 태스크가 없습니다. /gusta sketch에서 작업을 나누고 태스크를 커밋한 뒤 새로 고침하세요.'))
       return
     }
-    board.append(element('h2', '새 묶음 만들기'))
+    board.append(element('h2', '새 작업 묶음'), label('구현할 태스크를 고르세요. 묶음을 만든 뒤 작업자와 모델을 지정합니다.'))
     const field = element('input')
-    field.placeholder = '묶음 이름  ·  예) search'
+    field.placeholder = '묶음 이름  ·  예) feature'
     field.setAttribute('aria-label', '새 작업 묶음 이름')
     field.type = 'text'
     field.maxLength = 60
@@ -235,7 +254,7 @@ function workPanel() {
       info.textContent = current.blocked.length ? '선택할 수 없는 선행 작업  ' + current.blocked.join(' ') :
         !valid && name ? '기존 이름과 다른 영문 소문자, 숫자, 하이픈 조합을 사용하세요.' :
         extra.length ? '선행 작업과 같은 lane 포함  ' + extra.join(' ') : '선행 작업과 같은 lane이 함께 선택됩니다.'
-      start.textContent = current.ids.size ? current.ids.size + '개 작업 생성안 확인' : '생성안 확인'
+      start.textContent = current.ids.size ? current.ids.size + '개 태스크로 묶음 만들기' : '태스크를 선택하세요'
       proposal(start, valid && current.ids.size > 0 && !current.blocked.length && !data.errors.length && !data.warnings.length && !data.omitted.tasks)
     }
     list.onchange = event => {
@@ -284,6 +303,7 @@ function workPanel() {
   function selectTool(caption, values, value, callback) {
     const row = element('label', null, 'row')
     const select = element('select')
+    select.setAttribute('aria-label', caption)
     select.dataset.key = caption
     for (const [id, name] of Object.entries(values)) select.append(new Option(name, id))
     select.value = value
@@ -330,17 +350,40 @@ function workPanel() {
         } else board.append(label('등록된 단위 검사가 없습니다. 터미널에서 아래 명령의 <검사 명령>을 바꿔 실행하고 새로 고침하세요.'),
           element('pre', 'gusta work configure --work ' + selected + ' --verify "<검사 명령>"'))
       } else {
-        board.append(element('h2', '에이전트 배정'))
+        board.append(element('h2', '구현 에이전트 배정', 'sectionTitle'))
         const automatic = data.agents.length > 0
-        const run = action('배정 내용 확인', () => propose(['/run', selected, workers || (reviewer ? 'auto' : ''), reviewer, '--max-dispatches', budget].filter(Boolean).join(' ')), 'primary')
-        const update = () => proposal(run, (automatic || !!workers) && !data.warnings.length && !data.omitted.tasks)
-        const pairs = data.limits.workers > 1 ? { 'claude,codex': 'Claude + Codex', 'codex,claude': 'Codex + Claude' } : {}
-        selectTool('작업자', { '': automatic ? '자동 배정' : '도구 선택', ...pairs, ...names }, workers, value => { workers = value; update() })
-        selectTool('검토자', { '': '기본 정책', ...names }, reviewer, value => { reviewer = value })
+        const max = Math.min(8, data.limits.workers)
+        if (state.modelSelection) {
+          const field = element('textarea')
+          field.dataset.key = 'workerNote'
+          field.placeholder = '작업자에게 추가할 요청 (선택)'
+          field.setAttribute('aria-label', '작업자 요청')
+          field.rows = 2
+          field.maxLength = 4000
+          field.value = workerNote
+          field.oninput = () => { workerNote = field.value }
+          board.append(field, label('이번 실행의 모든 작업자에게 전달합니다. 승인한 태스크 범위에서만 구현합니다.'))
+        }
+        const run = action('구현 배정안 확인', () => propose(['/run', selected, workers.map(agentToken).join(',') || 'auto',
+          ...reviewer.map(agentToken), '--max-dispatches', budget, ...(workerNote.trim() ? ['--note', workerNote.trim()] : [])].join(' ')), 'primary')
+        const roster = element('div', null, 'roster')
+        board.append(roster)
+        const update = () => {
+          if (selected !== group.id || !roster.isConnected) return
+          roster.replaceChildren()
+          const people = element('div'), review = element('div')
+          roster.append(element('h3', '작업자'), people)
+          agentListView(people, '작업자', workers, max, next => { workers = next; update() })
+          if (!workers.length) roster.append(label(automatic ? '자동 배정 · ' + data.agents.map(agent => names[agent]).join(' → ') : '구현을 맡길 작업자를 추가하세요.'))
+          else if (workers.length < data.limits.workers) roster.append(label('동시 작업자 ' + data.limits.workers + '명까지 목록 순서대로 반복 배정합니다.'))
+          roster.append(element('h3', '검토자'), review)
+          agentListView(review, '검토자', reviewer, 1, next => { reviewer = next; update() })
+          if (!reviewer.length) roster.append(label('미지정 시 기본 검토 정책을 따릅니다.'))
+          proposal(run, (automatic || !!workers.length) && workers.length <= max && !data.warnings.length && !data.omitted.tasks)
+        }
         selectTool('총 배정 한도', { 1: '1회', 5: '5회', 10: '10회', 20: '20회', 50: '50회', 100: '100회', 200: '200회' }, budget, value => { budget = value })
         board.append(label('작업과 검토, 재시도 횟수를 합산합니다.'))
         board.append(label('동시 작업자 최대 ' + data.limits.workers + '명 · 검토자 최대 ' + data.limits.reviewers + '명'))
-        if (automatic) board.append(label('자동 배정  ' + data.agents.map(agent => names[agent]).join(' → ')))
         board.append(run)
         update()
       }
@@ -409,5 +452,5 @@ function workPanel() {
     previous = message.fingerprint || ''
     if (watch || viewing && selected) timer = setTimeout(refresh, watch ? 5000 : 15000)
   }
-  return { sync, receive, completed, visible, chat, questions, jump }
+  return { sync, receive, completed, visible, chat, questions, jump, assign }
 }

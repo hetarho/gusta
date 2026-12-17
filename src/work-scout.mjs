@@ -24,6 +24,7 @@ export async function workScout(options = {}, injected = {}) {
   if (multi && (options.provider !== undefined || options.model !== undefined)) throw new SkillPackageError('--providers와 --provider/--model은 함께 쓸 수 없습니다.')
   const providers = multi ? String(options.providers).split(',').map(name => name.trim()) : [options.provider ?? 'auto']
   if (providers.length > 100 || providers.some(name => !name)) throw new SkillPackageError('--providers에는 1~100개의 도구 이름이 필요합니다.')
+  if (options.models && (!multi || !Array.isArray(options.models) || options.models.length !== providers.length)) throw new SkillPackageError('도구별 모델 목록을 확인하세요.')
   if (options.prompts && (!multi || !Array.isArray(options.prompts) || options.prompts.length !== providers.length ||
       options.prompts.some(text => typeof text !== 'string' || !text.trim()))) throw new SkillPackageError('참여자별 검토 질문을 확인하세요.')
   const remote = providers.some(name => CHAT_TOOLS.includes(name))
@@ -49,7 +50,7 @@ export async function workScout(options = {}, injected = {}) {
   if (providers.includes('openrouter')) extra.openrouter = openRouterStatus(options.env)
   const plans = []
   for (const name of providers) {
-    const route = await sessionRoute({ ...options, provider: name }, 'scout', routing)
+    const route = await sessionRoute({ ...options, provider: name, model: options.models?.[plans.length] ?? options.model }, 'scout', routing)
     const provider = route.tool
     const flags = await deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
     plans.push({ slot: plans.length + 1, provider, model: route.model ?? null, ...(route.effort ? { effort: route.effort } : {}), flags })

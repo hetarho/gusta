@@ -40,6 +40,8 @@ test('right-hand Chat has a dedicated view and a strict webview policy', () => {
   assert.doesNotMatch(page, /unsafe-inline|unsafe-eval|\{\{|https?:\/\/(?!www\.w3\.org)/)
   const script = readFileSync(new URL('../vscode/chat/view/main.js', import.meta.url), 'utf8')
   assert.doesNotMatch(script, /innerHTML|outerHTML|eval\(|document\.write/)
+  assert.doesNotMatch(readFileSync(new URL('../vscode/chat/view/picker.js', import.meta.url), 'utf8'), /innerHTML|outerHTML|eval\(|document\.write/)
+  assert.match(page, /picker\.js/)
 })
 
 function transport() {
@@ -98,6 +100,19 @@ test('a dedicated remote shell exchanges only framed data after the CLI handshak
   assert.equal(t.hub.eventNames().length, 0)
   assert.deepEqual(t.calls.slice(1), ['gusta chat --stdio', 'dispose'])
   connection.dispose()
+})
+
+test('an explicit coordinator model reaches the remote host and must be acknowledged', async () => {
+  const t = transport()
+  t.connect({ model: 'test-model' })
+  t.launch()
+  t.emit({ type: 'hello', version: 1 })
+  await tick()
+  assert.equal(decode(t.sent[0]).model, 'test-model')
+  t.emit({ type: 'ready', provider })
+  await tick()
+  assert.equal(t.events.at(-1).type, 'fatal')
+  assert.match(t.events.at(-1).text, /모델/)
 })
 
 test('remote startup, incompatible CLI and malformed output fail closed without replaying a request', async () => {

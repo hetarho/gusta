@@ -12,9 +12,12 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 if (args.includes('--help')) {
   console.log('--sandbox --output-schema --output-last-message --json --print --output-format --json-schema --permission-mode --allowedTools --tools --permission-prompts')
+  console.log("  --effort (low, high)\\n  --model 'sonnet'")
   process.exit(0)
 }
 if (args.includes('--version')) { console.log('test'); process.exit(0) }
+if (args[0] === 'debug') { console.log(JSON.stringify({models:[{slug:'test-coder'},{slug:'hidden',visibility:'hide'}]})); process.exit(0) }
+if (args[0] === 'auth' || args[0] === 'login') { console.log('private login response'); process.exit(0) }
 const prompt = fs.readFileSync(0, 'utf8')
 const send = object => console.log(JSON.stringify(object))
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, routerKey: process.env.OPENROUTER_API_KEY }) + '\\n')

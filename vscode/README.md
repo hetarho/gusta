@@ -13,7 +13,7 @@ Open **작업** in chat to manage work. Click the dots and star in the Activity 
 <details>
 <summary>Connect chat to a remote project</summary>
 
-Install the extension on your desktop and open the remote folder. In the remote terminal, run `npm install -g @haeram/gusta@latest` if the CLI is missing or older than 0.23.5. Chat uses [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and the tools signed in on that host.
+Install the extension on your desktop and open the remote folder. In the remote terminal, run `npm install -g @haeram/gusta@latest` to install or update GUSTA. Model selection and worker instructions require CLI 0.23.7 or later. Chat uses [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and the tools signed in on that host.
 
 </details>
 
@@ -33,15 +33,17 @@ In a multi-root workspace, select a folder before editing or running a command. 
 
 Click the conversation icon next to Tasks or run **GUSTA: Open Chat**. If you moved the primary sidebar to the right, the secondary sidebar follows your VS Code layout.
 
-Select Claude, Codex, Google or OpenRouter for the conversation. This leaves your project and global settings unchanged. The chosen CLI must be installed and signed in on the machine with the project. OpenRouter uses `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` there. Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. The extension keeps the conversation in memory while the view is hidden. A new conversation clears the current proposal. The provider may have its own session history.
+Open **조정자 선택**, pick Claude, Codex, Google or OpenRouter and choose a model. Claude and Codex suggestions come from the project machine. You can enter a model ID directly or keep the default. Changing the coordinator or model starts a fresh conversation and preserves your unsent draft. Project and global settings stay unchanged. The chosen CLI must be installed and signed in on the project machine. OpenRouter uses `OPENROUTER_API_KEY` and either your chosen `owner/model` or `OPENROUTER_MODEL` there.
 
-Use `/agents` to check availability. Choose **협업** or try `/scout claude,codex Review the current changes` to propose a parallel read-only investigation. Read the preview and approve or cancel it. Use `/retry` for failed participants or `/crosscheck` to send each participant excerpts of the others’ reports for review. Use `/share Compare the findings` to send the latest local result to the coordinator. These transfers are optional.
+Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. The extension keeps the conversation in memory while the view is hidden. A new conversation clears the current proposal. The provider may have its own session history.
+
+Choose **구현** to assign coding tasks to workers. Choose **조사** to compare read-only answers. Each participant can use its own model. Use `/agents` to check availability. Try `/scout claude:sonnet,codex Review the current changes` to preview a research request. Use `/retry` for failed participants or `/crosscheck` to send each participant excerpts of the others’ reports for review. Use `/share Compare the findings` to send the latest local result to the coordinator. These transfers are optional.
 
 ## Run work in the background
 
-1. In a Git project with committed GUSTA tasks, select **작업**. Choose a group or enter a new name, choose the maximum number of workers and select tasks. The board includes prerequisites and the other tasks in the same lane. Review the proposed scope before creating the worktree.
+1. In a Git project with committed GUSTA tasks, optionally type a request in chat, then select **구현**. Choose a group or enter a new name, choose the maximum number of workers and select tasks. The board includes prerequisites and the other tasks in the same lane. Review the proposed scope before creating the worktree.
 2. If a unit check is missing, choose an available script and inspect its contents, including any pre- and post-scripts. That approval registers the check. Running the group requires separate approval.
-3. Choose workers, a reviewer and a dispatch limit. Each assignment, review and retry counts toward this limit. Review tool permissions, checks and publication settings before approving. A dispatch limit does not cap billing.
+3. Choose each worker and its model, a reviewer and a dispatch limit. Edit your request before approving. All workers in this run receive it, within the approved task scope. The worker list repeats in order up to the concurrency limit. Each assignment, review and retry counts toward this limit. Review tool permissions, checks and publication settings before approving. A dispatch limit does not cap billing.
 4. Select a task to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a brief handoff from integrated direct dependencies. Other independent tasks can proceed while a worker waits for a decision.
 5. While chat is connected, click **GUSTA · 질문** in the status bar to open the group with the oldest question. Pick an option or enter a reply and approve it. Replies become part of the work record. A changed question requires a fresh approval.
 

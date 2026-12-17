@@ -1,7 +1,7 @@
 import { workMonitor, monitorText, checkChoices, coveredTasks } from './work-monitor.mjs'
 import { agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus } from './providers.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus, validChatModel } from './providers.mjs'
 import { googleStatus, requireGoogle } from './google.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { prepareFollowup, scoutResult } from './scout-round.mjs'
@@ -25,9 +25,25 @@ const fields = { message: string, action: { type: 'string', enum: actions }, wor
 export const actionSchema = { type: 'object', additionalProperties: false, required: Object.keys(fields), properties: fields }
 
 const fail = message => { throw new SkillPackageError(message) }
-const list = value => value ? value.split(',') : []
+// Only a user command can pin a model. Model-generated proposals keep the
+// provider-only grammar, including when they come from a CLI coordinator.
+function participants(value, reviewer, manual) {
+  function parse(token) {
+    const colon = token.indexOf(':')
+    if (colon < 0) return { provider: token }
+    const provider = token.slice(0, colon), model = token.slice(colon + 1)
+    if (!manual || !validChatModel(provider, model)) fail('도구와 모델 ID를 확인하세요. 예) claude:sonnet')
+    return { provider, model }
+  }
+  const entries = value ? value.split(',').map(parse) : []
+  const review = reviewer && parse(reviewer)
+  return { providers: entries.map(entry => entry.provider),
+    ...(entries.some(entry => entry.model) ? { models: entries.map(entry => entry.model) } : {}),
+    ...(review ? { reviewer: review.provider, reviewerModel: review.model } : {}) }
+}
 export function localAction(input, { manual = true } = {}) {
-  const [command, ...args] = input.trim().split(/\s+/)
+  const note = manual && /^\/run\s/.test(input) && /\s+--note\s+([\s\S]+)$/.exec(input)
+  const [command, ...args] = (note ? input.slice(0, note.index) : input).trim().split(/\s+/)
   const action = command.slice(1)
   let count
   const flag = action === 'start' ? '--workers' : action === 'run' ? '--max-dispatches' : null
@@ -48,7 +64,8 @@ export function localAction(input, { manual = true } = {}) {
     if (!match) fail('/reply <묶음> <태스크> <답변> 형식으로 입력하세요.')
     return { action, work: match[1], task: match[2], note: match[3].trim() }
   }
-  if (action === 'run' && args.length <= 3) return { action, work, providers: providers === 'auto' ? [] : list(providers), reviewer, maxDispatches: count }
+  if (action === 'run' && args.length <= 3) return { action, work, ...participants(providers === 'auto' ? '' : providers, reviewer, manual), maxDispatches: count,
+    ...(note ? { workerNote: note[1].trim() } : {}) }
   if (action === 'start') return { action, work, tasks: args.slice(1), workers: count }
   if (action === 'scout' && args.length > 1) {
     const context = []
@@ -59,7 +76,7 @@ export function localAction(input, { manual = true } = {}) {
       context.push(file)
       index += 2
     }
-    return { action, providers: list(args[0]), context, question: args.slice(index).join(' ') }
+    return { action, ...participants(args[0], null, manual), context, question: args.slice(index).join(' ') }
   }
   fail('명령과 인자를 확인하세요. /help로 사용법을 볼 수 있습니다.')
 }
@@ -84,13 +101,16 @@ const revision = async root => (await inspectWorkspace({ targetRoot: root })).gi
 // Only construct options here. A model never supplies a shell command,
 // environment, adapter, filesystem root, launch flag, or permission mode.
 export async function prepareAction(intent, { root, env, signal, onScout, round }) {
-  const { action, work, providers = [], reviewer, question, tasks = [], context = [] } = intent
+  const { action, work, providers = [], models, reviewer, reviewerModel, question, tasks = [], context = [] } = intent
   if (action === 'retry' || action === 'crosscheck') return prepareFollowup(action, round, { root, env, signal, onScout, revision, checkAccess })
   if ((!['monitor', 'reply', 'check'].includes(action) && !actions.includes(action)) || action === 'answer') fail('실행할 수 없는 요청입니다.')
   if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail('작업 묶음 이름을 확인하세요.')
   if (providers.length > 8 || providers.some(name => !tools.includes(name)) || (reviewer && !tools.includes(reviewer))) fail('도구 목록을 확인하세요. 한 번에 8개까지 지정할 수 있습니다.')
   if (providers.length && !['scout', 'run'].includes(action)) fail('도구는 탐색·실행에만 지정할 수 있습니다.')
   if (reviewer && action !== 'run') fail('리뷰어는 실행에만 지정할 수 있습니다.')
+  if (models && (!Array.isArray(models) || models.length !== providers.length ||
+      models.some((model, i) => model !== undefined && !validChatModel(providers[i], model))) ||
+      reviewerModel !== undefined && !validChatModel(reviewer, reviewerModel)) fail('배정할 모델 ID를 확인하세요.')
   if (tasks.length && action !== 'start') fail('태스크를 지정하려면 /start로 승인 범위를 먼저 만드세요.')
   if (context.length && action !== 'scout') fail('파일 경로는 탐색에만 지정할 수 있습니다.')
   const target = { targetRoot: root }
@@ -137,7 +157,7 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
     const guard = await agentGuard(root, env)
     guard(question)
     const expectedHead = context.length ? await revision(root) : null
-    const options = { ...scoped, providers: providers.join(','), prompt: question, ...(context.length ? { context, expectedHead } : {}), signal }
+    const options = { ...scoped, providers: providers.join(','), models, prompt: question, ...(context.length ? { context, expectedHead } : {}), signal }
     const plan = await workScout({ ...options, dryRun: true })
     checkAccess(plan)
     const remote = [...new Set(providers.filter(name => CHAT_TOOLS.includes(name)))]
@@ -214,15 +234,24 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
     })
   }
 
-  const options = { ...scoped, work, handoff: true, waitForDecisions: true, maxDispatches: intent.maxDispatches ?? 200, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
+  const { workerNote } = intent
+  if (workerNote) {
+    if (workerNote.length > 4000) fail('작업자에게 보낼 요청을 4,000자 이내로 줄여 주세요.')
+    const guard = await agentGuard(root, env)
+    guard(workerNote)
+  }
+  const options = { ...scoped, work, workerNote, handoff: true, waitForDecisions: true, maxDispatches: intent.maxDispatches ?? 200,
+    ...(providers.length ? { workers: providers.map((provider, index) => ({ provider, model: models?.[index] })) } : {}),
+    ...(reviewer ? { reviewerProvider: reviewer, reviewerModel } : {}) }
   const plan = await workRun({ ...options, dryRun: true })
   if (!plan.dryRun) fail(plan.hint ?? '실행기 설정을 확인하세요.')
+  if (providers.length > plan.limits.workers) fail('작업자 수가 묶음의 동시 작업자 한도를 초과합니다.')
   checkAccess(plan.adapter)
   const board = await workBoard(group)
   if (board.group.runner || board.group.operation) fail('이미 실행 중이거나 통합 중인 묶음입니다. /monitor ' + work + ' 로 확인하세요.')
   const project = (await readSettings({ root: board.group.path })).values
   const policy = branchPlan(project, { branch: board.group.branch })
-  const expectedLaunch = launchKey({ group: board.group, commit: board.commit, settings, project, slots: plan.slots,
+  const expectedLaunch = launchKey({ group: board.group, commit: board.commit, settings, project, slots: plan.slots, workerNote,
     maxDispatches: plan.adapter.maxDispatches, permissionMode: plan.permissionMode })
   const remote = plan.slots.filter(slot => CHAT_TOOLS.includes(slot.provider))
   const sent = [
@@ -230,7 +259,8 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
     ...(remote.some(s => s.role === 'reviewer') ? ['리뷰어 전송  태스크·규칙과 제출 커밋 변경분'] : []),
   ]
   const details = [`백그라운드 실행  ${work} · ${board.commit}`, `대상  ${board.tasks.map(t => t.id).join(', ') || '없음'}`,
-    ...slots(plan.slots), ...sent, '질문만 남으면 최대 2시간 답변 대기 · /reply로 재개',
+    ...slots(plan.slots), ...(workerNote ? ['이번 실행의 모든 작업자에게 전달  ' + JSON.stringify(workerNote)] : []),
+    ...sent, '질문만 남으면 최대 2시간 답변 대기 · /reply로 재개',
     ...(plan.slots.some(s => s.provider === 'route') ? ['자동 배정  ' + plan.agents.join(', ')] : []),
     ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? ['CLI 워커 권한  ' + plan.permissionMode, 'CLI 워커에게 같은 묶음의 직접 선행 작업 결과와 한계를 인계합니다.'] : []),
     `리뷰 ${board.group.review} · 최대 ${plan.adapter.maxDispatches}회 배정`,

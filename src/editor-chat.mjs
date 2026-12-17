@@ -5,7 +5,8 @@ import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { agentCatalog } from './agent-catalog.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -24,13 +25,14 @@ export async function checkChatFolder(requested, cwd) {
   }
 }
 
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice }) {
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model }) {
   checkCoordinatorEnvironment(env)
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const configured = await readSetting({ root }, 'orchestrator')
   const provider = choice || (editorProviders.includes(configured) ? configured : null)
   if (provider && !editorProviders.includes(provider)) fail('지원하는 대화 도구를 선택하세요.')
+  if (model !== undefined && !validChatModel(provider, model)) fail('조정자의 모델 ID를 확인하세요.')
   const { skill } = AGENT_TOOLS.includes(provider) ? await coordinatorSkill(root, provider) : {}
   let active, approval, disposed = false
   let painted = 0
@@ -41,8 +43,15 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000) })
   }
   const onScout = slot => send({ type: 'scout', ...slot })
-  const chat = embeddedChat({ root, orchestrator: provider, env, skill, progress, onScout, inlinePreview: false })
-  send({ type: 'ready', provider, configured, name: path.basename(root) })
+  const chat = embeddedChat({ root, orchestrator: provider, model, env, skill, progress, onScout, inlinePreview: false })
+  send({ type: 'ready', provider, model, modelSelection: true, configured, name: path.basename(root) })
+  let catalog
+  async function models() {
+    // Discover on demand on the project machine. Never forward auth or CLI output.
+    catalog ??= agentCatalog({ targetRoot: root, env }).then(({ tools }) => Object.fromEntries(tools.map(({ tool, models }) =>
+      [tool, models.filter(m => !m.superseded && validChatModel(tool, m.model)).slice(0, 64).map(m => m.model)]))).catch(() => ({}))
+    send({ type: 'models', models: await catalog })
+  }
   const unwatch = watchQuestions(workspace, questions => send({ type: 'questions', questions }))
   const readTasks = monitorTaskReader()
   let reading = false, queued
@@ -107,6 +116,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     async receive(message) {
       if (disposed) return
       if (message.type === 'interrupt') return active?.abort()
+      if (message.type === 'models') return models()
       if (message.type === 'monitor') return monitor(message)
       return submit(message)
     },
