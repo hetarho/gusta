@@ -39,8 +39,8 @@ export function shortPath(folder) {
 const normalize = text => text.normalize('NFC').toLowerCase()
 
 // Browse one directory at a time. Only an explicit open changes the workspace.
-export async function projectPicker({ root, project, file, recent, open, back, direct }) {
-  const page = { kind: 'folders', title: '프로젝트 열기', back, text: '', index: 0, items: [], recent: false, hidden: false }
+export async function projectPicker({ root, project, file, recent, open, back, direct, language = 'en' }) {
+  const page = { kind: 'folders', title: language === 'ko' ? '프로젝트 열기' : 'Open project', back, text: '', index: 0, items: [], recent: false, hidden: false }
   let folders = []
   function filter(text, focus) {
     page.text = text
@@ -63,7 +63,7 @@ export async function projectPicker({ root, project, file, recent, open, back, d
       const folder = path.join(directory, entry.name)
       if (entry.isDirectory() || (entry.isSymbolicLink() && (await stat(folder).catch(() => null))?.isDirectory())) paths.push(folder)
     }
-    const collator = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' })
+    const collator = new Intl.Collator(language, { numeric: true, sensitivity: 'base' })
     folders = paths.sort(collator.compare)
     page.directory = directory
     page.recent = false

@@ -1,0 +1,25 @@
+# GUSTA terminal
+
+Run `gusta` in your project, or press **Ctrl+O** to open a folder. Use **Tab** to see recent projects. The home screen works before you choose a chat provider.
+
+## Choose what to keep
+
+Open **Choices** on the home screen, or enter `/choices`. GUSTA checks for Sketch drafts, Showcase alternatives and reviewed Yammy improvements in the background. You can keep typing while it checks. After switching machines, open the same repository and refresh Choices. The project’s remote and session sharing settings determine what’s available on another machine.
+
+1. Open a set of options. Use **↑↓** to compare summaries. Press **Enter** to read the details and **Esc** to return.
+2. Press **Space** to mark or unmark options. Press **S** or choose **Save selection**, review the names and confirm. Saving records your preferences for the coordinator. It leaves the project files alone.
+3. For saved Yammy improvements, **Prepare for review** creates a separate workspace. Inspect the result and finish verification before landing changes. **Clear selection** removes the saved marks. **Archive** closes the decision and preserves the work.
+
+For a browser view, choose **Preview in browser** or run `gusta choices serve` in the project. Use port forwarding for a remote terminal. From chat, select **Choices** in the agent menu or enter `/gallery` to return to the interactive list. In chat, `/choices` shows a summary that you can share with your provider. See [Choices](choices.md) for syncing and cleanup.
+
+## Delegate implementation
+
+Open **Task board**, select a task and press **D** to preview delegation. To assign more than one task, press **Ctrl+G** and choose **Assign and track tasks**. Start with **Choose tasks** to select committed work. Prerequisites and tasks that must move together are included automatically. **End → Enter** shows the plan options.
+
+With project defaults, review setup first and approve the assignment of workers and reviewers separately. Use **Customize plan** to name the plan and set a limit on simultaneous workers, then assign agents from the plan.
+
+Open the plan to choose the implementation and review tools, inspect checks, or answer a question. **Task progress and review history** updates every five seconds. The task board on the home screen opens the original task descriptions.
+
+## Language
+
+The interface starts in English. Choose **Language** on the home screen or enter `/language` and select **English** or **한국어**. You can also run `gusta language en` or `gusta language ko` from your shell. GUSTA remembers this preference for your account on this machine, beside your global settings. Changing it leaves project files, agent responses and task descriptions intact.

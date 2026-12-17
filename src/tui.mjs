@@ -3,6 +3,7 @@ import { clean, renderMenu } from './tui-view.mjs'
 export { renderMenu } from './tui-view.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { createMenu } from './tui-model.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
 function edit(page, value, cursor) {
@@ -30,6 +31,11 @@ export function handleKey(ui, text, key) {
   if (ctrl && name === 'g') return page.team?.()
   if (ctrl && name === 'o') return page.open?.()
   if (name === 'tab') return page.toggle?.()
+  if (page.text === undefined && !ctrl && !key.meta) {
+    if (name === 'space' || text === ' ') return page.items[page.index]?.toggle?.()
+    if (name === 'd') return page.items[page.index]?.delegate?.()
+    if (name === 's') return page.save?.()
+  }
   if (name === 'return' || name === 'enter') {
     if (page.kind === 'detail') return page.back()
     if (page.submit) return page.submit(page.text.trim())
@@ -102,7 +108,11 @@ export async function refreshPage(ui) {
 }
 
 export async function runTUI(options = {}, { input = process.stdin, output = process.stdout } = {}) {
-  if (!input.isTTY || !output.isTTY) throw new SkillPackageError('대화형 터미널에서 gusta를 실행하세요. 명령 목록은 gusta --help로 확인하세요.')
+  if (!input.isTTY || !output.isTTY) {
+    const t = translator(await readUiLanguage())
+    throw new SkillPackageError(t('Run gusta in an interactive terminal. See gusta --help for commands.',
+      '대화형 터미널에서 gusta를 실행하세요. 명령 목록은 gusta --help로 확인하세요.'))
+  }
   const ui = await createMenu(options)
   ui.version = (await getPackageInfo()).version
   const redraw = () => output.write(renderMenu(ui, { columns: output.columns || 80, rows: output.rows || 24, color: !Object.hasOwn(process.env, 'NO_COLOR') }))
@@ -148,6 +158,7 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
     await closed
   } finally {
     clearInterval(timer)
+    ui.choices.dispose()
     process.off('SIGTERM', interrupt).off('SIGINT', interrupt)
     output.off('resize', redraw)
     input.off('keypress', press).off('end', interrupt).pause()
