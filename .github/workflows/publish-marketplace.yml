@@ -81,7 +81,7 @@ jobs:
           test "$(cat gusta.vsix.sha256)" = "$(sha256sum gusta.vsix)"
           test "$DIGEST" = "sha256:$(sha256sum gusta.vsix | cut -d' ' -f1)"
           unzip -p gusta.vsix extension/package.json > manifest.json
-          test "$(node -p "const m=require('./manifest.json'); m.publisher+'.'+m.name")" = haeram.gusta
+          test "$(node -p "const m=require('./manifest.json'); m.publisher+'.'+m.name")" = hetarho.gusta
           test "$(node -p "require('./manifest.json').version")" = "${TAG#vscode-v}"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
       - name: Publish the same VSIX using Marketplace Trusted Publishing

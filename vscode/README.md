@@ -2,6 +2,8 @@
 
 ## Install on your computer
 
+The Marketplace extension ID is `hetarho.gusta`. Search for `@id:hetarho.gusta` in Extensions or install a release file below. If you previously installed the preview `haeram.gusta`, uninstall that preview first to avoid duplicate commands.
+
 1. Download [gusta.vsix](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix) from [GitHub Releases](https://github.com/hetarho/gusta/releases).
 2. Open a local VS Code window, choose **Extensions → … → Install from VSIX…** and select the downloaded file. You can also run `code --install-extension ./gusta.vsix` in the download directory on your computer.
 3. Open a local project. When a new version is released, download it and repeat the installation.

@@ -47,6 +47,7 @@ async function host(t, trusted = true) {
 }
 
 test('VS Code activates only for trusted workspaces and opens the task in the selected root', async t => {
+  assert.equal(manifest.publisher + '.' + manifest.name, 'hetarho.gusta')
   assert.equal(manifest.capabilities.untrustedWorkspaces.supported, false)
   assert.deepEqual((await host(t, false)).commands, {})
   const { workspace, root, views, commands, temporary, answers, terminals } = await host(t)
