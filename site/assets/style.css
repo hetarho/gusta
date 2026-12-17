@@ -311,14 +311,10 @@ img {
   text-decoration: none;
 }
 
-.brand svg {
-  width: 1.15rem;
-  height: 1.15rem;
-  fill: var(--gold-lo);
-}
-
-.brand .pick {
-  fill: var(--gold-hi);
+.brand img {
+  width: 1.625rem;
+  height: 1.625rem;
+  flex: none;
 }
 
 .nav,

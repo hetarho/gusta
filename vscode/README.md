@@ -10,7 +10,7 @@ Use VS Code 1.106 or newer. In a **local** desktop window, search for `@id:hetar
 
 ## Find GUSTA
 
-Press **F1 → GUSTA: Open Chat**. In an empty window choose **폴더 열기** to open the project. Chat uses the secondary sidebar, normally on the right. The **작업** tab contains the work board. Use **GUSTA: Show Sidebar** for Tasks and Config. The Activity Bar icon is a G with a leaf.
+Press **F1 → GUSTA: Open Chat**. In an empty window choose **폴더 열기** to open the project. Chat uses the secondary sidebar, normally on the right. The **작업** tab contains the work board. Use **GUSTA: Show Sidebar** for Tasks and Config. Look for eight dots with a four-point star in the upper right of the Activity Bar icon.
 
 If a command is missing, check your VS Code version and confirm that `@id:hetarho.gusta` is enabled in your current profile. Run **Developer: Reload Window** after updating. In Restricted Mode the sidebar only shows a link to Workspace Trust. Only trust folders whose contents you know.
 
@@ -18,7 +18,7 @@ If a command is missing, check your VS Code version and confirm that `@id:hetarh
 
 Install the extension on the desktop, reconnect and open the repository root. The sidebar reads tasks and edits project settings through VS Code. No second extension installation is required on the remote host.
 
-For chat, run `gusta --version` in the remote integrated terminal. Extension 0.2.0 needs **GUSTA CLI 0.23.5 or newer** there. Update with `npm install -g @haeram/gusta@latest` (Git and Node.js 20+ required). Enable [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and make sure new terminals can find `gusta`. The extension starts `gusta chat --stdio` in a dedicated terminal, checks the working directory before sending a question and never automatically replays a disconnected request.
+For chat, run `gusta --version` in the remote integrated terminal. Extension 0.2.1 needs **GUSTA CLI 0.23.5 or newer** there. Update with `npm install -g @haeram/gusta@latest` (Git and Node.js 20+ required). Enable [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and make sure new terminals can find `gusta`. The extension starts `gusta chat --stdio` in a dedicated terminal, checks the working directory before sending a question and never automatically replays a disconnected request.
 
 **Edit Global Config** opens the remote terminal settings. Inherited values are marked in the sidebar because the remote shell resolves personal defaults.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.6
+
+Released: 2026-12-17.
+
+- Look for eight gold dots and a star lifted out of the top-right corner. The new GUSTA mark appears on the website, in the terminal and on the two entry skills.
+- GUSTA for VS Code 0.2.1 uses the same mark in the Marketplace, both sidebars and the chat welcome screen.
+
 ## 0.23.5
 
 Released: 2026-12-17.

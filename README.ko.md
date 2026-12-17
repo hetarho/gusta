@@ -1,4 +1,4 @@
-# GUSTA
+# <img src="https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta.png" width="36" height="36" alt="" align="center"> GUSTA
 
 [English](README.md) · **한국어**
 

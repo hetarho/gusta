@@ -118,6 +118,11 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - `vibe brief <T###|ID-n|ID|ID@rev>` — 태스크·결정 브리핑(마크다운, `--json`·`--ref`·`--deep`). 대표 태스크 전달량은 `node scripts/measure-brief.mjs --target <경로> [--tokens]`(읽기 전용).
 - `vibe` 하위 명령(`vibe --help`) — gusta-start·gusta-design-mode의 세션 도구. 테스트는 bare 원격과 clone 둘로 다른 기기를 재현한다(`test/vibe.test.mjs`, 조정 브랜치는 `test/coord-doc.test.mjs`(순수)·`test/coord-branch.test.mjs`·`test/vibe-coord.test.mjs`), 맡김 실행기는 가짜 provider로(`test/work-autopilot.test.mjs`).
 
+## GUSTA 로고
+
+- ‘한 칸 밖’은 여덟 점과 오른쪽 위로 꺼낸 네 갈래 별로 취향에 맞는 하나를 고르는 순간을 나타낸다. 형태의 기준은 `site/assets/img/gusta.svg`다. 배경이 달라지는 곳에는 월넛 바탕의 `site/favicon.svg`를 쓰고 같은 그림을 512px PNG로 내보내 사이트, 확장 목록과 두 진입 스킬에 제공한다.
+- VS Code 양쪽 사이드바는 `vscode/gusta.svg`를 테마에 맞춘 단색으로 표시한다. 대화 첫 화면은 같은 파일에 색을 입힌다. 터미널에서는 세 줄의 문자로 표현하고 작은 화면에서는 별 하나로 줄인다.
+
 ## 배포 세부
 - VS Code 확장은 별도 버전과 `release-vscode.yml`을 쓴다. 같은 저장소의 main push가 CI에 통과하면 읽기 전용 작업에서 검증한 커밋의 VSIX를 포장하고 검사한다. 발행 작업은 그 실행의 산출물만 받아 main이 그대로인지 확인하고 `vscode-vX.Y.Z` GitHub Release에 VSIX와 SHA-256을 올린다. 발행 권한으로 npm 설치나 프로젝트 코드를 실행하지 않는다.
 - `publish-marketplace.yml`은 VSIX 배포가 성공한 뒤 그 커밋에서 새로 생성한 Release만 자동 게시한다. 수동 실행은 main에 포함된 현재 버전의 Release를 다시 사용한다. 게시 전에 태그, 커밋, 파일 해시, 확장 ID와 버전을 확인한다. Marketplace의 Trusted Publishing 정책은 게시 워크플로 파일에만 연결한다.

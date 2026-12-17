@@ -34,7 +34,12 @@ main {min-height:0;flex:1;display:flex;flex-direction:column}
 #startup {overflow:auto}
 #messages {flex:1;min-height:0;overflow-y:auto;padding:10px 14px 6px;scrollbar-gutter:stable}
 #welcome {min-height:95%;padding:20px 0}
-.mark {color:var(--accent);width:41px;height:41px}
+.mark svg {display:block;width:44px;height:44px;stroke:none;fill:#dabb80}
+.mark path {fill:#fae7bf}
+.vscode-light .mark svg {fill:var(--accent)}
+.vscode-light .mark path {fill:#a7640a}
+.vscode-high-contrast .mark svg,.vscode-high-contrast-light .mark svg {fill:currentColor}
+.vscode-high-contrast .mark path,.vscode-high-contrast-light .mark path {fill:currentColor}
 h1 {font-size:1.3em;line-height:1.35;margin:10px 0 0;letter-spacing:-.03em}
 p {margin:0;color:var(--dim)}
 .shortcuts {margin:14px 0;display:grid;gap:5px}

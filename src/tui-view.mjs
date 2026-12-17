@@ -85,25 +85,33 @@ export function renderMenu(ui, { columns = 80, rows = 24, color = true } = {}) {
   const home = page.kind === 'home'
   const compact = rows < 18
   const sidebar = home && width >= 74 && rows >= 19
+  const banner = sidebar && rows >= 31
+  // Share the existing three rows with the wordmark or the header.
+  const dots = paint(gold, '● ● ●   ')
+  const mark = [paint(gold, '● ●  ') + paint(strong, '✦  '), dots, dots]
+  const header = banner ? ['', '', ''] : home && !compact && width >= 48 ? mark : [paint(gold, '✦ '), '', '']
+  const headerWidth = width - size(clean(header[1]))
   const listWidth = sidebar ? Math.max(32, Math.floor(width * 0.43)) : width
   const title = home ? '홈' : page.title
   const right = ui.tool && ui.tool !== 'off' ? '● ' + clean(ui.tool) : '○ 도구 미선택'
-  const heading = fit(clean(`GUSTA  ${ui.version ?? ''}   /   ${title}`), width)
-  const gap = width - size(heading) - size(right)
-  put(0, paint(accent, heading) + (gap >= 2 ? spaces(gap) + paint(ui.tool === 'off' ? dim : gold, right) : ''))
+  const titleWidth = width - size(clean(header[0]))
+  const heading = fit(clean(`GUSTA  ${ui.version ?? ''}   /   ${title}`), titleWidth)
+  const gap = titleWidth - size(heading) - size(right)
+  put(0, header[0] + paint(accent, heading) + (gap >= 2 ? spaces(gap) + paint(ui.tool === 'off' ? dim : gold, right) : ''))
   const where = folders ? shortPath(page.directory) : [ui.location, ui.branch].filter(Boolean).join('    ⎇  ')
-  line(1, fit(clean(where), width, true), dim)
+  put(1, header[1] + paint(dim, fit(clean(where), headerWidth, true)))
   let y = 2
-  if (home && width >= 74 && rows >= 31) {
+  if (banner) {
     y++
-    for (const part of [
+    const letters = [
       ' ▄▄▄   ▄   ▄   ▄▄▄   ▄▄▄▄▄   ▄▄ ',
       '█  ▄▄  █   █  ▀▄▄     █    ▄▀  ▀▄',
       '▀▄▄▄▀  ▀▄▄▄▀  ▄▄▄▀    █    █▀▀▀▀█',
-    ]) line(y++, part, accent)
+    ]
+    for (const [i, part] of letters.entries()) put(y++, mark[i] + paint(accent, part))
     y++
   }
-  if (!compact) line(y++, rule, dim)
+  if (!compact) put(y++, header[2] + paint(dim, rule.slice(0, headerWidth)))
   if (page.subtitle) line(y++, page.subtitle, muted)
   if (folders) line(y++, page.recent ? '최근 프로젝트' : '폴더    ·    이름으로 검색    ·    ~ 홈    ·    . 숨김 폴더', strong)
   if (sidebar) {

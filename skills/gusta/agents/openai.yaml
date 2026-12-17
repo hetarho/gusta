@@ -1,4 +1,7 @@
 interface:
   display_name: "Gusta"
   short_description: "남은 작업 실행과 요구사항 기획"
+  icon_small: "./agents/gusta.png"
+  icon_large: "./agents/gusta.png"
+  brand_color: "#dabb80"
   default_prompt: "Use $gusta. With no request, run the remaining tasks. Plan new requirements with me unless I explicitly ask for immediate implementation."

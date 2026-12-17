@@ -33,6 +33,8 @@ test('right-hand Chat has a dedicated view and a strict webview policy', () => {
   assert.equal(webview.options.localResourceRoots.length, 1)
   assert.match(webview.options.localResourceRoots[0], /chat[/\\]view$/)
   assert.match(page, /default-src 'none'/)
+  const mark = readFileSync(new URL('../vscode/gusta.svg', import.meta.url), 'utf8')
+  assert.ok(page.includes(mark))
   const nonce = page.match(/script-src 'nonce-([a-f0-9]+)'/)[1]
   assert.ok(page.includes('script nonce="' + nonce + '"'))
   assert.doesNotMatch(page, /unsafe-inline|unsafe-eval|\{\{|https?:\/\/(?!www\.w3\.org)/)

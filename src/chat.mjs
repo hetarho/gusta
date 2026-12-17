@@ -195,7 +195,7 @@ export async function runChat(options, { input = process.stdin, output = process
   try {
     lines?.on('SIGINT', interrupt)
     process.on('SIGINT', interrupt)
-    write(accent('GUSTA') + `  ·  ${provider === 'google' ? 'Google' : 'OpenRouter'}  ·  ${model ?? 'agy 기본 모델'}`)
+    write(accent(terminal ? '✦ GUSTA' : 'GUSTA') + `  ·  ${provider === 'google' ? 'Google' : 'OpenRouter'}  ·  ${model ?? 'agy 기본 모델'}`)
     if (terminal) write('질문을 입력하거나 /help로 명령을 확인하세요.  /exit 종료\n')
     if (request && !await submit(request)) return { exitCode }
     if (lines) {

@@ -1,4 +1,7 @@
 interface:
   display_name: "Gusta Yammy"
   short_description: "정해진 시간과 범위에서 개선 후보를 만들어, 고른 것만 반영"
+  icon_small: "./agents/gusta.png"
+  icon_large: "./agents/gusta.png"
+  brand_color: "#dabb80"
   default_prompt: "Use $gusta-yammy to discover and verify improvements within my preferences. Keep the candidates isolated for my selection."

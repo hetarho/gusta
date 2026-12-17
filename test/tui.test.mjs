@@ -72,6 +72,22 @@ test('menu edits the intended scope, follows inheritance and keeps Codex inside 
   assert.equal((await calls())[2].args.includes('resume'), false)
 })
 
+test('the home mark fits the header or wordmark without moving the shortcut bar', () => {
+  const ui = { tool: 'codex', location: 'workspace', page: { kind: 'home', items: [] }, summary: { installed: [], recent: [] } }
+  for (const [columns, rows, full] of [[110, 32, true], [80, 24, true], [42, 20, false], [80, 12, false]]) {
+    const output = renderMenu(ui, { columns, rows, color: false })
+    const lines = output.split('\n')
+    assert.equal(lines.length, rows)
+    assert.match(lines[0], /GUSTA.*● codex/)
+    assert.match(lines[1], /workspace/)
+    assert.match(lines.at(-1), /Ctrl\+O/)
+    assert.equal(output.match(/✦/g)?.length, 1)
+    assert.equal(output.includes('● ●  ✦'), full)
+    assert.equal(output.match(/● ● ●/g)?.length ?? 0, full ? 2 : 0)
+    assert.doesNotMatch(output, /\x1b\[[0-9;]+m/)
+  }
+})
+
 test('selection and errors remain readable on resize, and control sequences are never rendered from task text', async t => {
   const ui = await createMenu({ targetRoot: await project(t), screen: 'config' })
   await keys(ui, 'end')
