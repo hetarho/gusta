@@ -77,6 +77,21 @@ async function finalCheck(context, { group, verified }) {
   return { state: group.verify?.group?.length ? 'not-run' : 'not-configured' }
 }
 
+// A task may still be open on the caller's branch after another group has
+// integrated it. This is a warning, not ownership of a new assignment.
+export function coveredTasks(state) {
+  const map = new Map()
+  for (const group of Object.values(state.groups)) {
+    if (group.status !== 'active') continue
+    for (const id of group.taskScope ?? []) map.set(id, { work: group.id, integrated: false })
+  }
+  for (const attempt of Object.values(state.attempts)) {
+    if (attempt.status !== 'integrated' || state.groups[attempt.group]?.status !== 'active') continue
+    for (const id of unitTasks(attempt)) map.set(id, { work: attempt.group, integrated: true })
+  }
+  return map
+}
+
 export async function workMonitor({ targetRoot, work, task }) {
   if (task && !work) throw new SkillPackageError('태스크 상세 조회에는 작업 묶음이 필요합니다.')
   const workspace = await inspectWorkspace({ targetRoot })
@@ -113,6 +128,7 @@ export async function workMonitor({ targetRoot, work, task }) {
   } else {
     board = await readTaskBoard({ targetRoot, inspection: workspace, ref: workspace.git.head })
   }
+  const covered = coveredTasks(state)
   const units = planUnits(board.tasks, board.doneIds)
   const byId = new Map(units.flatMap(unit => unit.ids.map(id => [id, unit])))
   result.commit = board.commit
@@ -124,7 +140,7 @@ export async function workMonitor({ targetRoot, work, task }) {
     const conflicts = entry ? [] : live.filter(a => overlaps(unit.touches, a.touches)).map(a => a.taskId)
     return {
       id: task.id, title: brief(task.title), lane: task.lane, st: task.st, mainSession: unit.mainSession,
-      waitingOn: unit.waitingOn, conflicts,
+      waitingOn: unit.waitingOn, conflicts, ...(!work && covered.has(task.id) ? { covered: covered.get(task.id) } : {}),
       ready: work ? task.claimable : board.ok && !board.warnings.length && unit.ready && !entry && !conflicts.length,
       assignment: assignment(entry, work),
     }
@@ -163,7 +179,7 @@ export function monitorText(result) {
   for (const task of tasks) {
     const a = task.assignment
     const d = a?.dispatch
-    lines.push([task.id, task.title, a?.status ?? (task.mainSession ? '메인 세션' : task.ready ? '배정 가능' : '대기'),
+    lines.push([task.id, task.title, a?.status ?? (task.covered ? (task.covered.integrated ? '통합됨 ' : '포함됨 ') + task.covered.work : task.mainSession ? '메인 세션' : task.ready ? '배정 가능' : '대기'),
       a && a.group !== work ? a.group : '', d && [d.role, d.provider, d.status].join(' '), a?.review?.verdict,
       task.waitingOn.length ? '선행 ' + task.waitingOn.join(' ') : '', task.conflicts.length ? '경로 중복 ' + task.conflicts.join(' ') : '',
       d?.handoffs?.length && '인계 ' + d.handoffs.join(' '), a?.queued && '전달 대기'].filter(Boolean).join(' · '))

@@ -1,4 +1,4 @@
-import { workMonitor, monitorText, checkChoices } from './work-monitor.mjs'
+import { workMonitor, monitorText, checkChoices, coveredTasks } from './work-monitor.mjs'
 import { agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus } from './providers.mjs'
@@ -10,6 +10,7 @@ import { workStatus, workBoard, startWork, updateWork, decisionKey, configureWor
 import { workRun, workRunStatus } from './work-runner.mjs'
 import { approvedTasks, scopedBoard } from './work-policy.mjs'
 import { readTaskBoard } from './task-board.mjs'
+import { readRuntime, runtimeRoot } from './work-runtime.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { launchKey } from './work-launch.mjs'
@@ -179,17 +180,24 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
   }
   if (action === 'start') {
     const ids = approvedTasks(tasks)
-    const head = await revision(root)
+    const workspace = await inspectWorkspace(target)
+    const head = workspace.git?.head
     if (!head) fail('커밋이 있는 Git 작업 공간이 필요합니다.')
     const board = scopedBoard(await readTaskBoard({ ...target, ref: head }), { taskScope: ids })
     if (!board.ok || board.tasks.length !== ids.length) fail('승인 범위에 활성 태스크만 지정하세요. /board로 확인할 수 있습니다.')
     const missing = [...new Set(board.tasks.flatMap(t => t.waitingOn.filter(id => !ids.includes(id))))]
     if (missing.length) fail('선행 작업도 함께 선택하세요. ' + missing.join(' '))
+    const state = await readRuntime(runtimeRoot(workspace))
+    const covered = coveredTasks(state)
+    const overlaps = ids.filter(id => covered.has(id)).map(id => {
+      const previous = covered.get(id)
+      return id + '  ' + previous.work + (previous.integrated ? '에 이미 통합됨' : '의 작업 범위와 중복')
+    })
     const verify = await readVerification(root)
     const options = { ...target, name: work, expectedHead: head, workspace: 'new', tasks: ids, review: 'all', push: '-',
       verify: verify.task, groupVerify: verify.batch }
     return preview([`작업 묶음 생성  ${work} · 새 worktree · 전체 리뷰`, `HEAD  ${head}`,
-      ...board.tasks.map(t => `${t.id}  ${column(t.title)}`), ...commands('준비', verify.prepare),
+      ...board.tasks.map(t => `${t.id}  ${column(t.title)}`), ...overlaps, ...commands('준비', verify.prepare),
       ...commands('단위 검사', verify.task), ...commands('묶음 검사', verify.batch), publication,
       ...(!verify.task.length ? ['실행 전 work configure --verify로 단위 검사를 지정해야 합니다.'] : [])], async () => {
       const created = await startWork(options)

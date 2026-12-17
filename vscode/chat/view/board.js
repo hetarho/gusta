@@ -156,7 +156,7 @@ function workPanel() {
     const title = element('div', null, 'taskTitle')
     title.append(element('span', task.id), document.createTextNode('  ' + task.title))
     const detail = [task.lane && '묶음 ' + task.lane,
-      a ? status(a.status) : task.mainSession ? '메인 세션 전용' : task.ready ? '배정 가능' : task.st !== 'todo' ? task.st : '대기',
+      a ? status(a.status) : task.covered ? task.covered.work + (task.covered.integrated ? '에 이미 통합됨' : '에 포함됨') : task.mainSession ? '메인 세션 전용' : task.ready ? '배정 가능' : task.st !== 'todo' ? task.st : '대기',
       a && a.group !== selected && a.group,
       task.waitingOn.length && '선행 ' + task.waitingOn.join(' '),
       task.conflicts.length && '경로 중복 ' + task.conflicts.join(' '),
