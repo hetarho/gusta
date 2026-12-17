@@ -3,7 +3,7 @@ import test from 'node:test'
 import { writeFile, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createChat } from '../src/chat.mjs'
-import { workMonitor, editorMonitor } from '../src/work-monitor.mjs'
+import { workMonitor, editorMonitor, watchQuestions } from '../src/work-monitor.mjs'
 import { startWork, claimWork, updateWork } from '../src/work-groups.mjs'
 import { runtimeRoot, transaction } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -60,11 +60,28 @@ test('monitor distinguishes pending decisions from private directives and other 
   assert.equal(team.summary.blocked, 1)
   assert.doesNotMatch(JSON.stringify(team), /never-expose|repo with spaces/)
   assert.equal(await readFile(path.join(runtime, 'state.json'), 'utf8'), previous)
+  let poll, removed
+  const notices = []
+  const dispose = watchQuestions(await inspectWorkspace(setup), value => notices.push(value), {
+    watch(file, options, listener) {
+      assert.equal(file, path.join(runtime, 'state.json'))
+      assert.equal(options.persistent, false)
+      poll = listener
+    },
+    unwatch(file, listener) { removed = listener },
+  })
+  await poll()
+  await poll()
+  assert.deepEqual(notices, [{ count: 1, work }])
   const chat = createChat({ root })
   assert.match(await chat.turn('/monitor team'), /Which format\?[\s\S]*추천  json/)
   await updateWork({ ...setup, attempt: attempt.id, status: 'doing', note: 'never-expose' })
   const current = await workMonitor({ ...setup, work })
   assert.equal(current.groups[0].questions, 0)
+  await poll()
+  assert.deepEqual(notices, [{ count: 1, work }, null])
+  dispose()
+  assert.equal(removed, poll)
   assert.ok(current.tasks[0].assignment.queued)
   assert.doesNotMatch(JSON.stringify(current), /never-expose/)
 })

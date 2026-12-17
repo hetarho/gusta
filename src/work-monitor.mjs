@@ -1,3 +1,5 @@
+import { watchFile, unwatchFile } from 'node:fs'
+import path from 'node:path'
 import { integratedTasks, taskEvidence, evidenceText } from './work-evidence.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { readScriptContext, classifyE2e } from './e2e-policy.mjs'
@@ -16,6 +18,33 @@ const brief = (text, size = 300) => {
   return value.length > size ? value.slice(0, size) + '…' : value
 }
 const pending = entry => entry.status === 'blocked' && entry.decision && !entry.decision.answeredAt
+
+// Watch the registry on the project machine, even when the editor view is
+// hidden. A heartbeat must not trigger a task scan, a model call or a frame.
+export function watchQuestions(workspace, notify, { watch = watchFile, unwatch = unwatchFile } = {}) {
+  if (!workspace.git) return () => {}
+  const root = runtimeRoot(workspace)
+  const file = path.join(root, 'state.json')
+  let current = null, revision = 0, disposed = false
+  async function read() {
+    const version = ++revision
+    let next = null
+    try {
+      const state = await readRuntime(root)
+      const waiting = Object.values(state.attempts)
+        .filter(entry => state.groups[entry.group]?.status === 'active' && pending(entry) && !entry.directive)
+        .sort((a, b) => String(a.decision.at).localeCompare(String(b.decision.at)))
+      if (waiting.length) next = { count: waiting.length, work: waiting[0].group }
+    } catch { /* The full board reports corrupt state. Clear stale counts. */ }
+    if (disposed || revision !== version || (next?.count === current?.count && next?.work === current?.work)) return
+    current = next
+    notify(next)
+  }
+  watch(file, { interval: 5000, persistent: false }, read)
+  read()
+  return () => { disposed = true; unwatch(file, read) }
+}
+
 const recent = (state, work) => (state.history ?? []).filter(event => !work || event.group === work).slice(-16).reverse()
   .map(({ sequence, at, group, taskId, previousStatus, status, changes }) => ({
     sequence, at, group, taskId, previousStatus, status,

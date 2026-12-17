@@ -161,6 +161,8 @@ window.addEventListener('message', event => {
   if (message.type === 'focus') panel.chat()
   if (message.generation === state.generation) {
     if (message.type === 'monitor') panel.receive(message)
+    if (message.type === 'questions') panel.questions(message.count)
+    if (message.type === 'showQuestions') panel.jump(message.work)
     if (message.type === 'completed') panel.completed(message)
   }
   if (message.type === 'progress' && message.generation === state.generation) {

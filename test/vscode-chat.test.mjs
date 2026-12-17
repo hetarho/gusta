@@ -140,11 +140,12 @@ test('the local channel uses the bundled CLI in the selected folder without a sh
 })
 
 function controller(folders = [local]) {
-  const state = [], handlers = [], sent = [], closed = [], actions = []
+  const state = [], handlers = [], sent = [], closed = [], actions = [], notices = []
   const workspace = { workspaceFolders: folders, isTrusted: true }
   const window = { showWorkspaceFolderPick: async () => workspace.workspaceFolders.at(-1) }
   const vscode = { workspace, window, commands: { executeCommand: name => actions.push(name) } }
   const chat = host.chatController({ vscode, post: event => state.push(structuredClone(event)), refresh() {},
+    onQuestions(questions) { notices.push(questions) },
     connect({ folder, provider, receive }) {
       handlers.push(receive)
       receive({ type: 'ready', provider: provider || 'claude', name: folder.name })
@@ -153,8 +154,31 @@ function controller(folders = [local]) {
   })
   const current = () => state.at(-1)
   const send = (type, extra) => chat.receive({ type, generation: current().generation, ...extra })
-  return { chat, handlers, sent, closed, actions, current, send, workspace }
+  return { chat, handlers, sent, closed, actions, current, send, workspace, notices }
 }
+
+test('decision indicators survive hidden views, hide question text and reset with the connection', async () => {
+  const c = controller()
+  await c.send('ready')
+  c.handlers[0]({ type: 'questions', questions: { count: 2, work: 'pair', question: 'private' } })
+  assert.deepEqual(c.notices.at(-1), { count: 2, work: 'pair' })
+  await c.send('ready')
+  assert.deepEqual(c.current().questions, { count: 2, work: 'pair' })
+  c.chat.showQuestions()
+  assert.equal(c.current().type, 'showQuestions')
+  assert.equal(c.current().work, 'pair')
+  assert.equal(c.sent.length, 0)
+  await c.send('new')
+  assert.equal(c.notices.at(-1), null)
+  c.handlers[0]({ type: 'questions', questions: { count: 2, work: 'old' } })
+  assert.equal(c.notices.at(-1), null)
+  c.handlers[1]({ type: 'questions', questions: { count: 1, work: '../outside' } })
+  assert.equal(c.notices.at(-1), null)
+  c.handlers[1]({ type: 'questions', questions: { count: 1, work: 'next' } })
+  c.handlers[1]({ type: 'fatal', text: 'offline' })
+  assert.equal(c.notices.at(-1), null)
+  c.chat.dispose()
+})
 
 test('a webview cannot launch in restricted mode, change its root, execute commands or transfer pending approval', async () => {
   const c = controller([local, remote])

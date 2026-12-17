@@ -16,7 +16,7 @@ function chatPage(webview, vscode) {
 
 // The extension host owns the conversation. Hiding or rebuilding the webview
 // must never reissue a question, revive a stale approval or lose a running turn.
-function chatController({ vscode, cli, protocol, refresh, post, connect = connectChat }) {
+function chatController({ vscode, cli, protocol, refresh, post, onQuestions = () => {}, connect = connectChat }) {
   const { workspace, window, commands } = vscode
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, generation = 0, disposed = false
@@ -45,6 +45,14 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
   }
   function accept(event) {
     switch (event.type) {
+      case 'questions': {
+        const { count, work } = event.questions || {}
+        state.questions = Number.isSafeInteger(count) && count > 0 && typeof work === 'string' &&
+          work.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work) ? { count, work } : null
+        onQuestions(state.questions)
+        post({ type: 'questions', generation, count: state.questions?.count || 0 })
+        return
+      }
       case 'monitor':
         post({ type: 'monitor', generation, request: event.request, result: event.result, error: event.error,
           fingerprint: event.fingerprint, unchanged: event.unchanged })
@@ -94,6 +102,8 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
         state.error = event.text
         break
       case 'fatal':
+        onQuestions(null)
+        state.questions = null
         state.connection = 'offline'
         state.active = false
         state.partial = ''
@@ -108,6 +118,7 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
 
   function close() {
     generation++
+    onQuestions(null)
     channel?.dispose()
     channel = undefined
   }
@@ -174,6 +185,9 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
   resetFolders()
   return {
     receive, render, resetFolders,
+    showQuestions() {
+      if (!disposed && workspace.isTrusted && state.questions) post({ type: 'showQuestions', generation, work: state.questions.work })
+    },
     newChat() {
       if (state.active) return window.showInformationMessage('진행 중인 응답을 먼저 중단하세요.')
       start(state.provider)
@@ -183,9 +197,21 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
 }
 
 function registerChat({ context, vscode, cli, protocol, refresh }) {
-  let current
+  let current, indicator
   const post = message => current?.webview.postMessage(message)
-  const controller = chatController({ vscode, cli, protocol, refresh, post })
+  function onQuestions(questions) {
+    if (!questions) return indicator?.hide()
+    if (!indicator) {
+      indicator = vscode.window.createStatusBarItem('gusta.questions', vscode.StatusBarAlignment.Left, 1)
+      indicator.name = 'GUSTA Questions'
+      indicator.command = 'gusta.showQuestions'
+      indicator.tooltip = '답변을 기다리는 가장 오래된 질문 열기'
+      context.subscriptions.push(indicator)
+    }
+    indicator.text = '$(comment-discussion) GUSTA · 질문 ' + questions.count
+    indicator.show()
+  }
+  const controller = chatController({ vscode, cli, protocol, refresh, post, onQuestions })
   const provider = {
     resolveWebviewView(view) {
       current = view
@@ -198,6 +224,11 @@ function registerChat({ context, vscode, cli, protocol, refresh }) {
     },
   }
   context.subscriptions.push(controller, vscode.window.registerWebviewViewProvider('gusta.chat', provider, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.commands.registerCommand('gusta.showQuestions', async () => {
+      if (!vscode.workspace.isTrusted) return
+      await vscode.commands.executeCommand('gusta.chat.focus')
+      controller.showQuestions()
+    }),
     vscode.workspace.onDidChangeWorkspaceFolders(controller.resetFolders),
     vscode.workspace.onDidGrantWorkspaceTrust(() => controller.receive({ type: 'ready' })))
   async function open() {

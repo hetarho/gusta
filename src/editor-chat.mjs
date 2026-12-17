@@ -3,10 +3,11 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
-import { editorMonitor, workMonitor } from './work-monitor.mjs'
+import { editorMonitor, workMonitor, watchQuestions } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
-import { readSetting, settingsRoot } from './settings.mjs'
+import { readSetting } from './settings.mjs'
+import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 export const editorProviders = [...AGENT_TOOLS, ...CHAT_TOOLS]
@@ -25,7 +26,8 @@ export async function checkChatFolder(requested, cwd) {
 
 export async function editorChat({ targetRoot, env = process.env, emit, provider: choice }) {
   checkCoordinatorEnvironment(env)
-  const root = await settingsRoot({ targetRoot })
+  const workspace = await inspectWorkspace({ targetRoot })
+  const root = workspace.git?.root ?? workspace.targetRoot
   const configured = await readSetting({ root }, 'orchestrator')
   const provider = choice || (editorProviders.includes(configured) ? configured : null)
   if (provider && !editorProviders.includes(provider)) fail('지원하는 대화 도구를 선택하세요.')
@@ -41,6 +43,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const onScout = slot => send({ type: 'scout', ...slot })
   const chat = embeddedChat({ root, orchestrator: provider, env, skill, progress, onScout, inlinePreview: false })
   send({ type: 'ready', provider, configured, name: path.basename(root) })
+  const unwatch = watchQuestions(workspace, questions => send({ type: 'questions', questions }))
   let reading = false, queued
   // Keep status reads separate from the turn queue, model history and /share.
   // A fast group switch supersedes a queued refresh, never a user turn.
@@ -106,6 +109,6 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (message.type === 'monitor') return monitor(message)
       return submit(message)
     },
-    dispose() { disposed = true; active?.abort() },
+    dispose() { disposed = true; unwatch(); active?.abort() },
   }
 }

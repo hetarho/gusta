@@ -84,6 +84,16 @@ function workPanel() {
   groups.onchange = () => switchGroup(groups.value || null)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
 
+  function questions(count) {
+    $('#badge').textContent = String(count)
+    $('#badge').hidden = !count
+  }
+  function jump(work) {
+    if (!ready) return
+    switchGroup(work)
+    board.scrollTop = 0
+  }
+
   function sync({ gate, reset }) {
     if (reset) {
       clearTimeout(timer)
@@ -97,7 +107,7 @@ function workPanel() {
       groups.replaceChildren(new Option('프로젝트 전체', ''))
       board.replaceChildren()
       notice.textContent = ''
-      $('#badge').hidden = true
+      questions(state.questions?.count || 0)
     }
     ready = !gate && state.connection === 'ready'
     if (!ready) viewing = false
@@ -297,7 +307,9 @@ function workPanel() {
       const detail = { 'land-unset': '통합 브랜치 미설정', 'owning-session-working': '상위 세션 작업 중' }
       board.append(label(['최종 검증', caption[state], detail[reason] || reason].filter(Boolean).join(' · ')))
     }
-    for (const task of data.tasks) if (task.assignment?.decision && task.assignment.taskId === task.id) question(task)
+    const waiting = data.tasks.filter(task => task.assignment?.decision && task.assignment.taskId === task.id)
+    waiting.sort((a, b) => String(a.assignment.decision.at).localeCompare(String(b.assignment.decision.at)))
+    for (const task of waiting) question(task)
     if (group.state === 'running') {
       const stop = action('실행 중단 요청', () => propose('/stop ' + selected), 'secondary')
       board.append(stop)
@@ -383,14 +395,12 @@ function workPanel() {
     const data = message.unchanged && previous && previous === message.fingerprint ? snapshot : message.result
     if (!data || data.work !== selected) return
     snapshot = data
-    const questions = data.groups.reduce((count, g) => count + g.questions, 0)
-    $('#badge').textContent = String(questions)
-    $('#badge').hidden = !questions
+    questions(data.groups.reduce((count, g) => count + g.questions, 0))
     watch = data.groups.some(g => g.state === 'running')
     notice.textContent = (watch ? '자동 갱신 중' : '마지막 갱신') + ' · ' + when(Date.now())
     if (!message.unchanged) draw(data)
     previous = message.fingerprint || ''
     if (watch || viewing && selected) timer = setTimeout(refresh, watch ? 5000 : 15000)
   }
-  return { sync, receive, completed, visible, chat }
+  return { sync, receive, completed, visible, chat, questions, jump }
 }
