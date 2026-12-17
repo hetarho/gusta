@@ -103,7 +103,9 @@ gusta install
 gusta check
 ```
 
-전역 설치 없이 스킬만 쓰려면 `npx @haeram/gusta@latest install`을 실행하세요. 이 경우 셸에 `gusta` 명령은 추가되지 않습니다. [VS Code 확장](vscode/README.md)에서는 작업 보드와 설정을 사이드바에서 열 수 있습니다.
+전역 설치 없이 스킬만 쓰려면 `npx @haeram/gusta@latest install`을 실행하세요. 이 경우 셸에 `gusta` 명령은 추가되지 않습니다.
+
+**VS Code**에서 작업 보드와 설정을 사이드바로 보려면 [gusta.vsix 다운로드](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix) 후 로컬 VS Code 창의 확장 메뉴에서 **VSIX에서 설치**를 선택하세요. [설치 및 업데이트 안내](vscode/README.md)를 참고하세요.
 
 GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. 그곳에서도 스킬을 쓸 수 있도록 새로 설치한 `.claude/skills/`·`.agents/skills/`·`.agents/gusta/`의 파일을 확인하고 `.gusta-lock.json`과 함께 커밋하세요.
 

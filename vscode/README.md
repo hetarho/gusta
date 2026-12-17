@@ -1,5 +1,15 @@
 # GUSTA for VS Code
 
+## Install on your computer
+
+1. Download [gusta.vsix](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix) from [GitHub Releases](https://github.com/hetarho/gusta/releases).
+2. Open a local VS Code window, choose **Extensions → … → Install from VSIX…** and select the downloaded file. You can also run `code --install-extension ./gusta.vsix` in the download directory on your computer.
+3. Open a local project. When a new version is released, download it and repeat the installation.
+
+To check the download on Linux, save [gusta.vsix.sha256](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix.sha256) beside the file and run `sha256sum -c gusta.vsix.sha256`. For a specific version, use the two files attached to the same `vscode-vX.Y.Z` release.
+
+## Use the sidebar
+
 Open the GUSTA icon in the Activity Bar in a trusted workspace. The extension includes the JavaScript CLI and skills. It requires Git and Node.js 20+ on the workspace machine, including when working over SSH. You can use the sidebar without installing a global CLI.
 
 - **Tasks** shows active tasks, dependencies and document issues. Select a task to open its Markdown file. Saving a task or STATE refreshes the board.

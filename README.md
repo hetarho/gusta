@@ -101,7 +101,9 @@ gusta install
 gusta check
 ```
 
-For skills alone, run `npx @haeram/gusta@latest install`. This leaves the shell's PATH unchanged. The [VS Code extension](vscode/README.md) brings the task board and settings into the sidebar.
+For skills alone, run `npx @haeram/gusta@latest install`. This leaves the shell's PATH unchanged.
+
+**VS Code** users can [download gusta.vsix](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix) and select **Install from VSIX** in a local window to open tasks and settings in the sidebar. See the [installation and update guide](vscode/README.md).
 
 Review and commit the installed skills in `.claude/skills/`, `.agents/skills/` and `.agents/gusta/` along with `.gusta-lock.json`. GUSTA starts implementation in a separate Git worktree, so it needs those files in Git.
 

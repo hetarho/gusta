@@ -1,0 +1,126 @@
+name: Publish VS Code Extension
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vscode-release
+  cancel-in-progress: false
+
+env:
+  VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  package:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
+      cli: ${{ steps.version.outputs.cli }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.VERIFIED_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check the verified commit and skip existing or older versions
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$VERIFIED_SHA"
+          version=$(node -p "require('./vscode/package.json').version")
+          cli=$(node -p "require('./package.json').version")
+          stable='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          [[ "$version" =~ $stable && "$cli" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/vscode-v" --jq '.[].ref' |
+            sed -nE 's|^refs/tags/vscode-v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' | sort -V | tail -1)
+          if [[ -n "$current" && "$(printf '%s\n' "$current" "$version" | sort -V | tail -1)" = "$current" ]]; then
+            echo "Already released VS Code $current. Skipping $version."
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "cli=$cli" >> "$GITHUB_OUTPUT"
+      - name: Package and verify the portable VSIX
+        if: steps.version.outputs.version != ''
+        run: |
+          set -euo pipefail
+          npm run package:vscode
+          unpacked="$RUNNER_TEMP/vsix"
+          unzip -q dist/gusta.vsix -d "$unpacked"
+          ext="$unpacked/extension"
+          cmp vscode/package.json "$ext/package.json"
+          cmp vscode/extension.cjs "$ext/extension.cjs"
+          cmp package.json "$ext/cli/package.json"
+          diff -r skills "$ext/cli/skills"
+          diff -r src "$ext/cli/src"
+          test ! -e "$ext/cli/bin/native"
+          node "$ext/cli/bin/gusta.mjs" validate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: upload
+        if: steps.version.outputs.version != ''
+        with:
+          name: gusta-vsix-${{ github.run_attempt }}
+          path: dist/gusta.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: package
+    if: needs.package.outputs.artifact != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The write job never checks out the repository or runs package code.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Publish the VSIX and checksum for the current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+          CLI_VERSION: ${{ needs.package.outputs.cli }}
+        run: |
+          set -euo pipefail
+          test -s gusta.vsix
+          sha256sum gusta.vsix > gusta.vsix.sha256
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          test -n "$head"
+          if [[ "$head" != "$VERIFIED_SHA" ]]; then
+            echo "A newer main commit is awaiting CI. Skipping this candidate."
+            exit 0
+          fi
+          tag="vscode-v$VERSION"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          cat > notes.md <<EOF
+          [Download gusta.vsix]($url/releases/download/$tag/gusta.vsix)
+
+          Open a local VS Code window and select **Extensions → … → Install from VSIX…**.
+          Alternatively, run \`code --install-extension ./gusta.vsix\` on your computer.
+
+          The bundled CLI and skills come from [this commit]($url/commit/$VERIFIED_SHA).
+          The CLI manifest version is $CLI_VERSION. The extension is released independently of npm.
+
+          To verify the download on Linux, save both files and run \`sha256sum -c gusta.vsix.sha256\`.
+          EOF
+          gh release create "$tag" gusta.vsix gusta.vsix.sha256 --repo "$GITHUB_REPOSITORY" \
+            --target "$VERIFIED_SHA" --title "GUSTA for VS Code v$VERSION" --notes-file notes.md --latest

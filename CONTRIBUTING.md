@@ -43,6 +43,19 @@ npm version patch   # 또는 minor / major — 버전 커밋과 태그가 함께
 git push origin main --follow-tags
 ```
 
+### VS Code 확장 배포
+
+확장 버전은 `vscode/package.json`에서 관리합니다. 확장이나 번들 CLI·스킬을 배포할 때 아래 명령으로 버전을 올리고, 변경 사항과 함께 커밋합니다.
+
+```bash
+(cd vscode && npm version patch --no-git-tag-version)
+npm run package:vscode
+```
+
+`main`의 해당 커밋이 CI를 통과하면 [Publish VS Code Extension](https://github.com/hetarho/gusta/actions/workflows/release-vscode.yml)이 새 안정 버전에 한해 `vscode-vX.Y.Z` 태그와 GitHub Release를 만듭니다. 태그는 자동으로 생성됩니다. 같은 버전으로 다시 실행해도 공개된 파일은 유지됩니다. 실패한 실행은 원인을 해결한 뒤 Actions에서 다시 실행할 수 있습니다.
+
+배포 후 [최신 VSIX](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix)와 [SHA-256](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix.sha256)을 내려받고 같은 폴더에서 `sha256sum -c gusta.vsix.sha256`으로 확인합니다. 로컬 PC의 VS Code에서 **VSIX에서 설치**를 선택하세요.
+
 ## Rust CLI
 
 Use Rust 1.75+ and Node.js 20+. Run `npm run build:native` to build the optimized CLI into `bin/native/<platform>-<arch>/`. Run it there directly or use `node bin/gusta.mjs`. The latter uses the bundled engine for skill discovery and large task archives. Set `GUSTA_NATIVE=0` to compare the JS implementation. An npm install does not require Cargo.
