@@ -1,0 +1,193 @@
+const { randomBytes } = require('node:crypto')
+const { readFileSync } = require('node:fs')
+const path = require('node:path')
+const { connectChat } = require('./channel.cjs')
+
+const tools = ['claude', 'codex', 'google', 'openrouter']
+
+function chatPage(webview, vscode) {
+  const directory = path.join(__dirname, 'view')
+  const nonce = randomBytes(20).toString('hex')
+  const resource = file => webview.asWebviewUri(vscode.Uri.file(path.join(directory, file))).toString()
+  webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.file(directory)] }
+  const values = { nonce, source: webview.cspSource, style: resource('style.css'), script: resource('main.js') }
+  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|source|style|script)}}/g, (_, key) => values[key])
+}
+
+// The extension host owns the conversation. Hiding or rebuilding the webview
+// must never reissue a question, revive a stale approval or lose a running turn.
+function chatController({ vscode, cli, protocol, refresh, post, connect = connectChat }) {
+  const { workspace, window, commands } = vscode
+  const folders = () => workspace.workspaceFolders ?? []
+  let folder, channel, generation = 0, disposed = false
+  const blank = () => ({ messages: [], scouts: [], revision: 0, approval: null, canShare: false, active: false,
+    provider: null, connection: 'idle', error: '', partial: '' })
+  let state = blank()
+
+  function render() {
+    if (disposed) return
+    const base = { type: 'state', trusted: workspace.isTrusted, multiple: folders().length > 1,
+      folder: folder?.name ?? null, remote: folder?.uri.scheme === 'vscode-remote', generation }
+    post(base.trusted && folder ? { ...base, ...state } : base)
+  }
+  function append(who, text, error = false) {
+    if (!text) return
+    state.revision++
+    state.messages.push({ who, text, error })
+    let size = 0
+    for (let i = state.messages.length - 1; i >= 0; i--) {
+      size += state.messages[i].text.length
+      if (size > 96000 || state.messages.length - i > 120) {
+        state.messages.splice(0, i + 1)
+        break
+      }
+    }
+  }
+  function accept(event) {
+    switch (event.type) {
+      case 'ready':
+        state.connection = 'ready'
+        state.provider = event.provider
+        state.project = event.name
+        break
+      case 'start':
+        state.active = true
+        state.error = ''
+        state.speaker = event.speaker || 'GUSTA'
+        state.scouts = []
+        state.partial = ''
+        if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
+          append('GUSTA', state.approval.preview)
+          append('나', event.text === '/approve' ? '실행 승인' : '제안 취소')
+        } else if (event.text === '/clear') {
+          state.messages = []
+          state.revision++
+        } else append('나', event.text)
+        state.approval = null
+        break
+      case 'progress':
+        if (!state.active) return
+        state.partial = event.text
+        post({ type: 'progress', generation, text: event.text })
+        return
+      case 'scout':
+        state.scouts = state.scouts.filter(slot => slot.slot !== event.slot).concat(event).sort((a, b) => a.slot - b.slot)
+        break
+      case 'answer':
+        state.active = false
+        state.partial = ''
+        state.approval = event.approval
+        state.canShare = event.canShare
+        append(state.speaker, event.text, event.error)
+        if (event.completed) refresh()
+        break
+      case 'notice':
+        state.error = event.text
+        break
+      case 'fatal':
+        state.connection = 'offline'
+        state.active = false
+        state.partial = ''
+        state.approval = null
+        state.canShare = false
+        state.error = event.text
+        break
+      default: return
+    }
+    render()
+  }
+
+  function close() {
+    generation++
+    channel?.dispose()
+    channel = undefined
+  }
+  function start(provider) {
+    close()
+    const current = generation
+    state = blank()
+    if (!workspace.isTrusted || !folder || !folders().includes(folder) || disposed) return render()
+    state.connection = 'connecting'
+    render()
+    try {
+      channel = connect({ vscode, cli, protocol, folder, provider, receive(event) {
+        if (current === generation && !disposed && workspace.isTrusted) accept(event)
+      } })
+    } catch (error) {
+      accept({ type: 'fatal', text: error.message })
+    }
+  }
+  function resetFolders() {
+    folder = folders().length === 1 ? folders()[0] : undefined
+    close()
+    state = blank()
+    render()
+  }
+  async function chooseFolder() {
+    if (!folders().length) return commands.executeCommand('workbench.action.files.openFolder')
+    const picked = await window.showWorkspaceFolderPick({ placeHolder: 'GUSTA에서 대화할 프로젝트를 선택하세요.' })
+    if (!picked || picked === folder || !folders().includes(picked) || disposed || state.active) return
+    folder = picked
+    start()
+  }
+  async function receive(message) {
+    if (disposed || !message || typeof message.type !== 'string') return
+    if (message.type === 'ready') {
+      if (!channel && state.connection === 'idle' && folder && workspace.isTrusted) start()
+      else render()
+      return
+    }
+    if (message.generation !== generation) return
+    if (message.type === 'trust') return commands.executeCommand('workbench.trust.manage')
+    if (!workspace.isTrusted) return
+    if (message.type === 'folder' && !state.active) return chooseFolder()
+    if (!folder || !folders().includes(folder)) return
+    if (message.type === 'new' && !state.active) return start(state.provider)
+    if (message.type === 'provider' && !state.active && tools.includes(message.provider)) return start(message.provider)
+    if (state.connection !== 'ready') return
+    if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
+    if (state.active) return
+    if (message.type === 'submit' && typeof message.text === 'string' && message.text.trim() && message.text.length <= 24000) {
+      channel.send({ type: 'send', text: message.text.trim() })
+    }
+    if (message.type === 'decision' && state.approval && state.approval.id === message.id && typeof message.approve === 'boolean') {
+      channel.send({ type: 'decision', id: message.id, approve: message.approve })
+    }
+  }
+  resetFolders()
+  return {
+    receive, render, resetFolders,
+    newChat() {
+      if (state.active) return window.showInformationMessage('진행 중인 응답을 먼저 중단하세요.')
+      start(state.provider)
+    },
+    dispose() { disposed = true; close() },
+  }
+}
+
+function registerChat({ context, vscode, cli, protocol, refresh }) {
+  let current
+  const post = message => current?.webview.postMessage(message)
+  const controller = chatController({ vscode, cli, protocol, refresh, post })
+  const provider = {
+    resolveWebviewView(view) {
+      current = view
+      const listener = view.webview.onDidReceiveMessage(message => controller.receive(message).catch(error => vscode.window.showErrorMessage(error.message)))
+      view.onDidDispose(() => {
+        listener.dispose()
+        if (current === view) current = undefined
+      })
+      view.webview.html = chatPage(view.webview, vscode)
+    },
+  }
+  context.subscriptions.push(controller, vscode.window.registerWebviewViewProvider('gusta.chat', provider, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.workspace.onDidChangeWorkspaceFolders(controller.resetFolders),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => controller.receive({ type: 'ready' })))
+  async function open() {
+    await vscode.commands.executeCommand('gusta.chat.focus')
+    post({ type: 'focus' })
+  }
+  return { open, async newChat() { await open(); await controller.newChat() } }
+}
+
+module.exports = { registerChat, chatController, chatPage }

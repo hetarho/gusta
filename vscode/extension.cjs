@@ -1,5 +1,6 @@
 const path = require('node:path')
 const { remoteProject } = require('./remote.cjs')
+const { registerChat } = require('./chat/host.cjs')
 const { pathToFileURL } = require('node:url')
 const { promisify } = require('node:util')
 const { existsSync } = require('node:fs')
@@ -22,7 +23,7 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
   const folders = () => workspace.workspaceFolders ?? []
   const message = error => [error.message, ...(error.details ?? [])].join('\n')
   const command = (name, handler) => add(commands.registerCommand('gusta.' + name, async (...args) => {
-    if (!workspace.isTrusted && name !== 'showSidebar') return
+    if (!workspace.isTrusted && !['showSidebar', 'openChat'].includes(name)) return
     try { await handler(...args) } catch (error) { await window.showErrorMessage(message(error)) }
   }))
   const withProject = callback => async () => {
@@ -146,8 +147,12 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
   }
 
   command('showSidebar', () => commands.executeCommand('gusta.tasks.focus'))
+  const chat = registerChat({ context, vscode, cli, protocol: await load('chat-frames'), refresh })
+  command('openChat', chat.open)
+  command('run', chat.open)
+  command('newChat', chat.newChat)
   command('open', withProject(terminal))
-  command('run', withProject(root => terminal(root, true)))
+  command('terminalChat', withProject(root => terminal(root, true)))
   command('install', withProject(async root => {
     if (isRemote(root)) return remote.install(root)
     const detail = await run(root, 'install', '--dry-run')

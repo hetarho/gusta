@@ -1,0 +1,182 @@
+'use strict'
+const vscode = acquireVsCodeApi()
+const $ = selector => document.querySelector(selector)
+const $$ = selector => [...document.querySelectorAll(selector)]
+const names = { claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 'OpenRouter' }
+const input = $('#input')
+const historyBox = $('#messages')
+let state = {}, team = false, pending = false, keepDraft = false
+const send = (type, data = {}) => vscode.postMessage({ type, generation: state.generation, ...data })
+
+function element(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+// Model output is never HTML. Only plain text, inline code, emphasis and
+// fenced code blocks are constructed, without remote images or command links.
+function markdown(parent, text) {
+  const pattern = /```[^\n]*\n([\s\S]*?)```|`([^`\n]+)`|\*\*([^*\n]+)\*\*/g
+  let start = 0
+  for (const match of text.matchAll(pattern)) {
+    parent.append(text.slice(start, match.index))
+    if (match[1] !== undefined) {
+      const code = match[1].replace(/\n$/, '')
+      const copy = element('button', '코드 복사', 'copy')
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(code); copy.textContent = '복사했습니다' }
+        catch { copy.textContent = '직접 선택해 복사하세요' }
+      }
+      parent.append(element('pre', code), copy)
+    } else parent.append(element(match[2] ? 'code' : 'b', match[2] ?? match[3]))
+    start = match.index + match[0].length
+  }
+  parent.append(text.slice(start))
+}
+
+function renderMessages() {
+  const thread = $('#thread')
+  if (thread.dataset.revision === String(state.revision)) return
+  thread.replaceChildren()
+  thread.dataset.revision = String(state.revision)
+  for (const item of state.messages) {
+    const mine = item.who === '나'
+    const row = element('article', null, mine ? 'mine' : item.error ? 'error' : '')
+    if (!mine) row.append(element('strong', names[item.who] || 'GUSTA'))
+    if (mine || item.error || !names[item.who]) row.append(item.text)
+    else markdown(row, item.text)
+    thread.append(row)
+  }
+}
+
+function hint(text) {
+  $('#notice').textContent = text
+  $('#notice').hidden = !text
+}
+function updateComposer() {
+  const busy = state.active || pending || state.connection !== 'ready'
+  $('#team').ariaPressed = String(team)
+  $('#team').disabled = busy
+  $('#choices').hidden = !team
+  $('#provider').disabled = busy
+  $('#input').placeholder = team ? '함께 검토할 질문을 입력하세요' : '메시지 입력  ·  / 명령'
+  $('#submit').disabled = !state.active && (busy || !input.value.trim())
+  $('#submit').title = state.active ? '응답 중단 (Esc)' : '보내기 (Enter)'
+  $('#submit').setAttribute('aria-label', $('#submit').title)
+  $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
+  $('#share').hidden = busy || !state.provider || !state.canShare || team
+}
+function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
+function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
+
+function render(next) {
+  const reset = state.generation !== next.generation
+  const stick = reset || nearEnd() || !state.active && next.active
+  const done = state.active && !next.active
+  if (reset) {
+    if (!keepDraft) input.value = ''
+    keepDraft = false
+    team = false
+    pending = false
+    $('#thread').replaceChildren()
+    delete $('#thread').dataset.revision
+  }
+  state = next
+  $('#folder span').textContent = state.folder ? (state.remote ? '원격 · ' : '') + state.folder : '프로젝트 선택'
+  $('#folder').title = state.multiple ? '폴더 전환 · 새 대화 시작' : state.folder || '폴더 열기'
+  $('#folder').disabled = !!state.active || !state.trusted || !!state.folder && !state.multiple
+  const gate = !state.trusted || !state.folder || ['idle','connecting'].includes(state.connection)
+  $('#startup').hidden = !gate
+  $('#chat').hidden = gate
+  if (gate) {
+    $('#startup p').textContent = !state.trusted ? '이 폴더를 신뢰하면 GUSTA를 사용할 수 있습니다.' : !state.folder ? '대화할 프로젝트를 열어 주세요.' : 'GUSTA에 연결하는 중…'
+    $('#action').hidden = !!state.trusted && !!state.folder
+    $('#action').textContent = !state.trusted ? '작업 영역 신뢰 관리' : state.multiple ? '프로젝트 선택' : '폴더 열기'
+    return
+  }
+  pending = false
+  $('#welcome').hidden = !!state.messages.length || !!state.active
+  $('#provider').value = state.provider || ''
+  const offline = state.connection === 'offline'
+  $('#reconnect').hidden = !offline
+  $('#approval').hidden = !state.approval
+  $('#composer').hidden = !!state.approval || offline
+  $('#approval pre').textContent = state.approval?.preview || ''
+  hint(state.error)
+  renderMessages()
+  $('#waiting').hidden = !state.active
+  $('#waiting strong').textContent = names[state.speaker] || 'GUSTA'
+  $('#waiting .partial').textContent = state.partial
+  $('#waiting small').textContent = state.scouts.length ? '탐색 결과를 모으는 중…' : state.speaker === 'GUSTA' ? '처리 중…' : '답변을 기다리는 중…'
+  const status = { running: '탐색 중', completed: '완료', failed: '실패', cancelled: '중단' }
+  $('#scouts').replaceChildren(...state.scouts.map(slot => {
+    const row = element('div', '#' + slot.slot + '  ' + names[slot.provider])
+    row.append(element('span', status[slot.status]))
+    return row
+  }))
+  updateComposer()
+  if (stick) scrollEnd()
+  if (done || reset || state.connection === 'ready' && state.messages.length === 0) input.focus()
+}
+
+function submit(text, fromInput = false) {
+  text = text.trim()
+  if (!text || state.active || state.approval || pending || state.connection !== 'ready') return
+  if (fromInput && team) {
+    const tools = $$('#choices input:checked').map(item => item.value)
+    if (!tools.length) return hint('한 개 이상의 도구를 선택해 주세요.')
+    text = '/scout ' + tools.join(',') + ' ' + text
+  }
+  if (text.length > 24000) return hint('한 번에 24,000자까지 보낼 수 있습니다.')
+  if (!text.startsWith('/') && !state.provider) {
+    hint('아래 목록에서 조정자를 먼저 선택하세요.')
+    $('#provider').focus()
+    return
+  }
+  send('submit', { text })
+  if (fromInput) {
+    input.value = ''
+    team = false
+  }
+  pending = true
+  updateComposer()
+}
+
+window.addEventListener('message', event => {
+  const message = event.data
+  if (message.type === 'state') render(message)
+  if (message.type === 'focus') input.focus()
+  if (message.type === 'progress' && message.generation === state.generation) {
+    const stick = nearEnd()
+    $('#waiting .partial').textContent = message.text
+    if (stick) scrollEnd()
+  }
+})
+$('#folder').onclick = () => send('folder')
+$('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
+$('#provider').onchange = e => {
+  keepDraft = true
+  send('provider', { provider: e.target.value })
+}
+$('#reconnect').onclick = () => send('new')
+$('#team').onclick = $('#invite').onclick = () => {
+  team = !team
+  updateComposer()
+  input.focus()
+}
+for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
+$('#share').onclick = () => submit('/share 공통점과 의견 차이를 구분해서 정리하고 다음 단계를 추천해 줘')
+$('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })
+$('#reject').onclick = () => send('decision', { id: state.approval?.id, approve: false })
+$('#submit').onclick = () => state.active ? send('interrupt') : submit(input.value, true)
+input.oninput = () => { hint(''); updateComposer() }
+input.onkeydown = e => {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    submit(input.value, true)
+  } else if (e.key === 'Escape' && state.active) send('interrupt')
+}
+send('ready')

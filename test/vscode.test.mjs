@@ -33,6 +33,7 @@ async function host(t, trusted = true) {
     EventEmitter: class { fire() {} },
     commands: { executeCommand: name => actions.push(name), registerCommand: (name, callback) => { commands[name] = callback } },
     window: {
+      registerWebviewViewProvider: (name, provider) => { api.chat = provider },
       registerTreeDataProvider: (name, provider) => { views[name] = provider },
       showQuickPick: options => { const label = answers.shift(); return options.find(item => item.label === label) },
       showWarningMessage: () => answers.shift(),
@@ -109,7 +110,7 @@ test('VS Code confirms install and scoped settings, restores inheritance, and la
   await commands['gusta.install']()
   await commands['gusta.check']()
   assert.match(messages.at(-1), /스킬 동기화 상태 정상/)
-  await commands['gusta.run']()
+  await commands['gusta.terminalChat']()
   assert.equal(terminals[0].shellPath, 'node')
   assert.deepEqual(terminals[0].shellArgs.slice(1), ['tui', '--chat'])
 })
@@ -160,7 +161,7 @@ test('locally installed sidebar uses remote URIs, never local paths, for board, 
   await choose('Reset to inherited value', 'Save')
   assert.doesNotMatch(docs.get(file).toString(), /orchestrator: claude/)
   await assert.rejects(readFile(path.join(root, 'spec/SETTINGS.md')), { code: 'ENOENT' })
-  for (const name of ['open', 'run', 'editGlobalConfig', 'check', 'install']) await commands['gusta.' + name]()
+  for (const name of ['open', 'terminalChat', 'editGlobalConfig', 'check', 'install']) await commands['gusta.' + name]()
   answers.push('Install')
   await commands['gusta.install']()
   assert.deepEqual(terminals.map(t => t.sent), ['gusta tui', 'gusta tui --chat', 'gusta config --global', 'gusta check',

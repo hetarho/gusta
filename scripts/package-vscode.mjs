@@ -11,6 +11,7 @@ try {
   for (const file of ['package.json', 'README.md', 'extension.cjs', 'remote.cjs', 'gusta.svg']) {
     await cp(path.join(root, 'vscode', file), path.join(stage, file))
   }
+  await cp(path.join(root, 'vscode/chat'), path.join(stage, 'chat'), { recursive: true })
   await cp(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'))
   for (const file of ['package.json', 'bin', 'src', 'skills', 'CHANGELOG.md']) {
     await cp(path.join(root, file), path.join(stage, 'cli', file), {

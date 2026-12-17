@@ -38,7 +38,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000) })
   }
   const onScout = slot => send({ type: 'scout', ...slot })
-  const chat = embeddedChat({ root, orchestrator: provider, env, skill, progress, onScout })
+  const chat = embeddedChat({ root, orchestrator: provider, env, skill, progress, onScout, inlinePreview: false })
   send({ type: 'ready', provider, configured, name: path.basename(root) })
   async function submit(message) {
     if (disposed || active) return

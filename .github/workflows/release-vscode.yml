@@ -68,6 +68,7 @@ jobs:
           cmp vscode/package.json "$ext/package.json"
           cmp vscode/extension.cjs "$ext/extension.cjs"
           cmp vscode/remote.cjs "$ext/remote.cjs"
+          diff -r vscode/chat "$ext/chat"
           cmp vscode/gusta.svg "$ext/gusta.svg"
           cmp package.json "$ext/cli/package.json"
           diff -r skills "$ext/cli/skills"

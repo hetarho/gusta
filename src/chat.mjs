@@ -38,7 +38,7 @@ Other GUSTA workflows are available in the user's Claude or Codex skill session.
 ${routes}`
 }
 
-export function createChat({ root, provider, model, env, fetch, coordinator, onScout }) {
+export function createChat({ root, provider, model, env, fetch, coordinator, onScout, inlinePreview = true }) {
   let pending, last, guide
   const history = []
   const usage = { calls: 0, input: 0, output: 0, tokens: 0, cost: 0, priced: 0 }
@@ -78,7 +78,9 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
   async function turn(line, signal) {
     const input = line.trim()
     if (!input) return ''
-    if (input === '/help') return help
+    if (input === '/help') return inlinePreview ? help : help
+      .replace(/  \/approve[^\n]+/, '  실행안은 승인 또는 취소 버튼으로 결정합니다.')
+      .replace('           /exit     대화 종료', '')
     if (input === '/usage') return `조정자 응답 ${usage.calls}회 · 토큰 보고 ${usage.tokens}회 (입력 ${usage.input} · 출력 ${usage.output}) · ${usage.priced ? '보고 비용 $' + usage.cost.toFixed(6) + ' (' + usage.priced + '회)' : '비용 미보고'}`
     if (input === '/clear') {
       pending = last = undefined
@@ -123,6 +125,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     if (plan.result !== undefined) return prefix + local(plan.result)
     if (clean(plan.preview) !== plan.preview || plan.preview.length > 12000) fail('제안을 온전히 표시할 수 없습니다. 범위를 줄이세요.')
     pending = { intent, preview: plan.preview }
+    if (!inlinePreview) return answer
     return prefix + '실행 전 확인\n' + plan.preview + '\n\n/approve 승인  ·  /cancel 취소'
   }
   return {

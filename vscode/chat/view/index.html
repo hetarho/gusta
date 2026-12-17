@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{source}}; script-src 'nonce-{{nonce}}';">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GUSTA Chat</title>
+  <link rel="stylesheet" href="{{style}}">
+  <script nonce="{{nonce}}" src="{{script}}" defer></script>
+</head>
+<body>
+  <svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="leaf" viewBox="0 0 24 24"><path d="M12 5a8.5 8.5 0 1 0 8.5 8.5H13" stroke-width="2"/><path fill="currentColor" stroke="none" d="M13 10c0-5 2.8-8 9-8 0 5.2-3 8-9 8Z"/></symbol>
+    <symbol id="directory" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="group" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 2-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path stroke-width="2.5" d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+    <symbol id="square" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="6" width="12" height="12" rx="1"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m3 12 6 6L21 6"/></symbol>
+  </svg>
+  <header>
+    <button id="folder"><svg><use href="#directory"/></svg><span>프로젝트</span></button>
+  </header>
+  <main id="startup" class="center"><p>GUSTA를 여는 중…</p><button id="action" class="primary" hidden></button></main>
+  <main id="chat" hidden>
+    <section id="messages" aria-label="대화">
+      <div id="welcome" class="center">
+        <svg class="mark"><use href="#leaf"/></svg>
+        <h1>무엇을 함께 할까요?</h1>
+        <p>조정자와 대화하거나 여러 도구에<br>같은 질문을 보낼 수 있어요.</p>
+        <div class="shortcuts">
+          <button data-send="/board"><svg><use href="#list"/></svg>작업 보드 보기</button>
+          <button data-send="/agents"><svg><use href="#group"/></svg>에이전트 상태 확인</button>
+          <button id="invite"><svg><use href="#plus"/></svg>여러 에이전트에 묻기</button>
+        </div>
+      </div>
+      <div id="thread" role="log" aria-label="메시지"></div>
+      <div id="waiting" hidden><strong></strong><div class="partial"></div><small role="status">답변을 기다리는 중…</small></div>
+      <div id="scouts" aria-live="polite"></div>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <button id="reconnect" class="primary" hidden>새로 연결</button>
+    <section id="approval" hidden>
+      <strong>이대로 실행할까요?</strong>
+      <pre></pre>
+      <div class="row"><button id="reject">취소</button><button id="approve" class="primary">승인하고 실행</button></div>
+    </section>
+    <section id="composer">
+      <button id="share" hidden>직전 결과를 조정자에게 공유하고 종합 요청</button>
+      <div id="box">
+        <div id="choices" hidden>
+          <div>병렬 탐색 · 읽기 전용</div>
+          <div class="chips">
+            <label><input type="checkbox" value="claude" checked>Claude</label>
+            <label><input type="checkbox" value="codex" checked>Codex</label>
+            <label><input type="checkbox" value="google">Google</label>
+            <label><input type="checkbox" value="openrouter">OpenRouter</label>
+          </div>
+        </div>
+        <textarea autofocus id="input" maxlength="24000" rows="2" aria-label="메시지" placeholder="메시지 입력  ·  / 명령"></textarea>
+        <div class="row tools">
+          <select id="provider" aria-label="조정자" title="조정자를 바꾸면 새 대화가 시작됩니다">
+            <option disabled value="">조정자 선택</option>
+            <option value="claude">Claude</option>
+            <option value="codex">Codex</option>
+            <option value="google">Google</option>
+            <option value="openrouter">OpenRouter</option>
+          </select>
+          <button id="team" title="병렬 탐색" aria-pressed="false"><svg><use href="#group"/></svg>협업</button>
+          <button id="submit" class="primary" title="보내기 (Enter)" aria-label="보내기"><svg><use href="#send"/></svg></button>
+        </div>
+      </div>
+      <div class="hint"><button data-send="/help">/help</button><span>Shift + Enter 줄바꿈</span></div>
+    </section>
+  </main>
+</body>
+</html>

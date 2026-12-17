@@ -1,12 +1,12 @@
 {
   "name": "gusta",
   "displayName": "GUSTA",
-  "description": "Browse GUSTA tasks, edit project and global settings, and start a terminal session.",
+  "description": "Chat with a coordinator, compare multiple agents, run reviewed tasks and manage GUSTA settings.",
   "publisher": "hetarho",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "license": "MIT",
   "repository": {"type": "git", "url": "https://github.com/hetarho/gusta.git", "directory": "vscode"},
-  "engines": {"vscode": "^1.96.0"},
+  "engines": {"vscode": "^1.106.0"},
   "extensionKind": ["ui", "workspace"],
   "capabilities": {
     "untrustedWorkspaces": {"supported": "limited", "description": "GUSTA shows workspace trust guidance until you trust the folder."},
@@ -14,12 +14,14 @@
   },
   "categories": ["Other"],
   "main": "./extension.cjs",
-  "files": ["LICENSE", "extension.cjs", "remote.cjs", "gusta.svg", "cli/**"],
+  "files": ["LICENSE", "extension.cjs", "remote.cjs", "chat/**", "gusta.svg", "cli/**"],
   "contributes": {
     "viewsContainers": {
-      "activitybar": [{"id": "gusta", "title": "GUSTA", "icon": "gusta.svg"}]
+      "activitybar": [{"id": "gusta", "title": "GUSTA", "icon": "gusta.svg"}],
+      "secondarySidebar": [{"id": "gusta-team", "title": "GUSTA Chat", "icon": "gusta.svg"}]
     },
     "views": {
+      "gusta-team": [{"type": "webview", "id": "gusta.chat", "name": "GUSTA Chat"}],
       "gusta": [
         {"id": "gusta.tasks", "name": "Tasks"},
         {"id": "gusta.config", "name": "Config"}
@@ -27,6 +29,9 @@
     },
     "commands": [
       {"command": "gusta.showSidebar", "title": "Show Sidebar", "category": "GUSTA"},
+      {"command": "gusta.openChat", "title": "Open Chat", "category": "GUSTA", "icon": "$(comment-discussion)"},
+      {"command": "gusta.newChat", "title": "New Chat", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(add)"},
+      {"command": "gusta.terminalChat", "title": "Open Terminal Chat", "category": "GUSTA", "enablement": "isWorkspaceTrusted"},
       {"command": "gusta.open", "title": "Open Terminal UI", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(terminal)"},
       {"command": "gusta.run", "title": "Start Session", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(play)"},
       {"command": "gusta.install", "title": "Install Skills", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(extensions)"},
@@ -38,7 +43,8 @@
     "menus": {
       "view/title": [
         {"command": "gusta.open", "when": "view == gusta.tasks", "group": "navigation@1"},
-        {"command": "gusta.run", "when": "view == gusta.tasks", "group": "navigation@2"},
+        {"command": "gusta.openChat", "when": "view == gusta.tasks", "group": "navigation@2"},
+        {"command": "gusta.newChat", "when": "view == gusta.chat", "group": "navigation@1"},
         {"command": "gusta.install", "when": "view == gusta.tasks", "group": "skills@1"},
         {"command": "gusta.check", "when": "view == gusta.tasks", "group": "skills@2"},
         {"command": "gusta.editConfig", "when": "view == gusta.config", "group": "navigation@1"},
