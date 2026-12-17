@@ -44,6 +44,17 @@ test('Google failures are classified without forwarding provider output', async 
     e => e.failure?.kind === 'auth' && e.failure.tool === 'google' && !JSON.stringify(e).includes('SECRET_DIAGNOSTIC'))
 })
 
+test('Google distinguishes rejected response formats and model IDs without printing provider diagnostics', async t => {
+  const f = await fixture(t)
+  const { env } = await fakeGoogle(f.temporary, `
+console.error((data.question === 'schema' ? 'INVALID_ARGUMENT: function_declarations.parameters.enum cannot be empty' : 'model not found') + ' PRIVATE_ERROR')
+process.exit(3)`)
+  for (const [prompt, hint] of [['schema', '응답 형식'], ['model', 'agy models']]) {
+    await assert.rejects(executeAgentAdapter({ env, provider: 'google', job: { role: 'scout', workspace: f.root, prompt } }),
+      e => e.message.includes(hint) && !e.message.includes('PRIVATE_ERROR'))
+  }
+})
+
 test('a Google worker returns proposals and a fresh Google reviewer receives the committed diff', async t => {
   const f = await fixture(t)
   const file = path.join(f.root, 'spec/tasks/T001.first.md')

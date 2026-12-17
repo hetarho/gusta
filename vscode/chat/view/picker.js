@@ -33,7 +33,7 @@ function showAgent(button, agent, fallback) {
 // scout. Only Apply changes a selection. Escape leaves the caller untouched.
 function agentPicker() {
   const dialog = $('#picker'), tools = $('#tools'), models = $('#models'), field = $('#customModel')
-  let chosen, suggestions, loading = false, commit, role, access
+  let chosen, suggestions = {}, loading = false, fetchingGoogle = false, commit, role, access
   function update() {
     const { provider, model } = chosen
     for (const button of tools.children) button.ariaPressed = String(provider === button.dataset.tool)
@@ -55,8 +55,12 @@ function agentPicker() {
   }
   function list() {
     const { provider } = chosen
+    if (provider === 'google' && state.googleModels && !suggestions.google && !fetchingGoogle) {
+      fetchingGoogle = true
+      send('models', { provider })
+    }
     models.replaceChildren()
-    const ids = suggestions?.[provider] || []
+    const ids = suggestions[provider] || []
     for (const id of ['', ...ids]) {
       const button = element('button', id || '기본값')
       button.type = 'button'
@@ -64,7 +68,8 @@ function agentPicker() {
       button.onclick = () => { chosen.model = id; field.value = ''; update() }
       models.append(button)
     }
-    if (loading && ['claude','codex'].includes(provider)) models.append(element('small', '모델 확인 중…'))
+    if (loading && localTool(provider) || fetchingGoogle && provider === 'google') models.append(element('small', '모델 확인 중…'))
+    if (provider === 'google' && suggestions.google?.length === 0) models.append(element('small', '목록을 가져오지 못했습니다. 프로젝트 터미널에서 agy models를 확인하세요.'))
     field.placeholder = provider === 'openrouter' ? '직접 입력 · 제공사/모델' : '모델 ID 직접 입력'
     if (document.activeElement !== field) field.value = ids.includes(chosen.model) ? '' : chosen.model
     update()
@@ -89,7 +94,7 @@ function agentPicker() {
       tools.append(button)
     }
     $('#modelFields').hidden = !state.modelSelection
-    if (state.modelSelection && !suggestions && !loading) {
+    if (state.modelSelection && !suggestions.claude && !suggestions.codex && !loading) {
       loading = true
       send('models')
     }
@@ -110,11 +115,12 @@ function agentPicker() {
   return {
     open,
     receive(models) {
-      suggestions = models || {}
-      loading = false
+      suggestions = { ...suggestions, ...models }
+      if (models?.google) fetchingGoogle = false
+      else loading = false
       if (dialog.open) list()
     },
-    reset() { dialog.close(); suggestions = undefined; loading = false },
+    reset() { dialog.close(); suggestions = {}; loading = fetchingGoogle = false },
   }
 }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.9
+
+Released: 2026-12-17.
+
+- Fix Google chat when Antigravity rejects the empty reviewer option. GUSTA still validates all returned actions and reviewers locally.
+- GUSTA for VS Code 0.2.4 lists available model IDs from `agy models` when you select Google. The model picker also accepts manual IDs and the CLI default.
+
 ## 0.23.8
 
 Released: 2026-12-17.

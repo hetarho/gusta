@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import path from 'node:path'
+import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { cli, fixture, commit } from './helpers/work-fixture.mjs'
@@ -197,6 +198,28 @@ test('only explicit editor access enables direct work and the mode survives resu
   const chat = await editorChat(setup)
   assert.equal(events.at(-1).defaultAccess, 'acceptEdits')
   chat.dispose()
+})
+
+test('Google model lookup is opt-in, cached and only returns model IDs', async t => {
+  const { targetRoot, env, events, emit } = await project(t)
+  const folder = path.join(targetRoot, 'tools')
+  const log = path.join(folder, 'calls')
+  await mkdir(folder)
+  await writeFile(path.join(folder, 'agy'), `#!${process.execPath}
+require('node:fs').appendFileSync(${JSON.stringify(log)},process.argv.slice(2).join(' ')+ '\\n')
+console.log('Fetching models...\\nexample-low\\tExample (Low)\\nexample-low\\tduplicate\\r\\nexample-high\\tExample (High)')
+console.log('private@example.test\\taccount\\nprivate-key\\tkey\\n--option\\toption')
+console.error('private diagnostic')`, { mode: 0o755 })
+  const session = await editorChat({ targetRoot, env: { ...env, PATH: folder + path.delimiter + env.PATH, GOOGLE_API_KEY: 'private-key' }, emit })
+  t.after(() => session.dispose())
+  assert.ok(events.at(-1).googleModels)
+  await session.receive({ type: 'models', provider: 'other' })
+  await assert.rejects(readFile(log), { code: 'ENOENT' })
+  for (let i = 0; i < 2; i++) {
+    await session.receive({ type: 'models', provider: 'google' })
+    assert.deepEqual(events.at(-1), { type: 'models', models: { google: ['example-low', 'example-high'] } })
+  }
+  assert.equal(await readFile(log, 'utf8'), 'models\n')
 })
 
 test('packaged command supplies one interactive chat over pipes and shuts down on close', { timeout: 15000 }, async t => {

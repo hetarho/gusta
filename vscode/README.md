@@ -35,6 +35,8 @@ Click the conversation icon next to Tasks or run **GUSTA: Open Chat**. If you mo
 
 Open **조정자 선택**, pick Claude, Codex, Google or OpenRouter and choose a model. Claude and Codex suggestions come from the project machine. You can enter a model ID directly or keep the default. Changing the coordinator or model starts a fresh conversation and preserves your unsent draft. Project and global settings stay unchanged. The chosen CLI must be installed and signed in on the project machine. OpenRouter uses `OPENROUTER_API_KEY` and either your chosen `owner/model` or `OPENROUTER_MODEL` there.
 
+For Google, install Antigravity CLI on the project machine and run `agy login`. Selecting Google loads model IDs from `agy models`. For a remote project, update GUSTA CLI to 0.23.9 or later to get Google model suggestions and the Google chat fix.
+
 For Claude or Codex, review **조정자 권한** and select **선택 완료**. The suggested mode follows the project's `permission-mode` setting, which defaults to **바이패스** (bypass). In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **편집** limits execution to Claude's `acceptEdits` or Codex's `workspace-write`. **읽기 전용** keeps the coordinator read-only. Click the current mode below the input to change it in a new conversation. This choice does not change worker or research permissions.
 
 Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. The extension keeps the conversation in memory while the view is hidden. A new conversation clears the current proposal. The provider may have its own session history.

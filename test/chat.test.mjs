@@ -4,6 +4,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { createChat } from '../src/chat.mjs'
+import { actionSchema } from '../src/chat-actions.mjs'
 import { terminalSession } from '../src/orchestrator.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -76,6 +77,22 @@ test('Google coordinates without a project skill, uses one conversational histor
   await writeFile(log + '.logout', '')
   await assert.rejects(run(['--', '질문']), /로그인/)
   assert.equal((await calls()).length, 5)
+})
+
+test('Google gets a valid reviewer field but local validation still rejects unknown tools', async t => {
+  const { temporary, root } = await fixture(t)
+  const { env, calls } = await fakeGoogle(temporary, `
+if (schema.properties.reviewer.enum?.includes('')) throw Error('invalid enum')
+reply({...(${JSON.stringify(reply)}), reviewer: data.request === 'invalid' ? 'unknown' : ''})`)
+  const chat = createChat({ root, provider: 'google', env })
+  assert.equal(await chat.turn('question'), reply.message)
+  await assert.rejects(chat.turn('invalid'), /schema/)
+  const [{ args }] = await calls()
+  const wire = JSON.parse(args[args.indexOf('--json-schema') + 1])
+  assert.ok(wire.required.includes('reviewer'))
+  assert.equal(wire.properties.reviewer.type, 'string')
+  assert.deepEqual(wire.properties.action.enum, actionSchema.properties.action.enum)
+  assert.ok(actionSchema.properties.reviewer.enum.includes(''))
 })
 
 test('OpenRouter coordinates explicit Google scouts, requiring fresh approval and explicit result sharing', async t => {

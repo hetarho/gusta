@@ -7,6 +7,7 @@ import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from '.
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
+import { googleModels } from './google.mjs'
 import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -48,9 +49,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   }
   const onScout = slot => send({ type: 'scout', ...slot })
   const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false })
-  send({ type: 'ready', provider, model, modelSelection: true, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
-  let catalog
-  async function models() {
+  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
+  let catalog, googleCatalog
+  async function models(tool) {
+    if (tool === 'google') {
+      googleCatalog ??= googleModels(env).catch(() => [])
+      return send({ type: 'models', models: { google: await googleCatalog } })
+    }
+    if (tool !== undefined) return
     // Discover on demand on the project machine. Never forward auth or CLI output.
     catalog ??= agentCatalog({ targetRoot: root, env }).then(({ tools }) => Object.fromEntries(tools.map(({ tool, models }) =>
       [tool, models.filter(m => !m.superseded && validChatModel(tool, m.model)).slice(0, 64).map(m => m.model)]))).catch(() => ({}))
@@ -120,7 +126,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     async receive(message) {
       if (disposed) return
       if (message.type === 'interrupt') return active?.abort()
-      if (message.type === 'models') return models()
+      if (message.type === 'models') return models(message.provider)
       if (message.type === 'monitor') return monitor(message)
       return submit(message)
     },

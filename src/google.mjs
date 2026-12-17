@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
+import { validChatModel } from './providers.mjs'
 
 const execute = promisify(execFile)
 const required = ['--input-format', '--output-format', '--json-schema', '--disable-slash-commands', '--mode', '--sandbox', '--model']
@@ -47,7 +48,29 @@ export function requireGoogle(status, dryRun) {
   if (!dryRun && status.authentication === 'signed-out') fail('agy에서 Google 계정으로 먼저 로그인하세요.')
 }
 
+// Only query the signed-in account after the user chooses Google. Forward
+// IDs from tab-separated model rows, never account details or diagnostics.
+export async function googleModels(env = process.env) {
+  const { stdout } = await execute('agy', ['models'], { cwd: os.tmpdir(), env: loginEnv(env), timeout: 15000,
+    windowsHide: true, maxBuffer: 256 * 1024 })
+  const ids = new Set()
+  for (const line of stdout.split(/\r?\n/)) {
+    const [id, title] = line.split('\t')
+    if (!title?.trim() || !validChatModel('google', id)) continue
+    if ([env.GOOGLE_API_KEY, env.GEMINI_API_KEY, env.OPENROUTER_API_KEY].some(key => key?.trim() === id)) continue
+    ids.add(id)
+    if (ids.size === 64) break
+  }
+  return [...ids]
+}
+
 function rejected(text) {
+  if (/function_declarations|json[_ -]?schema|response_schema/i.test(text) && /invalid.argument|cannot be empty|code 400/i.test(text)) {
+    fail('Google이 요청의 응답 형식을 거부했습니다. 프로젝트의 GUSTA CLI와 확장 버전을 확인하세요.')
+  }
+  if (/unknown model|invalid model|model.{0,100}(not found|not available|not supported)|model_not_found/i.test(text)) {
+    fail('사용할 수 없는 모델입니다. agy models에서 확인한 ID 또는 기본값을 선택하세요.')
+  }
   const kind = /authenticat|sign[ -]?in|log[ -]?in|unauthorized|credentials/i.test(text) ? 'auth'
     : /quota|resource.exhausted|rate.limit|429/i.test(text) ? 'rate-limit' : null
   if (!kind) fail('agy 실행이 실패했습니다. agy 로그인, 모델 ID와 CLI 버전을 확인하세요.')
@@ -60,7 +83,12 @@ function rejected(text) {
 export async function googleCompletion({ env, model, schema, messages, timeoutMs, signal }) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-agy-'))
   try {
-    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--json-schema', JSON.stringify(schema),
+    // Gemini rejects an empty string in an enum (e.g. no reviewer).
+    // Keep the field required and typed. structuredReply checks the original
+    // enum locally before any proposal can be displayed or run.
+    const wireSchema = JSON.stringify(schema, (key, values) =>
+      key === 'enum' && Array.isArray(values) && values.includes('') ? undefined : values)
+    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--json-schema', wireSchema,
       '--disable-slash-commands', '--mode', 'plan', '--sandbox', ...(model ? ['--model', model] : [])]
     const content = messages.map(({ role, content }) => `${role.toUpperCase()}\n${content}`).join('\n\n')
     const run = execute('agy', args, { cwd: dir, env: { ...loginEnv(env), GUSTA_ROLE: 'google' }, signal, windowsHide: true,

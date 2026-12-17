@@ -65,6 +65,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.access = event.access
         state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
+        state.googleModels = event.googleModels === true
         state.project = event.name
         break
       case 'models':
@@ -175,7 +176,11 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (!folder || !folders().includes(folder)) return
     if (message.type === 'new' && !state.active) return start(state.provider, state.model, state.access)
     if (state.connection !== 'ready') return
-    if (message.type === 'models' && state.modelSelection) return channel.send({ type: 'models' })
+    if (message.type === 'models' && state.modelSelection) {
+      if (message.provider === undefined) return channel.send({ type: 'models' })
+      if (message.provider === 'google' && state.googleModels) return channel.send({ type: 'models', provider: 'google' })
+      return
+    }
     if (message.type === 'provider' && !state.active && !state.approval && tools.includes(message.provider)) {
       if (message.model !== undefined && (!state.modelSelection || !protocol.validChatModel(message.provider, message.model))) return
       if (message.access !== undefined && (!state.defaultAccess || !['claude', 'codex'].includes(message.provider) ||

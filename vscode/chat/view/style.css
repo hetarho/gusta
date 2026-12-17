@@ -177,6 +177,7 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #modeHint {font-size:.92em;margin:7px 0 0;color:var(--text)}
 #permissions:has([value="bypass"][aria-pressed=true]) #modeHint {color:var(--accent)}
 #models small {color:var(--dim)}
+#models:has(button:nth-child(10)) {max-height:min(28vh,180px);overflow-y:auto;padding:3px}
 #picker button[aria-pressed]:hover {background:var(--hover)}
 #picker button[aria-pressed=true] {background:var(--tint);border-color:var(--accent);color:var(--accent)}
 #picker button[aria-pressed=true] span {font-weight:600}
