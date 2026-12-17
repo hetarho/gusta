@@ -56,6 +56,22 @@ npm run package:vscode
 
 배포 후 [최신 VSIX](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix)와 [SHA-256](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix.sha256)을 내려받고 같은 폴더에서 `sha256sum -c gusta.vsix.sha256`으로 확인합니다. 로컬 PC의 VS Code에서 **VSIX에서 설치**를 선택하세요.
 
+### VS Code Marketplace 연결
+
+[게시자 관리](https://marketplace.visualstudio.com/manage)에 Microsoft 계정으로 로그인합니다. `vscode/package.json`의 `publisher`와 같은 ID인 `haeram`을 만들거나 선택하세요. **Trusted Publishing → Create**에서 다음 [GitHub Actions 정책](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing)을 한 번만 등록합니다.
+
+| 항목 | 값 |
+| --- | --- |
+| Policy name | GUSTA release |
+| Repository owner | `hetarho` |
+| Repository | `gusta` |
+| Workflow | `publish-marketplace.yml` |
+| Environment | 비워 둡니다 |
+
+처음 연결할 때는 [Publish to VS Code Marketplace](https://github.com/hetarho/gusta/actions/workflows/publish-marketplace.yml)에서 **Run workflow**를 누르고 `main`을 선택합니다. 이미 GitHub Release에 공개된 현재 버전을 사용합니다. 이후에는 새 확장 버전의 GitHub Release가 성공한 뒤 같은 VSIX를 자동 게시합니다. 게시 오류를 해결한 뒤에도 같은 방법으로 재시도할 수 있습니다. 게시된 버전은 덮어쓰지 않습니다.
+
+게시 작업만 단기 OIDC 자격 증명을 요청합니다. PAT를 저장할 필요가 없습니다. Marketplace 검증이 완료되면 VS Code 확장에서 `@id:haeram.gusta`로 확인하세요. Marketplace 게시가 지연되어도 GitHub Release의 파일을 직접 설치할 수 있습니다.
+
 ## Rust CLI
 
 Use Rust 1.75+ and Node.js 20+. Run `npm run build:native` to build the optimized CLI into `bin/native/<platform>-<arch>/`. Run it there directly or use `node bin/gusta.mjs`. The latter uses the bundled engine for skill discovery and large task archives. Set `GUSTA_NATIVE=0` to compare the JS implementation. An npm install does not require Cargo.

@@ -120,14 +120,15 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 
 ## 배포 세부
 - VS Code 확장은 별도 버전과 `release-vscode.yml`을 쓴다. 같은 저장소의 main push가 CI에 통과하면 읽기 전용 작업에서 검증한 커밋의 VSIX를 포장하고 검사한다. 발행 작업은 그 실행의 산출물만 받아 main이 그대로인지 확인하고 `vscode-vX.Y.Z` GitHub Release에 VSIX와 SHA-256을 올린다. 발행 권한으로 npm 설치나 프로젝트 코드를 실행하지 않는다.
+- `publish-marketplace.yml`은 VSIX 배포가 성공한 뒤 그 커밋에서 새로 생성한 Release만 자동 게시한다. 수동 실행은 main에 포함된 현재 버전의 Release를 다시 사용한다. 게시 전에 태그, 커밋, 파일 해시, 확장 ID와 버전을 확인한다. Marketplace의 Trusted Publishing 정책은 게시 워크플로 파일에만 연결한다.
 - 릴리스는 `npm version patch` 후 main에 푸시한다. release.yml은 같은 저장소 main push의 성공한 CI와 정확히 같은 SHA만 받아 검증을 재사용하고, 버전이 npm에 없을 때만 provenance·발행 도구 검사 뒤 publish한다. 전체 release:check는 중복 실행하지 않는다.
 - npm 인증은 Trusted Publishing(OIDC) — 토큰 시크릿 없음. npmjs.com 패키지 설정에 GitHub Actions(hetarho/gusta, release.yml)가 등록돼 있어야 한다.
 - 배포 전용 npm은 11.21.2로 고정한다. npm/cli#10078의 임시 대응으로 `scripts/prepare-publish.mjs`가 해당 CLI의 bundled sigstore 4.1.1에서 기존 Rekor 항목 조회만 켠다. 예상 버전·구조가 다르면 실패하며, 실제 도구의 409 복구·증거 보존·다른 오류 거절을 배포 전에 검사한다. 서명/provenance는 유지하며 npm에서 복구를 기본 제공하면 이 임시 수정을 제거한다. 소비자 의존성·설치에는 적용하지 않는다.
 
 ## CLI 진입과 Rust 실행 경로
 
-- 인자 없는 대화형 터미널은 `src/tui.mjs`가 화면과 키보드를 관리하고, `src/tui-model.mjs`가 메뉴와 선택을 처리한다. 조정자를 실행하기 전에 원래 터미널을 복원한다. `run`과 파이프의 동작은 그대로 유지한다.
-- `gusta config`·터미널 설정 화면·VS Code의 Config 뷰는 같은 `vibeSettings`를 사용한다. 값의 출처와 선택지는 설정 레지스트리에서 읽는다. VSIX는 빌드한 시점의 JS CLI와 스킬을 포함한다. 신뢰하는 작업 영역에서만 활성화하고, 사용자의 요청은 별도 인자 하나로 터미널에 넘긴다.
+- 인자 없는 대화형 터미널은 `src/tui.mjs`가 화면과 키보드를 관리하고, `src/tui-model.mjs`가 메뉴와 선택을 처리한다. Claude와 Codex는 비대화형 세션을 재사용한다. Google과 OpenRouter도 같은 대화 화면과 실행 승인 절차를 사용한다. 공용 스킬 전용 도구를 실행할 때는 원래 터미널을 복원한다. `run`과 파이프의 동작은 그대로 유지한다.
+- `gusta config`·터미널 설정 화면·VS Code의 Config 뷰는 같은 `vibeSettings`를 사용한다. 값의 출처와 선택지는 설정 레지스트리에서 읽는다. VSIX는 빌드한 시점의 JS CLI와 스킬을 포함한다. 신뢰하는 작업 영역에서만 활성화하고, Start Session은 번들 CLI의 `tui --chat`을 연다.
 
 - Codex는 `.agents/skills`와 `.codex/skills`를 둘 다 발견한다. 설치 대상으로 공용 경로를 선택하면 두 진입점과 내부 자료를 `.agents`에 한 번만 설치하고, 종전 Codex 사본 중 잠금 파일에 기록된 것만 같은 충돌 검사 뒤 정리한다. 기존 전용 설치에는 사용자가 요청할 때만 공용 경로를 추가한다.
 
