@@ -755,7 +755,7 @@ async function runGroup(options, deps, taken) {
 const HOST = fileURLToPath(new URL('../bin/gusta-work-run.mjs', import.meta.url))
 const STALE_MS = 60000
 export const runFiles = (root, runId) => ({ log: path.join(root, 'logs', `run-${runId}.log`), result: path.join(root, 'logs', `run-${runId}.json`) })
-const runnerHealth = (runner, alive, at) => runner.host !== os.hostname() ? 'unknown-host' : !alive(runner.pid) ? 'host-lost'
+export const runnerHealth = (runner, alive = processAlive, at = Date.now()) => runner.host !== os.hostname() ? 'unknown-host' : !alive(runner.pid) ? 'host-lost'
   : at - Date.parse(runner.heartbeatAt ?? runner.startedAt) > STALE_MS ? 'heartbeat-stale' : 'running'
 const brief = (text) => String(text).slice(0, 300)
 const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(result.error) } : { outcome: result.outcome, dispatched: result.dispatched, summary: result.summary,

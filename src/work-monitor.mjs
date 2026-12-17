@@ -1,0 +1,131 @@
+import { inspectWorkspace } from './workspace.mjs'
+import { readTaskBoard } from './task-board.mjs'
+import { readRuntime, runtimeRoot } from './work-runtime.mjs'
+import { groupBoard } from './work-groups.mjs'
+import { runnerHealth } from './work-runner.mjs'
+import { activeAttempt, unitTasks, overlaps } from './work-policy.mjs'
+import { planUnits } from './task-graph.mjs'
+import { SkillPackageError } from './errors.mjs'
+
+const brief = (text, size = 300) => {
+  const value = String(text ?? '').replace(/\s+/gu, ' ').trim()
+  return value.length > size ? value.slice(0, size) + '…' : value
+}
+const pending = entry => entry.status === 'blocked' && entry.decision && !entry.decision.answeredAt
+const recent = (state, work) => (state.history ?? []).filter(event => !work || event.group === work).slice(-16).reverse()
+  .map(({ sequence, at, group, taskId, previousStatus, status, changes }) => ({
+    sequence, at, group, taskId, previousStatus, status,
+    provider: changes.dispatch?.provider, role: changes.dispatch?.role, dispatch: changes.dispatch?.status,
+    verdict: changes.review?.verdict, outcome: changes.lastRun?.outcome,
+  }))
+
+function groupInfo(group, attempts) {
+  const runner = group.runner
+  const local = attempts.filter(entry => entry.group === group.id)
+  return {
+    id: group.id, status: group.status, branch: group.branch,
+    state: runner ? runnerHealth(runner) : group.lastRun ? 'stopped' : 'idle',
+    outcome: runner ? undefined : group.lastRun?.outcome,
+    waitingUntil: runner?.decisionWait?.deadlineAt, limitedUntil: runner?.limitWait?.until,
+    questions: local.filter(pending).length,
+    blocked: local.filter(a => a.status === 'blocked').length,
+    active: local.length,
+  }
+}
+
+// Keep the display projection independent of the full runtime record. Even old
+// records may contain log tails, shell commands, private notes and local paths.
+function assignment(entry, work) {
+  if (!entry) return null
+  const { group, taskId, status, dispatch, review, decision } = entry
+  if (group !== work) return { group, taskId, status }
+  return {
+    group, taskId, status, owner: brief(entry.owner, 80), reason: brief(entry.reason),
+    queued: Boolean(entry.directive), worker: entry.workerRoute?.tool,
+    dispatch: dispatch && { provider: dispatch.provider, role: dispatch.role, slot: dispatch.slot,
+      status: dispatch.status, startedAt: dispatch.startedAt, finishedAt: dispatch.finishedAt, summary: brief(dispatch.summary) },
+    review: review && { verdict: review.verdict, summary: brief(review.summary), findings: review.findings?.length ?? 0 },
+    decision: pending(entry) ? { question: brief(decision.question, 800), at: decision.at,
+      options: decision.options.slice(0, 12).map(item => brief(item)), recommendation: brief(decision.recommendation) } : undefined,
+  }
+}
+
+export async function workMonitor({ targetRoot, work }) {
+  const workspace = await inspectWorkspace({ targetRoot })
+  if (!workspace.git?.head) throw new SkillPackageError('커밋이 있는 Git 프로젝트를 열어 주세요.')
+  const root = runtimeRoot(workspace)
+  const state = await readRuntime(root)
+  const live = Object.values(state.attempts).filter(activeAttempt)
+  const owners = new Map(live.flatMap(entry => unitTasks(entry).map(id => [id, entry])))
+  const groups = Object.values(state.groups).reverse().sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active'))
+    .map(group => groupInfo(group, live))
+  const selected = groups.find(group => group.id === work)
+  if (work && !selected) throw new SkillPackageError('묶음을 찾을 수 없습니다. 프로젝트 목록을 새로 고치세요.')
+  const result = { schemaVersion: 1, groups, work: work || null, history: recent(state, work), tasks: [], warnings: [], errors: [] }
+  if (selected && selected.status !== 'active') return result
+  let board
+  if (work) {
+    try {
+      board = await groupBoard({ workspace, root, cwd: workspace.git.root }, state, state.groups[work])
+    } catch (error) {
+      result.errors.push(brief(error.message))
+      return result
+    }
+    Object.assign(result, { limits: board.limits, summary: board.summary, verified: Boolean(board.verified?.current) })
+  } else {
+    board = await readTaskBoard({ targetRoot, inspection: workspace, ref: workspace.git.head })
+  }
+  const units = planUnits(board.tasks, board.doneIds)
+  const byId = new Map(units.flatMap(unit => unit.ids.map(id => [id, unit])))
+  result.commit = board.commit
+  result.errors = board.errors.map(item => brief(item))
+  result.warnings = board.warnings.map(item => brief(item))
+  result.tasks = board.tasks.map(task => {
+    const unit = byId.get(task.id)
+    const entry = owners.get(task.id)
+    const conflicts = entry ? [] : live.filter(a => overlaps(unit.touches, a.touches)).map(a => a.taskId)
+    return {
+      id: task.id, title: brief(task.title), lane: task.lane, st: task.st, mainSession: unit.mainSession,
+      waitingOn: unit.waitingOn, conflicts,
+      ready: work ? task.claimable : board.ok && !board.warnings.length && unit.ready && !entry && !conflicts.length,
+      assignment: assignment(entry, work),
+    }
+  })
+  return result
+}
+
+// A large project must never overflow the editor transport or evict its
+// conversation. Prioritize questions and active units. CLI JSON stays complete.
+export function editorMonitor(result) {
+  const { work, groups, tasks, warnings, errors } = result
+  const rank = task => task.assignment?.decision ? 0 : task.assignment ? 1 : 2
+  const view = { ...result, groups: groups.slice(0, 120), tasks: [], warnings: warnings.slice(0, 12), errors: errors.slice(0, 12) }
+  if (work && !view.groups.some(group => group.id === work)) view.groups.unshift(groups.find(group => group.id === work))
+  let remaining = 480000 - Buffer.byteLength(JSON.stringify(view))
+  for (const task of tasks.slice().sort((a, b) => rank(a) - rank(b))) {
+    remaining -= Buffer.byteLength(JSON.stringify(task)) + 1
+    if (remaining < 0) break
+    view.tasks.push(task)
+  }
+  view.omitted = { groups: groups.length - view.groups.length, tasks: tasks.length - view.tasks.length }
+  return view
+}
+
+export function monitorText(result) {
+  const { groups, work, tasks, history } = result
+  const lines = groups.filter(group => !work || group.id === work).map(group =>
+    [group.id, group.status, group.state, group.outcome, '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
+  lines.push(...result.errors, ...result.warnings)
+  for (const task of tasks) {
+    const a = task.assignment
+    const d = a?.dispatch
+    lines.push([task.id, task.title, a?.status ?? (task.mainSession ? '메인 세션' : task.ready ? '배정 가능' : '대기'),
+      a && a.group !== work ? a.group : '', d && [d.role, d.provider, d.status].join(' '), a?.review?.verdict,
+      task.waitingOn.length ? '선행 ' + task.waitingOn.join(' ') : '', task.conflicts.length ? '경로 중복 ' + task.conflicts.join(' ') : '',
+      a?.queued && '전달 대기'].filter(Boolean).join(' · '))
+    if (a?.decision && a.taskId === task.id) lines.push('  질문  ' + a.decision.question, ...a.decision.options.map(text => '  • ' + text), '  추천  ' + a.decision.recommendation)
+    else if (a?.reason || a?.review?.summary || d?.summary) lines.push('  ' + (a?.reason || a?.review?.summary || d.summary))
+  }
+  if (history.length) lines.push('최근 활동', ...history.slice(0, 6).map(e => [e.at, e.group, e.taskId, e.status, e.provider, e.dispatch, e.verdict, e.outcome].filter(Boolean).join(' ')))
+  return lines.join('\n') || '표시할 작업이 없습니다.'
+}

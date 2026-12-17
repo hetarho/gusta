@@ -577,6 +577,7 @@ export async function startWork(options, injected = {}) {
   const baseRef = adopted ? null : options.base ?? context.workspace.git.branch
   if (!adopted && !baseRef) fail('분기 기준을 --base로 지정하세요.')
   const baseCommit = await head(context.cwd, baseRef ?? 'HEAD')
+  if (options.expectedHead && options.expectedHead !== baseCommit) fail('승인한 커밋이 바뀌었습니다. 다시 요청하세요.')
   if (await blob(context.cwd, baseCommit, `spec/work/${options.name}.json`) !== null) fail('같은 이름의 작업 묶음 이력이 이미 저장돼 있습니다. 이력을 보존하려면 새 이름으로 시작하세요.')
   // Avoid silently omitting the user's uncommitted planning documents.
   await requireClean(context.cwd)
@@ -1197,6 +1198,12 @@ export async function workBoard(options) {
   const context = await repository(options)
   const state = await readRuntime(context.root)
   const group = groupOf(state, options.work)
+  return groupBoard(context, state, group)
+}
+
+// Use the same ownership and overlap calculation for a live monitor and
+// a board query. A monitor reads its history and attempts from this snapshot.
+export async function groupBoard(context, state, group) {
   const board = scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${group.branch}` }), group)
   const attempts = Object.values(state.attempts)
   const live = attempts.filter(active)

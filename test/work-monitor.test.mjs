@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { writeFile, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { createChat } from '../src/chat.mjs'
+import { workMonitor, editorMonitor } from '../src/work-monitor.mjs'
+import { startWork, claimWork, updateWork } from '../src/work-groups.mjs'
+import { runtimeRoot, transaction } from '../src/work-runtime.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
+import { chatFrame } from '../src/chat-frames.mjs'
+import { fixture, ready, cli, execute, commit } from './helpers/work-fixture.mjs'
+
+test('monitor reads committed tasks without initializing runtime, contacting a model or granting claims', async t => {
+  const { root, initial } = await fixture(t)
+  await writeFile(path.join(root, 'spec/tasks/T001.first.md'), 'uncommitted')
+  const { stdout } = await execute(process.execPath, [cli, 'work', 'monitor', '--json'], { cwd: root })
+  const board = JSON.parse(stdout)
+  assert.equal(board.commit, initial)
+  assert.deepEqual(board.tasks.map(task => task.ready), [true, true, false])
+  assert.deepEqual(board.tasks.at(-1).waitingOn, ['T001'])
+  const chat = createChat({ root })
+  assert.match(await chat.turn('/monitor'), /T003.*선행 T001/)
+  await assert.rejects(chat.turn('/monitor missing'), /묶음/)
+  const runtime = runtimeRoot(await inspectWorkspace({ targetRoot: root }))
+  await assert.rejects(readFile(path.join(runtime, 'state.json')), { code: 'ENOENT' })
+})
+
+test('monitor distinguishes pending decisions from private directives and other groups', async t => {
+  const setup = await fixture(t)
+  const { root, initial } = setup
+  await assert.rejects(startWork({ ...setup, name: 'no', expectedHead: 'old' }), /커밋이 바뀌/)
+  const taskFile = path.join(root, 'spec/tasks/T001.first.md')
+  const task = await readFile(taskFile, 'utf8')
+  for (const [name, file] of [['T001', taskFile], ['T002', path.join(root, 'spec/tasks/T002.second.md')]]) {
+    await writeFile(file, task.replaceAll('T001', name).replace('dep:-', 'dep:- | touches:shared.txt'))
+  }
+  assert.notEqual(await commit(root), initial)
+  const work = 'team'
+  await startWork({ ...setup, name: work })
+  const attempt = await claimWork({ ...setup, work, task: 'T001', owner: 'planner' })
+  const decisionFile = path.join(setup.temporary, 'question.json')
+  await writeFile(decisionFile, JSON.stringify({ question: 'Which format?', options: ['text', 'json'], recommendation: 'json' }))
+  await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'format', decisionFile })
+  const runtime = runtimeRoot(await inspectWorkspace(setup))
+  await transaction(runtime, state => {
+    const entry = state.attempts[attempt.id]
+    entry.dispatch = { id: 'dispatch', role: 'worker', provider: 'claude', slot: 1, status: 'finished', stderr: 'never-expose', log: 'never-expose' }
+    entry.session = { id: 'never-expose' }
+  })
+  const previous = await readFile(path.join(runtime, 'state.json'), 'utf8')
+  const project = await workMonitor(setup)
+  assert.equal(project.groups[0].questions, 1)
+  assert.equal(project.tasks[0].assignment.group, work)
+  assert.equal(project.tasks[0].assignment.decision, undefined)
+  assert.deepEqual(project.tasks[1].conflicts, ['T001'])
+  const team = await workMonitor({ ...setup, work })
+  assert.equal(team.tasks[0].assignment.decision.question, 'Which format?')
+  assert.equal(team.tasks[0].assignment.dispatch.provider, 'claude')
+  assert.equal(team.history[0].status, 'blocked')
+  assert.equal(team.summary.blocked, 1)
+  assert.doesNotMatch(JSON.stringify(team), /never-expose|repo with spaces/)
+  assert.equal(await readFile(path.join(runtime, 'state.json'), 'utf8'), previous)
+  const chat = createChat({ root })
+  assert.match(await chat.turn('/monitor team'), /Which format\?[\s\S]*추천  json/)
+  await updateWork({ ...setup, attempt: attempt.id, status: 'doing', note: 'never-expose' })
+  const current = await workMonitor({ ...setup, work })
+  assert.equal(current.groups[0].questions, 0)
+  assert.ok(current.tasks[0].assignment.queued)
+  assert.doesNotMatch(JSON.stringify(current), /never-expose/)
+})
+
+test('monitor includes verdict and ordered activity without the submitted checks', async t => {
+  const setup = await ready(t)
+  const view = await workMonitor({ ...setup, work: setup.group.id })
+  assert.equal(view.tasks[0].assignment.review.verdict, 'approved')
+  assert.equal(view.history[0].verdict, 'approved')
+  assert.ok(view.history[0].sequence > view.history[1].sequence)
+  assert.doesNotMatch(JSON.stringify(view), /accessSync/)
+})
+
+test('editor projection fits a frame and prioritizes decisions from a large board', () => {
+  const tasks = Array.from({ length: 2000 }, (_, id) => ({ id, title: '가'.repeat(300) }))
+  tasks.at(-1).assignment = { decision: { question: 'test' } }
+  const result = editorMonitor({ groups: [], tasks, warnings: [], errors: [] })
+  assert.equal(result.tasks[0].id, 1999)
+  assert.equal(result.omitted.tasks + result.tasks.length, tasks.length)
+  assert.ok(result.omitted.tasks > 0)
+  assert.ok(chatFrame({ type: 'monitor', result }))
+})

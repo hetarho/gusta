@@ -1,3 +1,4 @@
+import { workMonitor, monitorText } from './work-monitor.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus } from './providers.mjs'
 import { googleStatus, requireGoogle } from './google.mjs'
@@ -26,7 +27,7 @@ export function localAction(input) {
   const action = command.slice(1)
   const [work, providers, reviewer] = args
   if (action === 'agents' && !args.length) return { action }
-  if (['board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
+  if (['monitor', 'board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
   if (action === 'run' && args.length <= 3) return { action, work, providers: list(providers), reviewer }
   if (action === 'start') return { action, work, tasks: args.slice(1) }
   if (action === 'scout' && args.length > 1) {
@@ -60,7 +61,7 @@ const revision = async root => (await inspectWorkspace({ targetRoot: root })).gi
 // environment, adapter, filesystem root, launch flag, or permission mode.
 export async function prepareAction(intent, { root, env, signal, onScout }) {
   const { action, work, providers = [], reviewer, question, tasks = [], context = [] } = intent
-  if (!actions.includes(action) || action === 'answer') fail('실행할 수 없는 요청입니다.')
+  if ((action !== 'monitor' && !actions.includes(action)) || action === 'answer') fail('실행할 수 없는 요청입니다.')
   if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail('작업 묶음 이름을 확인하세요.')
   if (providers.length > 8 || providers.some(name => !tools.includes(name)) || (reviewer && !tools.includes(reviewer))) fail('도구 목록을 확인하세요. 한 번에 8개까지 지정할 수 있습니다.')
   if (providers.length && !['scout', 'run'].includes(action)) fail('도구는 탐색·실행에만 지정할 수 있습니다.')
@@ -79,6 +80,7 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
       `openrouter  API 키 ${openRouterStatus(env).configured ? '설정됨' : '미설정'}`,
     ]) }
   }
+  if (action === 'monitor') return { result: monitorText(await workMonitor(group)) }
   if (action === 'board') {
     const board = work ? await workBoard(group) : await readTaskBoard(target)
     return { result: rows([
@@ -134,7 +136,7 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
     const board = scopedBoard(await readTaskBoard({ ...target, ref: head }), { taskScope: ids })
     if (!board.ok || board.tasks.length !== ids.length) fail('승인 범위에 활성 태스크만 지정하세요. /board로 확인할 수 있습니다.')
     const verify = await readVerification(root)
-    const options = { ...target, name: work, workspace: 'new', tasks: ids, review: 'all', push: '-',
+    const options = { ...target, name: work, expectedHead: head, workspace: 'new', tasks: ids, review: 'all', push: '-',
       verify: verify.task, groupVerify: verify.batch }
     return preview([`작업 묶음 생성  ${work} · 새 worktree · 전체 리뷰`, `HEAD  ${head}`,
       ...board.tasks.map(t => `${t.id}  ${column(t.title)}`), ...commands('준비', verify.prepare),

@@ -1,3 +1,4 @@
+import { workMonitor } from './work-monitor.mjs'
 import { workStatus, startWork, configureWork, claimWork, claimNextWork, updateWork, releaseWork, submitWork, integrateWork, finishWork, cleanupWork, recoverWork, workBoard, workHistory, syncWork, unlockWork, workBrief } from './work-groups.mjs'
 import { finishReview, releaseReview, updateReview, resumeWork } from './work-review.mjs'
 import { nextWork, claimReviewWaiting } from './work-wait.mjs'
@@ -38,6 +39,7 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
     [--google-model <id>] [--openrouter-model <owner/model>] [--context <HEAD file> ...]  Google과 OpenRouter에 질문과 지정한 파일 전송
                                     읽기 전용 탐색. --providers는 여러 세션의 제안을 입력 순서로 모은다(동시 실행 최대 8개)
   work status [--work <name>] [--details]     기본은 소유권·현재 태스크 요약; 전체 기록은 --details
+  work monitor [--work <name>]               태스크·담당·질문·최근 활동 조회
   work board --work <name>
   work brief --attempt <id>
   work history --work <name> [--task <T###>]
@@ -91,7 +93,7 @@ const allowed = {
   doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'google-model', 'openrouter-model', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
   scout: ['prompt-file', 'provider', 'providers', 'google-model', 'openrouter-model', 'context', 'parallel', 'model', 'timeout-ms'],
   history: ['work', 'task'], sync: ['work'], publish: ['work'], pull: ['work'],
-  status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
+  monitor: ['work'], status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
   submit: ['attempt', 'verify', 'verify-timeout-ms'], integrate: ['attempt', 'verify', 'verify-timeout-ms'], finish: ['work', 'verify', 'verify-timeout-ms'], release: ['attempt', 'reason'],
   cleanup: ['attempt'], recover: ['attempt', 'work'], unlock: ['lock-id'],
 }
@@ -111,7 +113,7 @@ async function elsewhere(options, id, error) {
   if (twin) error.message += ` 원격 ${twin.remote}에 있습니다: work pull --work ${id}로 받아 이어 가세요.`
 }
 
-const actions = { doctor: workDoctor, configure: configureWork, 'claim-next': claimNextWork, next: nextWork, resume: resumeWork, 'review-claim': claimReviewWaiting, 'review-finish': finishReview,
+const actions = { monitor: workMonitor, doctor: workDoctor, configure: configureWork, 'claim-next': claimNextWork, next: nextWork, resume: resumeWork, 'review-claim': claimReviewWaiting, 'review-finish': finishReview,
   'review-update': updateReview, 'review-release': releaseReview, run: workRun, 'runner-recover': recoverRunner, scout: workScout, start: startWork, claim: claimWork, status: workStatus, board: workBoard,
   history: workHistory, sync: syncWork, publish: workPublish, pull: pullWork, brief: workBrief, update: updateWork, submit: submitWork, integrate: integrateWork, finish: finishWork, release: releaseWork,
   cleanup: cleanupWork, recover: recoverWork, unlock: unlockWork }

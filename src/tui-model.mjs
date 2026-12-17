@@ -139,7 +139,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
       if (page.text.startsWith('/')) {
         const [action, ...args] = page.text.trim().split(/\s+/)
         if (action === '/scout' && !args.length) return start('', true)
-        if (['/agents', '/scout', '/status', '/share', '/approve', '/cancel', '/start', '/stop', '/clear', '/usage'].includes(action)) return start(page.text)
+        if (['/agents', '/scout', '/status', '/monitor', '/share', '/approve', '/cancel', '/start', '/stop', '/clear', '/usage'].includes(action)) return start(page.text)
         if (action === '/run') { draft = args.join(' '); return start(draft) }
         if (args.length || !page.items.length) throw new SkillPackageError('명령을 확인하세요. / 로 목록을 열 수 있습니다.')
         return page.items[page.index].choose()
