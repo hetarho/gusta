@@ -1,0 +1,143 @@
+import { randomUUID, createHash } from 'node:crypto'
+import { lstat, mkdir, realpath, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
+import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
+import { SkillPackageError } from './errors.mjs'
+
+const providers = [...AGENT_TOOLS, ...CHAT_TOOLS]
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
+const clean = text => stripVTControlCharacters(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
+const bytes = value => Buffer.byteLength(JSON.stringify(value))
+const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
+const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
+const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && providers.includes(turn.provider) &&
+  [turn.request, turn.answer].every(text => typeof text === 'string' && text && clean(text) === text) &&
+  !turn.request.startsWith('/')
+const validChat = chat => chat && typeof chat.id === 'string' && uuid.test(chat.id) && typeof chat.title === 'string' &&
+  chat.title.length <= 80 && clean(chat.title) === chat.title && typeof chat.at === 'string' && Number.isFinite(Date.parse(chat.at)) &&
+  Array.isArray(chat.turns) && chat.turns.length && chat.turns.length <= 80 && bytes(chat.turns) <= 192 * 1024 &&
+  chat.turns.every(validTurn)
+
+// Scope storage to this account and this checkout, including when a different
+// project replaces a directory at the same path. Never serialize its path.
+async function projectKey(root) {
+  const canonical = await realpath(root)
+  const { dev, ino } = await stat(canonical, { bigint: true })
+  return createHash('sha256').update(JSON.stringify([canonical, String(dev), String(ino)])).digest('hex')
+}
+
+// Resolve existing parent links even when there is no history directory yet.
+async function destination(directory) {
+  try { return await realpath(directory) }
+  catch (error) {
+    if (error.code !== 'ENOENT' || directory === path.dirname(directory)) throw error
+    return path.join(await destination(path.dirname(directory)), path.basename(directory))
+  }
+}
+
+async function read(file) {
+  const directory = await lstat(path.dirname(file)).catch(error => { if (error.code !== 'ENOENT') throw error })
+  if (!directory) return []
+  if (!directory.isDirectory() || !privateToUser(directory)) throw new Error('Unsafe conversation directory')
+  const info = await lstat(file).catch(error => { if (error.code !== 'ENOENT') throw error })
+  if (!info) return []
+  if (!info.isFile() || info.size > 9 * 1024 * 1024 || !privateToUser(info)) throw new Error('Unsafe conversation store')
+  const data = await readJSON(file)
+  if (data?.version !== 1 || !Array.isArray(data.chats) || data.chats.length > 40 || !data.chats.every(validChat)) {
+    throw new Error('Invalid conversation store')
+  }
+  return data.chats
+}
+
+// Bound the prior context independently of the local transcript. A provider
+// receives only ordinary user/model text, never stored tools or native sessions.
+export function recentHistory(turns) {
+  const history = turns.slice(-6).map(({ provider, request, answer }) => ({ ...(provider ? { provider } : {}), request, answer }))
+  while (history.length > 1 && bytes(history) > 48000) history.shift()
+  if (bytes(history) > 48000) {
+    history[0] = { ...history[0], request: clipped(history[0].request, 7700), answer: clipped(history[0].answer, 7700) }
+    if (bytes(history) > 48000) return []
+  }
+  return history
+}
+
+export async function openConversation(root, requested) {
+  const key = await projectKey(root)
+  const base = process.env.XDG_STATE_HOME
+  const directory = path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), '.local/state'), 'gusta', 'conversations')
+  const file = path.join(directory, key + '.json')
+  // An XDG override can point into a checkout. Do not create trackable files.
+  let chats = [], unavailable = false
+  try {
+    const relative = path.relative(await realpath(root), await destination(directory))
+    unavailable = !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep)
+  } catch { unavailable = true }
+  async function refresh() {
+    if (!unavailable) {
+      try { chats = await read(file) } catch { unavailable = true }
+    }
+    return chats
+  }
+  await refresh()
+  // An expired or foreign id always opens a blank session, never another chat.
+  const id = (requested === undefined ? chats[0] : chats.find(item => item.id === requested))?.id ?? randomUUID()
+  const current = () => chats.find(item => item.id === id)
+  async function update(change) {
+    // Read and replace under one short lock so the TUI and editor cannot
+    // overwrite one another. Preserve unreadable files and continue in memory.
+    if (!unavailable) {
+      let changed
+      try {
+        await mkdir(directory, { recursive: true, mode: 0o700 })
+        await controlTransaction(file, async () => {
+          changed = change(await read(file))
+          await atomicJSON(file, { version: 1, chats: changed })
+        })
+        chats = changed
+        return
+      } catch { unavailable = true }
+    }
+    chats = change(chats)
+  }
+  async function append({ user, answer, provider, error, history }) {
+    // history comes only from a successful model response. Never reconstruct
+    // it from the rendered answer, which can also contain a local preview.
+    if (error || !validTurn(history) || provider !== history.provider || typeof user !== 'string' ||
+        clean(user) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.answer)) return
+    const turn = { id: history.id, provider, request: clipped(history.request, 12000), answer: clipped(history.answer, 12000) }
+    await update(items => {
+      const prior = items.find(item => item.id === id)
+      if (prior?.turns.some(entry => entry.id === turn.id)) return items
+      // Never resurrect a cleared chat. If two clients replied concurrently,
+      // invalidate the second writer's native cache on the following request.
+      if (history.previous && !prior) return items
+      if (history.previous !== prior?.turns.at(-1).id) turn.id = randomUUID()
+      const turns = [...(prior?.turns ?? []), turn].slice(-80)
+      while (bytes(turns) > 192 * 1024) turns.shift()
+      const title = prior?.title ?? clipped(turn.request.replace(/\s+/gu, ' '), 80)
+      const chat = { id, title, at: new Date().toISOString(), turns }
+      return [chat, ...items.filter(item => item.id !== id)].slice(0, 40)
+    })
+  }
+  async function snapshot() {
+    await refresh()
+    return {
+      conversation: id,
+      conversations: chats.map(({ id, title, at, turns }) => ({ id, title, at, provider: turns.at(-1).provider, count: turns.length })),
+      messages: (current()?.turns ?? []).flatMap(turn => [
+        { who: 'user', text: turn.request }, { who: turn.provider, text: turn.answer },
+      ]),
+      ...(unavailable ? { historyUnavailable: true } : {}),
+    }
+  }
+  async function context(workspace) {
+    if (await projectKey(workspace) !== key) throw new SkillPackageError('The project changed. Reopen chat in this project.')
+    await refresh()
+    const turns = current()?.turns ?? []
+    return { last: turns.at(-1)?.id, history: recentHistory(turns) }
+  }
+  return { id, append, snapshot, context, clear: () => update(items => items.filter(item => item.id !== id)) }
+}

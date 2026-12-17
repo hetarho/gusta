@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { stripVTControlCharacters } from 'node:util'
@@ -7,6 +8,7 @@ import { structuredReply, agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 import { translator, readUiLanguage } from './ui-language.mjs'
+import { recentHistory } from './conversations.mjs'
 
 function help(t, inline) {
   return [
@@ -55,10 +57,10 @@ Other GUSTA workflows are available in the user's Claude or Codex skill session.
 ${routes}`
 }
 
-export function createChat({ root, provider, model, env, fetch, coordinator, onScout, inlinePreview = true, language = 'en' }) {
-  let pending, last, guide, round
+export function createChat({ root, provider, model, env, fetch, coordinator, onScout, inlinePreview = true, language = 'en', conversation }) {
+  let pending, last, guide, round, exchange, cachedTurn
   const t = translator(language)
-  const history = []
+  let memory = []
   const usage = { calls: 0, input: 0, output: 0, tokens: 0, cost: 0, priced: 0 }
   function local(text) {
     last = visible(text, t)
@@ -66,12 +68,35 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
   }
   async function ask(request, shared, signal) {
     if (!provider) fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
-    if (coordinator) {
-      const guard = await agentGuard(root, env)
+    const prior = await conversation?.context(root)
+    const history = prior?.history ?? memory
+    let guard
+    if (coordinator || conversation) {
+      guard = await agentGuard(root, env)
       guard(request)
+      guard(clean(request))
       if (shared) guard(shared)
-      const text = await coordinator.ask(request, shared, signal)
-      guard(text)
+      for (const item of history) {
+        guard(item.request)
+        guard(item.answer)
+      }
+    }
+    if (prior) {
+      // A different client may have appended or cleared this chat. Never
+      // continue a native session whose latest exchange is now stale.
+      if (prior.last !== cachedTurn) coordinator?.clear?.()
+      cachedTurn = prior.last
+    }
+    if (coordinator) {
+      let text
+      try {
+        text = await coordinator.ask(request, shared, signal, history)
+        guard(text)
+        guard(clean(text))
+      } catch (error) {
+        coordinator.clear?.()
+        throw error
+      }
       usage.calls++
       const proposal = text.match(/(?:^|\n)GUSTA_ACTION (\/(?:scout|delegate|start|run|stop|board|status)(?: [^\n]+)?)$/u)
       if (!proposal) return { action: 'answer', message: text }
@@ -92,8 +117,8 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       usage.cost += result.reportedUsd
     }
     if (!result.message.trim()) fail(t('The coordinator returned an empty response.', '조정자 답변이 비어 있습니다.'))
-    history.push({ request, answer: visible(result.message, t) })
-    while (history.length > 6 || Buffer.byteLength(JSON.stringify(history)) > 48000) history.shift()
+    if (conversation) guard(clean(result.message))
+    else memory = recentHistory([...memory, { request, answer: visible(result.message, t) }])
     return result
   }
 
@@ -111,6 +136,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
   }
 
   async function turn(line, signal, expectedDecision) {
+    exchange = undefined
     const input = line.trim()
     if (!input) return ''
     if (input === '/help') return help(t, inlinePreview)
@@ -119,7 +145,8 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       `조정자 응답 ${usage.calls}회 · 토큰 보고 ${usage.tokens}회 (입력 ${usage.input} · 출력 ${usage.output}) · ${usage.priced ? '보고 비용 $' + usage.cost.toFixed(6) + ' (' + usage.priced + '회)' : '비용 미보고'}`)
     if (input === '/clear') {
       pending = last = round = undefined
-      history.length = 0
+      memory = []
+      cachedTurn = undefined
       coordinator?.clear()
       return t('Cleared the conversation and proposal.', '대화와 제안을 지웠습니다.')
     }
@@ -172,11 +199,16 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       await ask(share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input, shared, signal)
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
     const answer = intent.message ? visible(intent.message, t) : ''
-    if (intent.action === 'answer') return answer
-    return stage(intent, options, answer ? answer + '\n\n' : '')
+    const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')
+    if (conversation && !input.startsWith('/') && answer.trim()) {
+      exchange = { id: randomUUID(), previous: cachedTurn, provider, request: clean(input).trim(), answer: answer.trim() }
+      cachedTurn = exchange.id
+    }
+    return result
   }
   return {
     turn,
+    get history() { return exchange },
     get pending() { return Boolean(pending) },
     get proposal() {
       return pending && { action: pending.action, work: pending.work, preview: pending.preview }
