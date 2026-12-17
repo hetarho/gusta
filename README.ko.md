@@ -17,7 +17,9 @@ GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니�
 npx @haeram/gusta@latest
 ```
 
-![VS Code 왼쪽에 GUSTA 작업 목록과 설정, 오른쪽에 채팅이 열린 화면](https://gusta.haeram.me/assets/img/gusta-vscode.png)
+오른쪽에서 **Chat**으로 대화하고 **Tasks**로 구현과 검토를 맡기세요. **[Choices](docs/choices.md)**에서 스케치, 프로토타입, Yammy 후보를 비교하고 고릅니다. 상단에서 한국어로 전환할 수 있습니다.
+
+![VS Code 왼쪽에 GUSTA 작업 목록과 설정, 오른쪽에 시안 선택 목록이 열린 화면](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
 [터미널 사용법](#터미널에서-여러-도구에-맡기기) · [Claude Code와 Codex에서 시작](#두-가지-진입-스킬) · [원격 연결](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [홈페이지](https://gusta.haeram.me/ko/)
 
@@ -123,6 +125,8 @@ GUSTA는 작업별로 테스트하고 커밋한 뒤 변경 사항을 모아 통�
 **Ctrl+O**로 프로젝트를 열고 로그인한 대화 도구를 고르세요. **Ctrl+G**로 다른 에이전트도 부를 수 있습니다.
 
 자주 쓴다면 `npm install -g @haeram/gusta@latest`로 설치한 뒤 `gusta`만 입력하세요.
+
+**Ctrl+N**으로 새 대화를 만들고 **Ctrl+R**로 기록을 엽니다. **Ctrl+P**로 도구를 변경해도 같은 기기에 대화가 남습니다. 캐시는 초기화되고 다음 질문과 함께 최근 문답이 전달됩니다. 업데이트가 표시되면 **F2**로 확인하세요. [터미널 안내](docs/terminal.md)
 
 - **GUSTA에서 대화하기** · `claude`나 `codex`를 고르면 같은 화면에서 후속 질문을 이어갑니다. Ctrl+G로 두 에이전트에게 의견을 묻고 서로의 보고서를 검토하게 하거나, 결과를 조정자와 공유하세요. 도구 자체 화면은 `gusta run`으로 엽니다.
 - **팀 작업 관리** · Ctrl+G에서 태스크와 작업자, 검토자, 배정 한도를 고르고 실행안을 확인한 뒤 승인하세요. 대화를 닫은 후에도 `gusta work monitor`로 진행 상황과 질문을 확인할 수 있습니다.

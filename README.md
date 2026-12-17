@@ -17,7 +17,9 @@ Or start in your terminal with Git and Node.js 20+.
 npx @haeram/gusta@latest
 ```
 
-![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
+Use **Chat** to talk, **Tasks** to delegate implementation and review, and **[Choices](docs/choices.md)** to compare sketches, prototypes and reviewed Yammy improvements. Switch languages at the top of the panel.
+
+![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
 [Terminal](#coordinate-multiple-tools-from-the-terminal) · [Claude Code and Codex](#two-entry-skills) · [Remote SSH](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [Website](https://gusta.haeram.me/)
 
@@ -121,6 +123,8 @@ Run `/gusta config` to see the current settings. The commands below update `spec
 Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use **Ctrl+G** to bring in other agents.
 
 To use the shorter `gusta` command, run `npm install -g @haeram/gusta@latest` once.
+
+**Ctrl+N** starts a chat, **Ctrl+R** opens history and **Ctrl+P** changes providers. A switch keeps the conversation on this machine. The new provider receives recent messages on your next turn and starts with a fresh cache. Press **F2** when an update appears. [Terminal guide](docs/terminal.md)
 
 - **Chat inside GUSTA.** Select `claude` or `codex` to keep follow-up questions in the same terminal. Press Ctrl+G to consult both agents, ask them to cross-check reports or share results with the coordinator. Use `gusta run` for the provider’s own interface.
 - **Manage a team.** In the Ctrl+G menu, select tasks, choose workers and reviewers, and set a dispatch limit. Review each proposal before approving it. Use `gusta work monitor` to see progress and pending questions after closing chat.

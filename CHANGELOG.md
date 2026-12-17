@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.10
+
+Released: 2026-12-17.
+
+- Use Choices in the terminal, browser or VS Code to compare Sketch, Showcase and Yammy results. Save decisions across clones, prepare selected changes in isolation and retire verified copies after landing.
+- Delegate tasks from guided menus. Confirm scope and dispatch separately, then track workers, review, corrections and verification.
+- Start a new chat or reopen one across providers. Recent messages can follow a conversation, while each provider starts its own cache. Choose English (default) or Korean for the interface.
+- Connect Antigravity inside GUSTA. VS Code 0.2.5 uses its bundled GUSTA runtime for local and remote chat.
+- Check for CLI releases in the background on startup. Press F2 to review an available update and choose when to install it.
+
 ## 0.23.9
 
 Released: 2026-12-17.
