@@ -492,3 +492,25 @@ test('Actions are restricted to fixed extension commands and context files from 
   assert.equal(c.sent.length, 0)
   c.chat.dispose()
 })
+
+test('new model sources require CLI support and a valid ID, and only Pi accepts a permission mode', async () => {
+  const c = controller()
+  await c.send('ready')
+  const ready = { type: 'ready', provider: 'claude', modelSelection: true, defaultAccess: 'acceptEdits' }
+  c.handlers[0]({ ...ready, googleModels: true })
+  const selection = { provider: 'pi', model: 'vendor/model', access: 'bypass' }
+  await c.send('provider', selection)
+  await c.send('models', { provider: 'ollama' })
+  assert.equal(c.handlers.length, 1)
+  assert.deepEqual(c.sent, [])
+  c.handlers[0]({ ...ready, modelTools: ['pi', 'ollama', 'shell'] })
+  for (const provider of ['pi', 'ollama', 'shell']) await c.send('models', { provider })
+  assert.deepEqual(c.sent.map(([, msg]) => msg.provider), ['pi', 'ollama'])
+  await c.send('provider', { provider: 'pi' })
+  await c.send('provider', { provider: 'ollama', model: 'test:cloud' })
+  await c.send('provider', { provider: 'ollama', model: 'test:8b', access: 'bypass' })
+  assert.equal(c.handlers.length, 1)
+  await c.send('provider', selection)
+  assert.equal(c.current().provider, 'pi')
+  c.chat.dispose()
+})

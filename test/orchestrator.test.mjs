@@ -16,8 +16,13 @@ async function setup(t) {
   const log = path.join(temporary, 'calls')
   const env = { ...process.env, XDG_CONFIG_HOME: path.join(temporary, 'config'), PATH: bin + path.delimiter + process.env.PATH }
   for (const key of ['GUSTA_ORCHESTRATOR', 'GUSTA_ROLE', 'GUSTA_VIBE_UNIT']) delete env[key]
-  for (const name of ['codex', 'claude', 'agy', 'copilot', 'gemini', 'opencode']) {
+  for (const name of ['codex', 'claude', 'agy', 'copilot', 'gemini', 'opencode', 'pi']) {
     await writeFile(path.join(bin, name), `#!/usr/bin/env node
+if (process.argv.includes('--list-models')) {
+  console.log('provider model context max-out')
+  console.log('vendor owner/model 32K 8K')
+  process.exit()
+}
 require('node:fs').appendFileSync(${JSON.stringify(log)},JSON.stringify({provider:'${name}',args:process.argv.slice(2),cwd:process.cwd(),owner:process.env.GUSTA_ORCHESTRATOR})+'\\n')
 process.exitCode=Number(process.env.TEST_CHILD_CODE ?? 0)
 `, { mode: 0o755 })
@@ -132,4 +137,14 @@ test('shared skills can be added to an existing installation without opting in o
   await writeFile(target, 'local entry')
   await assert.rejects(run(['install']), /충돌/)
   assert.equal(await readFile(target, 'utf8'), 'local entry')
+})
+
+test('Pi opens the shared skill with a provider and model as separate literal arguments', async t => {
+  const { root, run, log } = await setup(t)
+  await run(['install', '--agent', 'pi'])
+  await vibeSettings({ root, set: ['orchestrator=pi'] })
+  await run(['run', '--model', 'vendor/owner/model', '--', 'one && two'])
+  assert.deepEqual(JSON.parse(await readFile(log, 'utf8')), {
+    provider: 'pi', args: ['--provider', 'vendor', '--model', 'owner/model', '/skill:gusta one && two'], cwd: root, owner: 'pi',
+  })
 })

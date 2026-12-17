@@ -1,11 +1,13 @@
-import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { EDITOR_CLI_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
-const providers = [...AGENT_TOOLS, ...CHAT_TOOLS]
+const providers = [...EDITOR_CLI_TOOLS, ...CHAT_TOOLS]
 const normalize = value => value === 'agy' ? 'google' : value
-const label = value => ({ claude: 'Claude', codex: 'Codex', google: 'Antigravity (agy)', openrouter: 'OpenRouter' })[normalize(value)] ?? value
+const label = value => ({ claude: 'Claude', codex: 'Codex', google: 'Antigravity (agy)', openrouter: 'OpenRouter', ollama: 'Ollama', pi: 'Pi' })[normalize(value)] ?? value
 
 async function availableModels(root, env, provider) {
+  if (provider === 'ollama') return (await import('./ollama.mjs')).ollamaModels({ env })
+  if (provider === 'pi') return (await import('./pi.mjs')).piModels(env)
   if (provider === 'google') return (await import('./google.mjs')).googleModels(env)
   if (provider === 'openrouter') return []
   const { agentCatalog } = await import('./agent-catalog.mjs')
@@ -76,24 +78,27 @@ export function chatSession(ui, { root, env, home, open, external, clearDraft, b
     ui.page = { title: t('Choose coordinator', '조정자 선택'), items, index: Math.max(0, providers.indexOf(tool)), back: current(),
       subtitle: t('This session only  ·  Change defaults in Settings', '이번 세션에 적용  ·  기본값은 설정에서 변경') }
   }
-  function custom(provider) {
+  function custom(provider, request = '', team = false, options = {}) {
     const back = current()
     ui.page = {
       title: label(provider) + t('  /  Model ID', '  /  모델 ID'), text: '', index: 0, items: [], back,
-      hint: provider === 'openrouter' ? t('Enter provider/model', '제공자/모델 형식으로 입력하세요.') : t('Enter the exact model ID.', '모델 ID를 입력하세요.'),
+      hint: provider === 'openrouter' || provider === 'pi' ? t('Enter provider/model', '제공자/모델 형식으로 입력하세요.') : t('Enter the exact model ID.', '모델 ID를 입력하세요.'),
       submit: id => {
         if (!id) return back()
         if (!validChatModel(provider, id)) throw new SkillPackageError(t('Check the model ID.', '모델 ID를 확인하세요.'))
-        return start('', false, { provider, model: id })
+        return start(request, team, { ...options, provider, model: id })
       },
     }
   }
+  const needsModel = provider => provider === 'pi' || (provider === 'ollama' && !env.GUSTA_OLLAMA_MODEL)
   function chooseModel() {
     if (!providers.includes(tool)) return chooseProvider()
-    const provider = tool
-    const items = [{ label: t('Enter model ID', '모델 ID 직접 입력'), choose: () => custom(provider) }]
-    if (provider !== 'openrouter' || env.OPENROUTER_MODEL) {
-      items.unshift({ label: t('Provider default', '제공자 기본값') + (!model ? '  ✓' : ''), choose: () => start('', false, { model: undefined }) })
+    return selectModel(tool)
+  }
+  function selectModel(provider, request = '', team = false, options = {}) {
+    const items = [{ label: t('Enter model ID', '모델 ID 직접 입력'), choose: () => custom(provider, request, team, options) }]
+    if (!needsModel(provider) && (provider !== 'openrouter' || env.OPENROUTER_MODEL)) {
+      items.unshift({ label: t('Provider default', '제공자 기본값') + (!model ? '  ✓' : ''), choose: () => start(request, team, { ...options, provider, model: undefined }) })
     }
     const page = ui.page = { title: label(provider) + t('  /  Model', '  /  모델'), items, index: 0, back: current(),
       subtitle: t('Loading available models…', '사용 가능한 모델 불러오는 중…') }
@@ -101,7 +106,7 @@ export function chatSession(ui, { root, env, home, open, external, clearDraft, b
       if (ui.done || ui.page !== page) return
       page.subtitle = t('This session only', '이번 세션에 적용')
       for (const id of new Set(models.filter(id => validChatModel(provider, id)))) {
-        items.push({ label: id + (id === model ? '  ✓' : ''), choose: () => start('', false, { model: id }) })
+        items.push({ label: id + (provider === tool && id === model ? '  ✓' : ''), choose: () => start(request, team, { ...options, provider, model: id }) })
       }
       ui.redraw?.()
     })
@@ -111,6 +116,9 @@ export function chatSession(ui, { root, env, home, open, external, clearDraft, b
     const nextModel = 'model' in options ? options.model : nextTool === tool ? model : undefined
     const local = team || request.startsWith('/') || Boolean(options.id)
     if (!local && nextTool === 'off') return chooseProvider()
+    if (!nextModel && needsModel(nextTool)) {
+      return selectModel(nextTool, request, team, options)
+    }
     let plan, offline
     if (providers.includes(nextTool) || !local) {
       const { terminalSession } = await import('./orchestrator.mjs')

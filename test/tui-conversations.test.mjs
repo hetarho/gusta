@@ -264,3 +264,33 @@ test('A different default provider previews the old chat and keeps a home reques
   await choose(first, /Prior discussion/)
   assert.match(first.page.content, /Continue discussion/)
 })
+
+test('Pi and Ollama coordinator selection asks for an exact model and keeps the draft and project default', async t => {
+  const { root, temporary } = await project(t, 'off')
+  await writeFile(path.join(temporary, 'pi'), '#!/usr/bin/env node\nconsole.log("provider model context max-out\\nvendor sample 32K 8K")\n', { mode: 0o755 })
+  const env = { HOME: temporary, PATH: temporary + path.delimiter + process.env.PATH }
+  const ui = await createMenu({ targetRoot: root, env })
+  handleKey(ui, 'A draft', {})
+  await press(ui, 'return')
+  const loaded = new Promise(resolve => { ui.redraw = resolve })
+  await choose(ui, /^Pi/)
+  await loaded
+  ui.redraw = undefined
+  assert.doesNotMatch(view(ui), /Provider default/)
+  await choose(ui, /vendor\/sample/)
+  assert.equal(ui.page.provider, 'pi', view(ui))
+  assert.equal(ui.page.text, 'A draft')
+  await press(ui, 'p', true)
+  const real = globalThis.fetch
+  globalThis.fetch = async () => Response.json({ models: [{ name: 'example:8b', size: 12 }] })
+  try {
+    const offline = new Promise(resolve => { ui.redraw = resolve })
+    await choose(ui, /^Ollama/)
+    await offline
+    assert.doesNotMatch(view(ui), /Provider default/)
+    await choose(ui, /example:8b/)
+    assert.equal(ui.page.provider, 'ollama')
+    assert.equal(ui.page.text, 'A draft')
+    assert.equal(await readSetting({ root }, 'orchestrator'), 'off')
+  } finally { globalThis.fetch = real }
+})

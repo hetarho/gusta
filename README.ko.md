@@ -130,9 +130,9 @@ GUSTA는 작업별로 테스트하고 커밋한 뒤 변경 사항을 모아 통�
 
 - **GUSTA에서 대화하기** · `claude`나 `codex`를 고르면 같은 화면에서 후속 질문을 이어갑니다. Ctrl+G로 두 에이전트에게 의견을 묻고 서로의 보고서를 검토하게 하거나, 결과를 조정자와 공유하세요. 도구 자체 화면은 `gusta run`으로 엽니다.
 - **팀 작업 관리** · Ctrl+G에서 태스크와 작업자, 검토자, 배정 한도를 고르고 실행안을 확인한 뒤 승인하세요. 대화를 닫은 후에도 `gusta work monitor`로 진행 상황과 질문을 확인할 수 있습니다.
-- **개발 도구에서 열기** · `claude`, `codex`, `agy`, `copilot`, `gemini`, `opencode` 중 설치한 도구를 고릅니다.
-- **GUSTA 내장 대화에서 열기** · `google`은 `agy`의 Google 구독 로그인을, [`openrouter`](docs/cli.md#openrouter-연결)는 API 키와 모델을 사용합니다. 기존 태스크를 대상으로 탐색·구현·리뷰를 조정합니다.
-- **일을 맡길 도구** · 어느 대화에서든 [같은 작업 명령](docs/cli.md#여러-에이전트에-맡기기)을 씁니다. 자동 실행과 한도 전환에는 `agents`에 정한 Claude Code·Codex를 씁니다. Google·OpenRouter는 작업별로 명시합니다.
+- **개발 도구에서 열기** · `claude`, `codex`, `agy`, `copilot`, `gemini`, `opencode`, [Pi](docs/cli.md#pi-조정자) 중 설치한 도구를 고릅니다.
+- **GUSTA 내장 대화에서 열기** · `google`은 `agy`의 Google 구독 로그인을, [`openrouter`](docs/cli.md#openrouter-연결)는 API 키와 모델을 사용합니다. [Ollama](docs/cli.md#ollama-로컬-모델)는 프로젝트 컴퓨터에 설치된 모델로 실행합니다. 기존 태스크를 대상으로 탐색·구현·리뷰를 조정합니다.
+- **일을 맡길 도구** · 어느 대화에서든 [같은 작업 명령](docs/cli.md#여러-에이전트에-맡기기)을 씁니다. 자동 실행과 한도 전환에는 `agents`에 정한 Claude Code·Codex를 씁니다. Google·OpenRouter·Ollama는 작업별로 명시합니다.
 
 ### 프로젝트마다 설정 바꾸기
 

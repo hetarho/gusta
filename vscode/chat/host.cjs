@@ -6,7 +6,7 @@ const { displayLanguage } = require('./language.cjs')
 const { connectChat } = require('./channel.cjs')
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-const tools = ['claude', 'codex', 'google', 'openrouter']
+const tools = ['claude', 'codex', 'google', 'openrouter', 'ollama', 'pi']
 
 function chatPage(webview, vscode) {
   const directory = path.join(__dirname, 'view')
@@ -72,7 +72,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.access = event.access
         state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
-        state.googleModels = event.googleModels === true
+        state.modelTools = Array.isArray(event.modelTools)
+          ? ['google', 'ollama', 'pi'].filter(tool => event.modelTools.includes(tool)) : event.googleModels ? ['google'] : []
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true
@@ -249,12 +250,13 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (message.type === 'choices' && state.choices) return gallery.request(message)
     if (message.type === 'models' && state.modelSelection) {
       if (message.provider === undefined) return channel.send({ type: 'models' })
-      if (message.provider === 'google' && state.googleModels) return channel.send({ type: 'models', provider: 'google' })
+      if (state.modelTools.includes(message.provider)) return channel.send({ type: 'models', provider: message.provider })
       return
     }
     if (message.type === 'provider' && !state.active && !state.approval && tools.includes(message.provider)) {
+      if (['pi', 'ollama'].includes(message.provider) && (!state.modelTools.includes(message.provider) || !message.model)) return
       if (message.model !== undefined && (!state.modelSelection || !protocol.validChatModel(message.provider, message.model))) return
-      if (message.access !== undefined && (!state.defaultAccess || !['claude', 'codex'].includes(message.provider) ||
+      if (message.access !== undefined && (!state.defaultAccess || !['claude', 'codex', 'pi'].includes(message.provider) ||
           !['plan', 'acceptEdits', 'bypass'].includes(message.access))) return
       return start(message.provider, message.model, message.access, state.conversation, true)
     }

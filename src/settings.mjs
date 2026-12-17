@@ -63,7 +63,7 @@ export const SETTINGS = {
   agents: { default: '?', required: true, values: '?|<claude,codex in fallback order>', accepts: (value) => value === '?' || agentList(value) !== null,
     note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
   orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS),
-    note: 'terminal coordinator. agy and google use Antigravity in GUSTA chat. Explicit gusta run with agy opens its CLI. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
+    note: 'terminal coordinator. pi opens the shared skill in Pi. ollama uses local chat. agy and google use Antigravity in GUSTA chat. Explicit gusta run with agy opens its CLI. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'

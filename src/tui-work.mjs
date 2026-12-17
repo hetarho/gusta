@@ -3,7 +3,7 @@ import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
 
 const row = (label, hint, choose, command) => ({ label, hint, choose, command })
 const tools = [...AGENT_TOOLS, ...CHAT_TOOLS]
-const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Antigravity (agy)', openrouter: 'OpenRouter' })[tool] ?? tool
+const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Antigravity (agy)', openrouter: 'OpenRouter', ollama: 'Ollama' })[tool] ?? tool
 
 export function researchPicker(ui, { back, send }) {
   const { t } = ui

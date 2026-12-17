@@ -5,7 +5,9 @@ import path from 'node:path'
 import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
-import { CHAT_TOOLS, PROVIDERS, openRouterModel, openRouterStatus, withoutRouterKey } from './providers.mjs'
+import { CHAT_TOOLS, PROVIDERS, ollamaModel, openRouterModel, openRouterStatus, withoutRouterKey } from './providers.mjs'
+import { checkOllama, ollamaStatus } from './ollama.mjs'
+import { piModels } from './pi.mjs'
 import { googleModel, googleStatus, requireGoogle } from './google.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
@@ -16,6 +18,7 @@ const adapter = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.m
 // Preserve the existing auto-probe priority, independent of the settings display order.
 const supported = ['codex', ...AGENT_TOOLS.filter((name) => name !== 'codex')]
 const workProviders = [...supported, ...CHAT_TOOLS]
+const modelFor = { google: googleModel, openrouter: openRouterModel, ollama: ollamaModel }
 const listed = (provider, help) => PROVIDERS[provider].optional.filter((flag) => help.includes(flag))
 // One answer per provider and PATH for this process: inspection fills it, providerFlags reuses it.
 const known = new Map()
@@ -98,8 +101,7 @@ export async function availableProvider(options = {}, inspect = inspectProviders
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now } = {}) {
   const requested = options.provider ?? 'auto'
-  if (requested === 'google' && role === 'scout') return { tool: requested, model: googleModel(options, options.model), effort: null, source: 'explicit' }
-  if (requested === 'openrouter' && role === 'scout') return { tool: requested, model: openRouterModel(options, options.model), effort: null, source: 'explicit' }
+  if (CHAT_TOOLS.includes(requested) && role === 'scout') return { tool: requested, model: modelFor[requested](options, options.model), effort: null, source: 'explicit' }
   const value = (await readSettings({ root })).values.agents
   const agents = agentList(value)
   if (requested !== 'auto' || !agents) return { tool: await availableProvider(options, inspect), model: options.model ?? null, effort: options.effort ?? null, source: requested === 'auto' ? 'auto' : 'explicit' }
@@ -112,9 +114,18 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   return { ...routed.chosen, source: routed.source }
 }
 
+// Explicit status requests only. Keep optional coordinators out of auto routing.
+export async function optionalProviders(options = {}) {
+  const [google, ollama, pi] = await Promise.all([
+    googleStatus(options.env), ollamaStatus(options),
+    piModels(options.env, options.signal).then(ids => ({ models: ids.length, coordinatorOnly: true })).catch(() => ({ models: null, coordinatorOnly: true })),
+  ])
+  return { google, ollama, pi, openrouter: openRouterStatus(options.env) }
+}
+
 export async function workDoctor(options = {}) {
-  const [providers, orca, google] = await Promise.all([inspectProviders(options), inspectOrca(options), googleStatus(options.env)])
-  return { ...providers, orca, google, openrouter: openRouterStatus(options.env) }
+  const [providers, orca, google, ollama] = await Promise.all([inspectProviders(options), inspectOrca(options), googleStatus(options.env), ollamaStatus(options)])
+  return { ...providers, orca, google, ollama, openrouter: openRouterStatus(options.env) }
 }
 
 // The built-in adapter command line for one route ({ model, effort }, either may be null: the CLI's
@@ -135,12 +146,12 @@ export async function builtInAdapter(options = {}) {
     requests = options.workers
   } else if (options.providers !== undefined) {
     const providers = typeof options.providers === 'string' ? options.providers.split(',').map((value) => value.trim()) : options.providers
-    if (!Array.isArray(providers) || !providers.length || providers.some((value) => !workProviders.includes(value))) throw new SkillPackageError('providers는 codex,claude,google,openrouter 목록이어야 합니다. 같은 도구를 반복해 비율을 지정할 수 있습니다.')
+    if (!Array.isArray(providers) || !providers.length || providers.some((value) => !workProviders.includes(value))) throw new SkillPackageError('providers는 codex,claude,google,openrouter,ollama 목록이어야 합니다. 같은 도구를 반복해 비율을 지정할 수 있습니다.')
     if (options.model !== undefined) throw new SkillPackageError('혼합 실행의 모델은 adapter 파일의 workers 항목별로 지정하세요.')
     requests = providers.map((provider) => ({ provider }))
   } else requests = [{ provider: options.provider ?? 'auto', model: options.model }]
   for (const value of [...requests.map((entry) => entry.provider), options.reviewerProvider ?? 'auto']) {
-    if (!['auto', ...workProviders].includes(value)) throw new SkillPackageError(`지원하지 않는 실행기: ${value}. auto, codex, claude, google, openrouter 중 선택하세요.`)
+    if (!['auto', ...workProviders].includes(value)) throw new SkillPackageError(`지원하지 않는 실행기: ${value}. auto, codex, claude, google, openrouter, ollama 중 선택하세요.`)
   }
   const names = [...requests.map(entry => entry.provider), ...(options.reviewerProvider ? [options.reviewerProvider] : [])]
   for (const name of CHAT_TOOLS) {
@@ -150,7 +161,8 @@ export async function builtInAdapter(options = {}) {
   const inspection = needsCli ? await inspectProviders(options) : { providers: [] }
   const special = {}
   for (const name of CHAT_TOOLS.filter(name => names.includes(name))) {
-    const status = name === 'google' ? await googleStatus(options.env) : openRouterStatus(options.env)
+    const status = name === 'google' ? await googleStatus(options.env)
+      : name === 'ollama' ? { explicitOnly: true, local: true } : openRouterStatus(options.env)
     if (name === 'google') requireGoogle(status, options.dryRun)
     special[name] = status
     inspection.providers.push({ provider: name, version: status.version ?? null, compatible: true, extraFlags: [] })
@@ -163,8 +175,7 @@ export async function builtInAdapter(options = {}) {
   }
   const configure = (entry, model) => {
     if (model !== undefined && (typeof model !== 'string' || !model.trim())) throw new SkillPackageError('model은 비어 있지 않은 문자열이어야 합니다.')
-    if (entry?.provider === 'openrouter') model = openRouterModel(options, model)
-    if (entry?.provider === 'google') model = googleModel(options, model)
+    if (CHAT_TOOLS.includes(entry?.provider)) model = modelFor[entry.provider](options, model)
     if (!entry) return { command: process.execPath, args: null, provider: 'route', version: null, model: model ?? null }
     return { command: process.execPath, args: adapterArgs(entry.provider, { model }, entry.extraFlags), provider: entry.provider, version: entry.version, model: model ?? null }
   }
@@ -174,8 +185,11 @@ export async function builtInAdapter(options = {}) {
   const reviewer = options.reviewerProvider ? select(options.reviewerProvider) : worker.provider === 'route' ? null : select(worker.provider)
   const compatible = inspection.providers.filter((entry) => entry.compatible)
   if (needsCli && !compatible.some(entry => supported.includes(entry.provider))) throw new SkillPackageError('사용 가능한 codex·claude CLI가 없습니다. work doctor로 설치/호환성을 확인하세요.', inspection.providers.map((item) => JSON.stringify(item)))
-  const inheritedModel = !options.reviewerProvider && workers.length === 1 && reviewer ? requests[0].model : undefined
+  const inheritedModel = !options.reviewerProvider && reviewer && (workers.length === 1 || worker.provider === 'ollama') ? requests[0].model : undefined
   const roles = { worker, reviewer: configure(reviewer, options.reviewerModel ?? inheritedModel) }
+  for (const model of new Set([...workers, roles.reviewer].filter(slot => slot.provider === 'ollama').map(slot => slot.model))) {
+    await checkOllama(model, options)
+  }
   return { kind: 'builtin', roles, workers, ...special, compatible: compatible.map((entry) => entry.provider), flags: Object.fromEntries(compatible.map((entry) => [entry.provider, entry.extraFlags ?? []])),
     ...Object.fromEntries(['timeoutMs', 'maxDispatches', 'maxTaskRuns'].filter((key) => options[key] !== undefined).map((key) => [key, Number(options[key])])) }
 }

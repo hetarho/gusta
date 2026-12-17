@@ -1,9 +1,9 @@
 import { workMonitor, monitorText, checkChoices, coveredTasks, runOutcome, verificationText } from './work-monitor.mjs'
 import { agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus, validChatModel } from './providers.mjs'
-import { googleStatus, requireGoogle } from './google.mjs'
-import { inspectProviders } from './work-providers.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { requireGoogle } from './google.mjs'
+import { inspectProviders, optionalProviders } from './work-providers.mjs'
 import { prepareFollowup, scoutResult } from './scout-round.mjs'
 import { workScout } from './work-scout.mjs'
 import { workStatus, workBoard, startWork, updateWork, decisionKey, configureWork } from './work-groups.mjs'
@@ -129,11 +129,13 @@ export async function prepareAction(intent, { root, env, signal, onScout, round,
   const scoped = { ...target, env }
 
   if (action === 'agents') {
-    const [cli, google] = await Promise.all([inspectProviders(scoped), googleStatus(env)])
+    const [cli, { google, ollama, pi, openrouter }] = await Promise.all([inspectProviders(scoped), optionalProviders(scoped)])
     return { result: rows([
       ...cli.providers.map(s => `${s.provider}  ${s.compatible ? t('available', '사용 가능') : t('check installation and compatibility', '설치·호환성 확인 필요')}`),
       `google  agy ${google.version ?? '-'} · ${google.compatible ? google.authentication : t('check installation and compatibility', '설치·호환성 확인 필요')}`,
-      `openrouter  ${t('API key', 'API 키')} ${openRouterStatus(env).configured ? t('configured', '설정됨') : t('missing', '미설정')}`,
+      `openrouter  ${t('API key', 'API 키')} ${openrouter.configured ? t('configured', '설정됨') : t('missing', '미설정')}`,
+      `ollama  ${t('local models', '로컬 모델')} · ${ollama.available ? ollama.installed : t('check server', '서버 확인 필요')}`,
+      `pi  ${t('coordinator only', '조정자 전용')} · ${pi.models ?? t('check CLI', 'CLI 확인 필요')}`,
     ]) }
   }
   if (action === 'monitor') return { result: monitorText(await workMonitor({ ...group, task: intent.task }), language) }

@@ -4,10 +4,10 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
+import { EDITOR_CLI_TOOLS, CHAT_TOOLS } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
-const providers = [...AGENT_TOOLS, ...CHAT_TOOLS]
+const providers = [...EDITOR_CLI_TOOLS, ...CHAT_TOOLS]
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const clean = text => stripVTControlCharacters(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
 const bytes = value => Buffer.byteLength(JSON.stringify(value))

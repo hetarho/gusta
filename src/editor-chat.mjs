@@ -5,7 +5,9 @@ import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { EDITOR_CLI_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { piModels } from './pi.mjs'
+import { ollamaModels } from './ollama.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { googleModels } from './google.mjs'
 import { readSettings } from './settings.mjs'
@@ -14,7 +16,7 @@ import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
 import { openConversation } from './conversations.mjs'
 
-export const editorProviders = [...AGENT_TOOLS, ...CHAT_TOOLS]
+export const editorProviders = [...EDITOR_CLI_TOOLS, ...CHAT_TOOLS]
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
 const fail = message => { throw new SkillPackageError(message) }
 
@@ -40,8 +42,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   if (model !== undefined && !validChatModel(provider, model)) fail('조정자의 모델 ID를 확인하세요.')
   // SETTINGS suggests a selection. Only an explicit choice in the opening
   // frame enables writing. Earlier clients and legacy conversations stay read-only.
-  if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
-  const { skill } = AGENT_TOOLS.includes(provider) ? await coordinatorSkill(root, provider) : {}
+  if (access !== undefined && (!EDITOR_CLI_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
+  const { skill } = EDITOR_CLI_TOOLS.includes(provider) ? await coordinatorSkill(root, provider) : {}
   let active, approval, disposed = false
   let painted = 0
   const send = event => { if (!disposed) emit(event) }
@@ -51,10 +53,11 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000) })
   }
   const onScout = slot => send({ type: 'scout', ...slot })
+  const lookup = { google: () => googleModels(env), pi: () => piModels(env), ollama: () => ollamaModels({ env }) }
   const conversation = await openConversation(root, requested)
   const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, choices: true, delegate: true, history: true,
+  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, modelTools: Object.keys(lookup), choices: true, delegate: true, history: true,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -78,11 +81,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       reply({ error: plain(error instanceof SkillPackageError ? error.message : t('Could not read Choices.', '선택 목록을 열지 못했습니다.')).slice(0, 800) })
     } finally { browsing = false }
   }
-  let catalog, googleCatalog
+  let catalog
+  const catalogs = new Map()
   async function models(tool) {
-    if (tool === 'google') {
-      googleCatalog ??= googleModels(env).catch(() => [])
-      return send({ type: 'models', models: { google: await googleCatalog } })
+    if (typeof tool === 'string' && Object.hasOwn(lookup, tool)) {
+      if (!catalogs.has(tool)) catalogs.set(tool, lookup[tool]().catch(() => []))
+      const ids = await catalogs.get(tool)
+      if (!ids.length) catalogs.delete(tool)
+      return send({ type: 'models', models: { [tool]: ids.slice(0, 256) } })
     }
     if (tool !== undefined) return
     // Discover on demand on the project machine. Never forward auth or CLI output.

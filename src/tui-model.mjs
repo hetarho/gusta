@@ -254,8 +254,9 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
 
 function coordinatorHint(tool, t) {
   if (tool === 'off') return t('No coordinator selected. Set implementation tools separately under agents.', '기본 대화 도구를 아직 고르지 않았습니다. 작업을 맡길 도구는 agents에서 따로 정합니다.')
-  if (['claude', 'codex'].includes(tool)) return t(`Chat inside GUSTA using ${tool} CLI and delegate tasks to other agents.`, `${tool} CLI로 GUSTA 안에서 대화하고 다른 도구에 작업을 맡깁니다.`)
+  if (['claude', 'codex', 'pi'].includes(tool)) return t(`Chat inside GUSTA using ${tool} CLI and delegate tasks to other agents.`, `${tool} CLI로 GUSTA 안에서 대화하고 다른 도구에 작업을 맡깁니다.`)
   if (tool === 'google' || tool === 'agy') return t('Chat inside GUSTA with your Antigravity CLI account.', '로그인한 Antigravity CLI 계정으로 GUSTA 내장 대화를 엽니다.')
+  if (tool === 'ollama') return t('Use an installed model on the project machine.', '프로젝트 컴퓨터에 설치된 로컬 모델로 대화합니다.')
   if (tool === 'openrouter') return t('Chat inside GUSTA with your OpenRouter API key and model.', 'OpenRouter API 키와 모델로 GUSTA 내장 대화를 엽니다.')
   return t(`Open this project’s GUSTA skill in ${tool}. Your assignments stay in place.`, `${tool}에서 이 프로젝트에 설치한 GUSTA 스킬을 엽니다. 대화 도구를 바꿔도 작업 배정은 유지됩니다.`)
 }

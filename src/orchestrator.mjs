@@ -4,7 +4,9 @@ import { constants } from 'node:os'
 import path from 'node:path'
 import { AGENT_CONFIG } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, COORDINATORS, SHARED_CLIENTS, PROVIDERS, openRouterModel, openRouterStatus, validChatModel } from './providers.mjs'
+import { EDITOR_CLI_TOOLS, CHAT_TOOLS, COORDINATORS, SHARED_CLIENTS, PROVIDERS, ollamaModel, openRouterModel, openRouterStatus, validChatModel } from './providers.mjs'
+import { ollamaStatus } from './ollama.mjs'
+import { checkedPiSelection } from './pi.mjs'
 import { googleStatus, requireGoogle, googleModel } from './google.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
@@ -33,7 +35,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const configured = await readSetting({ root }, 'orchestrator')
-  if (coordinator !== undefined && (!embedded || ![...AGENT_TOOLS, ...CHAT_TOOLS, 'agy'].includes(coordinator))) {
+  if (coordinator !== undefined && (!embedded || ![...EDITOR_CLI_TOOLS, ...CHAT_TOOLS, 'agy'].includes(coordinator))) {
     throw new SkillPackageError('Choose a built-in coordinator for this chat.')
   }
   const selected = coordinator ?? configured
@@ -47,8 +49,10 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
 
   if (PROVIDERS[provider]?.builtin) {
     const google = provider === 'google'
-    const status = google ? await googleStatus(env) : openRouterStatus(env)
-    if (google) {
+    const status = google ? await googleStatus(env) : provider === 'ollama' ? await ollamaStatus() : openRouterStatus(env)
+    if (provider === 'ollama') {
+      model = dryRun && model === undefined && !env.GUSTA_OLLAMA_MODEL ? null : ollamaModel({ env }, model)
+    } else if (google) {
       model = googleModel({ env }, model)
       if (!dryRun) requireGoogle(status)
     } else {
@@ -63,13 +67,14 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const client = SHARED_CLIENTS[provider]
   const entry = (client ?? PROVIDERS[provider]).entry
   const { skill, candidates } = await coordinatorSkill(root, provider)
-  if (embedded && !client) return { root, orchestrator: provider, skill, model }
+  if (embedded && EDITOR_CLI_TOOLS.includes(provider)) return { root, orchestrator: provider, skill, model }
   if (!skill) throw new SkillPackageError(`${candidates.join(' 또는 ')}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
   if (embedded) return { root, orchestrator: provider, external: true }
   if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, model, modelRequests: 0 }
   const prompt = request ? `${entry} ${request}` : entry
+  const flags = client?.flag ? [client.flag] : !model ? [] : provider === 'pi' ? await checkedPiSelection(model, env) : ['--model', model]
   const exitCode = await new Promise((resolve, reject) => {
-    const child = launch(provider, client ? [client.flag, prompt] : model ? ['--model', model, prompt] : [prompt], {
+    const child = launch(provider, [...flags, prompt], {
       cwd: root, stdio: 'inherit', shell: false, env: { ...env, GUSTA_ORCHESTRATOR: provider },
     })
     child.once('error', (error) => reject(error.code === 'ENOENT'

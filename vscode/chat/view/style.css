@@ -138,6 +138,8 @@ code {padding:1px 3px}
 [data-tool] svg:first-child {color:var(--accent)}
 [data-tool=claude] svg:first-child {color:#ed9672}
 [data-tool=codex] svg:first-child {color:#65cbb6}
+[data-tool=ollama] svg:first-child {color:#65c5af}
+[data-tool=pi] svg:first-child {color:#e5ad58}
 [data-tool=google] svg:first-child {color:#86affb}
 [data-tool=openrouter] svg:first-child {color:#bd9af7}
 .vscode-light [data-tool] svg:first-child {filter:brightness(.66)}
