@@ -1,4 +1,5 @@
-import { workMonitor } from './work-monitor.mjs'
+import { stripVTControlCharacters } from 'node:util'
+import { workMonitor, monitorText } from './work-monitor.mjs'
 import { workStatus, startWork, configureWork, claimWork, claimNextWork, updateWork, releaseWork, submitWork, integrateWork, finishWork, cleanupWork, recoverWork, workBoard, workHistory, syncWork, unlockWork, workBrief } from './work-groups.mjs'
 import { finishReview, releaseReview, updateReview, resumeWork } from './work-review.mjs'
 import { nextWork, claimReviewWaiting } from './work-wait.mjs'
@@ -166,7 +167,10 @@ async function dispatch(args) {
     }
     throw error
   } finally { for (const name of signals) process.off(name, abort) }
-  process.stdout.write(`${JSON.stringify(result, withoutLogs, 2)}\n`)
+  if (action === 'monitor' && !options.json) {
+    const text = stripVTControlCharacters(monitorText(result)).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
+    process.stdout.write(text + '\n')
+  } else process.stdout.write(`${JSON.stringify(result, withoutLogs, 2)}\n`)
   if (result.ok === false) process.exitCode = 1
 }
 

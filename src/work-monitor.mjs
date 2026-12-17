@@ -203,15 +203,17 @@ export async function workMonitor({ targetRoot, work, task }, { readTasks = read
   return result
 }
 
+const priority = task => task.assignment?.decision ? 0 : task.assignment ? 1 : 2
+const orderedTasks = tasks => [...tasks].sort((a, b) => priority(a) - priority(b))
+
 // A large project must never overflow the editor transport or evict its
 // conversation. Prioritize questions and active units. CLI JSON stays complete.
 export function editorMonitor(result) {
   const { work, groups, tasks, warnings, errors } = result
-  const rank = task => task.assignment?.decision ? 0 : task.assignment ? 1 : 2
   const view = { ...result, integrated: result.integrated?.slice(0, 60), groups: groups.slice(0, 120), tasks: [], warnings: warnings.slice(0, 12), errors: errors.slice(0, 12) }
   if (work && !view.groups.some(group => group.id === work)) view.groups.unshift(groups.find(group => group.id === work))
   let remaining = 480000 - Buffer.byteLength(JSON.stringify(view))
-  for (const task of tasks.slice().sort((a, b) => rank(a) - rank(b))) {
+  for (const task of orderedTasks(tasks)) {
     remaining -= Buffer.byteLength(JSON.stringify(task)) + 1
     if (remaining < 0) break
     view.tasks.push(task)
@@ -222,16 +224,19 @@ export function editorMonitor(result) {
 
 export function monitorText(result) {
   if (result.id && result.unit) return evidenceText(result)
-  const { groups, work, tasks, history } = result
+  const { groups, work, tasks, history, summary } = result
   const lines = groups.filter(group => !work || group.id === work).map(group =>
     [group.id, group.status, group.state, group.outcome, group.maxDispatches && ('배정 ' + group.dispatched + '/' + group.maxDispatches), '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
   lines.push(...result.errors, ...result.warnings)
+  if (summary) lines.push('통합 ' + summary.completed + '/' + summary.total + ' · 진행 ' + summary.running + ' · 검토 ' + summary.review)
+  const waitingUntil = groups.find(group => group.id === work)?.waitingUntil
+  if (waitingUntil) lines.push('답변 대기  ' + new Date(waitingUntil).toLocaleString('ko-KR') + '까지')
   if (result.finalCheck) lines.push(['최종 검증', result.finalCheck.state, result.finalCheck.reason].filter(Boolean).join(' · '))
   if (result.needsCheck) {
     lines.push('단위 검사가 필요합니다.', ...result.checks.map(name => '/check ' + work + ' ' + name),
       '직접 등록  gusta work configure --work ' + work + ' --verify "<검사 명령>"')
   }
-  for (const task of tasks) {
+  for (const task of work ? orderedTasks(tasks) : tasks) {
     const a = task.assignment
     const d = a?.dispatch
     lines.push([task.id, task.title, a?.status ?? (task.covered ? (task.covered.integrated ? '통합됨 ' : '포함됨 ') + task.covered.work : task.mainSession ? '메인 세션' : task.ready ? '배정 가능' : '대기'),

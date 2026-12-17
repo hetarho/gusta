@@ -1,4 +1,4 @@
-import { workMonitor, monitorText } from './work-monitor.mjs'
+import { workMonitor, monitorText, monitorTaskReader } from './work-monitor.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
 
 const row = (label, hint, choose, command) => ({ label, hint, choose, command })
@@ -8,7 +8,8 @@ const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Google', ope
 // Navigation stays local. Only a finished choice enters the normal chat
 // preview, with the same stale-proposal checks as a typed command.
 export async function workPicker(ui, { root, back, send }) {
-  const read = work => workMonitor({ targetRoot: root, work })
+  const readTasks = monitorTaskReader()
+  const read = work => workMonitor({ targetRoot: root, work }, { readTasks })
   const menu = (title, items, previous, extra = {}) => {
     ui.page = { title, items, index: 0, back: previous, ...extra }
   }
@@ -87,7 +88,11 @@ export async function workPicker(ui, { root, back, send }) {
     const reload = () => team(work)
     const items = data.tasks.filter(t => t.assignment?.decision?.key && t.assignment.taskId === t.id).map(task =>
       row('답변  ·  ' + task.id + '  ' + task.assignment.decision.question, '추천  ' + task.assignment.decision.recommendation, () => decide(work, task, reload)))
-    items.push(row('진행 상태와 최근 활동', group.branch, () => detail(work, monitorText(data), reload)))
+    items.push(row('진행 상태와 최근 활동', group.branch, async () => {
+      const refresh = async () => monitorText(await read(work))
+      menu(work, [], reload, { kind: 'detail', content: await refresh(), offset: 0, refresh,
+        subtitle: '5초마다 자동 갱신 · 질문에 답하려면 Enter로 돌아가세요.' })
+    }))
     if (group.state === 'running') items.push(row('실행 중단', '워커 중단과 변경 보존을 요청합니다.', () => send('/stop ' + work)))
     else if (group.status === 'active' && ['idle', 'stopped'].includes(group.state) && data.summary?.remaining) {
       if (data.needsCheck) {

@@ -83,6 +83,24 @@ export function handleKey(ui, text, key) {
   if (name === 'pagedown') page.index = Math.min(count - 1, page.index + 8)
 }
 
+// Poll only the visible progress page. A slow refresh cannot replace a menu,
+// draft reply, or approval that the user has since opened.
+export async function refreshPage(ui) {
+  const page = ui.page
+  if (ui.done || !page.refresh || page.refreshing) return
+  page.refreshing = true
+  try {
+    const content = await page.refresh()
+    if (ui.done || page !== ui.page || (page.content === content && !page.message)) return
+    page.content = content
+    page.message = null
+  } catch (error) {
+    if (ui.done || page !== ui.page) return
+    page.message = error.message
+  } finally { page.refreshing = false }
+  ui.redraw?.()
+}
+
 export async function runTUI(options = {}, { input = process.stdin, output = process.stdout } = {}) {
   if (!input.isTTY || !output.isTTY) throw new SkillPackageError('대화형 터미널에서 gusta를 실행하세요. 명령 목록은 gusta --help로 확인하세요.')
   const ui = await createMenu(options)
@@ -119,6 +137,7 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
       else redraw()
     }
   }
+  const timer = setInterval(() => { if (!busy && ui.page.refresh) refreshPage(ui) }, 5000)
   try {
     output.write('\x1b[?1049h\x1b[?25l\x1b[?2004h')
     input.setRawMode(true)
@@ -128,6 +147,7 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
     redraw()
     await closed
   } finally {
+    clearInterval(timer)
     process.off('SIGTERM', interrupt).off('SIGINT', interrupt)
     output.off('resize', redraw)
     input.off('keypress', press).off('end', interrupt).pause()

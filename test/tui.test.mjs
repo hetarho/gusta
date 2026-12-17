@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream'
 import path from 'node:path'
 import test from 'node:test'
 import { createMenu } from '../src/tui-model.mjs'
-import { handleKey, renderMenu, runTUI } from '../src/tui.mjs'
+import { handleKey, renderMenu, runTUI, refreshPage } from '../src/tui.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { fakeGoogle } from './helpers/google-fixture.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
@@ -230,6 +230,19 @@ test('the collaboration menu sends a question to both CLIs after approval and ca
   assert.equal(ui.done, false)
 })
 
+test('a refresh never redraws an old page over a new prompt and only one read runs at a time', async () => {
+  let finish, draws = 0, reads = 0
+  const ui = { redraw() { draws++ }, page: { refresh: () => new Promise(resolve => { finish = resolve; reads++ }) } }
+  const loading = refreshPage(ui)
+  await refreshPage(ui)
+  assert.equal(reads, 1)
+  ui.page = { text: 'draft' }
+  finish('old snapshot')
+  await loading
+  assert.equal(draws, 0)
+  assert.deepEqual(ui.page, { text: 'draft' })
+})
+
 test('team manager works with coordination off, previews the selected prerequisites and answers a live question', async t => {
   const { fixture, commit } = await import('./helpers/work-fixture.mjs')
   const { claimWork, updateWork, workBoard, configureWork } = await import('../src/work-groups.mjs')
@@ -270,12 +283,18 @@ test('team manager works with coordination off, previews the selected prerequisi
   const group = { ...setup, work: 'team' }
   assert.deepEqual((await workBoard(group)).tasks.map(task => task.id), ['T001', 'T003'])
   const attempt = await claimWork({ ...group, task: 'T001' })
-  const decisionFile = path.join(setup.temporary, 'question.json')
-  await writeFile(decisionFile, JSON.stringify({ question: 'Format?', options: ['text', 'json'], recommendation: 'text' }))
-  await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'format', decisionFile })
   await team()
   await choose(/팀 작업 관리/)
   await choose(/^team /)
+  await choose(/진행 상태와 최근 활동/)
+  assert.match(ui.page.content, /통합 0\/2/)
+  assert.doesNotMatch(ui.page.content, /Format\?/)
+  const decisionFile = path.join(setup.temporary, 'question.json')
+  await writeFile(decisionFile, JSON.stringify({ question: 'Format?', options: ['text', 'json'], recommendation: 'text' }))
+  await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'format', decisionFile })
+  await refreshPage(ui)
+  assert.match(ui.page.content, /Format\?/)
+  await keys(ui, 'return')
   await choose(/답변 .*T001/)
   await choose(/^json$/)
   assert.match(ui.page.content, /내 답변  "json"/)
