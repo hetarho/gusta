@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GUSTA Chat</title>
   <link rel="stylesheet" href="{{style}}">
+  <script nonce="{{nonce}}" src="{{board}}" defer></script>
   <script nonce="{{nonce}}" src="{{script}}" defer></script>
 </head>
 <body>
@@ -21,7 +22,19 @@
   </svg>
   <header>
     <button id="folder"><svg><use href="#directory"/></svg><span>프로젝트</span></button>
+    <nav id="tabs" aria-label="GUSTA 보기" hidden>
+      <button id="chatTab" aria-pressed="true" aria-controls="chat">대화</button>
+      <button id="workTab" aria-pressed="false" aria-controls="work">작업<span id="badge" hidden></span></button>
+    </nav>
   </header>
+  <main id="work" hidden>
+    <div class="row workBar">
+      <select id="groups" aria-label="작업 묶음"><option value="">프로젝트 전체</option></select>
+      <button id="reload" title="새로 고침" aria-label="새로 고침"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></svg></button>
+    </div>
+    <div id="workNotice" role="status"></div>
+    <section id="board" aria-label="작업과 활동"></section>
+  </main>
   <main id="startup" class="center"><p>GUSTA를 여는 중…</p><button id="action" class="primary" hidden></button></main>
   <main id="chat" hidden>
     <section id="messages" aria-label="대화">
@@ -30,7 +43,7 @@
         <h1>무엇을 함께 할까요?</h1>
         <p>조정자와 대화하거나 여러 도구에<br>같은 질문을 보낼 수 있어요.</p>
         <div class="shortcuts">
-          <button data-send="/board"><svg><use href="#list"/></svg>작업 보드 보기</button>
+          <button id="openBoard"><svg><use href="#list"/></svg>작업 보드 보기</button>
           <button data-send="/agents"><svg><use href="#group"/></svg>에이전트 상태 확인</button>
           <button id="invite"><svg><use href="#plus"/></svg>여러 에이전트에 묻기</button>
         </div>

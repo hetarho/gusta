@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
+import { editorMonitor, workMonitor } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
 import { readSetting, settingsRoot } from './settings.mjs'
@@ -40,6 +41,27 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const onScout = slot => send({ type: 'scout', ...slot })
   const chat = embeddedChat({ root, orchestrator: provider, env, skill, progress, onScout, inlinePreview: false })
   send({ type: 'ready', provider, configured, name: path.basename(root) })
+  let reading = false, queued
+  // Keep status reads separate from the turn queue, model history and /share.
+  // A fast group switch supersedes a queued refresh, never a user turn.
+  async function monitor(message) {
+    if (!Number.isSafeInteger(message.request)) return
+    queued = message
+    if (reading) return
+    reading = true
+    try {
+      while (queued && !disposed) {
+        const { work, request } = queued
+        queued = null
+        try {
+          const result = editorMonitor(await workMonitor({ targetRoot: root, work }))
+          send({ type: 'monitor', request, result })
+        } catch (error) {
+          send({ type: 'monitor', request, error: plain(error.message).slice(0, 800) })
+        }
+      }
+    } finally { reading = false }
+  }
   async function submit(message) {
     if (disposed || active) return
     let line = message.text
@@ -64,7 +86,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'start', text: line, speaker })
     let text, error = false
     try {
-      text = await chat.turn(line, signal)
+      text = await chat.turn(line, signal, message.expectedDecision)
     } catch (reason) {
       error = true
       text = signal.aborted ? '요청을 중단했습니다.' : plain(reason.message).slice(0, 2400)
@@ -80,6 +102,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     async receive(message) {
       if (disposed) return
       if (message.type === 'interrupt') return active?.abort()
+      if (message.type === 'monitor') return monitor(message)
       return submit(message)
     },
     dispose() { disposed = true; active?.abort() },

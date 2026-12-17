@@ -1,4 +1,7 @@
 import { inspectWorkspace } from './workspace.mjs'
+import { readScriptContext, classifyE2e } from './e2e-policy.mjs'
+import { commitSource } from './spec-context.mjs'
+import { readSetting, agentList } from './settings.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
 import { groupBoard, decisionKey } from './work-groups.mjs'
@@ -50,6 +53,17 @@ function assignment(entry, work) {
   }
 }
 
+// Only known fast, committed scripts can be offered as missing checks. Never
+// accept a shell string or include script bodies in a status message.
+export async function checkChoices(root, commit) {
+  const { manager, scripts } = await readScriptContext(root, { readSource: commitSource(root, commit).read })
+  const names = ['typecheck', 'lint', 'format:check', 'test:unit', 'test:fast', 'test:affected', 'unit', 'check:types', 'check:unit']
+  return names.filter(name => scripts[name]?.trim()).map(name => ({
+    name, command: manager + ' ' + name,
+    scripts: Object.fromEntries(['pre' + name, name, 'post' + name].filter(key => scripts[key]).map(key => [key, scripts[key]])),
+  })).filter(choice => !classifyE2e(choice.command, { scripts }) && !Object.values(choice.scripts).some(command => classifyE2e(command, { scripts })))
+}
+
 export async function workMonitor({ targetRoot, work }) {
   const workspace = await inspectWorkspace({ targetRoot })
   if (!workspace.git?.head) throw new SkillPackageError('커밋이 있는 Git 프로젝트를 열어 주세요.')
@@ -70,6 +84,11 @@ export async function workMonitor({ targetRoot, work }) {
     } catch (error) {
       result.errors.push(brief(error.message))
       return result
+    }
+    if (!board.group.runner && board.tasks.length) {
+      result.agents = agentList(await readSetting({ root: workspace.git.root }, 'agents')) ?? []
+      result.needsCheck = !board.group.verify?.unit?.length
+      if (result.needsCheck) result.checks = (await checkChoices(workspace.git.root, board.commit)).map(choice => choice.name)
     }
     Object.assign(result, { limits: board.limits, summary: board.summary, verified: Boolean(board.verified?.current) })
   } else {
@@ -116,6 +135,10 @@ export function monitorText(result) {
   const lines = groups.filter(group => !work || group.id === work).map(group =>
     [group.id, group.status, group.state, group.outcome, '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
   lines.push(...result.errors, ...result.warnings)
+  if (result.needsCheck) {
+    lines.push('단위 검사가 필요합니다.', ...result.checks.map(name => '/check ' + work + ' ' + name),
+      '직접 등록  gusta work configure --work ' + work + ' --verify "<검사 명령>"')
+  }
   for (const task of tasks) {
     const a = task.assignment
     const d = a?.dispatch

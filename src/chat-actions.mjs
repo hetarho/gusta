@@ -1,11 +1,11 @@
-import { workMonitor, monitorText } from './work-monitor.mjs'
+import { workMonitor, monitorText, checkChoices } from './work-monitor.mjs'
 import { agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus } from './providers.mjs'
 import { googleStatus, requireGoogle } from './google.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { workScout } from './work-scout.mjs'
-import { workStatus, workBoard, startWork, updateWork, decisionKey } from './work-groups.mjs'
+import { workStatus, workBoard, startWork, updateWork, decisionKey, configureWork } from './work-groups.mjs'
 import { workRun, workRunStatus } from './work-runner.mjs'
 import { approvedTasks, scopedBoard } from './work-policy.mjs'
 import { readTaskBoard } from './task-board.mjs'
@@ -29,12 +29,13 @@ export function localAction(input) {
   const [work, providers, reviewer] = args
   if (action === 'agents' && !args.length) return { action }
   if (['monitor', 'board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
+  if (action === 'check' && args.length === 2) return { action, work, script: args[1] }
   if (action === 'reply') {
     const match = input.trim().match(/^\/reply\s+(\S+)\s+(T\d+)\s+([\s\S]+)$/)
     if (!match) fail('/reply <묶음> <태스크> <답변> 형식으로 입력하세요.')
     return { action, work: match[1], task: match[2], note: match[3].trim() }
   }
-  if (action === 'run' && args.length <= 3) return { action, work, providers: list(providers), reviewer }
+  if (action === 'run' && args.length <= 3) return { action, work, providers: providers === 'auto' ? [] : list(providers), reviewer }
   if (action === 'start') return { action, work, tasks: args.slice(1) }
   if (action === 'scout' && args.length > 1) {
     const context = []
@@ -50,7 +51,7 @@ export function localAction(input) {
   fail('명령과 인자를 확인하세요. /help로 사용법을 볼 수 있습니다.')
 }
 
-const groupRequired = ['start', 'run', 'stop', 'reply']
+const groupRequired = ['start', 'run', 'stop', 'reply', 'check']
 const column = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
 const rows = items => items.length ? items.join('\n') : '표시할 항목이 없습니다.'
 function checkAccess(status) {
@@ -67,7 +68,7 @@ const revision = async root => (await inspectWorkspace({ targetRoot: root })).gi
 // environment, adapter, filesystem root, launch flag, or permission mode.
 export async function prepareAction(intent, { root, env, signal, onScout }) {
   const { action, work, providers = [], reviewer, question, tasks = [], context = [] } = intent
-  if ((!['monitor', 'reply'].includes(action) && !actions.includes(action)) || action === 'answer') fail('실행할 수 없는 요청입니다.')
+  if ((!['monitor', 'reply', 'check'].includes(action) && !actions.includes(action)) || action === 'answer') fail('실행할 수 없는 요청입니다.')
   if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail('작업 묶음 이름을 확인하세요.')
   if (providers.length > 8 || providers.some(name => !tools.includes(name)) || (reviewer && !tools.includes(reviewer))) fail('도구 목록을 확인하세요. 한 번에 8개까지 지정할 수 있습니다.')
   if (providers.length && !['scout', 'run'].includes(action)) fail('도구는 탐색·실행에만 지정할 수 있습니다.')
@@ -135,6 +136,20 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
 
   const settings = (await readSettings({ root })).values
   const publication = `원격 작업 사본  ${settings['session-push'] ? '켜짐' : '꺼짐'} · 조정 기록 ${settings['coord-push'] ? '켜짐' : '꺼짐'}`
+  if (action === 'check') {
+    const board = await workBoard(group)
+    if (board.group.verify?.unit?.length || board.group.runner || board.group.operation) fail('이미 단위 검사가 있거나 실행 중입니다.')
+    const choice = (await checkChoices(root, board.commit)).find(item => item.name === intent.script)
+    if (!choice) fail('커밋된 단위 검사 중에서 선택하세요. /monitor ' + work + ' 로 확인하세요.')
+    const guard = await agentGuard(root, env)
+    guard(JSON.stringify(choice.scripts))
+    return preview(['단위 검사 등록  ' + work, '기획  ' + board.commit,
+      '명령  ' + choice.command, ...Object.entries(choice.scripts).map(([name, script]) => name + '  ' + JSON.stringify(script)),
+      '저장 후 작업을 실행하면 단위 통합마다 셸에서 실행합니다.'], async () => {
+      await configureWork({ ...group, verify: [choice.command], missingUnitOnly: true })
+      return work + ' 단위 검사 등록 완료 · /run ' + work + ' 으로 배정안을 확인하세요.'
+    })
+  }
   if (action === 'reply') {
     const board = await workBoard(group)
     const attempt = board.attempts.find(a => a.taskId === intent.task && decisionKey(a))

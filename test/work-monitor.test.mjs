@@ -126,3 +126,29 @@ test('answers bind to the exact question and attempt, not a label reused by anot
   assert.equal(entry.status, 'doing')
   await assert.rejects(chat.turn(command), /질문/)
 })
+
+test('only a missing fast unit check can be registered, from a committed, previewed script', async t => {
+  const setup = await fixture(t)
+  const { root } = setup
+  const work = 'verify'
+  const pkg = path.join(root, 'package.json')
+  await writeFile(pkg, JSON.stringify({ scripts: { 'test:unit': 'node --version', 'pretest:unit': 'node -v', 'test:fast': 'playwright test', test: 'node --test', deploy: 'exit 1' } }))
+  await commit(root)
+  await startWork({ ...setup, name: work })
+  const project = { ...setup, work }
+  const monitor = await workMonitor(project)
+  assert.ok(monitor.needsCheck)
+  assert.deepEqual(monitor.checks, ['test:unit'])
+  assert.doesNotMatch(JSON.stringify(monitor), /node --version/)
+  const chat = createChat({ root })
+  await assert.rejects(chat.turn('/check verify deploy'), /검사/)
+  await assert.rejects(chat.turn('/check verify test:unit; echo hi'), /명령/)
+  await assert.rejects(chat.turn('/check verify test:fast'), /검사/)
+  const proposal = await chat.turn('/check verify test:unit')
+  assert.match(proposal, /npm run test:unit/)
+  assert.match(proposal, /pretest:unit.*node -v/)
+  assert.ok((await workMonitor(project)).needsCheck)
+  await chat.turn('/approve')
+  assert.equal((await workMonitor(project)).needsCheck, false)
+  await assert.rejects(chat.turn('/check verify test:unit'), /이미/)
+})

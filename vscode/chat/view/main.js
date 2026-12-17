@@ -71,6 +71,8 @@ function updateComposer() {
 function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
 function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
 
+const panel = workPanel()
+
 function render(next) {
   const reset = state.generation !== next.generation
   const stick = reset || nearEnd() || !state.active && next.active
@@ -89,7 +91,7 @@ function render(next) {
   $('#folder').disabled = !!state.active || !state.trusted || !!state.folder && !state.multiple
   const gate = !state.trusted || !state.folder || ['idle','connecting'].includes(state.connection)
   $('#startup').hidden = !gate
-  $('#chat').hidden = gate
+  panel.sync({ gate, reset })
   if (gate) {
     $('#startup p').textContent = !state.trusted ? '이 폴더를 신뢰하면 GUSTA를 사용할 수 있습니다.' : !state.folder ? '대화할 프로젝트를 열어 주세요.' : 'GUSTA에 연결하는 중…'
     $('#action').hidden = !!state.trusted && !!state.folder
@@ -118,10 +120,10 @@ function render(next) {
   }))
   updateComposer()
   if (stick) scrollEnd()
-  if (done || reset || state.connection === 'ready' && state.messages.length === 0) input.focus()
+  if (done || reset || state.connection === 'ready' && state.messages.length === 0) { if (!panel.visible()) input.focus() }
 }
 
-function submit(text, fromInput = false) {
+function submit(text, fromInput = false, expectedDecision) {
   text = text.trim()
   if (!text || state.active || state.approval || pending || state.connection !== 'ready') return
   if (fromInput && team) {
@@ -135,7 +137,7 @@ function submit(text, fromInput = false) {
     $('#provider').focus()
     return
   }
-  send('submit', { text })
+  send('submit', { text, expectedDecision })
   if (fromInput) {
     input.value = ''
     team = false
@@ -147,7 +149,11 @@ function submit(text, fromInput = false) {
 window.addEventListener('message', event => {
   const message = event.data
   if (message.type === 'state') render(message)
-  if (message.type === 'focus') input.focus()
+  if (message.type === 'focus') panel.chat()
+  if (message.generation === state.generation) {
+    if (message.type === 'monitor') panel.receive(message)
+    if (message.type === 'completed') panel.completed(message)
+  }
   if (message.type === 'progress' && message.generation === state.generation) {
     const stick = nearEnd()
     $('#waiting .partial').textContent = message.text

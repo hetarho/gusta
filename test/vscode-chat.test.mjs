@@ -199,3 +199,41 @@ test('a webview cannot launch in restricted mode, change its root, execute comma
   assert.deepEqual(c.actions, ['workbench.trust.manage', 'workbench.action.files.openFolder'])
   c.chat.dispose()
 })
+
+test('the board can poll in a running conversation without sending chat text, a shell command or an arbitrary path', async () => {
+  const c = controller()
+  await c.send('ready')
+  c.handlers[0]({ type: 'start', text: 'question', speaker: 'claude' })
+  await c.send('monitor', { work: '../outside', request: 1 })
+  await c.send('monitor', { work: 'demo', request: 2, command: 'echo', targetRoot: '/' })
+  assert.deepEqual(c.sent, [[local.name, { type: 'monitor', work: 'demo', request: 2 }]])
+  c.handlers[0]({ type: 'monitor', request: 2, result: { tasks: [] } })
+  assert.equal(c.current().type, 'monitor')
+  await c.send('ready')
+  assert.equal(c.current().active, true)
+  assert.equal(c.current().messages.length, 1)
+  c.handlers[0]({ type: 'answer', text: 'ok' })
+  await c.send('submit', { text: '/reply demo T001 answer', expectedDecision: 'bad' })
+  assert.equal(c.sent.length, 1)
+  c.workspace.isTrusted = false
+  await c.send('monitor', { work: 'demo', request: 3 })
+  assert.equal(c.sent.length, 1)
+  c.chat.dispose()
+})
+
+test('the work picker closes over transitive dependencies and lanes and flags unavailable tasks', async () => {
+  const source = readFileSync(new URL('../vscode/chat/view/board.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /innerHTML|outerHTML|eval\(|document\.write/)
+  const { runInNewContext } = await import('node:vm')
+  const select = runInNewContext(source + '\nselection')
+  const tasks = ['T001', 'T002', 'T003', 'T004'].map(id => ({ id, st: 'todo', waitingOn: [] }))
+  tasks[1].lane = tasks[2].lane = 'sequence'
+  tasks[1].waitingOn = ['T001']
+  tasks[3].waitingOn = ['T003']
+  const picked = select(tasks, new Set(['T004']))
+  assert.deepEqual([...picked.ids].sort(), tasks.map(t => t.id))
+  assert.equal(picked.blocked.length, 0)
+  tasks[0].assignment = { group: 'other' }
+  assert.deepEqual([...select(tasks, ['T003']).blocked], ['T001'])
+  assert.deepEqual([...select(tasks, ['T099']).blocked], ['T099'])
+})

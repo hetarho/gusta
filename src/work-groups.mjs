@@ -633,6 +633,7 @@ export async function configureWork(options, injected = {}) {
   const board = policy.taskScope ? await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${groupOf(await readRuntime(context.root), options.work).branch}` }) : null
   return transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
+    if (options.missingUnitOnly && (group.runner || group.operation || group.verify?.unit?.length)) fail('실행 또는 검사 설정이 바뀌었습니다. 작업 상태를 확인하세요.')
     if (yammyBranch(group.branch) && (policy.push || (policy.review && policy.review !== 'all'))) fail('Yammy의 독립 검토와 발행 격리를 유지하세요.')
     if (policy.taskScope) {
       scopedBoard(board, { ...group, ...policy })

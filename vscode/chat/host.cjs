@@ -10,8 +10,8 @@ function chatPage(webview, vscode) {
   const nonce = randomBytes(20).toString('hex')
   const resource = file => webview.asWebviewUri(vscode.Uri.file(path.join(directory, file))).toString()
   webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.file(directory)] }
-  const values = { nonce, source: webview.cspSource, style: resource('style.css'), script: resource('main.js') }
-  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|source|style|script)}}/g, (_, key) => values[key])
+  const values = { nonce, source: webview.cspSource, style: resource('style.css'), script: resource('main.js'), board: resource('board.js') }
+  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|source|style|script|board)}}/g, (_, key) => values[key])
 }
 
 // The extension host owns the conversation. Hiding or rebuilding the webview
@@ -45,6 +45,9 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
   }
   function accept(event) {
     switch (event.type) {
+      case 'monitor':
+        post({ type: 'monitor', generation, request: event.request, result: event.result, error: event.error })
+        return
       case 'ready':
         state.connection = 'ready'
         state.provider = event.provider
@@ -79,7 +82,10 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
         state.approval = event.approval
         state.canShare = event.canShare
         append(state.speaker, event.text, event.error)
-        if (event.completed) refresh()
+        if (event.completed) {
+          refresh()
+          post({ type: 'completed', generation, action: event.completed.action, work: event.completed.work })
+        }
         break
       case 'notice':
         state.error = event.text
@@ -145,10 +151,16 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
     if (message.type === 'new' && !state.active) return start(state.provider)
     if (message.type === 'provider' && !state.active && tools.includes(message.provider)) return start(message.provider)
     if (state.connection !== 'ready') return
+    if (message.type === 'monitor' && Number.isSafeInteger(message.request) &&
+        (message.work === null || typeof message.work === 'string' && message.work.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(message.work))) {
+      return channel.send({ type: 'monitor', request: message.request, work: message.work })
+    }
     if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
     if (state.active) return
     if (message.type === 'submit' && typeof message.text === 'string' && message.text.trim() && message.text.length <= 24000) {
-      channel.send({ type: 'send', text: message.text.trim() })
+      const key = message.expectedDecision
+      if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))) return
+      channel.send({ type: 'send', text: message.text.trim(), ...(key ? { expectedDecision: key } : {}) })
     }
     if (message.type === 'decision' && state.approval && state.approval.id === message.id && typeof message.approve === 'boolean') {
       channel.send({ type: 'decision', id: message.id, approve: message.approve })
