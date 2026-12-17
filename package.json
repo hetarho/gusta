@@ -1,6 +1,6 @@
 {
   "name": "@haeram/gusta",
-  "version": "0.23.10",
+  "version": "0.23.11",
   "description": "A kit for product engineers who curate — AI makes the options, you choose. Cultivate and exhibit your taste.",
   "type": "module",
   "bin": {
