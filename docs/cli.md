@@ -4,6 +4,10 @@
 
 ## 터미널 화면
 
+터미널에서 `npx @haeram/gusta@latest`를 실행하세요. [VS Code에서 설치](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)하면 **F1 → GUSTA: Open Chat**으로 시작할 수 있습니다.
+
+![프로젝트의 작업 현황과 메뉴를 보여 주는 GUSTA 터미널](../site/assets/img/gusta-terminal.png)
+
 대화형 터미널에서 `gusta`를 입력하면 창 크기에 맞춰 전체 화면으로 열립니다. 홈에서 바로 요청을 입력하거나 방향키와 Enter로 메뉴를 선택합니다. `/`를 입력하면 명령을 찾을 수 있습니다. Esc는 입력 취소 또는 이전 화면입니다. Ctrl+C는 응답 중에는 중단, 그 외에는 종료입니다.
 
 **프로젝트 열기**는 홈에서 Ctrl+O 또는 `/open`입니다. 이름 일부를 입력해 목록을 좁히고 ↑↓로 선택합니다. →는 하위 폴더로, ←는 상위 폴더로 이동합니다. Enter로 선택한 폴더를 열고, Tab으로 최근 프로젝트와 폴더 목록을 오갑니다. 경로를 아는 경우 Ctrl+L로 직접 입력할 수 있습니다.

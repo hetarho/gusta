@@ -53,14 +53,14 @@
         <p class="motto" lang="la"><b>G</b>ustum <b>u</b>sque <b>s</b>ere, <b>t</b>uum <b>a</b>peri.</p>
         <p class="motto-meaning">취향을 늘 심어 가꾸고, 네 취향을 세상에 열어 보여라.</p>
         <p class="lead">AI가 여러 안을 만들어 보여 주고, 우리는 고릅니다. 우리의 취향이 곧 제품입니다.</p>
-        <div class="ticket">
+        <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">
           <span class="stub" aria-hidden="true">입장권</span>
-          <span class="pass">
-            <code>npx @haeram/gusta@latest install</code>
-            <button type="button" hidden data-copy="npx @haeram/gusta@latest install" data-copied="복사됨">복사</button>
-          </span>
+          <span class="pass">VS Code에서 설치 <span aria-hidden="true">↗</span></span>
+        </a>
+        <div class="launch">
+          <code>npx @haeram/gusta@latest</code>
+          <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="복사됨" aria-label="터미널 명령 복사">복사</button>
         </div>
-        <p class="pair"><a href="#commands">명령어는 <code>/gusta</code>와 <code>/gusta-yammy</code> 두 개입니다</a></p>
       </div>
       <a class="enter" href="#philosophy">박물관으로 들어가기</a>
     </section>
@@ -207,7 +207,7 @@
       <div class="wrap">
         <p class="label" data-reveal>제3전시실 — 명령어</p>
         <h2 data-reveal>두 스킬로 시작합니다.</h2>
-        <p class="prose" data-reveal>외울 것은 이것뿐입니다. 만들 때는 <code>/gusta</code>, 그리고 가끔은 별미 <code>/gusta-yammy</code>.</p>
+        <p class="prose" data-reveal>Claude Code나 Codex에서 쓰려면 프로젝트 폴더에서 <code>npx @haeram/gusta@latest install</code>을 한 번 실행하고 새 대화를 여세요.</p>
         <div class="commands">
           <article data-reveal>
             <h3 class="foil">/gusta</h3>
@@ -257,27 +257,29 @@
     <section class="room alt" id="start">
       <div class="wrap">
         <p class="label" data-reveal>제5전시실 — 시작</p>
-        <h2 data-reveal>지금 시작하세요.</h2>
-        <ol class="steps">
+        <h2 data-reveal>어디에서 시작할까요?</h2>
+        <ul class="exhibits screens">
           <li data-reveal>
-            <h3>설치하기</h3>
-            <p>VS Code 1.106 이상에서 <a href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">GUSTA를 로컬에 설치</a>하세요. 프로젝트를 열고 <b>F1 → GUSTA: Open Chat</b>을 실행하면 오른쪽에서 대화하고, 작업을 배정하고, 질문에 답할 수 있습니다. <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md">SSH 및 VSIX 안내</a>도 참고하세요.</p>
-            <p>전체 화면에서 <code>gusta</code>를 열고 Ctrl+O로 프로젝트를 고르세요. 대화에서 Ctrl+G를 누르면 여러 에이전트에게 의견을 묻고 작업을 배정할 수 있습니다.</p>
-            <p>Git과 Node.js 20 이상이 필요합니다. 설치 후 Claude Code, Codex, Antigravity CLI(<code>agy</code>)나 공용 스킬을 읽는 도구에서 시작하세요. <a href="https://github.com/hetarho/gusta/blob/main/README.ko.md#터미널에서-여러-도구에-맡기기">터미널에서 <code>gusta</code>로 열 도구</a>도 <code>gusta config</code>로 확인하고 전역 또는 프로젝트별로 정할 수 있습니다.</p>
-            <pre class="term"><code>npm install -g @haeram/gusta@latest
-gusta install
-gusta check</code></pre>
+            <a class="frame" href="../assets/img/gusta-vscode.png" aria-label="크게 보기 · 작업 목록과 채팅을 함께 연 VS Code 화면">
+              <span class="canvas"><img src="../assets/img/gusta-vscode.png" alt="작업 목록과 채팅을 함께 연 VS Code 화면" width="1200" height="800" loading="lazy"></span>
+            </a>
+            <h3>VS Code</h3>
+            <p>프로젝트 열기 → <b>F1 → GUSTA: Open Chat</b></p>
+            <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta"><span class="pass">VS Code에서 설치 <span aria-hidden="true">↗</span></span></a>
           </li>
           <li data-reveal>
-            <h3>스킬을 커밋하고 새 대화 열기</h3>
-            <p><code>.claude/skills/</code>·<code>.agents/skills/</code>·<code>.agents/gusta/</code>에 설치된 파일을 확인하고 <code>.gusta-lock.json</code>과 함께 커밋하세요.</p>
+            <a class="frame" href="../assets/img/gusta-terminal.png" aria-label="크게 보기 · 바로 가기와 작업 현황이 보이는 GUSTA 터미널 홈">
+              <span class="canvas"><img src="../assets/img/gusta-terminal.png" alt="바로 가기와 작업 현황이 보이는 GUSTA 터미널 홈" width="1200" height="800" loading="lazy"></span>
+            </a>
+            <h3>터미널</h3>
+            <p>아래 명령을 실행하고 <b>Ctrl+O</b>로 프로젝트를 여세요.</p>
+            <div class="launch">
+              <code>npx @haeram/gusta@latest</code>
+              <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="복사됨" aria-label="터미널 명령 복사">복사</button>
+            </div>
           </li>
-          <li data-reveal>
-            <h3>원하는 것을 말하기</h3>
-            <p>Claude Code와 <code>agy</code>에서는 <code>/gusta</code>, Codex에서는 <code>$gusta</code>로 부릅니다.</p>
-            <pre class="term"><code>/gusta 목록에 날짜 필터가 있으면 좋겠어</code></pre>
-          </li>
-        </ol>
+        </ul>
+        <p class="requirements">VS Code 1.106 이상 · 터미널은 Git과 Node.js 20 이상 · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">원격 연결 안내</a></p>
         <p class="note" data-reveal>구현 세션은 기본적으로 승인 없이 명령을 실행합니다. 처음 맡기기 전에 <a href="https://github.com/hetarho/gusta/blob/main/README.ko.md#맡기기-전에-확인할-설정">권한과 원격 저장 설정</a>을 확인하세요.</p>
       </div>
     </section>

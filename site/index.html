@@ -54,14 +54,14 @@
         <p class="motto" lang="la"><b>G</b>ustum <b>u</b>sque <b>s</b>ere, <b>t</b>uum <b>a</b>peri.</p>
         <p class="motto-meaning">Cultivate your taste continuously, and open yours to the world.</p>
         <p class="lead">AI makes several options and shows them to you. You choose. Our taste is the product.</p>
-        <div class="ticket">
+        <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">
           <span class="stub" aria-hidden="true">Admit one</span>
-          <span class="pass">
-            <code>npx @haeram/gusta@latest install</code>
-            <button type="button" hidden data-copy="npx @haeram/gusta@latest install" data-copied="Copied">Copy</button>
-          </span>
+          <span class="pass">Install in VS Code <span aria-hidden="true">↗</span></span>
+        </a>
+        <div class="launch">
+          <code>npx @haeram/gusta@latest</code>
+          <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="Copied" aria-label="Copy terminal command">Copy</button>
         </div>
-        <p class="pair"><a href="#commands">Two commands: <code>/gusta</code> and <code>/gusta-yammy</code></a></p>
       </div>
       <a class="enter" href="#philosophy">Enter the museum</a>
     </section>
@@ -208,7 +208,7 @@
       <div class="wrap">
         <p class="label" data-reveal>Room III — Commands</p>
         <h2 data-reveal>Start with two skills.</h2>
-        <p class="prose" data-reveal>That is all there is to remember: <code>/gusta</code> when you build, and now and then <code>/gusta-yammy</code> for something special.</p>
+        <p class="prose" data-reveal>To use the skills in Claude Code or Codex, run <code>npx @haeram/gusta@latest install</code> in your project once, then open a new chat.</p>
         <div class="commands">
           <article data-reveal>
             <h3 class="foil">/gusta</h3>
@@ -258,27 +258,29 @@
     <section class="room alt" id="start">
       <div class="wrap">
         <p class="label" data-reveal>Room V — Start</p>
-        <h2 data-reveal>Start now.</h2>
-        <ol class="steps">
+        <h2 data-reveal>Where would you like to start?</h2>
+        <ul class="exhibits screens">
           <li data-reveal>
-            <h3>Install</h3>
-            <p>In VS Code 1.106+, <a href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">install GUSTA locally</a>. Open your project and run <b>F1 → GUSTA: Open Chat</b> to chat, assign work and answer questions in the right sidebar. See the <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md">SSH and VSIX guide</a>.</p>
-            <p>Run <code>gusta</code> for the full-screen terminal. Use Ctrl+O to pick a project and Ctrl+G in chat to consult multiple agents or assign work.</p>
-            <p>You need Git and Node.js 20+. Start inside Claude Code, Codex, Antigravity CLI (<code>agy</code>) or a client that reads shared skills. Choose <a href="https://github.com/hetarho/gusta#coordinate-multiple-tools-from-the-terminal">which tool <code>gusta</code> opens in the terminal</a> globally or per project with <code>gusta config</code>.</p>
-            <pre class="term"><code>npm install -g @haeram/gusta@latest
-gusta install
-gusta check</code></pre>
+            <a class="frame" href="assets/img/gusta-vscode.png" aria-label="Enlarge · VS Code with tasks on the left and GUSTA Chat on the right">
+              <span class="canvas"><img src="assets/img/gusta-vscode.png" alt="VS Code with tasks on the left and GUSTA Chat on the right" width="1200" height="800" loading="lazy"></span>
+            </a>
+            <h3>VS Code</h3>
+            <p>Open a project and run <b>F1 → GUSTA: Open Chat</b>.</p>
+            <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta"><span class="pass">Install in VS Code <span aria-hidden="true">↗</span></span></a>
           </li>
           <li data-reveal>
-            <h3>Commit the skills and open a new chat</h3>
-            <p>Review and commit the installed skills in <code>.claude/skills/</code>, <code>.agents/skills/</code> and <code>.agents/gusta/</code> along with <code>.gusta-lock.json</code>.</p>
+            <a class="frame" href="assets/img/gusta-terminal.png" aria-label="Enlarge · GUSTA terminal with shortcuts and task status">
+              <span class="canvas"><img src="assets/img/gusta-terminal.png" alt="GUSTA terminal with shortcuts and task status" width="1200" height="800" loading="lazy"></span>
+            </a>
+            <h3>Terminal</h3>
+            <p>Run this command and press <b>Ctrl+O</b> to open a project.</p>
+            <div class="launch">
+              <code>npx @haeram/gusta@latest</code>
+              <button type="button" hidden data-copy="npx @haeram/gusta@latest" data-copied="Copied" aria-label="Copy terminal command">Copy</button>
+            </div>
           </li>
-          <li data-reveal>
-            <h3>Say what you want</h3>
-            <p>Use <code>/gusta</code> in Claude Code or <code>agy</code>, and <code>$gusta</code> in Codex.</p>
-            <pre class="term"><code>/gusta I want to filter the list by date.</code></pre>
-          </li>
-        </ol>
+        </ul>
+        <p class="requirements">VS Code 1.106+ · Git and Node.js 20+ for the terminal · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">Remote setup</a></p>
         <p class="note" data-reveal>Unattended coding sessions run commands without approval by default. <a href="https://github.com/hetarho/gusta#check-the-defaults-before-you-run">Check the permission and remote defaults</a> before your first run.</p>
       </div>
     </section>

@@ -1,28 +1,21 @@
 # GUSTA for VS Code
 
-## Install on your computer
+[**Install GUSTA from the Marketplace**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · VS Code 1.106+
 
-Use VS Code 1.106 or newer. In a **local** desktop window, search for `@id:hetarho.gusta` in Extensions and install GUSTA. If you previously installed the preview `haeram.gusta`, uninstall that preview first to avoid duplicate commands.
+Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question.
 
-1. To install manually, download [gusta.vsix](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix) from [GitHub Releases](https://github.com/hetarho/gusta/releases).
-2. Open a local VS Code window, choose **Extensions → … → Install from VSIX…** and select the downloaded file. You can also run `code --install-extension ./gusta.vsix` in the download directory on your computer.
-3. Open a project folder. With a manual installation, download the new file and repeat the installation to update.
+![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-vscode.png)
 
-## Find GUSTA
-
-Press **F1 → GUSTA: Open Chat**. In an empty window choose **폴더 열기** to open the project. Chat uses the secondary sidebar, normally on the right. The **작업** tab contains the work board. Use **GUSTA: Show Sidebar** for Tasks and Config. Look for eight dots with a four-point star in the upper right of the Activity Bar icon.
-
-If a command is missing, check your VS Code version and confirm that `@id:hetarho.gusta` is enabled in your current profile. Run **Developer: Reload Window** after updating. In Restricted Mode the sidebar only shows a link to Workspace Trust. Only trust folders whose contents you know.
+Open **작업** in chat to manage work. Click the dots and star in the Activity Bar for Tasks and Config.
 
 ## Remote SSH, WSL and Dev Containers
 
-Install the extension on the desktop, reconnect and open the repository root. The sidebar reads tasks and edits project settings through VS Code. No second extension installation is required on the remote host.
+<details>
+<summary>Connect chat to a remote project</summary>
 
-For chat, run `gusta --version` in the remote integrated terminal. Extension 0.2.1 needs **GUSTA CLI 0.23.5 or newer** there. Update with `npm install -g @haeram/gusta@latest` (Git and Node.js 20+ required). Enable [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and make sure new terminals can find `gusta`. The extension starts `gusta chat --stdio` in a dedicated terminal, checks the working directory before sending a question and never automatically replays a disconnected request.
+Install the extension on your desktop and open the remote folder. In the remote terminal, run `npm install -g @haeram/gusta@latest` if the CLI is missing or older than 0.23.5. Chat uses [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and the tools signed in on that host.
 
-**Edit Global Config** opens the remote terminal settings. Inherited values are marked in the sidebar because the remote shell resolves personal defaults.
-
-To check the download on Linux, save [gusta.vsix.sha256](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix.sha256) beside the file and run `sha256sum -c gusta.vsix.sha256`. For a specific version, use the two files attached to the same `vscode-vX.Y.Z` release.
+</details>
 
 ## Use the sidebar
 
@@ -54,6 +47,18 @@ Use `/agents` to check availability. Choose **협업** or try `/scout claude,cod
 
 Background work continues after chat closes. Open **작업** again or run `gusta work monitor` in a terminal. When only questions remain, a chat-launched runner waits up to two hours without model calls. If the runner has stopped, answer the question and review a new run. Use **실행 중단 요청** to stop a group. The chat stop button interrupts the current response. Check the separate final verification status before treating a completed queue as ready to land.
 
-## Install from source
+## Support
 
-From the GUSTA repository root, run `npm run package:vscode` with Node.js 22+ and npm. The first build fetches the VSIX packaging tool. In VS Code, run **Extensions: Install from VSIX...** and select `dist/gusta.vsix`. Reload the window after installation.
+<details>
+<summary>Missing icon or command</summary>
+
+Check that `@id:hetarho.gusta` is enabled in your current profile and run **Developer: Reload Window**. Remove the old `haeram.gusta` preview if present. In Restricted Mode the sidebar only offers Workspace Trust. Only trust folders you know.
+
+</details>
+
+<details>
+<summary>Manual VSIX installation</summary>
+
+Download [gusta.vsix](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix) and select it in **Extensions → … → Install from VSIX…**. Repeat to update. [SHA-256 checksum](https://github.com/hetarho/gusta/releases/latest/download/gusta.vsix.sha256) · [Build from source](https://github.com/hetarho/gusta/blob/main/CONTRIBUTING.md)
+
+</details>

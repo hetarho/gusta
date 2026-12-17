@@ -7,18 +7,19 @@
 
 GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니다. AI가 여러 안을 만들어 눈앞에 보여 주고, 우리는 그중에서 고릅니다.
 
-[스킬을 설치](#설치하기)한 뒤 개발 도구에서 바로 시작하거나, 터미널에서 `gusta`를 실행하세요.
+## 설치하기
 
-| 어디서 시작하나요 | 어떻게 부르나요 | 누가 작업을 조정하나요 |
-| --- | --- | --- |
-| Claude Code · [Antigravity CLI](https://antigravity.google/docs/skills/) (`agy`) | `/gusta` 또는 `/gusta-yammy` | 지금 대화 |
-| Codex | `$gusta` 또는 `$gusta-yammy` | 지금 대화 |
-| Gemini CLI · GitHub Copilot · OpenCode 등 `.agents/skills`를 읽는 도구 | “gusta 스킬로 기획해 줘” | 지금 대화 |
-| [터미널](#터미널에서-여러-도구에-맡기기) | `gusta` | 전역 또는 프로젝트에서 고른 도구 |
+[**VS Code에서 설치**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) → 프로젝트 열기 → **F1 → GUSTA: Open Chat**
 
-예를 들어 `agy`에서 `/gusta`로 시작해 Claude와 Codex에 각각 탐색을 맡길 수 있습니다. 터미널 기본 도구가 Codex여도 작업을 조정하는 대화는 `agy`에 남습니다.
+터미널에서는 한 줄로 시작하세요. Git과 Node.js 20 이상이 필요합니다.
 
-[웹사이트](https://gusta-cli.netlify.app/ko/)에서 컨셉과 작품, 순서를 직접 골라 전시를 열어 볼 수 있습니다.
+```sh
+npx @haeram/gusta@latest
+```
+
+![VS Code 왼쪽에 GUSTA 작업 목록과 설정, 오른쪽에 채팅이 열린 화면](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-vscode.png)
+
+[터미널 사용법](#터미널에서-여러-도구에-맡기기) · [Claude Code와 Codex에서 시작](#두-가지-진입-스킬) · [원격 연결](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [홈페이지](https://gusta-cli.netlify.app/ko/)
 
 ## 철학 — 우리는 큐레이터다
 
@@ -41,12 +42,23 @@ GUSTA는 정해야 할 것이 생기면 따로 시키지 않아도 여러 안을
 
 ## 두 가지 진입 스킬
 
+프로젝트 폴더에서 `npx @haeram/gusta@latest install`을 한 번 실행하세요. 새 대화에서 Claude Code와 Antigravity CLI는 `/gusta`, Codex는 `$gusta`로 시작합니다.
+
 | 명령어 | 언제 쓰나요 |
 | --- | --- |
 | `/gusta` | 만들 것이 있을 때. 한 문장으로 말하면 묻고, 보여 주고, 만드는 일은 GUSTA가 진행합니다. |
 | `/gusta-yammy` | 별미입니다. 뭘 해야 할지 모르겠을 때 스스로 개선하도록 시킵니다. |
 
 Codex에서는 `$gusta`와 `$gusta-yammy`입니다.
+
+<details>
+<summary>스킬 설치 위치와 업데이트</summary>
+
+Git과 Node.js 20 이상이 필요합니다. 스킬을 다른 작업 폴더에서도 쓰려면 `.claude/skills/`, `.agents/skills/`, `.agents/gusta/`에 추가된 파일과 `.gusta-lock.json`을 검토하고 커밋하세요.
+
+기존 프로젝트에서는 `/gusta update` 또는 `$gusta update`를 실행하세요. Gemini CLI, Copilot, OpenCode 등 공용 스킬을 읽는 도구에서는 “gusta 스킬로 기획해 줘”라고 요청하세요. [설치 옵션과 충돌 처리](docs/cli.md#설치-위치)
+
+</details>
 
 ### `/gusta` — 말하면 GUSTA가 진행합니다
 
@@ -92,29 +104,6 @@ GUSTA는 작업별로 테스트하고 커밋한 뒤 변경 사항을 모아 통�
 
 기본적으로 **최대 2시간 동안 성능 개선**을 시도합니다. 요청에 적은 시간은 그때만 적용됩니다. 기본 시간을 한 시간으로 줄이려면 `/gusta config yammy-hours 1`, 버그와 유지보수 문제까지 살펴보려면 `/gusta config yammy-level quality`를 쓰세요.
 
-## 설치하기
-
-Git과 Node.js 20 이상이 필요합니다. 터미널 명령은 한 번 설치하고, 스킬은 쓸 저장소의 최상위 폴더에서 설치하세요.
-
-```bash
-npm install -g @haeram/gusta@latest
-gusta --version
-gusta install
-gusta check
-```
-
-전역 설치 없이 스킬만 쓰려면 `npx @haeram/gusta@latest install`을 실행하세요. 이 경우 셸에 `gusta` 명령은 추가되지 않습니다.
-
-**VS Code** 1.106 이상에서 [GUSTA](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)를 로컬에 설치하고 **F1 → GUSTA: Open Chat**을 실행하세요. 오른쪽에서 대화와 작업 관리를 시작할 수 있습니다. 빈 창에서는 먼저 폴더를 고르세요. **GUSTA: Show Sidebar**로 태스크 문서와 설정을 엽니다. SSH 연결에서는 원격 터미널의 셸 통합과 GUSTA CLI 0.23.5 이상이 필요합니다. [설치 및 업데이트 안내](vscode/README.md)를 참고하세요.
-
-GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. 그곳에서도 스킬을 쓸 수 있도록 새로 설치한 `.claude/skills/`·`.agents/skills/`·`.agents/gusta/`의 파일을 확인하고 `.gusta-lock.json`과 함께 커밋하세요.
-
-**기존 프로젝트**는 `/gusta update`(Codex는 `$gusta update`)로 이미 설치한 스킬을 갱신합니다. `agy` 등에서 쓸 공용 스킬을 추가하려면 `npx @haeram/gusta@latest install --agent shared`를 한 번 실행하세요. 공용 스킬만 설치할 때도 같은 명령을 씁니다. Codex는 공용 스킬을 읽으므로 이때 기존 Codex 설치본은 중복되지 않게 이동합니다. [설치 위치와 충돌 처리](docs/cli.md#설치-위치)를 확인하세요.
-
-이제 **새 대화**를 열고 `/gusta`로 시작하세요. `agy`에서는 `/skills reload`로 다시 읽을 수도 있습니다. Codex 목록에는 `$gusta`와 `$gusta-yammy`만 보입니다. 특정 단계를 지정하려면 `$gusta sketch`처럼 입력하세요.
-
-처음 실행하기 전에 [권한과 원격 저장 설정](#맡기기-전에-확인할-설정)을 확인하세요.
-
 ## 맡기기 전에 확인할 설정
 
 `/gusta config`를 입력하면 현재 설정이 나옵니다. 아래 명령으로 설정을 바꾼 뒤에도 같은 방법으로 확인할 수 있습니다. 설정은 `spec/SETTINGS.md`에 저장됩니다.
@@ -129,16 +118,11 @@ GUSTA는 구현할 때 별도의 Git 작업 폴더(worktree)를 만듭니다. �
 
 ## 터미널에서 여러 도구에 맡기기
 
-`gusta` 한 명령으로 시작하려면 한 번 설치하고 기본 도구를 고르세요. 예를 들어 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)에 로그인하고 공용 스킬을 설치한 프로젝트에서 다음과 같이 실행합니다.
+![GUSTA 터미널 홈에 표시된 바로 가기, 작업 현황과 메시지 입력창](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-terminal.png)
 
-```bash
-npm install -g @haeram/gusta@latest
-gusta config set --global orchestrator agy
-gusta run --dry-run
-gusta
-```
+**Ctrl+O**로 프로젝트를 열고 로그인한 대화 도구를 고르세요. **Ctrl+G**로 다른 에이전트도 부를 수 있습니다.
 
-마지막 명령이 [터미널 화면](docs/cli.md#터미널-화면)을 엽니다. 홈에서 바로 요청을 입력하거나 Ctrl+O로 프로젝트를 찾으세요. 폴더 이름으로 검색하고 →로 들어가거나 Enter로 열 수 있습니다. Tab을 누르면 최근 프로젝트가 나옵니다. `gusta run`은 바로 `agy`에서 `/gusta`를 엽니다. `gusta run -- "다음 기능을 기획해 줘"`처럼 요청도 같이 보낼 수 있습니다. `gusta` 자리에 `npx @haeram/gusta@latest`를 써도 됩니다.
+자주 쓴다면 `npm install -g @haeram/gusta@latest`로 설치한 뒤 `gusta`만 입력하세요.
 
 - **GUSTA에서 대화하기** · `claude`나 `codex`를 고르면 같은 화면에서 후속 질문을 이어갑니다. Ctrl+G로 두 에이전트에게 의견을 묻고 서로의 보고서를 검토하게 하거나, 결과를 조정자와 공유하세요. 도구 자체 화면은 `gusta run`으로 엽니다.
 - **팀 작업 관리** · Ctrl+G에서 태스크와 작업자, 검토자, 배정 한도를 고르고 실행안을 확인한 뒤 승인하세요. 대화를 닫은 후에도 `gusta work monitor`로 진행 상황과 질문을 확인할 수 있습니다.

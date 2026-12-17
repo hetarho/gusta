@@ -7,18 +7,19 @@
 
 GUSTA is a **kit for product engineers**, the people who build products. AI makes several options and puts them in front of you. You choose.
 
-[Install the skills](#install), then start inside your development tool or run `gusta` in the terminal.
+## Install
 
-| Start in | How to start | Who coordinates the work |
-| --- | --- | --- |
-| Claude Code or [Antigravity CLI](https://antigravity.google/docs/skills/) (`agy`) | `/gusta` or `/gusta-yammy` | The current conversation |
-| Codex | `$gusta` or `$gusta-yammy` | The current conversation |
-| Gemini CLI, GitHub Copilot, OpenCode or another client that reads `.agents/skills` | “Use the gusta skill to plan this feature” | The current conversation |
-| [Terminal](#coordinate-multiple-tools-from-the-terminal) | `gusta` | Your project or global choice |
+[**Install in VS Code**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) → Open a project → **F1 → GUSTA: Open Chat**
 
-For example, start with `/gusta` in `agy` and ask Claude and Codex to investigate in parallel. The conversation in `agy` stays in charge even if Codex is your terminal default.
+Or start in your terminal with Git and Node.js 20+.
 
-On the [website](https://gusta-cli.netlify.app/) you can pick a concept, choose the works and set their order to open an exhibition of your own.
+```sh
+npx @haeram/gusta@latest
+```
+
+![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-vscode.png)
+
+[Terminal](#coordinate-multiple-tools-from-the-terminal) · [Claude Code and Codex](#two-entry-skills) · [Remote SSH](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [Website](https://gusta-cli.netlify.app/)
 
 ## Philosophy — we are curators
 
@@ -41,12 +42,23 @@ Options you don't choose never reach the product.
 
 ## Two entry skills
 
+Run `npx @haeram/gusta@latest install` once in your project. Start a new chat with `/gusta` in Claude Code or Antigravity CLI, or `$gusta` in Codex.
+
 | Command | When to use it |
 | --- | --- |
 | `/gusta` | You know what to build. Say it in a sentence, and GUSTA does the asking, the showing and the building. |
 | `/gusta-yammy` | The special. When you don't know what to work on, let it improve the product on its own. |
 
 In Codex they are `$gusta` and `$gusta-yammy`.
+
+<details>
+<summary>Skill files and updates</summary>
+
+Use Git and Node.js 20+. Review and commit the installed files under `.claude/skills/`, `.agents/skills/` and `.agents/gusta/` with `.gusta-lock.json` so other worktrees can use them.
+
+To refresh existing skills, run `/gusta update` or `$gusta update`. In Gemini CLI, GitHub Copilot, OpenCode and other clients that read shared skills, ask “Use the gusta skill to plan this feature.” [More installation options](docs/cli.md#설치-위치)
+
+</details>
 
 ### `/gusta` — say it, and GUSTA takes it from there
 
@@ -90,29 +102,6 @@ Asking GUSTA to find work on its own also starts Yammy.
 
 By default, Yammy spends **up to two hours** looking for performance improvements. The 30-minute limit above applies to that run only. Use `/gusta config yammy-hours 1` to set a one-hour default or `/gusta config yammy-level quality` to include bugs and maintainability.
 
-## Install
-
-You need Git and Node.js 20+. Install the terminal command once, then install and check the skills at the root of each repository.
-
-```bash
-npm install -g @haeram/gusta@latest
-gusta --version
-gusta install
-gusta check
-```
-
-For skills alone, run `npx @haeram/gusta@latest install`. This leaves the shell's PATH unchanged.
-
-**VS Code** 1.106+ users can [install GUSTA](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) on the local desktop. Run **F1 → GUSTA: Open Chat** for the chat and work board on the right. In an empty window choose a folder first. Use **GUSTA: Show Sidebar** for task documents and settings. In an SSH window, chat uses VS Code shell integration and GUSTA CLI 0.23.5+ in the remote project. See the [installation and update guide](vscode/README.md).
-
-Review and commit the installed skills in `.claude/skills/`, `.agents/skills/` and `.agents/gusta/` along with `.gusta-lock.json`. GUSTA starts implementation in a separate Git worktree, so it needs those files in Git.
-
-**Existing projects** can use `/gusta update` (`$gusta update` in Codex) to refresh their installed skills. Run `npx @haeram/gusta@latest install --agent shared` once to add shared skills for `agy` and other compatible clients. The same command installs only the shared skills in a new project. Codex reads shared skills, so adding them moves managed Codex copies to the shared location to prevent duplicate entries.
-
-Open a **new chat** and start with `/gusta`. In `agy` you can also run `/skills reload`. Codex lists only `$gusta` and `$gusta-yammy`. To select a step, type its name after `$gusta`, for example `$gusta sketch`.
-
-Before your first run, [check the permissions and remote settings](#check-the-defaults-before-you-run).
-
 ## Check the defaults before you run
 
 Run `/gusta config` to see the current settings. The commands below update `spec/SETTINGS.md`. Run `/gusta config` again to verify the change.
@@ -127,16 +116,11 @@ Run `/gusta config` to see the current settings. The commands below update `spec
 
 ## Coordinate multiple tools from the terminal
 
-Install the `gusta` command once and choose your default tool. For example, sign in to the [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli) and run the following in a project with shared skills installed.
+![GUSTA terminal home with shortcuts, task status and the message box](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-terminal.png)
 
-```bash
-npm install -g @haeram/gusta@latest
-gusta config set --global orchestrator agy
-gusta run --dry-run
-gusta
-```
+Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use **Ctrl+G** to bring in other agents.
 
-The last command opens the terminal UI. Type a request or press Ctrl+O to browse projects. Type to filter folders, press → to browse inside or Enter to open. Tab switches to recent projects. Run `gusta run` to open `/gusta` in `agy` directly. To include a request, run `gusta run -- "Plan the next feature"`. You can also use `npx @haeram/gusta@latest` in place of `gusta`.
+To use the shorter `gusta` command, run `npm install -g @haeram/gusta@latest` once.
 
 - **Chat inside GUSTA.** Select `claude` or `codex` to keep follow-up questions in the same terminal. Press Ctrl+G to consult both agents, ask them to cross-check reports or share results with the coordinator. Use `gusta run` for the provider’s own interface.
 - **Manage a team.** In the Ctrl+G menu, select tasks, choose workers and reviewers, and set a dispatch limit. Review each proposal before approving it. Use `gusta work monitor` to see progress and pending questions after closing chat.

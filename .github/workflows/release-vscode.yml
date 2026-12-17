@@ -116,15 +116,9 @@ jobs:
           tag="vscode-v$VERSION"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           cat > notes.md <<EOF
-          [Download gusta.vsix]($url/releases/download/$tag/gusta.vsix)
+          [Install in VS Code](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) → Open a project → **F1 → GUSTA: Open Chat**
 
-          Open a local VS Code window and select **Extensions → … → Install from VSIX…**.
-          Alternatively, run \`code --install-extension ./gusta.vsix\` on your computer.
-
-          The bundled CLI and skills come from [this commit]($url/commit/$VERIFIED_SHA).
-          The CLI manifest version is $CLI_VERSION. The extension is released independently of npm.
-
-          To verify the download on Linux, save both files and run \`sha256sum -c gusta.vsix.sha256\`.
+          [CLI $CLI_VERSION and skills]($url/commit/$VERIFIED_SHA) · [Manual VSIX download]($url/releases/download/$tag/gusta.vsix) · [SHA-256]($url/releases/download/$tag/gusta.vsix.sha256)
           EOF
           gh release create "$tag" gusta.vsix gusta.vsix.sha256 --repo "$GITHUB_REPOSITORY" \
             --target "$VERIFIED_SHA" --title "GUSTA for VS Code v$VERSION" --notes-file notes.md --latest
