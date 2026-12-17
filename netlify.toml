@@ -4,6 +4,12 @@
   # Nothing to build. The explicit command keeps a build command set in the Netlify UI from running.
   command = "echo 'static site: nothing to build'"
 
+[[redirects]]
+  from = "https://gusta-cli.netlify.app/*"
+  to = "https://gusta.haeram.me/:splat"
+  status = 301
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]

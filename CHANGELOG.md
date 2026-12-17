@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.8
+
+Released: 2026-12-17.
+
+- Visit [gusta.haeram.me](https://gusta.haeram.me/) from GitHub, npm or GUSTA for VS Code 0.2.3. Existing website links forward to the same page on the new domain.
+
 ## 0.23.7
 
 Released: 2026-12-17.
