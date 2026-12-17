@@ -1,6 +1,6 @@
 # CLI와 설치
 
-[README](../README.ko.md) · [개발 흐름](workflow.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · **CLI**
+[홈페이지](https://gusta.haeram.me/ko/) · [README](../README.ko.md) · [개발 흐름](workflow.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · **CLI**
 
 ## 터미널 화면
 

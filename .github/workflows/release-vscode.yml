@@ -118,7 +118,7 @@ jobs:
           cat > notes.md <<EOF
           [Install in VS Code](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) → Open a project → **F1 → GUSTA: Open Chat**
 
-          [CLI $CLI_VERSION and skills]($url/commit/$VERIFIED_SHA) · [Manual VSIX download]($url/releases/download/$tag/gusta.vsix) · [SHA-256]($url/releases/download/$tag/gusta.vsix.sha256)
+          [Website](https://gusta.haeram.me/) · [CLI $CLI_VERSION and skills]($url/commit/$VERIFIED_SHA) · [Manual VSIX download]($url/releases/download/$tag/gusta.vsix) · [SHA-256]($url/releases/download/$tag/gusta.vsix.sha256)
           EOF
           gh release create "$tag" gusta.vsix gusta.vsix.sha256 --repo "$GITHUB_REPOSITORY" \
             --target "$VERIFIED_SHA" --title "GUSTA for VS Code v$VERSION" --notes-file notes.md --latest

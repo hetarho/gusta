@@ -1,4 +1,4 @@
-# <img src="https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta.png" width="36" height="36" alt="" align="center"> GUSTA
+# <img src="https://gusta.haeram.me/assets/img/gusta.png" width="36" height="36" alt="" align="center"> GUSTA
 
 **English** · [한국어](README.ko.md)
 
@@ -17,9 +17,9 @@ Or start in your terminal with Git and Node.js 20+.
 npx @haeram/gusta@latest
 ```
 
-![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-vscode.png)
+![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
-[Terminal](#coordinate-multiple-tools-from-the-terminal) · [Claude Code and Codex](#two-entry-skills) · [Remote SSH](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [Website](https://gusta-cli.netlify.app/)
+[Terminal](#coordinate-multiple-tools-from-the-terminal) · [Claude Code and Codex](#two-entry-skills) · [Remote SSH](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [Website](https://gusta.haeram.me/)
 
 ## Philosophy — we are curators
 
@@ -116,7 +116,7 @@ Run `/gusta config` to see the current settings. The commands below update `spec
 
 ## Coordinate multiple tools from the terminal
 
-![GUSTA terminal home with shortcuts, task status and the message box](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-terminal.png)
+![GUSTA terminal home with shortcuts, task status and the message box](https://gusta.haeram.me/assets/img/gusta-terminal.png)
 
 Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use **Ctrl+G** to bring in other agents.
 

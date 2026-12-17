@@ -1,10 +1,10 @@
 # GUSTA for VS Code
 
-[**Install GUSTA from the Marketplace**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · VS Code 1.106+
+[**Install GUSTA from the Marketplace**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · VS Code 1.106+ · [Website](https://gusta.haeram.me/)
 
 Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question.
 
-![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-vscode.png)
+![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
 Open **작업** in chat to manage work. Click the dots and star in the Activity Bar for Tasks and Config.
 

@@ -1,4 +1,4 @@
-# <img src="https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta.png" width="36" height="36" alt="" align="center"> GUSTA
+# <img src="https://gusta.haeram.me/assets/img/gusta.png" width="36" height="36" alt="" align="center"> GUSTA
 
 [English](README.md) · **한국어**
 
@@ -17,9 +17,9 @@ GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니�
 npx @haeram/gusta@latest
 ```
 
-![VS Code 왼쪽에 GUSTA 작업 목록과 설정, 오른쪽에 채팅이 열린 화면](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-vscode.png)
+![VS Code 왼쪽에 GUSTA 작업 목록과 설정, 오른쪽에 채팅이 열린 화면](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
-[터미널 사용법](#터미널에서-여러-도구에-맡기기) · [Claude Code와 Codex에서 시작](#두-가지-진입-스킬) · [원격 연결](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [홈페이지](https://gusta-cli.netlify.app/ko/)
+[터미널 사용법](#터미널에서-여러-도구에-맡기기) · [Claude Code와 Codex에서 시작](#두-가지-진입-스킬) · [원격 연결](vscode/README.md#remote-ssh-wsl-and-dev-containers) · [홈페이지](https://gusta.haeram.me/ko/)
 
 ## 철학 — 우리는 큐레이터다
 
@@ -118,7 +118,7 @@ GUSTA는 작업별로 테스트하고 커밋한 뒤 변경 사항을 모아 통�
 
 ## 터미널에서 여러 도구에 맡기기
 
-![GUSTA 터미널 홈에 표시된 바로 가기, 작업 현황과 메시지 입력창](https://raw.githubusercontent.com/hetarho/gusta/main/site/assets/img/gusta-terminal.png)
+![GUSTA 터미널 홈에 표시된 바로 가기, 작업 현황과 메시지 입력창](https://gusta.haeram.me/assets/img/gusta-terminal.png)
 
 **Ctrl+O**로 프로젝트를 열고 로그인한 대화 도구를 고르세요. **Ctrl+G**로 다른 에이전트도 부를 수 있습니다.
 

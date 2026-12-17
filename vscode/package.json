@@ -7,6 +7,7 @@
   "icon": "gusta.png",
   "galleryBanner": {"color": "#2b1b11", "theme": "dark"},
   "license": "MIT",
+  "homepage": "https://gusta.haeram.me/",
   "repository": {"type": "git", "url": "https://github.com/hetarho/gusta.git", "directory": "vscode"},
   "engines": {"vscode": "^1.106.0"},
   "extensionKind": ["ui", "workspace"],
