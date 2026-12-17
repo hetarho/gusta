@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -51,11 +51,12 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     reading = true
     try {
       while (queued && !disposed) {
-        const { work, request } = queued
+        const { work, request, fingerprint: previous } = queued
         queued = null
         try {
           const result = editorMonitor(await workMonitor({ targetRoot: root, work }))
-          send({ type: 'monitor', request, result })
+          const fingerprint = createHash('sha256').update(JSON.stringify(result)).digest('hex')
+          send({ type: 'monitor', request, fingerprint, ...(fingerprint === previous ? { unchanged: true } : { result }) })
         } catch (error) {
           send({ type: 'monitor', request, error: plain(error.message).slice(0, 800) })
         }

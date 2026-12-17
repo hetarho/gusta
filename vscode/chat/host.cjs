@@ -46,7 +46,8 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
   function accept(event) {
     switch (event.type) {
       case 'monitor':
-        post({ type: 'monitor', generation, request: event.request, result: event.result, error: event.error })
+        post({ type: 'monitor', generation, request: event.request, result: event.result, error: event.error,
+          fingerprint: event.fingerprint, unchanged: event.unchanged })
         return
       case 'ready':
         state.connection = 'ready'
@@ -78,6 +79,7 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
         break
       case 'answer':
         state.active = false
+        state.scouts = []
         state.partial = ''
         state.approval = event.approval
         state.canShare = event.canShare
@@ -154,7 +156,9 @@ function chatController({ vscode, cli, protocol, refresh, post, connect = connec
     if (state.connection !== 'ready') return
     if (message.type === 'monitor' && Number.isSafeInteger(message.request) &&
         (message.work === null || typeof message.work === 'string' && message.work.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(message.work))) {
-      return channel.send({ type: 'monitor', request: message.request, work: message.work })
+      const { fingerprint } = message
+      return channel.send({ type: 'monitor', request: message.request, work: message.work,
+        ...(typeof fingerprint === 'string' && /^[0-9a-f]{64}$/.test(fingerprint) ? { fingerprint } : {}) })
     }
     if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
     if (state.active) return

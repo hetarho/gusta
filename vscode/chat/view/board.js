@@ -58,7 +58,7 @@ function workPanel() {
     if (!ready || document.hidden || (!viewing && !watch)) return
     $('#reload').disabled = true
     if (!snapshot) notice.textContent = '작업을 불러오는 중…'
-    send('monitor', { work: selected, request: ++request })
+    send('monitor', { work: selected, request: ++request, fingerprint: previous })
     timer = setTimeout(() => {
       $('#reload').disabled = false
       notice.textContent = '응답이 지연됩니다. 연결을 확인한 후 새로 고침을 눌러 주세요.'
@@ -380,7 +380,7 @@ function workPanel() {
       if (selected) board.append(action('프로젝트 전체로 돌아가기', () => switchGroup(null)))
       return
     }
-    const data = message.result
+    const data = message.unchanged && previous && previous === message.fingerprint ? snapshot : message.result
     if (!data || data.work !== selected) return
     snapshot = data
     const questions = data.groups.reduce((count, g) => count + g.questions, 0)
@@ -388,9 +388,8 @@ function workPanel() {
     $('#badge').hidden = !questions
     watch = data.groups.some(g => g.state === 'running')
     notice.textContent = (watch ? '자동 갱신 중' : '마지막 갱신') + ' · ' + when(Date.now())
-    const next = JSON.stringify(data)
-    if (previous !== next) draw(data)
-    previous = next
+    if (!message.unchanged) draw(data)
+    previous = message.fingerprint || ''
     if (watch || viewing && selected) timer = setTimeout(refresh, watch ? 5000 : 15000)
   }
   return { sync, receive, completed, visible, chat }
