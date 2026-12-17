@@ -41,7 +41,17 @@ test('right-hand Chat has a dedicated view and a strict webview policy', () => {
   const script = readFileSync(new URL('../vscode/chat/view/main.js', import.meta.url), 'utf8')
   assert.doesNotMatch(script, /innerHTML|outerHTML|eval\(|document\.write/)
   assert.doesNotMatch(readFileSync(new URL('../vscode/chat/view/picker.js', import.meta.url), 'utf8'), /innerHTML|outerHTML|eval\(|document\.write/)
-  assert.match(page, /picker\.js/)
+  for (const name of ['picker', 'localization', 'gallery', 'menus']) {
+    assert.ok(page.includes(name + '.js'))
+    const code = readFileSync(new URL('../vscode/chat/view/' + name + '.js', import.meta.url), 'utf8')
+    assert.doesNotMatch(code, /innerHTML|outerHTML|eval\(|document\.write/)
+  }
+  assert.match(page, /id="galleryTab"/)
+  for (const id of ['actions', 'history', 'newChat', 'pickFiles', 'share', 'retry', 'crosscheck']) {
+    assert.equal(page.split('id="' + id + '"').length, 2)
+    assert.ok(page.includes('<button id="' + id + '"'))
+  }
+  assert.match(page, /lang="en"/)
 })
 
 function transport() {
@@ -112,7 +122,7 @@ test('an explicit coordinator model reaches the remote host and must be acknowle
   t.emit({ type: 'ready', provider })
   await tick()
   assert.equal(t.events.at(-1).type, 'fatal')
-  assert.match(t.events.at(-1).text, /모델/)
+  assert.match(t.events.at(-1).text, /selected model/)
 })
 
 test('the selected access mode is bound to the opening frame and must match the CLI response', async () => {
@@ -172,21 +182,22 @@ test('the local channel uses the bundled CLI in the selected folder without a sh
 })
 
 function controller(folders = [local]) {
-  const state = [], handlers = [], sent = [], closed = [], actions = [], notices = []
+  const state = [], handlers = [], sent = [], closed = [], actions = [], notices = [], openings = []
   const workspace = { workspaceFolders: folders, isTrusted: true }
   const window = { showWorkspaceFolderPick: async () => workspace.workspaceFolders.at(-1) }
   const vscode = { workspace, window, commands: { executeCommand: name => actions.push(name) } }
-  const chat = host.chatController({ vscode, post: event => state.push(structuredClone(event)), refresh() {},
+  const chat = host.chatController({ vscode, protocol, post: event => state.push(structuredClone(event)), refresh() {},
     onQuestions(questions) { notices.push(questions) },
-    connect({ folder, provider, receive }) {
+    connect({ folder, provider, model, conversation, receive }) {
       handlers.push(receive)
+      openings.push({ folder: folder.name, provider, model, conversation })
       receive({ type: 'ready', provider: provider || 'claude', name: folder.name })
       return { send(message) { sent.push([folder.name, message]) }, dispose() { closed.push(folder.name) } }
     },
   })
   const current = () => state.at(-1)
   const send = (type, extra) => chat.receive({ type, generation: current().generation, ...extra })
-  return { chat, handlers, sent, closed, actions, current, send, workspace, notices }
+  return { chat, handlers, sent, closed, actions, current, send, workspace, notices, vscode, openings }
 }
 
 test('decision indicators survive hidden views, hide question text and reset with the connection', async () => {
@@ -298,4 +309,186 @@ test('the work picker closes over transitive dependencies and lanes and flags un
   tasks[0].assignment = { group: 'other' }
   assert.deepEqual([...select(tasks, ['T003']).blocked], ['T001'])
   assert.deepEqual([...select(tasks, ['T099']).blocked], ['T099'])
+})
+
+test('choices stay provider-independent and revision-bound, with no chat turns, commands or paths', async () => {
+  const c = controller([remote])
+  await c.send('ready')
+  const list = { request: 1, action: 'list' }
+  await c.send('choices', list)
+  assert.equal(c.sent.length, 0, 'older CLI has no Choices channel')
+  const emit = c.handlers[0]
+  emit({ type: 'ready', choices: true, delegate: true })
+  assert.equal(c.current().delegate, true)
+  assert.equal(c.current().provider, undefined)
+  await c.send('choices', { ...list, command: 'ignored', cwd: '/outside' })
+  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...list }])
+  const id = 'yammy:demo', revision = 'a'.repeat(64)
+  const options = [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two' }]
+  const group = { kind: 'yammy', title: 'demo', id, revision, options, selected: [] }
+  const showcase = { ...group, kind: 'showcase', id: 'showcase:one' }
+  emit({ type: 'choices', request: 1, result: { groups: [group, showcase] } })
+  const select = { request: 2, action: 'select', id, revision, selected: ['one', 'two'] }
+  for (const extra of [
+    { id: 'yammy:other' }, { revision: 'b'.repeat(64) }, { selected: ['one', 'one'] },
+    { selected: ['unknown'] }, { selected: [] }, { selected: 'one' }, { id: showcase.id },
+    { action: 'prepare' }, { action: 'finish' }, { generation: -1 },
+  ]) await c.send('choices', { ...select, ...extra })
+  assert.equal(c.sent.length, 1)
+  await c.send('choices', { ...select, command: 'ignored', prompt: 'ignored', targetRoot: '/' })
+  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...select }])
+  const saved = { ...group, selected: select.selected, revision: 'c'.repeat(64) }
+  emit({ type: 'choices', request: 2, result: { groups: [saved] } })
+  const prepare = { request: 3, action: 'prepare', id, revision: saved.revision }
+  c.vscode.window.showWarningMessage = async () => undefined
+  await c.send('choices', prepare)
+  assert.equal(c.current().cancelled, true)
+  assert.equal(c.sent.length, 2)
+  c.vscode.window.showWarningMessage = async (question, options, accept) => {
+    assert.ok(options.modal)
+    assert.match(options.detail, /One/)
+    return accept
+  }
+  await c.send('choices', { ...prepare, selected: ['unknown'], command: 'ignored' })
+  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...prepare }])
+  emit({ type: 'choices', request: 3, result: { groups: [saved] } })
+  await c.send('ready')
+  assert.deepEqual(c.current().messages, [])
+  c.workspace.isTrusted = false
+  await c.send('choices', { ...prepare, request: 4, action: 'dismiss' })
+  assert.equal(c.sent.length, 3)
+  c.chat.dispose()
+})
+
+test('the gallery opens only a requested loopback preview and never leaks its token into webview messages', async () => {
+  const c = controller([remote])
+  const opened = []
+  c.vscode.Uri = { parse: url => ({ authority: new URL(url).host, url }) }
+  c.vscode.env = { openExternal: async uri => { opened.push(uri.url); return true } }
+  await c.send('ready')
+  const emit = c.handlers[0]
+  emit({ type: 'ready', choices: true })
+  const token = 'a'.repeat(48)
+  const valid = 'http://127.0.0.1:4100/' + token + '/'
+  const reply = (request, url) => emit({ type: 'choices', request, result: { url } })
+  reply(1, valid)
+  assert.deepEqual(opened, [])
+  let request = 1
+  for (const invalid of ['command:test', 'https://example.org/', 'http://127.0.0.1:4000/', valid + '?next=bad', valid.replace('4100', '99999')]) {
+    await c.send('choices', { request, action: 'preview' })
+    reply(request++, invalid)
+    assert.deepEqual(opened, [])
+    assert.ok(c.current().error)
+  }
+  await c.send('choices', { request, action: 'preview', url: 'https://example.org/' })
+  reply(request, valid)
+  await tick()
+  assert.deepEqual(opened, [valid])
+  assert.equal(c.current().opened, true)
+  assert.equal(c.current().port, '4100')
+  assert.ok(!JSON.stringify(c.current()).includes(token))
+  reply(request, valid)
+  assert.deepEqual(opened, [valid])
+  await c.send('choices', { request: ++request, action: 'preview' })
+  await c.send('new')
+  reply(request, valid)
+  assert.deepEqual(opened, [valid])
+  c.chat.dispose()
+})
+
+test('language switches without replacing the live channel or approving a pending action', async () => {
+  const c = controller()
+  await c.send('ready')
+  assert.equal(c.current().language, 'en')
+  c.handlers[0]({ type: 'answer', text: 'plan', approval: { id: 'held' } })
+  await c.send('language', { language: 'invalid' })
+  assert.equal(c.sent.length, 0)
+  await c.send('language', { language: 'ko' })
+  assert.deepEqual(c.sent, [[local.name, { type: 'language', language: 'ko' }]])
+  assert.equal(c.current().language, 'ko')
+  assert.equal(c.current().approval.id, 'held')
+  assert.equal(c.handlers.length, 1)
+  c.chat.dispose()
+})
+
+test('provider switches retain the chat and live reports without replaying stored messages', async () => {
+  const c = controller()
+  await c.send('ready')
+  const first = '12345678-1122-1122-1122-112233445566'
+  const second = '11223344-1122-1122-1122-112233445566'
+  const welcome = { type: 'ready', history: true, conversation: first, provider: 'claude', modelSelection: true }
+  const conversations = [first, second].map(id => ({ id, title: 'Hello', provider: 'claude', count: 1, at: new Date().toISOString() }))
+  const messages = [{ who: 'user', text: 'Hello' }, { who: 'claude', text: 'Hi!' }]
+  const snapshot = { type: 'history', conversation: first, conversations, messages }
+  const texts = () => c.current().messages.map(item => item.text)
+  const emit = c.handlers[0]
+  assert.equal(c.openings[0].conversation, undefined)
+  emit(welcome)
+  emit(snapshot)
+  assert.deepEqual(texts(), ['Hello', 'Hi!'])
+  emit({ type: 'start', text: '/board' })
+  await c.send('conversation', { id: second })
+  await c.send('provider', { provider: 'codex' })
+  assert.equal(c.openings.length, 1)
+  emit({ type: 'answer', text: 'Report' })
+  emit({ type: 'start', speaker: 'claude', text: 'Next' })
+  emit({ ...snapshot, updated: true, messages: [...messages, { who: 'user', text: 'Next' }, { who: 'claude', text: 'Reply' }] })
+  emit({ type: 'answer', text: 'Reply' })
+  const live = ['Hello', 'Hi!', '/board', 'Report', 'Next', 'Reply']
+  assert.deepEqual(texts(), live)
+  await c.send('provider', { provider: 'codex', model: 'example' })
+  assert.deepEqual(c.openings[1], { folder: local.name, conversation: first, provider: 'codex', model: 'example' })
+  const next = c.handlers[1]
+  next({ ...welcome, provider: 'codex', model: 'example' })
+  next(snapshot)
+  assert.deepEqual(texts(), live)
+  assert.deepEqual(c.current().conversations, conversations)
+  await c.send('conversation', { id: '../other' })
+  await c.send('conversation', { id: first.replace('123', 'abc') })
+  await c.send('conversation', { id: first })
+  assert.equal(c.openings.length, 2)
+  await c.send('conversation', { id: second })
+  assert.deepEqual(c.openings[2], { folder: local.name, provider: 'codex', model: 'example', conversation: second })
+  assert.deepEqual(texts(), [])
+  c.handlers[2]({ ...welcome, conversation: second, provider: 'codex' })
+  c.handlers[2](snapshot)
+  assert.deepEqual(texts(), [])
+  c.handlers[2]({ ...snapshot, conversation: second, messages: [{ who: 'codex', text: 'Older reply', approval: { id: 'old' } }] })
+  assert.deepEqual(texts(), ['Older reply'])
+  assert.equal(c.current().approval, null)
+  await c.send('new')
+  assert.equal(c.openings[3].conversation, 'new')
+  assert.deepEqual(texts(), [])
+  assert.equal(c.sent.length, 0)
+  c.chat.dispose()
+})
+
+test('Actions are restricted to fixed extension commands and context files from the chosen project', async () => {
+  const c = controller()
+  await c.send('ready')
+  await c.send('project', { action: 'workbench.action.closeWindow' })
+  await c.send('project', { action: 'settings', path: '/other', command: 'workbench.action.closeWindow' })
+  assert.deepEqual(c.actions, ['gusta.editConfig'])
+  const files = [{ name: 'src/code.ts', folder: local }]
+  c.vscode.window.showOpenDialog = async options => {
+    assert.equal(options.defaultUri, local.uri)
+    return files
+  }
+  c.workspace.getWorkspaceFolder = uri => uri.folder
+  c.workspace.asRelativePath = uri => uri.name
+  await c.send('files', { paths: ['/other'] })
+  assert.equal(c.current().type, 'files')
+  assert.deepEqual(c.current().paths, ['src/code.ts'])
+  files.push({ name: 'other', folder: remote })
+  const errors = []
+  c.vscode.window.showErrorMessage = message => errors.push(message)
+  await c.send('files')
+  assert.equal(errors.length, 1)
+  c.workspace.isTrusted = false
+  await c.send('project', { action: 'install' })
+  await c.send('files')
+  assert.equal(errors.length, 1)
+  assert.deepEqual(c.actions, ['gusta.editConfig'])
+  assert.equal(c.sent.length, 0)
+  c.chat.dispose()
 })

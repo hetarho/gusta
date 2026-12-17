@@ -1,0 +1,83 @@
+// Keep choice cards out of the model's transcript. Only submit identifiers
+// bound to the last revision shown by this project's CLI.
+function choiceBridge({ vscode, send, post, current, t }) {
+  let catalog = [], writing = false
+  const pending = new Map()
+  const fail = (request, error) => post({ type: 'choices', request, error })
+  const busy = () => t('Refresh Choices before trying again.', '선택 목록을 새로 고친 뒤 다시 시도하세요.')
+  const valid = (value, length) => typeof value === 'string' && value.length > 0 && value.length <= length && !/[\x00-\x1f\x7f]/.test(value)
+  const available = () => current() && vscode.workspace.isTrusted
+
+  async function request({ action, request, id, revision, selected }) {
+    if (!available() || !Number.isSafeInteger(request) || request < 0 || pending.has(request)) return
+    if (!['list', 'preview', 'select', 'clear', 'prepare', 'dismiss'].includes(action)) return
+    if (writing || pending.size >= 4) return fail(request, busy())
+    const frame = { type: 'choices', request, action }
+    if (action !== 'list' && !(action === 'preview' && id === undefined)) {
+      const group = catalog.find(g => g.id === id)
+      if (!group || !valid(id, 130) || !valid(revision, 64) || !/^[a-f0-9]{64}$/.test(revision) || revision !== group.revision) return fail(request, busy())
+      Object.assign(frame, { id, revision })
+      if (action === 'select') {
+        const ids = new Set(group.options.map(o => o.id))
+        if (!Array.isArray(selected) || !selected.length || selected.length > (group.kind === 'showcase' ? 1 : 64) ||
+            new Set(selected).size !== selected.length || !selected.every(key => valid(key, 160) && ids.has(key))) return fail(request, busy())
+        frame.selected = selected
+      }
+      if (action === 'prepare' && (group.kind !== 'yammy' || !group.selected.length)) return fail(request, busy())
+      if (action === 'prepare' && !group.prepared || action === 'dismiss') {
+        const prepare = action === 'prepare'
+        const accept = prepare ? t('Prepare', '검토 준비') : t('Archive', '보관')
+        const question = prepare ? t('Prepare the saved changes for review?', '저장한 변경을 검토할까요?') : t('Archive this set?', '이 목록을 보관할까요?')
+        const effect = prepare
+          ? t('GUSTA will create an isolated worktree. Your current branch stays unchanged.', '별도 작업 폴더를 만듭니다. 현재 브랜치는 변경하지 않습니다.')
+          : t('This removes the set from Choices and keeps the work.', '선택 목록에서 숨기고 작업 결과는 남깁니다.')
+        const detail = [id, group.title, ...group.options.filter(o => group.selected.includes(o.id)).map(o => '• ' + o.title), '', effect].join('\n')
+        writing = true
+        let answer
+        try { answer = await vscode.window.showWarningMessage(question, { modal: true, detail }, accept) }
+        finally { writing = false }
+        if (!available()) return
+        if (answer !== accept) return post({ type: 'choices', request, cancelled: true })
+        if (!catalog.includes(group)) return fail(request, busy())
+      }
+    }
+    writing = !['list', 'preview'].includes(action)
+    pending.set(request, action)
+    if (send(frame) === false) {
+      pending.delete(request)
+      writing = false
+      fail(request, busy())
+    }
+  }
+
+  async function receive({ request, result, error }) {
+    if (!available() || !pending.has(request)) return
+    const action = pending.get(request)
+    pending.delete(request)
+    if (!['list', 'preview'].includes(action)) writing = false
+    if (error) return fail(request, error)
+    if (action === 'preview') {
+      // A remote host can only ask VS Code to forward this exact form of
+      // loopback gallery URL in response to a user-initiated request.
+      try {
+        if (typeof result?.url === 'string' && /^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[a-f0-9]{48}\/$/.test(result.url) && Number(new URL(result.url).port) > 0) {
+          const uri = vscode.Uri.parse(result.url)
+          // VS Code resolves forwarding when opening the URI. Do not
+          // resolve it a second time, or expose the URL in chat history.
+          if (await vscode.env.openExternal(uri)) return post({ type: 'choices', request, opened: true, port: uri.authority.split(':')[1] })
+        }
+      } catch { /* Do not print a URL containing a preview token. */ }
+      return fail(request, t('Could not open the preview. Refresh and try again.', '미리보기를 열지 못했습니다. 새로 고침 후 다시 시도하세요.'))
+    }
+    if (!Array.isArray(result?.groups) || !result.groups.every(group =>
+      valid(group?.id, 130) && ['sketch', 'showcase', 'yammy'].includes(group.kind) &&
+      /^[a-f0-9]{64}$/.test(group.revision) && typeof group.title === 'string' && Array.isArray(group.selected) &&
+      Array.isArray(group.options) && group.options.every(o => valid(o?.id, 160) && typeof o.title === 'string' &&
+        (o.files === undefined || Array.isArray(o.files))))) return fail(request, busy())
+    catalog = result.groups
+    post({ type: 'choices', request, result })
+  }
+  return { request, receive }
+}
+
+module.exports = { choiceBridge }

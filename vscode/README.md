@@ -4,16 +4,28 @@
 
 Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question.
 
-![GUSTA in VS Code with tasks and settings on the left and chat on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
+![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
-Open **작업** in chat to manage work. Click the dots and star in the Activity Bar for Tasks and Config.
+Open **Tasks** to delegate implementation or **Choices** to compare results. **Actions** opens agent, progress and project controls without typing a command. The language menu at the top of chat switches between English (default) and 한국어. You can also use **F1 → GUSTA: Change Language**. VS Code remembers your preference across projects.
+
+## Choose what to keep
+
+Open **Choices** in a trusted project, even before picking a coordinator. The badge counts sets awaiting your decision. Use **Refresh** to see work completed on another device.
+
+- **Sketch** lets you inspect drafts and select several ideas. Open a preview in your browser to see a wireframe.
+- **Showcase** lets you compare approaches and choose one.
+- **Yammy** lets you review improvements and select several together. After saving your selection, **Prepare for review** creates an isolated worktree for verification. It leaves your current branch unchanged.
+
+**Save selection** records your choices for the coordinator. When project sync is enabled, you can continue from another clone. **Archive** removes a set from the list and keeps the work.
 
 ## Remote SSH, WSL and Dev Containers
 
 <details>
 <summary>Connect chat to a remote project</summary>
 
-Install the extension on your desktop and open the remote folder. In the remote terminal, run `npm install -g @haeram/gusta@latest` to install or update GUSTA. Model selection and worker instructions require CLI 0.23.7 or later. Chat uses [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and the tools signed in on that host.
+Install GUSTA in **local VS Code**, then open the remote folder. Chat needs Node.js 20+, [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and a writable user cache on the remote host. Install Git and sign in to your provider tools there.
+
+Chat works without a global GUSTA install. VS Code transfers the extension’s portable CLI through its remote file system and caches each version by content at `~/.cache/gusta/vscode/<digest>`. Update the extension to update chat. Optional terminal commands fall back to the host’s `gusta` executable if shell integration is unavailable.
 
 </details>
 
@@ -33,25 +45,32 @@ In a multi-root workspace, select a folder before editing or running a command. 
 
 Click the conversation icon next to Tasks or run **GUSTA: Open Chat**. If you moved the primary sidebar to the right, the secondary sidebar follows your VS Code layout.
 
-Open **조정자 선택**, pick Claude, Codex, Google or OpenRouter and choose a model. Claude and Codex suggestions come from the project machine. You can enter a model ID directly or keep the default. Changing the coordinator or model starts a fresh conversation and preserves your unsent draft. Project and global settings stay unchanged. The chosen CLI must be installed and signed in on the project machine. OpenRouter uses `OPENROUTER_API_KEY` and either your chosen `owner/model` or `OPENROUTER_MODEL` there.
+Open **Coordinator**, pick Claude, Codex, Google or OpenRouter and choose a model. Claude and Codex suggestions come from the project machine. You can enter a model ID directly or keep the default. Changing the coordinator or model keeps your transcript and unsent draft. Switching providers resets the provider cache. On your next message, the new coordinator receives recent conversation context. Project and global settings stay unchanged. The chosen CLI must be installed and signed in on the project machine. OpenRouter uses `OPENROUTER_API_KEY` and either your chosen `owner/model` or `OPENROUTER_MODEL` there.
 
-For Google, install Antigravity CLI on the project machine and run `agy login`. Selecting Google loads model IDs from `agy models`. For a remote project, update GUSTA CLI to 0.23.9 or later to get Google model suggestions and the Google chat fix.
+For Google, install Antigravity CLI on the project machine and run `agy login`. Selecting Google loads model IDs from `agy models`.
 
-For Claude or Codex, review **조정자 권한** and select **선택 완료**. The suggested mode follows the project's `permission-mode` setting, which defaults to **바이패스** (bypass). In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **편집** limits execution to Claude's `acceptEdits` or Codex's `workspace-write`. **읽기 전용** keeps the coordinator read-only. Click the current mode below the input to change it in a new conversation. This choice does not change worker or research permissions.
+For Claude or Codex, review **Coordinator access** and select **Apply**. The suggested mode follows the project's `permission-mode` setting, which defaults to **Bypass**. In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **Edit** limits execution to Claude's `acceptEdits` or Codex's `workspace-write`. **Read only** keeps the coordinator read-only. Click the current mode below the input to change it. This choice does not change worker or research permissions.
 
-Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. The extension keeps the conversation in memory while the view is hidden. A new conversation clears the current proposal. The provider may have its own session history.
+Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. Use **New chat** to start a separate conversation and **Chat history** to reopen a previous one. GUSTA saves successful conversations on the project machine. Commands, previews, shared reports and failed requests stay out of saved history. Your provider may keep its own history.
 
-Choose **구현** to assign coding tasks to workers. Choose **조사** to compare read-only answers. Each participant can use its own model. Use `/agents` to check availability. Try `/scout claude:sonnet,codex Review the current changes` to preview a research request. Use `/retry` for failed participants or `/crosscheck` to send each participant excerpts of the others’ reports for review. Use `/share Compare the findings` to send the latest local result to the coordinator. These transfers are optional.
+<details>
+<summary>Where chats are saved</summary>
+
+The terminal and VS Code share up to 40 recent chats per checkout in `$XDG_STATE_HOME/gusta/conversations` or `~/.local/state/gusta/conversations`. Each chat retains up to 80 exchanges or 192 KiB. A new coordinator receives up to six recent exchanges within a 48 KB limit on your next message. Choose **Actions → Clear conversation** to remove the current saved chat.
+
+</details>
+
+Choose **Build** to assign implementation. Choose **Research** to compare read-only reports. Select each participant’s provider and model, write your question and review the request. **Retry failed agents** and **Cross-check reports** appear when available. To share a local result with your coordinator, choose **Ask the coordinator to summarize**. You can also use **Actions** to view agent availability, check usage or edit settings.
 
 ## Run work in the background
 
-1. In a Git project with committed GUSTA tasks, optionally type a request in chat, then select **구현**. Choose a group or enter a new name, choose the maximum number of workers and select tasks. The board includes prerequisites and the other tasks in the same lane. Review the proposed scope before creating the worktree.
-2. If a unit check is missing, choose an available script and inspect its contents, including any pre- and post-scripts. That approval registers the check. Running the group requires separate approval.
-3. Choose each worker and its model, a reviewer and a dispatch limit. Edit your request before approving. All workers in this run receive it, within the approved task scope. The worker list repeats in order up to the concurrency limit. Each assignment, review and retry counts toward this limit. Review tool permissions, checks and publication settings before approving. A dispatch limit does not cap billing.
-4. Select a task to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a brief handoff from integrated direct dependencies. Other independent tasks can proceed while a worker waits for a decision.
-5. While chat is connected, click **GUSTA · 질문** in the status bar to open the group with the oldest question. Pick an option or enter a reply and approve it. Replies become part of the work record. A changed question requires a fresh approval.
+1. Open **Tasks** in a Git project with committed GUSTA tasks. Resume an implementation plan or select tasks for a new one. A plan gives the team a separate workspace and a shared review history.
+2. Choose **Review plan** to include prerequisites and review the proposed scope. GUSTA suggests the team. Use **Choose agents and models** to assign workers and a reviewer before reviewing the plan. For manual setup, choose **Set a plan name and worker limit** or type instructions before selecting **Build**.
+3. Approve workspace creation. If asked, choose a check and inspect the script and its pre- and post-scripts. Review agent permissions, checks and publication settings before approving the assignments separately. Each assignment, review and retry counts toward the assignment limit. Costs depend on provider usage.
+4. Follow each task’s progress. Select a task to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a handoff from integrated direct dependencies.
+5. When a worker needs a decision, click **GUSTA · Questions** in the status bar. Pick an option or enter a reply and approve it. Replies become part of the work record. A changed question requires a fresh approval.
 
-Background work continues after chat closes. Open **작업** again or run `gusta work monitor` in a terminal. When only questions remain, a chat-launched runner waits up to two hours without model calls. If the runner has stopped, answer the question and review a new run. Use **실행 중단 요청** to stop a group. The chat stop button interrupts the current response. Check the separate final verification status before treating a completed queue as ready to land.
+Background work continues after chat closes. Open **Tasks** again to see progress and final verification. When only questions remain, a chat-launched runner waits up to two hours without model calls. If the runner has stopped, answer the question and review a new run. Use **Stop run** to stop assignments. The chat stop button interrupts the current response.
 
 ## Support
 

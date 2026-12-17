@@ -1,0 +1,205 @@
+'use strict'
+
+// The user's draft is bound to an exact revision. A refresh can update
+// unrelated sets but must never carry a draft to changed candidates.
+function choiceGallery() {
+  const sets = $('#sets'), cards = $('#cards'), bar = $('#saveBar'), notice = $('#choiceNotice')
+  const drafts = new Map()
+  let ready = false, selected = '', groups = [], warnings = [], request = Date.now(), action, timer
+  const current = () => groups.find(group => group.id === selected)
+  const kind = group => ({ sketch: t('Sketch', '스케치'), showcase: t('Showcase', '쇼케이스'), yammy: 'Yammy' })[group.kind]
+  const button = (text, click, style) => {
+    const node = element('button', text, style)
+    node.onclick = click
+    return node
+  }
+  function report(text, error = false) {
+    notice.textContent = text
+    notice.classList.toggle('warn', error)
+  }
+  function busy(sending) {
+    sets.disabled = !!sending || !groups.length
+    $('#refreshChoices').disabled = !!sending || !ready
+    // Keep untrusted content inert even when a refresh takes a while.
+    cards.inert = bar.inert = !!sending
+    $('#gallery').setAttribute('aria-busy', String(!!sending))
+  }
+  function run(next, picked) {
+    if (!ready || action) return
+    const group = current()
+    const ref = next === 'list' || !group ? {} : { id: group.id, revision: group.revision }
+    action = next
+    busy(true)
+    report(next === 'list' ? t('Refreshing choices…', '선택 목록을 불러오는 중…') : t('Working…', '처리 중…'))
+    send('choices', { request: ++request, action, ...ref, ...(picked ? { selected: picked } : {}) })
+    timer = setTimeout(() => {
+      action = null
+      busy(false)
+      report(t('This is taking longer than expected. Refresh to check the result.', '응답이 늦어지고 있습니다. 새로 고쳐 결과를 확인하세요.'), true)
+    }, 60000)
+  }
+  function indicators() {
+    const pending = groups.filter(group => !group.selected.length)
+    $('#choiceCount').hidden = !pending.length
+    $('#choiceCount').textContent = String(pending.length)
+    $('#pendingChoices').hidden = !pending.length
+    const first = pending[0]
+    if (!first) return
+    const label = pending.length === 1 ? t('Review ' + kind(first) + ' options', kind(first) + ' 후보 고르기')
+      : t('Review ' + pending.length + ' sets of options', '선택할 목록 ' + pending.length + '개 보기')
+    $('#pendingChoices span').textContent = label
+    $('#pendingChoices').onclick = () => { select(first.id); panel.openGallery() }
+  }
+  function footer(group, picked) {
+    const changed = picked.size !== group.selected.length || group.selected.some(id => !picked.has(id))
+    bar.replaceChildren()
+    const count = t(picked.size + ' of ' + group.options.length + ' selected', group.options.length + '개 중 ' + picked.size + '개 선택')
+    const row = element('div', null, 'row')
+    row.append(element('span', count))
+    if (changed) {
+      row.append(button(t('Reset draft', '선택 되돌리기'), () => { drafts.delete(group.id); draw() }))
+    } else if (group.selected.length) {
+      row.append(button(t('Clear selection', '선택 해제'), () => run('clear')))
+    }
+    bar.append(row)
+    if (group.kind === 'yammy' && group.selected.length && !changed) {
+      const text = group.prepared ? t('Show review folder', '검토할 작업 폴더 확인') : t('Prepare for review', '별도 폴더에서 검토 준비')
+      bar.append(button(text, () => run('prepare'), 'primary'))
+    } else {
+      const save = button(!changed && group.selected.length ? t('Selection saved', '선택 저장 완료') : t('Save selection', '선택 저장'),
+        () => run('select', [...picked]), 'primary')
+      save.disabled = !changed || !picked.size || picked.size > 64
+      bar.append(save)
+      if (picked.size > 64) bar.append(element('p', t('Select up to 64 options.', '최대 64개까지 선택하세요.')))
+    }
+  }
+  function optionCard(group, option, picked, index) {
+    const card = element('div', null, 'optionCard')
+    const label = element('label')
+    const control = element('input')
+    control.type = group.kind === 'showcase' ? 'radio' : 'checkbox'
+    control.name = 'candidate'
+    control.checked = picked.has(option.id)
+    control.onchange = () => {
+      if (control.type === 'radio') picked.clear()
+      if (control.checked) picked.add(option.id)
+      else picked.delete(option.id)
+      drafts.set(group.id, { revision: group.revision, picked })
+      footer(group, picked)
+    }
+    const body = element('div')
+    const number = element('span', String(index + 1).padStart(2, '0'), 'ordinal')
+    body.append(number, element('strong', option.title))
+    if (option.summary) body.append(element('p', option.summary))
+    label.append(control, body)
+    card.append(label)
+    if (option.detail || option.files?.length) {
+      const more = element('details')
+      more.append(element('summary', t('Details', '자세히 보기') + (option.files?.length ? t(' · Files ' + option.files.length, ' · 파일 ' + option.files.length + '개') : '')))
+      if (option.detail) more.append(element('div', option.detail))
+      for (const file of option.files ?? []) more.append(element('code', file))
+      card.append(more)
+    }
+    return card
+  }
+  function draw() {
+    indicators()
+    const group = current()
+    sets.replaceChildren()
+    for (const g of groups) {
+      const name = (g.selected.length ? '✓ ' : '') + kind(g) + ' · ' + g.title
+      sets.append(new Option(name, g.id))
+    }
+    sets.value = selected
+    sets.title = ''
+    if (!groups.length) sets.append(new Option(t('Choices', '선택'), ''))
+    sets.disabled = !!action || !groups.length
+    cards.replaceChildren()
+    bar.hidden = !group
+    for (const item of warnings) cards.append(element('div', item, 'warn'))
+    if (!group) {
+      const empty = element('div', null, 'center emptyGallery')
+      empty.append(icon('spark'), element('h2', ready ? t('No choices yet', '아직 고를 후보가 없습니다') : t('Update GUSTA', 'GUSTA 업데이트')),
+        element('p', ready
+          ? t('Saved sketches, showcases and reviewed Yammy improvements appear here. Refresh after finishing work on another device.', '스케치, 쇼케이스, 검토를 마친 Yammy 결과가 여기에 표시됩니다. 다른 기기에서 작업했다면 새로 고치세요.')
+          : t('Update the CLI on the project machine and reconnect to review choices.', '프로젝트가 있는 기기의 CLI를 업데이트한 뒤 다시 연결하세요.')))
+      if (!ready) empty.append(element('code', 'npm install -g @haeram/gusta@latest'))
+      cards.append(empty)
+      return
+    }
+    const picked = drafts.get(group.id)?.picked ?? new Set(group.selected)
+    const label = group.prepared ? t('Ready to review', '검토 준비 완료')
+      : group.selected.length ? t('Saved', '저장 완료') : t('Awaiting selection', '선택 대기')
+    const title = group.kind === 'sketch' ? t('Compare designs', '시안 비교') :
+      group.kind === 'yammy' ? t('Review improvements', '개선 사항 검토') : t('Compare approaches', '구현 방식 비교')
+    const summary = element('div', null, 'setSummary')
+    sets.title = group.title
+    summary.append(element('div', label + (group.shared ? t(' · Shared', ' · 공유') : t(' · This device', ' · 이 기기')), 'eyebrow'), element('h2', title))
+    const how = group.kind === 'showcase' ? t('Pick one approach.', '한 가지 방식을 선택하세요.') :
+      t('Pick one or more options.', '원하는 후보를 모두 고르세요.')
+    summary.append(element('p', group.prepared
+      ? t('Changing your selection keeps the existing review branch · ', '선택을 바꿔도 기존 검토 브랜치를 유지합니다 · ') + group.prepared
+      : how + t(' Saving records your choice without changing this branch.', ' 저장해도 이 브랜치에 바로 반영되지 않습니다.')))
+    const preview = button(t('Open in browser', '브라우저에서 보기'), () => run('preview'), 'preview')
+    preview.prepend(icon('external'))
+    summary.append(preview)
+    cards.append(summary)
+    const grid = element('div', null, 'optionGrid')
+    group.options.forEach((option, i) => grid.append(optionCard(group, option, picked, i)))
+    cards.append(grid, button(t('Archive this set', '이 목록 보관하기'), () => run('dismiss'), 'archive'))
+    footer(group, picked)
+  }
+  function select(id) {
+    selected = id
+    report('')
+    draw()
+    cards.scrollTop = 0
+  }
+  function receive(message) {
+    if (!ready || request !== message.request) return
+    clearTimeout(timer)
+    const op = action
+    action = null
+    busy(false)
+    if (message.error) return report(message.error, true)
+    if (message.cancelled) return report('')
+    if (message.opened) return report(state.remote
+      ? t('If the gallery does not open, forward port ' + message.port + ' in VS Code.', '갤러리가 열리지 않으면 VS Code에서 ' + message.port + ' 포트를 전달하세요.')
+      : t('Opened the gallery. Refresh after making changes.', '브라우저에서 선택 후 새로 고치세요.'))
+    const { result } = message
+    if (!Array.isArray(result?.groups)) return report(t('Refresh Choices.', '선택 목록을 새로 고치세요.'), true)
+    groups = result.groups
+    warnings = Array.isArray(result.warnings) ? result.warnings : []
+    if (op !== 'list') drafts.delete(selected)
+    let stale = false
+    for (const [id, draft] of drafts) {
+      if (groups.find(g => g.id === id)?.revision !== draft.revision) {
+        drafts.delete(id)
+        stale = true
+      }
+    }
+    if (!current()) selected = (groups.find(g => !g.selected.length) ?? groups[0])?.id || ''
+    draw()
+    report(result.notice || (stale ? t('Options changed. Review the new set.', '후보가 변경됐습니다. 다시 확인하세요.') : ''), stale)
+  }
+  function sync({ gate, reset, changed }) {
+    if (reset) {
+      ready = false
+      action = null
+      groups = []
+      warnings = []
+      selected = ''
+      drafts.clear()
+      clearTimeout(timer)
+      report('')
+    }
+    const before = ready
+    ready = !gate && state.connection === 'ready' && state.choices
+    if (reset || changed || before !== ready) draw()
+    if (ready && !before) run('list')
+    busy(!!action)
+  }
+  sets.onchange = () => select(sets.value)
+  $('#refreshChoices').onclick = () => run('list')
+  return { receive, sync, refresh() { run('list') } }
+}

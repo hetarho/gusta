@@ -2,11 +2,11 @@
 const vscode = acquireVsCodeApi()
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
-const names = { claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 'OpenRouter' }
+const names = { claude: 'Claude', codex: 'Codex', google: 'Google · agy', openrouter: 'OpenRouter' }
 const input = $('#input')
 const historyBox = $('#messages')
 let state = {}, team = false, pending = false, keepDraft = false
-let scouts = []
+let scouts = [], files = []
 const send = (type, data = {}) => vscode.postMessage({ type, generation: state.generation, ...data })
 
 function element(tag, text, className) {
@@ -25,10 +25,10 @@ function markdown(parent, text) {
     parent.append(text.slice(start, match.index))
     if (match[1] !== undefined) {
       const code = match[1].replace(/\n$/, '')
-      const copy = element('button', '코드 복사', 'copy')
+      const copy = element('button', t('Copy code', '코드 복사'), 'copy')
       copy.onclick = async () => {
-        try { await navigator.clipboard.writeText(code); copy.textContent = '복사했습니다' }
-        catch { copy.textContent = '직접 선택해 복사하세요' }
+        try { await navigator.clipboard.writeText(code); copy.textContent = t('Copied', '복사했습니다') }
+        catch { copy.textContent = t('Select and copy manually', '직접 선택해 복사하세요') }
       }
       parent.append(element('pre', code), copy)
     } else parent.append(element(match[2] ? 'code' : 'b', match[2] ?? match[3]))
@@ -43,7 +43,7 @@ function renderMessages() {
   thread.replaceChildren()
   thread.dataset.revision = String(state.revision)
   for (const item of state.messages) {
-    const mine = item.who === '나'
+    const mine = item.who === 'user'
     const row = element('article', null, mine ? 'mine' : item.error ? 'error' : '')
     if (!mine) row.append(element('strong', names[item.who] || 'GUSTA'))
     if (mine || item.error || !names[item.who]) row.append(item.text)
@@ -66,13 +66,13 @@ function updateComposer() {
   access.hidden = team || !localTool(state.provider)
   access.disabled = busy
   access.dataset.mode = state.access || ''
-  access.textContent = modeNames[state.access] || (state.defaultAccess ? '권한 선택' : '읽기 전용')
-  access.title = state.defaultAccess ? '조정자 권한 변경 · 새 대화 시작' : '권한을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.'
+  access.textContent = modeName(state.access) || (state.defaultAccess ? t('Access', '권한 선택') : t('Read only', '읽기 전용'))
+  access.title = state.defaultAccess ? t('Change coordinator access', '조정자 권한 변경') : t('Update the project CLI to choose access.', '권한을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.')
   $('#implement').disabled = busy
-  const label = team ? '여러 에이전트에게 보낼 질문' : state.provider ? names[state.provider] + '에게 메시지 보내기' : '메시지를 입력하세요'
+  const label = team ? t('Ask the research team', '여러 에이전트에게 보낼 질문') : state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = label
   $('#submit').disabled = !state.active && (busy || !input.value.trim() || team && !scouts.length)
-  $('#submit').title = state.active ? '응답 중단 (Esc)' : '보내기 (Enter)'
+  $('#submit').title = state.active ? t('Stop (Esc)', '응답 중단 (Esc)') : t('Send (Enter)', '보내기 (Enter)')
   $('#submit').setAttribute('aria-label', $('#submit').title)
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
   $('#retry').hidden = busy || !state.nextRound?.retry || team
@@ -82,27 +82,47 @@ function updateComposer() {
 function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
 function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
 
-const picker = agentPicker(), panel = workPanel()
+const picker = agentPicker(), gallery = choiceGallery(), panel = workPanel(), menus = chatMenus()
 
+function showFiles() {
+  const useFiles = scouts.some(agent => ['google', 'openrouter'].includes(agent.provider))
+  $('#attachments').hidden = !useFiles
+  if (!useFiles) files = []
+  $('#includedFiles').replaceChildren(...files.map(file => {
+    const remove = element('button')
+    remove.append(element('span', file), icon('close'))
+    remove.setAttribute('aria-label', t('Remove ', '제외 · ') + file)
+    remove.onclick = () => { files = files.filter(path => path !== file); showFiles() }
+    return remove
+  }))
+}
 function setScouts(next) {
   scouts = next
-  agentListView($('#participants'), '조사', scouts, 8, setScouts)
+  showFiles()
+  agentListView($('#participants'), 'research', scouts, 8, setScouts)
   updateComposer()
 }
 function startScout(active) {
   team = active
+  if (!active) files = []
   setScouts(scouts)
   input.focus()
 }
 
 function render(next) {
   const reset = state.generation !== next.generation
+  const changed = state.language !== next.language
+  if (changed) {
+    localize(next.language)
+    delete $('#thread').dataset.revision
+  }
   const stick = reset || nearEnd() || !state.active && next.active
   const done = state.active && !next.active
   if (reset) {
     if (!keepDraft) input.value = ''
     keepDraft = false
     team = false
+    files = []
     pending = false
     picker.reset()
     scouts = [{ provider: 'claude' }, { provider: 'codex' }]
@@ -110,33 +130,36 @@ function render(next) {
     delete $('#thread').dataset.revision
   }
   state = next
-  $('#folder span').textContent = state.folder ? (state.remote ? '원격 · ' : '') + state.folder : '프로젝트 선택'
-  $('#folder').title = state.multiple ? '폴더 전환 · 새 대화 시작' : state.folder || '폴더 열기'
+  $('#folder span').textContent = state.folder ? (state.remote ? t('Remote · ', '원격 · ') : '') + state.folder : t('Choose project', '프로젝트 선택')
+  $('#folder').title = state.multiple ? t('Switch projects in a new chat', '폴더 전환 · 새 대화 시작') : state.folder || t('Open folder', '폴더 열기')
   $('#folder').disabled = !!state.active || !state.trusted || !!state.folder && !state.multiple
   const gate = !state.trusted || !state.folder || ['idle','connecting'].includes(state.connection)
   $('#startup').hidden = !gate
-  panel.sync({ gate, reset })
+  if (changed && team) setScouts(scouts)
+  menus.sync({ gate, reset, changed })
+  panel.sync({ gate, reset, changed })
+  gallery.sync({ gate, reset, changed })
   if (gate) {
-    $('#startup p').textContent = !state.trusted ? '이 폴더를 신뢰하면 GUSTA를 사용할 수 있습니다.' : !state.folder ? '대화할 프로젝트를 열어 주세요.' : 'GUSTA에 연결하는 중…'
+    $('#startup p').textContent = !state.trusted ? t('Trust this folder to use GUSTA.', '이 폴더를 신뢰하면 GUSTA를 사용할 수 있습니다.') : !state.folder ? t('Open a project folder to get started.', '대화할 프로젝트를 열어 주세요.') : t('Connecting to GUSTA…', 'GUSTA에 연결하는 중…')
     $('#action').hidden = !!state.trusted && !!state.folder
-    $('#action').textContent = !state.trusted ? '작업 영역 신뢰 관리' : state.multiple ? '프로젝트 선택' : '폴더 열기'
+    $('#action').textContent = !state.trusted ? t('Manage Workspace Trust', '작업 영역 신뢰 관리') : state.multiple ? t('Choose project', '프로젝트 선택') : t('Open folder', '폴더 열기')
     return
   }
   pending = false
   const offline = state.connection === 'offline'
   $('#welcome').hidden = !!state.messages.length || !!state.active || offline
-  showAgent($('#provider'), state, '조정자 선택')
-  $('#provider').setAttribute('aria-label', state.provider ? '조정자 선택 · ' + $('#provider').title : '조정자 선택')
+  showAgent($('#provider'), state, t('Coordinator', '조정자 선택'))
+  $('#provider').setAttribute('aria-label', state.provider ? t('Choose a coordinator · ', '조정자 선택 · ') + $('#provider').title : t('Coordinator', '조정자 선택'))
   if (offline || state.active || state.approval) $('#picker').close()
   $('#reconnect').hidden = !offline
   $('#approval').hidden = !state.approval
   $('#composer').hidden = !!state.approval || offline
   const approval = state.approval
-  if (approval && $('#approval').dataset.id !== approval.id) {
+  if (approval && (changed || $('#approval').dataset.id !== approval.id)) {
     $('#approval').dataset.id = approval.id
     $('#approval pre').textContent = approval.preview
     $('#approval pre').scrollTop = 0
-    $('#approve').textContent = ({ reply: '승인하고 전달', start: '승인하고 만들기', stop: '승인하고 중단', check: '승인하고 등록' })[approval.action] || '승인하고 실행'
+    $('#approve').textContent = ({ reply: t('Approve and send', '승인하고 전달'), start: t('Approve and create', '승인하고 만들기'), stop: t('Approve and stop', '승인하고 중단'), check: t('Approve and save', '승인하고 등록') })[approval.action] || t('Approve and run', '승인하고 실행')
     $('#reject').focus({ preventScroll: true })
   }
   hint(state.error)
@@ -144,8 +167,8 @@ function render(next) {
   $('#waiting').hidden = !state.active
   $('#waiting strong').textContent = names[state.speaker] || 'GUSTA'
   $('#waiting .partial').textContent = state.partial
-  $('#waiting small').textContent = state.scouts.length ? '탐색 결과를 모으는 중…' : state.speaker === 'GUSTA' ? '처리 중…' : '답변을 기다리는 중…'
-  const status = { running: '탐색 중', completed: '완료', failed: '실패', cancelled: '중단' }
+  $('#waiting small').textContent = state.scouts.length ? t('Collecting reports…', '탐색 결과를 모으는 중…') : state.speaker === 'GUSTA' ? t('Working…', '처리 중…') : t('Waiting for a response…', '답변을 기다리는 중…')
+  const status = { running: t('Researching', '탐색 중'), completed: t('Done', '완료'), failed: t('Failed', '실패'), cancelled: t('Stopped', '중단') }
   $('#scouts').replaceChildren(...state.scouts.map(slot => {
     const row = element('div', '#' + slot.slot + '  ' + names[slot.provider] + (slot.model ? ' · ' + slot.model : ''))
     row.append(element('span', status[slot.status]))
@@ -153,7 +176,7 @@ function render(next) {
   }))
   updateComposer()
   if (stick) scrollEnd()
-  if ((done || reset || state.connection === 'ready' && !state.messages.length) && !panel.visible() && !$('#picker').open) input.focus()
+  if ((done || reset || !changed && state.connection === 'ready' && !state.messages.length) && !$('#chat').hidden && !$('#picker').open) input.focus()
 }
 
 function submit(text, fromInput = false, expectedDecision) {
@@ -161,10 +184,11 @@ function submit(text, fromInput = false, expectedDecision) {
   if (!text || state.active || state.approval || pending || state.connection !== 'ready') return
   if (fromInput && team) {
     const tools = scouts.map(agentToken)
-    if (!tools.length) return hint('한 개 이상의 도구를 선택해 주세요.')
-    text = '/scout ' + tools.join(',') + ' ' + text
+    if (!tools.length) return hint(t('Choose at least one agent.', '한 개 이상의 도구를 선택해 주세요.'))
+    if (/^--context(?:\s|$)/.test(text)) return hint(t('Choose files using the file picker.', '파일 선택 버튼으로 파일을 추가하세요.'))
+    text = '/scout ' + tools.join(',') + files.map(file => ' --context ' + file).join('') + ' ' + text
   }
-  if (text.length > 24000) return hint('한 번에 24,000자까지 보낼 수 있습니다.')
+  if (text.length > 24000) return hint(t('Messages can contain up to 24,000 characters.', '한 번에 24,000자까지 보낼 수 있습니다.'))
   if (!text.startsWith('/') && (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access)) {
     $('#provider').click()
     return
@@ -173,6 +197,7 @@ function submit(text, fromInput = false, expectedDecision) {
   if (fromInput) {
     input.value = ''
     team = false
+    files = []
   }
   pending = true
   updateComposer()
@@ -184,6 +209,11 @@ window.addEventListener('message', event => {
   if (message.type === 'focus') panel.chat()
   if (message.generation === state.generation) {
     if (message.type === 'models') picker.receive(message.models)
+    if (message.type === 'files' && team && !state.active && !pending) {
+      files = [...new Set([...files, ...message.paths])]
+      showFiles()
+    }
+    if (message.type === 'choices') gallery.receive(message)
     if (message.type === 'monitor') panel.receive(message)
     if (message.type === 'questions') panel.questions(message.count)
     if (message.type === 'showQuestions') panel.jump(message.work)
@@ -195,20 +225,22 @@ window.addEventListener('message', event => {
     if (stick) scrollEnd()
   }
 })
+$('#language').onchange = () => send('language', { language: $('#language').value })
 $('#folder').onclick = () => send('folder')
 $('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
-$('#access').onclick = $('#provider').onclick = () => picker.open('조정자', state, choice => {
+$('#access').onclick = $('#provider').onclick = () => picker.open('coordinator', state, choice => {
   if (choice.provider === state.provider && choice.model === state.model && choice.access === state.access) return input.focus()
   keepDraft = true
   send('provider', choice)
 })
-$('#reconnect').onclick = () => send('new')
+$('#reconnect').onclick = () => send('reconnect')
+$('#pickFiles').onclick = () => send('files')
 $('#team').onclick = () => startScout(!team)
 $('#invite').onclick = () => startScout(true)
 $('#endScout').onclick = () => startScout(false)
 $('#implement').onclick = $('#openBoard').onclick = () => { startScout(false); panel.assign(input.value.trim()) }
 for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
-$('#share').onclick = () => submit('/share 공통점과 의견 차이를 구분해서 정리하고 다음 단계를 추천해 줘')
+$('#share').onclick = () => submit('/share ' + t('Summarize points of agreement, disagreements and your recommendation.', '공통점과 의견 차이를 구분하고 다음 단계를 추천해 줘'))
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })
 $('#reject').onclick = () => send('decision', { id: state.approval?.id, approve: false })
 $('#submit').onclick = () => state.active ? send('interrupt') : submit(input.value, true)

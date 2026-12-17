@@ -1,8 +1,11 @@
 const { randomBytes } = require('node:crypto')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
+const { choiceBridge } = require('./choices.cjs')
+const { displayLanguage } = require('./language.cjs')
 const { connectChat } = require('./channel.cjs')
 
+const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const tools = ['claude', 'codex', 'google', 'openrouter']
 
 function chatPage(webview, vscode) {
@@ -11,23 +14,24 @@ function chatPage(webview, vscode) {
   const resource = file => webview.asWebviewUri(vscode.Uri.file(path.join(directory, file))).toString()
   webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.file(directory)] }
   const mark = readFileSync(path.join(__dirname, '..', 'gusta.svg'), 'utf8')
-  const values = { nonce, mark, source: webview.cspSource, style: resource('style.css'), script: resource('main.js'), board: resource('board.js'), picker: resource('picker.js') }
-  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|mark|source|style|script|board|picker)}}/g, (_, key) => values[key])
+  const values = { nonce, mark, source: webview.cspSource, style: resource('style.css'), script: resource('main.js'), board: resource('board.js'), picker: resource('picker.js'), gallery: resource('gallery.js'), localization: resource('localization.js'), menus: resource('menus.js') }
+  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|mark|source|style|script|board|picker|gallery|localization|menus)}}/g, (_, key) => values[key])
 }
 
 // The extension host owns the conversation. Hiding or rebuilding the webview
 // must never reissue a question, revive a stale approval or lose a running turn.
-function chatController({ vscode, cli, protocol, refresh, post, onQuestions = () => {}, connect = connectChat }) {
+function chatController({ vscode, cli, protocol, refresh, post, onQuestions = () => {}, connect = connectChat, language = displayLanguage() }) {
+  const { t } = language
   const { workspace, window, commands } = vscode
   const folders = () => workspace.workspaceFolders ?? []
-  let folder, channel, generation = 0, disposed = false
-  const blank = () => ({ messages: [], scouts: [], revision: 0, approval: null, canShare: false, active: false,
+  let folder, channel, gallery, generation = 0, disposed = false
+  const blank = () => ({ conversations: [], messages: [], scouts: [], revision: 0, approval: null, canShare: false, active: false,
     provider: null, connection: 'idle', error: '', partial: '' })
   let state = blank()
 
   function render() {
     if (disposed) return
-    const base = { type: 'state', trusted: workspace.isTrusted, multiple: folders().length > 1,
+    const base = { type: 'state', language: language.value, trusted: workspace.isTrusted, multiple: folders().length > 1,
       folder: folder?.name ?? null, remote: folder?.uri.scheme === 'vscode-remote', generation }
     post(base.trusted && folder ? { ...base, ...state } : base)
   }
@@ -54,6 +58,9 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         post({ type: 'questions', generation, count: state.questions?.count || 0 })
         return
       }
+      case 'choices':
+        if (state.choices) return gallery.receive(event)
+        return
       case 'monitor':
         post({ type: 'monitor', generation, request: event.request, result: event.result, error: event.error,
           fingerprint: event.fingerprint, unchanged: event.unchanged })
@@ -66,8 +73,26 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
         state.googleModels = event.googleModels === true
+        state.history = event.history === true && uuid(event.conversation)
+        if (state.history) state.conversation = event.conversation
+        state.choices = event.choices === true
+        state.delegate = event.delegate === true
         state.project = event.name
         break
+      case 'history': {
+        if (!state.history || event.conversation !== state.conversation || !Array.isArray(event.conversations)) return
+        state.historyUnavailable = event.historyUnavailable === true
+        state.conversations = event.conversations.filter(chat => uuid(chat?.id) && typeof chat.title === 'string' && typeof chat.at === 'string')
+          .map(({ id, title, at, count, provider }) => ({ id, title, at, count, provider }))
+        // Only populate an empty view on connect. Live turns arrive via
+        // start/answer and can contain transient reports and approvals.
+        if (!event.updated && !state.messages.length && !state.active && Array.isArray(event.messages)) {
+          state.messages = event.messages.filter(item => typeof item?.text === 'string' && typeof item.who === 'string')
+            .map(({ who, text, error }) => ({ who, text, error: !!error }))
+          state.revision++
+        }
+        break
+      }
       case 'models':
         post({ type: 'models', generation, models: event.models })
         return
@@ -79,11 +104,11 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.partial = ''
         if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
           append('GUSTA', state.approval.preview)
-          append('나', event.text === '/approve' ? '실행 승인' : '제안 취소')
+          append('user', event.text === '/approve' ? t('Approved', '실행 승인') : t('Cancelled', '제안 취소'))
         } else if (event.text === '/clear') {
           state.messages = []
           state.revision++
-        } else append('나', event.text)
+        } else append('user', event.text)
         state.approval = null
         break
       case 'progress':
@@ -131,18 +156,25 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     channel?.dispose()
     channel = undefined
   }
-  function start(provider, model, access) {
+  function start(provider, model, access, conversation, carry = false) {
+    // Preserve visible text across a provider switch or reconnect even if
+    // an older remote CLI does not support persistent project history.
+    const previous = carry ? state.messages : []
     close()
     const current = generation
     state = blank()
     if (!workspace.isTrusted || !folder || !folders().includes(folder) || disposed) return render()
+    state.messages = previous
+    state.conversation = conversation
     state.connection = 'connecting'
     state.provider = provider
     state.model = model
     state.access = access
     render()
     try {
-      channel = connect({ vscode, cli, protocol, folder, provider, model, access, receive(event) {
+      gallery = choiceBridge({ vscode, t, current: () => current === generation && !disposed && state.connection === 'ready',
+        send: frame => channel.send(frame), post: event => { if (generation === current) post({ ...event, generation }) } })
+      channel = connect({ vscode, cli, protocol, folder, provider, model, access, language, conversation, receive(event) {
         if (current === generation && !disposed && workspace.isTrusted) accept(event)
       } })
     } catch (error) {
@@ -157,10 +189,29 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   }
   async function chooseFolder() {
     if (!folders().length) return commands.executeCommand('workbench.action.files.openFolder')
-    const picked = await window.showWorkspaceFolderPick({ placeHolder: 'GUSTA에서 대화할 프로젝트를 선택하세요.' })
+    const picked = await window.showWorkspaceFolderPick({ placeHolder: t('Choose a project for GUSTA.', 'GUSTA에서 대화할 프로젝트를 선택하세요.') })
     if (!picked || picked === folder || !folders().includes(picked) || disposed || state.active) return
     folder = picked
     start()
+  }
+  async function changeLanguage(next) {
+    if (disposed || !await language.set(next)) return
+    if (state.connection === 'ready') channel.send({ type: 'language', language: language.value })
+    refresh()
+    onQuestions(state.questions)
+    render()
+  }
+  async function chooseFiles() {
+    const source = folder, turn = generation
+    const files = await window.showOpenDialog({ defaultUri: source.uri, canSelectFiles: true, canSelectFolders: false,
+      canSelectMany: true, openLabel: t('Include committed files', '커밋된 파일 포함') })
+    if (!files || disposed || turn !== generation || !workspace.isTrusted || folder !== source) return
+    const paths = files.map(uri => workspace.getWorkspaceFolder(uri) === source ? workspace.asRelativePath(uri, false).replaceAll('\\', '/') : '')
+    if (paths.length > 64 || paths.some(file => !file || /\s/.test(file) || file.startsWith('-'))) {
+      return window.showErrorMessage(t('Choose up to 64 project files with no spaces or leading hyphens in their paths.',
+        '이 프로젝트에서 경로에 공백이 없고 하이픈으로 시작하지 않는 파일을 최대 64개 고르세요.'))
+    }
+    post({ type: 'files', generation, paths })
   }
   async function receive(message) {
     if (disposed || !message || typeof message.type !== 'string') return
@@ -170,12 +221,32 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       return
     }
     if (message.generation !== generation) return
+    if (message.type === 'language') return changeLanguage(message.language)
     if (message.type === 'trust') return commands.executeCommand('workbench.trust.manage')
     if (!workspace.isTrusted) return
     if (message.type === 'folder' && !state.active) return chooseFolder()
     if (!folder || !folders().includes(folder)) return
-    if (message.type === 'new' && !state.active) return start(state.provider, state.model, state.access)
+    if (message.type === 'new' && !state.active) return start(state.provider, state.model, state.access, 'new')
+    if (message.type === 'reconnect' && state.connection === 'offline') return start(state.provider, state.model, state.access, state.conversation, true)
+    if (message.type === 'project') {
+      // Only named extension controls. Never execute an arbitrary command
+      // supplied by a webview or send it untrusted arguments.
+      switch (message.action) {
+        case 'settings': return commands.executeCommand('gusta.editConfig')
+        case 'globalSettings': return commands.executeCommand('gusta.editGlobalConfig')
+        case 'tasks': return commands.executeCommand('gusta.showSidebar')
+        case 'install': return commands.executeCommand('gusta.install')
+        case 'check': return commands.executeCommand('gusta.check')
+      }
+      return
+    }
     if (state.connection !== 'ready') return
+    if (message.type === 'files' && !state.active && !state.approval) return chooseFiles()
+    if (message.type === 'conversation' && !state.active && !state.approval && state.history &&
+        uuid(message.id) && message.id !== state.conversation && state.conversations.some(chat => chat.id === message.id)) {
+      return start(state.provider, state.model, state.access, message.id)
+    }
+    if (message.type === 'choices' && state.choices) return gallery.request(message)
     if (message.type === 'models' && state.modelSelection) {
       if (message.provider === undefined) return channel.send({ type: 'models' })
       if (message.provider === 'google' && state.googleModels) return channel.send({ type: 'models', provider: 'google' })
@@ -185,7 +256,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       if (message.model !== undefined && (!state.modelSelection || !protocol.validChatModel(message.provider, message.model))) return
       if (message.access !== undefined && (!state.defaultAccess || !['claude', 'codex'].includes(message.provider) ||
           !['plan', 'acceptEdits', 'bypass'].includes(message.access))) return
-      return start(message.provider, message.model, message.access)
+      return start(message.provider, message.model, message.access, state.conversation, true)
     }
     if (message.type === 'monitor' && Number.isSafeInteger(message.request) &&
         (message.work === null || typeof message.work === 'string' && message.work.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(message.work))) {
@@ -206,19 +277,20 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   }
   resetFolders()
   return {
-    receive, render, resetFolders,
+    receive, render, resetFolders, changeLanguage,
     showQuestions() {
       if (!disposed && workspace.isTrusted && state.questions) post({ type: 'showQuestions', generation, work: state.questions.work })
     },
     newChat() {
-      if (state.active) return window.showInformationMessage('진행 중인 응답을 먼저 중단하세요.')
-      start(state.provider, state.model, state.access)
+      if (state.active) return window.showInformationMessage(t('Stop the current response first.', '진행 중인 응답을 먼저 중단하세요.'))
+      start(state.provider, state.model, state.access, 'new')
     },
     dispose() { disposed = true; close() },
   }
 }
 
-function registerChat({ context, vscode, cli, protocol, refresh }) {
+function registerChat({ context, vscode, cli, protocol, refresh, language }) {
+  const { t } = language
   let current, indicator
   const post = message => current?.webview.postMessage(message)
   function onQuestions(questions) {
@@ -227,13 +299,13 @@ function registerChat({ context, vscode, cli, protocol, refresh }) {
       indicator = vscode.window.createStatusBarItem('gusta.questions', vscode.StatusBarAlignment.Left, 1)
       indicator.name = 'GUSTA Questions'
       indicator.command = 'gusta.showQuestions'
-      indicator.tooltip = '답변을 기다리는 가장 오래된 질문 열기'
       context.subscriptions.push(indicator)
     }
-    indicator.text = '$(comment-discussion) GUSTA · 질문 ' + questions.count
+    indicator.tooltip = t('Open the oldest unanswered question', '답변을 기다리는 가장 오래된 질문 열기')
+    indicator.text = '$(comment-discussion) GUSTA · ' + t('Questions ', '질문 ') + questions.count
     indicator.show()
   }
-  const controller = chatController({ vscode, cli, protocol, refresh, post, onQuestions })
+  const controller = chatController({ vscode, cli, protocol, refresh, post, onQuestions, language })
   const provider = {
     resolveWebviewView(view) {
       current = view
@@ -257,7 +329,7 @@ function registerChat({ context, vscode, cli, protocol, refresh }) {
     await vscode.commands.executeCommand('gusta.chat.focus')
     post({ type: 'focus' })
   }
-  return { open, async newChat() { await open(); await controller.newChat() } }
+  return { open, changeLanguage: controller.changeLanguage, async newChat() { await open(); await controller.newChat() } }
 }
 
 module.exports = { registerChat, chatController, chatPage }
