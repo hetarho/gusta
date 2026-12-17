@@ -13,7 +13,7 @@ const noop = () => {}
 const folder = root => ({ name: path.basename(root), uri: { fsPath: root } })
 
 // Only the editor API is simulated. Views, edits and command previews use the package.
-async function host(t, trusted = true) {
+async function host(t, trusted = true, globalState) {
   const { root, temporary } = await fixture(t, 1)
   const prior = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temporary, 'config')
@@ -44,7 +44,7 @@ async function host(t, trusted = true) {
       createTerminal: options => ({ show: () => terminals.push(options), sendText: text => { options.sent = text } }),
     },
   }
-  await extension.activate({ subscriptions: [] }, api, pkg)
+  await extension.activate({ subscriptions: [], globalState }, api, pkg)
   return { root, temporary, views, commands, workspace, answers, terminals, messages, actions }
 }
 
@@ -109,7 +109,7 @@ test('VS Code confirms install and scoped settings, restores inheritance, and la
   answers.push('Install')
   await commands['gusta.install']()
   await commands['gusta.check']()
-  assert.match(messages.at(-1), /스킬 동기화 상태 정상/)
+  assert.match(messages.at(-1), /Skills in sync|스킬 동기화 상태 정상/)
   await commands['gusta.terminalChat']()
   assert.equal(terminals[0].shellPath, 'node')
   assert.deepEqual(terminals[0].shellArgs.slice(1), ['tui', '--chat'])
@@ -170,4 +170,21 @@ test('locally installed sidebar uses remote URIs, never local paths, for board, 
     assert.equal(terminal.cwd, uri)
     assert.equal(terminal.shellPath, undefined)
   }
+})
+
+test('English is the default and the VS Code language preference follows the user across projects', async t => {
+  const values = new Map()
+  const store = { get: key => values.get(key), update: async (key, value) => values.set(key, value) }
+  const first = await host(t, false, store)
+  const label = async one => (await one.views['gusta.tasks'].getChildren())[0].label
+  assert.equal(await label(first), 'Manage Workspace Trust')
+  first.answers.push('한국어')
+  await first.commands['gusta.changeLanguage']()
+  assert.equal(await label(first), '작업 영역 신뢰 관리')
+  const other = await host(t, false, store)
+  assert.equal(await label(other), '작업 영역 신뢰 관리')
+  other.answers.push('English')
+  await other.commands['gusta.changeLanguage']()
+  assert.equal(await label(other), 'Manage Workspace Trust')
+  assert.deepEqual([...first.terminals, ...other.terminals], [])
 })

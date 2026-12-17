@@ -31,6 +31,7 @@
       ]
     },
     "commands": [
+      {"command": "gusta.changeLanguage", "title": "Change Language", "category": "GUSTA", "icon": "$(globe)"},
       {"command": "gusta.showSidebar", "title": "Show Sidebar", "category": "GUSTA"},
       {"command": "gusta.openChat", "title": "Open Chat", "category": "GUSTA", "icon": "$(comment-discussion)"},
       {"command": "gusta.newChat", "title": "New Chat", "category": "GUSTA", "enablement": "isWorkspaceTrusted", "icon": "$(add)"},
@@ -45,6 +46,7 @@
     ],
     "menus": {
       "view/title": [
+        {"command": "gusta.changeLanguage", "when": "view == gusta.config || view == gusta.chat", "group": "language@1"},
         {"command": "gusta.open", "when": "view == gusta.tasks", "group": "navigation@1"},
         {"command": "gusta.openChat", "when": "view == gusta.tasks", "group": "navigation@2"},
         {"command": "gusta.newChat", "when": "view == gusta.chat", "group": "navigation@1"},

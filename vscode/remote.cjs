@@ -1,6 +1,6 @@
 // A local UI extension sees remote folders as URIs. Never use their fsPath in
 // local Git, node:fs, a Node child process, or a shell command string.
-function remoteProject(vscode, load) {
+function remoteProject(vscode, load, t) {
   const { workspace, window, Uri, FileType } = vscode
   const file = (root, relative) => Uri.joinPath(root, ...relative.split('/'))
   const optional = async (operation, fallback) => {
@@ -21,7 +21,7 @@ function remoteProject(vscode, load) {
       for (const [name, type] of entries) {
         if (!name.endsWith('.md')) continue
         if (type !== FileType.File || !/^T\d{3,}\.[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(name)) {
-          errors.push(`${relative}/${name}: invalid task file`)
+          errors.push(`${relative}/${name} · ` + t('Invalid task file', '잘못된 작업 파일'))
         } else files.push(name)
       }
       return files.sort()
@@ -38,7 +38,7 @@ function remoteProject(vscode, load) {
     let [text, state] = await Promise.all([read(uri), read(file(root, 'spec/STATE.md'))])
     if (edit) {
       if (previous !== text || workspace.textDocuments.some(doc => doc.uri.toString() === uri.toString() && doc.isDirty)) {
-        throw new Error('Remote settings have changed. Save your edits and refresh GUSTA before trying again.')
+        throw new Error(t('Remote settings have changed. Save your edits and refresh GUSTA before trying again.', '원격 설정이 바뀌었습니다. 편집 내용을 저장하고 GUSTA를 새로 고쳐 주세요.'))
       }
       const plan = projectSettingsEdit(text, edit)
       if (plan.changed.length) {
@@ -61,8 +61,10 @@ function remoteProject(vscode, load) {
 
   async function install(root) {
     terminal(root, 'gusta install --dry-run')
-    const chosen = await window.showInformationMessage('Review the remote installation plan in the GUSTA terminal. Install the skills in ' + root.path + '?', 'Install')
-    if (chosen === 'Install') terminal(root, 'gusta install')
+    const confirm = t('Install', '설치')
+    const chosen = await window.showInformationMessage(t('Review the remote installation plan in the GUSTA terminal. Install the skills in ' + root.path + '?',
+      '터미널에서 설치 계획을 확인하세요. ' + root.path + '에 스킬을 설치할까요?'), confirm)
+    if (chosen === confirm) terminal(root, 'gusta install')
   }
 
   return { board, settings, file, terminal, install }
