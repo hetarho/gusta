@@ -82,22 +82,35 @@ test('work run --detach: 준비 확인 뒤 반환하고, --status는 파일만 �
   assert.equal(runner.id, started.runId)
   assert.equal(runner.pid, started.pid)
 
-  const status = await until(() => workRunStatus({ ...setup, work: 'night' }), (value) => value.dispatches[0]?.status === 'running', 'running dispatch')
+  // The detach acknowledgement precedes worktree creation. Observe the atomic
+  // runtime record and the held adapter's actual output before querying Git.
+  const active = await until(async () => {
+    const { attempts } = await readRuntime(setup.runtime)
+    return Object.values(attempts).find(a => a.dispatch?.runner === started.runId && a.dispatch.status === 'running')
+  }, Boolean, 'running dispatch')
+  await until(() => readFile(active.dispatch.log, 'utf8').catch(() => ''), text => text.includes('live T001'), 'live dispatch log')
+  const status = JSON.parse((await run('--status')).stdout)
+  assert.equal(status.runId, started.runId)
   assert.equal(status.state, 'running')
   assert.equal(status.running, true)
   assert.equal(status.log, started.log)
   const [dispatch] = status.dispatches
   assert.equal(dispatch.taskId, 'T001')
   assert.equal(path.dirname(dispatch.log), dispatchLogDir(setup.runtime, dispatch.attempt))
-  await until(() => readFile(dispatch.log, 'utf8').catch(() => ''), (text) => text.includes('live T001'), 'live dispatch log')
-  assert.ok(!JSON.stringify(await workRunStatus({ ...setup, work: 'night' })).includes('live T001'), 'status names logs, never their content')
+  assert.equal(dispatch.attempt, active.id)
+  assert.equal(dispatch.status, 'running')
+  assert.equal(dispatch.log, active.dispatch.log)
+  assert.ok(!JSON.stringify(status).includes('live T001'), 'status names logs, never their content')
 
   // One runner per group: a second start is refused before any host is spawned.
   await assert.rejects(detachWork({ ...setup, work: 'night', adapter: setup.adapter, verify: checks, env: env() }), /이미/)
 
   const stopped = JSON.parse((await run('--stop')).stdout)
   assert.deepEqual([stopped.ok, stopped.signal, stopped.pid], [true, 'SIGTERM', started.pid])
-  const after = await until(() => workRunStatus({ ...setup, work: 'night' }), (value) => value.state === 'stopped' && value.result, 'final result')
+  await until(() => alive(active.dispatch.pid) || alive(started.pid), value => !value, 'host and provider exited')
+  const after = JSON.parse((await run('--status')).stdout)
+  assert.equal(after.runId, started.runId)
+  assert.equal(after.state, 'stopped')
   assert.equal(after.running, false)
   assert.equal(after.outcome, 'interrupted')
   assert.equal(after.result.outcome, 'interrupted')
@@ -105,10 +118,10 @@ test('work run --detach: 준비 확인 뒤 반환하고, --status는 파일만 �
   assert.deepEqual(after.dispatches, [])
   const state = await readRuntime(setup.runtime)
   assert.equal(state.groups.night.runner, undefined)
-  const attempt = Object.values(state.attempts)[0]
+  const attempt = state.attempts[active.id]
   assert.equal(attempt.status, 'blocked')
   assert.equal(attempt.dispatch.status, 'finished')
-  await until(() => alive(attempt.dispatch.pid) || alive(started.pid), (value) => !value, 'host and provider exited')
+  assert.equal(attempt.dispatch.pid, active.dispatch.pid)
   // The interrupted unit is not merged: its dispatch log stays.
   assert.ok(await exists(dispatch.log))
   await assert.rejects(stopWorkRun({ ...setup, work: 'night' }), /runner가 없습니다/)

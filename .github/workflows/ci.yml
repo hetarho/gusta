@@ -34,7 +34,7 @@ jobs:
           import { readFileSync } from 'node:fs'
           import { stripVTControlCharacters } from 'node:util'
           const lines = stripVTControlCharacters(readFileSync(process.env.RUNNER_TEMP + '/check.log', 'utf8')).split(/\r?\n/)
-          const failed = new Set(lines.filter(line => /^\s*(?:✖ |not ok |test at |location: .*test\/)/.test(line)))
+          const failed = new Set(lines.filter(line => /^\s*(?:✖ |not ok |test at |at .*test\/[^ ]+\.test\.mjs:\d+|location: .*test\/)/.test(line)))
           for (const line of [...failed].slice(-15)) {
             console.log('::error::' + line.slice(0, 350).replaceAll('%', '%25').replaceAll('\r', '%0D'))
           }
