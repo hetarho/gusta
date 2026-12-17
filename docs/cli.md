@@ -2,32 +2,41 @@
 
 [README](../README.ko.md) · [개발 흐름](workflow.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · **CLI**
 
+## 터미널 화면
+
+대화형 터미널에서 `gusta`를 입력합니다. 방향키로 이동하고 Enter로 선택합니다. Esc는 이전 화면, Ctrl+C는 종료입니다. 홈 폴더에서 열었다면 프로젝트 폴더를 먼저 선택하거나 전역 설정부터 바꿀 수 있습니다.
+
+- **설정**에서 `orchestrator`를 고르고 Enter로 저장합니다. Tab은 프로젝트와 전역을 전환합니다. 키를 선택한 뒤 상속 복원을 고르면 해당 범위의 값만 지웁니다.
+- **스킬 설치**는 변경 건수를 보여 준 뒤 확인을 받습니다. **작업 보드**에는 현재 작업 폴더의 태스크와 선행 작업이 나옵니다.
+- **대화 시작**에서 요청을 입력합니다. 요청 없이 시작하면 남은 작업을 바로 실행할 수 있습니다. 화면을 건너뛰려면 `gusta run`을 사용합니다.
+- `gusta tui --target <경로>`로 특정 프로젝트를 열 수 있습니다. 파이프와 자동화에서 기존 명령은 화면을 띄우지 않습니다.
+
 ## 조정자 선택
 
 Claude Code·Antigravity CLI(`agy`)의 `/gusta`, Codex의 `$gusta`, 그 밖의 호환 도구에서 연 `gusta` 스킬은 부른 대화가 조정자다. 다른 도구를 터미널용으로 설정해도 대화를 옮기지 않는다. 스킬에서 쓰는 `gusta vibe …`, `gusta work …`, `gusta board` 등은 그대로 실행한다.
 
-터미널에서 `gusta`를 바로 쓰려면 `npm install -g @haeram/gusta@latest`로 설치한다. 아래 예시에서 `gusta`는 `npx @haeram/gusta@latest`로도 실행할 수 있다. [전역 또는 프로젝트 설정](#설정-확인하기)에서 `orchestrator`를 하나 선택한다.
+터미널에서 `gusta`를 바로 쓰려면 `npm install -g @haeram/gusta@latest`로 설치하고 `gusta --version`을 확인한다. `npx @haeram/gusta@latest install`은 현재 프로젝트의 스킬만 설치한다. Bash에서 명령을 찾지 못하면 `command -v gusta`로 경로를 확인하고 현재 Node 환경의 `$(npm prefix -g)/bin`이 PATH에 있는지 확인한다. [전역 또는 프로젝트 설정](#설정-확인하기)에서 `orchestrator`를 하나 선택한다.
 
-| `orchestrator` | `gusta`가 여는 대화 | 필요한 프로젝트 스킬 |
+| `orchestrator` | 대화 시작 또는 `gusta run` | 필요한 프로젝트 스킬 |
 | --- | --- | --- |
 | `claude` · `codex` | Claude Code의 `/gusta` · Codex의 `$gusta` | `--agent claude` · `--agent codex`(공용 설치도 가능) |
 | `agy` | [Antigravity CLI](https://antigravity.google/docs/skills/)의 `/gusta` | `--agent shared` |
 | `copilot` · `gemini` · `opencode` | 각 CLI에서 GUSTA 스킬로 시작하는 대화 | `--agent shared` |
 | `google` · `openrouter` | Google 구독 또는 OpenRouter를 연결한 GUSTA 내장 대화 | 없음 |
-| `off` | 도움말 | 없음 |
+| `off` | 조정자 선택 안내 | 없음 |
 
 공용 스킬은 [Gemini CLI](https://geminicli.com/docs/cli/skills/), [GitHub Copilot](https://docs.github.com/en/copilot/concepts/customizations/agent-skills), [OpenCode](https://opencode.ai/docs/skills/) 등 `.agents/skills`를 읽는 제품에서 직접 열 수도 있다. 제품마다 호출 문법이 다르므로 목록에서 `gusta`를 선택하거나 “gusta 스킬로 기획해 줘”라고 요청한다. `agy`는 `/skills reload` 후 `/gusta` 또는 `/gusta-yammy`를 쓴다.
 
 ```bash
-gusta vibe settings --set orchestrator=codex --json
+gusta config set orchestrator codex
 gusta run --dry-run
 gusta run -- "다음 기능을 함께 기획해 줘"
 gusta
 ```
 
-- Claude와 Codex에서 `gusta`는 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
+- Claude와 Codex에서 `gusta run`은 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
 - `gusta run --dry-run`은 조정자와 진입 방식, 선택한 모델 또는 스킬 경로를 JSON으로 보여 준다. 모델은 호출하지 않는다. `gusta --help`는 설정과 관계없이 도움말만 보여 준다.
-- 기본값 `off`에서는 인자 없는 명령이 도움말을 보여 준다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
+- 기본값 `off`에서는 대화 시작 전에 조정자를 고른다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
 - Claude와 Codex는 각 CLI의 로그인·대화형 권한 설정을 사용한다. 자동 작업 배정과 사용량 한도 전환은 별도의 `agents` 설정을 따른다.
 
 ### Google 계정과 구독 사용
@@ -135,22 +144,27 @@ Codex는 `.codex/skills`와 `.agents/skills`를 모두 읽습니다. 전용 설�
 
 ### 설정 확인하기
 
-`gusta preference`와 `gusta vibe settings`는 같은 설정을 사용합니다. `--global`은 저장소 밖에서도 쓸 수 있고 프로젝트 파일이나 Git을 바꾸지 않습니다.
+터미널에서 `gusta config`로 설정 화면을 엽니다. `gusta config list`로 값과 출처를 출력합니다. `get`은 값만, `get --json`은 출처·기본값·허용 값·설명까지 보여 줍니다. `path`는 파일을 만들지 않고 절대 경로를 출력합니다. 기본 대상은 현재 프로젝트입니다. 다른 프로젝트는 `--target <경로>`로 지정하세요. `--global`은 저장소 밖에서도 쓸 수 있고 프로젝트 파일이나 Git을 바꾸지 않습니다.
 
 ```bash
-gusta preference --global --set orchestrator=agy --set agents=codex,claude
-gusta preference --global
-gusta preference --set orchestrator=off
-gusta preference --unset orchestrator
-gusta preference --global --unset orchestrator
-gusta preference --json
+gusta config path --global
+gusta config set --global orchestrator agy
+gusta config list --global
+gusta config set orchestrator off
+gusta config get orchestrator --json
+gusta config unset orchestrator
+gusta config unset --global orchestrator
+gusta config --set yammy-hours=1 --set yammy-level=quality
+gusta config --json
 ```
 
-각 항목의 `source`는 프로젝트 `spec/SETTINGS.md`(`file`), 이전 STATE의 브랜치 선택(`legacy-cfg`), 전역(`global`), 패키지 기본값(`default`) 순서로 정해집니다. 명시한 `false`·`off`·`?`는 전역값으로 대체하지 않습니다. 프로젝트의 `--unset`은 해당 줄을 지워 상속을 복원하고, `--global --unset`은 개인 기본값을 지웁니다. 기존 브랜치 값은 `migrate`로 옮기세요.
+별칭 `gusta settings`와 기존 명령 `gusta preference`도 지원합니다. `--set key=value`와 `--unset key`는 여러 번 쓸 수 있습니다. 자동화용 `gusta vibe settings`도 같은 파일과 검증 규칙을 사용합니다.
+
+각 항목의 `source`는 프로젝트 `spec/SETTINGS.md`(`file`), 이전 STATE의 브랜치 선택(`legacy-cfg`), 전역(`global`), 패키지 기본값(`default`) 순서로 정해집니다. 명시한 `false`·`off`·`?`는 전역값으로 대체하지 않습니다. 프로젝트의 `--unset`은 해당 줄을 지워 상속을 복원하고, `--global --unset`은 개인 기본값을 지웁니다. 기존 브랜치 값은 `migrate`로 옮기세요. 내장 대화에서는 `/config` 또는 `/config orchestrator`로 조회할 수 있습니다.
 
 전역 파일은 `~/.config/gusta/SETTINGS.md`입니다. `XDG_CONFIG_HOME`이 절대 경로면 그 아래 `gusta/SETTINGS.md`를 사용합니다. CI와 다른 기기는 각자 설정을 읽습니다. 원격 발행·권한·브랜치처럼 팀 전체가 같아야 하는 값은 프로젝트에 명시하세요. 전역 `agent-block`이나 `auto-call`을 바꾼 뒤에는 해당 프로젝트에서 `gusta agent-block`으로 적용 상태를 확인하세요.
 
-대화창에서 `/gusta preference`를 입력하거나 터미널에서 `npx @haeram/gusta vibe settings --json`을 실행하면 현재 설정을 볼 수 있습니다. 실행 권한이나 원격 저장 방식을 바꿨다면 `settings`에서 해당 키의 `value`를 확인하세요. `spec/SETTINGS.md`에 같은 키가 여러 줄 있으면 설정 변경과 실행을 중단합니다. 해당 키를 한 줄만 남기고 다시 확인하세요.
+대화창에서 `/gusta config`를 입력하거나 터미널에서 `npx @haeram/gusta vibe settings --json`을 실행하면 현재 설정을 볼 수 있습니다. 실행 권한이나 원격 저장 방식을 바꿨다면 `settings`에서 해당 키의 `value`를 확인하세요. `spec/SETTINGS.md`에 같은 키가 여러 줄 있으면 설정 변경과 실행을 중단합니다. 해당 키를 한 줄만 남기고 다시 확인하세요.
 
 ### 새 작업 폴더에서 모든 스킬이 바뀌었다고 나올 때
 

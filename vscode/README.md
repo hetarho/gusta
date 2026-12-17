@@ -1,0 +1,15 @@
+# GUSTA for VS Code
+
+Open the GUSTA icon in the Activity Bar in a trusted workspace. The extension includes the JavaScript CLI and skills. It requires Git and Node.js 20+ on the workspace machine, including when working over SSH. You can use the sidebar without installing a global CLI.
+
+- **Tasks** shows active tasks, dependencies and document issues. Select a task to open its Markdown file. Saving a task or STATE refreshes the board.
+- **Config** shows effective values and sources. Select a key to change it for this project or use **Edit Global Config** for personal defaults. Reset a key to restore inheritance. Global changes affect every project that inherits that key on this machine.
+- **Install Skills** previews the changes and asks before writing. Review and commit the installed files with `.gusta-lock.json`. **Check Skills** verifies the installation.
+- **Open Terminal UI** opens the keyboard-driven GUSTA menu in the selected project.
+- **Start Session** opens the configured coordinator in the integrated terminal. Select an `orchestrator` in Config first. An empty request can start pending work. Check permissions and remote settings before starting.
+
+The extension runs on the workspace host. In a multi-root workspace, select a folder before editing or running a command. Config writes use the same SETTINGS files as the terminal. They do not commit changes. For project instruction changes, follow up with `gusta agent-block` or use `/gusta config` in a skill session.
+
+## Install from source
+
+From the GUSTA repository root, run `npm run package:vscode` with Node.js 22+ and npm. The first build fetches the VSIX packaging tool. In VS Code, run **Extensions: Install from VSIX...** and select `dist/gusta.vsix`. For remote development install it on the workspace host. Reload the window after installation.

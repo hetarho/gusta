@@ -263,9 +263,10 @@
         <ol class="steps">
           <li data-reveal>
             <h3>Install</h3>
-            <p>You need Git and Node.js 20+. Start inside Claude Code, Codex, Antigravity CLI (<code>agy</code>) or a client that reads shared skills. Choose <a href="https://github.com/hetarho/gusta#coordinate-multiple-tools-from-the-terminal">which tool <code>gusta</code> opens in the terminal</a> globally or per project.</p>
-            <pre class="term"><code>npx @haeram/gusta@latest install
-npx @haeram/gusta@latest check</code></pre>
+            <p>You need Git and Node.js 20+. Start inside Claude Code, Codex, Antigravity CLI (<code>agy</code>) or a client that reads shared skills. Choose <a href="https://github.com/hetarho/gusta#coordinate-multiple-tools-from-the-terminal">which tool <code>gusta</code> opens in the terminal</a> globally or per project with <code>gusta config</code>.</p>
+            <pre class="term"><code>npm install -g @haeram/gusta@latest
+gusta install
+gusta check</code></pre>
           </li>
           <li data-reveal>
             <h3>Commit the skills and open a new chat</h3>

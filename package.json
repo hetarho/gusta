@@ -21,6 +21,7 @@
     "test:native": "cargo test --locked --manifest-path native/Cargo.toml && npm run build:native && node --test test/native.test.mjs",
     "validate": "node ./bin/gusta.mjs validate --allow-empty",
     "pack:check": "node ./scripts/assert-pack.mjs",
+    "package:vscode": "node ./scripts/package-vscode.mjs",
     "check": "npm test && npm run validate && npm run pack:check",
     "release:check": "npm test && node ./bin/gusta.mjs validate && npm run pack:check",
     "prepublishOnly": "npm run release:check"

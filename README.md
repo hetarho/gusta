@@ -88,16 +88,20 @@ No plan and no task list. For the time you set, Yammy looks for what to improve 
 
 Asking GUSTA to find work on its own also starts Yammy.
 
-By default, Yammy spends **up to two hours** looking for performance improvements. The 30-minute limit above applies to that run only. Use `/gusta preference yammy-hours 1` to set a one-hour default or `/gusta preference yammy-level quality` to include bugs and maintainability.
+By default, Yammy spends **up to two hours** looking for performance improvements. The 30-minute limit above applies to that run only. Use `/gusta config yammy-hours 1` to set a one-hour default or `/gusta config yammy-level quality` to include bugs and maintainability.
 
 ## Install
 
-You need Git and Node.js 20+. Run these commands at the root of your repository.
+You need Git and Node.js 20+. Install the terminal command once, then install and check the skills at the root of each repository.
 
 ```bash
-npx @haeram/gusta@latest install
-npx @haeram/gusta@latest check
+npm install -g @haeram/gusta@latest
+gusta --version
+gusta install
+gusta check
 ```
+
+For skills alone, run `npx @haeram/gusta@latest install`. This leaves the shell's PATH unchanged. The [VS Code extension](vscode/README.md) brings the task board and settings into the sidebar.
 
 Review and commit the installed skills in `.claude/skills/`, `.agents/skills/` and `.agents/gusta/` along with `.gusta-lock.json`. GUSTA starts implementation in a separate Git worktree, so it needs those files in Git.
 
@@ -109,13 +113,13 @@ Before your first run, [check the permissions and remote settings](#check-the-de
 
 ## Check the defaults before you run
 
-Run `/gusta preference` to see the current settings. The commands below update `spec/SETTINGS.md`. Run `/gusta preference` again to verify the change.
+Run `/gusta config` to see the current settings. The commands below update `spec/SETTINGS.md`. Run `/gusta config` again to verify the change.
 
 | Setting | Default behavior | How to change it |
 | --- | --- | --- |
-| Permissions | Unattended coding sessions use `permission-mode: bypass`. They can run commands without approval or a sandbox, independently of your chat settings. | Restrict permissions with `/gusta preference permission-mode acceptEdits`. |
-| Remote branches | Even with `push: false`, GUSTA pushes completed work and reviewed Yammy candidates to separate remote branches. This can trigger CI. | In merge mode with `push: false`, disable these copies with `/gusta preference session-push false`. |
-| Automatic use | Optional instructions in `CLAUDE.md` or `AGENTS.md` ask the agent to use GUSTA for project changes and answer questions directly. | Make GUSTA opt-in with `/gusta preference auto-call false`. |
+| Permissions | Unattended coding sessions use `permission-mode: bypass`. They can run commands without approval or a sandbox, independently of your chat settings. | Restrict permissions with `/gusta config permission-mode acceptEdits`. |
+| Remote branches | Even with `push: false`, GUSTA pushes completed work and reviewed Yammy candidates to separate remote branches. This can trigger CI. | In merge mode with `push: false`, disable these copies with `/gusta config session-push false`. |
+| Automatic use | Optional instructions in `CLAUDE.md` or `AGENTS.md` ask the agent to use GUSTA for project changes and answer questions directly. | Make GUSTA opt-in with `/gusta config auto-call false`. |
 
 **Turning off work branch uploads** still allows session records and specs to sync. [Planning commits can go directly to the integration branch](docs/branching.md#브랜치-전략).
 
@@ -125,27 +129,28 @@ Install the `gusta` command once and choose your default tool. For example, sign
 
 ```bash
 npm install -g @haeram/gusta@latest
-gusta preference --global --set orchestrator=agy
+gusta config set --global orchestrator agy
 gusta run --dry-run
 gusta
 ```
 
-The last command opens `/gusta` in `agy`. To include a request, run `gusta run -- "Plan the next feature"`. You can also use `npx @haeram/gusta@latest` in place of `gusta`.
+The last command opens the terminal UI. Use the arrow keys and Enter to edit settings, browse tasks or start a session. Run `gusta run` to open `/gusta` in `agy` directly. To include a request, run `gusta run -- "Plan the next feature"`. You can also use `npx @haeram/gusta@latest` in place of `gusta`.
 
 - **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
 - **Open GUSTA’s built-in chat.** Use `google` with your signed-in `agy` account or [`openrouter`](docs/cli.md#openrouter-연결) with an API key and model. Both coordinate research, implementation and review for existing tasks.
 - **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code and Codex in the order set by `agents`. Select Google or OpenRouter explicitly for each assignment.
 
-### Change a preference for one project
+### Change a setting for one project
 
-Each key uses the **project setting, then your global preference, then the package default**. Run `gusta preference` to see each value and its source. The first command below selects Codex for the current project. The second restores inheritance.
+Each key uses the **project setting, then your global setting, then the package default**. Run `gusta config` to see each value and its source. Select Codex for this project, check the value, then restore inheritance.
 
 ```bash
-gusta preference --set orchestrator=codex
-gusta preference --unset orchestrator
+gusta config set orchestrator codex
+gusta config get orchestrator
+gusta config unset orchestrator
 ```
 
-Global preferences live in `~/.config/gusta/SETTINGS.md` (`$XDG_CONFIG_HOME/gusta/SETTINGS.md` if set). Project settings live in `spec/SETTINGS.md`.
+Global settings live in `~/.config/gusta/SETTINGS.md` (`$XDG_CONFIG_HOME/gusta/SETTINGS.md` if set). Project settings live in `spec/SETTINGS.md`.
 
 ### Try the built-in chat
 

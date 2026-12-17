@@ -4,10 +4,12 @@ import { stripVTControlCharacters } from 'node:util'
 import { actionSchema, localAction, prepareAction } from './chat-actions.mjs'
 import { structuredReply } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { readSettings } from './settings.mjs'
 
 const help = `질문을 입력하면 조정자에게 보냅니다. 조회 결과를 조정자에게 보내려면 /share를 사용하세요.
 
   /agents                        도구 상태
+  /config [키]                   현재 설정과 출처
   /board [묶음]                  태스크와 의존성
   /status [묶음]                 작업·실행 상태
   /share [질문]                  직전 로컬 결과를 조정자에게 전송
@@ -91,6 +93,13 @@ export function createChat({ root, provider, model, env, fetch }) {
       return local(await current.execute())
     }
     if (pending) fail('먼저 /approve로 승인하거나 /cancel로 제안을 취소하세요.')
+    if (/^\/config(?:\s|$)/.test(input)) {
+      const key = input.slice('/config'.length).trim()
+      const { settings } = await readSettings({ root })
+      const entries = settings.filter(entry => !key || entry.key === key)
+      if (!entries.length) fail('설정 키를 확인하세요. /config로 목록을 볼 수 있습니다.')
+      return local(entries.map(entry => `${entry.key}  ${entry.value}  ·  ${entry.source}`).join('\n'))
+    }
     const share = /^\/share(?:\s|$)/.test(input)
     if (share && !last) fail('공유할 로컬 결과가 없습니다.')
     const shared = share ? last : undefined

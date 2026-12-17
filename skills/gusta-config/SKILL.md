@@ -1,17 +1,17 @@
 ---
-name: gusta-preference
+name: gusta-config
 description: >-
   프로젝트·전역 설정을 표로 보여 주고 사용자가 말한 값만 바꾼다. 미정 설정을 처음 정하는 일은 gusta-init.
 user-invocable: false
 ---
 
-# gusta-preference — 패키지 동작 설정
+# gusta-config — 패키지 동작 설정
 
 **역할: 설정 안내.** 유효한 값과 출처를 보여 주고 사용자가 말하거나 승인한 값만 바꾼다.
 
 ## 1. 범위와 조회
 - 기본 범위는 프로젝트다. 프로젝트에 없는 키만 전역값을 쓰고, 두 곳 다 없으면 기본값을 쓴다. 명시한 `?`·`off`·`false`도 프로젝트 선택이다.
-- 전역·모든 프로젝트·`--global` 요청이면 `npx @haeram/gusta preference --global --json`으로 조회한다. 바꿀 때는 같은 명령에 `--set <key>=<value>`, 전역값을 지울 때는 `--unset <key>`를 붙인다. 저장 위치·영향을 알리고 종료한다. 프로젝트 파일과 Git은 건드리지 않는다.
+- 전역·모든 프로젝트·`--global` 요청이면 `npx @haeram/gusta config --global --json`으로 조회한다. 바꿀 때는 같은 명령에 `--set <key>=<value>`, 전역값을 지울 때는 `--unset <key>`를 붙인다. 저장 위치·영향을 알리고 종료한다. 프로젝트 파일과 Git은 건드리지 않는다.
 - 전역 설정은 해당 키가 없는 모든 프로젝트에 적용된다. 권한·원격 발행·자동 실행에 영향을 주는 변경은 적용 범위와 효과를 먼저 설명한다.
 - `npx @haeram/gusta vibe settings --json`을 한 번 실행해 `settings`를 표(키 | 값 | 기본값 | 출처 | 뜻)로 보여 준다. 뜻은 `note`를 cfg.lang으로 옮긴다. 출처가 `legacy-cfg`이면 `npx @haeram/gusta migrate`로 옮기라고 알린다. 값이 `?`인 키는 gusta-init으로 정한다.
 - `errors`가 있으면 그 줄과 허용 값(`values`)을 알린다.

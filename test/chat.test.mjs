@@ -41,6 +41,17 @@ async function scripted(root, deps, lines) {
   return { ...result, text }
 }
 
+test('built-in /config reads settings locally without sending or applying a change', async t => {
+  const { root } = await fixture(t)
+  const deps = router([])
+  await settings(root, 'openrouter')
+  const chat = createChat({ root, ...deps })
+  assert.match(await chat.turn('/config'), /orchestrator  openrouter  ·  file/)
+  await assert.rejects(chat.turn('/config set orchestrator off'), /설정 키/)
+  assert.equal(await chat.turn('/config orchestrator'), 'orchestrator  openrouter  ·  file')
+  assert.equal(deps.requests.length, 0)
+})
+
 test('Google coordinates without a project skill, uses one conversational history and only shares on request', async t => {
   const { temporary, root } = await fixture(t)
   const { env, calls, log } = await fakeGoogle(temporary, 'reply(' + JSON.stringify(reply) + ')')

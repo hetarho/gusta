@@ -1,13 +1,13 @@
 ---
 name: gusta-init
 description: >-
-  정해지지 않은 설정(브랜치 전략·버전·안내 블록·쓸 AI 도구)만 물어 spec/SETTINGS.md에 쓴다. 정한 값을 바꾸는 일은 gusta-preference.
+  정해지지 않은 설정(브랜치 전략·버전·안내 블록·쓸 AI 도구)만 물어 spec/SETTINGS.md에 쓴다. 정한 값을 바꾸는 일은 gusta-config.
 user-invocable: false
 ---
 
 # gusta-init — 정해지지 않은 설정 정하기
 
-**역할: 설정 인터뷰.** 미정(`?`) 설정만 묻고 `vibe settings --set`으로 쓴다(값 변경은 gusta-preference). 맡김·실행기 세션에서는 실행하지 않고 묻지 않는다 — land 미정이면 현재 브랜치에 커밋만 하고 "브랜치 전략 미정"을 inbox parked에 남기며, agent-block 미정이면 지침 파일을 쓰지 않고, version 미정이면 버전을 올리지 않고 미정으로 둔다. agents 미정이면 태스크 `run:`을 비워 둔다.
+**역할: 설정 인터뷰.** 미정(`?`) 설정만 묻고 `vibe settings --set`으로 쓴다(값 변경은 gusta-config). 맡김·실행기 세션에서는 실행하지 않고 묻지 않는다 — land 미정이면 현재 브랜치에 커밋만 하고 "브랜치 전략 미정"을 inbox parked에 남기며, agent-block 미정이면 지침 파일을 쓰지 않고, version 미정이면 버전을 올리지 않고 미정으로 둔다. agents 미정이면 태스크 `run:`을 비워 둔다.
 
 ## 1. 확인
 - `source: global`로 이미 정한 값은 다시 묻거나 프로젝트에 복사하지 않는다.

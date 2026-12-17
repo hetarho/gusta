@@ -42,7 +42,7 @@ Claude Code의 `/` 메뉴와 Codex의 `$` 목록에는 두 진입점만 보입�
 | `gusta-self-improve-remote` | 알아서 찾아 고치기 — PR | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review/task/report + 개선 PR |
 | `gusta-create-toolkit` | 툴킷 만들기 | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
 | `gusta-init` | 첫 설정 | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록, 맡김이 쓸 AI 도구(`agents`) 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
-| `gusta-preference` | 설정 보기·바꾸기 | 설정 안내 | 이 프로젝트의 패키지 동작 설정(`spec/SETTINGS.md`)을 표로 보여 주고, 말한 값만 바꿈 | `spec/SETTINGS.md` |
+| `gusta-config` | 설정 보기·바꾸기 | 설정 안내 | 이 프로젝트의 패키지 동작 설정(`spec/SETTINGS.md`)을 표로 보여 주고, 말한 값만 바꿈 | `spec/SETTINGS.md` |
 | `gusta-update` | 패키지 업데이트 | 업데이트 담당 | npm 새 버전 확인 → 스킬 재설치 → spec/ 구조 이관(`migrate`)·FORMAT 병합 → lint → 커밋 | 설치·이관 커밋 |
 | `gusta-send-issue` | 스킬 문제 보고 | 회고자 | 이 세션에서 GUSTA 스킬·CLI가 어떻게 동작했는지 돌아보고 개선 사항을 근거와 함께 익명화해 보여 준 뒤, 확인받으면 이슈로 올림 | hetarho/gusta 이슈 1건 |
 
@@ -66,7 +66,7 @@ Claude Code의 `/` 메뉴와 Codex의 `$` 목록에는 두 진입점만 보입�
 spec/
 ├── STATE.md      # 관제탑: cfg(사용자 수준) · SSOT rev 현황 · 태스크 보드 · next (실행 중 세션·결정함·log는 조정 브랜치의 SESSIONS.md)
 ├── FORMAT.md     # 모든 spec 문서의 압축 표기 규칙 (ID, 기호, 골격, 상태 규칙)
-├── SETTINGS.md   # (선택) 패키지 동작 설정 — 없는 키는 기본값. /gusta preference로 보기·바꾸기
+├── SETTINGS.md   # (선택) 패키지 동작 설정 — 없는 키는 전역값 또는 기본값. /gusta config로 보기·바꾸기
 ├── ideation/     # (선택) gusta-sketch의 단계 기록·미룬 구상과 남긴 와이어프레임(<slug>/) — open(미정), ready(일부 SSOT 반영·진행 중)
 │   └── done/     # 전체 SSOT 반영을 확인한 converted 문서 보존 — STATE에서는 제거
 ├── ssot/         # 도메인별 SSOT — 결정([o]/[?]/[x])과 근거만, rev로 변경 추적
@@ -212,8 +212,8 @@ SSOT의 `rev`(현재 개정)와 STATE의 `tasked`(태스크로 소화된 개정)
 /gusta 필터를 바로 구현해줘   → 첫 단위에서 필요한 기획을 갱신하고 바로 구현
 /gusta <slug> 기획 이어가기   → 기획한 주제로 돌아가기
 /gusta send-issue                                  → gusta-send-issue (이름을 대면 묻지 않고 실행)
-/gusta preference                                  → gusta-preference (설정 표)
-/gusta preference prune-branches false             → 그 값만 바꾸고 커밋
+/gusta config                                      → gusta-config (설정 표)
+/gusta config prune-branches false                 → 그 값만 바꾸고 커밋
 ```
 
 `/gusta send-issue`는 GUSTA 스킬을 쓴 세션 끝에 부르면, 그 세션에서 스킬·CLI가 어떻게 동작했는지 돌아보고 개선 사항(오류·모호한 지시·토큰/시간 낭비·사람이 판단 아닌 일에 쓴 시간)을 근거와 함께 정리해 미리 보여 줍니다. 대상 프로젝트 이름·도메인·ID는 익명화하고, 확인하면 `gh issue create`로 [hetarho/gusta](https://github.com/hetarho/gusta/issues)에 이슈를 올립니다. 확인 없이는 올리지 않고, `gh`가 없거나 로그인이 안 돼 있으면 새 이슈 링크와 본문만 돌려줍니다. 대상 프로젝트의 파일은 바꾸지 않습니다.
@@ -249,13 +249,13 @@ auto도 검토가 거절을 되풀이하면 다시 사람에게 묻습니다. �
 
 이 모드는 대화를 연 사람이 정합니다. CLI가 띄우는 헤드리스 세션의 권한은 아래 `permission-mode` 설정이 따로 정합니다.
 
-### 설정 — `/gusta preference`
+### 설정 — `/gusta config`
 
-설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 파일이나 키가 없으면 기본값을 씁니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`·`auto-call`과 [Yammy 설정](self-improve.md)의 `yammy-hours`·`yammy-level`이 있습니다.
+설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 없는 키는 [전역 설정](cli.md#설정-확인하기)과 패키지 기본값 순으로 상속합니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`·`auto-call`과 [Yammy 설정](self-improve.md)의 `yammy-hours`·`yammy-level`이 있습니다.
 
 `agent-block`(기본 `?` — `/gusta init`이 한 번 묻습니다)은 이 프로젝트의 에이전트 지침 파일에 gusta 안내 블록을 둘지입니다. `true`면 `gusta agent-block`이 `<!-- gusta:begin … -->`와 `<!-- gusta:end -->` 사이에 짧은 안내(spec 우선, 진입점 `/gusta`·`/gusta-yammy`와 각 Codex 표기, 하위 브랜치에서 구현, 브랜치 동작은 `spec/SETTINGS.md`, 이 세션에서 E2E를 실행하지 않는다는 규칙)를 쓰고, 마커 밖은 한 글자도 바꾸지 않습니다. 대상은 Claude 설치면 루트 `CLAUDE.md`(없으면 `.claude/CLAUDE.md`), Codex 설치면 `AGENTS.md`입니다. `AGENTS.md`만 있는 프로젝트에는 `CLAUDE.md`를 새로 만들지 않고 `AGENTS.md`에만 씁니다 — Claude Code는 `CLAUDE.md`가 없을 때만 `AGENTS.md`를 읽기 때문입니다. `CLAUDE.md`가 `AGENTS.md`의 링크이거나 `@AGENTS.md`를 import해도 `AGENTS.md`에만 씁니다. `/gusta update`가 새 버전 문구로 갱신하고, `gusta check`는 블록이 없거나 낡았거나 마커가 훼손됐으면 실패합니다. 훼손된 마커는 추측해서 고치지 않습니다. `false`면 그 파일들을 쓰지 않으며, 이미 넣은 블록은 `gusta agent-block --remove`로 지웁니다. 맡김 실행은 미정이면 묻지도 쓰지도 않습니다.
 
-`auto-call`(기본 `true`, 묻지 않습니다)은 대화형 세션이 gusta 스킬을 스스로 부를지입니다. `true`면 프로젝트를 바꾸는 요청(기획·구현·수정·리뷰·설정)을 받았을 때 먼저 gusta 스킬을 부르라고 블록에 적습니다. 질문(무엇·왜·어떻게·지금 상태·의견)은 gusta를 거치지 않고 바로 답하고, 이미 GUSTA 스킬이 진행 중인 대화와 CLI가 띄운 세션(단위·워커·리뷰어)도 거치지 않습니다. `false`면 GUSTA 스킬은 opt-in입니다 — 메시지에 gusta가 있을 때(`/gusta …`, Codex는 `$gusta …`)만 쓰고, 그 밖의 요청과 질문은 GUSTA 없이 처리합니다. 요청이 원하지 않게 gusta로 가는 것이 걱정이면 `false`로 둡니다. 값을 바꾸면 블록이 stale이 되므로 `gusta agent-block`으로 맞춥니다(`/gusta preference`가 함께 실행합니다). 블록이 없으면(`agent-block` `false`·미정) 이 설정은 쓰이지 않고, gusta를 부를지는 스킬 설명을 본 모델의 판단에 남습니다. 모델이 항상 따르지는 않습니다: 가장 작은 모델 계열은 `true`여도 변경 요청의 절반쯤만 gusta를 거치고, 균형 계열은 `false`여도 SSOT·`T###`처럼 GUSTA의 말이 든 요청에서 GUSTA 스킬을 부르는 일이 있습니다. 직접 친 `/gusta …`는 어느 쪽에서나 그대로 동작합니다.
+`auto-call`(기본 `true`, 묻지 않습니다)은 대화형 세션이 gusta 스킬을 스스로 부를지입니다. `true`면 프로젝트를 바꾸는 요청(기획·구현·수정·리뷰·설정)을 받았을 때 먼저 gusta 스킬을 부르라고 블록에 적습니다. 질문(무엇·왜·어떻게·지금 상태·의견)은 gusta를 거치지 않고 바로 답하고, 이미 GUSTA 스킬이 진행 중인 대화와 CLI가 띄운 세션(단위·워커·리뷰어)도 거치지 않습니다. `false`면 GUSTA 스킬은 opt-in입니다 — 메시지에 gusta가 있을 때(`/gusta …`, Codex는 `$gusta …`)만 쓰고, 그 밖의 요청과 질문은 GUSTA 없이 처리합니다. 요청이 원하지 않게 gusta로 가는 것이 걱정이면 `false`로 둡니다. 값을 바꾸면 블록이 stale이 되므로 `gusta agent-block`으로 맞춥니다(`/gusta config`가 함께 실행합니다). 블록이 없으면(`agent-block` `false`·미정) 이 설정은 쓰이지 않고, gusta를 부를지는 스킬 설명을 본 모델의 판단에 남습니다. 모델이 항상 따르지는 않습니다: 가장 작은 모델 계열은 `true`여도 변경 요청의 절반쯤만 gusta를 거치고, 균형 계열은 `false`여도 SSOT·`T###`처럼 GUSTA의 말이 든 요청에서 GUSTA 스킬을 부르는 일이 있습니다. 직접 친 `/gusta …`는 어느 쪽에서나 그대로 동작합니다.
 
 `permission-mode`(기본 `bypass`)는 CLI가 띄우는 헤드리스 작성 세션 — `vibe loop` 단위, `work run` 워커, gusta-sketch 프로토타입의 변형·scaffold, `vibe preflight --probe` — 의 권한입니다. 이 세션들에는 권한 창에 답할 사람이 없으므로 기본은 권한 확인과 sandbox를 건너뜁니다(Claude bypassPermissions, Codex `--dangerously-bypass-approvals-and-sandbox`, 네트워크 허용). `acceptEdits`로 바꾸면 Claude는 편집+`--allow-tool` 목록만, Codex는 workspace-write sandbox(네트워크 없음)에서 돕니다. 리뷰어는 어느 쪽이든 읽기 전용이고, 명령의 `--permission-mode`는 그 실행에만 적용됩니다.
 

@@ -22,7 +22,7 @@ loop는 `--dry-run`의 `launch.command`를 `launch.wait`대로 띄워 종료 영
 
 ## 배포와 선점
 
-- "배포해줘"는 `vibe deploy --wait-ci`로 SETTINGS deploy 브랜치를 land로 fast-forward한다. 사용자가 요청할 때만 하며, deploy가 `-`면 gusta-preference로 정하게 안내한다. deploy에만 있는 커밋 때문에 거절되면 반영·검증이 필요한 커밋을 보고한다.
+- "배포해줘"는 `vibe deploy --wait-ci`로 SETTINGS deploy 브랜치를 land로 fast-forward한다. 사용자가 요청할 때만 하며, deploy가 `-`면 gusta-config로 정하게 안내한다. deploy에만 있는 커밋 때문에 거절되면 반영·검증이 필요한 커밋을 보고한다.
 - 선점은 호스트가 SETTINGS push와 무관하게 항상 조정 브랜치에서 한다. status `coordination.lost`(다른 기기가 먼저 올림)인 태스크는 다른 후보로 넘어가고, `coordination.error`는 메시지대로 SETTINGS `coord`를 고친다. loop가 도는 checkout에 동시에 쓰지 않는다.
 
 ## 마감

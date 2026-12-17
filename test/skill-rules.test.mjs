@@ -9,7 +9,7 @@ const HEADING = '## 공통 규칙 (모든 spec 스킬)'
 const EXCEPTIONS = { 1: ['gusta-create-architecture', 'gusta-sketch'] }
 // Skills that write no spec documents carry no common rules: the router only picks a skill, the four meta skills
 // work on this skill set itself, and the toolkit author reads a project to write a package outside it.
-const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-preference', 'gusta-init', 'gusta-update', 'gusta-create-toolkit']
+const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-config', 'gusta-init', 'gusta-update', 'gusta-create-toolkit']
 
 async function commonRules() {
   const result = new Map()
@@ -79,7 +79,7 @@ test('gusta는 기본 실행·위임·요구사항 기획을 구분하고 목적
   }
   assert.doesNotMatch(router, /인자가 없으면.*추천|알아서.*\| gusta-start/)
   const routes = new Set(router.split('\n').filter((line) => line.startsWith('|')).join('\n').match(/gusta-[a-z-]+/g))
-  for (const name of ['sketch', 'start', 'design-mode', 'review-code', 'doc-review', 'create-narrative', 'improve', 'yammy', 'create-toolkit', 'init', 'preference', 'update', 'send-issue']) {
+  for (const name of ['sketch', 'start', 'design-mode', 'review-code', 'doc-review', 'create-narrative', 'improve', 'yammy', 'create-toolkit', 'init', 'config', 'update', 'send-issue']) {
     assert.ok(routes.delete('gusta-' + name), name)
   }
   assert.deepEqual([...routes], [], '내부 스킬이 추천 표에 있음')
@@ -95,8 +95,8 @@ test('메타 스킬 gusta-send-issue는 익명화한 회고를 확인받은 뒤 
   for (const other of text.matchAll(/hetarho\/[A-Za-z0-9_-]+/g)) assert.equal(other[0], repo)
 })
 
-test('메타 스킬 gusta-preference는 공통 규칙 없이 CLI(vibe settings)로만 설정을 보고 바꾼다', async () => {
-  const text = await readFile(new URL('gusta-preference/SKILL.md', skillsRoot), 'utf8')
+test('메타 스킬 gusta-config는 공통 규칙 없이 CLI(vibe settings)로만 설정을 보고 바꾼다', async () => {
+  const text = await readFile(new URL('gusta-config/SKILL.md', skillsRoot), 'utf8')
   assert.ok(!text.includes(HEADING)); assert.match(text, /vibe settings --json/); assert.match(text, /vibe settings --set/); assert.match(text, /직접 편집하지 않는다/)
   assert.match(text, /`agent-block`·`auto-call`을 바꿨으면 `npx @haeram\/gusta agent-block`\(`agent-block`을 false로 바꿨으면 `--remove`\)을 실행/)
 })

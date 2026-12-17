@@ -287,13 +287,12 @@ export function commandHelp(command) {
   return own.length ? `${own.map((block) => block.join('\n')).join('\n')}\n${lines.find((line) => line.startsWith('공통:'))}\n` : HELP
 }
 
-export async function runVibeCLI(args, { preference = false } = {}) {
+export async function runVibeCLI(args) {
   // Words after `--` belong to the checked command (vibe check -- tool --help).
   const own = args.includes('--') ? args.slice(0, args.indexOf('--')) : args, asked = own.includes('--help') || own.includes('-h')
   if (!args.length || (asked && (args[0].startsWith('-') || !Object.hasOwn(allowed, args[0])))) { process.stdout.write(HELP); return }
   if (asked) {
-    const help = commandHelp(args[0])
-    process.stdout.write(preference ? help.split('\n')[0].replace('vibe settings', 'gusta preference') + '\n  --target <path> 프로젝트 경로 (--global과 함께 쓸 수 없음) · --json 상세 출력\n' : help)
+    process.stdout.write(commandHelp(args[0]))
     return
   }
   const action = args.shift()
@@ -344,11 +343,7 @@ export async function runVibeCLI(args, { preference = false } = {}) {
   try {
     const result = await actions[action](options)
     // A brief is read by a model: markdown with an end line unless JSON is asked for.
-    if (preference && !options.json) {
-      const rows = result.settings.map(({ key, value, source }) => `${key.padEnd(22)} ${String(value).padEnd(18)} ${source}`)
-      process.stdout.write(`${result.file}\n${rows.join('\n')}\n`)
-      for (const error of result.errors) process.stderr.write(`${error}\n`)
-    } else if (action === 'brief' && !options.json) {
+    if (action === 'brief' && !options.json) {
       process.stdout.write(result.view ? (await import('./vibe-brief.mjs')).renderBriefView(result)
         : (await import('./spec-context.mjs')).renderBrief(result))
     } else if (action === 'sketch' && !options.json) {

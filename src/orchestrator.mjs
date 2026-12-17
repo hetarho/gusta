@@ -18,7 +18,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const provider = await readSetting({ root }, 'orchestrator')
   if (provider === 'off') {
     if (bare) return null
-    throw new SkillPackageError(`터미널 조정자를 먼저 설정하세요. gusta preference --set orchestrator=${COORDINATORS.join('|')}`)
+    throw new SkillPackageError(`터미널 조정자를 먼저 설정하세요. 예) gusta config set orchestrator=claude (선택: ${COORDINATORS.join(', ')})`)
   }
   if (!dryRun && (env.GUSTA_ORCHESTRATOR || env.GUSTA_VIBE_UNIT || env.GUSTA_ROLE)) {
     throw new SkillPackageError('이미 실행 중인 세션에서는 조정자를 다시 열 수 없습니다. 현재 대화의 GUSTA 스킬을 사용하세요.')

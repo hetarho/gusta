@@ -182,7 +182,7 @@ async function pick(context, options, choices) {
   const { root, runtime, branches } = context
   const commits = options.commit ?? []
   if (!Array.isArray(commits) || !commits.length || new Set(commits).size !== commits.length) fail('사용자가 고른 후보마다 --commit <전체 SHA>를 한 번씩 지정하세요.')
-  if (!branches.land) fail('선택 반영 전에 /gusta preference에서 land를 정하세요.')
+  if (!branches.land) fail('선택 반영 전에 /gusta config에서 land를 정하세요.')
   const selected = commits.map((id) => {
     const candidate = choices.find((entry) => entry.commit === id)
     if (!candidate) fail('현재 목록에서 선택한 SHA를 확인할 수 없습니다. 변경된 후보는 다시 선택하세요.', [id])

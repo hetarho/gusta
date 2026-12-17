@@ -10,13 +10,15 @@ for (const name of [...Object.keys(SHARED_CLIENTS), 'google', 'cursor']) install
 const HELP = `GUSTA — Gustum usque sere, tuum aperi.
 A kit for product engineers who curate: AI makes the options, you choose.
 
-기획·구현은 /gusta, 자율 개선은 /gusta-yammy로 부릅니다 (Codex는 $gusta, $gusta-yammy). agy에서도 /gusta로 시작합니다. 터미널에서는 gusta preference로 조정자를 설정하세요.
+기획·구현은 /gusta, 자율 개선은 /gusta-yammy로 부릅니다 (Codex는 $gusta, $gusta-yammy). agy에서도 /gusta로 시작합니다.
 
 사용법:
-  gusta                             설정한 대화형 조정자 열기 (기본: 도움말)
+  gusta                             터미널 화면 열기 (설정 · 작업 보드 · 대화 시작)
+  gusta tui [--target <path>]       다른 프로젝트에서 열기
+  gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
+                                    예) gusta config set --global orchestrator codex
   gusta run [--target <path>] [--model <id>] [--dry-run] [-- <요청>]
-                                    gusta preference --set orchestrator=${COORDINATORS.join('|')}|off
-  gusta preference [--global] [--set key=value ...] [--unset key ...] [--json]
+                                    대화 바로 시작 (${COORDINATORS.join(', ')})
   gusta list
   gusta validate [--allow-empty]
   gusta install [--target <path>] [--agent <name>] [--dry-run] [--force]
@@ -51,7 +53,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
   --hints          lint의 검토 후보를 전부 출력 (기본: 앞 10건)
   --check          agent-block: 쓰지 않고 상태만 보고 (true인데 missing·stale·broken이면 종료 코드 1)
   --remove         agent-block: 블록 제거 (설정과 무관, 블록만 있던 파일은 삭제)
-  --json           context/board/agent-block/agents의 기계 판독용 JSON 출력 (upgrade-context는 항상 JSON)
+  --json           config/context/board/agent-block/agents의 기계 판독용 JSON 출력 (upgrade-context는 항상 JSON)
   -h, --help       도움말
   -v, --version    버전
 `
@@ -136,17 +138,29 @@ function printCounts(result) {
   process.stdout.write(`에이전트: ${result.agents.join(', ')}\n`)
   process.stdout.write(`스킬: ${result.skillNames.join(', ')}\n`)
   // One entry for people: the gusta-* skills are what it routes to.
-  if (!result.dryRun && result.skillNames.includes('gusta')) process.stdout.write('시작: 새 세션에서 /gusta <요청> 또는 /gusta-yammy (Codex는 $gusta, $gusta-yammy)\n')
+  if (!result.dryRun && result.skillNames.includes('gusta')) {
+    process.stdout.write('시작: 새 세션에서 /gusta <요청> 또는 /gusta-yammy (Codex는 $gusta, $gusta-yammy)\n')
+    if (process.env.npm_command === 'exec') process.stdout.write('터미널 명령 설치: npm install -g @haeram/gusta@latest\n')
+  }
 }
 
 async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
   if (command === 'work') return (await import('../src/work-cli.mjs')).runWorkCLI(rawArgs)
-  if (command === 'preference') return (await import('../src/vibe-cli.mjs')).runVibeCLI(['settings', ...rawArgs], { preference: true })
+  if (['config', 'settings', 'preference'].includes(command) || (command === 'help' && rawArgs[0] === 'config')) {
+    return (await import('../src/config-cli.mjs')).runConfigCLI(command === 'help' ? ['--help'] : rawArgs, command !== 'preference')
+  }
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
   const bare = process.argv.length === 2
+  if (command === 'tui' || (bare && process.stdin.isTTY && process.stdout.isTTY)) {
+    if (rawArgs.includes('--help') || rawArgs.includes('-h')) return process.stdout.write(HELP)
+    if (rawArgs.length && !(rawArgs.length === 2 && rawArgs[0] === '--target') && !(rawArgs.length === 1 && /^--target=.+/.test(rawArgs[0]))) {
+      throw new SkillPackageError('gusta tui [--target <경로>]')
+    }
+    return (await import('../src/tui.mjs')).runTUI(parseOptions(rawArgs, 'tui'))
+  }
   if (bare || command === 'run') {
     const separator = rawArgs.indexOf('--')
     const args = separator < 0 ? rawArgs : rawArgs.slice(0, separator)

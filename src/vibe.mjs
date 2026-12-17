@@ -324,7 +324,7 @@ async function landLocal(context, options) {
   const { root } = context
   const land = context.branches.landTarget
   const ref = `refs/heads/${land}`
-  if (!(await exists(root, ref))) fail(`land 브랜치 ${land}가 없습니다. 브랜치를 만들거나 /gusta preference로 land를 고치세요.`)
+  if (!(await exists(root, ref))) fail(`land 브랜치 ${land}가 없습니다. 브랜치를 만들거나 /gusta config로 land를 고치세요.`)
   if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) fail('커밋하지 않은 변경이 있습니다. 먼저 커밋하세요.')
   let merged = false
   if (!(await ancestor(root, ref, 'HEAD'))) {
@@ -376,7 +376,7 @@ export async function vibeDeploy(options = {}) {
   const context = await vibeSession(options)
   if (context.yammy) fail('Yammy 후보 브랜치에서 배포할 수 없습니다.')
   const { root, remote, branches } = context
-  if (!branches.deploy) fail('deploy 브랜치가 정해지지 않았습니다. /gusta preference deploy <branch>로 정하세요.')
+  if (!branches.deploy) fail('deploy 브랜치가 정해지지 않았습니다. /gusta config deploy <branch>로 정하세요.')
   const source = branches.land ?? context.branch
   if (!source) fail('배포할 land 브랜치가 정해지지 않았습니다. /gusta init으로 정하세요.')
   if (source === branches.deploy) return { schemaVersion: 1, ok: true, deployed: null, reason: 'land-is-deploy', to: branches.deploy }

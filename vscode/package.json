@@ -1,0 +1,49 @@
+{
+  "name": "gusta",
+  "displayName": "GUSTA",
+  "description": "Browse GUSTA tasks, edit project and global settings, and start a terminal session.",
+  "publisher": "haeram",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {"type": "git", "url": "https://github.com/hetarho/gusta.git", "directory": "vscode"},
+  "engines": {"vscode": "^1.96.0"},
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {"supported": false},
+    "virtualWorkspaces": {"supported": false}
+  },
+  "categories": ["Other"],
+  "main": "./extension.cjs",
+  "files": ["LICENSE", "extension.cjs", "gusta.svg", "cli/**"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{"id": "gusta", "title": "GUSTA", "icon": "gusta.svg"}]
+    },
+    "views": {
+      "gusta": [
+        {"id": "gusta.tasks", "name": "Tasks"},
+        {"id": "gusta.config", "name": "Config"}
+      ]
+    },
+    "commands": [
+      {"command": "gusta.open", "title": "Open Terminal UI", "category": "GUSTA", "icon": "$(terminal)"},
+      {"command": "gusta.run", "title": "Start Session", "category": "GUSTA", "icon": "$(play)"},
+      {"command": "gusta.install", "title": "Install Skills", "category": "GUSTA", "icon": "$(extensions)"},
+      {"command": "gusta.check", "title": "Check Skills", "category": "GUSTA", "icon": "$(check)"},
+      {"command": "gusta.editConfig", "title": "Edit Project Config", "category": "GUSTA", "icon": "$(edit)"},
+      {"command": "gusta.editGlobalConfig", "title": "Edit Global Config", "category": "GUSTA", "icon": "$(globe)"},
+      {"command": "gusta.refresh", "title": "Refresh", "category": "GUSTA", "icon": "$(refresh)"}
+    ],
+    "menus": {
+      "view/title": [
+        {"command": "gusta.open", "when": "view == gusta.tasks", "group": "navigation@1"},
+        {"command": "gusta.run", "when": "view == gusta.tasks", "group": "navigation@2"},
+        {"command": "gusta.install", "when": "view == gusta.tasks", "group": "skills@1"},
+        {"command": "gusta.check", "when": "view == gusta.tasks", "group": "skills@2"},
+        {"command": "gusta.editConfig", "when": "view == gusta.config", "group": "navigation@1"},
+        {"command": "gusta.editGlobalConfig", "when": "view == gusta.config", "group": "navigation@2"},
+        {"command": "gusta.refresh", "when": "view == gusta.tasks || view == gusta.config", "group": "navigation@3"}
+      ]
+    }
+  }
+}

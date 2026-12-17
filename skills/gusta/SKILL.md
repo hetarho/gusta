@@ -28,7 +28,7 @@ argument-hint: "[요청 또는 스킬 이름과 인자]"
 | 측정해 고르는 큰 리팩터링 | gusta-improve |
 | 툴킷 만들기 | gusta-create-toolkit |
 | 첫 설정 | gusta-init |
-| 설정 보기·바꾸기 | gusta-preference |
+| 설정 보기·바꾸기 (`config`·`settings`·`preference`) | gusta-config |
 | 패키지 업데이트 | gusta-update |
 | 스킬 문제 제보 | gusta-send-issue |
 

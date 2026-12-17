@@ -7,8 +7,8 @@
 `/gusta`는 요청한 기능을 기획하거나 구현합니다. `/gusta-yammy`는 시간을 정해 개선할 곳을 찾고 독립적으로 선택할 수 있는 결과를 모읍니다. Codex에서는 `$gusta-yammy`로 부릅니다.
 
 ```text
-/gusta preference yammy-hours 3
-/gusta preference yammy-level ux
+/gusta config yammy-hours 3
+/gusta config yammy-level ux
 /gusta-yammy
 /gusta-yammy 이번에는 30분 동안 로딩 지연만 개선해줘
 /gusta-yammy 후보 보여줘

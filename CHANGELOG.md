@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Open the terminal UI with `gusta`. Use `gusta run` to start a session directly.
+- Use `gusta config` or `/gusta config` to manage settings. The CLI supports
+  `list`, `get`, `set`, `unset` and `path`. Existing `preference` commands still work.
+- Open tasks, edit settings and launch a terminal session in the GUSTA VS Code extension.
+
 ## 0.23.3
 
 Released: 2026-12-16.

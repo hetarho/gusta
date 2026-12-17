@@ -6,3 +6,5 @@ coverage/
 
 /native/target/
 /bin/native/
+
+/dist/

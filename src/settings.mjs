@@ -63,11 +63,11 @@ export const SETTINGS = {
   agents: { default: '?', required: true, values: '?|<claude,codex in fallback order>', accepts: (value) => value === '?' || agentList(value) !== null,
     note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
   orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS),
-    note: 'terminal coordinator. agy opens Antigravity CLI with the shared skill. google and openrouter use built-in chat. off = show help. Calling a skill always keeps the current session as coordinator. Worker routing follows agents' },
+    note: 'terminal coordinator. agy opens Antigravity CLI with the shared skill. google and openrouter use built-in chat. off = no coordinator selected. Calling a skill always keeps the current session as coordinator. Worker routing follows agents' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
-const PREAMBLE = '> Package behavior the owner chose. Show or change with /gusta preference (`vibe settings`); decide unset (?) keys with /gusta init. Missing keys inherit global preferences, then package defaults.'
+const PREAMBLE = '> Show or change settings with /gusta config (`vibe settings`). Decide unset (?) keys with /gusta init. Missing keys inherit global settings, then package defaults.'
 const LINE = /^-\s+([\w-]+):\s*([^#]*?)\s*(?:#.*)?$/
 const keysIn = text => new Set((text ?? '').split(/\r?\n/).map(line => line.match(LINE)?.[1]).filter(Boolean))
 const coerce = (raw) => raw === 'true' ? true : raw === 'false' ? false : raw
@@ -175,10 +175,20 @@ async function resolveSettings(root) {
   return effectiveSettings(local, state, global)
 }
 
-async function settingsRoot(options) {
+export async function settingsRoot(options) {
   if (options.root) return options.root
   const workspace = await inspectWorkspace(options)
   return workspace.git?.root ?? workspace.targetRoot
+}
+
+// Both interactive clients offer the same choices. Branch names, durations and
+// agent lists use free input and still go through the registry's validators.
+export function configEntries(result, global) {
+  return result.settings.map(entry => ({
+    ...entry,
+    choices: entry.values.includes('<') || !entry.values.includes('|') ? [] : entry.values.split('|'),
+    canReset: entry.source === (global ? 'global' : 'file'),
+  })).sort((a, b) => Number(b.key === 'orchestrator') - Number(a.key === 'orchestrator'))
 }
 
 export async function readSettings(options) {
@@ -186,7 +196,7 @@ export async function readSettings(options) {
   const result = await resolveSettings(root)
   if (result.errors.length) {
     const global = result.errors.some(message => message.startsWith('global:'))
-    fail(`${global ? globalSettingsFile() : SETTINGS_FILE} 값이 잘못됐습니다. /gusta preference로 고치세요.`, result.errors)
+    fail(`${global ? globalSettingsFile() : SETTINGS_FILE} 값이 잘못됐습니다. /gusta config로 고치세요.`, result.errors)
   }
   return { ...result, values: Object.fromEntries(result.settings.map((entry) => [entry.key, entry.value])) }
 }
