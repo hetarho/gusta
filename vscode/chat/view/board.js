@@ -29,7 +29,8 @@ function workPanel() {
     integrated: '통합 완료', verifying: '검증 중', committing: '저장 중', preparing: '준비 중', released: '해제', changes_requested: '수정 요청',
     running: '실행 중', stopped: '실행 종료', idle: '실행 전', 'host-lost': '실행기 종료 감지', 'unknown-host': '다른 기기', 'heartbeat-stale': '응답 지연',
     active: '활성', failed: '실패', completed: '실행 완료', interrupted: '중단', 'needs-attention': '확인 필요', 'decision-wait': '답변 대기 만료',
-    'dispatch-limit': '배정 한도', 'usage-limit': '사용량 한도', 'main-session': '메인 세션 작업', finished: '종료' }
+    'dispatch-limit': '배정 한도 도달', 'usage-limit': '사용량 한도 도달', 'main-session': '메인 세션 작업', finished: '종료',
+    cleaning: '정리 중', recovered: '실행기 복구', 'target-lost': '작업 공간 확인 필요', cancelled: '취소됨' }
   const status = key => Object.hasOwn(states, key) ? states[key] : key
   const busy = () => state.active || state.approval || pending || state.connection !== 'ready'
   const visible = () => !$('#work').hidden
@@ -146,9 +147,10 @@ function workPanel() {
     autoOpen = true
   }
   function teamState(group) {
-    return [group.limitedUntil ? '한도 해제 ' + when(group.limitedUntil) : group.waitingUntil ? '답변 대기 · ' + when(group.waitingUntil) + '까지' :
-      group.status === 'active' ? status(group.state) : status(group.status),
-      status(group.outcome), group.questions ? '질문 ' + group.questions : '', group.blocked > group.questions ? '차단 ' + (group.blocked - group.questions) : ''].filter(Boolean).join(' · ')
+    const phase = group.state === 'stopped' && group.outcome ? group.outcome : group.state
+    return [group.limitedUntil ? '한도 해제 ' + when(group.limitedUntil) : group.waitingUntil && group.questions ? '답변 대기 · ' + when(group.waitingUntil) + '까지' :
+      group.status === 'active' ? status(phase) : status(group.status),
+      group.questions ? '질문 ' + group.questions : '', group.blocked > group.questions ? '차단 ' + (group.blocked - group.questions) : ''].filter(Boolean).join(' · ')
   }
   function taskRow(task, pick) {
     const row = pick ? element('label', null, 'task') :
@@ -201,7 +203,8 @@ function workPanel() {
       }
     }
     if (!data.tasks.length) {
-      if (!data.errors.length) board.append(label('열린 태스크가 없습니다. 프로젝트에 태스크를 작성하고 커밋한 뒤 새로 고침하세요.'))
+      if (!data.errors.length) board.append(label(data.groups.length ? '현재 브랜치에 열린 태스크가 없습니다. 묶음을 선택해 통합 기록과 검증 결과를 확인하세요.' :
+        '열린 태스크가 없습니다. 프로젝트에 태스크를 작성하고 커밋한 뒤 새로 고침하세요.'))
       return
     }
     board.append(element('h2', '새 묶음 만들기'))
@@ -368,9 +371,13 @@ function workPanel() {
     else project(data)
     if (data.history.length) {
       board.append(element('h2', '최근 활동'))
+      let last
       for (const e of data.history) {
-        const detail = [when(e.at), !selected && e.group, e.taskId, names[e.provider] || e.provider, status(e.verdict || e.outcome || e.dispatch || e.status)]
-        board.append(label(detail.filter(Boolean).join(' · ')))
+        const role = e.role === 'reviewer' ? '검토' : e.role === 'worker' ? '구현' : ''
+        const detail = [when(e.at), !selected && e.group, e.taskId, names[e.provider] || e.provider, role,
+          status(e.verdict || e.outcome || e.dispatch || e.status)].filter(Boolean).join(' · ')
+        if (detail !== last) board.append(label(detail))
+        last = detail
       }
     }
     if (key) {
