@@ -26,9 +26,18 @@ export const actionSchema = { type: 'object', additionalProperties: false, requi
 
 const fail = message => { throw new SkillPackageError(message) }
 const list = value => value ? value.split(',') : []
-export function localAction(input) {
+export function localAction(input, { manual = true } = {}) {
   const [command, ...args] = input.trim().split(/\s+/)
   const action = command.slice(1)
+  let count
+  const flag = action === 'start' ? '--workers' : action === 'run' ? '--max-dispatches' : null
+  if (manual && flag && args.at(-2) === flag) {
+    const value = args.pop()
+    args.pop()
+    const max = action === 'start' ? 100 : 200
+    count = Number(value)
+    if (!/^[1-9]\d*$/.test(value) || count > max) fail(flag + ' 값은 1~' + max + ' 사이의 정수로 입력하세요.')
+  }
   const [work, providers, reviewer] = args
   if (['agents', 'retry', 'crosscheck'].includes(action) && !args.length) return { action }
   if (action === 'monitor' && args.length <= 2) return { action, work, task: args[1] }
@@ -39,8 +48,8 @@ export function localAction(input) {
     if (!match) fail('/reply <묶음> <태스크> <답변> 형식으로 입력하세요.')
     return { action, work: match[1], task: match[2], note: match[3].trim() }
   }
-  if (action === 'run' && args.length <= 3) return { action, work, providers: providers === 'auto' ? [] : list(providers), reviewer }
-  if (action === 'start') return { action, work, tasks: args.slice(1) }
+  if (action === 'run' && args.length <= 3) return { action, work, providers: providers === 'auto' ? [] : list(providers), reviewer, maxDispatches: count }
+  if (action === 'start') return { action, work, tasks: args.slice(1), workers: count }
   if (action === 'scout' && args.length > 1) {
     const context = []
     let index = 1
@@ -194,9 +203,9 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
       return id + '  ' + previous.work + (previous.integrated ? '에 이미 통합됨' : '의 작업 범위와 중복')
     })
     const verify = await readVerification(root)
-    const options = { ...target, name: work, expectedHead: head, workspace: 'new', tasks: ids, review: 'all', push: '-',
+    const options = { ...target, name: work, expectedHead: head, workspace: 'new', workers: intent.workers ?? 4, tasks: ids, review: 'all', push: '-',
       verify: verify.task, groupVerify: verify.batch }
-    return preview([`작업 묶음 생성  ${work} · 새 worktree · 전체 리뷰`, `HEAD  ${head}`,
+    return preview([`작업 묶음 생성  ${work} · 새 worktree · 전체 리뷰 · 동시 작업자 최대 ${options.workers}명`, `HEAD  ${head}`,
       ...board.tasks.map(t => `${t.id}  ${column(t.title)}`), ...overlaps, ...commands('준비', verify.prepare),
       ...commands('단위 검사', verify.task), ...commands('묶음 검사', verify.batch), publication,
       ...(!verify.task.length ? ['실행 전 work configure --verify로 단위 검사를 지정해야 합니다.'] : [])], async () => {
@@ -205,7 +214,7 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
     })
   }
 
-  const options = { ...scoped, work, handoff: true, waitForDecisions: true, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
+  const options = { ...scoped, work, handoff: true, waitForDecisions: true, maxDispatches: intent.maxDispatches ?? 200, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
   const plan = await workRun({ ...options, dryRun: true })
   if (!plan.dryRun) fail(plan.hint ?? '실행기 설정을 확인하세요.')
   checkAccess(plan.adapter)

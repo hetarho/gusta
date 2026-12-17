@@ -34,7 +34,7 @@ function workPanel() {
   const busy = () => state.active || state.approval || pending || state.connection !== 'ready'
   const visible = () => !$('#work').hidden
   let viewing = false, ready = false, selected = null, request = 0, timer, snapshot, previous = '', name = '', workers = '', reviewer = ''
-  let watch = false, autoOpen = false
+  let watch = false, autoOpen = false, capacity = '4', budget = '200'
   const label = text => element('div', text, 'sub')
   const when = at => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   function action(text, click, style = '') {
@@ -71,6 +71,7 @@ function workPanel() {
       snapshot = null
       board.replaceChildren()
       workers = reviewer = ''
+      budget = '200'
       board.scrollTop = 0
     }
     viewing = true
@@ -91,6 +92,8 @@ function workPanel() {
       choices.clear()
       drafts.clear()
       name = workers = reviewer = previous = ''
+      capacity = '4'
+      budget = '200'
       groups.replaceChildren(new Option('프로젝트 전체', ''))
       board.replaceChildren()
       notice.textContent = ''
@@ -125,6 +128,7 @@ function workPanel() {
     if (event.work !== selected) {
       previous = ''
       workers = reviewer = ''
+      budget = '200'
       snapshot = null
       board.replaceChildren()
     }
@@ -198,11 +202,13 @@ function workPanel() {
     field.maxLength = 60
     field.value = name
     field.dataset.key = 'name'
+    board.append(field)
+    selectTool('동시 작업자', { 1: '1명', 2: '2명', 3: '3명', 4: '4명', 6: '6명', 8: '8명' }, capacity, value => { capacity = value })
     const list = element('div', null, 'pickList')
     for (const task of data.tasks) list.append(taskRow(task, true))
     const info = label('')
     let current
-    const start = action('생성안 확인', () => propose('/start ' + name + ' ' + [...current.ids].join(' ')), 'primary')
+    const start = action('생성안 확인', () => propose('/start ' + name + ' ' + [...current.ids].join(' ') + ' --workers ' + capacity), 'primary')
     function update() {
       name = field.value
       current = selection(data.tasks, choices)
@@ -226,7 +232,7 @@ function workPanel() {
       update()
     }
     field.oninput = update
-    board.append(field, list, info, start)
+    board.append(list, info, start)
     update()
   }
   function question(task) {
@@ -284,6 +290,7 @@ function workPanel() {
       progress.setAttribute('aria-label', '통합된 작업')
       board.append(progress, label(['통합 ' + s.completed + '/' + s.total, '진행 ' + s.running, '검토 ' + s.review, '차단 ' + s.blocked].join(' · ')))
     }
+    if (group.maxDispatches) board.append(label('배정 ' + group.dispatched + '/' + group.maxDispatches + '회'))
     if (data.finalCheck) {
       const { state, reason } = data.finalCheck
       const caption = { passed: '통과', running: '진행 중', failed: '실패', pending: '대기', outdated: '변경 후 재검증 필요', 'not-run': '실행 전', 'not-configured': '미등록' }
@@ -310,11 +317,13 @@ function workPanel() {
       } else {
         board.append(element('h2', '에이전트 배정'))
         const automatic = data.agents.length > 0
-        const run = action('배정 내용 확인', () => propose(['/run', selected, workers || (reviewer ? 'auto' : ''), reviewer].filter(Boolean).join(' ')), 'primary')
+        const run = action('배정 내용 확인', () => propose(['/run', selected, workers || (reviewer ? 'auto' : ''), reviewer, '--max-dispatches', budget].filter(Boolean).join(' ')), 'primary')
         const update = () => proposal(run, (automatic || !!workers) && !data.warnings.length && !data.omitted.tasks)
         const pairs = data.limits.workers > 1 ? { 'claude,codex': 'Claude + Codex', 'codex,claude': 'Codex + Claude' } : {}
         selectTool('작업자', { '': automatic ? '자동 배정' : '도구 선택', ...pairs, ...names }, workers, value => { workers = value; update() })
         selectTool('검토자', { '': '기본 정책', ...names }, reviewer, value => { reviewer = value })
+        selectTool('총 배정 한도', { 1: '1회', 5: '5회', 10: '10회', 20: '20회', 50: '50회', 100: '100회', 200: '200회' }, budget, value => { budget = value })
+        board.append(label('작업과 검토, 재시도 횟수를 합산합니다.'))
         board.append(label('동시 작업자 최대 ' + data.limits.workers + '명 · 검토자 최대 ' + data.limits.reviewers + '명'))
         if (automatic) board.append(label('자동 배정  ' + data.agents.map(agent => names[agent]).join(' → ')))
         board.append(run)

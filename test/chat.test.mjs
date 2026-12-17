@@ -221,3 +221,28 @@ test('local Google scouts show and pin explicit HEAD files without sending the q
   assert.deepEqual((await calls()).map(call => call.data), [{ question: 'summarize both',
     files: [{ path: 'shared.txt', content: 'new version' }, { path: 'spec/FORMAT.md', content: '# FORMAT\n' }] }])
 })
+
+test('chat previews and enforces user-selected concurrency and dispatch limits', async t => {
+  const { root, temporary } = await fixture(t)
+  const { env } = await fakeGoogle(temporary, 'throw Error("unexpected model request")')
+  await settings(root, 'google')
+  const chat = createChat({ root, env })
+  await assert.rejects(chat.turn('/start cost T001 --workers 0'), /정수/)
+  await assert.rejects(chat.turn('/run cost --max-dispatches 201'), /정수/)
+  await assert.rejects(chat.turn('/run cost --max-dispatches 1.5'), /정수/)
+  assert.match(await chat.turn('/start cost T001 --workers 2'), /최대 2명/)
+  await chat.turn('/approve')
+  const scope = { targetRoot: root, work: 'cost' }
+  assert.equal((await workBoard(scope)).limits.workers, 2)
+  await configureWork({ ...scope, verify: [checkFile('shared.txt')] })
+  const preview = await chat.turn('/run cost google google --max-dispatches 5')
+  assert.match(preview, /최대 5회 배정/)
+  assert.match(preview, /worker #2/)
+  assert.doesNotMatch(preview, /worker #3/)
+  await chat.turn('/cancel')
+  const injected = createChat({ root, env, provider: 'claude', coordinator: {
+    ask: async () => 'GUSTA_ACTION /run cost google google --max-dispatches 200',
+  } })
+  await assert.rejects(injected.turn('question'), /명령/)
+  assert.equal(injected.pending, false)
+})

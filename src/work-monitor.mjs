@@ -23,7 +23,7 @@ const recent = (state, work) => (state.history ?? []).filter(event => !work || e
     verdict: changes.review?.verdict, outcome: changes.lastRun?.outcome,
   }))
 
-function groupInfo(group, attempts) {
+function groupInfo(group, attempts, counts) {
   const runner = group.runner
   const local = attempts.filter(entry => entry.group === group.id)
   return {
@@ -34,6 +34,8 @@ function groupInfo(group, attempts) {
     questions: local.filter(pending).length,
     blocked: local.filter(a => a.status === 'blocked').length,
     active: local.length,
+    dispatched: runner ? (counts.get(runner.id)?.size ?? 0) : group.lastRun?.dispatched,
+    maxDispatches: (runner ?? group.lastRun)?.maxDispatches,
   }
 }
 
@@ -100,8 +102,15 @@ export async function workMonitor({ targetRoot, work, task }) {
   const state = await readRuntime(root)
   const live = Object.values(state.attempts).filter(activeAttempt)
   const owners = new Map(live.flatMap(entry => unitTasks(entry).map(id => [id, entry])))
+  const counts = new Map()
+  for (const event of state.history ?? []) {
+    const d = event.changes.dispatch
+    if (!d?.runner || !d.id || d.runner !== state.groups[event.group]?.runner?.id) continue
+    if (!counts.has(d.runner)) counts.set(d.runner, new Set())
+    counts.get(d.runner).add(d.id)
+  }
   const groups = Object.values(state.groups).reverse().sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active'))
-    .map(group => groupInfo(group, live))
+    .map(group => groupInfo(group, live, counts))
   const selected = groups.find(group => group.id === work)
   if (work && !selected) throw new SkillPackageError('묶음을 찾을 수 없습니다. 프로젝트 목록을 새로 고치세요.')
   const result = { schemaVersion: 1, groups, work: work || null, history: recent(state, work), tasks: [], warnings: [], errors: [] }
@@ -169,7 +178,7 @@ export function monitorText(result) {
   if (result.id && result.unit) return evidenceText(result)
   const { groups, work, tasks, history } = result
   const lines = groups.filter(group => !work || group.id === work).map(group =>
-    [group.id, group.status, group.state, group.outcome, '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
+    [group.id, group.status, group.state, group.outcome, group.maxDispatches && ('배정 ' + group.dispatched + '/' + group.maxDispatches), '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
   lines.push(...result.errors, ...result.warnings)
   if (result.finalCheck) lines.push(['최종 검증', result.finalCheck.state, result.finalCheck.reason].filter(Boolean).join(' · '))
   if (result.needsCheck) {

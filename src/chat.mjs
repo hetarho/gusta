@@ -18,8 +18,8 @@ const help = `질문을 입력하면 조정자에게 보냅니다. 조회 결과
 
   /scout <도구,도구> [--context 경로] <질문>   탐색 제안
   /retry     실패한 탐색만 재요청  /crosscheck  서로의 보고서 검토
-  /start <묶음> <태스크 ID들>    새 작업 공간 제안
-  /run <묶음> [도구,도구] [리뷰어]   백그라운드 실행 제안
+  /start <묶음> <태스크 ID들> [--workers 수]    새 작업 공간 제안
+  /run <묶음> [도구,도구] [리뷰어] [--max-dispatches 수]   백그라운드 실행 제안
   /check <묶음> <스크립트>       등록된 단위 검사가 없을 때 선택
   /reply <묶음> <태스크> <답변>  결정 요청에 답변 제안
   /stop <묶음>                   실행기 중단 제안
@@ -62,7 +62,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       usage.calls++
       const proposal = text.match(/(?:^|\n)GUSTA_ACTION (\/(?:scout|start|run|stop) [^\n]+)$/u)
       if (!proposal) return { action: 'answer', message: text }
-      return { ...localAction(proposal[1]), message: text.slice(0, proposal.index).trim() }
+      return { ...localAction(proposal[1], { manual: false }), message: text.slice(0, proposal.index).trim() }
     }
     guide ??= await instructions()
     const messages = [{ role: 'system', content: guide }, { role: 'user', content: JSON.stringify({ request, history, shared }) }]
