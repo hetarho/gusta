@@ -404,8 +404,9 @@ test('migrateSpec: 커밋된 직전 설치본으로 FORMAT 줄의 출처를 가�
 })
 
 test('기존 업데이트 명령은 설치한 도구만 갱신하고 프로젝트 설정을 보존한다', async (t) => {
-  const { root } = await fixture(t, 0)
-  const run = async (...args) => (await execute(process.execPath, [cli, ...args], { cwd: root })).stdout
+  const { root, temporary } = await fixture(t, 0)
+  const env = { ...process.env, XDG_CONFIG_HOME: path.join(temporary, 'config') }
+  const run = async (...args) => (await execute(process.execPath, [cli, ...args], { cwd: root, env })).stdout
   const file = path.join(root, '.gusta-lock.json')
   const settings = path.join(root, 'spec/SETTINGS.md')
   const original = '# SETTINGS\n- agents: codex,claude\n- agent-block: false\n- land: current\n- version: off\n'
