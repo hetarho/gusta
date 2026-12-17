@@ -41,6 +41,9 @@ test('Ollama uses the project loopback daemon and only explicitly selected local
     assert.equal(body.model, model)
     assert.ok(body.format.required.includes('action'))
     assert.equal(body.tools, undefined)
+    const example = JSON.parse(body.messages[0].content.match(/use (\{.*"action":"answer".*\})\./)[1])
+    assert.deepEqual(Object.keys(example), body.format.required)
+    assert.deepEqual(example.providers, [])
     return envelope({ action: 'answer', message: 'ok', work: '', providers: [], reviewer: '', question: '', tasks: [], context: [] })
   }
   assert.deepEqual(await ollamaModels({ fetch }), [model])
