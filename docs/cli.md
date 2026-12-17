@@ -4,6 +4,13 @@
 
 ## 터미널 화면
 
+기본 화면은 영어입니다. 터미널에서는 **Language → 한국어** 또는 `gusta language ko`를 사용하세요. VS Code는 오른쪽 채팅 상단에서 언어를 별도로 선택합니다. 기획 문서 언어는 프로젝트 설정을 따릅니다.
+
+- **Ctrl+N**으로 새 대화를 만들고 **Ctrl+R**로 이전 대화를 엽니다. **Ctrl+P**로 제공자를 변경하면 같은 기기의 같은 프로젝트에서 대화 목록과 문답을 유지합니다. 캐시는 이어지지 않으며 다음 질문을 보낼 때 최근 문답이 전달됩니다. 새 대화를 열면 이전 문답은 전달하지 않습니다.
+- **Tab**으로 채팅 메뉴를 열고 **Ctrl+G**로 구현을 맡기세요. 작업 범위를 확인한 다음 실제 배정을 승인합니다. [터미널 안내](terminal.md)
+- **Choices**에서 스케치, 쇼케이스, Yammy 후보를 고르세요. 다른 기기에서는 같은 저장소의 **Choices**를 새로 고치거나 `gusta choices serve`로 브라우저를 여세요. [동기화와 정리](choices.md)
+- 새 버전이 있으면 홈에 **F2** 안내가 나타납니다. 업데이트를 선택하면 지원되는 전역 npm 설치를 갱신합니다. 적용하려면 `gusta`를 다시 실행하세요. `GUSTA_NO_UPDATE_CHECK=1`로 조회를 끌 수 있습니다.
+
 터미널에서 `npx @haeram/gusta@latest`를 실행하세요. [VS Code에서 설치](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)하면 **F1 → GUSTA: Open Chat**으로 시작할 수 있습니다.
 
 ![프로젝트의 작업 현황과 메뉴를 보여 주는 GUSTA 터미널](../site/assets/img/gusta-terminal.png)
@@ -16,7 +23,7 @@
 
 - **설정**에서 `orchestrator`를 고르고 Enter로 저장합니다. Tab은 프로젝트와 전역을 전환합니다. 키를 선택한 뒤 상속 복원을 고르면 해당 범위의 값만 지웁니다.
 - **스킬 설치**는 변경 건수를 보여 준 뒤 확인을 받습니다. **작업 보드**에서 Enter로 태스크의 선행 작업과 원문을 열고 ↑↓·Page Up·Page Down으로 읽습니다. Esc로 목록의 같은 위치에 돌아옵니다.
-- **대화 시작**에서 Claude·Codex·Google·OpenRouter와 GUSTA 화면 안에서 대화합니다. 답변이 길면 Page Up·Page Down으로 읽습니다. Esc로 응답을 중단하거나 홈으로 돌아갑니다. 대화를 새로 시작하려면 `/clear`를 입력합니다.
+- **대화 시작**에서 Claude·Codex·Google·OpenRouter와 GUSTA 화면 안에서 대화합니다. 답변이 길면 Page Up·Page Down으로 읽습니다. Esc로 응답을 중단하거나 홈으로 돌아갑니다. 기존 기록을 남기고 새 대화를 시작하려면 Ctrl+N을 누릅니다. `/clear`는 현재 대화 기록을 지웁니다.
 - Claude와 Codex는 설치된 CLI를 비대화형으로 호출합니다. 기본 대화에는 프로젝트 스킬이 없어도 됩니다. 후속 질문은 같은 세션으로 이어지며 각 CLI의 기록 설정이 적용됩니다. 조정자는 읽기 전용으로 계획을 세우고 작업은 아래 명령으로 배정합니다. 도구 자체의 대화형 권한 창과 기능이 필요하면 `gusta run`으로 직접 여세요. 공용 스킬 전용 도구는 기존처럼 해당 도구의 화면을 엽니다.
 
 ### 다른 에이전트와 협업하기

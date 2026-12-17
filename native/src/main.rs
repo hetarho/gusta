@@ -8,6 +8,20 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+// Use the CLI's per-user preference for direct native output as well.
+fn korean() -> bool {
+    let config = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| {
+            env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+                .map(|home| PathBuf::from(home).join(".config"))
+        });
+    config
+        .and_then(|dir| std::fs::read_to_string(dir.join("gusta/language")).ok())
+        .is_some_and(|text| text.trim() == "ko")
+}
+
 // Both bin/native/<platform>/gusta and native/target/{debug,release}/gusta live
 // three directories below the package. Never load code from the target checkout.
 fn package_root() -> io::Result<PathBuf> {
@@ -76,18 +90,24 @@ fn main() -> io::Result<ExitCode> {
                 if let Some(listing) = skills::list(&root.join("skills")) {
                     if command == Some("list") {
                         if listing.is_empty() {
-                            writeln!(io::stdout(), "등록된 스킬이 없습니다.")?;
+                            let message = if korean() {
+                                "등록된 스킬이 없습니다."
+                            } else {
+                                "No skills registered."
+                            };
+                            writeln!(io::stdout(), "{message}")?;
                         } else {
                             io::stdout().write_all(listing.as_bytes())?;
                         }
                         return Ok(ExitCode::SUCCESS);
                     }
                     if !listing.is_empty() || arg.is_some() {
-                        writeln!(
-                            io::stdout(),
-                            "스킬 검증 완료: {}개",
-                            listing.lines().count()
-                        )?;
+                        let count = listing.lines().count();
+                        if korean() {
+                            writeln!(io::stdout(), "스킬 검증 완료: {count}개")?;
+                        } else {
+                            writeln!(io::stdout(), "Validated {count} skills")?;
+                        }
                         return Ok(ExitCode::SUCCESS);
                     }
                 }

@@ -2,6 +2,21 @@ import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
 import { SETTINGS, SETTINGS_FILE, globalSettingsFile, settingsRoot, vibeSettings } from './settings.mjs'
 
+const HELP_EN = `gusta config [--global | --target <path>] [--json]
+  gusta config                      Open settings or print them when piped
+  gusta config list                 Show current values and sources
+  gusta config get <key>            Show one value or use --json for details
+  gusta config set <key> <value>    Save a setting (also accepts key=value)
+  gusta config unset <key>          Restore the inherited value
+  gusta config path                 Show the absolute path of the settings file
+  gusta config [--set key=value ...] [--unset key ...]
+
+Project settings override personal defaults set with --global.
+  gusta config set --global orchestrator codex
+  gusta config get orchestrator --json
+  gusta config unset orchestrator
+`
+
 const HELP = `gusta config [--global | --target <경로>] [--json]
   gusta config                      터미널 설정 화면 (파이프에서는 목록)
   gusta config list                 현재 값과 출처
@@ -51,7 +66,10 @@ function parseConfig(args) {
 const printJSON = result => process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
 
 export async function runConfigCLI(args, interactive = true) {
-  if (args.includes('-h') || args.includes('--help')) return process.stdout.write(HELP)
+  if (args.includes('-h') || args.includes('--help')) {
+    const { readUiLanguage } = await import('./ui-language.mjs')
+    return process.stdout.write(await readUiLanguage() === 'ko' ? HELP : HELP_EN)
+  }
   try {
     const { action, key, options } = parseConfig(args)
     if (action === 'show' && interactive && !options.json && process.stdin.isTTY && process.stdout.isTTY) {

@@ -16,7 +16,7 @@ Choose **Select research agents** in the agent team to compare independent answe
 
 ## Update GUSTA
 
-When a new release is available, press **F2** on the home screen. Review the command, then choose **Update now** or **Later**. If your installation needs a manual update, run the command shown. Restart `gusta` after updating.
+When a new release is available, press **F2** on the home screen. Review the command, then choose **Update now** or **Later**. If your installation needs a manual update, run the command shown. Restart `gusta` after updating. Set `GUSTA_NO_UPDATE_CHECK=1` to skip the background check. The VS Code extension updates through the Marketplace.
 
 ## Choose what to keep
 

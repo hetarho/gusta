@@ -3,17 +3,20 @@
 import { SkillPackageError } from '../src/errors.mjs'
 import { AGENT_CONFIG } from '../src/constants.mjs'
 import { COORDINATORS, SHARED_CLIENTS } from '../src/providers.mjs'
+import { readUiLanguage, translator } from '../src/ui-language.mjs'
 
 const installations = { all: Object.keys(AGENT_CONFIG), both: ['claude', 'codex'], claude: ['claude'], codex: ['codex'], shared: ['shared'] }
 for (const name of [...Object.keys(SHARED_CLIENTS), 'google', 'cursor']) installations[name] = installations.shared
 
-const HELP = `GUSTA — Gustum usque sere, tuum aperi.
+const HELP_KO = `GUSTA — Gustum usque sere, tuum aperi.
 A kit for product engineers who curate: AI makes the options, you choose.
 
 기획·구현은 /gusta, 자율 개선은 /gusta-yammy로 부릅니다 (Codex는 $gusta, $gusta-yammy). agy에서도 /gusta로 시작합니다.
 
 사용법:
   gusta                             터미널 화면 열기 (설정 · 작업 보드 · 대화 시작)
+  gusta language [en|ko]            화면 언어 선택
+  gusta choices [list|serve|stop]   스케치·쇼케이스·Yammy 후보 비교와 선택
   gusta tui [--target <path>] [--chat]  프로젝트 또는 대화 열기
   gusta chat --stdio                편집기 전용 대화 연결
   gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
@@ -59,6 +62,37 @@ A kit for product engineers who curate: AI makes the options, you choose.
   -v, --version    버전
 `
 
+const HELP_EN = `GUSTA — Gustum usque sere, tuum aperi.
+Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta and $gusta-yammy.
+
+  gusta                                   Open your project, chat and manage tasks
+  gusta language [en|ko]                  Choose English or 한국어
+  gusta choices [list|serve|stop]          Compare sketches, prototypes and Yammy improvements
+  gusta tui [--target <path>] [--chat]    Open the terminal UI or start chatting
+  gusta run [--model <id>] [--dry-run] [-- <request>]
+                                          Start a session (${COORDINATORS.join(', ')})
+  gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
+  gusta agents [--json]                   Check installed tools and available models
+  gusta board [--json]                    Show tasks and dependencies
+  gusta work --help                       Delegate tasks, review and integrate changes
+  gusta list | validate [--allow-empty]   List or validate bundled skills
+  gusta install [--agent <name>] [--dry-run] [--force]
+  gusta check [--agent <name>]            Check installed skills
+  gusta agent-block [--check|--remove]    Manage the instructions in CLAUDE.md and AGENTS.md
+  gusta lint [--hints]                    Check project documentation
+  gusta outdated | upgrade-context | migrate [--dry-run]
+  gusta context [--json]                  Inspect the workspace
+  gusta chat --stdio                      Connect an editor
+  gusta vibe --help                       Project and session tools
+  gusta toolkit --help                    Manage reusable task templates
+
+  --target <path>                         Project folder (defaults to the current directory)
+  --agent <name>                          ${Object.keys(installations).join(', ')}
+  -h, --help                              Show help
+  -v, --version                           Show version
+
+https://gusta.haeram.me/
+`
 const HINT_PREVIEW = 10
 
 function takeValue(args, index, option) {
@@ -130,7 +164,18 @@ function assertBlock(result) {
   )
 }
 
-function printCounts(result) {
+function printCounts(result, t) {
+  if (t('en', 'ko') === 'en') {
+    const { create, update, remove, unchanged } = result.counts
+    console.log(`${result.dryRun ? 'Installation plan' : 'Installed'} · ${create} new · ${update} updated · ${remove} removed · ${unchanged} unchanged`)
+    console.log(result.targetRoot, '·', result.agents.join(', '))
+    console.log(result.skillNames.join(', '))
+    if (!result.dryRun && result.skillNames.includes('gusta')) {
+      console.log('Start a new session with /gusta or /gusta-yammy (Codex uses $gusta and $gusta-yammy).')
+      if (process.env.npm_command === 'exec') console.log('npm install -g @haeram/gusta@latest')
+    }
+    return
+  }
   const label = result.dryRun ? '설치 계획' : '설치 완료'
   process.stdout.write(
     `${label}: 생성 ${result.counts.create}, 갱신 ${result.counts.update}, 제거 ${result.counts.remove}, 동일 ${result.counts.unchanged}\n`,
@@ -148,6 +193,8 @@ function printCounts(result) {
 async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
+  if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)
+  if (command === 'choices') return (await import('../src/choice-cli.mjs')).choiceCLI(rawArgs)
   if (command === 'chat') {
     if (rawArgs.length !== 1 || rawArgs[0] !== '--stdio') throw new SkillPackageError('편집기 연결은 gusta chat --stdio, 터미널 대화는 gusta tui --chat을 사용하세요.')
     return (await import('../src/chat-stdio.mjs')).serveChat()
@@ -158,6 +205,8 @@ async function main() {
   }
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
+  const t = translator(await readUiLanguage())
+  const HELP = t(HELP_EN, HELP_KO)
   const bare = process.argv.length === 2
   if (command === 'tui' || (bare && process.stdin.isTTY && process.stdout.isTTY)) {
     if (rawArgs.includes('--help') || rawArgs.includes('-h')) return process.stdout.write(HELP)
@@ -286,13 +335,14 @@ async function main() {
     const { nativeListing } = await import('../src/native.mjs')
     const listing = await nativeListing()
     if (listing !== null) {
-      process.stdout.write(command === 'list' ? listing : `스킬 검증 완료: ${listing.split('\n').length - 1}개\n`)
+      const count = listing.split('\n').length - 1
+      process.stdout.write(command === 'list' ? listing : t(`Validated ${count} skills\n`, `스킬 검증 완료: ${count}개\n`))
       return
     }
     const { discoverSkills } = await import('../src/skill-set.mjs')
     const skills = await discoverSkills({ allowEmpty: command === 'list' || options.allowEmpty })
-    if (command === 'validate') process.stdout.write(`스킬 검증 완료: ${skills.length}개\n`)
-    else if (skills.length === 0) process.stdout.write('등록된 스킬이 없습니다.\n')
+    if (command === 'validate') process.stdout.write(t(`Validated ${skills.length} skills\n`, `스킬 검증 완료: ${skills.length}개\n`))
+    else if (skills.length === 0) process.stdout.write(t('No skills registered.\n', '등록된 스킬이 없습니다.\n'))
     else for (const skill of skills) process.stdout.write(`${skill.name}\t${skill.metadata.description}\n`)
     return
   }
@@ -300,7 +350,7 @@ async function main() {
   if (command === 'install') {
     const { installSkills } = await import('../src/installer.mjs')
     const result = await installSkills(options)
-    printCounts(result)
+    printCounts(result, t)
     return
   }
 
@@ -317,7 +367,7 @@ async function main() {
     }
     if (await readSetting(options, 'agent-block') === true) assertBlock(await agentBlock({ ...options, check: true }))
     process.stdout.write(
-      `스킬 동기화 상태 정상: ${result.skillNames.length}개 (${result.agents.join(', ')})\n`,
+      t(`Skills in sync · ${result.skillNames.length} (${result.agents.join(', ')})\n`, `스킬 동기화 상태 정상: ${result.skillNames.length}개 (${result.agents.join(', ')})\n`),
     )
     return
   }

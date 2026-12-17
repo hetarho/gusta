@@ -23,11 +23,16 @@ async function result(file, args, env = process.env) {
   }
 }
 
-test('without native acceleration, the package still lists and validates all skills', async () => {
+test('without native acceleration, the package still lists and validates all skills', async t => {
+  const { temporary } = await fixture(t, 0)
+  const env = { ...js, XDG_CONFIG_HOME: path.join(temporary, 'settings') }
   const skills = await discoverSkills({ allowEmpty: true })
   const expected = skills.map(s => `${s.name}\t${s.metadata.description}\n`).join('')
-  assert.equal((await execute(process.execPath, [cli, 'list'], { env: js })).stdout, expected || '등록된 스킬이 없습니다.\n')
-  assert.equal((await execute(process.execPath, [cli, 'validate', '--allow-empty'], { env: js })).stdout, `스킬 검증 완료: ${skills.length}개\n`)
+  assert.equal((await execute(process.execPath, [cli, 'list'], { env })).stdout, expected || 'No skills registered.\n')
+  assert.equal((await execute(process.execPath, [cli, 'validate', '--allow-empty'], { env })).stdout, `Validated ${skills.length} skills\n`)
+  await execute(process.execPath, [cli, 'language', 'ko'], { env })
+  assert.equal((await execute(process.execPath, [cli, 'validate', '--allow-empty'], { env })).stdout, `스킬 검증 완료: ${skills.length}개\n`)
+  if (enabled) assert.deepEqual(await result(nativeExecutable, ['validate'], env), await result(process.execPath, [cli, 'validate'], env))
   if (enabled && skills.length) assert.equal(await nativeListing(), expected)
 })
 

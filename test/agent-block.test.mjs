@@ -295,7 +295,7 @@ test('CLI: agent-block은 적용·--check·--remove·--json을, check는 설정�
   assert.match((await run('agent-block')).stdout, /gusta 블록 추가: CLAUDE\.md/)
   assert.equal(await read(root, 'CLAUDE.md'), `# Project\n\n- my rule\n\n${BLOCK}\n`)
   assert.match((await run('agent-block')).stdout, /gusta 블록 동일: CLAUDE\.md/)
-  assert.match((await run('check', '--agent', 'claude')).stdout, /스킬 동기화 상태 정상/)
+  assert.match((await run('check', '--agent', 'claude')).stdout, /Skills in sync|스킬 동기화 상태 정상/)
   // auto-call off: the block is stale until agent-block rewrites it where it is; on again brings the rule back.
   await vibeSettings({ root, set: ['auto-call=false'] })
   assert.match((await run('check', '--agent', 'claude')).stderr, /stale: CLAUDE\.md/)

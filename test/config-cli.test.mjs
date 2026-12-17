@@ -56,5 +56,5 @@ test('config rejects malformed reads, mixed scopes and ambiguous edits before wr
   assert.equal(await config('path'), file)
   await config('set', 'push', 'false')
   assert.equal(await config('get', 'push'), 'false')
-  await assert.rejects(execute(process.execPath, [cli, 'tui']), /대화형 터미널/)
+  await assert.rejects(execute(process.execPath, [cli, 'tui'], { env: { ...process.env, XDG_CONFIG_HOME: file + '.missing' } }), /interactive terminal/)
 })
