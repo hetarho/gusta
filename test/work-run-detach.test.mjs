@@ -206,7 +206,7 @@ test('prune: 합쳐지지 않은(차단·해제) 단위의 dispatch 로그는 �
   assert.deepEqual(released.kept.filter((entry) => /dispatch/.test(entry.reason)).map((entry) => entry.path).sort(), [...logs].sort())
   for (const dir of logs) assert.ok(await exists(dir))
   const again = await pruneWork({ ...setup, work: 'broken' })
-  assert.deepEqual(again, { cleaned: [], pruned: [], kept: [] })
+  assert.deepEqual(again, { cleaned: [], pruned: [], kept: [], closed: [] })
 })
 
 test('호스트: 신호는 runner의 정상 종료로 넘기고(등록 전이어도) 결과 JSON을 남긴다 (주입된 runWork)', async (t) => {

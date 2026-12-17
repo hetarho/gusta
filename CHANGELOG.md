@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.13 and VS Code 0.3.2
+
+Released: 2026-12-17.
+
+- Fix `vibe plan-push` and `vibe sketch save` stopping on a planning commit larger than 4 MB, such as one that removes many large sketches. The secret check now streams the commit message and each changed file instead of buffering the diff.
+- Close finished implementation plans that worked in a session's folder. `vibe prune` closes such a plan's record once its session ends, which also lets the session folder be cleaned up. Plans you started in your own checkout close once their tasks are integrated. Branches and folders stay with their owner, and unmerged work is kept and reported.
+- List only current plans in `work monitor`, the terminal and VS Code. A closed plan stays readable by name.
+- In VS Code, start a single task from **Tasks** with **Start**, or open the plan that already holds it. A saved selection in **Choices** gets **Apply and continue** (Sketch, Showcase) or **Verify and apply** (Yammy), which hands it to the coordinator by ID. **Archive** explains that it hides a set and keeps the work.
+
 ## 0.23.12 and VS Code 0.3.1
 
 Released: 2026-12-17.

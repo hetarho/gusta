@@ -358,10 +358,11 @@ test('pruneWork: 이전 cleanup이 남긴 단위 브랜치를 지우고, 묶음�
   await git(root, 'merge', '-q', '--ff-only', group.branch)
   result = await pruneWork({ targetRoot: root, groups: true })
   assert.deepEqual(result.pruned, [group.path, group.branch])
+  assert.deepEqual(result.closed, [group.id])
   await assert.rejects(access(group.path), { code: 'ENOENT' })
   assert.equal((await git(root, 'branch', '--list', 'work/*')).stdout, '')
   assert.equal((await readRuntime(runtimeRoot(await inspectWorkspace({ targetRoot: root })))).groups.scoped.status, 'pruned')
-  assert.deepEqual(await pruneWork({ targetRoot: root, groups: true }), { cleaned: [], pruned: [], kept: [] })
+  assert.deepEqual(await pruneWork({ targetRoot: root, groups: true }), { cleaned: [], pruned: [], kept: [], closed: [] })
 })
 
 test('생성 중인 실행은 live creator가 있으면 release할 수 없다', async (t) => {

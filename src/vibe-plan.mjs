@@ -10,7 +10,7 @@ import { stateMergeArgs } from './git-merge.mjs'
 import { TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { openIntegration, gateExpired } from './integration-gate.mjs'
-import { refuseSecrets } from './secret-guard.mjs'
+import { refuseCommitSecrets } from './secret-guard.mjs'
 import { publishSessionBranch, runRemote } from './session-publish.mjs'
 
 // Planning documents have one home: the SETTINGS plan branch (unset: land, else the repository
@@ -171,7 +171,7 @@ export async function vibePlanPush(options = {}) {
     if (outside.length) fail('기획 커밋에 spec/ 밖 변경이 있습니다. 코드와 기획 문서를 나눠 커밋하세요.', outside)
     commits.push({ commit, parent: parents[0] })
     // A planning commit goes straight to the shared planning branch: no secret value rides in it.
-    await refuseSecrets(root, await git(root, ['show', '--format=%B', '--no-color', '--text', commit]), `기획 커밋 ${commit.slice(0, 12)}`)
+    await refuseCommitSecrets(root, parents[0], commit, `기획 커밋 ${commit.slice(0, 12)}`)
   }
   // A refusal past this point (no plan branch, an ID collision, a conflict, a local plan branch that
   // cannot move) leaves a checked planning commit off the plan branch: its spec/ is kept first, and

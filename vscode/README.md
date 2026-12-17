@@ -16,7 +16,7 @@ Open **Choices** in a trusted project, even before picking a coordinator. The ba
 - **Showcase** lets you compare approaches and choose one. For new comparisons, select **ab-mode** in **Config**. Speed starts all options independently. Balanced shares selected context while starting them together. Tokens can also reuse a new file across the options that need it.
 - **Yammy** lets you review improvements and select several together. After saving your selection, **Prepare for review** creates an isolated worktree for verification. It leaves your current branch unchanged.
 
-**Save selection** records your choices for the coordinator. When project sync is enabled, you can continue from another clone. **Archive** removes a set from the list and keeps the work.
+**Save selection** records your choices for the coordinator. When project sync is enabled, you can continue from another clone. After saving, **Apply and continue** asks the coordinator to carry a Sketch or Showcase selection into the next planning step, and **Verify and apply** asks it to verify and land a Yammy selection. Only the set's ID goes into the chat. **Archive** removes a set from the list and keeps the work.
 
 ## Remote SSH, WSL and Dev Containers
 
@@ -64,7 +64,7 @@ Choose **Build** to assign implementation. Choose **Research** to compare read-o
 
 ## Run work in the background
 
-1. Open **Tasks** in a Git project with committed GUSTA tasks. Resume an implementation plan or select tasks for a new one. A plan gives the team a separate workspace and a shared review history.
+1. Open **Tasks** in a Git project with committed GUSTA tasks. Resume an implementation plan, choose **Start** beside a task, or select several tasks for a new one. A plan gives the team a separate workspace and a shared review history. Only current plans are listed. A plan that worked in a session's folder closes when that session ends.
 2. Choose **Review plan** to include prerequisites and review the proposed scope. GUSTA suggests the team. Use **Choose agents and models** to assign workers and a reviewer before reviewing the plan. For manual setup, choose **Set a plan name and worker limit** or type instructions before selecting **Build**.
 3. Approve workspace creation. If asked, choose a check and inspect the script and its pre- and post-scripts. Review agent permissions, checks and publication settings before approving the assignments separately. Each assignment, review and retry counts toward the assignment limit. Costs depend on provider usage.
 4. Follow each task’s progress. Select a task to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a handoff from integrated direct dependencies.

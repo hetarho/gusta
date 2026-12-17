@@ -50,6 +50,23 @@ function choiceGallery() {
     $('#pendingChoices span').textContent = label
     $('#pendingChoices').onclick = () => { select(first.id); panel.openGallery() }
   }
+  // The next step belongs to the coordinator. Send only the set's id, never option text from the
+  // catalog: the skill reads the saved selection itself (choices list).
+  function nextStep(group) {
+    const [kind, name] = group.id.split(':')
+    if (kind !== group.kind || !/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(name ?? '')) return null
+    const text = kind === 'yammy'
+      ? t('Verify and apply the Yammy selection saved in Choices (' + group.id + ').', 'Choices에 저장한 Yammy 선택(' + group.id + ')을 검수하고 반영해 줘.')
+      : t('Continue planning ' + name + ' with the selection saved in Choices (' + group.id + ').', name + ' 기획 이어가기 — Choices에 저장한 선택(' + group.id + ')을 반영해 다음 단계로 진행해 줘.')
+    return button(kind === 'yammy' ? t('Verify and apply', '검증하고 반영하기') : t('Apply and continue', '선택 반영하고 다음 단계로'), () => {
+      if (state.active || state.approval || state.connection !== 'ready') return report(t('Wait for the current reply, then try again.', '진행 중인 응답이 끝난 뒤 다시 누르세요.'), true)
+      panel.chat()
+      startScout(false)
+      input.value = text
+      updateComposer()
+      submit(text, true)
+    }, 'primary')
+  }
   function footer(group, picked) {
     const changed = picked.size !== group.selected.length || group.selected.some(id => !picked.has(id))
     bar.replaceChildren()
@@ -62,12 +79,19 @@ function choiceGallery() {
       row.append(button(t('Clear selection', '선택 해제'), () => run('clear')))
     }
     bar.append(row)
-    if (group.kind === 'yammy' && group.selected.length && !changed) {
-      const text = group.prepared ? t('Show review folder', '검토할 작업 폴더 확인') : t('Prepare for review', '별도 폴더에서 검토 준비')
-      bar.append(button(text, () => run('prepare'), 'primary'))
+    if (group.selected.length && !changed) {
+      const next = nextStep(group)
+      if (next) {
+        bar.append(next, element('p', localTool(state.provider) && (!state.access || state.access === 'plan')
+          ? t('The coordinator continues in chat. With read-only access it can plan but not edit files.', '조정자가 대화에서 이어 갑니다. 읽기 전용이면 계획만 세우고 파일은 고치지 않습니다.')
+          : t('The coordinator continues in chat from your saved selection.', '조정자가 저장된 선택을 이어받아 대화에서 진행합니다.')))
+      }
+      if (group.kind === 'yammy') {
+        const text = group.prepared ? t('Show review folder', '검토할 작업 폴더 확인') : t('Prepare for review', '별도 폴더에서 검토 준비')
+        bar.append(button(text, () => run('prepare'), next ? 'secondary' : 'primary'))
+      }
     } else {
-      const save = button(!changed && group.selected.length ? t('Selection saved', '선택 저장 완료') : t('Save selection', '선택 저장'),
-        () => run('select', [...picked]), 'primary')
+      const save = button(t('Save selection', '선택 저장'), () => run('select', [...picked]), 'primary')
       save.disabled = !changed || !picked.size || picked.size > 64
       bar.append(save)
       if (picked.size > 64) bar.append(element('p', t('Select up to 64 options.', '최대 64개까지 선택하세요.')))
@@ -139,6 +163,7 @@ function choiceGallery() {
       t('Pick one or more options.', '원하는 후보를 모두 고르세요.')
     summary.append(element('p', group.prepared
       ? t('Changing your selection keeps the existing review branch · ', '선택을 바꿔도 기존 검토 브랜치를 유지합니다 · ') + group.prepared
+      : group.selected.length ? t('Saved. Use the button below to carry it into the next step.', '저장했습니다. 아래 버튼으로 이 선택을 반영해 다음 단계로 넘어갑니다.')
       : how + t(' Saving records your choice without changing this branch.', ' 저장해도 이 브랜치에 바로 반영되지 않습니다.')))
     const preview = button(t('Open in browser', '브라우저에서 보기'), () => run('preview'), 'preview')
     preview.prepend(icon('external'))
@@ -146,7 +171,9 @@ function choiceGallery() {
     cards.append(summary)
     const grid = element('div', null, 'optionGrid')
     group.options.forEach((option, i) => grid.append(optionCard(group, option, picked, i)))
-    cards.append(grid, button(t('Archive this set', '이 목록 보관하기'), () => run('dismiss'), 'archive'))
+    const archive = button(t('Archive this set', '이 목록 보관하기'), () => run('dismiss'), 'archive')
+    archive.title = t('Hide this set from Choices. Saved selections and work stay.', '선택 목록에서 숨깁니다. 저장한 선택과 작업 결과는 지우지 않습니다.')
+    cards.append(grid, archive)
     footer(group, picked)
   }
   function select(id) {

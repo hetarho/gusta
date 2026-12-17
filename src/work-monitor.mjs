@@ -156,7 +156,9 @@ export async function workMonitor({ targetRoot, work, task }, { readTasks = read
     if (!counts.has(d.runner)) counts.set(d.runner, new Set())
     counts.get(d.runner).add(d.id)
   }
-  const groups = Object.values(state.groups).reverse().sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active'))
+  // Current plans only: a closed or failed one stays in the record and is read by name.
+  const groups = Object.values(state.groups).filter(group => ['active', 'preparing'].includes(group.status) || group.id === work)
+    .reverse().sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active'))
     .map(group => groupInfo(group, live, counts))
   const selected = groups.find(group => group.id === work)
   if (work && !selected) throw new SkillPackageError('묶음을 찾을 수 없습니다. 프로젝트 목록을 새로 고치세요.')

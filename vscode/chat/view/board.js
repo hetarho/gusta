@@ -250,6 +250,24 @@ function workPanel() {
     row.append(body)
     return row
   }
+  const delegate = ids => ['/delegate', ...ids, ...(draftWorkers.length ? ['--with', draftWorkers.map(agentToken).join(','), ...draftReviewer.map(agentToken)] : [])].join(' ')
+  // One task straight to a new plan: the same reviewed /delegate proposal as picking it below.
+  // Its prerequisites and lane tasks come along, so offer it only when all of them can start.
+  function startControl(task, data) {
+    if (task.covered && !task.covered.integrated) {
+      const open = action(t('Open plan', '계획 열기'), () => switchGroup(task.covered.work), 'secondary')
+      open.title = t('Continue ' + task.id + ' in ' + task.covered.work, task.covered.work + '에서 ' + task.id + ' 이어 가기')
+      return open
+    }
+    if (!state.delegate || task.covered) return null
+    const scope = selection(data.tasks, [task.id])
+    if (scope.blocked.length || data.tasks.some(other => scope.ids.has(other.id) && other.covered)) return null
+    const start = action(t('Start', '구현 시작'), () => propose(delegate([task.id])), 'secondary')
+    const ids = [...scope.ids].join(' ')
+    start.title = scope.ids.size > 1 ? t('Review a plan for ' + ids, ids + ' 실행 계획 검토') : t('Review a plan for ' + task.id, task.id + ' 실행 계획 검토')
+    proposal(start, !data.errors.length && !data.warnings.length && !data.omitted.tasks)
+    return start
+  }
   function project(data) {
     board.append(element('h2', t('Assign coding tasks', '구현 맡기기'), 'sectionTitle'),
       label(t('A plan gives your team a separate workspace. Workers implement tasks, reviewers check each change and GUSTA coordinates the handoffs.',
@@ -281,8 +299,14 @@ function workPanel() {
       return
     }
     board.append(element('h2', t('Choose tasks for a new plan', '새 실행 계획에 넣을 작업 선택')))
+    if (state.delegate) board.append(label(t('Start one task right away, or check several and review them as one plan.', '작업 하나는 구현 시작으로 바로, 여러 개는 체크한 뒤 한 실행 계획으로 검토하세요.')))
     const list = element('div', null, 'pickList')
-    for (const task of data.tasks) list.append(taskRow(task, true))
+    for (const task of data.tasks) {
+      const row = element('div', null, 'taskPick')
+      const control = startControl(task, data)
+      row.append(taskRow(task, true), ...(control ? [control] : []))
+      list.append(row)
+    }
     const info = label('')
     const options = element('div', null, 'planOptions')
     const manual = element('input')
@@ -331,7 +355,7 @@ function workPanel() {
     let current
     const start = action('', () => propose(manual.checked
       ? '/start ' + name + ' ' + [...current.ids].join(' ') + ' --workers ' + capacity
-      : ['/delegate', ...choices, ...(draftWorkers.length ? ['--with', draftWorkers.map(agentToken).join(','), ...draftReviewer.map(agentToken)] : [])].join(' ')), 'primary')
+      : delegate([...choices])), 'primary')
     const hint = label('')
     function update() {
       name = field.value

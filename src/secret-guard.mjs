@@ -19,10 +19,19 @@ export async function heldSecrets(root, options = {}) {
   return (await readKitSecrets(root, options)).filter((secret) => typeof secret.value === 'string' && secret.value)
 }
 
-// Refuses text about to leave the session (an inbox or log line, a planning commit) that holds a value.
+const refusal = (what, ids) => new SkillPackageError(`${what}에 secret 값이 들어 있어 내보내지 않았습니다 — 값 대신 환경변수 이름으로 쓰세요.`, ids.map((id) => `secret ${id}`))
+
+// Refuses text about to leave the session (an inbox or log line, a sketch) that holds a value.
 export async function refuseSecrets(root, text, what, options = {}) {
   const leaked = findSecretLeaks(text, await heldSecrets(root, options))
-  if (leaked.length) throw new SkillPackageError(`${what}에 secret 값이 들어 있어 내보내지 않았습니다 — 값 대신 환경변수 이름으로 쓰세요.`, leaked.map((id) => `secret ${id}`))
+  if (leaked.length) throw refusal(what, leaked)
+}
+
+// Refuses a commit about to leave the session (a planning commit) whose message or changed file holds
+// a value. Files stream, so a commit of any size is read; a removed file has nothing left to hold one.
+export async function refuseCommitSecrets(root, parent, commit, what, options = {}) {
+  const leaked = await leakedCommits(root, parent, commit, await heldSecrets(root, options))
+  if (leaked.length) throw refusal(what, [...new Set(leaked.flatMap((entry) => entry.ids))])
 }
 
 const needlesOf = (secrets) => secrets.flatMap((secret) => secretForms(secret.value).map((form) => ({ id: secret.id, bytes: Buffer.from(form) })))

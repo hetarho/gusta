@@ -208,6 +208,9 @@ header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 10p
 #board .task>div,.shortcuts button>span,#board .groupLink b {min-width:0}
 #board .groupLink svg {width:13px;color:var(--dim)}
 #board .pickList {margin:8px 0 10px}
+#board .taskPick {display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+#board .taskPick>.task {flex:1;min-width:0;border-bottom:0}
+#board .taskPick>.secondary {width:auto;flex:none;margin:0 2px;font-size:.9em;padding:3px 8px;white-space:nowrap}
 #board .planOptions,#board .emptyPlan {padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--inset);margin:8px 0}
 #board .emptyPlan h3 {margin:0}
 #historyWarning {margin:4px 12px;color:var(--vscode-editorWarning-foreground,var(--accent));font-size:.92em}
@@ -244,6 +247,8 @@ header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 10p
 #saveBar .row {justify-content:space-between;font-size:.94em;flex-wrap:wrap}
 #saveBar .primary {width:100%;margin-top:5px;white-space:normal}
 #saveBar[inert] {opacity:.6}
+#saveBar .secondary {width:100%;margin-top:5px;white-space:normal;border-color:var(--line)}
+#saveBar p {color:var(--dim);font-size:.9em;margin:6px 0 0}
 @media(max-width:380px) {
   .tools #team svg,.tools #implement svg {display:none}
   #access:not([hidden])~span {display:none}

@@ -125,6 +125,23 @@ test('두 worktree가 같은 번호를 만들면 먼저 올린 쪽이 이기고,
   assert.equal(await readFile(path.join(one, 'src/app.js'), 'utf8'), 'export const app = 2\n')
 })
 
+test('a planning commit larger than a git output buffer is checked and published, adding or removing sketches', async (t) => {
+  const { main, one } = await project(t, { remote: false })
+  const folder = path.join(one, 'spec/ideation/large')
+  await mkdir(folder, { recursive: true })
+  // Three 2 MB sketches: the commit's diff is past the 4 MB a buffered git read holds.
+  for (const name of ['a', 'b', 'c']) await writeFile(path.join(folder, name + '.html'), '<p>wireframe</p>\n'.repeat(130000))
+  await git(one, 'add', '-A'); await git(one, 'commit', '-q', '-m', 'sketch: large wireframes')
+  let result = await vibePlanPush({ targetRoot: one })
+  assert.equal(result.ok, true)
+  assert.ok(await present(path.join(main, 'spec/ideation/large/a.html')))
+  await rm(folder, { recursive: true })
+  await git(one, 'add', '-A'); await git(one, 'commit', '-q', '-m', 'sketch: drop large wireframes')
+  result = await vibePlanPush({ targetRoot: one })
+  assert.equal(result.ok, true)
+  assert.equal(await present(path.join(main, 'spec/ideation/large')), false)
+})
+
 test('원격이 없으면 로컬 main에 반영하고, main checkout이 더러우면 거절한다', async (t) => {
   const { main, one } = await project(t, { remote: false })
   await planTask(one, 'T002', 'alpha')
