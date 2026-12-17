@@ -105,7 +105,14 @@ function render(next) {
   $('#reconnect').hidden = !offline
   $('#approval').hidden = !state.approval
   $('#composer').hidden = !!state.approval || offline
-  $('#approval pre').textContent = state.approval?.preview || ''
+  const approval = state.approval
+  if (approval && $('#approval').dataset.id !== approval.id) {
+    $('#approval').dataset.id = approval.id
+    $('#approval pre').textContent = approval.preview
+    $('#approval pre').scrollTop = 0
+    $('#approve').textContent = ({ reply: '승인하고 전달', start: '승인하고 만들기', stop: '승인하고 중단', check: '승인하고 등록' })[approval.action] || '승인하고 실행'
+    $('#reject').focus({ preventScroll: true })
+  }
   hint(state.error)
   renderMessages()
   $('#waiting').hidden = !state.active

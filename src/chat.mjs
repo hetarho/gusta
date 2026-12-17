@@ -99,10 +99,10 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     const options = { root, env, signal, onScout }
     if (input === '/approve') {
       if (!pending) fail('승인할 제안이 없습니다.')
-      const { intent, preview } = pending
+      const { intent, preview, binding } = pending
       pending = undefined
       const current = await prepareAction(intent, options)
-      if (current.preview !== preview) fail('제안 내용이 변경됐습니다. 다시 요청하세요.')
+      if (current.preview !== preview || current.binding !== binding) fail('제안 내용이 변경됐습니다. 다시 요청하세요.')
       signal?.throwIfAborted()
       return local(await current.execute())
     }
@@ -128,7 +128,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     const prefix = answer ? answer + '\n\n' : ''
     if (plan.result !== undefined) return prefix + local(plan.result)
     if (clean(plan.preview) !== plan.preview || plan.preview.length > 12000) fail('제안을 온전히 표시할 수 없습니다. 범위를 줄이세요.')
-    pending = { intent, preview: plan.preview }
+    pending = { intent, preview: plan.preview, binding: plan.binding }
     if (!inlinePreview) return answer
     return prefix + '실행 전 확인\n' + plan.preview + '\n\n/approve 승인  ·  /cancel 취소'
   }

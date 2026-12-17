@@ -25,7 +25,7 @@ function selection(tasks, choices) {
 function workPanel() {
   const board = $('#board'), groups = $('#groups'), notice = $('#workNotice')
   const choices = new Set(), drafts = new Map()
-  const states = { doing: '진행 중', approved: '검토 통과', blocked: '차단', reviewing: '검토 중', ready: '검토 대기', integrating: '통합 중',
+  const states = { starting: '시작 중', doing: '진행 중', approved: '검토 통과', blocked: '차단', reviewing: '검토 중', ready: '검토 대기', integrating: '통합 중',
     integrated: '통합 완료', verifying: '검증 중', committing: '저장 중', preparing: '준비 중', released: '해제', changes_requested: '수정 요청',
     running: '실행 중', stopped: '실행 종료', idle: '실행 전', 'host-lost': '실행기 종료 감지', 'unknown-host': '다른 기기', 'heartbeat-stale': '응답 지연',
     active: '활성', failed: '실패', completed: '완료', interrupted: '중단', 'needs-attention': '확인 필요', 'decision-wait': '답변 대기 만료',
@@ -36,7 +36,7 @@ function workPanel() {
   let viewing = false, ready = false, selected = null, request = 0, timer, snapshot, previous = '', name = '', workers = '', reviewer = ''
   let watch = false, autoOpen = false
   const label = text => element('div', text, 'sub')
-  const when = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const when = at => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   function action(text, click, style = '') {
     const button = element('button', text, style)
     button.onclick = click

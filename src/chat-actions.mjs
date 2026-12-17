@@ -61,7 +61,7 @@ function checkAccess(status) {
 const slots = entries => entries.map(s => `${s.role ?? 'scout'} #${s.slot}  ${s.provider === 'route' ? 'auto' : s.provider}${s.model ? ' · ' + s.model : ''}`)
 const stateLine = s => `${s.work}  ${s.state}${s.outcome ? ' · ' + s.outcome : ''}`
 const commands = (title, commands) => commands?.length ? [`${title}  ${JSON.stringify(commands)}`] : []
-const preview = (lines, execute) => ({ preview: lines.join('\n'), execute })
+const preview = (lines, execute, binding) => ({ preview: lines.join('\n'), execute, binding })
 const revision = async root => (await inspectWorkspace({ targetRoot: root })).git?.head
 
 // Only construct options here. A model never supplies a shell command,
@@ -163,10 +163,10 @@ export async function prepareAction(intent, { root, env, signal, onScout }) {
     return preview([`결정 답변  ${work} · ${intent.task} · ${at}`, `질문  ${JSON.stringify(question)}`,
       `선택지  ${JSON.stringify(options)}`, `추천  ${JSON.stringify(recommendation)}`, `내 답변  ${JSON.stringify(intent.note)}`,
       '다음 워커에게 전달하고 작업 기록에 저장합니다. 기획 변경은 먼저 커밋하세요.', publication,
-      `기획  ${board.commit} · 요청 ${expectedDecision}`], async () => {
+      `기획  ${board.commit.slice(0, 12)} · 요청 ${expectedDecision.slice(0, 10)}`], async () => {
       await updateWork({ ...target, attempt: attempt.id, status: 'doing', note: intent.note, expectedDecision })
       return `${intent.task} 답변 저장 완료 · 다음 배정 때 전달합니다. /monitor ${work} 로 확인하고 실행기가 멈췄다면 /run ${work} 으로 재개하세요.`
-    })
+    }, board.commit + ':' + expectedDecision)
   }
   if (action === 'start') {
     const ids = approvedTasks(tasks)

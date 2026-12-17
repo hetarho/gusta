@@ -229,3 +229,51 @@ test('the collaboration menu sends a question to both CLIs after approval and ca
   assert.equal(ui.page.kind, 'chat')
   assert.equal(ui.done, false)
 })
+
+test('team manager works with coordination off, previews the selected prerequisites and answers a live question', async t => {
+  const { fixture, commit } = await import('./helpers/work-fixture.mjs')
+  const { claimWork, updateWork, workBoard } = await import('../src/work-groups.mjs')
+  const { writeFile } = await import('node:fs/promises')
+  const setup = await fixture(t)
+  const { root } = setup
+  await vibeSettings({ root, set: ['session-push=false', 'coord-push=false', 'orchestrator=off'] })
+  await commit(root)
+  const ui = await createMenu({ targetRoot: root })
+  const team = () => handleKey(ui, undefined, { ctrl: true, name: 'g' })
+  const choose = async pattern => {
+    const index = ui.page.items.findIndex(row => pattern.test(row.label))
+    assert.ok(index >= 0, 'missing menu row ' + pattern + ' on ' + ui.page.title)
+    ui.page.index = index
+    await keys(ui, 'return')
+  }
+  const approve = async () => {
+    await team()
+    await choose(/확인한 실행안 승인/)
+  }
+  await team()
+  await choose(/팀 작업 관리/)
+  await choose(/새 묶음/)
+  await choose(/T003/)
+  assert.match(ui.page.items[0].label, /\[\+\].*T001/)
+  await keys(ui, 'end', 'return')
+  await ui.page.submit('team')
+  assert.match(ui.page.content, /실행 전 확인[\s\S]*T001[\s\S]*T003/)
+  await approve()
+  assert.match(ui.page.content, /team 생성 완료/)
+  const group = { ...setup, work: 'team' }
+  assert.deepEqual((await workBoard(group)).tasks.map(task => task.id), ['T001', 'T003'])
+  const attempt = await claimWork({ ...group, task: 'T001' })
+  const decisionFile = path.join(setup.temporary, 'question.json')
+  await writeFile(decisionFile, JSON.stringify({ question: 'Format?', options: ['text', 'json'], recommendation: 'text' }))
+  await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'format', decisionFile })
+  await team()
+  await choose(/팀 작업 관리/)
+  await choose(/^team /)
+  await choose(/답변 .*T001/)
+  await choose(/^json$/)
+  assert.match(ui.page.content, /내 답변  "json"/)
+  await approve()
+  const board = await workBoard(group)
+  assert.equal(board.attempts[0].directive.note, 'json')
+  assert.equal(board.attempts[0].status, 'doing')
+})

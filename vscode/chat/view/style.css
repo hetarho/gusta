@@ -56,8 +56,8 @@ code {padding:1px 3px}
 #scouts {display:grid;gap:5px;margin-bottom:9px}
 #scouts div {display:flex;justify-content:space-between;padding:5px 9px;border:1px solid var(--edge);border-radius:6px}
 #scouts span {color:var(--dim)}
-#approval {background:var(--hover);border:1px solid var(--edge);margin:5px 10px 12px;border-radius:9px;padding:10px;max-height:55%;overflow:auto}
-#approval pre {white-space:pre-wrap;overflow-wrap:anywhere}
+#approval {display:flex;flex-direction:column;background:var(--hover);border:1px solid var(--edge);margin:5px 10px 12px;border-radius:9px;padding:10px;max-height:82%;min-height:0}
+#approval pre {min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95em;line-height:1.55;scrollbar-gutter:stable}
 #approval .row {justify-content:flex-end;flex-wrap:wrap}
 #composer {margin:6px 10px 2px;max-height:65%;overflow:auto}
 #box {border:1px solid var(--vscode-input-border,#8886);border-radius:12px;background:var(--vscode-input-background);color:var(--vscode-input-foreground);padding:8px}

@@ -1,3 +1,4 @@
+import { workPicker } from './tui-work.mjs'
 import { embeddedChat } from './embedded-chat.mjs'
 
 export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open }) {
@@ -17,7 +18,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
   }
   function team() {
     const restore = () => { ui.page = page }
-    const send = command => { restore(); return submit(command) }
+    const send = (command, key) => { restore(); return submit(command, key) }
     function prompt(title, prefix, hint) {
       ui.page = {
         title, hint, text: '', items: [], index: 0, back: team,
@@ -26,6 +27,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     }
     const items = chat.pending ? [
       { label: '실행안 확인', hint: '대화로 돌아가 실행할 내용을 확인하고 /approve로 승인하세요.', choose: restore },
+      { label: '확인한 실행안 승인', hint: '대화에 표시된 실행안을 한 번만 승인합니다.', choose: () => send('/approve') },
       { label: '제안 취소', hint: '실행하지 않고 제안을 취소합니다.', choose: () => send('/cancel') },
     ] : [
       { label: '도구 상태', command: '/agents', hint: '설치된 CLI와 연결 상태를 확인합니다.', choose: () => send('/agents') },
@@ -33,16 +35,14 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
         choose: () => prompt('병렬 탐색', '/scout claude,codex', 'Claude와 Codex에 함께 보낼 질문을 입력하세요. Enter로 실행안을 확인합니다.') },
       { label: '결과 종합 요청', command: '/share', hint: '직전 결과를 현재 조정자에게 공유하고 추천안을 받습니다.',
         choose: () => prompt('결과 종합', '/share', '직전 로컬 결과와 함께 보낼 요청을 입력하세요. 예) 의견 차이와 다음 단계를 정리해 줘') },
-      { label: '작업 묶음 생성', command: '/start', hint: '작업 범위를 정하고 별도 작업 공간을 준비합니다.',
-        choose: () => prompt('작업 묶음 생성', '/start', '묶음 이름과 작업 ID를 공백으로 구분해 입력하세요.') },
-      { label: '작업자와 리뷰어 배정', command: '/run', hint: '작업 묶음의 실행 계획을 확인합니다.',
-        choose: () => prompt('작업 배정', '/run', '묶음 이름, 작업자, 리뷰어 순서로 입력하세요. 예) example codex,claude claude') },
+      { label: '팀 작업 관리', command: '/monitor', hint: '작업 선택, 답변, 작업자·검토자 배정과 중단을 관리합니다.',
+        choose: () => workPicker(ui, { root, back: team, send }) },
       { label: '진행 상황', command: '/status', hint: '작업 묶음과 에이전트 실행 상태를 확인합니다.', choose: () => send('/status') },
       { label: '모든 대화 명령', command: '/help', hint: '실행 중단과 다른 도구에 대한 명령도 확인할 수 있습니다.', choose: () => send('/help') },
     ]
     ui.page = { title: '에이전트 협업', items, index: 0, back: restore }
   }
-  async function submit(value) {
+  async function submit(value, expectedDecision) {
     const line = value.trim()
     if (!line) return
     if (line === '/team') return team()
@@ -58,7 +58,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     page.hint = '진행 중…    Esc 중단'
     ui.redraw?.()
     try {
-      const result = await chat.turn(line, controller.signal)
+      const result = await chat.turn(line, controller.signal, expectedDecision)
       page.content = line === '/clear' ? result : prefix + result
     } catch (error) {
       page.content = prefix + (controller.signal.aborted ? '요청을 중단했습니다.' : '오류  ' + error.message)
@@ -69,7 +69,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     } finally {
       history = page.content.slice(-96000) + '\n\n'
       ui.abort = null
-      page.hint = chat.pending ? '/approve 승인    /cancel 취소' : ''
+      page.hint = chat.pending ? 'Ctrl+G 승인·취소    /approve 승인    /cancel 취소' : ''
     }
   }
   return page

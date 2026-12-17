@@ -84,6 +84,11 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     const agents = settings.settings.find(entry => entry.key === 'agents').value
     ui.summary = { installed, recent, tasks, project, agents }
     async function start(request, team = false) {
+      if (team && tool === 'off') {
+        const { conversation } = await import('./tui-chat.mjs')
+        chat ??= conversation(ui, { root, orchestrator: null, env, back: home, open: changeFolder })
+        return chat.team()
+      }
       if (!configured) {
         await config(!project)
         if (settings.ok) ui.page.items[0].choose()
@@ -120,6 +125,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     const slashCommands = [...commands,
       row('도구 상태', '사용할 수 있는 에이전트를 확인합니다.', () => start('/agents'), '/agents'),
       row('병렬 탐색', '다른 도구에 의견을 요청합니다.', () => start('', true), '/scout'),
+      row('팀 작업 관리', '작업 선택과 에이전트 배정, 질문을 봅니다.', () => start('', true), '/monitor'),
       row('진행 상황', '작업 묶음과 실행 상태를 봅니다.', () => start('/status'), '/status'),
       row('대화 명령', '조정자에게 요청할 수 있는 명령을 봅니다.', () => start('/help'), '/help'),
     ]
