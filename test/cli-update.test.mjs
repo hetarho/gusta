@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, symlink, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { checkUpdate, installUpdate } from '../src/cli-update.mjs'
@@ -33,7 +33,8 @@ test('check quietly ignores non-upgrades, forged versions, pending CDN uploads, 
 })
 
 test('only the matched global binary updates its exact version and installation prefix', { skip: process.platform === 'win32' }, async t => {
-  const prefix = await mkdtemp(path.join(tmpdir(), 'test prefix-'))
+  // The installer resolves the real prefix (macOS tmpdir is a /var -> /private/var link).
+  const prefix = await realpath(await mkdtemp(path.join(tmpdir(), 'test prefix-')))
   t.after(() => rm(prefix, { recursive: true, force: true }))
   const dir = path.join(prefix, 'lib/node_modules/@haeram/gusta')
   await mkdir(dir + '/bin', { recursive: true })
