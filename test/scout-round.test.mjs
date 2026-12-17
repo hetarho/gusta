@@ -11,7 +11,7 @@ async function participants(t) {
   const { env, calls } = await fakeCoordinator(temporary, 'claude')
   await fakeCoordinator(temporary, 'codex')
   const turns = []
-  const chat = createChat({ root, env, provider: 'claude', coordinator: { clear() {}, async ask(text, shared) {
+  const chat = createChat({ language: 'ko', root, env, provider: 'claude', coordinator: { clear() {}, async ask(text, shared) {
     turns.push({ text, shared })
     return 'summary'
   } } })

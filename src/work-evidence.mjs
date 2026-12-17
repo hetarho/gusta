@@ -3,6 +3,7 @@ import { commitSource } from './spec-context.mjs'
 import { sections, TASK_ID } from './spec-format.mjs'
 import { unitTasks } from './work-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { translator } from './ui-language.mjs'
 import { agentGuard } from './structured-agent.mjs'
 
 const limit = (text, n = 400) => String(text ?? '').trim().slice(0, n)
@@ -56,17 +57,18 @@ export async function taskEvidence(root, board, id) {
   return result
 }
 
-export function evidenceText(item) {
+export function evidenceText(item, language = 'en') {
+  const t = translator(language)
   const diff = item.changes
   const lines = [item.title + ' · ' + item.status, item.file + ' @ ' + short(item.commit), item.goal, item.acceptance,
-    '작업 단위  ' + item.unit.join(' ') + (item.worker ? ' · ' + item.worker : ''),
-    '검사 기록  태스크 ' + item.taskChecks + ' · 통합 ' + item.integrationChecks]
+    t('Tasks  ', '작업 단위  ') + item.unit.join(' ') + (item.worker ? ' · ' + item.worker : ''),
+    t('Checks  Task ', '검사 기록  태스크 ') + item.taskChecks + t(' · Integration ', ' · 통합 ') + item.integrationChecks]
   for (const review of item.reviews) {
-    lines.push([review.historical ? '이전 검토' : '검토', review.verdict, review.summary].filter(Boolean).join(' · '))
+    lines.push([review.historical ? t('Previous review', '이전 검토') : t('Review', '검토'), review.verdict, review.summary].filter(Boolean).join(' · '))
     for (const f of review.findings) lines.push('  ' + [f.priority, f.where, f.message].join(' · '))
   }
-  if (diff) lines.push((diff.kind === 'integration' ? '통합' : '제출') + '  ' + short(diff.base) + ' → ' + short(diff.commit) + ' · 변경 파일 ' + diff.count,
+  if (diff) lines.push((diff.kind === 'integration' ? t('Integration', '통합') : t('Submission', '제출')) + '  ' + short(diff.base) + ' → ' + short(diff.commit) + t(' · Changed files ', ' · 변경 파일 ') + diff.count,
     ...diff.files.map(name => '  ' + name), ...(diff.count > diff.files.length ? ['  …'] : []))
-  else lines.push('제출·통합 커밋의 파일 변경 기록이 없습니다.')
+  else lines.push(t('No file changes recorded for this task.', '제출·통합 커밋의 파일 변경 기록이 없습니다.'))
   return lines.filter(Boolean).join('\n')
 }

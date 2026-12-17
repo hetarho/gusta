@@ -12,6 +12,7 @@ import { runnerHealth } from './work-runner.mjs'
 import { activeAttempt, unitTasks, overlaps } from './work-policy.mjs'
 import { planUnits } from './task-graph.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { translator } from './ui-language.mjs'
 
 const brief = (text, size = 300) => {
   const value = String(text ?? '').replace(/\s+/gu, ' ').trim()
@@ -222,31 +223,64 @@ export function editorMonitor(result) {
   return view
 }
 
-export function monitorText(result) {
-  if (result.id && result.unit) return evidenceText(result)
+// A runner's outcome describes its queue. Only the verification receipt can
+// establish that the current integration candidate passed.
+export function runOutcome(outcome, t) {
+  return outcome === 'completed' ? t('assignments finished', '배정 종료') : outcome
+}
+
+export function verificationText(gate, t) {
+  if (!gate) return ''
+  const states = {
+    'not-run': t('not run', '미실행'), 'not-configured': t('not configured', '미등록'),
+    passed: t('passed', '통과'), failed: t('failed', '실패'), running: t('running', '진행 중'),
+    pending: t('pending', '대기 중'), outdated: t('outdated', '변경 후 재검증 필요'),
+  }
+  return [t('Final verification', '최종 검증'), states[gate.state] ?? gate.state, gate.reason].filter(Boolean).join(' · ')
+}
+
+function activity(event, t) {
+  const { at, group, taskId, previousStatus, status, role, provider, dispatch, verdict, outcome } = event
+  const transition = previousStatus && previousStatus !== status ? previousStatus + ' → ' + status : status
+  const time = new Date(at)
+  const clock = Number.isFinite(+time) ? time.toLocaleTimeString(t('en-US', 'ko-KR'), { hour12: false }) : ''
+  return [clock, group, taskId, transition, role, provider, dispatch, verdict, runOutcome(outcome, t)].filter(Boolean).join(' · ')
+}
+
+export function monitorText(result, language = 'en') {
+  if (result.id && result.unit) return evidenceText(result, language)
+  const t = translator(language)
   const { groups, work, tasks, history, summary } = result
   const lines = groups.filter(group => !work || group.id === work).map(group =>
-    [group.id, group.status, group.state, group.outcome, group.maxDispatches && ('배정 ' + group.dispatched + '/' + group.maxDispatches), '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
+    [group.id, group.status, group.state, runOutcome(group.outcome, t),
+      group.maxDispatches && (t('assignments ', '배정 ') + group.dispatched + '/' + group.maxDispatches),
+      t('assigned ', '담당 ') + group.active, t('blocked ', '차단 ') + group.blocked,
+      t('questions ', '질문 ') + group.questions].filter(Boolean).join(' · '))
   lines.push(...result.errors, ...result.warnings)
-  if (summary) lines.push('통합 ' + summary.completed + '/' + summary.total + ' · 진행 ' + summary.running + ' · 검토 ' + summary.review)
+  if (summary) lines.push(t('Integrated ', '통합 ') + summary.completed + '/' + summary.total +
+    t(' · In progress ', ' · 진행 ') + summary.running + t(' · In review ', ' · 검토 ') + summary.review)
   const waitingUntil = groups.find(group => group.id === work)?.waitingUntil
-  if (waitingUntil) lines.push('답변 대기  ' + new Date(waitingUntil).toLocaleString('ko-KR') + '까지')
-  if (result.finalCheck) lines.push(['최종 검증', result.finalCheck.state, result.finalCheck.reason].filter(Boolean).join(' · '))
+  if (waitingUntil) lines.push(t('Waiting for answers until ', '답변 대기 기한  ') + new Date(waitingUntil).toLocaleString(t('en-US', 'ko-KR')))
+  if (result.finalCheck) lines.push(verificationText(result.finalCheck, t))
   if (result.needsCheck) {
-    lines.push('단위 검사가 필요합니다.', ...result.checks.map(name => '/check ' + work + ' ' + name),
-      '직접 등록  gusta work configure --work ' + work + ' --verify "<검사 명령>"')
+    lines.push(t('Choose an integration check.', '단위 검사가 필요합니다.'), ...result.checks.map(name => '/check ' + work + ' ' + name),
+      t('Manual setup  ', '직접 등록  ') + 'gusta work configure --work ' + work + ' --verify "' + t('<check command>', '<검사 명령>') + '"')
   }
   for (const task of work ? orderedTasks(tasks) : tasks) {
     const a = task.assignment
     const d = a?.dispatch
-    lines.push([task.id, task.title, a?.status ?? (task.covered ? (task.covered.integrated ? '통합됨 ' : '포함됨 ') + task.covered.work : task.mainSession ? '메인 세션' : task.ready ? '배정 가능' : '대기'),
+    const phase = task.covered ? (task.covered.integrated ? t('integrated into ', '통합됨 ') : t('in plan ', '포함됨 ')) + task.covered.work
+      : task.mainSession ? t('coordinator', '조정자') : task.ready ? t('ready', '배정 가능') : t('waiting', '대기')
+    lines.push([task.id, task.title, a?.status ?? phase,
       a && a.group !== work ? a.group : '', d && [d.role, d.provider, d.status].join(' '), a?.review?.verdict,
-      task.waitingOn.length ? '선행 ' + task.waitingOn.join(' ') : '', task.conflicts.length ? '경로 중복 ' + task.conflicts.join(' ') : '',
-      d?.handoffs?.length && '인계 ' + d.handoffs.join(' '), a?.queued && '전달 대기'].filter(Boolean).join(' · '))
-    if (a?.decision && a.taskId === task.id) lines.push('  질문  ' + a.decision.question, ...a.decision.options.map(text => '  • ' + text), '  추천  ' + a.decision.recommendation, '  /reply ' + work + ' ' + task.id + ' <답변>')
+      task.waitingOn.length ? t('requires ', '선행 ') + task.waitingOn.join(' ') : '',
+      task.conflicts.length ? t('overlaps ', '경로 중복 ') + task.conflicts.join(' ') : '',
+      d?.handoffs?.length && t('handoffs ', '인계 ') + d.handoffs.join(' '), a?.queued && t('queued', '전달 대기')].filter(Boolean).join(' · '))
+    if (a?.decision && a.taskId === task.id) lines.push(t('  Question  ', '  질문  ') + a.decision.question, ...a.decision.options.map(text => '  • ' + text),
+      t('  Recommendation  ', '  추천  ') + a.decision.recommendation, '  /reply ' + work + ' ' + task.id + t(' <answer>', ' <답변>'))
     else if (a?.reason || a?.review?.summary || d?.summary) lines.push('  ' + (a?.reason || a?.review?.summary || d.summary))
   }
-  if (result.integrated?.length) lines.push('최근 통합  ' + result.integrated.slice(0, 20).map(t => t.id).join(' '))
-  if (history.length) lines.push('최근 활동', ...history.slice(0, 6).map(e => [e.at, e.group, e.taskId, e.status, e.provider, e.dispatch, e.verdict, e.outcome].filter(Boolean).join(' ')))
-  return lines.join('\n') || '표시할 작업이 없습니다.'
+  if (result.integrated?.length) lines.push(t('Recently integrated  ', '최근 통합  ') + result.integrated.slice(0, 20).map(item => item.id).join(' '))
+  if (history.length) lines.push(t('Plan and task updates', '실행 계획과 태스크 변경 이력'), ...history.slice(0, 6).map(e => activity(e, t)))
+  return lines.join('\n') || t('No work to show.', '표시할 작업이 없습니다.')
 }
