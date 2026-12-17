@@ -396,6 +396,44 @@ test('the gallery opens only a requested loopback preview and never leaks its to
   c.chat.dispose()
 })
 
+test('a local gallery opens in the integrated browser when VS Code has one and otherwise in the default browser', async () => {
+  const c = controller([local])
+  const browser = 'workbench.action.browser.open'
+  const opened = [], browsed = []
+  let commands = [browser], broken = false
+  c.vscode.Uri = { parse: url => ({ authority: new URL(url).host, url }) }
+  c.vscode.env = { openExternal: async uri => { opened.push(uri.url); return true } }
+  c.vscode.commands = {
+    getCommands: async () => commands,
+    executeCommand: async (name, options) => { if (broken) throw new Error('unavailable'); browsed.push([name, options]) },
+  }
+  await c.send('ready')
+  const emit = c.handlers[0]
+  emit({ type: 'ready', choices: true })
+  const valid = 'http://127.0.0.1:4100/' + 'b'.repeat(48) + '/'
+  let request = 1
+  const preview = async () => {
+    await c.send('choices', { request, action: 'preview' })
+    emit({ type: 'choices', request: request++, result: { url: valid } })
+    await tick()
+    assert.equal(c.current().opened, true)
+  }
+  await preview()
+  assert.deepEqual(browsed, [[browser, { url: valid, reuseUrlFilter: valid }]])
+  assert.deepEqual(opened, [])
+  commands = []
+  await preview()
+  commands = [browser]
+  c.vscode.env.remoteName = 'ssh-remote'
+  await preview()
+  c.vscode.env.remoteName = undefined
+  broken = true
+  await preview()
+  assert.equal(browsed.length, 1)
+  assert.deepEqual(opened, [valid, valid, valid])
+  c.chat.dispose()
+})
+
 test('language switches without replacing the live channel or approving a pending action', async () => {
   const c = controller()
   await c.send('ready')

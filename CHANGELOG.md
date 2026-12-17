@@ -1,5 +1,11 @@
 # Changelog
 
+## VS Code 0.3.0
+
+Released: 2026-12-17.
+
+- Open Choices previews for local projects in the VS Code integrated browser. Remote windows and VS Code versions without the integrated browser still use your default browser.
+
 ## 0.23.11
 
 Released: 2026-12-17.
