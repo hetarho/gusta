@@ -172,7 +172,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     state.access = access
     render()
     try {
-      gallery = choiceBridge({ vscode, t, current: () => current === generation && !disposed && state.connection === 'ready',
+      gallery = choiceBridge({ vscode, t, local: folder.uri.scheme === 'file', current: () => current === generation && !disposed && state.connection === 'ready',
         send: frame => channel.send(frame), post: event => { if (generation === current) post({ ...event, generation }) } })
       channel = connect({ vscode, cli, protocol, folder, provider, model, access, language, conversation, receive(event) {
         if (current === generation && !disposed && workspace.isTrusted) accept(event)

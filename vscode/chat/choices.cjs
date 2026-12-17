@@ -1,8 +1,25 @@
+// VS Code's integrated browser is an internal command, not extension API, and
+// older versions lack it. Use it only when it exists and the gallery runs on
+// this machine. Remote windows keep openExternal because it forwards the port.
+const BROWSER = 'workbench.action.browser.open'
+
 // Keep choice cards out of the model's transcript. Only submit identifiers
 // bound to the last revision shown by this project's CLI.
-function choiceBridge({ vscode, send, post, current, t }) {
+function choiceBridge({ vscode, send, post, current, t, local = false }) {
   let catalog = [], writing = false
   const pending = new Map()
+  async function open(uri, url) {
+    if (local && !vscode.env.remoteName) {
+      try {
+        if ((await vscode.commands.getCommands(true)).includes(BROWSER)) {
+          // Reuse the gallery tab when it is already open.
+          await vscode.commands.executeCommand(BROWSER, { url, reuseUrlFilter: url })
+          return true
+        }
+      } catch { /* Fall back to the default browser. */ }
+    }
+    return vscode.env.openExternal(uri)
+  }
   const fail = (request, error) => post({ type: 'choices', request, error })
   const busy = () => t('Refresh Choices before trying again.', '선택 목록을 새로 고친 뒤 다시 시도하세요.')
   const valid = (value, length) => typeof value === 'string' && value.length > 0 && value.length <= length && !/[\x00-\x1f\x7f]/.test(value)
@@ -64,7 +81,7 @@ function choiceBridge({ vscode, send, post, current, t }) {
           const uri = vscode.Uri.parse(result.url)
           // VS Code resolves forwarding when opening the URI. Do not
           // resolve it a second time, or expose the URL in chat history.
-          if (await vscode.env.openExternal(uri)) return post({ type: 'choices', request, opened: true, port: uri.authority.split(':')[1] })
+          if (await open(uri, result.url)) return post({ type: 'choices', request, opened: true, port: uri.authority.split(':')[1] })
         }
       } catch { /* Do not print a URL containing a preview token. */ }
       return fail(request, t('Could not open the preview. Refresh and try again.', '미리보기를 열지 못했습니다. 새로 고침 후 다시 시도하세요.'))
