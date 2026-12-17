@@ -42,10 +42,13 @@ export async function workPicker(ui, { root, back, send }) {
       })
       items.push(row('선택 완료  ·  ' + ids.size + '개', [...ids].join(' ') || '작업을 먼저 선택하세요.', () => {
         if (!ids.size || invalid.length) { ui.page.message = invalid.length ? '배정할 수 없는 선행 작업  ' + invalid.join(' ') : '작업을 먼저 선택하세요.'; return }
-        prompt('새 묶음 이름', '영문 소문자, 숫자, 하이픈으로 입력하세요.  ' + [...ids].join(' '), name => {
+        const askName = () => prompt('새 묶음 이름', '영문 소문자, 숫자, 하이픈으로 입력하세요.  ' + [...ids].join(' '), name => {
           if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 60) { ui.page.message = '묶음 이름을 확인하세요.'; return }
-          return send(['/start', name, ...ids].join(' '))
+          menu('동시 작업자 수', [1, 2, 3, 4, 6, 8].map(count => row('최대 ' + count + '명' + (count === 4 ? '  ·  기본' : ''),
+            '의존성과 작업 경로가 겹치지 않는 작업을 동시에 진행합니다.',
+            () => send(['/start', name, ...ids, '--workers', count].join(' ')))), askName, { index: 3, subtitle: name + '  ·  ' + ids.size + '개 작업' })
         }, () => show(index))
+        askName()
       }, 'End → Enter'))
       menu('작업 선택  ·  ' + ids.size + '개', items, overview, { index, subtitle: '선행 작업과 같은 lane도 포함됩니다. 선택을 마치면 End → Enter' })
     }
@@ -65,7 +68,10 @@ export async function workPicker(ui, { root, back, send }) {
   }
   function assign(work, data, previous) {
     const chooseReviewer = workers => {
-      const run = reviewer => send(['/run', work, workers || (reviewer && 'auto'), reviewer].filter(Boolean).join(' '))
+      const run = reviewer => menu('총 배정 한도', [1, 5, 10, 20, 50, 100, 200].map(count =>
+        row(count + '회' + (count === 200 ? '  ·  기본' : ''), '한도에 도달하면 실행을 마치고 진행한 내용을 보존합니다.',
+          () => send(['/run', work, workers || (reviewer && 'auto'), reviewer, '--max-dispatches', count].filter(Boolean).join(' ')))),
+        () => chooseReviewer(workers), { index: 6, subtitle: '작업, 검토와 재시도를 합산합니다. 결제 금액 한도가 아닙니다.' })
       menu('검토자 선택', [row('기본 정책', '자동 배정이면 다른 도구를 우선하고, 고정 배정이면 첫 워커 도구를 씁니다.', () => run()),
         ...tools.map(tool => row(label(tool), '검토 도구를 고정합니다. 배정 전에 전송 범위를 확인하세요.', () => run(tool)))], () => assign(work, data, previous))
     }
