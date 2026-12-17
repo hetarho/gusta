@@ -15,6 +15,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { inspectWork, claimNextWork, commitWorkerWork, submitWork, integrateWork, finishWork, workBoard, syncWork, workInternals } from './work-groups.mjs'
 import { claimReview, finishReview, releaseReview, resumeWork } from './work-review.mjs'
+import { launchKey } from './work-launch.mjs'
 import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { workLimits, activeAttempt } from './work-policy.mjs'
@@ -212,9 +213,15 @@ async function runGroup(options, deps, taken) {
   const run = { adapter: config.kind, providers: config.roles ? Object.fromEntries(Object.entries(config.roles).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }])) : null,
     workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null,
     id: options.runId ?? randomUUID(), pid: process.pid, host: os.hostname(), startedAt: now(), autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, ...(options.hostLog ? { log: options.hostLog } : {}) }
+  const approval = options.expectedLaunch ? {
+    commit: await workInternals.head(context.cwd, 'refs/heads/' + stored.branch),
+    project: (await readSettings({ root: stored.path })).values, settings,
+    slots: slotPlan(config, workLimits(stored.limits)), maxDispatches: config.maxDispatches, permissionMode: mode,
+  } : null
   const group = await transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
     if (group.runner) runnerExists(group.runner)
+    if (approval && (group.operation || launchKey({ group, ...approval }) !== options.expectedLaunch)) fail('승인한 커밋이나 실행 설정이 변경됐습니다. 배정안을 다시 확인하세요.')
     group.runner = run
     return structuredClone(group)
   })

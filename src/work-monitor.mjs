@@ -4,7 +4,7 @@ import { commitSource } from './spec-context.mjs'
 import { readSetting, agentList } from './settings.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
-import { groupBoard, decisionKey } from './work-groups.mjs'
+import { groupBoard, decisionKey, workInternals } from './work-groups.mjs'
 import { runnerHealth } from './work-runner.mjs'
 import { activeAttempt, unitTasks, overlaps } from './work-policy.mjs'
 import { planUnits } from './task-graph.mjs'
@@ -64,6 +64,18 @@ export async function checkChoices(root, commit) {
   })).filter(choice => !classifyE2e(choice.command, { scripts }) && !Object.values(choice.scripts).some(command => classifyE2e(command, { scripts })))
 }
 
+async function finalCheck(context, { group, verified }) {
+  if (verified?.current) return { state: 'passed' }
+  if (group.operation?.kind === 'finishing') return { state: 'running' }
+  if (group.finishFailure) return { state: 'failed' }
+  if (group.ready) {
+    const current = (await workInternals.groupReadiness(context, group)).current
+    if (current) return { state: group.integration?.reason === 'integration-failed' ? 'failed' : 'pending', reason: group.integration?.reason ?? group.ready.status }
+  }
+  if (verified || group.ready) return { state: 'outdated' }
+  return { state: group.verify?.group?.length ? 'not-run' : 'not-configured' }
+}
+
 export async function workMonitor({ targetRoot, work }) {
   const workspace = await inspectWorkspace({ targetRoot })
   if (!workspace.git?.head) throw new SkillPackageError('커밋이 있는 Git 프로젝트를 열어 주세요.')
@@ -80,7 +92,9 @@ export async function workMonitor({ targetRoot, work }) {
   let board
   if (work) {
     try {
-      board = await groupBoard({ workspace, root, cwd: workspace.git.root }, state, state.groups[work])
+      const context = { workspace, root, cwd: workspace.git.root }
+      board = await groupBoard(context, state, state.groups[work])
+      result.finalCheck = await finalCheck(context, board)
     } catch (error) {
       result.errors.push(brief(error.message))
       return result
@@ -135,6 +149,7 @@ export function monitorText(result) {
   const lines = groups.filter(group => !work || group.id === work).map(group =>
     [group.id, group.status, group.state, group.outcome, '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
   lines.push(...result.errors, ...result.warnings)
+  if (result.finalCheck) lines.push(['최종 검증', result.finalCheck.state, result.finalCheck.reason].filter(Boolean).join(' · '))
   if (result.needsCheck) {
     lines.push('단위 검사가 필요합니다.', ...result.checks.map(name => '/check ' + work + ' ' + name),
       '직접 등록  gusta work configure --work ' + work + ' --verify "<검사 명령>"')

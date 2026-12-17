@@ -12,7 +12,8 @@ import { approvedTasks, scopedBoard } from './work-policy.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { readVerification } from './vibe-brief.mjs'
-import { readSettings } from './settings.mjs'
+import { launchKey } from './work-launch.mjs'
+import { branchPlan, readSettings } from './settings.mjs'
 
 const tools = [...AGENT_TOOLS, ...CHAT_TOOLS]
 const actions = ['answer', 'board', 'status', 'agents', 'scout', 'start', 'run', 'stop']
@@ -63,6 +64,10 @@ const slots = entries => entries.map(s => `${s.role ?? 'scout'} #${s.slot}  ${s.
 const stateLine = s => `${s.work}  ${s.state}${s.outcome ? ' · ' + s.outcome : ''}`
 const commands = (title, commands) => commands?.length ? [`${title}  ${JSON.stringify(commands)}`] : []
 const preview = (lines, execute, binding) => ({ preview: lines.join('\n'), execute, binding })
+function publicationLine(settings) {
+  const policy = branchPlan(settings)
+  return '원격 작업 사본  ' + (policy.sessionPush ? '켜짐' : '꺼짐') + ' · 조정 기록 ' + (policy.coordPush ? '켜짐' : '꺼짐')
+}
 const revision = async root => (await inspectWorkspace({ targetRoot: root })).git?.head
 
 // Only construct options here. A model never supplies a shell command,
@@ -138,7 +143,7 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
   }
 
   const settings = (await readSettings({ root })).values
-  const publication = `원격 작업 사본  ${settings['session-push'] ? '켜짐' : '꺼짐'} · 조정 기록 ${settings['coord-push'] ? '켜짐' : '꺼짐'}`
+  const publication = publicationLine(settings)
   if (action === 'check') {
     const board = await workBoard(group)
     if (board.group.verify?.unit?.length || board.group.runner || board.group.operation) fail('이미 단위 검사가 있거나 실행 중입니다.')
@@ -177,6 +182,8 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
     if (!head) fail('커밋이 있는 Git 작업 공간이 필요합니다.')
     const board = scopedBoard(await readTaskBoard({ ...target, ref: head }), { taskScope: ids })
     if (!board.ok || board.tasks.length !== ids.length) fail('승인 범위에 활성 태스크만 지정하세요. /board로 확인할 수 있습니다.')
+    const missing = [...new Set(board.tasks.flatMap(t => t.waitingOn.filter(id => !ids.includes(id))))]
+    if (missing.length) fail('선행 작업도 함께 선택하세요. ' + missing.join(' '))
     const verify = await readVerification(root)
     const options = { ...target, name: work, expectedHead: head, workspace: 'new', tasks: ids, review: 'all', push: '-',
       verify: verify.task, groupVerify: verify.batch }
@@ -194,6 +201,11 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
   if (!plan.dryRun) fail(plan.hint ?? '실행기 설정을 확인하세요.')
   checkAccess(plan.adapter)
   const board = await workBoard(group)
+  if (board.group.runner || board.group.operation) fail('이미 실행 중이거나 통합 중인 묶음입니다. /monitor ' + work + ' 로 확인하세요.')
+  const project = (await readSettings({ root: board.group.path })).values
+  const policy = branchPlan(project, { branch: board.group.branch })
+  const expectedLaunch = launchKey({ group: board.group, commit: board.commit, settings, project, slots: plan.slots,
+    maxDispatches: plan.adapter.maxDispatches, permissionMode: plan.permissionMode })
   const remote = plan.slots.filter(slot => CHAT_TOOLS.includes(slot.provider))
   const sent = [
     ...(remote.some(s => s.role === 'worker') ? ['워커 전송  태스크·규칙과 touches 파일', ...board.tasks.map(t => `  ${t.id}  ${JSON.stringify(t.touches)}`)] : []),
@@ -205,10 +217,16 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
     ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? ['CLI 워커 권한  ' + plan.permissionMode, 'CLI 워커에게 같은 묶음의 직접 선행 작업 결과와 한계를 인계합니다.'] : []),
     `리뷰 ${board.group.review} · 최대 ${plan.adapter.maxDispatches}회 배정`,
     ...commands('태스크 검사', plan.taskVerify), ...commands('단위 검사', plan.verify), ...commands('묶음 검사', plan.groupVerify),
-    publication, `통합 push  ${board.group.push || '꺼짐'}`]
+    ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? [
+      ...(plan.permissionMode === 'bypass' ? ['bypass는 승인 창과 샌드박스 없이 명령과 네트워크를 사용합니다.'] : []),
+      'MCP  ' + plan.headlessMcp, ...commands('허용 도구', board.group.allowTools),
+    ] : []),
+    publicationLine(project), `단위 push  ${board.group.push || '꺼짐'}`,
+    ...(plan.groupVerify.length ? [`최종 통합  ${policy.land || '대상 없음'} · ${policy.via} · push ${policy.push ? '켜짐' : '꺼짐'}`,
+      ...(policy.via === 'pr' ? ['PR을 만들 때는 작업 브랜치를 원격에 올립니다.'] : [])] : ['최종 묶음 검사 미등록'])]
   return preview(details, async () => {
-    const launched = await workRun({ ...options, detach: true })
+    const launched = await workRun({ ...options, detach: true, expectedLaunch })
     if (!launched.detached) fail(launched.hint ?? '실행기 시작 실패')
     return `${work} 시작 · ${launched.runId}\n/status ${work} 로 확인하세요. 대화를 종료해도 실행이 계속됩니다.`
-  })
+  }, expectedLaunch)
 }

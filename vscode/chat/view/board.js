@@ -28,7 +28,7 @@ function workPanel() {
   const states = { starting: '시작 중', doing: '진행 중', approved: '검토 통과', blocked: '차단', reviewing: '검토 중', ready: '검토 대기', integrating: '통합 중',
     integrated: '통합 완료', verifying: '검증 중', committing: '저장 중', preparing: '준비 중', released: '해제', changes_requested: '수정 요청',
     running: '실행 중', stopped: '실행 종료', idle: '실행 전', 'host-lost': '실행기 종료 감지', 'unknown-host': '다른 기기', 'heartbeat-stale': '응답 지연',
-    active: '활성', failed: '실패', completed: '완료', interrupted: '중단', 'needs-attention': '확인 필요', 'decision-wait': '답변 대기 만료',
+    active: '활성', failed: '실패', completed: '실행 완료', interrupted: '중단', 'needs-attention': '확인 필요', 'decision-wait': '답변 대기 만료',
     'dispatch-limit': '배정 한도', 'usage-limit': '사용량 한도', 'main-session': '메인 세션 작업', finished: '종료' }
   const status = key => Object.hasOwn(states, key) ? states[key] : key
   const busy = () => state.active || state.approval || pending || state.connection !== 'ready'
@@ -279,6 +279,12 @@ function workPanel() {
       progress.setAttribute('aria-label', '통합된 작업')
       board.append(progress, label(['통합 ' + s.completed + '/' + s.total, '진행 ' + s.running, '검토 ' + s.review, '차단 ' + s.blocked].join(' · ')))
     }
+    if (data.finalCheck) {
+      const { state, reason } = data.finalCheck
+      const caption = { passed: '통과', running: '진행 중', failed: '실패', pending: '대기', outdated: '변경 후 재검증 필요', 'not-run': '실행 전', 'not-configured': '미등록' }
+      const detail = { 'land-unset': '통합 브랜치 미설정', 'owning-session-working': '상위 세션 작업 중' }
+      board.append(label(['최종 검증', caption[state], detail[reason] || reason].filter(Boolean).join(' · ')))
+    }
     for (const task of data.tasks) if (task.assignment?.decision && task.assignment.taskId === task.id) question(task)
     if (group.state === 'running') {
       const stop = action('실행 중단안 확인', () => propose('/stop ' + selected), 'secondary')
@@ -312,7 +318,6 @@ function workPanel() {
     } else if (group.state === 'host-lost') board.append(label('실행기 종료를 확인하고 터미널의 gusta work runner-recover 명령으로 복구하세요.'))
     if (data.tasks.length) board.append(element('h2', '작업별 진행 상태'))
     for (const task of data.tasks) board.append(taskRow(task, false))
-    if (data.verified) board.append(label('현재 커밋의 묶음 검증 통과'))
   }
   function draw(data) {
     const scroll = board.scrollTop

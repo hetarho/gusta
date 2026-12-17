@@ -152,3 +152,46 @@ test('only a missing fast unit check can be registered, from a committed, previe
   assert.equal((await workMonitor(project)).needsCheck, false)
   await assert.rejects(chat.turn('/check verify test:unit'), /이미/)
 })
+
+test('detached host rechecks the approved work policy after the preview, before registering a runner', async t => {
+  const { configureWork } = await import('../src/work-groups.mjs')
+  const { prepareAction } = await import('../src/chat-actions.mjs')
+  const { fakeCoordinator } = await import('./helpers/fake-coordinator.mjs')
+  const { vibeSettings } = await import('../src/settings.mjs')
+  const setup = await fixture(t)
+  const { root, temporary } = setup
+  await vibeSettings({ root, set: ['session-push=false', 'coord-push=false', 'push=false', 'land=trunk'] })
+  await commit(root)
+  const { env, calls } = await fakeCoordinator(temporary, 'claude')
+  const chat = createChat({ root, env })
+  await assert.rejects(chat.turn('/start alone T003'), /선행 작업.*T001/)
+  const work = 'group'
+  await startWork({ ...setup, name: work, verify: ['node --version'], groupVerify: ['node --version'] })
+  const proposal = await prepareAction({ action: 'run', work, providers: ['claude'] }, { root, env })
+  assert.match(proposal.preview, /최종 통합  trunk · merge · push 꺼짐/)
+  assert.match(proposal.preview, /원격 작업 사본  꺼짐/)
+  await configureWork({ ...setup, work, verify: ['node -v'] })
+  await assert.rejects(proposal.execute(), /실행 설정이 변경/)
+  await assert.rejects(calls(), { code: 'ENOENT' })
+  const board = await workMonitor({ ...setup, work })
+  assert.equal(board.groups[0].state, 'idle')
+  assert.equal(board.finalCheck.state, 'not-run')
+})
+
+test('finishing the worker queue does not imply that final integration passed', async t => {
+  const setup = await fixture(t)
+  const { initial } = setup
+  const work = 'team'
+  await startWork({ ...setup, name: work })
+  const runtime = runtimeRoot(await inspectWorkspace(setup))
+  await transaction(runtime, state => {
+    const group = state.groups[work]
+    group.lastRun = { outcome: 'completed' }
+    group.ready = { commit: initial, verified: false }
+    group.integration = { reason: 'land-unset' }
+  })
+  const result = await workMonitor({ ...setup, work })
+  assert.equal(result.groups[0].outcome, 'completed')
+  assert.deepEqual(result.finalCheck, { state: 'pending', reason: 'land-unset' })
+  assert.equal(result.verified, false)
+})
