@@ -9,6 +9,23 @@ import { googleStatus, requireGoogle, googleModel } from './google.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 
+export function checkCoordinatorEnvironment(env) {
+  if (env.GUSTA_ORCHESTRATOR || env.GUSTA_VIBE_UNIT || env.GUSTA_ROLE) {
+    throw new SkillPackageError('이미 실행 중인 세션에서는 조정자를 다시 열 수 없습니다. 현재 대화의 GUSTA 스킬을 사용하세요.')
+  }
+}
+
+export async function coordinatorSkill(root, provider) {
+  const layouts = SHARED_CLIENTS[provider] ? ['shared'] : provider === 'codex' ? ['codex', 'shared'] : [provider]
+  const candidates = layouts.map(layout => path.join(AGENT_CONFIG[layout].root, 'gusta', 'SKILL.md'))
+  for (const candidate of candidates) {
+    try {
+      if ((await stat(path.join(root, candidate))).isFile()) return { skill: candidate, candidates }
+    } catch (error) { if (error.code !== 'ENOENT') throw error }
+  }
+  return { candidates }
+}
+
 // Skill entry never calls this launcher. The terminal opens exactly one interactive
 // conversation, independent of task routing, with the user's own CLI permissions.
 export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model }, deps = {}) {
@@ -20,9 +37,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     if (bare) return null
     throw new SkillPackageError(`터미널 조정자를 먼저 설정하세요. 예) gusta config set orchestrator=claude (선택: ${COORDINATORS.join(', ')})`)
   }
-  if (!dryRun && (env.GUSTA_ORCHESTRATOR || env.GUSTA_VIBE_UNIT || env.GUSTA_ROLE)) {
-    throw new SkillPackageError('이미 실행 중인 세션에서는 조정자를 다시 열 수 없습니다. 현재 대화의 GUSTA 스킬을 사용하세요.')
-  }
+  if (!dryRun) checkCoordinatorEnvironment(env)
 
   if (PROVIDERS[provider]?.builtin) {
     const google = provider === 'google'
@@ -41,14 +56,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   if (model !== undefined) throw new SkillPackageError('--model은 내장 대화(google, openrouter)에서만 사용할 수 있습니다.')
   const client = SHARED_CLIENTS[provider]
   const entry = (client ?? PROVIDERS[provider]).entry
-  const layouts = client ? ['shared'] : provider === 'codex' ? ['codex', 'shared'] : [provider]
-  const candidates = layouts.map(layout => path.join(AGENT_CONFIG[layout].root, 'gusta', 'SKILL.md'))
-  let skill
-  for (const candidate of candidates) {
-    try {
-      if ((await stat(path.join(root, candidate))).isFile()) { skill = candidate; break }
-    } catch (error) { if (error.code !== 'ENOENT') throw error }
-  }
+  const { skill, candidates } = await coordinatorSkill(root, provider)
   if (embedded && !client) return { root, orchestrator: provider, skill }
   if (!skill) throw new SkillPackageError(`${candidates.join(' 또는 ')}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
   if (embedded) return { root, orchestrator: provider, external: true }

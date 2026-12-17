@@ -1,0 +1,31 @@
+// A remote VS Code terminal carries terminal escapes, partial lines and CRs.
+// Each complete line contains one data frame. The alphabet excludes shell
+// syntax, raw control characters, terminal directives and prompt newlines.
+const prefix = 'GUSTA1_'
+const limit = 1024 * 1024
+
+export function chatFrame(message) {
+  const body = Buffer.from(JSON.stringify(message)).toString('base64url')
+  if (body.length > limit) throw new Error('한 번에 보낼 내용이 너무 큽니다. 범위를 줄이세요.')
+  return prefix + body
+}
+
+export function chatDecoder(receive) {
+  let tail = ''
+  return chunk => {
+    const lines = (tail + chunk).split(/[\r\n]/)
+    tail = lines.pop()
+    if (tail.length > limit + 256) throw new Error('GUSTA 대화 메시지의 크기 제한을 넘었습니다.')
+    for (const line of lines) {
+      const index = line.indexOf(prefix)
+      if (index < 0) continue
+      const body = line.slice(index + prefix.length)
+      if (body.length > limit || !/^[a-zA-Z0-9_-]+$/.test(body)) throw new Error('GUSTA 대화 프레임을 읽을 수 없습니다.')
+      let value
+      try { value = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) }
+      catch { throw new Error('GUSTA 대화 데이터가 손상되었습니다.') }
+      if (!value || typeof value.type !== 'string') throw new Error('GUSTA 대화 메시지 종류가 없습니다.')
+      receive(value)
+    }
+  }
+}

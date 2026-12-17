@@ -1,0 +1,11 @@
+import { createChat } from './chat.mjs'
+import { cliCoordinator } from './tui-coordinator.mjs'
+import { AGENT_TOOLS } from './providers.mjs'
+
+// Command previews, approval checks and local-only results belong to the chat,
+// regardless of which surface displays it.
+export function embeddedChat({ root, orchestrator: provider, model, skill, env, progress = () => {}, onScout }) {
+  const options = { root, provider, model, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
+  const coordinator = AGENT_TOOLS.includes(provider) ? cliCoordinator({ ...options, skill, progress }) : undefined
+  return createChat({ ...options, coordinator, onScout })
+}

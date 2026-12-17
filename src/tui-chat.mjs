@@ -1,5 +1,4 @@
-import { createChat } from './chat.mjs'
-import { cliCoordinator } from './tui-coordinator.mjs'
+import { embeddedChat } from './embedded-chat.mjs'
 
 export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open }) {
   const page = {
@@ -7,9 +6,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     content: '질문을 입력하세요. 대화와 에이전트 협업을 여기서 이어갑니다.\n\n' +
       'Ctrl+G  에이전트 협업      /help  명령 보기\n/scout claude,codex 두 관점에서 개선점을 찾아 줘',
   }
-  const options = { root, provider, model, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
-  const coordinator = ['claude', 'codex'].includes(provider) ? cliCoordinator({ ...options, skill, progress }) : undefined
-  const chat = createChat({ ...options, coordinator })
+  const chat = embeddedChat({ root, orchestrator: provider, model, skill, env, progress })
   let history = '', prefix = '', painted = 0
   function progress(text) {
     if (ui.done || !ui.abort || ui.abort.signal.aborted) return

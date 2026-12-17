@@ -58,7 +58,7 @@ const revision = async root => (await inspectWorkspace({ targetRoot: root })).gi
 
 // Only construct options here. A model never supplies a shell command,
 // environment, adapter, filesystem root, launch flag, or permission mode.
-export async function prepareAction(intent, { root, env, signal }) {
+export async function prepareAction(intent, { root, env, signal, onScout }) {
   const { action, work, providers = [], reviewer, question, tasks = [], context = [] } = intent
   if (!actions.includes(action) || action === 'answer') fail('실행할 수 없는 요청입니다.')
   if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail('작업 묶음 이름을 확인하세요.')
@@ -119,7 +119,7 @@ export async function prepareAction(intent, { root, env, signal }) {
     if (providers.some(name => !CHAT_TOOLS.includes(name))) changes.push('Claude·Codex는 작업 공간을 직접 읽을 수 있습니다.')
     return preview([`병렬 탐색  최대 ${plan.parallel}개 동시 실행`, ...slots(plan.slots),
       `질문  ${JSON.stringify(question)}`, ...changes], async () => {
-      const result = await workScout(options)
+      const result = await workScout({ ...options, onScout })
       return rows(result.slots.flatMap(slot => [`${slots([slot])[0]}  ${slot.ok ? column(slot.summary) : '실패 · ' + column(slot.error)}`,
         ...(slot.proposals ?? []).map(p => `  • ${column(p.title)} · ${column(p.where)} · ${column(p.change)}`)]))
     })

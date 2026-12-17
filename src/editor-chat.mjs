@@ -1,0 +1,87 @@
+import { randomUUID } from 'node:crypto'
+import { realpath } from 'node:fs/promises'
+import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
+import { embeddedChat } from './embedded-chat.mjs'
+import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
+import { readSetting, settingsRoot } from './settings.mjs'
+import { SkillPackageError } from './errors.mjs'
+
+export const editorProviders = [...AGENT_TOOLS, ...CHAT_TOOLS]
+const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
+const fail = message => { throw new SkillPackageError(message) }
+
+// Only the user-selected terminal cwd identifies the workspace. VS Code can
+// report a symlink or a Windows drive as /C:/... in a remote window.
+export async function checkChatFolder(requested, cwd) {
+  if (typeof requested !== 'string' || !requested) fail('대화할 폴더를 열어 주세요.')
+  const expected = process.platform === 'win32' ? requested.replace(/^\/(?=[a-z]:\/)/i, '') : requested
+  if (!path.isAbsolute(expected) || await realpath(expected) !== await realpath(cwd)) {
+    fail('VS Code에서 선택한 폴더와 터미널 폴더가 다릅니다. 프로젝트를 다시 열어 주세요.')
+  }
+}
+
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice }) {
+  checkCoordinatorEnvironment(env)
+  const root = await settingsRoot({ targetRoot })
+  const configured = await readSetting({ root }, 'orchestrator')
+  const provider = choice || (editorProviders.includes(configured) ? configured : null)
+  if (provider && !editorProviders.includes(provider)) fail('지원하는 대화 도구를 선택하세요.')
+  const { skill } = AGENT_TOOLS.includes(provider) ? await coordinatorSkill(root, provider) : {}
+  let active, approval, disposed = false
+  let painted = 0
+  const send = event => { if (!disposed) emit(event) }
+  function progress(text) {
+    if (!active || active.signal.aborted || Date.now() - painted < 75) return
+    painted = Date.now()
+    send({ type: 'progress', text: plain(text).slice(0, 12000) })
+  }
+  const onScout = slot => send({ type: 'scout', ...slot })
+  const chat = embeddedChat({ root, orchestrator: provider, env, skill, progress, onScout })
+  send({ type: 'ready', provider, configured, name: path.basename(root) })
+  async function submit(message) {
+    if (disposed || active) return
+    let line = message.text
+    if (message.type === 'decision') {
+      if (!approval || message.id !== approval.id || typeof message.approve !== 'boolean') return
+      line = message.approve ? '/approve' : '/cancel'
+    } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim()) return
+    line = line.trim()
+    if (message.type === 'send' && line === '/approve') {
+      send({ type: 'notice', text: '실행안을 읽고 승인 버튼을 눌러 주세요.' })
+      return
+    }
+    if (line.length > 24000) {
+      send({ type: 'notice', text: '메시지는 24,000자까지 보낼 수 있습니다.' })
+      return
+    }
+    const speaker = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) ? provider : null
+    active = new AbortController()
+    painted = 0
+    const { signal } = active
+    const approved = line === '/approve' ? approval : null
+    send({ type: 'start', text: line, speaker })
+    let text, error = false
+    try {
+      text = await chat.turn(line, signal)
+    } catch (reason) {
+      error = true
+      text = signal.aborted ? '요청을 중단했습니다.' : plain(reason.message).slice(0, 2400)
+    } finally {
+      active = null
+    }
+    // A button is bound to one particular preview in one live process.
+    approval = chat.pending ? approval ?? { id: randomUUID(), ...chat.proposal } : null
+    send({ type: 'answer', text, error, approval, canShare: chat.canShare,
+      ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
+  }
+  return {
+    async receive(message) {
+      if (disposed) return
+      if (message.type === 'interrupt') return active?.abort()
+      return submit(message)
+    },
+    dispose() { disposed = true; active?.abort() },
+  }
+}

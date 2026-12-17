@@ -65,15 +65,26 @@ export async function workScout(options = {}, injected = {}) {
   const run = ({ provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt, context, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
   if (!multi) return run(plans[0])
   let next = 0
+  const notify = (index, status) => {
+    const { slot, provider, model } = slots[index]
+    options.onScout?.({ slot, provider, model, status })
+  }
   async function take() {
     while (next < plans.length) {
       const index = next++
+      if (options.signal?.aborted) {
+        Object.assign(slots[index], { ok: false, error: '탐색이 중단됐습니다.' })
+        notify(index, 'cancelled')
+        continue
+      }
+      notify(index, 'running')
       try {
         const { schemaVersion, ...answer } = await run(plans[index])
         Object.assign(slots[index], answer)
       } catch (error) {
         Object.assign(slots[index], { ok: false, error: error.message, details: error.details ?? [] })
       }
+      notify(index, slots[index].ok ? 'completed' : options.signal?.aborted ? 'cancelled' : 'failed')
     }
   }
   await Promise.all(Array.from({ length: group.parallel }, take))

@@ -15,6 +15,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
 사용법:
   gusta                             터미널 화면 열기 (설정 · 작업 보드 · 대화 시작)
   gusta tui [--target <path>] [--chat]  프로젝트 또는 대화 열기
+  gusta chat --stdio                편집기 전용 대화 연결
   gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
                                     예) gusta config set --global orchestrator codex
   gusta run [--target <path>] [--model <id>] [--dry-run] [-- <요청>]
@@ -147,6 +148,10 @@ function printCounts(result) {
 async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
+  if (command === 'chat') {
+    if (rawArgs.length !== 1 || rawArgs[0] !== '--stdio') throw new SkillPackageError('편집기 연결은 gusta chat --stdio, 터미널 대화는 gusta tui --chat을 사용하세요.')
+    return (await import('../src/chat-stdio.mjs')).serveChat()
+  }
   if (command === 'work') return (await import('../src/work-cli.mjs')).runWorkCLI(rawArgs)
   if (['config', 'settings', 'preference'].includes(command) || (command === 'help' && rawArgs[0] === 'config')) {
     return (await import('../src/config-cli.mjs')).runConfigCLI(command === 'help' ? ['--help'] : rawArgs, command !== 'preference')

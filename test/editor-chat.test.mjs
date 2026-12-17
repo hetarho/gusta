@@ -1,0 +1,133 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { cli, fixture, commit } from './helpers/work-fixture.mjs'
+import { vibeSettings } from '../src/settings.mjs'
+import { workStatus } from '../src/work-groups.mjs'
+import { editorChat, checkChatFolder } from '../src/editor-chat.mjs'
+import { chatDecoder, chatFrame } from '../src/chat-frames.mjs'
+
+async function project(t) {
+  const { root, temporary } = await fixture(t)
+  const old = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(temporary, 'config')
+  t.after(() => {
+    if (old === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = old
+  })
+  await vibeSettings({ root, set: ['session-push=false', 'coord-push=false', 'orchestrator=off'] })
+  await commit(root)
+  const env = { ...process.env }
+  for (const key of ['GUSTA_ORCHESTRATOR', 'GUSTA_ROLE', 'GUSTA_VIBE_UNIT']) delete env[key]
+  const events = []
+  return { targetRoot: root, env, events, emit: event => events.push(event) }
+}
+
+test('the framed editor protocol handles split lines, Unicode, terminal control codes and hostile text as data', () => {
+  const messages = []
+  const decode = chatDecoder(message => messages.push(message))
+  const payload = { type: 'send', text: "한글\r\n$(exit 1); ' <svg onload=alert()>\x1b]633;D\x07" }
+  const frame = chatFrame(payload)
+  assert.match(frame, /^GUSTA1_[\w-]+$/)
+  for (const character of 'shell\r\n\x1b]633;C\x07' + frame + '\r\n') decode(character)
+  decode(frame + '\r' + frame + '\n')
+  assert.deepEqual(messages, [payload, payload, payload])
+  assert.throws(() => decode('GUSTA1_invalid!\n'))
+  assert.throws(() => decode('a'.repeat(1100000)))
+  assert.throws(() => chatFrame({ type: 'send', text: 'a'.repeat(900000) }))
+})
+
+test('chat is scoped to its working directory, is not recursive and selects only supported providers', async t => {
+  const setup = await project(t)
+  await checkChatFolder(setup.targetRoot, setup.targetRoot)
+  await assert.rejects(checkChatFolder(path.dirname(setup.targetRoot), setup.targetRoot), /다릅니다/)
+  await assert.rejects(checkChatFolder('.', setup.targetRoot))
+  await assert.rejects(editorChat({ ...setup, env: { GUSTA_ROLE: 'worker' } }), /다시 열/)
+  await assert.rejects(editorChat({ ...setup, provider: 'arbitrary' }), /도구/)
+  const session = await editorChat(setup)
+  assert.equal(setup.events[0].provider, null)
+  await session.receive({ type: 'send', text: 'hello' })
+  assert.equal(setup.events.at(-1).error, true)
+  await session.receive({ type: 'send', text: '/board' })
+  assert.match(setup.events.at(-1).text, /T001/)
+  await session.receive({ type: 'send', text: '/start sample T001' })
+  const { approval } = setup.events.at(-1)
+  assert.equal(approval.action, 'start')
+  await session.receive({ type: 'send', text: '/approve' })
+  await session.receive({ type: 'decision', id: 'stale', approve: true })
+  assert.deepEqual((await workStatus(setup)).groups, [])
+  await session.receive({ type: 'decision', id: approval.id, approve: false })
+  assert.equal(setup.events.at(-1).approval, null)
+  await session.receive({ type: 'send', text: '/start sample T001' })
+  assert.notEqual(setup.events.at(-1).approval.id, approval.id)
+  await session.receive({ type: 'decision', id: approval.id, approve: true })
+  assert.deepEqual((await workStatus(setup)).groups, [])
+  const { id } = setup.events.at(-1).approval
+  await Promise.all([true, true].map(approve => session.receive({ type: 'decision', id, approve })))
+  assert.equal(setup.events.at(-1).completed?.work, 'sample', setup.events.at(-1).text)
+  assert.deepEqual((await workStatus(setup)).groups.map(g => g.id), ['sample'])
+  const count = setup.events.length
+  session.dispose()
+  await session.receive({ type: 'send', text: '/board' })
+  assert.equal(setup.events.length, count)
+})
+
+test('streaming coordinator resumes, isolates local data and reports each approved scout independently', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  const session = await editorChat({ ...setup, env, provider: 'claude' })
+  const send = text => session.receive({ type: 'send', text })
+  await send('question')
+  assert.ok(events.some(e => e.type === 'progress' && e.text === 'partial'))
+  await send('/board')
+  await send('more')
+  assert.doesNotMatch((await calls())[1].prompt, /T001/)
+  assert.ok((await calls())[1].args.includes('--resume'))
+  await send('/scout claude,codex inspect')
+  const { approval } = events.at(-1)
+  assert.ok(approval, events.at(-1).text)
+  assert.equal((await calls()).length, 2)
+  await session.receive({ type: 'decision', id: approval.id, approve: true })
+  assert.equal(events.at(-1).canShare, true)
+  for (const slot of [1, 2]) assert.deepEqual(events.filter(e => e.type === 'scout' && e.slot === slot).map(e => e.status), ['running', 'completed'])
+  assert.equal((await calls()).length, 4)
+  await send('/share')
+  assert.match((await calls()).at(-1).prompt, /claude report.*codex report/)
+  assert.doesNotMatch(JSON.stringify(events), /private log|private event/)
+  const request = send('wait')
+  for (let attempt = 0; (await calls()).length < 6; attempt++) {
+    assert.ok(attempt < 200, 'CLI never received request')
+    await delay(25)
+  }
+  await session.receive({ type: 'interrupt' })
+  await request
+  assert.match(events.at(-1).text, /중단/)
+  assert.equal(events.at(-1).error, true)
+  session.dispose()
+})
+
+test('packaged command supplies one interactive chat over pipes and shuts down on close', { timeout: 15000 }, async t => {
+  const { targetRoot: cwd, env } = await project(t)
+  const child = spawn(process.execPath, [cli, 'chat', '--stdio'], { cwd, env })
+  t.after(() => { if (child.exitCode === null) child.kill() })
+  let stderr = ''
+  child.stderr.on('data', data => { stderr += data })
+  const exited = once(child, 'exit')
+  const events = []
+  const send = event => child.stdin.write(chatFrame(event) + '\n')
+  child.stdout.on('data', chatDecoder(event => {
+    events.push(event)
+    if (event.type === 'hello') send({ type: 'open', cwd })
+    if (event.type === 'ready') send({ type: 'send', text: '/help' })
+    if (event.type === 'answer' || event.type === 'fatal') send({ type: 'close' })
+  }))
+  assert.deepEqual(await exited, [0, null], stderr)
+  assert.deepEqual(events.map(e => e.type), ['hello', 'ready', 'start', 'answer'])
+  assert.match(events.at(-1).text, /scout/)
+})

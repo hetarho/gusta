@@ -38,7 +38,7 @@ Other GUSTA workflows are available in the user's Claude or Codex skill session.
 ${routes}`
 }
 
-export function createChat({ root, provider, model, env, fetch, coordinator }) {
+export function createChat({ root, provider, model, env, fetch, coordinator, onScout }) {
   let pending, last, guide
   const history = []
   const usage = { calls: 0, input: 0, output: 0, tokens: 0, cost: 0, priced: 0 }
@@ -47,6 +47,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator }) {
     return last
   }
   async function ask(request, shared, signal) {
+    if (!provider) fail('대화할 조정자를 먼저 선택하세요.')
     if (coordinator) {
       const text = await coordinator.ask(request, shared, signal)
       usage.calls++
@@ -90,7 +91,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator }) {
       pending = undefined
       return message
     }
-    const options = { root, env, signal }
+    const options = { root, env, signal, onScout }
     if (input === '/approve') {
       if (!pending) fail('승인할 제안이 없습니다.')
       const { intent, preview } = pending
@@ -124,7 +125,14 @@ export function createChat({ root, provider, model, env, fetch, coordinator }) {
     pending = { intent, preview: plan.preview }
     return prefix + '실행 전 확인\n' + plan.preview + '\n\n/approve 승인  ·  /cancel 취소'
   }
-  return { turn, get pending() { return Boolean(pending) } }
+  return {
+    turn,
+    get pending() { return Boolean(pending) },
+    get proposal() {
+      return pending && { action: pending.intent.action, work: pending.intent.work, preview: pending.preview }
+    },
+    get canShare() { return Boolean(last) },
+  }
 }
 
 export async function runChat(options, { input = process.stdin, output = process.stdout, fetch } = {}) {
