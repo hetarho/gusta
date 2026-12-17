@@ -4,6 +4,7 @@ export { renderMenu } from './tui-view.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { createMenu } from './tui-model.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
+import { watchForUpdate } from './tui-update.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
 function edit(page, value, cursor) {
@@ -28,6 +29,10 @@ export function handleKey(ui, text, key) {
     return page.back()
   }
   page.message = null
+  if (page.kind === 'home' && name === 'f2') return ui.update?.review()
+  if (ctrl && name === 'n') return page.newChat?.()
+  if (ctrl && name === 'p') return page.providers?.()
+  if (ctrl && name === 'r') return page.history?.()
   if (ctrl && name === 'g') return page.team?.()
   if (ctrl && name === 'o') return page.open?.()
   if (name === 'tab') return page.toggle?.()
@@ -117,6 +122,7 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
   ui.version = (await getPackageInfo()).version
   const redraw = () => output.write(renderMenu(ui, { columns: output.columns || 80, rows: output.rows || 24, color: !Object.hasOwn(process.env, 'NO_COLOR') }))
   ui.redraw = redraw
+  const updates = new AbortController()
   const raw = Boolean(input.isRaw)
   emitKeypressEvents(input)
   let finish, busy = false, paste = null
@@ -155,8 +161,12 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
     output.on('resize', redraw)
     process.once('SIGTERM', interrupt).once('SIGINT', interrupt)
     redraw()
+    if (input === process.stdin && output === process.stdout) {
+      import('./cli-update.mjs').then(api => watchForUpdate(ui, api, updates.signal)).catch(() => {})
+    }
     await closed
   } finally {
+    updates.abort()
     clearInterval(timer)
     ui.choices.dispose()
     process.off('SIGTERM', interrupt).off('SIGINT', interrupt)

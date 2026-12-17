@@ -4,7 +4,7 @@ import { constants } from 'node:os'
 import path from 'node:path'
 import { AGENT_CONFIG } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { COORDINATORS, SHARED_CLIENTS, PROVIDERS, openRouterModel, openRouterStatus, validChatModel } from './providers.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS, COORDINATORS, SHARED_CLIENTS, PROVIDERS, openRouterModel, openRouterStatus, validChatModel } from './providers.mjs'
 import { googleStatus, requireGoogle, googleModel } from './google.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
@@ -28,11 +28,17 @@ export async function coordinatorSkill(root, provider) {
 
 // Skill entry never calls this launcher. The terminal opens exactly one interactive
 // conversation, independent of task routing, with the user's own CLI permissions.
-export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model }, deps = {}) {
+export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model, coordinator }, deps = {}) {
   const { env = process.env, launch = spawn } = deps
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
-  const provider = await readSetting({ root }, 'orchestrator')
+  const configured = await readSetting({ root }, 'orchestrator')
+  if (coordinator !== undefined && (!embedded || ![...AGENT_TOOLS, ...CHAT_TOOLS, 'agy'].includes(coordinator))) {
+    throw new SkillPackageError('Choose a built-in coordinator for this chat.')
+  }
+  const selected = coordinator ?? configured
+  // The terminal owns stdin. Only an explicit external run opens agy's own UI.
+  const provider = embedded && selected === 'agy' ? 'google' : selected
   if (provider === 'off') {
     if (bare) return null
     throw new SkillPackageError(`터미널 조정자를 먼저 설정하세요. 예) gusta config set orchestrator=claude (선택: ${COORDINATORS.join(', ')})`)

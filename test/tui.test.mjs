@@ -4,12 +4,16 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
 import path from 'node:path'
 import test from 'node:test'
-import { createMenu } from '../src/tui-model.mjs'
+import { createMenu as terminalMenu } from '../src/tui-model.mjs'
 import { handleKey, renderMenu, runTUI, refreshPage } from '../src/tui.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { fakeGoogle } from './helpers/google-fixture.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
+
+// Keep background Git discovery out of unrelated interaction and cleanup tests.
+const choiceRequest = async () => ({ groups: [] })
+const createMenu = options => terminalMenu({ choiceRequest, ...options })
 
 async function project(t) {
   const { root, temporary } = await fixture(t, 1)
@@ -116,7 +120,7 @@ test('TUI restores input and the original screen on interrupt without running a 
   let screen = ''
   output.on('data', chunk => { screen += chunk })
   const started = new Promise(resolve => output.once('data', resolve))
-  const session = runTUI({ targetRoot: root }, { input, output })
+  const session = runTUI({ targetRoot: root, choiceRequest }, { input, output })
   await started
   assert.equal(input.isRaw, true)
   input.write('\x03')

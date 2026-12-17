@@ -52,7 +52,7 @@ function status({ installed, recent, tasks, project, agents }, t, pending) {
 }
 
 function itemText(item, width, selected) {
-  const value = item.source ? `${item.value}  ·  ${item.source}` : item.command || (item.folder ? '→' : '')
+  const value = item.source ? `${item.value}  ·  ${item.source}` : item.shortcut || item.command || (item.folder ? '→' : '')
   const label = (selected ? '› ' : '  ') + clean(item.label)
   const right = clean(value)
   const left = fit(label, Math.max(8, width - size(right) - 2))
@@ -74,8 +74,8 @@ function shortcuts(page, width, t) {
     return t('Space mark  ' + action + '  Enter view  Esc', 'Space 선택  ' + action + '  Enter 보기  Esc')
   }
   if (page.kind === 'chat') return width < 55
-    ? t('Enter send  Ctrl+G team  Esc home', 'Enter 전송  Ctrl+G 협업  Esc 홈')
-    : t('Enter send   Ctrl+G team   PgUp·PgDn scroll   /help   Esc home', 'Enter 전송   Ctrl+G 협업   PgUp·PgDn 스크롤   /help 명령   Esc 홈')
+    ? t('Tab menu  Enter send  Esc home', 'Tab 메뉴  Enter 전송  Esc 홈')
+    : t('Tab menu  Ctrl+N new  Ctrl+R chats  Ctrl+P provider  Ctrl+G team  Esc home', 'Tab 메뉴  Ctrl+N 새 대화  Ctrl+R 목록  Ctrl+P 조정자  Ctrl+G 협업  Esc 홈')
   if (page.submit) return t('Enter confirm   Esc cancel   Ctrl+U clear', 'Enter 확인   Esc 취소   Ctrl+U 지우기')
   if (page.kind === 'board' && page.items[page.index]?.delegate) {
     return t('Enter details   D delegate   Esc back', 'Enter 상세   D 구현 맡기기   Esc 뒤로')
@@ -115,7 +115,7 @@ export function renderMenu(ui, { columns = 80, rows = 24, color = true } = {}) {
   const headerWidth = width - size(clean(header[1]))
   const listWidth = sidebar ? Math.max(32, Math.floor(width * 0.43)) : width
   const title = home ? t('Home', '홈') : page.title
-  const right = ui.tool && ui.tool !== 'off' ? '● ' + clean(ui.tool) : t('○ No coordinator', '○ 도구 미선택')
+  const right = ui.tool && ui.tool !== 'off' ? '● ' + clean(ui.tool === 'google' ? 'Antigravity (agy)' : ui.tool) : t('○ No coordinator', '○ 도구 미선택')
   const titleWidth = width - size(clean(header[0]))
   const heading = fit(clean(`GUSTA  ${ui.version ?? ''}   /   ${title}`), titleWidth)
   const gap = titleWidth - size(heading) - size(right)
@@ -134,6 +134,7 @@ export function renderMenu(ui, { columns = 80, rows = 24, color = true } = {}) {
     y++
   }
   if (!compact) put(y++, header[2] + paint(dim, rule.slice(0, headerWidth)))
+  if (home && ui.update && rows >= 10) line(y++, ui.update.banner(), gold)
   if (pending && !sidebar && rows >= 12) line(y++, pending, gold)
   if (page.subtitle) line(y++, page.subtitle, muted)
   if (folders) line(y++, page.recent ? t('Recent projects', '최근 프로젝트') : t('Folders    ·    Search by name    ·    ~ home    ·    . hidden', '폴더    ·    이름으로 검색    ·    ~ 홈    ·    . 숨김 폴더'), strong)
@@ -151,7 +152,7 @@ export function renderMenu(ui, { columns = 80, rows = 24, color = true } = {}) {
     const cursor = page.cursor ?? chars.length
     const left = fit(chars.slice(0, cursor).join(''), width - 6, true)
     const right = fit(chars.slice(cursor).join(''), width - 6 - size(left))
-    const placeholder = folders ? t('Search folders', '폴더 이름 검색') : home ? t('What would you like to build?   / commands', '무엇을 만들까요?  / 로 명령 찾기') : page.kind === 'chat' ? t('Type your message   /help for commands', '메시지 입력   /help 명령 보기') : t('Type here', '입력하세요')
+    const placeholder = folders ? t('Search folders', '폴더 이름 검색') : home ? t('What would you like to build?   / commands', '무엇을 만들까요?  / 로 명령 찾기') : page.kind === 'chat' ? t('Type your message   Tab for actions', '메시지 입력   Tab으로 메뉴 열기') : t('Type here', '입력하세요')
     if (!compact) line(end--, '╰' + '─'.repeat(width - 2) + '╯', muted)
     const visible = fit(left + '▏' + right, width - 5)
     const prompt = chars.length ? paint(strong, visible) : paint(dim, fit('▏' + placeholder, width - 5))

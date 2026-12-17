@@ -2,6 +2,22 @@
 
 Run `gusta` in your project, or press **Ctrl+O** to open a folder. Use **Tab** to see recent projects. The home screen works before you choose a chat provider.
 
+## Chats
+
+Open **New chat** with **Ctrl+N** or **Chat history** with **Ctrl+R**. A project has one conversation list across its built-in providers. **Ctrl+P** changes the coordinator for this session. The project default stays in **Settings**. Select **Antigravity (agy)** to use a signed-in Google account inside GUSTA.
+
+Switching providers keeps the transcript. The previous provider’s cache cannot transfer. When you next send a message, the coordinator receives recent conversation context. Open a new chat for a fresh start. Local task reports require explicit sharing.
+
+GUSTA stores successful messages and replies on this device in `$XDG_STATE_HOME/gusta/conversations` or `~/.local/state/gusta/conversations`. Each checkout retains up to 40 recent chats and up to 80 exchanges or 192 KiB per chat. Up to six exchanges or 48 KB can accompany a new request. Commands, shared reports, errors and approval previews are transient. Chats appear in history after the first saved reply.
+
+In a chat, press **Tab** for actions including new chat, history, coordinator, model, usage and language. **Ctrl+G** opens the agent team. A pending proposal has separate review, approve and cancel actions. Switching chats or providers discards the pending proposal.
+
+Choose **Select research agents** in the agent team to compare independent answers. Press **Space** to mark agents, then **End → Enter** to write your question. Check who receives it and which agents can read the workspace. After approval, use **Ask for a recommendation** to share results with your coordinator.
+
+## Update GUSTA
+
+When a new release is available, press **F2** on the home screen. Review the command, then choose **Update now** or **Later**. If your installation needs a manual update, run the command shown. Restart `gusta` after updating.
+
 ## Choose what to keep
 
 Open **Choices** on the home screen, or enter `/choices`. GUSTA checks for Sketch drafts, Showcase alternatives and reviewed Yammy improvements in the background. You can keep typing while it checks. After switching machines, open the same repository and refresh Choices. The project’s remote and session sharing settings determine what’s available on another machine.

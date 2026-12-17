@@ -7,17 +7,18 @@ import { installedAgents, installSkills } from './installer.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { projectPicker, recentFile, recentProjects, shortPath, updateRecent } from './tui-projects.mjs'
 import { choiceBrowser } from './tui-choices.mjs'
+import { chatSession } from './tui-conversations.mjs'
 import { readUiLanguage, setUiLanguage, translator } from './ui-language.mjs'
 import { SkillPackageError } from './errors.mjs'
 
-const row = (label, hint, choose, command) => ({ label, hint, choose, command })
+const row = (label, hint, choose, command, shortcut) => ({ label, hint, choose, command, shortcut })
 
 // Only external skill hosts take over stdin, after the terminal has been restored.
 export async function createMenu({ targetRoot, screen, global, file = recentFile(), env = process.env, choiceRequest } = {}) {
   const ui = { page: null, done: false, language: await readUiLanguage() }
   const t = ui.t = translator(() => ui.language)
   const scope = global => global ? t('Global', '전역') : t('Project', '프로젝트')
-  let root, project, chat
+  let root, project, session
   const quit = () => { ui.done = true }
   const show = (title, items, back, extra = {}) => {
     ui.page = { title, items, back, index: 0, ...extra }
@@ -50,19 +51,28 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     project = Boolean(workspace.git || spec)
     if (ui.root !== root) {
       ui.choices?.dispose()
+      session = chatSession(ui, {
+        root, env, home, open: changeFolder, external,
+        board: back => board(session.start, back), settings: () => config(!project),
+        clearDraft() {
+          const typed = draft
+          draft = ''
+          return typed
+        },
+      })
       ui.choices = choiceBrowser(ui, { root, project: Boolean(workspace.git?.head), request: choiceRequest })
     }
     ui.root = root
     ui.location = shortPath(root)
     ui.branch = workspace.git?.branch
-    ui.tool = settings.settings.find(entry => entry.key === 'orchestrator').value
+    session.configure(settings.settings.find(entry => entry.key === 'orchestrator').value)
   }
 
   async function changeFolder() {
     async function open(folder) {
       const before = root
       await openFolder(folder)
-      if (before !== root) { draft = ''; chat = undefined }
+      if (before !== root) draft = ''
       const saved = await updateRecent(file, root).catch(() => null)
       await home()
       if (!saved) ui.page.message = t('Opened the folder but could not save the recent list.', '폴더를 열었지만 최근 목록을 저장하지 못했습니다.')
@@ -85,6 +95,10 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     ui.launch = { targetRoot: root, request }
     quit()
   }
+  function external(tool, request) {
+    if (request) return launch(request)
+    return input(t('External chat  ·  ', '외부 대화  ·  ') + tool, t('Enter a request. Leave blank to start remaining work.', '요청을 입력하세요. 빈칸으로 시작하면 남은 작업을 바로 실행할 수 있습니다.'), launch, home)
+  }
   async function home() {
     let installationError
     const [settings, installed, recent, tasks] = await Promise.all([
@@ -93,58 +107,32 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
       previous(),
       stat(path.join(root, 'spec/tasks')).then(() => readTaskBoard({ targetRoot: root })).catch(() => null),
     ])
-    const tool = settings.settings.find(entry => entry.key === 'orchestrator').value
+    session.configure(settings.settings.find(entry => entry.key === 'orchestrator').value)
+    const { controls } = session
+    const tool = ui.tool
     const configured = settings.ok && tool !== 'off'
-    if (chat && (chat.provider ?? 'off') !== tool) chat = undefined
-    ui.tool = tool
     const agents = settings.settings.find(entry => entry.key === 'agents').value
     ui.summary = { installed, recent, tasks, project, agents }
-    async function start(request, team = false) {
-      if (tool === 'off' && (team || request.startsWith('/'))) {
-        const { conversation } = await import('./tui-chat.mjs')
-        chat ??= conversation(ui, { root, orchestrator: null, env, back: home, open: changeFolder })
-        if (team) return chat.team()
-        ui.page = chat
-        return chat.submit(request)
-      }
-      if (!configured) {
-        await config(!project)
-        if (settings.ok) ui.page.items[0].choose()
-        return
-      }
-      const { terminalSession } = await import('./orchestrator.mjs')
-      const plan = await terminalSession({ targetRoot: root, embedded: true }, { env })
-      if (plan.orchestrator !== tool || plan.root !== root) {
-        await home()
-        ui.page.message = t('Project or coordinator changed. Check and try again.', '프로젝트 또는 조정자가 바뀌었습니다. 확인 후 다시 시도하세요.')
-        return
-      }
-      if (plan.external) {
-        if (team || request.startsWith('/')) throw new SkillPackageError(t('Choose Claude, Codex, Google or OpenRouter to delegate work.', '에이전트 협업에는 Claude, Codex, Google 또는 OpenRouter를 선택하세요.'))
-        if (request) return launch(request)
-        return input(t('External chat  ·  ', '외부 대화  ·  ') + tool, t('Enter a request. Leave blank to start remaining work.', '요청을 입력하세요. 빈칸으로 시작하면 남은 작업을 바로 실행할 수 있습니다.'), launch, home)
-      }
-      const { conversation } = await import('./tui-chat.mjs')
-      chat ??= conversation(ui, { ...plan, env, back: home, open: changeFolder })
-      ui.page = chat
-      draft = ''
-      if (team) return chat.team()
-      if (request) await chat.submit(request)
+    function start(request, team = false) {
+      if (!settings.ok) return config(!project)
+      return session.start(request, team)
     }
     const commands = [
-      row(configured ? t('Chat  ·  ', '대화 시작  ·  ') + tool : t('Choose coordinator', '조정자 선택'),
+      row(configured ? t('Chat  ·  ', '대화 시작  ·  ') + (tool === 'google' ? 'Antigravity (agy)' : tool) : t('Choose coordinator', '조정자 선택'),
         configured ? t('Ask your coordinator a question or describe what to build.', '조정자에게 질문하거나 만들고 싶은 것을 설명하세요.')
-          : t('Choose who leads the conversation. You can assign tasks to other agents.', '대화를 이끌 도구를 고르세요. 다른 도구에 구현과 검토를 맡길 수 있습니다.'), () => start(''), '/run'),
+          : t('Choose who leads the conversation. You can assign tasks to other agents.', '대화를 이끌 도구를 고르세요. 다른 도구에 구현과 검토를 맡길 수 있습니다.'), () => start(''), '/run', configured ? undefined : 'Ctrl+P'),
       row(t('Task board', '작업 보드'), t('Open a task to read the plan and its prerequisites.', '작업을 열어 계획과 선행 작업을 확인합니다.'), () => board(start), '/board'),
       ui.choices.shortcut(() => ui.choices.open(home)),
-      row(t('Agent team', '에이전트 협업'), t('Assign tasks to agents, choose reviewers or ask for independent opinions.', '구현과 검토를 맡기거나 여러 에이전트의 의견을 받습니다.'), () => start('', true), '/team'),
-      row(t('Open project', '프로젝트 열기'), t('Browse folders or select a recent project.', '폴더를 탐색하거나 최근 프로젝트에서 선택합니다.'), changeFolder, '/open'),
+      row(t('Agent team', '에이전트 협업'), t('Assign tasks to agents, choose reviewers or ask for independent opinions.', '구현과 검토를 맡기거나 여러 에이전트의 의견을 받습니다.'), () => start('', true), '/team', 'Ctrl+G'),
+      ...controls.rows().filter(item => configured || item.command !== '/provider'),
+      row(t('Open project', '프로젝트 열기'), t('Browse folders or select a recent project.', '폴더를 탐색하거나 최근 프로젝트에서 선택합니다.'), changeFolder, '/open', 'Ctrl+O'),
       row(t('Settings', '설정'), t('Manage project and global settings.', '프로젝트와 전역 설정을 확인하고 바꿉니다.'), () => config(!project), '/config'),
       row(t('Language', '언어'), 'English  ·  한국어', () => ui.languages(), '/language'),
       row(t('Install skills', '스킬 설치'), t('Review files before installing or updating.', '설치 또는 업데이트 계획을 먼저 확인합니다.'), install, '/install'),
       row(t('Quit', '종료'), t('Return to your shell.', '셸로 돌아갑니다.'), quit, '/quit'),
     ]
     const slashCommands = [...commands,
+      ...controls.rows().filter(item => !configured && item.command === '/provider'),
       row(t('Agent status', '도구 상태'), t('See which agents are available.', '사용할 수 있는 에이전트를 확인합니다.'), () => start('/agents'), '/agents'),
       row(t('Get opinions', '병렬 조사'), t('Ask other agents for their perspectives.', '다른 에이전트의 의견을 요청합니다.'), () => start('', true), '/scout'),
       row(t('Assign tasks', '구현 맡기기'), t('Select committed tasks or enter /delegate followed by task IDs.', '커밋된 작업을 선택하거나 /delegate 뒤에 작업 ID를 입력하세요.'), () => start('', true), '/delegate'),
@@ -156,6 +144,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     show(t('Home', '홈'), commands, quit, { kind: 'home', text: draft, index, open: changeFolder, message: settings.errors[0] ?? installationError })
     ui.choices.refresh()
     const page = ui.page
+    Object.assign(page, controls)
     page.start = start
     page.team = () => start('', true)
     page.filter = text => {
@@ -189,6 +178,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
         const edit = next === undefined ? { unset: [key] } : { set: [key + '=' + next] }
         const result = await vibeSettings({ root, global: isGlobal, ...edit })
         const current = result.settings.find(item => item.key === key)
+        if (key === 'orchestrator') session.configure(current.value, true)
         await config(isGlobal, i, result.errors[0] ?? `${scope(isGlobal)} · ${key} = ${current.value} (${current.source})`)
       }
       function choose() {
@@ -223,7 +213,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
       ui.page.message = t('Skills installed. Review changes and .gusta-lock.json.', '스킬을 설치했습니다. 변경 파일과 .gusta-lock.json을 확인하세요.')
     }, home)
   }
-  async function board(start) {
+  async function board(start, back = home) {
     const result = await readTaskBoard({ targetRoot: root })
     function detail(title, subtitle, content) {
       const list = ui.page
@@ -245,7 +235,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     for (const issue of [...result.errors, ...result.warnings]) {
       items.push(row('!  ' + issue, issue, () => detail(t('Board diagnostics', '보드 진단'), result.root, issue)))
     }
-    show(t(`Task board  /  ${result.tasks.length} open  ·  ${result.doneIds.length} done`, `작업 보드  /  남은 작업 ${result.tasks.length}  ·  완료 ${result.doneIds.length}`), items, home, {
+    show(t(`Task board  /  ${result.tasks.length} open  ·  ${result.doneIds.length} done`, `작업 보드  /  남은 작업 ${result.tasks.length}  ·  완료 ${result.doneIds.length}`), items, back, {
       kind: 'board', open: changeFolder,
       subtitle: result.tasks.length ? undefined : result.errors.length ? t('Could not load tasks. Read the diagnostics below.', '작업 보드를 불러올 수 없습니다. 아래 진단을 확인하세요.') : t('No open tasks.', '남은 작업이 없습니다.'),
     })
@@ -265,7 +255,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
 function coordinatorHint(tool, t) {
   if (tool === 'off') return t('No coordinator selected. Set implementation tools separately under agents.', '기본 대화 도구를 아직 고르지 않았습니다. 작업을 맡길 도구는 agents에서 따로 정합니다.')
   if (['claude', 'codex'].includes(tool)) return t(`Chat inside GUSTA using ${tool} CLI and delegate tasks to other agents.`, `${tool} CLI로 GUSTA 안에서 대화하고 다른 도구에 작업을 맡깁니다.`)
-  if (tool === 'google') return t('Chat inside GUSTA with your Antigravity CLI account.', '로그인한 Antigravity CLI 계정으로 GUSTA 내장 대화를 엽니다.')
+  if (tool === 'google' || tool === 'agy') return t('Chat inside GUSTA with your Antigravity CLI account.', '로그인한 Antigravity CLI 계정으로 GUSTA 내장 대화를 엽니다.')
   if (tool === 'openrouter') return t('Chat inside GUSTA with your OpenRouter API key and model.', 'OpenRouter API 키와 모델로 GUSTA 내장 대화를 엽니다.')
   return t(`Open this project’s GUSTA skill in ${tool}. Your assignments stay in place.`, `${tool}에서 이 프로젝트에 설치한 GUSTA 스킬을 엽니다. 대화 도구를 바꿔도 작업 배정은 유지됩니다.`)
 }

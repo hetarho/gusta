@@ -3,7 +3,47 @@ import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
 
 const row = (label, hint, choose, command) => ({ label, hint, choose, command })
 const tools = [...AGENT_TOOLS, ...CHAT_TOOLS]
-const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 'OpenRouter' })[tool] ?? tool
+const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Antigravity (agy)', openrouter: 'OpenRouter' })[tool] ?? tool
+
+export function researchPicker(ui, { back, send }) {
+  const { t } = ui
+  const selected = new Set()
+  function show(index = 0) {
+    const items = tools.map((tool, i) => {
+      function toggle() {
+        if (!selected.delete(tool)) selected.add(tool)
+        show(i)
+      }
+      return {
+        label: (selected.has(tool) ? '[✓]  ' : '[ ]  ') + label(tool), choose: toggle, toggle,
+        hint: CHAT_TOOLS.includes(tool) ? t('Receives your question only.', '질문만 전달합니다.')
+          : t('Can read this workspace directly.', '현재 작업 공간을 직접 읽을 수 있습니다.'),
+      }
+    })
+    items.push(row(t('Write question', '질문 작성'), [...selected].map(label).join(' + '), () => {
+      if (!selected.size) {
+        ui.page.message = t('Choose one or more agents.', '하나 이상의 에이전트를 선택하세요.')
+        return
+      }
+      const prefix = '/scout ' + [...selected].join(',')
+      ui.page = {
+        title: t('Research question', '조사 질문'), hint: t('Press Enter to review recipients and question.', 'Enter로 받는 도구와 질문을 확인합니다.'),
+        text: '', index: 0, items: [], back: () => show(index),
+        submit: question => {
+          if (!question) return show(index)
+          if (/^--context(?:\s|$)/.test(question)) {
+            ui.page.message = t('Enter a question without file options.', '파일 옵션 없이 질문을 입력하세요.')
+            return
+          }
+          return send(prefix + ' ' + question)
+        },
+      }
+    }, 'End → Enter'))
+    ui.page = { title: t('Select research agents', '조사 담당 선택'), items, back, index,
+      subtitle: t('Space to mark agents. End → Enter to continue.', 'Space로 선택 후 End → Enter로 계속합니다.') }
+  }
+  show()
+}
 
 // Navigation stays local. Only a finished choice enters the normal chat
 // preview, with the same stale-proposal checks as a typed command.
