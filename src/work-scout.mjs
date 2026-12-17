@@ -3,6 +3,7 @@ import path from 'node:path'
 import { executeAgentAdapter, compactUsage } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { googleStatus, requireGoogle } from './google.mjs'
+import { checkOllama } from './ollama.mjs'
 import { CHAT_TOOLS, openRouterStatus } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
@@ -28,7 +29,7 @@ export async function workScout(options = {}, injected = {}) {
   if (options.prompts && (!multi || !Array.isArray(options.prompts) || options.prompts.length !== providers.length ||
       options.prompts.some(text => typeof text !== 'string' || !text.trim()))) throw new SkillPackageError('참여자별 검토 질문을 확인하세요.')
   const remote = providers.some(name => CHAT_TOOLS.includes(name))
-  if (!remote && options.context !== undefined) throw new SkillPackageError('--context는 google 또는 openrouter에 사용합니다.')
+  if (!remote && options.context !== undefined) throw new SkillPackageError('--context는 google, openrouter 또는 ollama에 사용합니다.')
   for (const tool of CHAT_TOOLS) {
     if (options[tool + 'Model'] !== undefined && !providers.includes(tool)) throw new SkillPackageError(`--${tool}-model에는 ${tool} 역할이 필요합니다.`)
   }
@@ -54,6 +55,9 @@ export async function workScout(options = {}, injected = {}) {
     const provider = route.tool
     const flags = await deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
     plans.push({ slot: plans.length + 1, provider, model: route.model ?? null, ...(route.effort ? { effort: route.effort } : {}), flags })
+  }
+  for (const model of new Set(plans.filter(p => p.provider === 'ollama').map(p => p.model))) {
+    await checkOllama(model, options)
   }
   const timeLeft = () => {
     if (options.signal?.aborted) throw new SkillPackageError('탐색이 중단됐습니다.')

@@ -3,7 +3,7 @@ import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
 
 const row = (label, hint, choose, command) => ({ label, hint, choose, command })
 const tools = [...AGENT_TOOLS, ...CHAT_TOOLS]
-const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 'OpenRouter' })[tool] ?? tool
+const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 'OpenRouter', ollama: 'Ollama' })[tool] ?? tool
 
 // Navigation stays local. Only a finished choice enters the normal chat
 // preview, with the same stale-proposal checks as a typed command.

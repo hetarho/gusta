@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { providerEnvironment } from './agent-adapter.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { piArguments, piAnswer } from './pi.mjs'
 
 const direct = `Carry out the user's requested local work directly with your tools, including Git operations, file changes and checks. Inspect the current working tree first, protect uncommitted work and verify the result. Never force a branch switch. Report blockers accurately. Do not give the user a terminal command to run when you can do it here. Questions alone do not authorize changes. Only delegate through a host proposal when the user requests parallel work.`
 const plan = 'You are read-only. Do not execute work or delegate directly. For implementation, propose a work group or dispatch an existing group.'
@@ -10,7 +11,7 @@ GUSTA_ACTION /scout provider,provider [--context path] question
 GUSTA_ACTION /start group task-id ...
 GUSTA_ACTION /run group provider,provider reviewer
 GUSTA_ACTION /stop group
-Use claude or codex for local work. Only include google or openrouter and specific tracked files when explicitly requested. Omit --context for local-only scouts. Do not include secrets. Otherwise answer normally.`
+Use claude or codex for local work. Only include google, ollama or openrouter and specific tracked files when explicitly requested. Omit --context for claude/codex-only scouts. Do not include secrets. Otherwise answer normally.`
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
@@ -23,7 +24,7 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
   let session
   async function ask(request, shared, signal) {
     signal.throwIfAborted()
-    const args = claude
+    const args = provider === 'pi' ? await piArguments({ model, access, session, env, signal }) : claude
       ? ['--print', '--verbose', '--output-format', 'stream-json', '--include-partial-messages',
           '--strict-mcp-config', '--allowedTools', bypass ? tools : 'Read,Glob,Grep', '--permission-mode', bypass ? 'bypassPermissions' : writes ? 'acceptEdits' : 'plan',
           '--permission-prompts', 'none', '--tools', tools,
@@ -55,7 +56,13 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
         let event
         try { event = JSON.parse(line) } catch { continue }
         if (!event || event.parent_tool_use_id) continue
-        if (claude) {
+        if (provider === 'pi') {
+          if (event.type === 'session') id = event.id
+          if (event.type === 'agent_end') {
+            answer = piAnswer(event)
+            complete = Boolean(answer) && (!session || session === id)
+          }
+        } else if (claude) {
           if (event.type === 'stream_event' && event.event?.delta?.type === 'text_delta') {
             partial += event.event.delta.text
             progress(partial)

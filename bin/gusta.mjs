@@ -216,10 +216,10 @@ async function main() {
 
   if (command === 'agents') {
     const { agentCatalog } = await import('../src/agent-catalog.mjs')
-    const { openRouterStatus } = await import('../src/providers.mjs')
-    const { googleStatus } = await import('../src/google.mjs')
-    const [catalog, google] = await Promise.all([agentCatalog(options), googleStatus()])
-    const result = { ...catalog, google, openrouter: openRouterStatus(), coordinators: COORDINATORS }
+    const { optionalProviders } = await import('../src/work-providers.mjs')
+    const [catalog, extra] = await Promise.all([agentCatalog(options), optionalProviders(options)])
+    const { google, ollama, pi } = extra
+    const result = { ...catalog, ...extra, coordinators: COORDINATORS }
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     else {
       process.stdout.write(`터미널 조정자 선택 (orchestrator): ${result.coordinators.join(', ')}\n`)
@@ -230,6 +230,8 @@ async function main() {
       }
       process.stdout.write(`google\tagy ${google.version ?? '미확인'}\t${google.compatible ? google.authentication : '설치·호환성 확인 필요'}\n`)
       process.stdout.write(`openrouter\tAPI 키 ${result.openrouter.configured ? '설정됨' : '미설정'}\t대화·탐색·작업에서 명시 지정\n`)
+      process.stdout.write(`ollama\t로컬 모델 ${ollama.available ? ollama.installed + '개' : '서버 확인 필요'}\t명시 지정\n`)
+      process.stdout.write(`pi\t모델 ${pi.models === null ? 'CLI 확인 필요' : pi.models + '개'}\t조정자 전용\n`)
       process.stdout.write(`조합 ${result.options.length}개 (허용 ${result.options.filter((option) => option.allowed).length}) — 전체는 --json\n`)
       const FIT = { speed: '속도', balance: '균형', capability: '성능' }
       for (const entry of result.conversation) {

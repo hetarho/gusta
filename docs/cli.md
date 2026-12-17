@@ -16,7 +16,7 @@
 
 - **설정**에서 `orchestrator`를 고르고 Enter로 저장합니다. Tab은 프로젝트와 전역을 전환합니다. 키를 선택한 뒤 상속 복원을 고르면 해당 범위의 값만 지웁니다.
 - **스킬 설치**는 변경 건수를 보여 준 뒤 확인을 받습니다. **작업 보드**에서 Enter로 태스크의 선행 작업과 원문을 열고 ↑↓·Page Up·Page Down으로 읽습니다. Esc로 목록의 같은 위치에 돌아옵니다.
-- **대화 시작**에서 Claude·Codex·Google·OpenRouter와 GUSTA 화면 안에서 대화합니다. 답변이 길면 Page Up·Page Down으로 읽습니다. Esc로 응답을 중단하거나 홈으로 돌아갑니다. 대화를 새로 시작하려면 `/clear`를 입력합니다.
+- **대화 시작**에서 Claude·Codex·Google·OpenRouter·Ollama와 GUSTA 화면 안에서 대화합니다. 답변이 길면 Page Up·Page Down으로 읽습니다. Esc로 응답을 중단하거나 홈으로 돌아갑니다. 대화를 새로 시작하려면 `/clear`를 입력합니다.
 - Claude와 Codex는 설치된 CLI를 비대화형으로 호출합니다. 기본 대화에는 프로젝트 스킬이 없어도 됩니다. 후속 질문은 같은 세션으로 이어지며 각 CLI의 기록 설정이 적용됩니다. 조정자는 읽기 전용으로 계획을 세우고 작업은 아래 명령으로 배정합니다. 도구 자체의 대화형 권한 창과 기능이 필요하면 `gusta run`으로 직접 여세요. 공용 스킬 전용 도구는 기존처럼 해당 도구의 화면을 엽니다.
 
 ### 다른 에이전트와 협업하기
@@ -56,6 +56,8 @@ Claude Code·Antigravity CLI(`agy`)의 `/gusta`, Codex의 `$gusta`, 그 밖의 �
 | `claude` · `codex` | Claude Code의 `/gusta` · Codex의 `$gusta` | `--agent claude` · `--agent codex`(공용 설치도 가능) |
 | `agy` | [Antigravity CLI](https://antigravity.google/docs/skills/)의 `/gusta` | `--agent shared` |
 | `copilot` · `gemini` · `opencode` | 각 CLI에서 GUSTA 스킬로 시작하는 대화 | `--agent shared` |
+| `pi` | Pi의 `/skill:gusta` | `--agent pi` |
+| `ollama` | 프로젝트 컴퓨터의 로컬 모델을 연결한 GUSTA 내장 대화 | 없음 |
 | `google` · `openrouter` | Google 구독 또는 OpenRouter를 연결한 GUSTA 내장 대화 | 없음 |
 | `off` | 조정자 선택 안내 | 없음 |
 
@@ -69,10 +71,29 @@ gusta
 ```
 
 - Claude와 Codex에서 `gusta run`은 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
-- `gusta run --model <ID>`는 이번 Claude, Codex, Google 또는 OpenRouter 대화에 모델을 지정합니다.
+- `gusta run --model <ID>`는 이번 Claude, Codex, Google, OpenRouter, Pi 또는 Ollama 대화에 모델을 지정합니다.
 - `gusta run --dry-run`은 조정자와 진입 방식, 선택한 모델 또는 스킬 경로를 JSON으로 보여 준다. 모델은 호출하지 않는다. `gusta --help`는 설정과 관계없이 도움말만 보여 준다.
 - 기본값 `off`에서는 대화 시작 전에 조정자를 고른다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
 - Claude와 Codex는 각 CLI의 로그인·대화형 권한 설정을 사용한다. 자동 작업 배정과 사용량 한도 전환은 별도의 `agents` 설정을 따른다.
+
+### Ollama 로컬 모델
+
+프로젝트 컴퓨터에서 `ollama list`로 대화 가능한 모델을 확인한다. VS Code 원격 폴더라면 원격 컴퓨터의 Ollama 서버를 사용한다. GUSTA는 `127.0.0.1:11434`에만 연결하며 `OLLAMA_HOST`는 사용하지 않는다. 모델을 다운로드하거나 클라우드 모델로 전환하지 않는다.
+
+```bash
+gusta config set orchestrator ollama
+gusta run --model qwen3:8b
+gusta work scout --provider ollama --model qwen3:8b --prompt-file question.md --dry-run
+gusta work run --work feature --providers codex,ollama --ollama-model qwen3:8b --reviewer-provider claude --dry-run
+```
+
+터미널의 기본 모델은 `GUSTA_OLLAMA_MODEL`에 지정한다. VS Code에서는 Ollama를 고르고 모델을 직접 선택한다. 대화 중에는 `/scout ollama:qwen3:8b <질문>`처럼 지정한다. 조사에는 질문과 선택한 HEAD 파일을, 작업자에게는 해당 태스크와 허용 파일을, 검토자에게는 제출 변경분과 규칙을 보낸다. [구조화 응답](https://docs.ollama.com/capabilities/structured-outputs)을 검증한 뒤 GUSTA가 허용된 변경만 적용한다. 모델은 셸을 직접 실행하지 않는다. 작은 모델은 간단한 질문이나 좁은 범위의 작업부터 검증한다.
+
+### Pi 조정자
+
+프로젝트 터미널에서 [Pi 제공사 설정](https://docs.pi.dev/latest/providers)을 마친 뒤 `pi --list-models`로 모델 ID를 확인한다. 제공사 계정과 과금은 Pi 설정을 따른다. VS Code에서는 조정자에서 Pi와 `제공사/모델`을 선택한다. 읽기 전용에는 읽기와 검색, 편집에는 파일 수정, 바이패스에는 셸 실행까지 허용한다. 내장 연결에서는 Pi 확장과 자동 프로젝트 지침 로딩을 끈다.
+
+터미널에서 Pi 자체 화면을 쓰려면 `gusta install --agent pi`, `gusta config set orchestrator pi`를 실행하고 `gusta run --model <제공사/모델>`로 시작한다. 이 경로는 Pi의 권한과 공용 스킬을 사용한다. Pi는 조정자로만 사용하며, 자동 배정과 한도 대체는 기존 `agents` 순서를 유지한다.
 
 ### Google 계정과 구독 사용
 
@@ -93,7 +114,7 @@ gusta work run --work feature --providers google,codex --reviewer-provider claud
 
 ### GUSTA 내장 대화
 
-`gusta`를 열고 **설정 → orchestrator**에서 Claude, Codex, Google 또는 OpenRouter를 선택한다. VS Code에서는 **F1 → GUSTA: Open Chat**을 실행한 뒤 입력창 아래에서 이번 대화의 조정자를 선택한다. 기본 대화에는 별도 프로젝트 스킬 설치가 필요 없다. OpenRouter는 아래의 API 키와 모델을 설정한다. 요청 없이 열면 입력 전에는 모델을 부르지 않는다.
+`gusta`를 열고 **설정 → orchestrator**에서 Claude, Codex, Google, OpenRouter 또는 Ollama를 선택한다. VS Code에서는 **F1 → GUSTA: Open Chat**을 실행한 뒤 입력창 아래에서 이번 대화의 조정자를 선택한다. 기본 대화에는 별도 프로젝트 스킬 설치가 필요 없다. OpenRouter는 아래의 API 키와 모델을 설정한다. 요청 없이 열면 입력 전에는 모델을 부르지 않는다.
 
 - 자연어로 질문하거나 탐색·작업 묶음 생성·실행·중단을 요청한다. 실행 제안에 표시된 대상과 전송 범위를 보고 `/approve`로 한 번 실행하거나 `/cancel`로 버린다. 모델이 셸 명령이나 검증 명령을 지정할 수 없다.
 - `/agents`, `/board [묶음]`, `/status [묶음]`, `/monitor [묶음] [태스크]`는 로컬 조회다. `/scout claude,google <질문>`, `/start <묶음> <태스크 ID들>`, `/run <묶음> [워커 목록] [리뷰어]`, `/stop <묶음>`은 같은 미리보기와 승인 절차를 거친다. VS Code에서는 승인과 취소 버튼을 사용한다.

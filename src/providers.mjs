@@ -9,6 +9,7 @@ export const SHARED_CLIENTS = Object.freeze({
   copilot: { flag: '-i', entry: sharedPrompt },
   gemini: { flag: '--prompt-interactive', entry: sharedPrompt },
   opencode: { flag: '--prompt', entry: sharedPrompt },
+  pi: { entry: '/skill:gusta' },
 })
 
 // An interactive start invokes the installed entry skill in the provider's own UI.
@@ -28,12 +29,16 @@ export const PROVIDERS = {
     required: ['--sandbox', '--output-schema', '--output-last-message', '--json'],
     optional: [],
   },
-  // Remote requests are opt-in per role. Never add an API to CLI discovery,
+  // Built-in requests are opt-in per role. Never add an API to CLI discovery,
   // automatic routing, or the fallback order.
   google: { builtin: true, roles: ['scout', 'worker', 'reviewer'] },
   openrouter: { builtin: true, roles: ['scout', 'worker', 'reviewer'] },
+  ollama: { builtin: true, roles: ['scout', 'worker', 'reviewer'] },
 }
 export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].entry))
+// Pi can coordinate an editor conversation. It has no structured worker
+// contract and must never change the automatic worker or fallback order.
+export const EDITOR_CLI_TOOLS = Object.freeze([...AGENT_TOOLS, 'pi'])
 
 export const CHAT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].builtin))
 
@@ -43,8 +48,24 @@ export const COORDINATORS = Object.freeze([...AGENT_TOOLS, ...Object.keys(SHARED
 // boundary. They must stay a single ID, even in a comma-separated assignment.
 export function validChatModel(provider, id) {
   if (typeof id !== 'string' || id.length > 128 || /^sk-/i.test(id)) return false
+  if (provider === 'ollama') return (id.includes(':') || id.length <= 121) && !/(?:-|:)cloud(?:$|[:.-])/i.test(id) && /^(?:[a-z0-9][\w.-]*\/)*[a-z0-9][\w.-]*(?::[a-z0-9][\w.-]*)?$/i.test(id)
+  if (provider === 'pi') return /^[a-z0-9][\w.-]*(?:\/[a-z0-9][\w.-]*)+$/i.test(id) && !/\/sk-/i.test(id)
   if (provider === 'openrouter') return /^[a-z0-9][\w.-]*\/[a-z0-9][\w.:-]*$/i.test(id)
   return (AGENT_TOOLS.includes(provider) || provider === 'google') && /^[a-z0-9][\w.-]*$/i.test(id)
+}
+
+export function modelContainsKey(id, env = process.env) {
+  return Object.entries(env).some(([key, secret]) =>
+    /(?:_API_KEY|_TOKEN)$/.test(key) && secret?.length >= 8 && id.includes(secret))
+}
+
+export function ollamaModel(options, model) {
+  const env = options.env ?? process.env
+  const value = model ?? options.ollamaModel ?? env.GUSTA_OLLAMA_MODEL
+  if (!validChatModel('ollama', value) || modelContainsKey(value, env)) {
+    throw new SkillPackageError('Ollama 로컬 모델을 선택하세요. ollama list로 이름을 확인할 수 있습니다.')
+  }
+  return value.includes(':') ? value : value + ':latest'
 }
 
 // CLI probes, local CLI workers and project scripts do not need the router credential.

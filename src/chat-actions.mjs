@@ -1,9 +1,9 @@
 import { workMonitor, monitorText, checkChoices, coveredTasks } from './work-monitor.mjs'
 import { agentGuard } from './structured-agent.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus, validChatModel } from './providers.mjs'
-import { googleStatus, requireGoogle } from './google.mjs'
-import { inspectProviders } from './work-providers.mjs'
+import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { requireGoogle } from './google.mjs'
+import { inspectProviders, optionalProviders } from './work-providers.mjs'
 import { prepareFollowup, scoutResult } from './scout-round.mjs'
 import { workScout } from './work-scout.mjs'
 import { workStatus, workBoard, startWork, updateWork, decisionKey, configureWork } from './work-groups.mjs'
@@ -118,11 +118,13 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
   const scoped = { ...target, env }
 
   if (action === 'agents') {
-    const [cli, google] = await Promise.all([inspectProviders(scoped), googleStatus(env)])
+    const [cli, { google, ollama, pi, openrouter }] = await Promise.all([inspectProviders(scoped), optionalProviders(scoped)])
     return { result: rows([
       ...cli.providers.map(s => `${s.provider}  ${s.compatible ? '사용 가능' : '설치·호환성 확인 필요'}`),
       `google  agy ${google.version ?? '-'} · ${google.compatible ? google.authentication : '설치·호환성 확인 필요'}`,
-      `openrouter  API 키 ${openRouterStatus(env).configured ? '설정됨' : '미설정'}`,
+      `ollama  로컬 모델 ${ollama.available ? ollama.installed + '개' : '서버 확인 필요'}`,
+      `pi  조정자 전용 · 모델 ${pi.models === null ? 'CLI 확인 필요' : pi.models + '개'}`,
+      `openrouter  API 키 ${openrouter.configured ? '설정됨' : '미설정'}`,
     ]) }
   }
   if (action === 'monitor') return { result: monitorText(await workMonitor({ ...group, task: intent.task })) }

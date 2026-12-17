@@ -44,6 +44,8 @@ const requiredCoreFiles = [
   'src/editor-chat.mjs',
   'src/chat-stdio.mjs',
   'src/openrouter.mjs',
+  'src/ollama.mjs',
+  'src/pi.mjs',
   'src/agent-files.mjs',
   'src/google.mjs',
   'src/structured-agent.mjs',

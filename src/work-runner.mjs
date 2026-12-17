@@ -127,7 +127,7 @@ function slotPlan(config, limits) {
 
 async function adapterConfig(options) {
   let config
-  const providerOptions = ['provider', 'providers', 'openrouterModel', 'googleModel', 'reviewerProvider', 'model', 'reviewerModel']
+  const providerOptions = ['provider', 'providers', 'openrouterModel', 'googleModel', 'ollamaModel', 'reviewerProvider', 'model', 'reviewerModel']
   if (options.adapter) {
     if (providerOptions.some((key) => options[key] !== undefined)) fail('--adapter와 --provider/--model 옵션을 함께 지정할 수 없습니다.')
     const filename = path.resolve(options.adapter)

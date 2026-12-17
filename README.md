@@ -124,9 +124,9 @@ To use the shorter `gusta` command, run `npm install -g @haeram/gusta@latest` on
 
 - **Chat inside GUSTA.** Select `claude` or `codex` to keep follow-up questions in the same terminal. Press Ctrl+G to consult both agents, ask them to cross-check reports or share results with the coordinator. Use `gusta run` for the provider’s own interface.
 - **Manage a team.** In the Ctrl+G menu, select tasks, choose workers and reviewers, and set a dispatch limit. Review each proposal before approving it. Use `gusta work monitor` to see progress and pending questions after closing chat.
-- **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
-- **Open GUSTA’s built-in chat.** Use `google` with your signed-in `agy` account or [`openrouter`](docs/cli.md#openrouter-연결) with an API key and model. Both coordinate research, implementation and review for existing tasks.
-- **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code and Codex in the order set by `agents`. Select Google or OpenRouter explicitly for each assignment.
+- **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini`, `opencode` and [`pi`](docs/cli.md#pi-조정자).
+- **Open GUSTA’s built-in chat.** Use `google` with your signed-in `agy` account, [`openrouter`](docs/cli.md#openrouter-연결) with an API key or [Ollama](docs/cli.md#ollama-로컬-모델) with a model installed on the project machine. All three coordinate research, implementation and review for existing tasks.
+- **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code and Codex in the order set by `agents`. Select Google, OpenRouter or Ollama explicitly for each assignment.
 
 ### Change a setting for one project
 

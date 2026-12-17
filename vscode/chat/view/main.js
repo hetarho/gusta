@@ -2,7 +2,7 @@
 const vscode = acquireVsCodeApi()
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
-const names = { claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 'OpenRouter' }
+const names = { claude: 'Claude', codex: 'Codex', google: 'Google', openrouter: 'OpenRouter', ollama: 'Ollama', pi: 'Pi' }
 const input = $('#input')
 const historyBox = $('#messages')
 let state = {}, team = false, pending = false, keepDraft = false
@@ -165,7 +165,7 @@ function submit(text, fromInput = false, expectedDecision) {
     text = '/scout ' + tools.join(',') + ' ' + text
   }
   if (text.length > 24000) return hint('한 번에 24,000자까지 보낼 수 있습니다.')
-  if (!text.startsWith('/') && (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access)) {
+  if (!text.startsWith('/') && (!state.provider || needsModel(state.provider) && !state.model || localTool(state.provider) && state.defaultAccess && !state.access)) {
     $('#provider').click()
     return
   }

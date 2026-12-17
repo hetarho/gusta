@@ -24,9 +24,9 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work review-update --review <id>
   work review-release --review <id> [--reason <text>]
   work doctor
-  work run --work <name> [--provider auto|codex|claude|google|openrouter | --providers codex,claude | --adapter <json-file>] --verify <command>
+  work run --work <name> [--provider auto|codex|claude|google|openrouter|ollama | --providers codex,claude | --adapter <json-file>] --verify <command>
     [--task-verify <command>] [--group-verify <command>]
-    [--reviewer-provider codex|claude|google|openrouter] [--google-model <id>] [--openrouter-model <owner/model>] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--dry-run]
+    [--reviewer-provider codex|claude|google|openrouter|ollama] [--ollama-model <name:tag>] [--google-model <id>] [--openrouter-model <owner/model>] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--dry-run]
                                     auto(기본): dispatch마다 그 태스크의 run:을 SETTINGS agents 안에서 배정(리뷰어는 워커 능력 이상·다른 도구 먼저).
                                     agents 미정이면 needs-init. --provider/--providers/--reviewer-provider는 그 도구로 고정
     [--timeout-ms <ms>] [--max-dispatches <n>] [--max-task-runs <n>]
@@ -37,8 +37,8 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work run --work <name> (--status | --stop)   --detach는 분리된 호스트로 시작해 {runId,pid,log}만 반환. --status는 파일만 읽어
                                     호스트 생존·dispatch 로그 경로·종료 결과 요약을, --stop은 호스트에 정상 종료 신호(SIGTERM)를 보낸다
   work runner-recover --work <name>
-  work scout --prompt-file <file> [--provider auto|codex|claude|google|openrouter | --providers claude,codex] [--model <id>] [--parallel 3] [--timeout-ms 900000] [--dry-run]
-    [--google-model <id>] [--openrouter-model <owner/model>] [--context <HEAD file> ...]  Google과 OpenRouter에 질문과 지정한 파일 전송
+  work scout --prompt-file <file> [--provider auto|codex|claude|google|openrouter|ollama | --providers claude,codex] [--model <id>] [--parallel 3] [--timeout-ms 900000] [--dry-run]
+    [--ollama-model <name:tag>] [--google-model <id>] [--openrouter-model <owner/model>] [--context <HEAD file> ...]  Google·OpenRouter·Ollama에 질문과 지정한 파일 전송
                                     읽기 전용 탐색. --providers는 여러 세션의 제안을 입력 순서로 모은다(동시 실행 최대 8개)
   work status [--work <name>] [--details]     기본은 소유권·현재 태스크 요약; 전체 기록은 --details
   work monitor [--work <name> [--task <T###>]]               태스크·담당·질문·최근 활동 조회
@@ -92,8 +92,8 @@ const allowed = {
   'claim-next': ['work', 'owner', 'workspace', 'path'], next: ['work', 'owner', 'workspace', 'path', 'wait', 'workers', 'reviewers', 'max-pending', 'task-verify', 'verify', 'group-verify', ...POLICY], resume: ['work', 'owner', 'attempt'],
   'review-claim': ['work', 'owner', 'attempt', 'wait'], 'review-finish': ['review', 'result-file'],
   'review-update': ['review'], 'review-release': ['review', 'reason'],
-  doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'google-model', 'openrouter-model', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
-  scout: ['prompt-file', 'provider', 'providers', 'google-model', 'openrouter-model', 'context', 'parallel', 'model', 'timeout-ms'],
+  doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'google-model', 'openrouter-model', 'ollama-model', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
+  scout: ['prompt-file', 'provider', 'providers', 'google-model', 'openrouter-model', 'ollama-model', 'context', 'parallel', 'model', 'timeout-ms'],
   history: ['work', 'task'], sync: ['work'], publish: ['work'], pull: ['work'],
   monitor: ['work', 'task'], status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
   submit: ['attempt', 'verify', 'verify-timeout-ms'], integrate: ['attempt', 'verify', 'verify-timeout-ms'], finish: ['work', 'verify', 'verify-timeout-ms'], release: ['attempt', 'reason'],

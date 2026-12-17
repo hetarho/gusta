@@ -241,6 +241,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
 function coordinatorHint(tool) {
   if (tool === 'off') return '기본 대화 도구를 아직 고르지 않았습니다. 작업을 맡길 도구는 agents에서 따로 정합니다.'
   if (['claude', 'codex'].includes(tool)) return `${tool} CLI로 GUSTA 안에서 대화하고 다른 도구에 작업을 맡깁니다.`
+  if (tool === 'ollama') return 'GUSTA_OLLAMA_MODEL에 지정한 프로젝트 컴퓨터의 로컬 모델로 대화합니다.'
   if (tool === 'google') return '로그인한 Antigravity CLI 계정으로 GUSTA 내장 대화를 엽니다.'
   if (tool === 'openrouter') return 'OpenRouter API 키와 모델로 GUSTA 내장 대화를 엽니다.'
   return `${tool}에서 이 프로젝트에 설치한 GUSTA 스킬을 엽니다. 대화 도구를 바꿔도 작업 배정은 유지됩니다.`
