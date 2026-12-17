@@ -30,7 +30,8 @@ export function localAction(input) {
   const action = command.slice(1)
   const [work, providers, reviewer] = args
   if (['agents', 'retry', 'crosscheck'].includes(action) && !args.length) return { action }
-  if (['monitor', 'board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
+  if (action === 'monitor' && args.length <= 2) return { action, work, task: args[1] }
+  if (['board', 'status', 'stop'].includes(action) && args.length <= 1) return { action, work }
   if (action === 'check' && args.length === 2) return { action, work, script: args[1] }
   if (action === 'reply') {
     const match = input.trim().match(/^\/reply\s+(\S+)\s+(T\d+)\s+([\s\S]+)$/)
@@ -94,7 +95,7 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
       `openrouter  API 키 ${openRouterStatus(env).configured ? '설정됨' : '미설정'}`,
     ]) }
   }
-  if (action === 'monitor') return { result: monitorText(await workMonitor(group)) }
+  if (action === 'monitor') return { result: monitorText(await workMonitor({ ...group, task: intent.task })) }
   if (action === 'board') {
     const board = work ? await workBoard(group) : await readTaskBoard(target)
     return { result: rows([

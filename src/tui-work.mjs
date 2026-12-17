@@ -89,6 +89,12 @@ export async function workPicker(ui, { root, back, send }) {
         if (!data.checks.length) items.push(row('단위 검사 설정 안내', '검사 등록 후 새로 고침하세요.', () => detail('단위 검사 설정', monitorText(data), reload)))
       } else items.push(row('작업자와 검토자 배정', '도구와 전송 범위를 확인하고 배경 실행을 제안합니다.', () => assign(work, data, reload)))
     }
+    for (const task of [...data.tasks, ...(data.integrated ?? []).slice(0, 60)]) {
+      items.push(row(task.id + '  ' + (task.title || '통합 기록'), '목표, 완료 조건, 검토와 변경 파일을 확인합니다.', async () => {
+        const result = await workMonitor({ targetRoot: root, work, task: task.id })
+        return detail(task.id, monitorText(result), reload)
+      }))
+    }
     items.push(row('새로 고침', '실행 기록을 다시 불러옵니다.', reload))
     menu(work + '  ·  ' + (group.outcome || group.state), items, overview, { subtitle: '담당 ' + group.active + '  ·  차단 ' + group.blocked + '  ·  질문 ' + group.questions })
   }

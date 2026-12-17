@@ -1,3 +1,4 @@
+import { integratedTasks, taskEvidence, evidenceText } from './work-evidence.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { readScriptContext, classifyE2e } from './e2e-policy.mjs'
 import { commitSource } from './spec-context.mjs'
@@ -76,7 +77,8 @@ async function finalCheck(context, { group, verified }) {
   return { state: group.verify?.group?.length ? 'not-run' : 'not-configured' }
 }
 
-export async function workMonitor({ targetRoot, work }) {
+export async function workMonitor({ targetRoot, work, task }) {
+  if (task && !work) throw new SkillPackageError('태스크 상세 조회에는 작업 묶음이 필요합니다.')
   const workspace = await inspectWorkspace({ targetRoot })
   if (!workspace.git?.head) throw new SkillPackageError('커밋이 있는 Git 프로젝트를 열어 주세요.')
   const root = runtimeRoot(workspace)
@@ -88,6 +90,7 @@ export async function workMonitor({ targetRoot, work }) {
   const selected = groups.find(group => group.id === work)
   if (work && !selected) throw new SkillPackageError('묶음을 찾을 수 없습니다. 프로젝트 목록을 새로 고치세요.')
   const result = { schemaVersion: 1, groups, work: work || null, history: recent(state, work), tasks: [], warnings: [], errors: [] }
+  if (task && selected?.status !== 'active') throw new SkillPackageError('활성 묶음의 태스크를 선택하세요.')
   if (selected && selected.status !== 'active') return result
   let board
   if (work) {
@@ -99,6 +102,8 @@ export async function workMonitor({ targetRoot, work }) {
       result.errors.push(brief(error.message))
       return result
     }
+    if (task) return taskEvidence(workspace.git.root, board, task)
+    result.integrated = integratedTasks(board)
     if (!board.group.runner && board.tasks.length) {
       result.agents = agentList(await readSetting({ root: workspace.git.root }, 'agents')) ?? []
       result.needsCheck = !board.group.verify?.unit?.length
@@ -132,7 +137,7 @@ export async function workMonitor({ targetRoot, work }) {
 export function editorMonitor(result) {
   const { work, groups, tasks, warnings, errors } = result
   const rank = task => task.assignment?.decision ? 0 : task.assignment ? 1 : 2
-  const view = { ...result, groups: groups.slice(0, 120), tasks: [], warnings: warnings.slice(0, 12), errors: errors.slice(0, 12) }
+  const view = { ...result, integrated: result.integrated?.slice(0, 60), groups: groups.slice(0, 120), tasks: [], warnings: warnings.slice(0, 12), errors: errors.slice(0, 12) }
   if (work && !view.groups.some(group => group.id === work)) view.groups.unshift(groups.find(group => group.id === work))
   let remaining = 480000 - Buffer.byteLength(JSON.stringify(view))
   for (const task of tasks.slice().sort((a, b) => rank(a) - rank(b))) {
@@ -145,6 +150,7 @@ export function editorMonitor(result) {
 }
 
 export function monitorText(result) {
+  if (result.id && result.unit) return evidenceText(result)
   const { groups, work, tasks, history } = result
   const lines = groups.filter(group => !work || group.id === work).map(group =>
     [group.id, group.status, group.state, group.outcome, '담당 ' + group.active, '차단 ' + group.blocked, '질문 ' + group.questions].filter(Boolean).join(' · '))
@@ -164,6 +170,7 @@ export function monitorText(result) {
     if (a?.decision && a.taskId === task.id) lines.push('  질문  ' + a.decision.question, ...a.decision.options.map(text => '  • ' + text), '  추천  ' + a.decision.recommendation, '  /reply ' + work + ' ' + task.id + ' <답변>')
     else if (a?.reason || a?.review?.summary || d?.summary) lines.push('  ' + (a?.reason || a?.review?.summary || d.summary))
   }
+  if (result.integrated?.length) lines.push('최근 통합  ' + result.integrated.slice(0, 20).map(t => t.id).join(' '))
   if (history.length) lines.push('최근 활동', ...history.slice(0, 6).map(e => [e.at, e.group, e.taskId, e.status, e.provider, e.dispatch, e.verdict, e.outcome].filter(Boolean).join(' ')))
   return lines.join('\n') || '표시할 작업이 없습니다.'
 }

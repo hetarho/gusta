@@ -137,7 +137,12 @@ function workPanel() {
       status(group.outcome), group.questions ? '질문 ' + group.questions : '', group.blocked > group.questions ? '차단 ' + (group.blocked - group.questions) : ''].filter(Boolean).join(' · ')
   }
   function taskRow(task, pick) {
-    const row = element(pick ? 'label' : 'div', null, 'task')
+    const row = pick ? element('label', null, 'task') :
+      action('', () => propose('/monitor ' + selected + ' ' + task.id), 'task')
+    if (!pick) {
+      row.title = '목표, 완료 조건과 변경 파일 보기'
+      proposal(row, true)
+    }
     const a = task.assignment
     if (pick) {
       const checkbox = element('input')
@@ -287,7 +292,7 @@ function workPanel() {
     }
     for (const task of data.tasks) if (task.assignment?.decision && task.assignment.taskId === task.id) question(task)
     if (group.state === 'running') {
-      const stop = action('실행 중단안 확인', () => propose('/stop ' + selected), 'secondary')
+      const stop = action('실행 중단 요청', () => propose('/stop ' + selected), 'secondary')
       board.append(stop)
       proposal(stop, true)
     } else if (group.status === 'active' && ['idle','stopped'].includes(group.state) && s?.remaining && !data.errors.length) {
@@ -305,7 +310,7 @@ function workPanel() {
       } else {
         board.append(element('h2', '에이전트 배정'))
         const automatic = data.agents.length > 0
-        const run = action('배정안 확인', () => propose(['/run', selected, workers || (reviewer ? 'auto' : ''), reviewer].filter(Boolean).join(' ')), 'primary')
+        const run = action('배정 내용 확인', () => propose(['/run', selected, workers || (reviewer ? 'auto' : ''), reviewer].filter(Boolean).join(' ')), 'primary')
         const update = () => proposal(run, (automatic || !!workers) && !data.warnings.length && !data.omitted.tasks)
         const pairs = data.limits.workers > 1 ? { 'claude,codex': 'Claude + Codex', 'codex,claude': 'Codex + Claude' } : {}
         selectTool('작업자', { '': automatic ? '자동 배정' : '도구 선택', ...pairs, ...names }, workers, value => { workers = value; update() })
@@ -318,6 +323,15 @@ function workPanel() {
     } else if (group.state === 'host-lost') board.append(label('실행기 종료를 확인하고 터미널의 gusta work runner-recover 명령으로 복구하세요.'))
     if (data.tasks.length) board.append(element('h2', '작업별 진행 상태'))
     for (const task of data.tasks) board.append(taskRow(task, false))
+    if (data.integrated?.length) {
+      board.append(element('h2', '통합 기록'))
+      for (const task of data.integrated) {
+        const button = action('', () => propose('/monitor ' + selected + ' ' + task.id), 'groupLink')
+        button.append(element('b', task.id), label([names[task.worker], task.commit?.slice(0, 8), '상세 보기'].filter(Boolean).join(' · ')))
+        proposal(button, true)
+        board.append(button)
+      }
+    }
   }
   function draw(data) {
     const scroll = board.scrollTop

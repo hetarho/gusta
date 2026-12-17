@@ -110,3 +110,4 @@ code {padding:1px 3px}
 #board .answerChoices button {border:1px solid var(--edge);white-space:normal;overflow-wrap:anywhere;text-align:left}
 #board pre {white-space:pre-wrap;overflow-wrap:anywhere}
 .followup {flex-wrap:wrap;font-size:.92em}.followup button {border-color:var(--edge);margin:2px 0 6px}
+#board button.task {width:100%;justify-content:flex-start;white-space:normal;text-align:left;line-height:1.55}
