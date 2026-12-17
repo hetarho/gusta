@@ -160,6 +160,7 @@ function workPanel() {
     if (a?.dispatch) {
       const d = a.dispatch
       detail.push((d.role === 'reviewer' ? '검토 ' : '담당 ') + (names[d.provider] || d.provider) + ' #' + d.slot)
+      if (d.handoffs?.length) detail.push('인계 ' + d.handoffs.join(' '))
       if (d.role === 'reviewer' && a.worker) detail.push('구현 ' + (names[a.worker] || a.worker))
     } else if (a?.owner) detail.push(a.owner)
     body.append(title, label(detail.join(' · ')))

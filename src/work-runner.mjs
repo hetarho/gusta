@@ -15,6 +15,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { inspectWork, claimNextWork, commitWorkerWork, submitWork, integrateWork, finishWork, workBoard, syncWork, workInternals } from './work-groups.mjs'
 import { claimReview, finishReview, releaseReview, resumeWork } from './work-review.mjs'
+import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { workLimits, activeAttempt } from './work-policy.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
@@ -405,11 +406,15 @@ async function runGroup(options, deps, taken) {
     const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
     const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
+    const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { currentOnly: remoteModel }).catch(() => null) : null
+    const handoffs = options.handoff && config.kind === 'builtin' && !remoteModel && brief
+      ? await workerHandoffs({ root: context.cwd, state: live, brief, env: options.env }).catch(() => []) : []
     const reserved = await transaction(context.root, (state) => {
       const entry = attemptOf(state, attempt.id)
       if (role === 'worker' && (entry.status !== 'doing' || entry.owner !== current.owner || entry.taskId !== current.taskId ||
         JSON.stringify(entry.directive ?? null) !== JSON.stringify(directive))) return false
       entry.dispatch = { id, runner: run.id, role, slot, provider, model: route?.model ?? adapter.model ?? null, ...(route ? { route } : {}), status: 'starting', pid: null, host: os.hostname(), startedAt: now(), log }
+      if (handoffs.length) entry.dispatch.handoffs = handoffs.map(note => note.id)
       if (role === 'worker') {
         entry.resumes = resume ? (entry.resumes ?? 0) + 1 : 0
         delete entry.directive
@@ -431,7 +436,7 @@ async function runGroup(options, deps, taken) {
       verify, taskVerify, review: review ?? null, correction: attempt.correction ?? null, ...(role === 'worker' && current.agentChecks?.length ? { recordedAgentChecks: current.agentChecks } : {}),
       mode: autopilot ? 'autopilot' : 'pair', resume, directive, sessionFile: job.sessionFile, allowTools: role === 'worker' ? liveGroup.allowTools ?? [] : [], ...(role === 'worker' ? { permissionMode: mode } : {}), headlessMcp: mcp,
       ...(measurementRun ? { usageMeasurement: measurementRun } : {}), ...(observeLog ? { observe: observeLog } : {}),
-      brief: role === 'worker' ? await briefFor(context, liveGroup, current, { currentOnly: remoteModel }).catch(() => null) : null, risk: role === 'reviewer' ? current.risk ?? null : null,
+      brief, ...(handoffs.length ? { handoffs } : {}), risk: role === 'reviewer' ? current.risk ?? null : null,
       instruction: role === 'worker'
         ? `${NO_E2E} Use gusta-implement-task. Implement only taskId (or fix review findings) in this workspace, run only affected checks, fill result, and commit. Full coverage runs once on the shared final candidate after all live participating sessions are ready. Return JSON {"outcome":"completed","summary":"..."} and agentChecks only for named acceptance checks, otherwise [] (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only); without computer-use, preserve not-run with its reason for a capable host instead of adding E2E. The runner owns submit and dispatches the next lane task; do not submit, integrate, or claim another task. For a blocker return {"outcome":"blocked","summary":"reason"}; a planning decision may add decision with question/options/recommendation and committed partial work.`
         : 'Use gusta-review-task. Review the pinned commit against baseCommit, every task in tasks, and SSOT. Do not edit or commit. Return JSON {"verdict":"approved|changes_requested","summary":"...","findings":[{"priority":"P1|P2|P3","where":"file:line","message":"..."}]}. The runner owns review-finish.' }

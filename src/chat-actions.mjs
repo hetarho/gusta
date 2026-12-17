@@ -189,7 +189,7 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
     })
   }
 
-  const options = { ...scoped, work, waitForDecisions: true, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
+  const options = { ...scoped, work, handoff: true, waitForDecisions: true, ...(providers.length ? { providers: providers.join(',') } : {}), ...(reviewer ? { reviewerProvider: reviewer } : {}) }
   const plan = await workRun({ ...options, dryRun: true })
   if (!plan.dryRun) fail(plan.hint ?? '실행기 설정을 확인하세요.')
   checkAccess(plan.adapter)
@@ -202,7 +202,7 @@ export async function prepareAction(intent, { root, env, signal, onScout, round 
   const details = [`백그라운드 실행  ${work} · ${board.commit}`, `대상  ${board.tasks.map(t => t.id).join(', ') || '없음'}`,
     ...slots(plan.slots), ...sent, '질문만 남으면 최대 2시간 답변 대기 · /reply로 재개',
     ...(plan.slots.some(s => s.provider === 'route') ? ['자동 배정  ' + plan.agents.join(', ')] : []),
-    ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? ['CLI 워커 권한  ' + plan.permissionMode] : []),
+    ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? ['CLI 워커 권한  ' + plan.permissionMode, 'CLI 워커에게 같은 묶음의 직접 선행 작업 결과와 한계를 인계합니다.'] : []),
     `리뷰 ${board.group.review} · 최대 ${plan.adapter.maxDispatches}회 배정`,
     ...commands('태스크 검사', plan.taskVerify), ...commands('단위 검사', plan.verify), ...commands('묶음 검사', plan.groupVerify),
     publication, `통합 push  ${board.group.push || '꺼짐'}`]
