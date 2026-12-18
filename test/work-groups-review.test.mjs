@@ -3,9 +3,23 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { startWork, claimWork, claimNextWork, inspectWork, updateWork, submitWork, integrateWork, workBoard, workInternals } from '../src/work-groups.mjs'
+import { planUnits } from '../src/task-graph.mjs'
+import { rankedUnits } from '../src/work-policy.mjs'
 import { nextWork, claimReviewWaiting } from '../src/work-wait.mjs'
 import { claimReview, finishReview, releaseReview, resumeWork } from '../src/work-review.mjs'
 import { execute, cli, commit, checkFile, checks, fixture, implement, approve, ready, expandTasks } from './helpers/work-fixture.mjs'
+
+test('lane ranking counts each reachable outside task once and breaks ties by numeric ID', () => {
+  const task = (id, deps = [], lane = null) => ({ id, deps, lane, st: 'todo' })
+  const tasks = [
+    task('T1001', ['T998', 'T999']), task('T998', ['T997']), task('T999', ['T997']),
+    task('T997', ['T1000'], 'batch'), task('T1000', [], 'batch'), task('T996', [], 'batch'),
+  ]
+  const units = rankedUnits(planUnits(tasks, []), tasks)
+  assert.deepEqual(units.map(({ ids, unlocks }) => [ids, unlocks]), [
+    [['T996', 'T1000', 'T997'], 3], [['T998'], 1], [['T999'], 1], [['T1001'], 0],
+  ])
+})
 
 test('50개 대기 태스크에서 4개 프로세스가 중복 없이 선점하고 worker 한도를 지킨다', async (t) => {
   const setup = await fixture(t)
