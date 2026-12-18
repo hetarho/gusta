@@ -1,9 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { nativeDocuments } from './native.mjs'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
 import { quoteLine, quoteFields, sections, tableRows, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, RUN, runValue, refValue, isBranch, kitValue, parseKitRef } from './spec-format.mjs'
 import { touchesErrors } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
+
+const TASK_TITLE = /^# (T\d{3,}) (.+)$/m
 
 async function optionalRead(file) {
   try { return await readFile(file, 'utf8') } catch (error) {
@@ -46,10 +49,21 @@ export async function readTaskBoard(options = {}) {
   const entries = (prefix) => listing.filter((name) => name.startsWith(prefix) && !name.slice(prefix.length).includes('/')).map((name) => name.slice(prefix.length))
   const files = commit ? entries('spec/tasks/').filter((name) => name.endsWith('.md')) : await taskFiles(tasksRoot, errors)
   const archive = commit ? entries('spec/tasks/done/').filter((name) => name.endsWith('.md')) : await taskFiles(path.join(tasksRoot, 'done'), errors, true)
-  // Every task file and STATE at the commit in one batch; a working tree is read file by file.
-  const wanted = [...files.map((file) => `spec/tasks/${file}`), 'spec/STATE.md']
-  const committed = commit ? new Map((await showMany(root, wanted.map((file) => `${commit}:${file}`))).map((content, index) => [wanted[index], content])) : null
-  const read = async (relative) => commit ? committed.get(relative) : optionalRead(path.join(root, relative))
+  // A fixed commit never consults checkout files, even if a blob is absent.
+  let read
+  if (commit) {
+    const wanted = [...files.map((file) => `spec/tasks/${file}`), 'spec/STATE.md']
+    const contents = await showMany(root, wanted.map((file) => `${commit}:${file}`))
+    const committed = new Map(wanted.map((file, index) => [file, contents[index]]))
+    read = relative => committed.get(relative)
+  } else {
+    const headers = await nativeDocuments(tasksRoot, files, { headers: true })
+    read = relative => {
+      const header = relative.startsWith('spec/tasks/') && headers?.get(path.basename(relative))
+      // A title after the quote is valid too. In that case read the whole file.
+      return header && TASK_TITLE.test(header) ? header : optionalRead(path.join(root, relative))
+    }
+  }
   return assembleTaskBoard({ files, archive, read, errors, warnings, root, workspace, commit })
 }
 
@@ -71,7 +85,7 @@ export async function assembleTaskBoard({ files, archive, read, errors = [], war
     const id = file.split('.')[0]
     const content = await read(`spec/tasks/${file}`) ?? ''
     const fields = quoteFields(quoteLine(content) ?? '')
-    const title = content.match(/^# (T\d{3,}) (.+)$/m)
+    const title = content.match(TASK_TITLE)
     if (!title || title[1] !== id) errors.push(`${file}: 제목의 task ID가 파일명과 다릅니다.`)
     for (const key of ['st', 'ssot', 'base', 'dep']) {
       if (!fields.get(key)) errors.push(`${file}: 인용줄에 ${key}: 값이 없습니다.`)

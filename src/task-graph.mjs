@@ -1,7 +1,8 @@
 import { TASK_ID } from './spec-format.mjs'
 
 export const LANE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const byId = (a, b) => a.localeCompare(b, 'en', { numeric: true })
+let collator
+export const byId = (a, b) => (collator ??= new Intl.Collator('en', { numeric: true })).compare(a, b)
 
 // graph is the active task set; archived IDs satisfy edges without reading history.
 export function dependencyErrors(graph, doneIds) {
@@ -85,14 +86,22 @@ export function laneErrors(lanes, graph) {
 
 // Inside a unit, dep order first and task ID second decide the implementation order.
 function unitOrder(tasks) {
-  const ids = new Set(tasks.map((task) => task.id))
-  const pending = new Map(tasks.map((task) => [task.id, task.deps.filter((dep) => ids.has(dep) && dep !== task.id)]))
+  if (tasks.length < 2) return tasks
+  // Deletion preserves Map order, so the first eligible entry always wins
+  // the numeric tie break without re-sorting every remaining candidate.
+  const pending = new Map(tasks.toSorted((a, b) => byId(a.id, b.id)).map(task => [task.id, task]))
   const ordered = []
   while (pending.size) {
-    const next = [...pending].filter(([, deps]) => deps.every((dep) => !pending.has(dep))).map(([id]) => id).sort(byId)[0]
-      ?? [...pending.keys()].sort(byId)[0]
-    ordered.push(tasks.find((task) => task.id === next))
-    pending.delete(next)
+    let next
+    for (const task of pending.values()) {
+      next ??= task // deterministic fallback for a cyclic graph
+      if (!task.deps.some(dep => dep !== task.id && pending.has(dep))) {
+        next = task
+        break
+      }
+    }
+    ordered.push(next)
+    pending.delete(next.id)
   }
   return ordered
 }

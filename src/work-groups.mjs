@@ -8,7 +8,7 @@ import { quoteLine, quoteFields, sections, splitRefs, TASK_ID, INBOX_LINE, yymmd
 import { closeTasks, updateTaskNext } from './state-doc.mjs'
 import { withSt, archiveTaskFile } from './task-doc.mjs'
 import { assembleBrief, commitSource } from './spec-context.mjs'
-import { runtimeRoot, readRuntime, transaction, readLock, unlockRuntime, canonicalDestination, worktreeHome } from './work-runtime.mjs'
+import { runtimeRoot, readRuntime, transaction, inspectRuntime, unlockRuntime, canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { readSetting } from './settings.mjs'
@@ -527,17 +527,7 @@ async function briefFor(context, group, attempt, { currentOnly = false } = {}) {
 }
 
 export async function inspectWork(options = {}) {
-  const workspace = await inspectWorkspace(options)
-  if (!workspace.git) return { schemaVersion: 1, mode: 'single', groups: [], attempts: [], lock: null }
-  const root = runtimeRoot(workspace)
-  const state = await readRuntime(root)
-  const groups = Object.values(state.groups)
-  const attempts = Object.values(state.attempts)
-  const currentAttempt = attempts.find((entry) => entry.workspace === workspace.git.root && !entry.cleanedAt) ?? null
-  const currentGroup = groups.find((entry) => entry.path === workspace.git.root && entry.status === 'active') ?? null
-  const currentReview = attempts.flatMap((entry) => [entry.review, ...(entry.reviewHistory ?? [])]).find((review) => review?.workspace === workspace.git.root) ?? null
-  return { schemaVersion: 1, mode: currentReview ? 'reviewer' : currentAttempt ? 'worker' : currentGroup ? 'group' : 'single',
-    currentAttempt, currentReview, currentGroup, groups, attempts, lock: await readLock(root) }
+  return inspectRuntime(await inspectWorkspace(options))
 }
 
 // CLI discovery must not recursively print saved briefs, dispatches and review history.

@@ -400,12 +400,20 @@ test('vibe brief CLI prints markdown ending in an end line, JSON on --json, and 
 test('vibe brief for one task keeps the task-start diff base and reads ARCH tiers from the same source', async (t) => {
   const root = await project(t)
   const head = await git(root, 'rev-parse', 'HEAD')
-  const result = await vibeBrief({ targetRoot: root, task: 'T004' })
+  const options = { targetRoot: path.join(root, 'spec/tasks'), task: 'T004' }
+  const result = await vibeBrief(options)
   assert.equal(result.diffBase, head)
   assert.deepEqual(result.freshness, [{ domain: 'AUTH', base: 1, current: 3, stale: true }])
   assert.equal(result.history.length, 1)
   assert.equal(result.task.id, 'T004')
   assert.equal(result.tasks.length, 1)
+  await git(root, 'commit', '--allow-empty', '-qm', 'advance')
+  const next = await vibeBrief(options)
+  assert.equal(next.source.head, await git(root, 'rev-parse', 'HEAD'))
+  assert.equal(next.diffBase, head)
+  const fixed = await vibeBrief({ ...options, ref: head })
+  assert.equal(fixed.source.commit, head)
+  assert.equal(fixed.diffBase, null)
 })
 
 test('a commit source reads the same blocks as git show', async (t) => {

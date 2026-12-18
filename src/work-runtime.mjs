@@ -32,6 +32,19 @@ export async function readLock(root) {
   }
 }
 
+export async function inspectRuntime(workspace) {
+  if (!workspace.git) return { schemaVersion: 1, mode: 'single', groups: [], attempts: [], lock: null }
+  const root = runtimeRoot(workspace)
+  const state = await readRuntime(root)
+  const groups = Object.values(state.groups)
+  const attempts = Object.values(state.attempts)
+  const currentAttempt = attempts.find((entry) => entry.workspace === workspace.git.root && !entry.cleanedAt) ?? null
+  const currentGroup = groups.find((entry) => entry.path === workspace.git.root && entry.status === 'active') ?? null
+  const currentReview = attempts.flatMap((entry) => [entry.review, ...(entry.reviewHistory ?? [])]).find((review) => review?.workspace === workspace.git.root) ?? null
+  return { schemaVersion: 1, mode: currentReview ? 'reviewer' : currentAttempt ? 'worker' : currentGroup ? 'group' : 'single',
+    currentAttempt, currentReview, currentGroup, groups, attempts, lock: await readLock(root) }
+}
+
 async function recovering(root) {
   try { await access(path.join(root, 'recovery')); return true } catch (error) {
     if (error.code === 'ENOENT') return false

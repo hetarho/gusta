@@ -1,4 +1,4 @@
-import { checkedArchives } from './native.mjs'
+import { checkedArchives, nativeDocuments } from './native.mjs'
 import { verificationTiers } from './vibe-brief.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
 import { productStage, readScripts, declaredChecks, e2eIssues } from './e2e-policy.mjs'
@@ -326,6 +326,8 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   const ssotRows = tableRows(stateSections.get('ssot'))
   const ssotIds = new Set(ssotRows.map((row) => row[0]))
   const ssotInfo = new Map()
+  const ssotFiles = [...ssotIds].filter(id => DOMAIN_ID.test(id)).map(id => `${id}.md`)
+  const ssotDocs = await nativeDocuments(path.join(specRoot, 'ssot'), ssotFiles)
   for (const row of ssotRows) {
     const [id, revText, taskedText, pending, openText] = row
     if (!DOMAIN_ID.test(id ?? '')) {
@@ -344,7 +346,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     }
     if (row.length < 5) warnings.push(`${id}: ssot 행에 [?] 열이 없습니다.`)
 
-    const content = await readIfExists(path.join(specRoot, 'ssot', `${id}.md`))
+    const content = ssotDocs?.get(`${id}.md`) ?? await readIfExists(path.join(specRoot, 'ssot', `${id}.md`))
     if (content === null) {
       errors.push(`ssot/${id}.md 파일이 없습니다.`)
       continue
@@ -528,6 +530,8 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       warnings.push(`tasks/done/${file}: ## result가 비어 있습니다 — outcome·at·verified·limits를 남기세요.`)
     }
   }
+  const activeFiles = [...taskIds].filter(id => TASK_ID.test(id)).map(id => fileByTaskId.get(id)).filter(Boolean)
+  const activeDocs = await nativeDocuments(path.join(specRoot, 'tasks'), activeFiles)
   for (const row of taskRows) {
     const [id, , ssotCell, depCell, st] = row
     if (!TASK_ID.test(id ?? '')) {
@@ -549,7 +553,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       errors.push(`${id}: tasks/에 파일이 없습니다.`)
       continue
     }
-    const content = await readIfExists(path.join(specRoot, 'tasks', file))
+    const content = activeDocs?.get(file) ?? await readIfExists(path.join(specRoot, 'tasks', file))
     const quote = quoteLine(content ?? '')
     if (!quote) {
       errors.push(`tasks/${file}: 인용줄이 없습니다.`)
@@ -822,13 +826,16 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   warnings.push(...kits.warnings)
 
   // reports (optional): 맡김 세션마다 owner가 읽는 보고서. 골격만 검사한다(본문은 cfg.lang 산문).
-  for (const file of (await listIfExists(path.join(specRoot, 'reports'))).filter((f) => f.endsWith('.md'))) {
+  const reportRoot = path.join(specRoot, 'reports')
+  const reports = (await listIfExists(reportRoot)).filter(file => file.endsWith('.md'))
+  const reportDocs = await nativeDocuments(reportRoot, reports.filter(file => REPORT_FILE.test(file)))
+  for (const file of reports) {
     const named = file.match(REPORT_FILE)
     if (!named) {
       errors.push(`reports/${file}: <YYMMDD>-<tag>.md 형식이 아닙니다.`)
       continue
     }
-    const content = (await readIfExists(path.join(specRoot, 'reports', file))) ?? ''
+    const content = reportDocs?.get(file) ?? await readIfExists(path.join(reportRoot, file)) ?? ''
     if (!new RegExp(`^# REPORT ${named[1]}\\s*$`, 'm').test(content)) errors.push(`reports/${file}: 제목이 '# REPORT ${named[1]}'가 아닙니다.`)
     const fields = quoteFields(quoteLine(content) ?? '')
     for (const key of ['mode', 'host', 'from', 'to', 'push']) {

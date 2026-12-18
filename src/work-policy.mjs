@@ -1,4 +1,5 @@
 import { SkillPackageError } from './errors.mjs'
+import { byId } from './task-graph.mjs'
 import { TASK_ID } from './spec-format.mjs'
 
 export function approvedTasks(value) {
@@ -73,17 +74,24 @@ export const unitTasks = (attempt) => attempt.tasks ?? [attempt.taskId]
 
 // Units that unlock the most outside work go first, then the oldest task ID.
 export function rankedUnits(units, tasks) {
-  const unlocks = (ids) => {
-    const seen = new Set()
-    const stack = [...ids]
-    while (stack.length) {
-      const id = stack.pop()
-      for (const task of tasks) if (task.deps.includes(id) && !ids.includes(task.id) && !seen.has(task.id)) { seen.add(task.id); stack.push(task.id) }
+  const dependents = new Map()
+  for (const { id, deps } of tasks) {
+    for (const dep of deps) {
+      if (!dependents.has(dep)) dependents.set(dep, [])
+      dependents.get(dep).push(id)
     }
-    return seen.size
+  }
+  const unlocks = (ids) => {
+    const seen = new Set(ids)
+    const own = seen.size
+    // Set iteration also visits newly added IDs, once per reachable task.
+    for (const id of seen) {
+      for (const next of dependents.get(id) ?? []) seen.add(next)
+    }
+    return seen.size - own
   }
   return units.map((unit) => ({ ...unit, unlocks: unlocks(unit.ids) }))
-    .sort((a, b) => b.unlocks - a.unlocks || a.ids[0].localeCompare(b.ids[0], 'en', { numeric: true }))
+    .sort((a, b) => b.unlocks - a.unlocks || byId(a.ids[0], b.ids[0]))
 }
 
 // A work-group worker's or reviewer's checkout, by the runtime record: an attempt still open
