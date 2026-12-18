@@ -648,11 +648,6 @@ h2 i {
   margin: 1.5rem auto 0;
 }
 
-.prose small a {
-  color: var(--muted);
-  white-space: nowrap;
-}
-
 /* Things arrive as you walk past (main.js adds .pre to what is still below the fold). */
 
 [data-reveal] {
@@ -1902,11 +1897,27 @@ h2 i {
 /* Start */
 
 .screens {
-  max-width: 70rem;
+  max-width: 72rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3.5rem 2rem;
+}
+
+@media (min-width: 58rem) {
+  .screens {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .screens li {
   grid-template-rows: auto auto 1fr auto;
+}
+
+.screens h3 {
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+}
+
+:lang(ko) .screens h3 {
+  font-size: clamp(1.25rem, 1.8vw, 1.45rem);
 }
 
 .screens .frame {
@@ -1927,6 +1938,10 @@ h2 i {
 
 .screens p b {
   white-space: nowrap;
+}
+
+.screens .ticket .pass {
+  padding-inline: 1.3rem;
 }
 
 .requirements {
