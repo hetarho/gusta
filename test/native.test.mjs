@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { checkedArchives, nativeDocuments, nativeExecutable, nativeListing } from '../src/native.mjs'
+import { assembleBrief, specSource } from '../src/spec-context.mjs'
 import { readTaskBoard } from '../src/task-board.mjs'
 import { discoverSkills } from '../src/skill-set.mjs'
 import { fixture, execute } from './helpers/vibe-fixture.mjs'
@@ -129,4 +130,19 @@ native('large checkout reads preserve raw text, diagnostics and the separate com
   }
   await writeFile(path.join(dir, names[1]), Buffer.alloc(4 * 1024 * 1024))
   assert.equal(await nativeDocuments(dir, names), null)
+})
+
+native('a brief reads local referrers in order without mixing in committed documents', async t => {
+  const { root } = await fixture(t, 130)
+  const domains = Array.from({ length: 70 }, (_, i) => 'X' + String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26))
+  for (const id of domains) {
+    await writeFile(path.join(root, 'spec/ssot', id + '.md'), `# ${id}\n> r1\n## decisions\n- ${id}-1 [o] →!ARCH-1\n## chg\n`)
+  }
+  await writeFile(path.join(root, 'spec/tasks/T001.example.md'), 'changed in the checkout')
+  const source = await specSource({ targetRoot: root })
+  const roots = ['ARCH-1']
+  const brief = await assembleBrief({ source, roots })
+  assert.deepEqual(brief, await assembleBrief({ source: { ...source, readBatch: undefined }, roots }))
+  assert.equal(brief.referrers[0].tasks.length, 129)
+  assert.equal(brief.referrers[0].decisions.length, domains.length)
 })

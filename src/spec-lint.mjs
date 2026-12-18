@@ -326,6 +326,8 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   const ssotRows = tableRows(stateSections.get('ssot'))
   const ssotIds = new Set(ssotRows.map((row) => row[0]))
   const ssotInfo = new Map()
+  const ssotFiles = [...ssotIds].filter(id => DOMAIN_ID.test(id)).map(id => `${id}.md`)
+  const ssotDocs = await nativeDocuments(path.join(specRoot, 'ssot'), ssotFiles)
   for (const row of ssotRows) {
     const [id, revText, taskedText, pending, openText] = row
     if (!DOMAIN_ID.test(id ?? '')) {
@@ -344,7 +346,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     }
     if (row.length < 5) warnings.push(`${id}: ssot 행에 [?] 열이 없습니다.`)
 
-    const content = await readIfExists(path.join(specRoot, 'ssot', `${id}.md`))
+    const content = ssotDocs?.get(`${id}.md`) ?? await readIfExists(path.join(specRoot, 'ssot', `${id}.md`))
     if (content === null) {
       errors.push(`ssot/${id}.md 파일이 없습니다.`)
       continue

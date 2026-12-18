@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { nativeDocuments } from './native.mjs'
 import { batchShow, git, inspectWorkspace } from './workspace.mjs'
 import { parseSsot, references, refId, quoteLine, quoteFields, sections, splitRefs, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -77,6 +78,15 @@ async function worktreeSource(root, workspace) {
   return {
     kind: workspace.git ? 'worktree' : 'files', root, commit: null, head: workspace.git?.head ?? null, dirty: dirty.sort(),
     read: (relative) => optionalRead(path.join(root, relative)),
+    readBatch: async (paths) => {
+      // Only full scans of one local directory. Leave mixed or unusual paths
+      // to the normal reader, in source order.
+      const prefix = paths[0]?.startsWith('spec/ssot/') ? 'spec/ssot/' : 'spec/tasks/'
+      if (!paths.every(file => file.startsWith(prefix))) return
+      const names = paths.map(file => file.slice(prefix.length))
+      const docs = await nativeDocuments(path.join(root, prefix), names)
+      if (docs) return names.map(name => docs.get(name))
+    },
     list: async (directory) => {
       try { return (await readdir(path.join(root, directory))).sort() } catch (error) {
         if (['ENOENT', 'ENOTDIR'].includes(error.code)) return []
