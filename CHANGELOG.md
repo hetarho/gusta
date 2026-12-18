@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.17
+
+Released: 2026-12-18.
+
+- Give the right way out when `vibe loop` parks a task whose brief is too large to send. When most of it comes from decisions pulled in through `→!` and `→=` references rather than the ones the task cites, the inbox line says how many and from how many domains, and asks you to narrow those references instead of splitting the task.
+
 ## 0.23.16
 
 Released: 2026-12-18.

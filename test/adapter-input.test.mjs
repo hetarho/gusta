@@ -79,6 +79,16 @@ test('a job within the limit is sent as it is; at one character over, its brief 
   assert.match(request.error, /is \d+ chars, over the 32-char limit: nothing was sent and no model ran\. Shorten the request/)
 })
 
+test('a refused job names its way out: split a task whose own decisions fill it, narrow the references that chain the rest in', () => {
+  const decision = (id, via, size) => ({ id, domain: id.split('-')[0], via, text: 'x'.repeat(size) })
+  const job = (cited, chained) => ({ role: 'unit', brief: { taskId: 'T001', roots: ['T001'], tasks: [{ id: 'T001', content: '' }], sections: [], history: [], referrers: [],
+    decisions: [decision('ARCH-1', [{ kind: 'cited', from: 'T001' }], cited), decision('SEC-2', [{ kind: 'canonical', from: 'ARCH-1' }], chained), decision('API-3', [{ kind: 'requires', from: 'SEC-2' }], chained)] } })
+  assert.match(adapterInput(job(4000, 10), { limit: 1000 }).error, /no model ran\. Split T001 so it cites fewer decisions/)
+  const chained = adapterInput(job(10, 4000), { limit: 1000 })
+  assert.match(chained.error, /no model ran\. T001 cites 1 decision, but their →! and →= references chain in 2 more across 2 domains, so splitting T001 will not help\. Narrow the →= references/)
+  assert.deepEqual([chained.tooLarge.cited, chained.tooLarge.chained, chained.tooLarge.domains], [1, 2, 2])
+})
+
 test('a brief over the limit keeps the task, the decisions it pulls and verification; the session reads the rest page by page from the same source', async (t) => {
   const { root } = await largeProject(t)
   const brief = await vibeBrief({ targetRoot: root, task: 'T001' })
