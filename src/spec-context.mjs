@@ -29,6 +29,9 @@ const KEEPS_REJECTED = new Set(['cited', 'root', 'changed', 'always', 'canonical
 const TYPED = new Set(['requires', 'canonical'])
 // How far a block's own references were followed: none (context), typed only (weak), all (strong).
 const EXPANSION = ['context', 'weak', 'strong']
+// Inbox lines: what the call itself names, and the kinds that can hold back a decision it rests on.
+const NAMED = new Set(['cited', 'root', 'changed'])
+const HOLDS = new Set(['parked', 'waiting'])
 
 function fail(message, details = []) { throw new SkillPackageError(message, details) }
 
@@ -435,9 +438,14 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   }
 
   // inbox lines about these tasks or the decisions they depend on — not the whole inbox, and not
-  // lines about a global rule or a one-hop neighbour that happen to be in the brief
-  const ids = new Set([...tasks.map((task) => task.id), ...[...included.values()].filter((entry) => entry.strong).map((entry) => entry.id)])
-  const about = (line) => { const entry = line.match(INBOX_LINE); return entry && entry[3].split(/\s+/).some((ref) => ids.has(ref)) }
+  // lines about a global rule or a one-hop neighbour that happen to be in the brief. A parked or
+  // waiting line can hold back any decision the change rests on. A decided or suggest line is a
+  // record or an option about its own subject: it rides only when it names a task or a decision
+  // the call names (cited, root, changed), else every unit pays for the inbox's history.
+  const own = tasks.map((task) => task.id)
+  const strong = new Set([...own, ...[...included.values()].filter((entry) => entry.strong).map((entry) => entry.id)])
+  const named = new Set([...own, ...[...included.values()].filter((entry) => entry.via.some((via) => NAMED.has(via.kind))).map((entry) => entry.id)])
+  const about = (line) => { const entry = line.match(INBOX_LINE); return entry && entry[3].split(/\s+/).some((ref) => (HOLDS.has(entry[2]) ? strong : named).has(ref)) }
   // The coordination branch's lines first, then those only the source's STATE holds (a project
   // that has not moved its inbox yet). The rules above stay on the one source; only these lines
   // have another origin, and it is named.
@@ -495,6 +503,24 @@ function ranges(ids) {
     else out.push({ domain, from: Number(number), to: Number(number) })
   }
   return out.map((entry) => `${entry.domain}-${entry.from}${entry.to > entry.from ? `–${entry.to}` : ''}`).join(' ')
+}
+
+// What a task pulls into its brief itself: the decisions it cites (directly or through changes
+// since its base) and what those or the task text require or are canonical for. What a global
+// rule, the domain scope, a referrer or a flow·constraints section requires is context every task
+// of the domain gets. The set holds the task IDs too.
+const PULLED = new Set(['cited', 'root', 'changed'])
+export function taskPulled(brief) {
+  const own = new Set(brief.tasks.map((task) => task.id))
+  for (let grew = true; grew;) {
+    grew = false
+    for (const entry of brief.decisions) {
+      if (own.has(entry.id) || !entry.via.some((via) => PULLED.has(via.kind) || (TYPED.has(via.kind) && own.has(via.from)))) continue
+      own.add(entry.id)
+      grew = true
+    }
+  }
+  return own
 }
 
 // Markdown for a model to read: verbatim blocks grouped by domain, provenance on each header,

@@ -526,6 +526,14 @@ test('unit assignment status: a task unit drops the remaining rows, a split or b
   assert.deepEqual(trimmed.implementation.explore, status.implementation.explore)
   assert.match(trimmed.listed, /vibe status --tag t060 --no-fetch --json/)
   for (const key of ['route', 'parkedOnly', 'concurrency', 'next', 'sketch']) assert.deepEqual(trimmed[key], status[key])
+  // Choosing a task is done: other sessions, held and unlanded work, the owner's inbox and the observe
+  // note (already in the prompt) stay with the host; the landing state stays without its participants.
+  const busy = { ...status, others: [{ tag: 'b' }], orphanDoing: [], unlanded: [{ id: 'T009', tag: 'b' }], held: [{ id: 'T009', reason: 'unlanded' }],
+    inbox: [{ id: 'x', kind: 'parked' }], inboxMore: true, observe: 'note', integration: { scope: 'remote', phase: null, participants: [{ tag: 'b' }] } }
+  const lean = unitStatus(busy, 'T007', null)
+  for (const key of ['others', 'orphanDoing', 'unlanded', 'held', 'inbox', 'inboxMore', 'observe']) assert.equal(lean[key], undefined, key)
+  assert.deepEqual(lean.integration, { scope: 'remote', phase: null })
+  assert.equal(unitStatus(busy, null, null), busy)
   // A continuation still implements its task; a split and a blocked recovery rewrite tasks and deps.
   assert.equal(unitStatus(status, 'T007', { reason: 'interrupted', taskId: 'T007' }).remaining, undefined)
   for (const [selected, recovery] of [[null, null], ['T007', { reason: 'split', taskId: 'T007' }], ['T007', { reason: 'blocked-task', taskId: 'T007' }]]) assert.equal(unitStatus(status, selected, recovery), status)

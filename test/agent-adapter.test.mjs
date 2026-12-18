@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm, readFile, realpath } from 'node:fs/promi
 import { writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, skillBody } from '../src/agent-adapter.mjs'
+import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, providerEnvironment, skillBody } from '../src/agent-adapter.mjs'
 import { builtInAdapter, inspectProviders, inspectOrca, providerFlags } from '../src/work-providers.mjs'
 
 async function stub(t, name, body) {
@@ -27,6 +27,20 @@ test('all implementing sessions receive the E2E restriction, including a task un
     assert.match(prompt, /Without the tool return it integration-stage not-run/)
     assert.match(prompt, /vibe check --tier task/)
     assert.doesNotMatch(prompt, /Keep automated e2e minimal/)
+  }
+})
+
+test('a rendered brief is not repeated in the assignment JSON: verify keeps only the decision it came from', async () => {
+  const guidance = ['- ARCH-3 [o] run the focused tests', '  - and the acceptance']
+  const brief = { taskId: 'T001', roots: ['T001'], complete: true, source: { kind: 'worktree', head: 'a'.repeat(40), dirty: [] }, refs: { unfollowed: [], related: [], rejected: [], changed: [] },
+    tasks: [], decisions: [{ id: 'ARCH-3', domain: 'ARCH', text: guidance.join('\n'), via: [{ kind: 'always', from: 'cfg' }] }], sections: [], domains: [{ id: 'ARCH', rev: 1, path: 'spec/ssot/ARCH.md', sha256: 'b'.repeat(64) }],
+    history: [], referrers: [], inbox: [], issues: [], verify: { task: ['npm run typecheck'], batch: ['npm test'], guidance, declared: true, decision: 'ARCH-3', stage: 'beta' }, reading: 'brief' }
+  for (const role of ['unit', 'worker']) {
+    const prompt = await agentPrompt({ ...job('/tmp/work', role), brief })
+    const data = JSON.parse(prompt.slice(prompt.lastIndexOf('{"schemaVersion"'), prompt.lastIndexOf('}') + 1))
+    assert.deepEqual([data.brief.verify, data.brief.reading, data.brief.decisions], [{ decision: 'ARCH-3' }, 'brief', undefined], role)
+    assert.match(prompt, /## verify\n(- .*\n)*- task: `npm run typecheck`\n- batch: `npm test`/, role)
+    assert.equal(prompt.split('run the focused tests').length, 2, role)
   }
 })
 
@@ -412,6 +426,12 @@ test('A/B 변형 세션은 쓰기 권한·허용 명령으로 실행되고 커�
   assert.match(sent.text, /\(1\) fixtures served by the project's own dev server or a dev-only route\/middleware.*\(3\) only if unavoidable, registration from the entry point with the smallest possible insertion/)
   assert.match(sent.text, /\?mock=empty\|error\|slow/); assert.match(sent.text, /removes exactly your lines and files/)
   for (const prompt of [text, sent.text]) assert.match(prompt, /Write only inside this workspace.*git-ignored path in it or in the OS temp dir\), never in its parent folders\./)
+})
+
+test('a Claude review gets the 5-minute prompt cache; other roles, Codex and a lifetime the user exported are left alone', () => {
+  const ttl = (provider, role, env = {}) => providerEnvironment(provider, env, null, role).CLAUDE_CODE_PROMPT_CACHE_TTL ?? null
+  assert.deepEqual([ttl('claude', 'reviewer'), ttl('claude', 'unit'), ttl('claude', 'worker'), ttl('claude', null), ttl('codex', 'reviewer')], ['5m', null, null, null, null])
+  assert.equal(ttl('claude', 'reviewer', { CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' }), '1h')
 })
 
 test('배정된 에포트를 전달한다: Claude는 --effort와 자식 env(사용자 값을 덮어씀, ultra→max), Codex는 -c (exec·resume)', async (t) => {

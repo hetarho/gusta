@@ -30,6 +30,7 @@ import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
+import { adapterInput } from './adapter-input.mjs'
 
 const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tierChecks, briefFor, e2eGate } = workInternals
 // A session carries its context into the next lane task, correction or answered decision,
@@ -453,6 +454,17 @@ async function runGroup(options, deps, taken) {
       payload.timeoutMs = config.timeoutMs
       if (role === 'worker') payload.touches = current.touches ?? []
     }
+    // A large brief goes paged; one that does not fit even then starts no session: the attempt is
+    // blocked with the sizes and the way out instead of failing in the adapter.
+    const sent = adapterInput(payload, { end: '\n' })
+    if (sent.input === null) {
+      Object.assign(job, { settled: true, error: sent.error, output: '', promise: Promise.resolve(job) })
+      await transaction(context.root, (state) => {
+        const dispatch = attemptOf(state, attempt.id).dispatch
+        if (dispatch.id === id) Object.assign(dispatch, { status: 'failed', inputTooLarge: sent.tooLarge })
+      })
+      return
+    }
     const file = createWriteStream(log, { flags: 'a', mode: 0o600 })
     // A log write failure must not end the dispatch. The record never holds log content (it reaches
     // coordinator output): only the adapter's last plain stderr line, as the failure reason.
@@ -481,7 +493,7 @@ async function runGroup(options, deps, taken) {
       child.on('error', (error) => finish(error.message))
       child.on('close', (code, signal) => { scan('\n'); if (code === LIMIT_EXIT) job.failure = parseFailure(output); finish(job.timedOut ? 'adapter timeout' : overflow ? 'adapter output exceeded 1 MiB' : code === 0 ? null : `adapter exited ${code ?? signal}${reason ? `: ${reason}` : ''}`) })
       child.stdin.on('error', () => {})
-      child.stdin.end(`${JSON.stringify(payload)}\n`)
+      child.stdin.end(sent.input)
     })
     await transaction(context.root, (state) => {
       const dispatch = attemptOf(state, attempt.id).dispatch

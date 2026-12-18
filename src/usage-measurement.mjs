@@ -88,8 +88,10 @@ export function usageCollector(provider, model = null) {
       const reportedUsd = typeof reported === 'number' && Number.isFinite(reported) && reported >= 0 ? reported : null
       const known = FIELDS.some((key) => measured[key] !== null)
       const peaks = [...messages.values()].map((message) => message.processedInput).filter((value) => value !== null)
+      // The first request carries only the fixed context and the prompt: what a session costs before it works.
+      const first = messages.size ? [...messages.values()][0].processedInput : null
       return { tokens: measured, source, models: [...models], status: !known ? 'missing' : ok && completed && !malformed && !['assistant.usage', 'token_count.total', 'token_count.last'].includes(source) ? 'complete' : 'partial',
-        requests: { observed: messages.size || null, peakProcessedInput: peaks.length ? Math.max(...peaks) : null, scope: 'observed main-loop assistant message IDs; not inferred from totals' },
+        requests: { observed: messages.size || null, peakProcessedInput: peaks.length ? Math.max(...peaks) : null, firstProcessedInput: first, scope: 'observed main-loop assistant message IDs; not inferred from totals' },
         reportedUsd, usdScope: reportedUsd === null ? 'unreported' : resumed ? 'session-cumulative-unknown-baseline' : 'provider-reported',
         tokenScope: provider === 'claude' ? 'main-loop' : cumulativeTokens ? 'session-cumulative' : 'last-provider-turn', malformed, streamComplete: ok && completed && !malformed,
         ...(cumulativeTokens ? { cumulativeTokens } : {}),

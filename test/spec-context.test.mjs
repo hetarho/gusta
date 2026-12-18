@@ -331,6 +331,17 @@ test('provenance and order are deterministic: path, rev, hashes, line ranges', a
   assert.deepEqual(first.inbox, ['- 261011 decided AUTH-4 T001: limit per account → per account (alt: per IP)'])
 })
 
+test('inbox: parked and waiting lines follow every decision the change rests on; decided and suggest lines only what the call names', async (t) => {
+  // T001 cites AUTH-1, which requires AUTH-4, which requires SEC-2.
+  const lines = ['- 261012 decided AUTH-1: a cited decision', '- 261012 decided AUTH-4: a required decision', '- 261012 suggest SEC-2: an option two hops away',
+    '- 261012 parked AUTH-4: needs the owner', '- 261012 waiting SEC-2: an outside answer']
+  const state = STATE().replace('## inbox\n', `## inbox\n${lines.join('\n')}\n`)
+  const root = await project(t, { files: { 'spec/STATE.md': state } })
+  assert.deepEqual((await brief(root, ['T001'])).inbox, [lines[0], lines[3], lines[4], '- 261011 decided AUTH-4 T001: limit per account → per account (alt: per IP)'])
+  // A decision named on the command line is the call's own subject.
+  assert.ok((await brief(root, ['AUTH-4'])).inbox.includes(lines[1]))
+})
+
 test('inbox: the coordination branch as it is now, named as its own origin; a line still in STATE follows; --ref keeps the rules at that commit', async (t) => {
   const root = await project(t)
   const head = await git(root, 'rev-parse', 'HEAD')

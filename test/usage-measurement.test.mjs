@@ -27,7 +27,7 @@ test('Claude terminal totals replace duplicate message snapshots and nested usag
   const result = collector.finish({ ok: true })
   assert.deepEqual(result.tokens, { input: 20, output: 5, cacheRead: 70, cacheWrite: 10, processedInput: 100 })
   assert.deepEqual(result.models, ['sample-model'])
-  assert.equal(result.requests.observed, 1); assert.equal(result.requests.peakProcessedInput, 100)
+  assert.equal(result.requests.observed, 1); assert.equal(result.requests.peakProcessedInput, 100); assert.equal(result.requests.firstProcessedInput, 100)
   assert.equal(result.source, 'result.usage'); assert.equal(result.status, 'complete')
   const zero = usageCollector('claude')
   events(zero, terminal({ input_tokens: 0, output_tokens: 0 }))
