@@ -15,8 +15,9 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { nativeSkillFiles } from './native.mjs'
 import { getPackageInfo } from './package-info.mjs'
-import { bundledSkillsRoot, discoverSkills } from './skill-set.mjs'
+import { bundledSkillsRoot, discoverSkills, readInOrder } from './skill-set.mjs'
 
 function sha256(buffer) {
   return createHash('sha256').update(buffer).digest('hex')
@@ -180,6 +181,9 @@ function portableSkill(contents) {
 async function createDesiredFiles({ skillsRoot, agents }) {
   const skills = await discoverSkills({ skillsRoot })
   const desired = new Map()
+  const selected = skills.flatMap(skill => skill.files.filter(file =>
+    agents.some(agent => AGENT_CONFIG[agent].include(file.relativePath))))
+  const sources = new Map(await readInOrder(selected, async file => [file, await readFile(file.absolutePath)]))
 
   for (const agent of agents) {
     const { root: publicRoot, internalRoot = publicRoot, include } = AGENT_CONFIG[agent]
@@ -187,7 +191,7 @@ async function createDesiredFiles({ skillsRoot, agents }) {
       const root = skill.metadata.userInvocable ? publicRoot : internalRoot
       for (const file of skill.files) {
         if (!include(file.relativePath)) continue
-        const bytes = await readFile(file.absolutePath)
+        const bytes = sources.get(file)
         const contents = agent === 'shared' && file.relativePath === 'SKILL.md' ? portableSkill(bytes) : bytes
         const relativePath = `${root}/${skill.name}/${file.relativePath}`
         desired.set(relativePath, {
@@ -200,6 +204,21 @@ async function createDesiredFiles({ skillsRoot, agents }) {
   }
 
   return { desired, skills }
+}
+
+async function inspectDesired(targetRoot, desired, lock) {
+  const names = [...desired.keys()]
+  const copies = names.some(name => Object.hasOwn(lock.files, name)) ? await nativeSkillFiles(targetRoot, names) : null
+  return readInOrder([...desired], async ([relativePath, source]) => {
+    const destination = path.join(targetRoot, toNativePath(relativePath))
+    const item = { relativePath, source, destination }
+    // Only skip identical copies. Let the regular checks decide every
+    // conflict or write, including CRLF normalization and non-files.
+    if (copies?.get(relativePath)?.equals(source.contents)) return { ...item, unchanged: true }
+    await assertSafeDestinationParents(targetRoot, relativePath)
+    const current = await readDestinationState(destination)
+    return { ...item, current, unchanged: current.type === 'file' && current.matches(source.hash) }
+  })
 }
 
 async function pruneEmptyParents(startDirectory, stopDirectory) {
@@ -235,20 +254,15 @@ export async function installSkills({
   )
   const actions = []
   const conflicts = []
-
-  for (const [relativePath, source] of desired) {
-    await assertSafeDestinationParents(resolvedTarget, relativePath)
-    const destination = path.join(resolvedTarget, toNativePath(relativePath))
-    const current = await readDestinationState(destination)
-    const previous = previousSelected.get(relativePath)
-
-    if (current.type === 'missing') {
+  const inspected = await inspectDesired(resolvedTarget, desired, lock)
+  for (const { relativePath, source, destination, current, unchanged } of inspected) {
+    if (unchanged) {
+      actions.push({ type: 'unchanged', relativePath, destination, source })
+    } else if (current.type === 'missing') {
       actions.push({ type: 'create', relativePath, destination, source })
     } else if (current.type !== 'file') {
       conflicts.push(`${relativePath}: 대상이 일반 파일이 아닙니다 (${current.type}).`)
-    } else if (current.matches(source.hash)) {
-      actions.push({ type: 'unchanged', relativePath, destination, source })
-    } else if (current.matches(previous?.sha256) || force) {
+    } else if (current.matches(previousSelected.get(relativePath)?.sha256) || force) {
       actions.push({ type: 'update', relativePath, destination, source })
     } else {
       conflicts.push(`${relativePath}: 로컬에서 수정되었거나 다른 스킬이 이미 사용 중입니다.`)
@@ -352,15 +366,8 @@ export async function checkSkills({
   const selectedAgents = normalizeAgents(agents, lock.files)
   const { desired, skills } = await createDesiredFiles({ skillsRoot, agents: selectedAgents })
   const mismatches = []
-
-  for (const [relativePath, source] of desired) {
-    await assertSafeDestinationParents(resolvedTarget, relativePath)
-    const current = await readDestinationState(
-      path.join(resolvedTarget, toNativePath(relativePath)),
-    )
-    if (current.type === 'missing') mismatches.push({ type: 'missing', relativePath })
-    else if (current.type !== 'file') mismatches.push({ type: current.type, relativePath })
-    else if (!current.matches(source.hash)) mismatches.push({ type: 'changed', relativePath })
+  for (const { relativePath, current, unchanged } of await inspectDesired(resolvedTarget, desired, lock)) {
+    if (!unchanged) mismatches.push({ type: current.type === 'file' ? 'changed' : current.type, relativePath })
   }
 
   const roots = managedRoots(selectedAgents)

@@ -37,17 +37,29 @@ export async function checkedArchives(directory, files) {
 // fall back to the caller's ordinary reads, including its error handling.
 export async function nativeDocuments(directory, files, { quotes = false } = {}) {
   if (files.length < 64 || files.some(name => !name.endsWith('.md') || /[\\/:\0]/.test(name))) return null
-  const bytes = await scan([quotes ? '--read-quotes' : '--read-documents', directory], files.join('\0'), 'buffer')
+  return readBatch(directory, files, quotes ? '--read-quotes' : '--read-documents')
+}
+
+export async function nativeSkillFiles(directory, files) {
+  if (files.length < 64 || files.some(name =>
+    /[\\:\0]/.test(name) || name.split('/').some(part => !part || part === '.' || part === '..'))) return null
+  return readBatch(directory, files, '--read-skill-files')
+}
+
+async function readBatch(directory, files, mode) {
+  const bytes = await scan([mode, directory], files.join('\0'), 'buffer')
   if (!bytes) return null
-  const documents = new Map()
+  const results = new Map()
   let offset = 0
   for (const file of files) {
     if (offset + 4 > bytes.length) return null
     const length = bytes.readUInt32LE(offset)
     offset += 4
     if (offset + length > bytes.length) return null
-    documents.set(file, bytes.toString('utf8', offset, offset + length))
+    results.set(file, mode === '--read-skill-files'
+      ? bytes.subarray(offset, offset + length)
+      : bytes.toString('utf8', offset, offset + length))
     offset += length
   }
-  return offset === bytes.length ? documents : null
+  return offset === bytes.length ? results : null
 }

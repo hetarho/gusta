@@ -108,6 +108,20 @@ async function readRootEntries(skillsRoot) {
   }
 }
 
+// Bound open files and surface the first error in input order even when
+// several reads fail. Never use this for installation writes.
+export async function readInOrder(items, read) {
+  const results = []
+  for (let i = 0; i < items.length; i += 16) {
+    const batch = await Promise.allSettled(items.slice(i, i + 16).map(read))
+    for (const result of batch) {
+      if (result.status === 'rejected') throw result.reason
+      results.push(result.value)
+    }
+  }
+  return results
+}
+
 export async function discoverSkills({ skillsRoot = bundledSkillsRoot, allowEmpty = false } = {}) {
   const rootEntries = await readRootEntries(skillsRoot)
   const visibleEntries = rootEntries.filter((entry) => !entry.name.startsWith('.'))
@@ -120,8 +134,7 @@ export async function discoverSkills({ skillsRoot = bundledSkillsRoot, allowEmpt
     )
   }
 
-  const skills = []
-  for (const entry of visibleEntries.sort((left, right) => left.name.localeCompare(right.name))) {
+  const skills = await readInOrder(visibleEntries.sort((left, right) => left.name.localeCompare(right.name)), async entry => {
     if (!SKILL_NAME_PATTERN.test(entry.name) || entry.name.length > 63) {
       throw new SkillPackageError(
         `잘못된 스킬 폴더명입니다: ${entry.name} (소문자, 숫자, 하이픈만 사용; 최대 63자)`,
@@ -142,8 +155,8 @@ export async function discoverSkills({ skillsRoot = bundledSkillsRoot, allowEmpt
 
     const metadata = parseSkillFrontmatter(skillMd, entry.name)
     const files = await walkFiles(skillRoot)
-    skills.push({ name: entry.name, root: skillRoot, metadata, files })
-  }
+    return { name: entry.name, root: skillRoot, metadata, files }
+  })
 
   if (!allowEmpty && skills.length === 0) {
     throw new SkillPackageError(

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { chmod, copyFile, cp, mkdir, symlink, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, cp, mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkedArchives, nativeDocuments, nativeExecutable, nativeListing } from '../src/native.mjs'
+import { checkedArchives, nativeDocuments, nativeExecutable, nativeListing, nativeSkillFiles } from '../src/native.mjs'
+import { checkSkills, installSkills } from '../src/installer.mjs'
 import { assembleBrief, specSource } from '../src/spec-context.mjs'
 import { readTaskBoard } from '../src/task-board.mjs'
 import { discoverSkills } from '../src/skill-set.mjs'
@@ -82,6 +83,39 @@ native('relocating the package reads its own skills and delegates malformed inpu
     await symlink(file, path.join(folder, 'link'))
     await check(1)
   }
+})
+
+native('installed copies preserve binary bytes, CRLF, local edits and parent link protections', async t => {
+  const { root, temporary } = await fixture(t, 0)
+  const skillsRoot = path.join(temporary, 'skills')
+  const dir = path.join(skillsRoot, 'sample')
+  await mkdir(path.join(dir, 'assets'), { recursive: true })
+  const header = '---\nname: sample\ndescription: Example\n---\n'
+  await writeFile(path.join(dir, 'SKILL.md'), header)
+  const binary = Buffer.from([0, 0xff, 13, 10])
+  for (let i = 0; i < 64; i++) await writeFile(path.join(dir, 'assets', String(i)), binary)
+  const options = { skillsRoot, targetRoot: root, agents: ['claude'] }
+  const { actions } = await installSkills(options)
+  const files = actions.map(action => action.relativePath)
+  const copies = await nativeSkillFiles(root, files)
+  assert.deepEqual(copies.get('.claude/skills/sample/assets/0'), binary)
+  assert.equal(await nativeSkillFiles(root, [...files, '../outside']), null)
+  assert.equal((await installSkills(options)).counts.unchanged, files.length)
+  const installed = path.join(root, '.claude/skills/sample')
+  await writeFile(path.join(installed, 'SKILL.md'), header.replaceAll('\n', '\r\n'))
+  assert.equal((await checkSkills(options)).ok, true)
+  const changed = '.claude/skills/sample/assets/1'
+  const edited = Buffer.from([0, 0xff, 10])
+  await writeFile(path.join(root, changed), edited)
+  assert.deepEqual((await checkSkills(options)).mismatches, [{ type: 'changed', relativePath: changed }])
+  await assert.rejects(installSkills(options), /충돌/)
+  assert.deepEqual(await readFile(path.join(root, changed)), edited)
+  const outside = path.join(temporary, 'outside')
+  await rename(path.join(installed, 'assets'), outside)
+  await symlink(outside, path.join(installed, 'assets'), 'junction')
+  assert.equal(await nativeSkillFiles(root, files), null)
+  await assert.rejects(installSkills({ ...options, force: true }), /심볼릭 링크/)
+  assert.deepEqual(await readFile(path.join(outside, '1')), edited)
 })
 
 native('large archives keep file order, duplicate detection, errors and warnings from JS', async (t) => {

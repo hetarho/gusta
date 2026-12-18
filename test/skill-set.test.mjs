@@ -42,6 +42,13 @@ test('폴더명과 frontmatter name이 다르면 거부한다', async () => {
   )
 })
 
+test('여러 스킬에 오류가 있으면 이름순으로 첫 오류를 돌려준다', async () => {
+  const root = await temporarySkillsRoot()
+  await addSkill(root, 'alpha', 'mismatch')
+  await mkdir(path.join(root, 'zulu'))
+  await assert.rejects(discoverSkills({ skillsRoot: root }), /alpha\/SKILL.md/)
+})
+
 test('allowEmpty가 없으면 빈 배포를 거부한다', async () => {
   const root = await temporarySkillsRoot()
 
