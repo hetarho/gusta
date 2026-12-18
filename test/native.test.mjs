@@ -146,3 +146,29 @@ native('a brief reads local referrers in order without mixing in committed docum
   assert.equal(brief.referrers[0].tasks.length, 129)
   assert.equal(brief.referrers[0].decisions.length, domains.length)
 })
+
+native('status reads first quotes without sending long bodies, lint still checks report bodies', async t => {
+  const { root } = await fixture(t, 66)
+  const dir = path.join(root, 'spec/reports')
+  await mkdir(dir, { recursive: true })
+  const names = Array.from({ length: 66 }, (_, i) => `261101-ab${i}.md`)
+  for (const [i, name] of names.entries()) {
+    const header = `# REPORT ${name.slice(0, -3)}\r\n> mode:autopilot | host:예시 | from:- | to:${i ? 'done' : '-'} | push:-\r\n`
+    await writeFile(path.join(dir, name), header + '> to:-\n## done\n## decided\n## parked\n## checks\n' + (i ? '## next\n' : ''))
+  }
+  const file = path.join(root, 'spec/tasks/T001.example.md')
+  await writeFile(file, '# T001 예시\n> st:todo | run:codex/demo@high | explore:1h\n> st:done@261101\n' + 'x'.repeat(4 * 1024 * 1024))
+  const quotes = await nativeDocuments(dir, names, { quotes: true })
+  assert.equal(quotes.get(names[0]), '> mode:autopilot | host:예시 | from:- | to:- | push:-\r\n')
+  const args = [cli, 'vibe', 'status', '--no-fetch', '--target', root]
+  const status = await result(process.execPath, args)
+  assert.equal(status.code, 0)
+  assert.deepEqual(status, await result(process.execPath, args, js))
+  const parsed = JSON.parse(status.stdout)
+  assert.deepEqual(parsed.openReports, ['spec/reports/' + names[0]])
+  assert.equal(parsed.remaining[0].run, 'codex/demo@high')
+  const lint = [cli, 'lint', '--target', root]
+  const checked = await result(process.execPath, lint)
+  assert.match(checked.stderr, /ab0\.md에 ## next/)
+  assert.deepEqual(checked, await result(process.execPath, lint, js))
+})

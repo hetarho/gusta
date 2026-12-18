@@ -35,9 +35,9 @@ export async function checkedArchives(directory, files) {
 
 // Only request local Markdown basenames. A partial response is never used:
 // fall back to the caller's ordinary reads, including its error handling.
-export async function nativeDocuments(directory, files) {
+export async function nativeDocuments(directory, files, { quotes = false } = {}) {
   if (files.length < 64 || files.some(name => !name.endsWith('.md') || /[\\/:\0]/.test(name))) return null
-  const bytes = await scan(['--read-documents', directory], files.join('\0'), 'buffer')
+  const bytes = await scan([quotes ? '--read-quotes' : '--read-documents', directory], files.join('\0'), 'buffer')
   if (!bytes) return null
   const documents = new Map()
   let offset = 0

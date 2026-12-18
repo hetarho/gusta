@@ -826,13 +826,16 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   warnings.push(...kits.warnings)
 
   // reports (optional): 맡김 세션마다 owner가 읽는 보고서. 골격만 검사한다(본문은 cfg.lang 산문).
-  for (const file of (await listIfExists(path.join(specRoot, 'reports'))).filter((f) => f.endsWith('.md'))) {
+  const reportRoot = path.join(specRoot, 'reports')
+  const reports = (await listIfExists(reportRoot)).filter(file => file.endsWith('.md'))
+  const reportDocs = await nativeDocuments(reportRoot, reports.filter(file => REPORT_FILE.test(file)))
+  for (const file of reports) {
     const named = file.match(REPORT_FILE)
     if (!named) {
       errors.push(`reports/${file}: <YYMMDD>-<tag>.md 형식이 아닙니다.`)
       continue
     }
-    const content = (await readIfExists(path.join(specRoot, 'reports', file))) ?? ''
+    const content = reportDocs?.get(file) ?? await readIfExists(path.join(reportRoot, file)) ?? ''
     if (!new RegExp(`^# REPORT ${named[1]}\\s*$`, 'm').test(content)) errors.push(`reports/${file}: 제목이 '# REPORT ${named[1]}'가 아닙니다.`)
     const fields = quoteFields(quoteLine(content) ?? '')
     for (const key of ['mode', 'host', 'from', 'to', 'push']) {

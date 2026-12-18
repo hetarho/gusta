@@ -4,6 +4,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { nativeDocuments } from './native.mjs'
 import { inspectWorkspace, git, batchShow } from './workspace.mjs'
 import { sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
@@ -541,9 +542,11 @@ function summarize(text) {
 // Read active task quote fields once. Archived history stays filename-only; an active file without
 // a STATE row remains visible as a repair issue instead of silently becoming settled work.
 async function taskFields(root) {
-  const names = (await readdir(path.join(root, 'spec/tasks')).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
+  const dir = path.join(root, 'spec/tasks')
+  const names = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
+  const batch = await nativeDocuments(dir, names, { quotes: true })
   return new Map(await Promise.all(names.map(async (name) => {
-    const content = await readOptional(path.join(root, 'spec/tasks', name))
+    const content = batch?.get(name) ?? await readOptional(path.join(dir, name))
     return [name.split('.')[0], quoteFields(quoteLine(content ?? '') ?? '')]
   })))
 }
@@ -675,8 +678,13 @@ export async function vibeStatus(options = {}, injected = {}) {
     }
   }
   const { local, design, fields, issues, implementation, executable, route } = await routing()
-  const reports = (await readdir(path.join(root, 'spec/reports')).catch(() => [])).filter((name) => name.endsWith('.md'))
-  const reportTo = await Promise.all(reports.map(async (file) => quoteFields(quoteLine((await readOptional(path.join(root, 'spec/reports', file))) ?? '') ?? '').get('to')))
+  const reportRoot = path.join(root, 'spec/reports')
+  const reports = (await readdir(reportRoot).catch(() => [])).filter((name) => name.endsWith('.md'))
+  const reportDocs = await nativeDocuments(reportRoot, reports, { quotes: true })
+  const reportTo = await Promise.all(reports.map(async (file) => {
+    const content = reportDocs?.get(file) ?? await readOptional(path.join(reportRoot, file))
+    return quoteFields(quoteLine(content ?? '') ?? '').get('to')
+  }))
   const openReports = reports.filter((file, index) => reportTo[index] === '-').map((file) => `spec/reports/${file}`)
   // Untasked planning input: SSOT deltas (rev > tasked), adopted reviews and legacy open/ready
   // ideation. Only the user-invoked gusta-sketch turns it into tasks; execution never plans it, so it

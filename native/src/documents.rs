@@ -1,12 +1,36 @@
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 
 // Bound both input and output to the host's execFile budget. Only the host
 // parses document contents. Preserve embedded NULs and non-UTF-8 bytes.
 const LIMIT: usize = 4 * 1024 * 1024;
 
-pub fn read_batch(dir: &Path, input: impl Read, mut output: impl Write) -> io::Result<()> {
+// Status only needs the first "> " line. Do not send task bodies across
+// the pipe. If the scan limit interrupts a line it cannot certify a match.
+fn first_quote(input: impl Read, batch: &mut Vec<u8>) -> io::Result<()> {
+    let mut reader = BufReader::new(input.take((LIMIT + 1) as u64));
+    let start = batch.len();
+    let mut scanned = 0;
+    loop {
+        batch.truncate(start);
+        let n = reader.read_until(b'\n', batch)?;
+        scanned += n;
+        if scanned > LIMIT {
+            return Err(io::Error::other("quote scan too large"));
+        }
+        if n == 0 || batch[start..].starts_with(b"> ") {
+            return Ok(());
+        }
+    }
+}
+
+pub fn read_batch(
+    dir: &Path,
+    quotes: bool,
+    input: impl Read,
+    mut output: impl Write,
+) -> io::Result<()> {
     let mut names = String::new();
     input.take((LIMIT + 1) as u64).read_to_string(&mut names)?;
     if names.len() > LIMIT {
@@ -19,14 +43,19 @@ pub fn read_batch(dir: &Path, input: impl Read, mut output: impl Write) -> io::R
         }
         let path = dir.join(name);
         let meta = fs::symlink_metadata(&path)?;
-        if !meta.is_file() || meta.len() > LIMIT.saturating_sub(batch.len() + 4) as u64 {
+        if !meta.is_file() || (!quotes && meta.len() > LIMIT.saturating_sub(batch.len() + 4) as u64)
+        {
             return Err(io::Error::other("unsupported document"));
         }
         let offset = batch.len();
         batch.extend_from_slice(&[0; 4]);
-        fs::File::open(path)?
-            .take((LIMIT + 1).saturating_sub(batch.len()) as u64)
-            .read_to_end(&mut batch)?;
+        let file = fs::File::open(path)?;
+        if quotes {
+            first_quote(file, &mut batch)?;
+        } else {
+            file.take((LIMIT + 1).saturating_sub(batch.len()) as u64)
+                .read_to_end(&mut batch)?;
+        }
         if batch.len() > LIMIT {
             return Err(io::Error::other("batch too large"));
         }
@@ -34,4 +63,29 @@ pub fn read_batch(dir: &Path, input: impl Read, mut output: impl Write) -> io::R
         batch[offset..offset + 4].copy_from_slice(&size.to_le_bytes());
     }
     output.write_all(&batch)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quotes_keep_the_first_raw_line_and_stop_before_the_body() {
+        let mut out = b"prefix".to_vec();
+        first_quote(
+            &b"title\r\n > not a quote\n> a:\xff | b:\0\r\n> ignored\n"[..],
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(out, b"prefix> a:\xff | b:\0\r\n");
+        first_quote(&b">invalid\nnone"[..], &mut out).unwrap();
+        first_quote(&b"> last"[..], &mut out).unwrap();
+        assert_eq!(out, b"prefix> a:\xff | b:\0\r\n> last");
+    }
+
+    #[test]
+    fn an_incomplete_scan_must_fall_back() {
+        let input = io::repeat(b'x').take((LIMIT + 100) as u64);
+        assert!(first_quote(input, &mut Vec::new()).is_err());
+    }
 }
