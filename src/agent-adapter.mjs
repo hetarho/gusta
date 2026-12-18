@@ -156,10 +156,12 @@ const TASK_CHECKS = [
 
 // The brief reaches the model as markdown ahead of the assignment JSON: inside JSON every newline
 // and quote of the decision text would be escaped. The payload adapters receive is unchanged.
+// `## verify` renders every verify field but the decision it came from, so only that stays in the JSON.
 function splitBrief(job) {
   if (!job.brief?.decisions || !job.brief.roots) return { data: job, text: '' }
-  const { tasks, decisions, sections, domains, history, refs, referrers, inbox, issues, ...meta } = job.brief
-  return { data: { ...job, brief: meta }, text: `Brief (reading scope):\n${renderBrief(job.brief)}\n` }
+  const { tasks, decisions, sections, domains, history, refs, referrers, inbox, issues, verify, ...meta } = job.brief
+  const brief = { ...meta, ...(verify?.decision ? { verify: { decision: verify.decision } } : {}) }
+  return { data: { ...job, brief }, text: `Brief (reading scope):\n${renderBrief(job.brief)}\n` }
 }
 
 // What a recovery unit inherits: the blocker, the unfinished attempt the host kept aside, or the
@@ -272,13 +274,18 @@ export function claudeOptionalFlags(flags = [], { headlessMcp = 'isolate' } = {}
 
 // Claude has no ultra: its deepest level is max.
 export const claudeEffort = (effort) => effort === 'ultra' ? 'max' : effort
+// A review reads a fixed commit and runs no long check, so no pause outlasts a 5-minute cache, whose
+// write costs 1.25x input against 2x for the 1-hour one Claude Code picks on a subscription.
+const SHORT_CACHE = new Set(['reviewer'])
 // The environment one provider session starts with. CLAUDE_CODE_EFFORT_LEVEL outranks --effort, so a
 // routed Claude session sets it too: a value the user exported cannot change what the CLI chose.
-export function providerEnvironment(provider, env, effort = null) {
+// A cache lifetime the user exported is kept: it follows their billing, which the CLI cannot see.
+export function providerEnvironment(provider, env, effort = null, role = null) {
   const childEnv = withoutRouterKey(env)
   // The provider is an independent foreground run, not a nested interactive session.
   delete childEnv.CLAUDECODE
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
+  if (provider === 'claude' && SHORT_CACHE.has(role)) childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ??= '5m'
   return childEnv
 }
 
@@ -355,7 +362,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     const launch = async (input, resume, timeoutMs) => {
       // job.headlessMcp is the host's SETTINGS value; a job without one is isolated.
       const args = providerArguments(provider, job.role, files, model, { allowTools: WRITES.includes(job.role) ? job.allowTools ?? [] : [], resume, session: resume ? null : session, permissionMode: job.permissionMode ?? 'acceptEdits', flags, headlessMcp: job.headlessMcp ?? 'isolate', effort })
-      const child = spawn(provider, args, { cwd: job.workspace, env: providerEnvironment(provider, env, effort), shell: false, stdio: ['pipe', 'pipe', 'pipe'] })
+      const child = spawn(provider, args, { cwd: job.workspace, env: providerEnvironment(provider, env, effort, job.role), shell: false, stdio: ['pipe', 'pipe', 'pipe'] })
       let partial = '', answer = '', last = '', events = '', errorOutput = '', tooLarge = false, interrupted = false, timedOut = false, forced
       // Claude keeps only the last result event (or a lone envelope line) in memory; every event
       // already went to the log as it arrived, so a long session does not grow the buffer. The few
@@ -461,7 +468,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     const finished = collector?.finish({ ok: succeeded, resumed: Boolean(job.resume) })
     // observe: each session's time and tokens go to the local observation log (vibe observe show).
     if (job.observe?.file) await recordObservation(job.observe.file, { kind: 'run', role: job.role, ...(job.taskId ? { task: job.taskId } : {}), provider, ms: Date.now() - started, ok: succeeded,
-      processedInput: finished.tokens.processedInput, output: finished.tokens.output }).catch((error) => log(`observe unavailable: ${error.message}\n`))
+      processedInput: finished.tokens.processedInput, output: finished.tokens.output, requests: finished.requests.observed, firstInput: finished.requests.firstProcessedInput ?? null }).catch((error) => log(`observe unavailable: ${error.message}\n`))
     if (usageMeasurement) {
       try {
         const measurement = await persistUsage(usageMeasurement, finished, { provider, model, job, session: sessionId }, measurementDeps)

@@ -16,10 +16,10 @@ const temporary = async (t) => {
 }
 
 test('observeSummary: recent notes, costliest groups, outliers against the role median, slow task checks', () => {
-  const run = (role, task, ms, processedInput, ok = true) => ({ kind: 'run', role, task, ms, processedInput, ok, at: 't' })
+  const run = (role, task, ms, processedInput, ok = true, firstInput) => ({ kind: 'run', role, task, ms, processedInput, ok, at: 't', ...(firstInput ? { firstInput } : {}) })
   const events = [
     { kind: 'note', text: 'docs contradict code', ref: 'src/a.mjs', at: 't1' },
-    run('unit', 'T001', 1000, 100), run('unit', 'T002', 1200, 120), run('unit', 'T003', 1100, 110), run('unit', 'T004', 5000, 500, false),
+    run('unit', 'T001', 1000, 100), run('unit', 'T002', 1200, 120, true, 20), run('unit', 'T003', 1100, 110, true, 30), run('unit', 'T004', 5000, 500, false, 60),
     run('worker', 'T005', 300, 30),
     { kind: 'unknown' },
   ]
@@ -30,6 +30,8 @@ test('observeSummary: recent notes, costliest groups, outliers against the role 
   assert.equal(summary.runs.costliest[0].group, 'unit T004'); assert.equal(summary.runs.costliest[0].failed, 1)
   // worker has one run: no median to compare against, so no outlier from it.
   assert.deepEqual(summary.runs.outliers.map((entry) => entry.task), ['T004'])
+  // The starting context per role, from the runs that recorded it.
+  assert.deepEqual(summary.runs.firstInput, [{ role: 'unit', runs: 3, median: 30, recent: 30 }])
   assert.deepEqual(summary.slowChecks.map((entry) => entry.command), ['npm test'])
 })
 
@@ -70,12 +72,14 @@ test('the observe line rides in unit and worker prompts only when the job carrie
 test('an observed adapter session records its time and tokens without a usage run', async (t) => {
   const root = await temporary(t)
   const usage = { input_tokens: 20, cache_creation_input_tokens: 10, cache_read_input_tokens: 70, output_tokens: 5 }
-  await writeFile(path.join(root, 'claude'), `#!${process.execPath}\nprocess.stdin.resume();process.stdin.on('end',()=>{console.log(JSON.stringify({type:'result',usage:${JSON.stringify(usage)},structured_output:{outcome:'completed',summary:'done'}}));});`, { mode: 0o755 })
+  await writeFile(path.join(root, 'claude'), `#!${process.execPath}\nprocess.stdin.resume();process.stdin.on('end',()=>{console.log(JSON.stringify({type:'assistant',message:{id:'m1',model:'x',usage:{input_tokens:20,cache_creation_input_tokens:10,cache_read_input_tokens:30,output_tokens:1}}}));console.log(JSON.stringify({type:'result',usage:${JSON.stringify(usage)},structured_output:{outcome:'completed',summary:'done'}}));});`, { mode: 0o755 })
   const file = observeFile(path.join(root, 'runtime'))
   const result = await executeAgentAdapter({ provider: 'claude', job: { role: 'worker', workspace: root, taskId: 'T001', attempt: 'a1', observe: { file } }, env: { ...process.env, PATH: root }, log: () => {} })
   assert.equal(result.measurement, undefined)
   const [event] = await readObservations(file)
   assert.equal(event.kind, 'run'); assert.equal(event.role, 'worker'); assert.equal(event.task, 'T001'); assert.equal(event.ok, true)
   assert.equal(event.processedInput, 100); assert.equal(event.output, 5); assert.ok(Number.isInteger(event.ms))
+  // The first request's input is the session's starting context: fixed parts and the prompt.
+  assert.deepEqual([event.requests, event.firstInput], [1, 60])
   assert.ok(!(await readFile(file, 'utf8')).includes('done'))
 })

@@ -114,11 +114,14 @@ export const timeboxMs = (value) => {
 export const UNIT_LISTED = 5
 export function unitStatus(status, selected, recovery) {
   if (!selected || !status.remaining || ['split', 'blocked-task'].includes(recovery?.reason)) return status
-  // taskChecks is the owner's (which checks to move to the final gate), not the unit's.
-  const { remaining, runnable = [], implementation, counts, taskChecks, ...rest } = status
+  // taskChecks is the owner's (which checks to move to the final gate), not the unit's. Other
+  // sessions, held and unlanded work and the owner's inbox serve choosing a task, which the host has
+  // done; the brief carries the inbox lines about this one. observe repeats the prompt's own note.
+  const { remaining, runnable = [], implementation, counts, taskChecks, others, orphanDoing, unlanded, held, inbox, inboxMore, observe, integration, ...rest } = status
   // The unit's own task leads a cut list, so the cut never hides it.
   const cut = (ids) => (ids.includes(selected) ? [selected, ...ids.filter((id) => id !== selected)] : ids).slice(0, UNIT_LISTED)
-  return { ...rest, counts: { ...counts, runnable: runnable.length, todo: implementation?.todo?.length ?? 0 },
+  const { participants, ...landing } = integration ?? {}
+  return { ...rest, ...(integration ? { integration: landing } : {}), counts: { ...counts, runnable: runnable.length, todo: implementation?.todo?.length ?? 0 },
     task: remaining.find((task) => task.id === selected) ?? null, runnable: cut(runnable),
     ...(implementation ? { implementation: { ...implementation, todo: cut(implementation.todo ?? []) } } : {}),
     listed: `remaining rows omitted, runnable and implementation.todo cut to ${UNIT_LISTED}, task first (totals in counts): vibe status --tag ${status.tag} --no-fetch --json lists all` }

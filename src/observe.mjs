@@ -40,7 +40,8 @@ const median = (values) => {
 }
 
 // What the readers need and nothing more: recent notes, the costliest session groups, sessions far
-// above their group's median, and task checks averaging over a minute. Pure.
+// above their group's median, each role's starting context (all runs and the latest ten, so growth
+// shows) and task checks averaging over a minute. Pure.
 export function observeSummary(events, timings = { entries: {} }) {
   const notes = events.filter((event) => event.kind === 'note')
   const runs = events.filter((event) => event.kind === 'run' && Number.isFinite(event.ms))
@@ -62,7 +63,11 @@ export function observeSummary(events, timings = { entries: {} }) {
       costliest: [...groups].map(([group, entries]) => ({ group, runs: entries.length, totalMs: entries.reduce((sum, entry) => sum + entry.ms, 0),
         medianMs: median(entries.map((entry) => entry.ms)), medianProcessedInput: median(entries.map((entry) => entry.processedInput)), failed: entries.filter((entry) => entry.ok === false).length }))
         .sort((a, b) => b.totalMs - a.totalMs).slice(0, 5),
-      outliers: outliers.slice(-10).map(({ at, role, task, ms, processedInput, ok }) => ({ at, role, ...(task ? { task } : {}), ms, processedInput: processedInput ?? null, ok })) },
+      outliers: outliers.slice(-10).map(({ at, role, task, ms, processedInput, ok }) => ({ at, role, ...(task ? { task } : {}), ms, processedInput: processedInput ?? null, ok })),
+      firstInput: [...byRole].map(([role, entries]) => {
+        const sizes = entries.map((entry) => entry.firstInput).filter(Number.isFinite)
+        return sizes.length ? { role, runs: sizes.length, median: median(sizes), recent: median(sizes.slice(-10)) } : null
+      }).filter(Boolean) },
     slowChecks: taskCheckSummary(taskTimingRows(timings)).slow.slice(0, 5),
   }
 }
