@@ -4,7 +4,8 @@ import { chmod, copyFile, cp, mkdir, symlink, writeFile } from 'node:fs/promises
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkedArchives, nativeExecutable, nativeListing } from '../src/native.mjs'
+import { checkedArchives, nativeDocuments, nativeExecutable, nativeListing } from '../src/native.mjs'
+import { readTaskBoard } from '../src/task-board.mjs'
 import { discoverSkills } from '../src/skill-set.mjs'
 import { fixture, execute } from './helpers/vibe-fixture.mjs'
 
@@ -100,4 +101,32 @@ native('large archives keep file order, duplicate detection, errors and warnings
   assert.match(baseline.stderr, /아카이브된 태스크의 st/)
   assert.match(baseline.stdout, /result가 비어/)
   assert.deepEqual(await result(process.execPath, args), baseline)
+})
+
+native('large checkout reads preserve raw text, diagnostics and the separate commit snapshot', async t => {
+  const { root } = await fixture(t, 70)
+  const dir = path.join(root, 'spec/tasks')
+  const names = Array.from({ length: 70 }, (_, i) => `T${String(i + 1).padStart(3, '0')}.example.md`)
+  const text = '# T001 수정 😀\r\n> st:todo | ssot:- | base:- | dep:T999\r\n\0'
+  await writeFile(path.join(dir, names[0]), Buffer.concat([Buffer.from(text), Buffer.from([0xff])]))
+  await writeFile(path.join(dir, names[1]), '')
+  assert.equal(await nativeDocuments(dir, names.slice(0, 5)), null)
+  const documents = await nativeDocuments(dir, names)
+  assert.deepEqual([...documents.keys()], names)
+  assert.equal(documents.get(names[0]), text + '\uFFFD')
+  assert.equal(documents.get(names[1]), '')
+  assert.equal(await nativeDocuments(dir, [...names, 'missing.md']), null)
+  assert.equal(await nativeDocuments(dir, [...names, '../STATE.md']), null)
+  const snapshot = await readTaskBoard({ targetRoot: root, ref: 'HEAD' })
+  assert.equal(snapshot.ok, true)
+  assert.equal(snapshot.tasks[0].title, 'Example')
+  for (const cmd of [['board', '--json'], ['lint', '--hints']]) {
+    const args = [cli, ...cmd, '--target', root]
+    const baseline = await result(process.execPath, args, js)
+    assert.equal(baseline.code, 1)
+    assert.match(baseline.stdout + baseline.stderr, /T999/)
+    assert.deepEqual(await result(process.execPath, args), baseline)
+  }
+  await writeFile(path.join(dir, names[1]), Buffer.alloc(4 * 1024 * 1024))
+  assert.equal(await nativeDocuments(dir, names), null)
 })

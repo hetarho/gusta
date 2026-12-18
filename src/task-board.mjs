@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { nativeDocuments } from './native.mjs'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
 import { quoteLine, quoteFields, sections, tableRows, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, RUN, runValue, refValue, isBranch, kitValue, parseKitRef } from './spec-format.mjs'
 import { touchesErrors } from './work-policy.mjs'
@@ -46,10 +47,17 @@ export async function readTaskBoard(options = {}) {
   const entries = (prefix) => listing.filter((name) => name.startsWith(prefix) && !name.slice(prefix.length).includes('/')).map((name) => name.slice(prefix.length))
   const files = commit ? entries('spec/tasks/').filter((name) => name.endsWith('.md')) : await taskFiles(tasksRoot, errors)
   const archive = commit ? entries('spec/tasks/done/').filter((name) => name.endsWith('.md')) : await taskFiles(path.join(tasksRoot, 'done'), errors, true)
-  // Every task file and STATE at the commit in one batch; a working tree is read file by file.
-  const wanted = [...files.map((file) => `spec/tasks/${file}`), 'spec/STATE.md']
-  const committed = commit ? new Map((await showMany(root, wanted.map((file) => `${commit}:${file}`))).map((content, index) => [wanted[index], content])) : null
-  const read = async (relative) => commit ? committed.get(relative) : optionalRead(path.join(root, relative))
+  // A fixed commit never consults checkout files, even if a blob is absent.
+  let read
+  if (commit) {
+    const wanted = [...files.map((file) => `spec/tasks/${file}`), 'spec/STATE.md']
+    const contents = await showMany(root, wanted.map((file) => `${commit}:${file}`))
+    const committed = new Map(wanted.map((file, index) => [file, contents[index]]))
+    read = relative => committed.get(relative)
+  } else {
+    const local = await nativeDocuments(tasksRoot, files)
+    read = relative => local?.get(path.basename(relative)) ?? optionalRead(path.join(root, relative))
+  }
   return assembleTaskBoard({ files, archive, read, errors, warnings, root, workspace, commit })
 }
 

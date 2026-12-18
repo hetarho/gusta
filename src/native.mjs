@@ -8,10 +8,10 @@ export const nativeExecutable = fileURLToPath(new URL(`../bin/native/${process.p
 
 // Only read-only operations may fall back. Never retry a command that could have
 // launched an agent or changed a checkout. Do not look on PATH for the engine.
-async function scan(args, input = '') {
+async function scan(args, input = '', encoding = 'utf8') {
   if (process.env.GUSTA_NATIVE === '0') return null
   try {
-    const run = execute(nativeExecutable, args, { maxBuffer: 4 * 1024 * 1024, windowsHide: true })
+    const run = execute(nativeExecutable, args, { encoding, maxBuffer: 4 * 1024 * 1024, windowsHide: true })
     run.child.stdin?.on('error', () => {})
     run.child.stdin?.end(input)
     return (await run).stdout
@@ -31,4 +31,23 @@ export async function checkedArchives(directory, files) {
   if (files.length < 256) return null
   const flags = await scan(['--scan-archives', directory], files.join('\0'))
   return flags?.length === files.length && !/[^+?]/.test(flags) ? flags : null
+}
+
+// Only request local Markdown basenames. A partial response is never used:
+// fall back to the caller's ordinary reads, including its error handling.
+export async function nativeDocuments(directory, files) {
+  if (files.length < 64 || files.some(name => !name.endsWith('.md') || /[\\/:\0]/.test(name))) return null
+  const bytes = await scan(['--read-documents', directory], files.join('\0'), 'buffer')
+  if (!bytes) return null
+  const documents = new Map()
+  let offset = 0
+  for (const file of files) {
+    if (offset + 4 > bytes.length) return null
+    const length = bytes.readUInt32LE(offset)
+    offset += 4
+    if (offset + length > bytes.length) return null
+    documents.set(file, bytes.toString('utf8', offset, offset + length))
+    offset += length
+  }
+  return offset === bytes.length ? documents : null
 }

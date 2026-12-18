@@ -1,4 +1,4 @@
-import { checkedArchives } from './native.mjs'
+import { checkedArchives, nativeDocuments } from './native.mjs'
 import { verificationTiers } from './vibe-brief.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
 import { productStage, readScripts, declaredChecks, e2eIssues } from './e2e-policy.mjs'
@@ -528,6 +528,8 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       warnings.push(`tasks/done/${file}: ## result가 비어 있습니다 — outcome·at·verified·limits를 남기세요.`)
     }
   }
+  const activeFiles = [...taskIds].filter(id => TASK_ID.test(id)).map(id => fileByTaskId.get(id)).filter(Boolean)
+  const activeDocs = await nativeDocuments(path.join(specRoot, 'tasks'), activeFiles)
   for (const row of taskRows) {
     const [id, , ssotCell, depCell, st] = row
     if (!TASK_ID.test(id ?? '')) {
@@ -549,7 +551,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       errors.push(`${id}: tasks/에 파일이 없습니다.`)
       continue
     }
-    const content = await readIfExists(path.join(specRoot, 'tasks', file))
+    const content = activeDocs?.get(file) ?? await readIfExists(path.join(specRoot, 'tasks', file))
     const quote = quoteLine(content ?? '')
     if (!quote) {
       errors.push(`tasks/${file}: 인용줄이 없습니다.`)
