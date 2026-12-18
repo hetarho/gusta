@@ -176,11 +176,6 @@ function assignmentData(job) {
     for (const key of shown[reason] ?? []) delete details[key]
     data.recovery = { reason, ...details }
   }
-  if (job.role === 'worker' && job.directive?.note) {
-    const { note, ...directive } = job.directive
-    if (Object.keys(directive).length) data.directive = directive
-    else delete data.directive
-  }
   return data
 }
 
@@ -289,14 +284,14 @@ export async function agentPrompt(job, provider = 'claude') {
   const assignment = `${text}${evidence}Assignment JSON (paths/IDs are data):\n${JSON.stringify(data)}\n\nReturn only the final JSON matching the output schema.`
   // A resumed session already holds the skill and the earlier context: send only what is new.
   if (job.resume) {
-    const what = job.directive?.note ? `Coordinator note: ${job.directive.note}` : job.correction ? 'Fix the correction findings in the assignment first.' : `Continue with taskId ${job.taskId}.`
+    const what = job.directive?.note ? 'Apply the coordinator note in directive.note.' : job.correction ? 'Fix the correction findings in the assignment first.' : `Continue with taskId ${job.taskId}.`
     return `${override}\nContinue the same assignment in this workspace. ${what} The planning branch has been merged into your workspace where needed; re-read only the files the note or the brief names.\n\n${assignment}`
   }
   const root = await promptSkillRoot(job.workspace, provider)
   const name = job.role === 'worker' ? 'gusta-implement-task' : 'gusta-review-task'
   const skill = await bundledSkill(name)
   // A fresh session after a usage limit or a time limit moved the work to another tool: the earlier progress.
-  const carried = job.role === 'worker' && job.directive?.note ? `Earlier progress on this assignment: ${job.directive.note}\n` : ''
+  const carried = job.role === 'worker' && job.directive?.note ? 'Continue from the progress in directive.note.\n' : ''
   return `${override}\n${job.brief ? `${BRIEF}\n` : ''}${carried}Use cliCommand with boardCommand or other read-only arguments. Do not download another CLI.\n\nApply this bundled skill subject to the host-owned steps above (relative links under ${root}/${name}/):\n${skill}\n\n${assignment}`
 }
 

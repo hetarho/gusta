@@ -276,7 +276,9 @@ test('워커는 결정 요청을 돌려줄 수 있고, 세션 ID를 미리 정�
   const resumed = (await readFile(path.join(fixture.root, 'calls.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))[1]
   assert.equal(flag(resumed.args, '--resume'), session)
   assert.ok(!resumed.args.includes('--session-id'))
-  assert.match(resumed.text, /Coordinator note: ITEM-4 r2: cap is 10/)
+  const assigned = JSON.parse(resumed.text.split('Assignment JSON (paths/IDs are data):\n')[1].split('\n\nReturn only')[0])
+  assert.equal(assigned.directive.note, 'ITEM-4 r2: cap is 10')
+  assert.equal(resumed.text.split(assigned.directive.note).length, 2)
   assert.doesNotMatch(resumed.text, /# gusta-implement-task/)
 })
 
