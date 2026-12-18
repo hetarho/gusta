@@ -4,6 +4,7 @@ import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
 import { git } from './workspace.mjs'
 import { quoteFields, quoteLine, splitRefs, TASK_ID } from './spec-format.mjs'
+import { primaryReason } from './brief-delivery.mjs'
 import { assembleBrief, commitSource, renderBrief } from './spec-context.mjs'
 
 const MAX_FILES = 64
@@ -55,7 +56,7 @@ export async function reviewContext({ workspace, review, tasks }) {
   if (/^(?:Binary files |GIT binary patch|(?:new file mode|deleted file mode|old mode|new mode) (?:120000|160000))/m.test(diff)) fail('바이너리·링크·서브모듈은 로컬에서 리뷰하세요.')
   const brief = await assembleBrief({ source: commitSource(workspace, commit), roots: tasks, referrers: false })
   if (!brief.complete) fail('리뷰할 태스크의 brief가 불완전합니다.')
-  return { baseCommit, commit, brief: renderBrief({ ...brief, inbox: [] }), diff }
+  return { baseCommit, commit, brief: renderBrief({ ...brief, decisions: brief.decisions.map(primaryReason), inbox: [] }), diff }
 }
 
 // Check each component, including absent parents of explicitly named new files.
@@ -108,8 +109,11 @@ export async function workerContext(job) {
     if (bytes > MAX_INPUT) fail('touches 범위를 줄이세요.')
     originals.set(name, file)
   }
+  // The editable file already carries the task. If the worktree differs from
+  // the pinned task, the worker needs both the contract and the current text.
+  const tasks = originals.get(task.file).content === task.content ? [] : brief.tasks
   const data = {
-    taskId, brief: renderBrief({ ...brief, inbox: [], verify: undefined, diffBase: undefined }), correction: job.correction?.findings ?? null, directive: job.directive?.note ?? null,
+    taskId, brief: renderBrief({ ...brief, tasks, decisions: brief.decisions.map(primaryReason), inbox: [], verify: undefined, diffBase: undefined }), correction: job.correction?.findings ?? null, directive: job.directive?.note ?? null,
     ...(job.workerNote ? { workerNote: job.workerNote } : {}),
     files: [...originals.values()].map(({ path, content }) => ({ path, content })),
   }

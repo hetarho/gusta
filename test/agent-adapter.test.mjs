@@ -38,7 +38,7 @@ test('a rendered brief is not repeated in the assignment JSON: verify keeps only
   for (const role of ['unit', 'worker']) {
     const prompt = await agentPrompt({ ...job('/tmp/work', role), brief })
     const data = JSON.parse(prompt.slice(prompt.lastIndexOf('{"schemaVersion"'), prompt.lastIndexOf('}') + 1))
-    assert.deepEqual([data.brief.verify, data.brief.reading, data.brief.decisions], [{ decision: 'ARCH-3' }, 'brief', undefined], role)
+    assert.deepEqual([data.brief.verify, data.brief.reading, data.brief.decisions], [{ decision: 'ARCH-3' }, undefined, undefined], role)
     assert.match(prompt, /## verify\n(- .*\n)*- task: `npm run typecheck`\n- batch: `npm test`/, role)
     assert.equal(prompt.split('run the focused tests').length, 2, role)
   }
@@ -573,4 +573,22 @@ test('a blocked unit with no outside dependency goes back to the same session to
   const stuck = await stub(t, 'claude', body('blocked'))
   const kept = await executeAgentAdapter({ provider: 'claude', job: { role: 'unit', workspace: stuck.root, tag: 't062' }, env: stuck.env, log: () => {} })
   assert.deepEqual([kept.outcome, kept.next], ['continue', 'rerun the typecheck'])
+})
+
+test('requests, progress and directives appear once, with the relevant assignment and unresolved issues', async () => {
+  const status = { remaining: [{ id: 'T002', title: 'other work' }], task: { id: 'T001' }, issues: [{ message: 'global issue' }, { id: 'T001', message: 'selected issue' }], sketch: 'unrelated queue' }
+  for (const recovery of [{ reason: 'request', request: 'unique request' }, { reason: 'interrupted', taskId: 'T001', next: 'unique continuation' }]) {
+    const prompt = await agentPrompt({ ...job('/tmp/work', 'unit'), status, recovery })
+    assert.equal(prompt.split(recovery.request ?? recovery.next).length, 2)
+    assert.doesNotMatch(prompt, /unrelated queue|other work/)
+    assert.match(prompt, /global issue/)
+    assert.match(prompt, /selected issue/)
+  }
+  const planning = await agentPrompt({ ...job('/tmp/work', 'unit'), status, recovery: { reason: 'split', taskId: 'T001' } })
+  assert.match(planning, /other work/)
+  for (const resume of [null, 'session-id']) {
+    const prompt = await agentPrompt({ ...job('/tmp/work'), resume, directive: { note: 'unique progress', kind: 'continued' } })
+    assert.equal(prompt.split('unique progress').length, 2)
+    assert.match(prompt, /continued/)
+  }
 })

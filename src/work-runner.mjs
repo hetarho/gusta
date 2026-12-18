@@ -232,6 +232,9 @@ async function runGroup(options, deps, taken) {
   let measurement
   const limits = workLimits(group.limits)
   const jobs = new Map()
+  // One wake-up per scheduler pass. Repeatedly racing the same long-running
+  // promise retains a reaction for every shorter sibling until it settles.
+  let wakeScheduler
   const failures = []
   const integrationFailures = new Set()
   const integrationTries = new Map()
@@ -295,7 +298,7 @@ async function runGroup(options, deps, taken) {
     if (!job.child || job.settled) return
     try { if (process.platform === 'win32') job.child.kill('SIGTERM'); else process.kill(-job.child.pid, 'SIGTERM') } catch {}
   }
-  const stop = () => { interrupted = true; stopping = true; abort.abort(); for (const job of jobs.values()) kill(job) }
+  const stop = () => { interrupted = true; stopping = true; abort.abort(); wakeScheduler?.(); for (const job of jobs.values()) kill(job) }
   let budgetTimer
   if (deadline !== null) {
     run.yammyDeadline = new Date(deadline).toISOString()
@@ -313,9 +316,11 @@ async function runGroup(options, deps, taken) {
   if (options.stopSignal?.aborted) stop()
   // The heartbeat lasts as long as the runner record: through the group gate and prune, until the
   // record becomes lastRun (recorded), so a long final gate never reads as a stale host.
-  let heartbeat = Promise.resolve(), recorded = false
+  let heartbeat = Promise.resolve(), beating = false, recorded = false
   const timer = setInterval(() => {
-    heartbeat = heartbeat.then(() => transaction(context.root, (state) => {
+    if (beating) return
+    beating = true
+    heartbeat = transaction(context.root, (state) => {
       if (state.groups[group.id]?.runner?.id !== run.id) { if (recorded) return; fail('runner ownership changed') }
       state.groups[group.id].runner.heartbeatAt = now()
       for (const job of jobs.values()) {
@@ -324,11 +329,13 @@ async function runGroup(options, deps, taken) {
         entry.heartbeatAt = now()
         if (job.review && entry.review?.id === job.review.id) entry.review.heartbeatAt = now()
       }
-    })).catch((error) => { heartbeatError = error.message; stop() })
+    }).catch((error) => { heartbeatError = error.message; stop() }).finally(() => { beating = false })
     for (const job of jobs.values()) {
-      if (job.role !== 'worker' || job.settled || Date.now() - (job.checkpointAt ?? job.startedAt) < checkpointMs) continue
+      if (job.role !== 'worker' || job.settled || job.checkpointPending || Date.now() - (job.checkpointAt ?? job.startedAt) < checkpointMs) continue
       job.checkpointAt = Date.now()
-      checkpoints = checkpoints.then(() => checkpointWorkspace(job)).catch(() => {})
+      job.checkpointPending = true
+      checkpoints = checkpoints.then(() => job.settled ? null : checkpointWorkspace(job)).catch(() => {})
+        .finally(() => { job.checkpointPending = false })
     }
   }, heartbeatMs)
   timer.unref()
@@ -414,7 +421,7 @@ async function runGroup(options, deps, taken) {
     const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
     const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
-    const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { currentOnly: remoteModel }).catch(() => null) : null
+    const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { structured: remoteModel, worker: !current.correction }).catch(() => null) : null
     const handoffs = options.handoff && config.kind === 'builtin' && !remoteModel && brief
       ? await workerHandoffs({ root: context.cwd, state: live, brief, env: options.env }).catch(() => []) : []
     const reserved = await transaction(context.root, (state) => {
@@ -449,14 +456,18 @@ async function runGroup(options, deps, taken) {
       instruction: role === 'worker'
         ? `${NO_E2E} Use gusta-implement-task. Implement only taskId (or fix review findings) in this workspace, run only affected checks, fill result, and commit. Full coverage runs once on the shared final candidate after all live participating sessions are ready. Return JSON {"outcome":"completed","summary":"..."} and agentChecks only for named acceptance checks, otherwise [] (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only); without computer-use, preserve not-run with its reason for a capable host instead of adding E2E. The runner owns submit and dispatches the next lane task; do not submit, integrate, or claim another task. For a blocker return {"outcome":"blocked","summary":"reason"}; a planning decision may add decision with question/options/recommendation and committed partial work.`
         : 'Use gusta-review-task. Review the pinned commit against baseCommit, every task in tasks, and SSOT. Do not edit or commit. Return JSON {"verdict":"approved|changes_requested","summary":"...","findings":[{"priority":"P1|P2|P3","where":"file:line","message":"..."}]}. The runner owns review-finish.' }
-    if (config.kind === 'builtin' && role === 'worker') payload.instruction = 'Use gusta-implement-task to edit and verify only taskId with affected checks. Shared full coverage runs once after all live participating sessions are ready. Do not commit or submit; the host runner owns scope validation, commit, submit and next lane task. Return outcome completed|blocked, summary, decision and agentChecks (recordedAgentChecks: keep each id and its definition unless the task acceptance changed; update observations only). Keep agentChecks empty unless acceptance names one. Without computer-use return not-run with a reason for the integration host.'
+    // The built-in prompt already states the role and host-owned steps.
+    if (config.kind === 'builtin') {
+      delete payload.instruction
+      if (payload.recordedAgentChecks) payload.instruction = 'Keep recordedAgentChecks IDs and definitions unless acceptance changed. Update observations only.'
+    }
     if (remoteModel) {
       payload.timeoutMs = config.timeoutMs
       if (role === 'worker') payload.touches = current.touches ?? []
     }
     // A large brief goes paged; one that does not fit even then starts no session: the attempt is
     // blocked with the sizes and the way out instead of failing in the adapter.
-    const sent = adapterInput(payload, { end: '\n' })
+    const sent = adapterInput(payload, { end: '\n', canPage: !remoteModel })
     if (sent.input === null) {
       Object.assign(job, { settled: true, error: sent.error, output: '', promise: Promise.resolve(job) })
       await transaction(context.root, (state) => {
@@ -480,16 +491,31 @@ async function runGroup(options, deps, taken) {
     }
     job.promise = new Promise((resolve) => {
       let completed = false
-      const finish = (error) => { if (completed) return; completed = true; clearTimeout(timeout); file.end(); job.settled = true; job.error = error; job.output = output; resolve(job) }
+      const finish = (error) => { if (completed) return; completed = true; clearTimeout(timeout); file.end(); job.settled = true; job.error = error; job.output = output; resolve(job); wakeScheduler?.() }
       const timeout = setTimeout(() => {
         job.timedOut = true
         // Snapshot first: the files an experiment wrote so far survive the kill.
         const saved = role === 'worker' ? checkpointWorkspace(job).catch(() => null) : Promise.resolve()
         saved.finally(() => { kill(job); setTimeout(() => { if (job.settled) return; try { if (process.platform === 'win32') child.kill('SIGKILL'); else process.kill(-child.pid, 'SIGKILL') } catch {} }, 2000).unref() })
       }, config.timeoutMs)
-      child.stdout.on('data', (data) => { file.write(data); output += data; if (output.length > 1024 * 1024) { overflow = true; output = output.slice(0, 1024 * 1024); kill(job) } })
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (data) => {
+        if (overflow) return
+        if (output.length + data.length > 1024 * 1024) { overflow = true; kill(job); return }
+        file.write(data)
+        output += data
+      })
       child.stderr.setEncoding('utf8')
-      child.stderr.on('data', (data) => { file.write(data); scan(data) })
+      child.stderr.on('data', (data) => {
+        scan(data)
+        if (file.destroyed || file.write(data)) return
+        child.stderr.pause()
+        const resume = () => {
+          file.off('drain', resume).off('close', resume)
+          child.stderr.resume()
+        }
+        file.once('drain', resume).once('close', resume)
+      })
       child.on('error', (error) => finish(error.message))
       child.on('close', (code, signal) => { scan('\n'); if (code === LIMIT_EXIT) job.failure = parseFailure(output); finish(job.timedOut ? 'adapter timeout' : overflow ? 'adapter output exceeded 1 MiB' : code === 0 ? null : `adapter exited ${code ?? signal}${reason ? `: ${reason}` : ''}`) })
       child.stdin.on('error', () => {})
@@ -735,19 +761,35 @@ async function runGroup(options, deps, taken) {
         continue
       }
       // A long-running sibling must not hold up an answered, free slot.
-      const pending = [...jobs.values()].map(job => job.promise)
-      if (!beforeClaims.length || !waitForDecisions) await Promise.race(pending)
-      else {
-        const wake = new AbortController()
-        try { await Promise.race([...pending, waitForAnswer(context.root, beforeClaims, pollMs, wake.signal)]) }
-        finally { wake.abort() }
-      }
+      if (stopping || [...jobs.values()].some(job => job.settled)) continue
+      try {
+        if (!beforeClaims.length || !waitForDecisions) await new Promise(resolve => { wakeScheduler = resolve })
+        else {
+          const wake = new AbortController()
+          wakeScheduler = () => wake.abort()
+          await waitForAnswer(context.root, beforeClaims, pollMs, wake.signal)
+        }
+      } finally { wakeScheduler = undefined }
     }
   } catch (error) {
     if (!(await lostTarget())) throw error
     targetLost ??= { at: now(), error: error.message }
     stop()
   } finally {
+    try {
+      await finishRun()
+    } finally {
+      clearTimeout(budgetTimer)
+      clearInterval(timer)
+      await heartbeat
+      process.off('SIGINT', stop); process.off('SIGTERM', stop); options.stopSignal?.removeEventListener('abort', stop)
+    }
+    try { snapshot = await syncWork(options) } catch (error) { snapshotError = error.message; failures.push({ role: 'snapshot', error: error.message, details: error.details ?? [] }) }
+    // The run stopped, whatever the reason: the group branch, each unit's commits and uncommitted
+    // files and the group's record go to the remote, so another device goes on from here.
+    taken.published = published = await publishWork({ targetRoot: options.targetRoot, work: group.id }, { context })
+  }
+  async function finishRun() {
     for (const job of jobs.values()) kill(job)
     await checkpoints
     if (awake?.pid) try { process.kill(awake.pid) } catch {}
@@ -775,21 +817,10 @@ async function runGroup(options, deps, taken) {
       catch (error) { measurement = { status: 'unavailable', error: error.message }; process.stderr.write(`Usage measurement unavailable: ${error.message}\n`) }
     }
     recorded = true
-    try {
-      await transaction(context.root, (state) => {
-        const current = groupOf(state, group.id)
-        if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
-      })
-    } finally {
-      clearTimeout(budgetTimer)
-      clearInterval(timer)
-      await heartbeat
-      process.off('SIGINT', stop); process.off('SIGTERM', stop); options.stopSignal?.removeEventListener('abort', stop)
-    }
-    try { snapshot = await syncWork(options) } catch (error) { snapshotError = error.message; failures.push({ role: 'snapshot', error: error.message, details: error.details ?? [] }) }
-    // The run stopped, whatever the reason: the group branch, each unit's commits and uncommitted
-    // files and the group's record go to the remote, so another device goes on from here.
-    taken.published = published = await publishWork({ targetRoot: options.targetRoot, work: group.id }, { context })
+    await transaction(context.root, (state) => {
+      const current = groupOf(state, group.id)
+      if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
+    })
   }
   if (targetLost) {
     const restore = await restoreHint(context, group.id).catch((error) => ({ error: error.message }))

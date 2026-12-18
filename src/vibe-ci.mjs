@@ -6,7 +6,7 @@ import { inspectWorkspace, git } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
-const pause = (ms, signal) => new Promise((resolve) => {
+export const interruptibleSleep = (ms, signal) => new Promise((resolve) => {
   const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve() }
   const timer = setTimeout(done, ms)
   signal?.addEventListener('abort', done, { once: true })
@@ -125,7 +125,7 @@ export function publicJobResult(html, job) {
 }
 
 export async function vibeCIWait(options = {}, injected = {}) {
-  const deps = { git, execute, fetch: globalThis.fetch, sleep: pause, now: Date.now, ...injected }
+  const deps = { git, execute, fetch: globalThis.fetch, sleep: interruptibleSleep, now: Date.now, ...injected }
   const workspace = await inspectWorkspace(options)
   const root = workspace.git?.root ?? workspace.targetRoot
   const commit = (await deps.git(root, ['rev-parse', '--verify', `${options.commit ?? 'HEAD'}^{commit}`])).trim()

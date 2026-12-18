@@ -1,10 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createHash } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { sections, TASK_ID, DECISION_HEAD, DECISION_STATUS } from './spec-format.mjs'
-import { assembleBrief, specSource, taskPulled } from './spec-context.mjs'
+import { assembleBrief, specSource } from './spec-context.mjs'
+import { briefSnapshot, namedDecision, decisionGroup, BRIEF_BYTES } from './brief-delivery.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -38,10 +38,9 @@ const gateLine = (line) => GATE.test(line) && CHECKS.test(line)
 // excluded: verification blocks left out of the guidance and why (open or rejected).
 // decision: the [o] decision that labels the tiers, else the first [o] verification one, else null
 // (what a tier change revises: the lint hint, the loop's slow-check suggestion).
-// The part splitting a task can shrink (taskPulled): its own text and the decisions it pulls itself.
+// Planning can split the task and its own citations, regardless of shared reference chains.
 function taskChars(brief) {
-  const own = taskPulled(brief)
-  return [...brief.tasks.map((task) => task.content), ...brief.decisions.filter((entry) => own.has(entry.id)).map((entry) => entry.text)]
+  return [...brief.tasks.map((task) => task.content), ...brief.decisions.filter(namedDecision).map((entry) => entry.text)]
     .reduce((sum, text) => sum + text.length, 0)
 }
 
@@ -172,7 +171,8 @@ export async function vibeBrief(options = {}) {
   // options.coordination: a caller that just read the branch (the loop host) hands its read over.
   const coordination = options.coordination ?? await briefInbox(source.root, {}, workspace)
   const brief = await assembleBrief({ source, roots, deep: Boolean(options.deep), coordination })
-  const view = options.summary || options.section
+  const view = options.summary || options.section !== undefined || options.only !== undefined
+  if (view && options.full) throw new SkillPackageError('--full과 페이지 조회 옵션은 함께 쓸 수 없습니다.')
   if (!view && (options.offset !== undefined || options.limit !== undefined || options.snapshot !== undefined)) throw new SkillPackageError('--offset·--limit·--snapshot은 --summary 또는 --section과 함께 사용하세요.')
   const single = roots.length === 1 && TASK_ID.test(roots[0]) ? roots[0] : null
   if (!single) return view ? briefView(brief, options) : brief
@@ -201,8 +201,36 @@ export async function vibeBrief(options = {}) {
   return view ? briefView(result, options) : result
 }
 
-// Discovery and paging are explicit views of the same assembled closure. Pages contain
-// whole blocks; their end marker never pretends that a partial reading is complete.
+// Selection happens after assembly so a targeted lookup cannot hide a broken
+// reference, expand the original scope or change the snapshot.
+function selectBlocks(brief, section, entries, only) {
+  if (only === undefined) return entries
+  if (!['decisions', 'sections'].includes(section)) throw new SkillPackageError('--only는 decisions 또는 sections에서 사용하세요.')
+  if (section === 'decisions' && ['required', 'dependencies', 'owners'].includes(only)) return decisionGroup(brief, only)
+  if (section === 'decisions' && ['always', 'referrer', 'cited', 'domain', 'changed', 'root'].includes(only)) {
+    return entries.filter(entry => entry.via.some(v => v.kind === only))
+  }
+  const names = new Set(only.split(','))
+  if (![...names].every(name => /^[A-Z]{2,6}(?:-\d+)?$/.test(name))) throw new SkillPackageError('--only에는 결정 ID나 도메인을 쉼표로 구분해 넣으세요.')
+  const found = new Set()
+  const selected = entries.filter(entry => {
+    for (const key of [entry.domain, entry.id]) if (names.has(key)) found.add(key)
+    return names.has(entry.domain) || names.has(entry.id)
+  })
+  const missing = [...names].filter(name => !found.has(name))
+  if (missing.length) throw new SkillPackageError(`이 brief의 ${section}에 없습니다: ${missing.join(', ')}`)
+  return selected
+}
+
+function pageText(section, entry) {
+  if (typeof entry === 'string') return entry
+  if (section === 'decisions' || section === 'sections') return `## ${entry.id ?? entry.domain + ' ' + entry.name} · ${entry.path}:${entry.lines.join('–')} · sha256:${entry.sha256.slice(0, 12)}\n${entry.text}`
+  if (section === 'tasks') return `## ${entry.file}\n${entry.content}`
+  if (section === 'history') return `## ${entry.domain} r${entry.from}→r${entry.to}\n${entry.lines.join('\n')}${entry.missing.length ? '\nmissing: ' + entry.missing.join(',') : ''}`
+  return JSON.stringify(entry)
+}
+
+// JSON pages preserve the full records. A reading page renders each block once.
 function briefView(brief, options) {
   const collections = { tasks: brief.tasks, decisions: brief.decisions, sections: brief.sections, history: brief.history,
     refs: Object.entries(brief.refs).flatMap(([kind, entries]) => entries.map((entry) => ({ kind, ...entry }))),
@@ -211,12 +239,24 @@ function briefView(brief, options) {
   if (!Object.hasOwn(collections, section)) throw new SkillPackageError(`brief --section: ${Object.keys(collections).join('|')}`)
   const offset = Number(options.offset ?? 0), limit = Number(options.limit ?? 20)
   if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new SkillPackageError('--offset은 0 이상 정수, --limit은 1-100 정수입니다.')
-  const snapshot = createHash('sha256').update(JSON.stringify(brief)).digest('hex')
+  const snapshot = briefSnapshot(brief)
   if (options.snapshot && options.snapshot !== snapshot) throw new SkillPackageError('brief 원본이 변경됐습니다. --summary로 새 snapshot과 읽기 범위를 확인하세요.')
-  const entries = collections[section].slice(offset, offset + limit)
+  const list = selectBlocks(brief, section, collections[section], options.only)
+  const entries = []
+  let bytes = 0
+  for (const entry of list.slice(offset, offset + limit)) {
+    if (!options.summary && options.json === false) {
+      bytes += Buffer.byteLength(pageText(section, entry)) + 2
+      if (entries.length && bytes > BRIEF_BYTES) break
+    }
+    entries.push(entry)
+  }
   const describe = (entry) => typeof entry === 'string' ? { chars: entry.length } : {
     ...Object.fromEntries(['id', 'domain', 'name', 'file', 'path', 'sha256', 'kind', 'level', 'code'].filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])),
+    ...(entry.via ? { reason: entry.via[0].kind, from: entry.via[0].from } : {}),
     chars: (entry.text ?? entry.content ?? entry.message ?? entry.lines?.join('\n') ?? '').length }
+  const more = offset + entries.length < list.length
+  const command = `vibe brief ${brief.roots.join(' ')}${brief.source.commit ? ` --ref ${brief.source.commit}` : ''}${brief.deep ? ' --deep' : ''} --snapshot ${snapshot} --section ${section}${options.only ? ` --only ${options.only}` : ''}`
   return { schemaVersion: 1, view: options.summary ? 'summary' : 'page', roots: brief.roots, source: brief.source, snapshot,
     ...(brief.taskId ? { taskId: brief.taskId, commit: brief.commit, diffBase: brief.diffBase, freshness: brief.freshness, touches: brief.touches,
       verify: { task: brief.verify.task, batch: brief.verify.batch, ci: brief.verify.ci, declared: brief.verify.declared, partial: brief.verify.partial,
@@ -225,16 +265,27 @@ function briefView(brief, options) {
         ...(brief.verify.inferred ? { inferred: brief.verify.inferred } : {}), ...(brief.verify.excluded?.length ? { excluded: brief.verify.excluded } : {}),
         guidanceCount: brief.verify.guidance.length, guidanceSection: 'guidance' } } : {}),
     complete: false, readingComplete: false, sourceComplete: brief.complete, scope: brief.scope, size: brief.size,
-    counts: Object.fromEntries(Object.entries(collections).map(([name, list]) => [name, list.length])),
-    page: { section, offset, limit, total: collections[section].length, returned: entries.length,
-      remaining: Math.max(0, collections[section].length - offset - entries.length), nextOffset: offset + entries.length < collections[section].length ? offset + entries.length : null },
+    counts: Object.fromEntries(Object.entries(collections).map(([name, values]) => [name, values.length])),
+    page: { section, offset, limit, total: list.length, returned: entries.length,
+      remaining: Math.max(0, list.length - offset - entries.length), nextOffset: more ? offset + entries.length : null },
     entries: options.summary ? entries.map(describe) : entries,
-    reading: 'Discovery or partial page only. Read all required whole blocks and supporting sections (including global rules, flow, constraints, history, issues and verification guidance) from this snapshot before implementation. No context was removed from the full brief.',
-    next: `vibe brief ${brief.roots.join(' ')} --section <section> --offset <n> --limit ${limit} --snapshot ${snapshot}${brief.source.commit ? ` --ref ${brief.source.commit}` : ''}; omit view flags for the complete brief.` }
+    reading: 'Partial view. Read required blocks, applicable rules, issues, changes and verification guidance from this snapshot before acting.',
+    next: options.summary || more ? `${command} --offset ${options.summary ? offset : offset + entries.length} --limit ${limit}` : null }
 }
 
 export function renderBriefView(view) {
-  return `# BRIEF ${view.roots.join(' ')}\n> view:${view.view} | readingComplete:no | sourceComplete:${view.sourceComplete ? 'yes' : 'no'}\n\n\`\`\`json\n${JSON.stringify(view, null, 2)}\n\`\`\`\n\nend ${view.roots.join(' ')} view:${view.view} readingComplete:no snapshot:${view.snapshot}\n`
+  const { section, offset, returned, total } = view.page
+  const label = view.roots.join(' ')
+  const lines = [`# BRIEF ${label}`, `> view:${view.view} | readingComplete:no | sourceComplete:${view.sourceComplete ? 'yes' : 'no'} | ${section}: ${returned} of ${total} at ${offset}`]
+  if (view.view === 'summary') {
+    lines.push(`counts: ${JSON.stringify(view.counts)}`, `size: ${view.size.chars} chars`)
+    if (view.size.budget) lines.push(`size.budget.over: ${view.size.budget.over.join(', ') || '-'} | taskChars:${view.size.budget.taskChars} contextChars:${view.size.budget.contextChars} touches:${view.size.budget.touches}`)
+    lines.push(...view.entries.map(({ id, domain, name, reason, from, kind, code, chars }, i) =>
+      [offset + i, id ?? domain, name, reason ?? kind ?? code, from, chars + ' chars'].filter(value => value !== undefined).join(' ')))
+    lines.push(view.reading, 'Select decisions with --only ID-n,ID-n or --only always. Use --section sections --only ID for flow and constraints.')
+  } else lines.push(...view.entries.map(entry => pageText(section, entry)))
+  if (view.next) lines.push(`next: ${view.next}`)
+  return `${lines.join('\n')}\n\nend ${label} view:${view.view} readingComplete:no snapshot:${view.snapshot}\n`
 }
 
 export async function vibeFormat(options = {}) {

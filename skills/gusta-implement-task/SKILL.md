@@ -10,17 +10,17 @@ user-invocable: false
 **역할: 엔지니어.** SSOT·ARCH대로 구현한다. 기획 공백은 gusta-update-ssot, 기술 결정 누락은 gusta-create-task로 올리고 코드로 정하지 않는다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json` 요약만 본다(단위 세션은 brief). spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
+1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
 2. 쓰기·구현 전 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다. 구현은 배정된 하위 브랜치·작업 공간에서 한다(land·deploy·plan 제외). `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기·언어를 쓴다. `vibe format --section <절>`로 필요한 절만 본다.
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
-5. `vibe brief <ID> --summary`로 범위를 잡고 complete·`next`로 누락을 확인해 필요한 블록만 원문째 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
+5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 ## 1. 선택과 브리핑
-`work status --json`이 worker/group/reviewer이거나 남은 태스크를 맡긴 요청에 활성 묶음·todo `lane:`이 있으면 [작업 묶음 절차](references/work-group.md)를 따른다. 단독이면 `vibe status --tag <tag> --json`의 `runnable` 하나를 고른다.
+호스트가 배정했으면 그 태스크를 따른다. 직접 호출에서 `work status --json`이 worker/group/reviewer이거나 남은 태스크를 맡긴 요청에 활성 묶음·todo `lane:`이 있으면 [작업 묶음 절차](references/work-group.md)를 따른다. 단독이면 `vibe status --tag <tag> --json`의 `runnable` 하나를 고른다.
 - 직접 호출이면 먼저 `vibe beat --tag <tag> --mode pair`로 세션을 등록하고, 마치면 `--end`.
 - 선점·doing은 `vibe task start T### --tag <tag>`로만 한다(거절되면 다른 후보). 바뀐 doing은 첫 작업 커밋에 담는다. 시작 HEAD를 `$GUSTA_DIFF_BASE`로 둔다(반복기는 이미 설정).
-- brief(`vibe brief T###`, 단위 세션은 주어진 것)의 issues부터 처리한다 — `[x]`는 규칙이 아니고, `[?]`에 기대는 구현은 기획 결정이 먼저다.
+- 배정된 brief(직접 호출은 `vibe brief T###`)의 issues부터 처리하고 미룬 필수 블록은 표시된 명령으로 읽는다 — `[x]`는 규칙이 아니고, `[?]`에 기대는 구현은 기획 결정이 먼저다.
 
 ## 2. 신선도
 brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. 영향이 있으면 todo로 되돌리고(`vibe beat --tag <tag> --doing -`) `vibe log` 후 gusta-create-task로 갱신한다. 완료 전 관련 rev만 다시 확인한다.

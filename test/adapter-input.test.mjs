@@ -67,8 +67,10 @@ test('adapter: the limit counts decoded characters, not bytes; at the limit the 
   }
 })
 
+const source = { source: { kind: 'commit', commit: 'a'.repeat(40), dirty: [] }, complete: true, domains: [], issues: [], inbox: [], refs: { related: [], unfollowed: [], rejected: [], changed: [] } }
+
 test('a job within the limit is sent as it is; at one character over, its brief goes paged', () => {
-  const job = { role: 'unit', brief: { roots: ['T001'], tasks: [{ id: 'T001', content: '' }], decisions: [{ id: 'ARCH-1', via: [{ kind: 'always' }], text: 'x'.repeat(500) }], sections: [], history: [], referrers: [] } }
+  const job = { role: 'unit', brief: { ...source, roots: ['T001'], tasks: [{ id: 'T001', content: '' }], decisions: [{ id: 'ARCH-1', via: [{ kind: 'always' }], text: 'x'.repeat(500) }], sections: [], history: [], referrers: [] } }
   const length = JSON.stringify(job).length
   assert.deepEqual(adapterInput(job, { limit: length }), { input: JSON.stringify(job), job })
   const paged = adapterInput(job, { limit: length - 1 })
@@ -81,11 +83,11 @@ test('a job within the limit is sent as it is; at one character over, its brief 
 
 test('a refused job names its way out: split a task whose own decisions fill it, narrow the references that chain the rest in', () => {
   const decision = (id, via, size) => ({ id, domain: id.split('-')[0], via, text: 'x'.repeat(size) })
-  const job = (cited, chained) => ({ role: 'unit', brief: { taskId: 'T001', roots: ['T001'], tasks: [{ id: 'T001', content: '' }], sections: [], history: [], referrers: [],
-    decisions: [decision('ARCH-1', [{ kind: 'cited', from: 'T001' }], cited), decision('SEC-2', [{ kind: 'canonical', from: 'ARCH-1' }], chained), decision('API-3', [{ kind: 'requires', from: 'SEC-2' }], chained)] } })
+  const job = (cited, chained) => ({ role: 'unit', brief: { ...source, taskId: 'T001', roots: ['T001'], tasks: [{ id: 'T001', content: '' }], sections: [], history: [], referrers: [],
+    decisions: [decision('ARCH-1', [{ kind: 'cited', from: 'T001' }], cited), decision('SEC-2', [{ kind: 'requires', from: 'ARCH-1' }], chained), decision('API-3', [{ kind: 'requires', from: 'SEC-2' }], chained)] } })
   assert.match(adapterInput(job(4000, 10), { limit: 1000 }).error, /no model ran\. Split T001 so it cites fewer decisions/)
   const chained = adapterInput(job(10, 4000), { limit: 1000 })
-  assert.match(chained.error, /no model ran\. T001 cites 1 decision, but their →! and →= references chain in 2 more across 2 domains, so splitting T001 will not help\. Narrow the →= references/)
+  assert.match(chained.error, /no model ran\. T001 cites 1 decision, but their →! and →= references chain in 2 more across 2 domains, so splitting T001 will not help\. Inspect →! and →= .*Keep every required rule/)
   assert.deepEqual([chained.tooLarge.cited, chained.tooLarge.chained, chained.tooLarge.domains], [1, 2, 2])
 })
 
@@ -98,19 +100,25 @@ test('a brief over the limit keeps the task, the decisions it pulls and verifica
   assert.equal(sent.input, JSON.stringify(sent.job))
   const { decisions, tasks, verify, paged } = sent.job.brief
   assert.deepEqual([decisions.map((entry) => entry.id), tasks.map((task) => task.id), verify.task], [['ARCH-1'], ['T001'], ['node --version']])
-  assert.deepEqual(paged, { input: sent.paged.chars, limit: ADAPTER_INPUT_LIMIT, held: { decisions: 2, sections: 0, history: 0, referrers: 0 }, read: 'vibe brief T001 --summary' })
+  assert.equal(sent.paged.limit, ADAPTER_INPUT_LIMIT)
+  assert.equal(sent.paged.chars, JSON.stringify({ schemaVersion: 1, role: 'unit', workspace: root, tag: 'big1', brief }).length)
+  assert.deepEqual(paged.held, { decisions: 2 })
+  assert.equal(paged.read, `vibe brief T001 --ref ${brief.source.head}`)
+  assert.equal(sent.job.brief.readingComplete, false)
+  assert.equal(sent.job.brief.sourceComplete, true)
   const prompt = await agentPrompt(sent.job)
-  assert.match(prompt, new RegExp(`Paged brief: the whole input was ${sent.paged.chars} chars, over the ${ADAPTER_INPUT_LIMIT}-char limit`))
-  assert.match(prompt, /Held back, not removed: 2 decisions\. Before relying on a global rule, flow or constraint, run cliCommand vibe brief T001 --summary/)
+  assert.match(prompt, /Deferred whole blocks: 2 decisions/)
+  assert.ok(prompt.includes(paged.read))
+  assert.match(prompt, /--only always/)
   assert.match(prompt, /- ARCH-1 \[o\] runtime: node/)
   assert.doesNotMatch(prompt, /rule 0: x/)
   // ARCH-2, the verification rule, is held back as a decision but still reaches the session as guidance.
   assert.match(prompt, /- guidance: UI changes additionally run only affected Chromium specs\./)
   // The read the prompt names reaches the held rules from the same source.
   const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'brief', 'T001', ...args, '--json', '--target', root], { maxBuffer: 16 * 1024 * 1024 })).stdout)
-  const summary = await run('--summary')
+  const summary = await run('--ref', brief.source.head, '--summary')
   assert.equal(summary.counts.decisions, 3)
-  const page = await run('--section', 'decisions', '--offset', '2', '--limit', '1', '--snapshot', summary.snapshot)
+  const page = await run('--ref', brief.source.head, '--section', 'decisions', '--offset', '2', '--limit', '1', '--snapshot', summary.snapshot)
   assert.equal(page.entries[0].id, 'ARCH-3')
 })
 

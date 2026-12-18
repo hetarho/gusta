@@ -22,6 +22,7 @@ test('실행기는 lane을 같은 공간에 배정하고 전체 검수는 준비
   assert.deepEqual(result.attempts.map((entry) => entry.status), ['integrated', 'integrated', 'integrated', 'integrated'])
   const jobs = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
   const workers = jobs.filter((job) => job.role === 'worker')
+  for (const job of workers) assert.deepEqual(job.briefRoots, [job.taskId])
   assert.deepEqual(workers.map((job) => job.taskId).sort(), ['T001', 'T002', 'T003', 'T004', 'T005', 'T006'])
   assert.equal(jobs.filter((job) => job.role === 'reviewer').length, 4)
   const where = Object.fromEntries(workers.map((job) => [job.taskId, job.workspace]))

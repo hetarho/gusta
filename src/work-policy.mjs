@@ -56,8 +56,7 @@ export const isTestPath = (file) => TEST_FILE.some((pattern) => pattern.test(fil
 // stays near 40k chars and it touches at most 5 non-test paths. Advisory — planning splits over it.
 export const TASK_BUDGET = { briefChars: 40000, touches: 5 }
 // over[] names only what splitting the task can shrink: its own text and the decisions it pulls in
-// directly (taskChars). Context every task of the domain gets (always, the domain scope, referrers)
-// is contextChars: reported, never a reason to split.
+// directly (taskChars). Shared rules, reference chains and referrers count as contextChars.
 export function taskBudget({ briefChars, taskChars = briefChars, touches = [] }) {
   const code = touches.filter((item) => !isTestPath(item)).length
   const over = [...(taskChars > TASK_BUDGET.briefChars ? ['briefChars'] : []), ...(code > TASK_BUDGET.touches ? ['touches'] : [])]

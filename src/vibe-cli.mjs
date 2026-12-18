@@ -82,12 +82,12 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
     [--diff-base <sha>] [--timeout-ms 3600000] [--no-run-ms 120000] [--poll-ms 15000]
                                                 확인하지 못하면 통과가 아니라 unchecked: reason이 actions-not-run(인증된 조회에 실행 없음)·no-run-on-public-page(인증 없이
                                                 공개 페이지에 없음, 기본 대기 10분)·no-auth(인증 없음, 페이지 닫힘)·transport-failed(전송 실패)로 갈리고 hint·tried가 붙는다
-  vibe brief <T###|ID-n|ID|ID@rev ...> [--ref <commit>] [--deep] [--diff-base <task-start-sha>] [--json]
-    [--summary | --section tasks|decisions|sections|history|refs|referrers|inbox|issues|guidance] [--offset <n>] [--limit 20] [--snapshot <sha256>]
+  vibe brief <T###|ID-n|ID|ID@rev ...> [--ref <commit>] [--deep] [--full] [--diff-base <task-start-sha>] [--json]
+    [--summary | --section tasks|decisions|sections|history|refs|referrers|inbox|issues|guidance] [--only ID-n,ID-n|ID|always|required|dependencies|owners|referrer|cited|domain|changed|root] [--offset <n>] [--limit 20] [--snapshot <sha256>]
                                                 결정 원문 블록·필수 의존·전역 규칙·flow·constraints·stale base 이후 chg.
-                                                기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 마크다운이 기본이고 끝에 end 줄
+                                                기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 큰 마크다운은 블록 단위로 읽고 전체는 --full 또는 --json
   vibe format --section task|state|ssot|report|ideation|reading|settings|kit  FORMAT 발췌만
-  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
+  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
                                                 다른 세션(브랜치·커밋·pushed: 그 커밋이 원격에 있는지)·남은 일·추천 경로(route).
                                                 조정 브랜치(SETTINGS coord, 기본 gusta)를 원격과 맞춘 뒤 읽고, STATE에 남은 옛
                                                 active·inbox·log도 합쳐 보여 준다(coordination.legacy). runnable은 다른 생존 세션이
@@ -219,7 +219,7 @@ const allowed = {
   yammy: ['tag', 'hours', 'file', 'commit', 'remote', 'reason'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write'],
   loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model'],
-  ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'offset', 'limit', 'snapshot'], format: ['section'],
+  ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
   claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote'], inbox: ['tag', 'kind', 'ref', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
@@ -227,7 +227,7 @@ const allowed = {
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   sketch: ['port', 'ttl-ms', 'remote'],
 }
-const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async options => {
@@ -250,7 +250,7 @@ const actions = {
   },
   loop: async (options) => (await import('./vibe-loop.mjs')).vibeLoop(options),
   ci: async (options) => (await import('./vibe-ci.mjs')).vibeCIWait(options),
-  brief: async (options) => (await import('./vibe-brief.mjs')).vibeBrief(options),
+  brief: async (options) => (await import('./vibe-brief.mjs')).vibeBrief({ ...options, json: Boolean(options.json) }),
   format: async (options) => (await import('./vibe-brief.mjs')).vibeFormat(options),
   status: async (options) => (await import('./vibe.mjs')).vibeStatus(options),
   sync: async (options) => (await import('./vibe.mjs')).vibeSync(options),
@@ -365,7 +365,7 @@ export async function runVibeCLI(args) {
     // A brief is read by a model: markdown with an end line unless JSON is asked for.
     if (action === 'brief' && !options.json) {
       process.stdout.write(result.view ? (await import('./vibe-brief.mjs')).renderBriefView(result)
-        : (await import('./spec-context.mjs')).renderBrief(result))
+        : (await import('./spec-context.mjs')).renderBrief(options.full || options.deep ? result : (await import('./brief-delivery.mjs')).deliveryBrief(result)))
     } else if (action === 'sketch' && !options.json) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
     } else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)

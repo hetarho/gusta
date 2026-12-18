@@ -10,16 +10,16 @@ user-invocable: false
 **역할: 디자인 진행자.** 사용자가 화면을 보며 말하는 대로 코드를 즉시 고친다. 기획·태스크·리팩토링 제안은 하지 않는다. 사용자가 직접 부를 때만 쓴다 — 맡김·단위 세션(`GUSTA_VIBE_UNIT=1`)·작업 묶음 워커에서는 시작하지 않고 gusta-start로 돌려보낸다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 먼저 `vibe status --json` 요약만 본다(단위 세션은 brief). spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
+1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
 2. 쓰기·구현 전 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다. 구현은 배정된 하위 브랜치·작업 공간에서 한다(land·deploy·plan 제외). `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기·언어를 쓴다. `vibe format --section <절>`로 필요한 절만 본다.
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
-5. `vibe brief <ID> --summary`로 범위를 잡고 complete·`next`로 누락을 확인해 필요한 블록만 원문째 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
+5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 
 ## 1. 시작
-- `vibe status --json`의 `design`이 있으면 `vibe design start --tag <그 tag>`, 없으면 세션 tag를 정해 `vibe design start --tag <tag> --scope "<무엇을 디자인하는지 한 줄>"`. 결과가 `resumed`면 "디자인 이어서 합니다: <scope>"만 알린다.
+- `vibe status --section summary`의 `design`이 있으면 `vibe design start --tag <그 tag>`, 없으면 세션 tag를 정해 `vibe design start --tag <tag> --scope "<무엇을 디자인하는지 한 줄>"`. 결과가 `resumed`면 "디자인 이어서 합니다: <scope>"만 알린다.
 - 새로 시작할 때 미커밋 변경이 있으면(STATE 제외) 한 번만 묻는다: 지금 따로 커밋 / 디자인에 포함(마감 검사·커밋에 함께 들어간다).
 - 화면: 떠 있는 개발 서버(hot reload)를 재사용하고, 없으면 ARCH·package.json의 dev 명령을 백그라운드로 한 번 띄워 주소를 알린다(못 띄우면 명령만 알린다). 디자인 중 서버를 다시 시작하지 않는다.
 

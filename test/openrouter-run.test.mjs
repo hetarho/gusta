@@ -16,7 +16,7 @@ globalThis.fetch = async (url, options) => {
   const body = JSON.parse(options.body)
   const role = body.response_format.json_schema.name
   const data = JSON.parse(body.messages[1].content)
-  const record = { role, model: body.model, paths: data.files?.map(item => item.path), diff: data.diff, brief: data.brief }
+  const record = { role, model: body.model, paths: data.files?.map(item => item.path), diff: data.diff, brief: data.brief, task: data.files?.find(f => f.path.startsWith('spec/tasks/'))?.content }
   fs.appendFileSync(process.env.TEST_CALLS, JSON.stringify(record)+'\n')
   let result
   if (role === 'gusta_worker') {
@@ -117,8 +117,10 @@ test('a remote worker gets only the active task, and host verification stays pri
   const result = await runWork({ targetRoot: f.root, work: group.id, provider: 'openrouter', maxDispatches: 3, env: f.env })
   assert.equal(result.outcome, 'completed', JSON.stringify(result.failures))
   const [first, second, review] = await f.calls()
-  assert.match(first.brief, /implement T001/)
-  assert.match(second.brief, /implement T002/)
+  assert.match(first.task, /implement T001/)
+  assert.match(second.task, /implement T002/)
+  assert.doesNotMatch(first.brief, /implement T001/)
+  assert.doesNotMatch(second.brief, /implement T002/)
   assert.doesNotMatch(first.brief, /implement T002/)
   assert.doesNotMatch(second.brief, /implement T001/)
   assert.doesNotMatch(first.brief + second.brief, /local-check-only/)

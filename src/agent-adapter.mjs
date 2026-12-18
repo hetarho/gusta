@@ -6,6 +6,7 @@ import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
+import { deliveryBrief } from './brief-delivery.mjs'
 import { PROVIDERS, STRICT_MCP, withoutRouterKey } from './providers.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
@@ -134,8 +135,8 @@ export function codexSession(events) {
   return null
 }
 
-const DECIDE = 'If a planning decision that only the planner may make blocks you (a gap or contradiction in the SSOT), do not settle the policy in code: keep your edits, return outcome blocked with decision {question, options, recommendation}. Otherwise return decision with an empty question, empty options and empty recommendation.'
-const BRIEF = 'The brief holds your task files, the decision blocks they depend on (cited, required, referencing them, global rules), the flow·constraints of those domains, changes since a stale base and the verification commands: that is your reading scope. Do not re-read STATE, FORMAT, ARCH or other SSOT files. Open an original only for what its issues, unfollowed or related lines name and the task needs; complete:no means part of it is missing, so read that part before relying on it.'
+const DECIDE = 'SSOT gap or conflict needing a planner: preserve edits, return blocked with decision {question, options, recommendation}. Otherwise leave those fields empty.'
+const BRIEF = 'Use the supplied brief as your reading scope. Check issues and fetch only missing or deferred rules you need.'
 // A/B sessions once wrote helper scripts next to their worktree: scratch files stay inside it or in the OS temp dir.
 const CONFINE = 'Write only inside this workspace, your own git worktree (scratch files under a git-ignored path in it or in the OS temp dir), never in its parent folders.'
 // The one unconditional sentence every implementing role reads (unit, worker, variant, scaffold): the CLI stops
@@ -154,20 +155,52 @@ const TASK_CHECKS = [
   'Reuse existing evidence. Add a small deterministic test with small fixtures only for a real gap. Classify tests by isolation and dependencies.',
 ].join('\n')
 
-// The brief reaches the model as markdown ahead of the assignment JSON: inside JSON every newline
-// and quote of the decision text would be escaped. The payload adapters receive is unchanged.
-// `## verify` renders every verify field but the decision it came from, so only that stays in the JSON.
-function splitBrief(job) {
-  if (!job.brief?.decisions || !job.brief.roots) return { data: job, text: '' }
-  const { tasks, decisions, sections, domains, history, refs, referrers, inbox, issues, verify, paged, ...meta } = job.brief
-  const brief = { ...meta, ...(verify?.decision ? { verify: { decision: verify.decision } } : {}) }
-  return { data: { ...job, brief }, text: `${paged ? `${pagedText(paged)}\n` : ''}Brief (reading scope):\n${renderBrief(job.brief)}\n` }
+// Tool configuration, usage logs and session handles belong to the runner.
+// In the model's copy each request, note and finding has one home.
+function assignmentData(job) {
+  const { allowTools, sessionFile, usageMeasurement, observe, headlessMcp, secrets, permissionMode, dispatchId, resume, route, ...data } = job
+  if (job.role === 'unit' && job.status) {
+    // Scheduling and unrelated planning queues are host decisions. A planning
+    // recovery still needs the dependency rows it will edit.
+    const { cfg, settings, design, counts, task, issues, route, remaining } = job.status
+    const planning = ['split', 'blocked-task'].includes(job.recovery?.reason)
+    data.status = { cfg, settings, design, counts, route,
+      ...(planning ? { remaining } : {}),
+      ...(task && !job.brief?.tasks?.length ? { task } : {}),
+      ...(issues?.length ? { issues: task ? issues.filter(entry => !entry.id || entry.id === task.id) : issues } : {}) }
+  }
+  if (job.role === 'unit' && job.recovery) {
+    const { reason, ...details } = job.recovery
+    // recoveryText already carries these fields verbatim.
+    const shown = { request: ['request'], 'land-conflict': ['conflicts'], 'spec-gate': ['violations'], interrupted: ['next'] }
+    for (const key of shown[reason] ?? []) delete details[key]
+    data.recovery = { reason, ...details }
+  }
+  if (job.role === 'worker' && job.directive?.note) {
+    const { note, ...directive } = job.directive
+    if (Object.keys(directive).length) data.directive = directive
+    else delete data.directive
+  }
+  return data
 }
 
-// A brief over the host's input limit (adapter-input.mjs) carries only what the task pulls itself.
-function pagedText({ input, limit, held, read }) {
-  const left = Object.entries(held).filter(([, count]) => count).map(([section, count]) => `${count} ${section}`).join(', ')
-  return `Paged brief: the whole input was ${input} chars, over the ${limit}-char limit, so below are only your task files, the decisions they cite or require, and verification. Held back, not removed: ${left || 'nothing else'}. Before relying on a global rule, flow or constraint, run cliCommand ${read} and read the pages your task needs with its next command (--section decisions|sections|history|referrers). Never print the whole brief: it does not fit.`
+function splitBrief(job) {
+  const data = assignmentData(job)
+  if (!job.brief?.decisions || !job.brief.roots) return { data, text: '' }
+  const page = deliveryBrief(job.brief)
+  const { taskId, cfg, freshness, verify, correction, directive, source } = page
+  // Keep identifiers for follow-up reads. Task headers, checks, sources and
+  // omissions are already in Markdown. Preserve notes unique to the brief.
+  data.brief = { taskId, cfg, freshness, ...(source.commit ? { commit: source.commit } : {}),
+    ...(verify?.decision ? { verify: { decision: verify.decision } } : {}),
+    ...(correction && JSON.stringify(correction) !== JSON.stringify(job.correction) ? { correction } : {}),
+    ...(directive && JSON.stringify(directive) !== JSON.stringify(job.directive) ? { directive } : {}) }
+  if (page.diffBase === data.diffBase) delete data.diffBase
+  if (job.role === 'worker') {
+    if (JSON.stringify(verify?.task) === JSON.stringify(data.taskVerify)) delete data.taskVerify
+    if (JSON.stringify(verify?.unit) === JSON.stringify(data.verify)) delete data.verify
+  }
+  return { data, text: `Brief (reading scope):\n${renderBrief(page)}\n` }
 }
 
 // What a recovery unit inherits: the blocker, the unfinished attempt the host kept aside, or the
@@ -226,8 +259,9 @@ export async function agentPrompt(job, provider = 'claude') {
     const routed = await unitSkills(job, root)
     const recovery = recoveryText(job.recovery, job.tag, root)
     const limit = job.timeLimit ? ` The host cuts this unit after ${job.timeLimit.minutes} minutes (${job.timeLimit.cutAt}) and hands uncommitted work to a fresh unit; write measurements and findings into the task result as you go.` : ''
+    const { text, data } = splitBrief(job)
     // Without this note Codex units re-read the installed gusta-start first.
-    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit}\n${routed.text ? CHECK_LIMITS : TASK_CHECKS}\nUse cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${splitBrief(job).text}Assignment JSON:\n${JSON.stringify(splitBrief(job).data)}`
+    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit}\n${routed.text ? CHECK_LIMITS : TASK_CHECKS}\nUse cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${text}Assignment JSON:\n${JSON.stringify(data)}`
   }
   if (job.role === 'scout') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('탐색은 workspace·prompt와 새 세션이 필요합니다.')
@@ -260,11 +294,10 @@ export async function agentPrompt(job, provider = 'claude') {
   }
   const root = await promptSkillRoot(job.workspace, provider)
   const name = job.role === 'worker' ? 'gusta-implement-task' : 'gusta-review-task'
-  const skill = await readFile(new URL(`../skills/${name}/SKILL.md`, import.meta.url), 'utf8')
-  const reference = job.role === 'worker' ? await readFile(new URL('../skills/gusta-implement-task/references/work-group.md', import.meta.url), 'utf8') : ''
+  const skill = await bundledSkill(name)
   // A fresh session after a usage limit or a time limit moved the work to another tool: the earlier progress.
   const carried = job.role === 'worker' && job.directive?.note ? `Earlier progress on this assignment: ${job.directive.note}\n` : ''
-  return `${override}\n${job.brief ? `${BRIEF}\n` : ''}${carried}For gusta CLI reads, use the provided cliCommand executable/arguments followed by boardCommand or other read-only arguments. This selects the current package; do not download an older CLI with npx.\n\nApply this bundled skill subject to the host-owned steps above (relative links under ${root}/${name}/):\n${skill}\n${reference}\n\n${assignment}`
+  return `${override}\n${job.brief ? `${BRIEF}\n` : ''}${carried}Use cliCommand with boardCommand or other read-only arguments. Do not download another CLI.\n\nApply this bundled skill subject to the host-owned steps above (relative links under ${root}/${name}/):\n${skill}\n\n${assignment}`
 }
 
 const WORKER_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep']

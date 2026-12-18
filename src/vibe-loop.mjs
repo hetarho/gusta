@@ -13,7 +13,7 @@ import { readVerification, vibeBrief } from './vibe-brief.mjs'
 import { adapterInput } from './adapter-input.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
-import { vibeCIWait } from './vibe-ci.mjs'
+import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { designOf } from './interactive-state.mjs'
 import { readTimings, recordTiming, timingKey, measured, workingTree, taskCheckRows, taskCheckSummary } from './check-cache.mjs'
@@ -296,7 +296,13 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
         const failure = code !== 0 && !stopped ? parseFailure(output) : null
         resolve({ dispatch: id, exitCode: code, stopped, error: error ?? (failure ? `${failure.kind}: ${failure.message}` : null), result, usage, checks, session: session?.trim() ?? null, log: logPath, ...(failure ? { failure } : {}), ...(sent.paged ? { paged: sent.paged } : {}) })
       }
-      child.stdout.on('data', (chunk) => { append(chunk); output += chunk; if (output.length > 1024 * 1024) stop('output-limit') })
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (chunk) => {
+        if (stopped === 'output-limit') return
+        if (output.length + chunk.length > 1024 * 1024) { stop('output-limit'); return }
+        append(chunk)
+        output += chunk
+      })
       child.on('error', (error) => finish(127, error.message))
       child.on('close', (code) => finish(code ?? 1))
       child.stdin.on('error', () => {})
@@ -357,7 +363,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
-    sleep: (ms, signal) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true }) }),
+    sleep: interruptibleSleep, finishUsageRun,
     tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: settings.agents }), ...injected }
@@ -634,10 +640,11 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   // Notices for the owner (judgment waiting, run finished) never hold up or fail the run: the hook
   // runs alongside the next unit, a write error only reaches stderr, and the run waits for them once.
-  const deliveries = []
+  const deliveries = new Set()
   const notify = (send) => {
     const sent = send().catch((caught) => { process.stderr.write(`loop notification failed: ${caught.message}\n`) })
-    deliveries.push(sent)
+    deliveries.add(sent)
+    sent.finally(() => deliveries.delete(sent))
     return sent
   }
   const stateFile = path.join(root, 'spec/STATE.md')
@@ -1970,6 +1977,31 @@ export async function vibeLoop(options = {}, injected = {}) {
     else { reason = 'failed'; error = caught.message; await event('failed', { error }) }
   }
   finally {
+    try {
+      await finalizeRun()
+    } catch (caught) {
+      // Even an unexpected reporting failure must leave a terminal signal for
+      // the independent watcher. Resource release below also runs on I/O errors.
+      await atomicJSON(path.join(directory, 'terminal.json'), { ...snapshot(), running: false, status: 'failed', error: caught.message })
+      throw caught
+    } finally {
+      clearInterval(watcher)
+      process.off('SIGINT', interrupted)
+      process.off('SIGTERM', interrupted)
+      if (watching) await watching
+      if (awake) await vibeAwake({ targetRoot: root, stop: true }).catch(async (caught) => {
+        operationalErrors.push({ operation: 'awake-end', error: caught.message })
+        await event('metadata-error', { operation: 'awake-end', error: caught.message })
+      })
+      await releaseLoop(lock, runId)
+    }
+    // Every terminal state ends with one summary for the owner, after the lock is free.
+    await Promise.all(deliveries)
+    const closed = { ...snapshot(), report: await present(reportPath) ? report : null }
+    const waiting = { state: await readFile(stateFile, 'utf8').catch(() => ''), inbox: await inboxNow().then((entries) => entries.map((entry) => entry.line), () => []) }
+    await notify(async () => finishedEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, finishedSummary(closed, waiting)))
+  }
+  async function finalizeRun() {
     ended = reason
     // No phase check outlives the run or holds the heavy lock the closing gate takes.
     await stopPhase().catch((caught) => event('phase-gate-error', { error: caught.message }))
@@ -1988,7 +2020,13 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
     }
     // Also report preflight/no-work exits, before the owned spec report exists.
-    if (measurementRun) measurement = await finishUsageRun(measurementRun, dispatches.length)
+    if (measurementRun) {
+      try { measurement = await deps.finishUsageRun(measurementRun, dispatches.length) }
+      catch (caught) {
+        measurement = { status: 'unavailable', error: caught.message }
+        await event('measurement-error', { error: caught.message })
+      }
+    }
     if (initialized) {
       await suggestSlowChecks()
       // Always persist the final reason and commit the owned report, including failures.
@@ -2024,10 +2062,6 @@ export async function vibeLoop(options = {}, injected = {}) {
         await (await openIntegration(context)).close({ tag: options.tag, empty: !changed.length, reason: reason ?? 'session-stopped' }).catch((caught) => event('integration-close-error', { error: caught.message }))
       }
     }
-    if (awake) await vibeAwake({ targetRoot: root, stop: true }).catch(async (caught) => {
-      operationalErrors.push({ operation: 'awake-end', error: caught.message })
-      await event('metadata-error', { operation: 'awake-end', error: caught.message })
-    })
     // After the last push: this loop's wip/<tag> and merged work leftovers (prune-branches). A failed
     // loop keeps its snapshot for recovery; a prune error is reported, never a loop failure.
     if (initialized && !error) pruned = await deps.prune({ ...options, targetRoot: root, tag: options.tag }).catch((caught) => ({ ok: false, error: caught.message }))
@@ -2052,12 +2086,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       await event('failed', { operation: 'final-state', error: caught.message })
       // Separate fallback lets status/supervision recognize a failed final manifest write.
       await atomicJSON(path.join(directory, 'terminal.json'), { ...snapshot(), running: false, status: 'failed', error: error ?? caught.message })
-    } finally { process.off('SIGINT', interrupted); process.off('SIGTERM', interrupted); await releaseLoop(lock, runId) }
-    // Every terminal state ends with one summary for the owner, after the lock is free.
-    await Promise.all(deliveries)
-    const closed = { ...snapshot(), report: await present(reportPath) ? report : null }
-    const waiting = { state: await readFile(stateFile, 'utf8').catch(() => ''), inbox: await inboxNow().then((entries) => entries.map((entry) => entry.line), () => []) }
-    await notify(async () => finishedEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, finishedSummary(closed, waiting)))
+    }
   }
   const terminalEvent = await readJSON(plan.notification.terminalEvent).catch(() => null)
   return { ...plan, verify, batchVerify, requiredVerificationTiers, sessionWorkspace, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), limits: { ...plan.limits, maxHours: hours }, deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, gate: gateState(), ...receipt(), notification: { ...plan.notification, ...(terminalEvent?.runId === runId ? { delivery: terminalEvent.delivery, deliveredToHook: terminalEvent.deliveredToHook, receipt: terminalEvent.receipt } : {}) }, runId, ok: !error && !operationalErrors.length && reason !== 'session-failures', reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, appliedConfig, configHistory, units: count, report: await present(reportPath) ? report : null, pruned, codePushed, priorityTask, recovery, manifest, ...(secretLeaks.length ? { secretLeaks } : {}), ...(secretLeak ? { secretLeak } : {}),

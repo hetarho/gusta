@@ -36,7 +36,7 @@ async function assignment(job, provider) {
   const skill = writing ? 'gusta-implement-task' : 'gusta-review-task'
   const body = skillBody(await readFile(new URL(`../skills/${skill}/SKILL.md`, import.meta.url), 'utf8'))
   const guidance = writing
-    ? 'Implement only taskId. Return complete UTF-8 replacements in files for changed paths from the supplied files array only. null input content means a new file. Include the task acceptance and result. Report checks as not run. Only the host runs checks, commits and submits. If blocked return files [] and a reason. Use empty strings and [] for an unused decision.'
+    ? 'Implement only taskId. Its editable task is in files. Return complete UTF-8 replacements in files for changed paths from the supplied files array only. null input content means a new file. Include the task acceptance and result. Report checks as not run. Only the host runs checks, commits and submits. If blocked return files [] and a reason. Use empty strings and [] for an unused decision.'
     : 'Review the exact submitted diff against the task and rules. Request changes with evidence when incomplete. Approve only when supported. Never report a test as run by you.'
   const context = writing ? await workerContext(job) : { data: await reviewContext(job) }
   return { ...context, instruction: `${guidance}\nApply the following GUSTA skill where compatible with these constraints.\n${body}` }

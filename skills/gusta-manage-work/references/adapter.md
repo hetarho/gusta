@@ -21,7 +21,7 @@ JSON 객체 한 줄이다:
 - `instruction`: 역할과 완료 절차. command 어댑터의 worker는 commit까지, reviewer는 결과 JSON 반환까지 한다. submit/review-finish는 runner 몫이니 호출하지 않는다.
 - `verify`: 단위 통합 검증 명령 배열, `taskVerify`: 태스크 제출 때 호스트가 실행할 명령 배열(빈 배열 가능). `cliCommand`: 현재 패키지 CLI의 실행 파일과 절대 경로 인자 배열 — 여기에 `boardCommand`를 이어 붙여 최신 상태를 읽는다.
 - `correction`: 수정 요청 재배정이면 이전 리뷰와 findings, 아니면 null.
-- `mode`: `autopilot`이면 질문에 답할 사람이 없다. `resume`: 이어 쓸 세션 ID(없으면 null), `sessionFile`: 새 세션 ID를 알게 되는 즉시 써 둘 파일. `directive`: 조정자 메모나 timeout 뒤 이어 가기 안내(`note`). `allowTools`: 워커가 묻지 않고 실행할 도구 규칙. `brief`: 태스크·결정 원문 블록(필수 의존·전역 규칙 포함)·flow·constraints·history·출처(경로·rev·sha256)·issues·검증 명령. `risk`: 리뷰어에게 넘기는 위험 이유.
+- `mode`: `autopilot`이면 질문에 답할 사람이 없다. `resume`: 이어 쓸 세션 ID(없으면 null), `sessionFile`: 새 세션 ID를 알게 되는 즉시 써 둘 파일. `directive`: 조정자 메모나 timeout 뒤 이어 가기 안내(`note`). `allowTools`: 워커가 묻지 않고 실행할 도구 규칙. `brief`: 태스크·결정 원문·출처·issues·검증 명령. `brief.paged`가 있으면 `read`에 `--only <must>`와 필요한 선택자를 각각 붙여 미룬 블록을 읽는다. `sourceComplete`는 원본 검사 결과다. `risk`: 리뷰어에게 넘기는 위험 이유.
 - `review`: 리뷰 배정이면 id, submissionId, commit, baseCommit, workspace, owner. 아니면 null.
 
 ## stdout

@@ -133,7 +133,7 @@ export async function laneAdapter(setup, log) {
   await writeFile(adapter, `import fs from 'node:fs'; import {execFileSync} from 'node:child_process';
 let input=''; for await(const chunk of process.stdin) input+=chunk;
 const job=JSON.parse(input);
-fs.appendFileSync(process.env.GUSTA_TEST_LOG, JSON.stringify({role:job.role,taskId:job.taskId,tasks:job.tasks,workspace:job.workspace})+'\\n');
+fs.appendFileSync(process.env.GUSTA_TEST_LOG, JSON.stringify({role:job.role,taskId:job.taskId,tasks:job.tasks,briefRoots:job.brief?.roots,workspace:job.workspace})+'\\n');
 if(job.role==='worker') {
  const file='spec/tasks/'+job.taskId+'.lane.md';
  fs.writeFileSync(file, fs.readFileSync(file,'utf8').replace('- [ ]','- [v]')+'- outcome: implemented\\n- at: -\\n- verified: fixture\\n- limits: -\\n');

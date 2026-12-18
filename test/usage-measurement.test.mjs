@@ -287,3 +287,20 @@ test('enabled work run exposes unsupported custom adapter and interrupted covera
   await workRunHost(files, { runWork: async () => result })
   assert.equal(JSON.parse(await readFile(resultFile, 'utf8')).measurement.reportFile, result.measurement.reportFile)
 })
+
+test('a failed usage report does not keep the loop lock, listeners or watcher alive', async t => {
+  const { root } = await loopFixture(t, 0)
+  await vibeSettings({ root, set: ['usage-measurement=true'] })
+  await git(root, 'add', 'spec/SETTINGS.md')
+  await git(root, 'commit', '-qm', 'enable usage')
+  const listeners = () => ['SIGTERM', 'SIGINT'].map(sig => process.listenerCount(sig))
+  const before = listeners()
+  const result = await vibeLoop({ targetRoot: root, tag: 'm063', provider: 'claude' }, {
+    preflight: async () => ({ ok: true, checks: [] }),
+    finishUsageRun: async () => { throw new Error('measurement fault') },
+  })
+  assert.equal(result.measurement.status, 'unavailable')
+  assert.equal(JSON.parse(await readFile(result.manifest, 'utf8')).running, false)
+  assert.deepEqual(listeners(), before)
+  await assert.rejects(readFile(path.join(root, '.git/gusta-vibe-loop.lock')), { code: 'ENOENT' })
+})

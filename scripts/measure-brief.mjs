@@ -10,6 +10,7 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import path from 'node:path'
+import { deliveryBrief } from '../src/brief-delivery.mjs'
 import { assembleBrief, commitSource, renderBrief } from '../src/spec-context.mjs'
 import { parseSsot, references, refId, quoteLine, quoteFields, splitRefs, sections } from '../src/spec-format.mjs'
 
@@ -64,6 +65,7 @@ for (const id of tasks) {
   }
   const built = {}
   for (const [key, options] of Object.entries(VARIANTS)) built[key] = await assembleBrief({ source, roots: [id], ...options })
+  built.delivery = deliveryBrief(built.brief)
   const text = { old: content + old.join('\n'), closure: content + [...closure].map((ref) => block(ref).text).join('\n'), ...Object.fromEntries(Object.entries(built).map(([key, brief]) => [key, renderBrief(brief)])) }
   rows.push({ id, complete: built.brief.complete, unfollowed: built.brief.refs.unfollowed.length,
     decisions: { old: cited.length, closure: closure.size, ...Object.fromEntries(Object.entries(built).map(([key, brief]) => [key, brief.decisions.length])) },
@@ -72,7 +74,7 @@ for (const id of tasks) {
     oldLostBlocks: cited.filter((ref, index) => flat(old[index]) !== flat(block(ref).text)).length, text })
 }
 
-const KEYS = ['old', 'closure', ...Object.keys(VARIANTS)]
+const KEYS = ['old', 'closure', ...Object.keys(VARIANTS), 'delivery']
 if (args.includes('--tokens')) {
   const script = 'import json,sys,tiktoken\nenc=tiktoken.get_encoding("o200k_base")\nprint(json.dumps([len(enc.encode(t)) for t in json.load(sys.stdin)]))'
   const child = execute('python3', ['-c', script], { maxBuffer: 64 * 1024 * 1024 })
@@ -100,9 +102,10 @@ const median = (pick) => { const values = rows.map(pick).sort((a, b) => a - b); 
 const summary = { tasks: rows.length, commit, incomplete: rows.filter((row) => !row.complete).map((row) => row.id), oldLostBlocks: sum((row) => row.oldLostBlocks),
   chars: Object.fromEntries(['docs', ...KEYS].map((key) => [key, { sum: sum((row) => row.chars[key]), median: median((row) => row.chars[key]) }])),
   decisions: Object.fromEntries(KEYS.map((key) => [key, sum((row) => row.decisions[key])])) }
+if (args.includes('--tokens')) summary.tokens = Object.fromEntries(KEYS.map(key => [key, { sum: sum(row => row.tokens[key]), median: median(row => row.tokens[key]) }]))
 if (args.includes('--json')) process.stdout.write(`${JSON.stringify({ summary, rows }, null, 2)}\n`)
 else {
-  process.stdout.write(`| task | 0.5 docs | ≤0.6 brief | all refs | ${Object.keys(VARIANTS).join(' | ')} |\n|---|${'---:|'.repeat(3 + Object.keys(VARIANTS).length)}\n`)
+  process.stdout.write(`| task | 0.5 docs | ≤0.6 brief | all refs | ${KEYS.slice(2).join(' | ')} |\n|---|${'---:|'.repeat(1 + KEYS.length)}\n`)
   for (const row of rows) process.stdout.write(`| ${row.id} | ${row.chars.docs} | ${KEYS.map((key) => `${row.chars[key]} (${row.decisions[key]})`).join(' | ')} |\n`)
   process.stdout.write(`${JSON.stringify(summary)}\n`)
 }

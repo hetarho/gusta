@@ -203,7 +203,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
 
   // inclusion
   const included = new Map()
-  const queue = []
+  const queue = new Set()
   const rejected = new Map()
   const add = async (id, kind, from) => {
     const domain = id.split('-')[0]
@@ -221,7 +221,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     }
     if (!entry.via.some((via) => via.kind === kind && via.from === from)) entry.via.push({ kind, from })
     if (!NO_HOP.has(kind) && !entry.strong) entry.strong = true
-    if (entry.expanded !== 'strong') queue.push(entry)
+    if (entry.expanded !== 'strong') queue.add(entry)
     return true
   }
   const addDomain = async (domain, kind, from) => {
@@ -246,8 +246,10 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     if (!found) missing(ref, from, true)
   }
   const drain = async () => {
-    while (queue.length) {
-      const entry = queue.shift()
+    // Multiple incoming edges need one expansion at the strongest pending level.
+    // A block upgraded after its turn can still rejoin the end of the set.
+    for (const entry of queue) {
+      queue.delete(entry)
       const level = deep || entry.strong ? 'strong' : entry.via.every((via) => via.kind === 'referrer') ? 'context' : 'weak'
       if (entry.expanded && EXPANSION.indexOf(entry.expanded) >= EXPANSION.indexOf(level)) continue
       entry.expanded = level
@@ -507,24 +509,6 @@ function ranges(ids) {
   return out.map((entry) => `${entry.domain}-${entry.from}${entry.to > entry.from ? `–${entry.to}` : ''}`).join(' ')
 }
 
-// What a task pulls into its brief itself: the decisions it cites (directly or through changes
-// since its base) and what those or the task text require or are canonical for. What a global
-// rule, the domain scope, a referrer or a flow·constraints section requires is context every task
-// of the domain gets. The set holds the task IDs too.
-const PULLED = new Set(['cited', 'root', 'changed'])
-export function taskPulled(brief) {
-  const own = new Set(brief.tasks.map((task) => task.id))
-  for (let grew = true; grew;) {
-    grew = false
-    for (const entry of brief.decisions) {
-      if (own.has(entry.id) || !entry.via.some((via) => PULLED.has(via.kind) || (TYPED.has(via.kind) && own.has(via.from)))) continue
-      own.add(entry.id)
-      grew = true
-    }
-  }
-  return own
-}
-
 // Markdown for a model to read: verbatim blocks grouped by domain, provenance on each header,
 // issues first, and an end line whose absence means the output was cut.
 export function renderBrief(brief) {
@@ -534,7 +518,18 @@ export function renderBrief(brief) {
     ? `commit:${short(brief.source.commit)}`
     : `${brief.source.kind}${brief.source.head ? ` head:${short(brief.source.head)}` : ''}${brief.source.dirty.length ? ` dirty:${brief.source.dirty.join(',')}` : ''}`
   out.push(`# BRIEF ${label}`)
-  out.push(`> source:${source} | complete:${brief.complete ? 'yes' : 'no'} | decisions:${brief.decisions.length} | unfollowed:${brief.refs.unfollowed.length}${brief.scope ? ` | scope:${brief.scope.value} (${brief.scope.source})` : ''}${brief.always ? ` | always:${brief.always.ids.join(' ') || '-'} (${brief.always.source})` : ''}`)
+  const state = brief.paged ? `readingComplete:no | sourceComplete:${brief.sourceComplete ? 'yes' : 'no'}` : `complete:${brief.complete ? 'yes' : 'no'}`
+  out.push(`> source:${source} | ${state} | decisions:${brief.decisions.length}${brief.paged ? '' : ` | unfollowed:${brief.refs.unfollowed.length}`}${brief.scope ? ` | scope:${brief.scope.value} (${brief.scope.source})` : ''}${brief.always ? ` | always:${brief.always.ids.join(' ') || '-'} (${brief.always.source})` : ''}`)
+  if (brief.paged) {
+    const { held, read, must, owners } = brief.paged
+    const pending = Object.keys(held).filter(key => ['tasks', 'issues', 'inbox', 'history', 'guidance'].includes(key))
+    out.push('', `Paged brief. Deferred whole blocks: ${Object.entries(held).map(([key, count]) => `${count} ${key}`).join(', ') || 'extra provenance'}.`,
+      `Fetch with ${read} and a selector.`)
+    if (pending.length) out.push(`Read before acting: --section ${pending.join(', --section ')} (one section per call).`)
+    if (must) out.push(`Read remaining citations and requirements: --only ${must}`)
+    if (owners) out.push(`Direct canonical owners: --only ${owners}`)
+    out.push('Read applicable →! and →= targets (--only ID-n,ID-n), rules (--only always, --only ID, --only referrer) and flow/constraints (--section sections --only ID). Locate with --summary. Use --section <name> for other pages.')
+  }
   if (brief.issues.length) {
     out.push('', '## issues')
     for (const entry of brief.issues) out.push(`- ${entry.level} ${entry.code}: ${entry.message}`)

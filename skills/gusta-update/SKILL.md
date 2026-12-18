@@ -11,7 +11,7 @@ user-invocable: false
 
 ## 1. 시작 조건
 - 미커밋 변경은 보존하고 멈춘다.
-- `vibe status --json`에 `design`이 있으면 디자인이 끝났는지 먼저 묻는다.
+- `vibe status --section summary`에 `design`이 있으면 디자인이 끝났는지 먼저 묻는다.
 - 이 checkout의 `vibe loop`·`work run`이 끝난 뒤 업데이트한다.
 - 맡김 세션에서는 업데이트하지 않고 `vibe inbox add --kind parked`로 남긴다.
 - 최신 land에서 자기 소유 하위 브랜치를 만든다(land 미정·current면 현재 HEAD 기준). land 밖 커밋이 이 업데이트뿐인 작업 브랜치는 이어 쓴다.

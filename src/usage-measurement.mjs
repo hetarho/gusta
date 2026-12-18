@@ -39,7 +39,8 @@ export function usageCollector(provider, model = null) {
     if (provider === 'claude') {
       if (typeof event.message?.model === 'string') models.add(event.message.model)
       if (event.type === 'result' || (event.type === undefined && event.usage)) {
-        terminal = event
+        // Keep counters only. A result can carry the full model answer and tool output.
+        terminal = { usage: event.usage && tokens(event.usage, provider), subtype: event.subtype, total_cost_usd: event.total_cost_usd }
         if (event.subtype !== undefined && typeof event.subtype !== 'string') malformed = true
         completed = !event.is_error && !(typeof event.subtype === 'string' && event.subtype.startsWith('error'))
       } else if (event.type === 'assistant' && event.message?.usage && typeof event.message.id === 'string') {
@@ -68,11 +69,11 @@ export function usageCollector(provider, model = null) {
     },
     finish({ ok = false, resumed = false } = {}) {
       if (!streamEnded) { observe(partial); partial = ''; streamEnded = true }
-      const zeroedCrash = terminal?.subtype === 'error_during_execution' && terminal.usage && Object.values(tokens(terminal.usage, provider)).every((value) => value === null || value === 0)
+      const zeroedCrash = terminal?.subtype === 'error_during_execution' && terminal.usage && Object.values(terminal.usage).every((value) => value === null || value === 0)
       const hasTerminalUsage = terminal?.usage && !zeroedCrash
       const source = provider === 'claude' ? hasTerminalUsage ? 'result.usage' : messages.size ? 'assistant.usage' : 'missing'
         : terminalTurn ? 'turn.completed' : cumulative ? 'token_count.total' : lastTurn ? 'token_count.last' : 'missing'
-      let measured = provider === 'claude' ? hasTerminalUsage ? tokens(terminal.usage, provider) : messages.size ? { ...merge([...messages.values()]), output: null } : blank()
+      let measured = provider === 'claude' ? hasTerminalUsage ? { ...terminal.usage } : messages.size ? { ...merge([...messages.values()]), output: null } : blank()
         : terminalTurn ?? cumulative ?? lastTurn ?? blank()
       const recoverInput = provider === 'claude' && terminal && !completed && messages.size
       if (recoverInput) {
@@ -87,11 +88,12 @@ export function usageCollector(provider, model = null) {
       const reported = terminal?.total_cost_usd
       const reportedUsd = typeof reported === 'number' && Number.isFinite(reported) && reported >= 0 ? reported : null
       const known = FIELDS.some((key) => measured[key] !== null)
-      const peaks = [...messages.values()].map((message) => message.processedInput).filter((value) => value !== null)
+      let peak = null
+      for (const { processedInput } of messages.values()) if (processedInput !== null) peak = Math.max(peak ?? 0, processedInput)
       // The first request carries only the fixed context and the prompt: what a session costs before it works.
-      const first = messages.size ? [...messages.values()][0].processedInput : null
+      const first = messages.values().next().value?.processedInput ?? null
       return { tokens: measured, source, models: [...models], status: !known ? 'missing' : ok && completed && !malformed && !['assistant.usage', 'token_count.total', 'token_count.last'].includes(source) ? 'complete' : 'partial',
-        requests: { observed: messages.size || null, peakProcessedInput: peaks.length ? Math.max(...peaks) : null, firstProcessedInput: first, scope: 'observed main-loop assistant message IDs; not inferred from totals' },
+        requests: { observed: messages.size || null, peakProcessedInput: peak, firstProcessedInput: first, scope: 'observed main-loop assistant message IDs; not inferred from totals' },
         reportedUsd, usdScope: reportedUsd === null ? 'unreported' : resumed ? 'session-cumulative-unknown-baseline' : 'provider-reported',
         tokenScope: provider === 'claude' ? 'main-loop' : cumulativeTokens ? 'session-cumulative' : 'last-provider-turn', malformed, streamComplete: ok && completed && !malformed,
         ...(cumulativeTokens ? { cumulativeTokens } : {}),
@@ -159,7 +161,7 @@ export function aggregateUsage(records, expectedInvocations) {
     invocations: expectedInvocations, recordedInvocations: unique.length, missingInvocations: Math.max(0, expectedInvocations - unique.length), sessions,
     status: unique.length === expectedInvocations && unique.every((record) => record.status === 'complete' && FIELDS.every((key) => record.tokens[key] !== null)) ? 'complete' : 'partial', totals,
     requests: { observed: requestCounts.length ? requestCounts.reduce((a, b) => a + b, 0) : null, reportedInvocations: requestCounts.length,
-      peakProcessedInput: peaks.length ? Math.max(...peaks) : null, scope: 'observed main-loop assistant messages only; unavailable for unsupported streams' },
+      peakProcessedInput: peaks.length ? peaks.reduce((max, n) => Math.max(max, n)) : null, scope: 'observed main-loop assistant messages only; unavailable for unsupported streams' },
     sessionBreakdown: [...new Set(unique.map((record) => record.session))].map((session) => {
       const entries = unique.filter((record) => record.session === session)
       return { session, provider: entries[0].provider, invocations: entries.length, roles: [...new Set(entries.map((entry) => entry.role))],

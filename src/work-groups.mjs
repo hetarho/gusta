@@ -509,17 +509,17 @@ export async function workBrief(options) {
   return briefFor(context, group, attempt)
 }
 
-async function briefFor(context, group, attempt, { currentOnly = false } = {}) {
+async function briefFor(context, group, attempt, { structured = false, worker = false } = {}) {
   const commit = await head(context.cwd, `refs/heads/${group.branch}`)
   // A structured worker receives one task with its rules. Keep lane history,
   // inbox and host commands out of the brief before rendering it.
   const source = commitSource(context.cwd, commit)
-  if (currentOnly) return assembleBrief({ source, roots: [attempt.taskId] })
+  if (structured) return assembleBrief({ source, roots: [attempt.taskId] })
   // Rules and tasks at the fixed group-branch commit; the inbox from the coordination branch as it
   // is now (the brief names that origin; STATE's own `## inbox` at the commit is read by the assembler).
   const inbox = await groupInbox(context, group, commit)
   const stage = productStage(await source.read('spec/ssot/ARCH.md'))
-  const { schemaVersion, tasks, decisions, ...rest } = await assembleBrief({ source, roots: unitTasks(attempt),
+  const { schemaVersion, tasks, decisions, ...rest } = await assembleBrief({ source, roots: worker ? [attempt.taskId] : unitTasks(attempt),
     coordination: { branch: inbox.branch, commit: inbox.commit, inbox: inbox.shared, ...(inbox.error ? { error: inbox.error } : {}) } })
   return { schemaVersion, attempt: attempt.id, group: group.id, commit, taskId: attempt.taskId,
     tasks: tasks.map(({ id, file, content, sha256 }) => ({ id, current: id === attempt.taskId, file, content, sha256 })), decisions,

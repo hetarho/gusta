@@ -27,6 +27,6 @@ user-invocable: false
 - 여러 프로토타입의 우선순위는 `ab-mode`다. 속도 우선(speed), 균형(balanced, 기본), 토큰 우선(tokens)으로 받고 다음 비교부터 적용한다고 알린다.
 - Yammy 기본 시간은 `yammy-hours`(양수, 기본 2시간), 범위는 `yammy-level`이다. 성능만(performance, 기본) → 코드 품질(quality) → 디자인(design) → 사용자 흐름(ux) → 제품 기획(product)까지 누적된다. 반영은 항상 사용자가 고른 안만 한다.
 - `coord`(조정 브랜치 이름)는 모든 브랜치·기기의 SETTINGS에서 같아야 세션이 서로 보인다고 바꾸기 전에 알린다.
-- `vibe status --json`에 `design`이 있으면 커밋 전에 디자인이 끝났는지 묻는다.
+- `vibe status --section summary`에 `design`이 있으면 커밋 전에 디자인이 끝났는지 묻는다.
 - `settings: <key>=<value>`로 커밋한다(spec 외 운영 문서는 따로). 기획 발행은 프로젝트 규칙과 SETTINGS plan이 합치할 때만 spec/만 `vibe plan-push`한다.
 - 바뀐 값과 그 결과로 달라지는 동작을 한 줄로 알린다.

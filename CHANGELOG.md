@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.18
+
+Released: 2026-12-18.
+
+- Validate the full reference graph and deliver whole blocks on demand. Follow the printed selectors to read deferred rules from the same source. Use `vibe brief --full` or `--json` for the entire graph.
+- Reuse assigned briefs, send the current lane task to its worker and avoid repeating requests, progress notes and editable files. Use `vibe status --section summary` for routing and settings.
+- Release wait listeners, completed notifications and runner resources. Coalesce overlapping heartbeats and checkpoints, and keep slow log writes from filling memory.
+
 ## 0.23.17
 
 Released: 2026-12-18.

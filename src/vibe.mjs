@@ -621,10 +621,15 @@ export async function vibeStatus(options = {}, injected = {}) {
     return { local, design, fields, issues, implementation, executable, route: design ? 'design' : issues.length ? 'repair' : executable ? 'implementation' : 'sketch-first' }
   }
   if (options.section) {
-    if (!['inbox', 'route'].includes(options.section)) fail('status --section은 inbox|route를 지원합니다.')
-    const lines = context ? (await coordView(context, { fetch: options.fetch !== false, tag: options.tag, injected })).doc.inbox : null
-    const inbox = lines ? inboxEntries(lines) : summarize(text).inbox
+    if (!['inbox', 'route', 'summary'].includes(options.section)) fail('status --section은 inbox|route|summary를 지원합니다.')
+    const coordination = context ? await coordView(context, { fetch: options.fetch !== false, tag: options.tag, injected }) : null
+    const inbox = coordination ? inboxEntries(coordination.doc.inbox) : summarize(text).inbox
     if (options.section === 'inbox') return { ...result, inbox }
+    if (options.section === 'summary') {
+      const { route, design, issues, local } = await routing()
+      return { ...result, route, design, counts: { inbox: inbox.length, remaining: local.tasks.length, issues: issues.length },
+        ...(coordination?.error ? { coordination: { error: coordination.error } } : {}) }
+    }
     // Only what picking a skill needs: no code fetch, no other sessions, no task list.
     return { schemaVersion: 1, ...(attention.length ? { attention } : {}), settings: { unset: settings.unset }, counts: { inbox: inbox.length }, route: (await routing()).route }
   }

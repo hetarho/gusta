@@ -105,7 +105,7 @@ test('gusta-create-toolkit은 공통 규칙 없이 읽기 전용으로 근거를
   const read = (file) => readFile(new URL(`gusta-create-toolkit/${file}`, skillsRoot), 'utf8')
   const text = await read('SKILL.md')
   assert.ok(!text.includes(HEADING))
-  for (const pattern of [/완료 태스크를 옮기지 않는다/, /읽기 전용이다 — 코드·spec·STATE를 바꾸지 않는다/, /사용자가 직접 부를 때만/, /`vibe status --no-fetch --json`의 cfg\.lang·cfg\.level/, /`gusta`는 `npx @haeram\/gusta`/,
+  for (const pattern of [/완료 태스크를 옮기지 않는다/, /읽기 전용이다 — 코드·spec·STATE를 바꾸지 않는다/, /사용자가 직접 부를 때만/, /`vibe status --no-fetch --section summary`의 cfg\.lang·cfg\.level/, /`gusta`는 `npx @haeram\/gusta`/,
     /`gusta toolkit harvest --match <낱말>`[^\n]*`--ref <결정 ID>`[^\n]*그 `다음`대로 읽는다/, /40개를 넘으면 결정별로 새 세션에 맡기고 교훈만 받는다/, /\[교훈 기록\]\(assets\/lessons\.md\)/,
     /뺄 것·더할 것을 받는다/, /이 프로젝트의 코드를 실을지도 묻는다/, /\[골격\]\(assets\/kit\/\)[^\n]*`<fill: …>` 자리를 모두 채우고, 교훈마다 `home`을 적는다[^\n]*`gusta toolkit manifest`/,
     /겪은 순서가 아니라 최종 구조의 의존 순서/, /태스크가 아니라 `Not:` 한 줄/, /앞 태스크로 올린다/, /이름·경로는 싣지 않고, 이 프로젝트만의 용어는 뜻을 풀어 쓴다/,
@@ -268,7 +268,7 @@ test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
   const create = await read('gusta-create-task/SKILL.md')
   assert.doesNotMatch(create, /분해 중인 모델 자신/)
-  for (const pattern of [/관심사 하나·모듈 경계 하나/, /테스트를 뺀 touches 5개 이하/, /단위 상한\(기본 60분\)/, /`vibe brief T### --json`의 `size\.budget\.over`/, /도메인·모듈별로 쪼갠다/, /`minContext`/,
+  for (const pattern of [/관심사 하나·모듈 경계 하나/, /테스트를 뺀 touches 5개 이하/, /단위 상한\(기본 60분\)/, /`vibe brief T### --summary --limit 1`의 `size\.budget\.over`/, /도메인·모듈별로 쪼갠다/, /`minContext`/,
     /`gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합/, /먼저 쪼갤 수 있는지/, /score 9 이상이면 impl notes에 이유 한 줄/, /`agents`가 미정이면 `run:-`으로 두고 inbox `suggest`로 gusta-init/]) assert.match(create, pattern)
   const init = await read('gusta-init/SKILL.md')
   for (const pattern of [/`npx @haeram\/gusta agents --json`의 `tools`/, /이 목록 안에서만 다음 도구로/, /로그인 안 된 도구는 고를 수 없다/, /`agents=claude,codex`/, /agents 미정이면 태스크 `run:`을 비워 둔다/]) assert.match(init, pattern)
