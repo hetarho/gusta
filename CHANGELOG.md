@@ -7,6 +7,7 @@ Released: 2026-12-18.
 - Fix `vibe loop` stopping before any implementation when a task's brief is larger than 1 MiB, such as one with hundreds of global rules. The unit now gets the task, the decisions it cites or requires and the verification commands, and reads the rest page by page with `vibe brief --summary`. Workers in work plans get the same.
 - When even that part is too large, send nothing to a model. The task is parked with its size, the limit and how to split it, instead of failing on one AI tool after another.
 - Keep Korean and other non-ASCII text intact in large unit inputs. Characters split across read chunks were garbled.
+- Spend fewer tokens per unit. The brief carries only the inbox lines about the task, and Claude reviews use a 5-minute prompt cache unless you set a lifetime. `vibe observe show` shows each role's starting context.
 
 ## 0.23.15 and VS Code 0.3.5
 
