@@ -90,6 +90,19 @@ test('Showcase loads comparison metadata on a second machine without executing s
   await act(other, 'select', group, ['b'])
   assert.deepEqual((await act(root)).groups.find(g => g.id === group.id).selected, ['b'])
   assert.equal(await git(other, 'worktree', 'list'), before)
+  // Prototypes run on one device. Where they run, the set leads to their hub; the shared revision is the same.
+  const file = path.join(root, '.git/gusta/v1/ab/compare.json'), stopped = await readFile(file, 'utf8')
+  const live = JSON.parse(stopped)
+  live.hub = { pid: process.pid, port: 4100, url: 'http://localhost:4100' }
+  live.variants.a.server = { pid: process.pid }
+  await writeFile(file, JSON.stringify(live))
+  const shown = (await act(root)).groups.find(g => g.id === group.id), elsewhere = (await act(other)).groups.find(g => g.id === group.id)
+  assert.deepEqual([shown.hub, elsewhere.hub, shown.revision], ['http://localhost:4100', undefined, elsewhere.revision])
+  assert.deepEqual(await choices({ targetRoot: root, action: 'preview', id: group.id }), { url: 'http://localhost:4100', forward: [live.variants.a.port] })
+  const listed = (await execute(process.execPath, [cli, 'choices', 'list', '--target', root])).stdout
+  assert.ok(listed.includes('View prototypes  http://localhost:4100'), listed)
+  await writeFile(file, stopped)
+  assert.equal((await act(root)).groups.find(g => g.id === group.id).hub, undefined)
   await abStop({ targetRoot: root, slug: 'compare', remove: true })
   assert.ok(!(await act(other)).groups.some(g => g.kind === 'showcase'))
 })

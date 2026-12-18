@@ -7,7 +7,7 @@ import { vibeYammy } from './vibe-yammy.mjs'
 import { runRemote } from './session-publish.mjs'
 import { readJSON, atomicJSON, controlTransaction } from './loop-control.mjs'
 import { translator } from './ui-language.mjs'
-import { choiceSources, digest, refreshSources } from './choice-catalog.mjs'
+import { choiceSources, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
 const actionTypes = ['list', 'select', 'clear', 'dismiss', 'prepare', 'finish']
@@ -26,7 +26,7 @@ async function context(targetRoot, language) {
 
 async function decorate(ctx, group) {
   const { root, shared, cache } = ctx
-  const { source, published, options, chosen, id, kind, title } = group
+  const { source, published, options, chosen, id, kind, title, hub } = group
   const ref = decisionRef(id)
   const share = shared && published
   const local = share ? ref.replace('refs/gusta/', cache + '/') : ref
@@ -39,7 +39,7 @@ async function decorate(ctx, group) {
   const matches = stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind)
   const selected = matches ? stored.selected : chosen ?? []
   const revision = digest([id, source, tip, share])
-  const data = { id, kind, title, options, selected, revision, shared: share }
+  const data = { id, kind, title, options, selected, revision, shared: share, ...(hub ? { hub } : {}) }
   if (matches && stored.dismissed === true) data.archived = true
   if (kind === 'yammy' && selected.length) {
     const review = await readJSON(reviewFile(ctx, data))
@@ -137,7 +137,14 @@ export async function choices({ targetRoot, action = 'list', id, revision, selec
   if (!ctx) fail(translator(language)('Open a Git project with a commit first.', '커밋이 있는 Git 프로젝트를 먼저 여세요.'))
   if (action === 'preview' || action === 'stop') {
     const { openGallery, stopGallery } = await import('./choice-server.mjs')
-    return action === 'stop' ? stopGallery(ctx) : openGallery(ctx, { language, id })
+    if (action === 'stop') return stopGallery(ctx)
+    // A showcase is compared on its running prototypes: open their hub. The gallery links to the hubs,
+    // so a remote window forwards their ports too.
+    const hubs = await liveHubs(ctx)
+    const hub = hubs.find(entry => 'showcase:' + entry.slug === id)
+    if (hub) return { url: hub.url, forward: hub.ports }
+    const forward = hubs.flatMap(entry => [Number(new URL(entry.url).port), ...entry.ports])
+    return { ...await openGallery(ctx, { language, id }), ...(forward.length ? { forward } : {}) }
   }
   if (!actionTypes.includes(action) || (localOnly && action !== 'list')) fail('Invalid choices action')
   const run = () => processChoices(ctx, { action, id, revision, selected, localOnly, archived, signal: action === 'list' ? signal : undefined })

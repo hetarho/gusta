@@ -9,7 +9,7 @@ import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
-import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain } from '../src/vibe-ab-hub.mjs'
+import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain, refusesFrame } from '../src/vibe-ab-hub.mjs'
 
 const exists = (file) => access(file).then(() => true, () => false)
 const providers = async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] })
@@ -77,7 +77,7 @@ test('variants get their own branch, worktree, port and host-made commit, then s
   assert.deepEqual(bodies, ['alpha', 'beta'])
   // One hub page frames every variant at its view path; notes and the choice come back in status.
   const page = await (await fetch(served.hub)).text()
-  for (const entry of served.variants) assert.ok(page.includes(`<iframe src="${entry.url}"`), entry.url)
+  for (const entry of served.variants) assert.ok(page.includes(`<iframe data-src="${entry.url}"`), entry.url)
   assert.equal((await post(`${served.hub}/note`, { variant: 'a', note: 'bigger title' })).status, 200)
   assert.equal((await post(`${served.hub}/choose`, { variant: 'b' })).status, 200)
   const status = await abStatus({ targetRoot: root, slug: 'hero' })
@@ -381,7 +381,10 @@ test('hub page escapes session text and frames each variant at URL plus view pat
   assert.ok(mixed.includes('<code>npm run bench</code> · median 5 ms') && mixed.includes('<code>npm test</code> · median 5 ms'))
   const same = renderHub({ slug: 'hero', variants: [{ name: 'a', url: 'u', summary: '', view: '', exec: exec('npm test') }, { name: 'b', url: 'v', summary: '', view: '' }] })
   assert.ok(!same.includes('<code>npm test</code>'))
-  assert.deepEqual([...html.matchAll(/<iframe src="([^"]+)"/g)].map((match) => match[1]), ['http://localhost:4101/settings', 'http://localhost:4102'])
+  // The script loads a frame once its app answers: no frame starts blank on a server that is not up.
+  assert.deepEqual([...html.matchAll(/<iframe data-src="([^"]+)"/g)].map((match) => match[1]), ['http://localhost:4101/settings', 'http://localhost:4102'])
+  assert.ok(!html.includes('<iframe src='))
+  assert.ok(html.includes('<div class="state"><span>Checking…</span><a href="http://localhost:4102" target="_blank" rel="noopener" hidden>open in new tab ↗</a></div>'))
   assert.ok(!html.includes('<script>x</script>')); assert.ok(html.includes('cards &lt;script&gt;'))
   // The approach titles the variant; the latest summary (a follow-up's says only what changed) sits below it.
   assert.ok(html.includes('<p class="approach" title="Cards &lt;first&gt;">Cards &lt;first&gt;</p><p title="cards &lt;script&gt;'))
@@ -389,7 +392,9 @@ test('hub page escapes session text and frames each variant at URL plus view pat
   const model = hubModel({ slug: 'hero', variants: { a: { port: 1, approach: '# Cards first\n\nThree columns.', runs: [{ summary: 'prices are bold now' }] } } }, {}, () => false)
   assert.deepEqual([model.variants[0].approach, model.variants[0].summary], ['Cards first', 'prices are bold now'])
   assert.ok(html.includes('>larger &lt;b&gt;</textarea>')); assert.match(html, /data-variant="b" class="chosen"/)
-  assert.match(html, /target="_blank"/); assert.match(html, /data-width="390"/); assert.match(html, /not serving/); assert.match(html, /blocks framing/)
+  assert.match(html, /target="_blank"/); assert.match(html, /data-width="390"/)
+  // One variant at a time, turned with the arrows, for a narrow window.
+  assert.match(html, /data-layout="single"/); assert.match(html, /id="prev"/); assert.match(html, /id="next"/); assert.match(html, /max-width: 900px/)
   assert.match(html, /<span id="chosen">chosen: b — tell the session to keep it<\/span>/)
   const unchosen = renderHub(hubModel({ slug: 'hero', variants: { a: { port: 1, runs: [] } } }, { notes: {}, chosen: null }, () => false))
   assert.match(unchosen, /<section data-variant="a">/); assert.match(unchosen, /<span id="chosen"><\/span>/)
@@ -417,9 +422,49 @@ test('hub records notes and a choice for known variants only, and ends with its 
     (response) => { response.resume(); resolve(response.statusCode) }).on('error', reject))
   assert.equal(rebound, 403)
   const page = await (await fetch(hub)).text()
-  assert.match(page, /<iframe src="http:\/\/localhost:4101\/home"/); assert.match(page, />bigger<\/textarea>/)
+  assert.match(page, /<iframe data-src="http:\/\/localhost:4101\/home"/); assert.match(page, />bigger<\/textarea>/)
   await rm(recordFile)
   assert.equal((await fetch(hub)).status, 410)
+})
+
+test('the hub says why a frame would stay blank, reports reruns and answers on a forwarded port', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-ab-hub-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const recordFile = path.join(directory, 'hero.json'), served = { pid: 7 }
+  const record = { slug: 'hero', variants: { a: { port: 4101, server: served, runs: [{ at: 'T1', path: '/home' }] }, b: { port: 4102, server: { pid: 8 }, runs: [] },
+    c: { port: 4103, server: served, runs: [] }, d: { port: 4104, server: served, runs: [] }, e: { port: 4105, server: served, runs: [] }, f: { port: 4106, server: served, runs: [] },
+    g: { port: 4107, server: served, runs: [] } } }
+  await writeFile(recordFile, JSON.stringify(record))
+  const probed = []
+  const answers = { 4101: () => new Response('ok'), 4103: () => new Response('no', { headers: { 'x-frame-options': 'SAMEORIGIN' } }), 4104: () => new Response('boom', { status: 502 }),
+    4105: () => { throw new Error('refused') }, 4107: () => { throw Object.assign(new Error('late'), { name: 'TimeoutError' }) }, 4106: () => new Response('ok', { headers: { 'content-security-policy': "default-src 'self'; frame-ancestors 'self' http://localhost:*" } }) }
+  const server = createHub({ recordFile, feedbackFile: path.join(directory, 'feedback.json'), alive: (pid) => pid === 7, probe: async (url) => { probed.push(url); return answers[new URL(url).port]() } })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  // A forwarded port differs from the one the hub listens on. Only the loopback name is checked.
+  const get = (route, host = 'localhost:1') => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port: server.address().port, path: route, headers: { host } }, (response) => {
+    let body = ''
+    response.setEncoding('utf8').on('data', (chunk) => { body += chunk }).on('end', () => resolve(response.statusCode === 200 ? JSON.parse(body) : response.statusCode))
+  }).on('error', reject))
+  assert.deepEqual(await get('/check/a'), { serving: true, stamp: '7:T1', answer: 'ok', framing: false })
+  assert.deepEqual(await get('/check/b'), { serving: false, stamp: ':' })
+  assert.deepEqual(await get('/check/c'), { serving: true, stamp: '7:', answer: 'ok', framing: true })
+  assert.deepEqual(await get('/check/d'), { serving: true, stamp: '7:', answer: 'error', status: 502 })
+  assert.deepEqual(await get('/check/e'), { serving: true, stamp: '7:', answer: 'none' })
+  assert.deepEqual(await get('/check/f'), { serving: true, stamp: '7:', answer: 'ok', framing: false })
+  // A slow app is not a missing one: its frame loads and waits.
+  assert.deepEqual(await get('/check/g'), { serving: true, stamp: '7:', answer: 'slow' })
+  // The app is asked at its view path, and a variant that is not served is not asked at all.
+  assert.deepEqual(probed, ['http://localhost:4101/home', 'http://localhost:4103', 'http://localhost:4104', 'http://localhost:4105', 'http://localhost:4106', 'http://localhost:4107'])
+  assert.deepEqual([await get('/check/z'), await get('/check/constructor'), await get('/check/a', 'attacker.example')], [404, 404, 403])
+  record.variants.a.runs.push({ at: 'T2' })
+  await writeFile(recordFile, JSON.stringify(record))
+  assert.deepEqual((await get('/status')).variants, { a: { serving: true, stamp: '7:T2' }, b: { serving: false, stamp: ':' }, c: { serving: true, stamp: '7:' },
+    d: { serving: true, stamp: '7:' }, e: { serving: true, stamp: '7:' }, f: { serving: true, stamp: '7:' }, g: { serving: true, stamp: '7:' } })
+  const refuses = (headers, origin = 'http://localhost:4100') => refusesFrame(new Headers(headers), origin)
+  assert.deepEqual([{}, { 'x-frame-options': 'deny' }, { 'content-security-policy': "frame-ancestors 'none'" }, { 'content-security-policy': 'frame-ancestors *' },
+    { 'content-security-policy': 'frame-ancestors http://localhost:4100' }, { 'content-security-policy': 'frame-ancestors http://localhost:4101' },
+    { 'content-security-policy': "frame-ancestors http:, default-src 'none'; frame-ancestors https://example.org" }].map((headers) => refuses(headers)), [false, true, true, false, false, true, true])
 })
 
 test('a scaffold session is the variants\' base, prompts share one prefix, follow-ups carry context, and keep drops the scaffold', async (t) => {
@@ -838,7 +883,7 @@ test('a dev server holding only ::1 (localhost on newer Node) keeps its port and
   assert.equal(served.ok, true, JSON.stringify(served)); assert.deepEqual(served.variants.map((entry) => entry.http.status), [200, 200])
   assert.deepEqual(await Promise.all(served.variants.map(async ({ url }) => (await fetch(url)).text())), ['six', 'six'])
   const page = await (await fetch(served.hub)).text()
-  for (const { url } of served.variants) assert.ok(page.includes(`<iframe src="${url}"`), url)
+  for (const { url } of served.variants) assert.ok(page.includes(`<iframe data-src="${url}"`), url)
   assert.deepEqual((await abStatus({ targetRoot: root, slug: 'six' })).variants.map(({ url }) => url), served.variants.map(({ url }) => url))
   const restarted = await abServe({ targetRoot: root, slug: 'six', command: `node -e "require('http').createServer((q,s)=>s.end('four')).listen(process.env.PORT,'127.0.0.1')"`, restart: true, readyTimeoutMs: 20000 })
   assert.equal(restarted.ok, true, JSON.stringify(restarted))

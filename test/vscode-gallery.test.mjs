@@ -82,3 +82,25 @@ test('a busy chat or missing provider during refresh leaves the draft intact', (
     assert.deepEqual(context.files, ['local.txt'])
   }
 })
+
+test('a showcase opens its running prototypes or asks the coordinator to start them by id', () => {
+  const group = { ...saved, kind: 'showcase', id: 'showcase:sample', selected: [] }
+  const action = view => view.$('#cards').items.flatMap(node => node.items).find(node => node.style === 'preview')
+  const live = open({ ...group, hub: 'http://localhost:4100' })
+  assert.equal(action(live).text, 'View prototypes')
+  action(live).onclick()
+  assert.deepEqual([live.calls.length, live.calls[1].action, live.calls[1].id, live.calls[1].revision], [2, 'preview', group.id, group.revision])
+  const idle = open(group)
+  assert.equal(action(idle).text, 'Start prototypes')
+  action(idle).onclick()
+  assert.deepEqual([idle.calls.length, idle.calls[1].type], [2, 'submit'])
+  assert.ok(idle.calls[1].text.includes(group.id))
+  assert.doesNotMatch(idle.calls[1].text, /untrusted|unsent|local.txt|scout/)
+  assert.equal(idle.context.input.value, 'unsent message')
+  const waiting = open(group)
+  waiting.context.state.active = true
+  action(waiting).onclick()
+  assert.equal(waiting.calls.length, 1)
+  // A sketch keeps the gallery preview.
+  assert.equal(action(open({ ...group, kind: 'sketch', id: 'sketch:sample' })).text, 'Open in browser')
+})

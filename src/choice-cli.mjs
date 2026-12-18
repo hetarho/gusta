@@ -48,6 +48,8 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
         for (const line of [item.summary, item.detail, item.files?.join(' · ')]) if (line) console.log('      ' + line)
       }
       if (group.prepared) console.log('  ' + group.prepared)
+      if (group.kind === 'showcase') console.log('  ' + (group.hub ? t('View prototypes', '프로토타입 보기') + '  ' + group.hub
+        : t('Prototypes are not running on this device. Ask your coordinator to start them.', '이 기기에서 프로토타입이 실행 중이 아닙니다. 조정자에게 띄워 달라고 하세요.')))
     }
     console.log('\n' + t('Compare in your browser with', '브라우저에서 비교하기') + '  gusta choices serve')
   } catch (error) {

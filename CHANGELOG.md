@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.15 and VS Code 0.3.5
+
+Released: 2026-12-18.
+
+- See the prototypes of a Showcase from Choices. **View prototypes** in VS Code, and the same link in the browser gallery and `gusta choices list`, open the running prototypes side by side. When they are not running on the project machine, **Start prototypes** asks the coordinator to start them.
+- In a remote VS Code window, forward the prototype ports before opening them, so each prototype loads.
+- Replace blank prototype frames with the reason and the next step. The comparison page waits for an app that is still starting and reloads it after a restart or a rerun. It names a server that stopped, an app that refuses to be framed and a port your browser cannot reach.
+- Compare prototypes one at a time on a narrow screen. Switch with the arrow buttons or the arrow keys, or choose side by side.
+
 ## 0.23.14 and VS Code 0.3.4
 
 Released: 2026-12-18.

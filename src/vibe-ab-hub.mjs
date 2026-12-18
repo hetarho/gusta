@@ -50,8 +50,47 @@ export function hubModel(record, feedback, alive = processAlive) {
   return { slug: record.slug, feedback, variants: Object.entries(record.variants).map(([name, variant]) => {
     const last = variant.runs?.at(-1)
     return { name, url: urlOf(variant), approach: approachLine(variant.approach), summary: last?.summary ?? '', view: last?.view ?? '',
-      serving: Boolean(variant.server?.pid && alive(variant.server.pid)), exec: variant.exec ?? null }
+      ...served(variant, alive), exec: variant.exec ?? null }
   }) }
+}
+
+// stamp changes when a variant is served again or rerun: the page then checks and reloads its frame.
+function served(variant, alive) {
+  const serving = Boolean(variant.server?.pid && alive(variant.server.pid))
+  return { serving, stamp: `${serving ? variant.server.pid : ''}:${variant.runs?.at(-1)?.at ?? ''}` }
+}
+
+// Whether a page with these response headers refuses a frame on the hub's origin. The hub and a variant
+// differ by port, so SAMEORIGIN and 'self' refuse too.
+export function refusesFrame(headers, origin) {
+  if (/\b(?:deny|sameorigin)\b/i.test(headers.get('x-frame-options') ?? '')) return true
+  const hub = new URL(origin)
+  const allows = (source) => {
+    if (source === '*') return true
+    if (/^https?:$/i.test(source)) return source.toLowerCase() === hub.protocol
+    const match = /^(?:(https?):\/\/)?(\*|[a-z0-9.-]+|\[[0-9a-f:]+\])(?::(\d+|\*))?(?:\/.*)?$/i.exec(source)
+    if (!match) return false
+    const [, scheme, host, port] = match
+    return (!scheme || `${scheme.toLowerCase()}:` === hub.protocol) && (host === '*' || host.toLowerCase() === hub.hostname) && (port === '*' || (port ?? '80') === (hub.port || '80'))
+  }
+  return (headers.get('content-security-policy') ?? '').split(',').some((policy) => {
+    const sources = policy.split(';').map((directive) => directive.trim().split(/\s+/)).find(([name]) => name.toLowerCase() === 'frame-ancestors')?.slice(1)
+    return sources !== undefined && !sources.some(allows)
+  })
+}
+
+// Why a frame would stay blank, seen from the project machine: the server is gone, the app does not
+// answer (or answers 5xx), or it refuses to be framed. The page adds what only the browser can tell.
+// An app that is only slow still loads: a frame waits for it as long as it takes.
+export async function checkVariant(variant, origin, { alive = processAlive, probe = fetch, timeoutMs = 4000 } = {}) {
+  const state = served(variant, alive)
+  if (!state.serving) return state
+  try {
+    const response = await probe(urlOf(variant), { signal: AbortSignal.timeout(timeoutMs) })
+    await response.body?.cancel().catch(() => {})
+    if (response.status >= 500) return { ...state, answer: 'error', status: response.status }
+    return { ...state, answer: 'ok', framing: refusesFrame(response.headers, origin) }
+  } catch (error) { return { ...state, answer: error.name === 'TimeoutError' ? 'slow' : 'none' } }
 }
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
@@ -67,14 +106,62 @@ main{display:grid;grid-template-columns:repeat(var(--n),minmax(320px,1fr));gap:1
 section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 section.chosen{border-color:var(--chosen);box-shadow:0 0 0 1px var(--chosen)}
 .head,.foot{display:flex;flex-direction:column;gap:4px;padding:8px 10px}.head p{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.head .approach{font-weight:600}
-.frame{height:72vh;overflow:hidden;background:#fff;border-block:1px solid var(--line)}iframe{display:block;border:0;transform-origin:0 0}
+.frame{position:relative;height:72vh;overflow:hidden;background:#fff;border-block:1px solid var(--line)}iframe{display:block;border:0;transform-origin:0 0}
+.state{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:16px;text-align:center;background:var(--bg);color:var(--muted)}.state[hidden]{display:none}
+#pager{display:none;gap:8px;align-items:center}.single #pager{display:flex}#position{min-width:4.5em;text-align:center;font-weight:600}
+.single main{grid-template-columns:minmax(0,1fr)}.single.mobile main{grid-template-columns:390px;justify-content:center}.single section:not(.current){display:none}
 textarea{width:100%;min-height:56px;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px;resize:vertical}
 .row{display:flex;gap:8px;align-items:center}.measure{margin:0;overflow-wrap:anywhere}.measure.bad{color:var(--bad)}`
 
-const SCRIPT = `let width=1280
-const fit=()=>document.querySelectorAll('.frame').forEach((box)=>{const frame=box.firstElementChild,scale=Math.min(1,box.clientWidth/width);frame.style.width=width+'px';frame.style.height=box.clientHeight/scale+'px';frame.style.transform='scale('+scale+')'})
+const SCRIPT = `const sections=[...document.querySelectorAll('section')],watch=new Map(),narrow=matchMedia('(max-width: 900px)')
+let width=1280,current=0,manual=false
+const fit=()=>document.querySelectorAll('.frame').forEach((box)=>{if(!box.clientWidth)return;const frame=box.querySelector('iframe'),scale=Math.min(1,box.clientWidth/width);frame.style.width=width+'px';frame.style.height=box.clientHeight/scale+'px';frame.style.transform='scale('+scale+')'})
 document.querySelectorAll('[data-width]').forEach((button)=>button.onclick=()=>{width=Number(button.dataset.width);document.body.classList.toggle('mobile',width<600);document.querySelectorAll('[data-width]').forEach((other)=>other.setAttribute('aria-pressed',String(other===button)));fit()})
-addEventListener('resize',fit);fit()
+addEventListener('resize',fit)
+const json=(route)=>fetch(route,{cache:'no-store'}).then((response)=>{if(!response.ok)throw new Error(response.status);return response.json()})
+const reaches=(url)=>fetch(url,{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(8000)}).then(()=>true,(error)=>error.name==='TimeoutError')
+const say=(section,text,link)=>{const state=section.querySelector('.state');state.hidden=!text;state.firstElementChild.textContent=text;state.lastElementChild.hidden=!link}
+async function load(section){
+  const name=section.dataset.variant,entry=watch.get(name)??{}
+  watch.set(name,entry)
+  if(entry.busy)return
+  entry.busy=true
+  clearTimeout(entry.timer)
+  const frame=section.querySelector('iframe'),url=frame.dataset.src
+  const retry=(text,ms,link)=>{say(section,text,link);entry.timer=setTimeout(()=>load(section),ms)}
+  try{
+    const info=await json('check/'+name).catch(()=>null)
+    if(!info)return retry('The hub is not answering. Retrying…',3000)
+    entry.stamp=info.stamp
+    if(!info.serving)return say(section,'Not serving. Ask the session to serve this comparison again.')
+    if(info.answer==='none')return retry('Starting: the app has not answered yet. Retrying…',2000)
+    if(info.answer==='error')return retry('The app answers '+info.status+'. Retrying…',3000,true)
+    if(info.framing)return say(section,'This app refuses to be framed.',true)
+    if(info.answer==='ok'&&!(await reaches(url)))return retry('This browser cannot reach port '+new URL(url).port+'. Forward that port, or open the prototypes from GUSTA Choices in VS Code.',3000)
+    if(entry.loaded!==info.stamp){frame.src=url;entry.loaded=info.stamp}
+    say(section,'')
+    fit()
+  }finally{entry.busy=false}
+}
+setInterval(async()=>{
+  const status=await json('status').catch(()=>null)
+  if(status)for(const section of sections){const entry=watch.get(section.dataset.variant),next=status.variants[section.dataset.variant];if(entry&&next&&entry.stamp!==next.stamp)load(section)}
+},4000)
+function go(index){
+  if(!sections.length)return
+  current=(index+sections.length)%sections.length
+  sections.forEach((section,i)=>section.classList.toggle('current',i===current))
+  document.getElementById('position').textContent=sections[current].dataset.variant+' · '+(current+1)+'/'+sections.length
+  for(const section of document.body.classList.contains('single')?[sections[current]]:sections)if(!watch.has(section.dataset.variant))load(section)
+  fit()
+}
+function layout(single){document.body.classList.toggle('single',single);document.querySelectorAll('[data-layout]').forEach((button)=>button.setAttribute('aria-pressed',String((button.dataset.layout==='single')===single)));go(current)}
+document.querySelectorAll('[data-layout]').forEach((button)=>button.onclick=()=>{manual=true;layout(button.dataset.layout==='single')})
+document.getElementById('prev').onclick=()=>go(current-1)
+document.getElementById('next').onclick=()=>go(current+1)
+narrow.onchange=()=>{if(!manual)layout(narrow.matches)}
+addEventListener('keydown',(event)=>{if(!document.body.classList.contains('single')||event.target.closest?.('textarea'))return;if(event.key==='ArrowLeft')go(current-1);if(event.key==='ArrowRight')go(current+1)})
+layout(narrow.matches)
 const post=(action,body)=>fetch(action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then((response)=>{if(!response.ok)throw new Error(response.status);return response.json()})
 document.querySelectorAll('textarea').forEach((area)=>{let timer;const state=area.closest('.foot').querySelector('.saved');area.oninput=()=>{clearTimeout(timer);state.textContent='…';timer=setTimeout(()=>post('note',{variant:area.dataset.variant,note:area.value}).then(()=>state.textContent='saved',()=>state.textContent='not saved'),500)}})
 document.querySelectorAll('.choose').forEach((button)=>button.onclick=()=>post('choose',{variant:button.dataset.variant}).then((feedback)=>{const chosen=feedback.chosen.variant;document.querySelectorAll('section').forEach((section)=>section.classList.toggle('chosen',section.dataset.variant===chosen));document.getElementById('chosen').textContent='chosen: '+chosen+' — tell the session to keep it'},()=>alert('not saved')))`
@@ -87,16 +174,18 @@ function measured(exec, mixed) {
   return `<p class="measure${bad ? ' bad' : ''}" title="${escape(exec.command)}">${mixed ? `<code>${escape(exec.command)}</code> · ` : ''}median ${escape(exec.medianMs)} ms · exit ${escape(codes.join(','))}${exec.last ? ` · <code>${escape(exec.last)}</code>` : ''}</p>`
 }
 
-// Pure: the hub page. Every text a session wrote is escaped; frames load each variant at its view path.
+// Pure: the hub page. Every text a session wrote is escaped. The script loads a frame at its variant's
+// view path once the app answers, and says why when it cannot: a blank frame explains nothing. A narrow
+// window starts with one variant at a time, turned with the arrows.
 export function renderHub({ slug, variants, feedback = EMPTY() }) {
   const chosen = feedback.chosen?.variant
   const mixed = new Set(variants.filter((variant) => variant.exec).map((variant) => variant.exec.command)).size > 1
   const sections = variants.map((variant) => {
     const summary = variant.summary.split('\n')[0]
     return `<section data-variant="${escape(variant.name)}"${variant.name === chosen ? ' class="chosen"' : ''}>
-<div class="head"><div class="row"><strong>${escape(variant.name)}</strong><a href="${escape(variant.url)}" target="_blank" rel="noopener">open in new tab ↗</a>${variant.serving ? '' : '<span class="muted">not serving</span>'}</div>
+<div class="head"><div class="row"><strong>${escape(variant.name)}</strong><a href="${escape(variant.url)}" target="_blank" rel="noopener">open in new tab ↗</a></div>
 ${variant.approach ? `<p class="approach" title="${escape(variant.approach)}">${escape(variant.approach)}</p>` : ''}<p title="${escape(variant.summary)}">${escape(summary) || '<span class="muted">no run yet</span>'}</p>${variant.view ? `<p class="muted" title="${escape(variant.view)}">view: ${escape(variant.view)}</p>` : ''}</div>
-<div class="frame"><iframe src="${escape(variant.url)}" title="variant ${escape(variant.name)}"></iframe></div>
+<div class="frame"><iframe data-src="${escape(variant.url)}" title="variant ${escape(variant.name)}"></iframe><div class="state"><span>Checking…</span><a href="${escape(variant.url)}" target="_blank" rel="noopener" hidden>open in new tab ↗</a></div></div>
 <div class="foot">${measured(variant.exec, mixed)}<textarea data-variant="${escape(variant.name)}" placeholder="note for ${escape(variant.name)}">${escape(feedback.notes?.[variant.name]?.note ?? '')}</textarea>
 <div class="row"><button class="choose" data-variant="${escape(variant.name)}">choose ${escape(variant.name)}</button><span class="saved muted"></span></div></div>
 </section>`
@@ -104,7 +193,8 @@ ${variant.approach ? `<p class="approach" title="${escape(variant.approach)}">${
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A/B ${escape(slug)}</title><style>${STYLE}</style></head>
 <body><header><h1>A/B · ${escape(slug)}</h1><div class="row"><button data-width="1280" aria-pressed="true">desktop</button><button data-width="390" aria-pressed="false">mobile 390</button></div>
-<span class="muted">A blank frame means the app blocks framing: use “open in new tab”.</span>
+<div class="row"><button data-layout="grid" aria-pressed="true">side by side</button><button data-layout="single" aria-pressed="false">one at a time</button></div>
+<div id="pager"><button id="prev" aria-label="previous variant">←</button><span id="position"></span><button id="next" aria-label="next variant">→</button></div>
 <span id="chosen">${chosen ? `chosen: ${escape(chosen)} — tell the session to keep it` : ''}</span></header>
 <main style="--n:${variants.length}">
 ${sections}
@@ -123,18 +213,23 @@ async function readBody(request, limit) {
 
 // Every request reads the record again, so reruns and restarts show without restarting the hub.
 // POSTs must be JSON: a cross-origin page cannot send that without a preflight this hub never allows.
-// Only loopback Host names are served, so a rebound DNS name cannot reach the hub.
-function hubHandler({ recordFile, feedbackFile, alive = processAlive, now = () => new Date().toISOString(), saved = () => {} }) {
+// Only loopback Host names are served, so a rebound DNS name cannot reach the hub. Port forwarding may
+// change the port the browser names.
+const LOOPBACK = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
+function hubHandler({ recordFile, feedbackFile, alive = processAlive, now = () => new Date().toISOString(), saved = () => {}, probe = fetch }) {
   let queue = Promise.resolve()
   return async (request, response) => {
     const send = (status, type, body) => { response.writeHead(status, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' }); response.end(body) }
     try {
-      const port = request.socket.localPort
-      if (![`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`].includes(String(request.headers.host ?? '').toLowerCase())) return send(403, 'text/plain', 'unexpected host\n')
+      const host = String(request.headers.host ?? '')
+      if (!LOOPBACK.test(host)) return send(403, 'text/plain', 'unexpected host\n')
       const record = await readFile(recordFile, 'utf8').then(JSON.parse, () => null)
       if (!record) return send(410, 'text/plain', 'This comparison has ended.\n')
       const route = new URL(request.url, 'http://hub').pathname
       if (request.method === 'GET' && route === '/') return send(200, 'text/html', renderHub(hubModel(record, await readFeedback(feedbackFile), alive)))
+      if (request.method === 'GET' && route === '/status') return send(200, 'application/json', JSON.stringify({ variants: Object.fromEntries(Object.entries(record.variants).map(([name, variant]) => [name, served(variant, alive)])) }))
+      const checked = request.method === 'GET' ? /^\/check\/([a-z0-9]+)$/.exec(route)?.[1] : null
+      if (checked && Object.hasOwn(record.variants, checked)) return send(200, 'application/json', JSON.stringify(await checkVariant(record.variants[checked], `http://${host}`, { alive, probe })))
       const action = request.method === 'POST' ? { '/note': 'note', '/choose': 'choose' }[route] : null
       if (!action) return send(404, 'text/plain', 'not found\n')
       if (!String(request.headers['content-type'] ?? '').startsWith('application/json')) return send(415, 'text/plain', 'JSON only\n')

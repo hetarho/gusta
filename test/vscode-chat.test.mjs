@@ -469,12 +469,52 @@ test('a remote gallery opens in the integrated browser only when its forwarded p
       await preview()
     }
     assert.deepEqual(forwarded, Array(7).fill(valid))
+    // Without an integrated browser the port is still forwarded for the default browser.
     commands = []
+    address = { scheme: 'http', authority: 'localhost:4100' }
     await preview()
-    assert.equal(forwarded.length, 7)
+    assert.equal(forwarded.length, 8)
     assert.equal(browsed.length, 2)
     // The default browser always gets the original URI, never a forwarded one.
     assert.deepEqual(opened, Array(6).fill(valid))
+    c.chat.dispose()
+  }
+})
+
+test('a showcase opens its prototype hub and a remote window forwards the ports its page frames', async () => {
+  const browser = 'workbench.action.browser.open'
+  const hub = 'http://localhost:4200'
+  for (const folder of [remote, local]) {
+    const c = controller([folder])
+    const opened = [], browsed = [], forwarded = []
+    c.vscode.Uri = { parse: url => ({ scheme: 'http', authority: new URL(url).host, url }) }
+    c.vscode.env = {
+      remoteName: folder === remote ? 'ssh-remote' : undefined,
+      openExternal: async uri => { opened.push(uri.url); return true },
+      // A frame's port that cannot keep its number does not stop the hub from opening.
+      asExternalUri: async uri => { forwarded.push(uri.url); if (uri.authority.endsWith(':5174')) throw new Error('no tunnel'); return uri },
+    }
+    c.vscode.commands = { getCommands: async () => [browser], executeCommand: async (name, options) => { browsed.push([name, options]) } }
+    await c.send('ready')
+    const emit = c.handlers[0]
+    emit({ type: 'ready', choices: true })
+    let request = 1
+    const preview = async result => {
+      await c.send('choices', { request, action: 'preview' })
+      emit({ type: 'choices', request: request++, result })
+      await tick()
+    }
+    await preview({ url: hub, forward: [5173, 5174, 5173, 80, 70000, '5175', 5.5] })
+    assert.deepEqual(browsed, [[browser, { url: hub, reuseUrlFilter: hub }]])
+    assert.deepEqual(opened, [])
+    assert.deepEqual(forwarded, folder === remote ? [hub, 'http://localhost:5173/', 'http://localhost:5174/'] : [])
+    assert.deepEqual([c.current().opened, c.current().hub, c.current().port], [true, true, '4200, 5173, 5174'])
+    // Only a bare loopback origin is a hub. Any other address is refused.
+    for (const url of [hub + '/', hub + '/x', 'http://localhost', 'https://localhost:4200', 'http://example.org:4200', 'http://127.0.0.1:4200']) {
+      await preview({ url })
+      assert.ok(c.current().error, url)
+    }
+    assert.equal(browsed.length, 1)
     c.chat.dispose()
   }
 })

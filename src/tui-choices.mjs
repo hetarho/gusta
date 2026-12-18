@@ -143,6 +143,11 @@ export function choiceBrowser(ui, { root, project, request = load }) {
         entry.action = name
         items.push(entry)
       }
+      if (single) {
+        const idle = t('Prototypes are not running on this device. Ask your coordinator to start them.', '이 기기에서 프로토타입이 실행 중이 아닙니다. 조정자에게 띄워 달라고 하세요.')
+        const link = [group.hub, '', t('Open this link in your browser. For a remote project, forward the ports first.', '이 주소를 브라우저에서 여세요. 원격 서버에서는 먼저 포트를 전달하세요.')].join('\n')
+        items.push(row(t('View prototypes', '프로토타입 보기'), group.hub ?? idle, () => show(group.title, group.hub ? link : idle, () => build(index))))
+      }
       const changed = chosen.size !== group.selected.length || group.selected.some(id => !chosen.has(id))
       const saved = group.options.filter(option => group.selected.includes(option.id))
       if (changed && chosen.size) action('select', t('Save selection', '선택 저장'), t('Save for the coordinator. The code stays unchanged.', '조정자가 이어받도록 선택을 저장합니다. 코드는 그대로 둡니다.'), selected())

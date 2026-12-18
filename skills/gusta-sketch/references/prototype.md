@@ -33,7 +33,7 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 
 ## 4. 보여 주고 고르기
 - 화면이 있으면 `vibe ab serve <slug> --command '<개발 서버, 포트는 $PORT>' --json`(ARCH·package.json의 dev 스크립트, 예 `npm run dev -- --port $PORT`). 준비 실패(5xx·무응답)는 로그 tail로 원인을 보고하고 URL이 있다고 말하지 않는다. 3xx·4xx면 그 status도 말한다.
-- 사용자에게는 hub URL 하나만 준다 — 변형이 나란히 보이고 메모·choose를 남길 수 있다고 한 줄로. hub가 null이면 serve를 다시 돌린다. 빈 프레임은 앱이 frame을 막는 것 — 새 탭 링크로.
+- 사용자에게는 hub URL 하나만 준다 — 변형이 나란히 보이고 메모·choose를 남길 수 있다고 한 줄로. hub가 null이면 serve를 다시 돌린다. VS Code 사용자에게는 GUSTA → Choices의 프로토타입 보기도 안내한다.
 - 성능·동작 비교는 `vibe ab exec <slug> --command '<측정 명령>' --repeat 3 --json`. 실행 사이의 흔들림보다 작은 차이는 차이라고 하지 않는다.
 - 비교표 하나: 변형 | 접근 | 측정값 | 볼 곳(view) | 장단점·위험. 추천은 근거와 함께 한 줄만.
 - 특정 변형을 고쳐 보고 싶다면(말 또는 메모) `vibe ab run <slug> --variant <v> --follow-up-file <요청만>` 뒤 `vibe ab serve <slug> --variant <v> --command …`(hot reload가 없으면 `--restart`).

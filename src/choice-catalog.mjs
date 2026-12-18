@@ -6,7 +6,7 @@ import { git, batchShow } from './workspace.mjs'
 import { runRemote } from './session-publish.mjs'
 import { yammyCatalog } from './vibe-yammy.mjs'
 import { quoteFields, quoteLine, sections } from './spec-format.mjs'
-import { readJSON } from './loop-control.mjs'
+import { readJSON, processAlive } from './loop-control.mjs'
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback, approachLine } from './vibe-ab-hub.mjs'
 
@@ -105,9 +105,26 @@ async function sketches(ctx) {
   return groups
 }
 
+// Prototypes run on one device: the hub that shows them side by side and the ports its page frames.
+// They never enter a set's shared revision.
+export async function liveHubs({ runtime }, alive = processAlive) {
+  const dir = path.join(runtime, 'ab'), hubs = []
+  for (const name of await readdir(dir).catch(() => [])) {
+    const slug = name.slice(0, -5)
+    if (!name.endsWith('.json') || !slugPattern.test(slug)) continue
+    const live = await readJSON(path.join(dir, name)).catch(() => null)
+    const url = live?.hub?.url
+    if (typeof url !== 'string' || !/^http:\/\/localhost:[0-9]{1,5}$/.test(url) || !alive(live.hub.pid)) continue
+    const ports = Object.values(live.variants ?? {}).filter(v => Number.isInteger(v?.port) && v.server?.pid && alive(v.server.pid)).map(v => v.port)
+    hubs.push({ slug, url, ports })
+  }
+  return hubs
+}
+
 async function showcases(ctx) {
   const { root, runtime, cache, shared } = ctx
   const groups = [], records = new Map()
+  const hubs = new Map((await liveHubs(ctx)).map(hub => [hub.slug, hub.url]))
   if (shared) {
     const refs = await git(root, ['for-each-ref', '--format=%(refname) %(objectname)', cache + '/ab'])
     for (const line of refs.split('\n').filter(Boolean)) {
@@ -139,7 +156,7 @@ async function showcases(ctx) {
     // branches directly when the project has sharing disabled.
     const tips = tip ?? await Promise.all(options.map(o => refTip(root, 'refs/heads/ab/' + slug + '/' + o.id)))
     const chosen = feedback?.chosen?.variant
-    groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published,
+    groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published, hub: hubs.get(slug),
       chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([record, feedback?.chosen, tips]) })
   }
   return groups

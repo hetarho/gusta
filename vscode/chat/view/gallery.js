@@ -63,6 +63,16 @@ function choiceGallery() {
       if (canContinue()) run('continue')
     }, 'primary')
   }
+  // Prototypes are apps running on the project machine. Starting them runs project code, so the
+  // coordinator does it. The request names only the set's id.
+  function startPrototypes(group) {
+    if (group.kind !== 'showcase' || !/^showcase:[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(group.id)) return null
+    return button(t('Start prototypes', '프로토타입 띄우기'), () => {
+      if (!canContinue()) return
+      panel.chat()
+      submit(t('Start the prototypes of ' + group.id + ' so I can compare them.', group.id + ' 프로토타입을 비교할 수 있게 띄워 줘.'))
+    }, 'preview')
+  }
   // Send only the validated identifiers the person saw, never text from the catalog.
   function handoff(group) {
     const latest = current()
@@ -175,9 +185,17 @@ function choiceGallery() {
       ? t('Changing your selection keeps the existing review branch · ', '선택을 바꿔도 기존 검토 브랜치를 유지합니다 · ') + group.prepared
       : group.selected.length ? t('Saved. Use the button below to carry it into the next step.', '저장했습니다. 아래 버튼으로 이 선택을 반영해 다음 단계로 넘어갑니다.')
       : how + t(' Saving records your choice without changing this branch.', ' 저장해도 이 브랜치에 바로 반영되지 않습니다.')))
-    const preview = button(t('Open in browser', '브라우저에서 보기'), () => run('preview'), 'preview')
-    preview.prepend(icon('external'))
-    summary.append(preview)
+    // A showcase is compared on its running prototypes, which the hub shows side by side.
+    const prototypes = group.kind === 'showcase'
+    if (prototypes && typeof group.hub !== 'string') {
+      summary.append(element('p', t('Prototypes are not running on this device. Refresh after they start.', '이 기기에서 프로토타입이 실행 중이 아닙니다. 띄운 뒤 새로 고치세요.')))
+      const start = startPrototypes(group)
+      if (start) summary.append(start)
+    } else {
+      const preview = button(prototypes ? t('View prototypes', '프로토타입 보기') : t('Open in browser', '브라우저에서 보기'), () => run('preview'), 'preview')
+      preview.prepend(icon('external'))
+      summary.append(preview)
+    }
     cards.append(summary)
     const grid = element('div', null, 'optionGrid')
     group.options.forEach((option, i) => grid.append(optionCard(group, option, picked, i)))
@@ -200,6 +218,9 @@ function choiceGallery() {
     busy(false)
     if (message.error) return report(message.error, true)
     if (message.cancelled) return report('')
+    if (message.opened && message.hub) return report(state.remote
+      ? t('If a prototype stays blank, forward ports ' + message.port + ' in VS Code.', '화면이 비어 있으면 VS Code에서 ' + message.port + ' 포트를 전달하세요.')
+      : t('Opened the prototypes. Compare them, then pick one here.', '프로토타입을 열었습니다. 비교한 뒤 여기서 하나를 고르세요.'))
     if (message.opened) return report(state.remote
       ? t('If the gallery does not open, forward port ' + message.port + ' in VS Code.', '갤러리가 열리지 않으면 VS Code에서 ' + message.port + ' 포트를 전달하세요.')
       : t('Opened the gallery. Refresh after making changes.', '브라우저에서 선택 후 새로 고치세요.'))

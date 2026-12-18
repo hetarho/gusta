@@ -9,18 +9,24 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
   let catalog = [], writing = false
   const pending = new Map()
   // A remote window's integrated browser loads pages from this machine or,
-  // when VS Code proxies it, from the remote host. Forward the gallery port
-  // and use that browser only when both reach the gallery at the same address.
-  async function reachable(uri) {
-    if (local && !vscode.env.remoteName) return true
-    const forwarded = await vscode.env.asExternalUri(uri)
-    const [host, port] = forwarded.authority.split(':')
-    return forwarded.scheme === 'http' && ['127.0.0.1', 'localhost'].includes(host) && port === uri.authority.split(':')[1]
+  // when VS Code proxies it, from the remote host. Forward the port and report
+  // whether both reach it at the same address.
+  async function forwarded(uri) {
+    const external = await vscode.env.asExternalUri(uri)
+    const [host, port] = external.authority.split(':')
+    return external.scheme === 'http' && ['127.0.0.1', 'localhost'].includes(host) && port === uri.authority.split(':')[1]
   }
-  async function open(uri, url) {
+  async function open(uri, url, ports) {
     try {
-      if ((await vscode.commands.getCommands(true)).includes(BROWSER) && await reachable(uri)) {
-        // Reuse the gallery tab when it is already open.
+      let same = true
+      if (!local || vscode.env.remoteName) {
+        same = await forwarded(uri)
+        // The page links to or frames these ports. One that cannot keep its
+        // number stays blank there, and the page says so.
+        await Promise.allSettled(ports.map(port => forwarded(vscode.Uri.parse('http://localhost:' + port + '/'))))
+      }
+      if (same && (await vscode.commands.getCommands(true)).includes(BROWSER)) {
+        // Reuse the tab when it is already open.
         await vscode.commands.executeCommand(BROWSER, { url, reuseUrlFilter: url })
         return true
       }
@@ -81,15 +87,19 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
     if (!['list', 'preview'].includes(action)) writing = false
     if (error) return fail(request, error)
     if (action === 'preview') {
-      // A remote host can only ask VS Code to forward this exact form of
-      // loopback gallery URL in response to a user-initiated request.
+      // A remote host can only ask VS Code to open these exact forms of
+      // loopback URL, the gallery or a prototype hub, and to forward a few
+      // unprivileged ports, in response to a user-initiated request.
       try {
-        if (typeof result?.url === 'string' && /^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[a-f0-9]{48}\/$/.test(result.url) && Number(new URL(result.url).port) > 0) {
-          const uri = vscode.Uri.parse(result.url)
-          // openExternal takes the original URI and resolves forwarding itself,
-          // so never pass it a forwarded address. Do not expose the URL in chat
-          // history.
-          if (await open(uri, result.url)) return post({ type: 'choices', request, opened: true, port: uri.authority.split(':')[1] })
+        const url = typeof result?.url === 'string' ? result.url : ''
+        const hub = /^http:\/\/localhost:[0-9]{1,5}$/.test(url)
+        if ((hub || /^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[a-f0-9]{48}\/$/.test(url)) && Number(new URL(url).port) > 0) {
+          const uri = vscode.Uri.parse(url)
+          const ports = [...new Set(Array.isArray(result.forward) ? result.forward : [])].filter(port => Number.isInteger(port) && port >= 1024 && port <= 65535).slice(0, 16)
+          // openExternal takes the original URI: a workspace extension host
+          // forwards it again. Do not expose the URL in chat history.
+          const port = uri.authority.split(':')[1]
+          if (await open(uri, url, ports)) return post({ type: 'choices', request, opened: true, ...(hub ? { hub: true, port: [port, ...ports].join(', ') } : { port }) })
         }
       } catch { /* Do not print a URL containing a preview token. */ }
       return fail(request, t('Could not open the preview. Refresh and try again.', '미리보기를 열지 못했습니다. 새로 고침 후 다시 시도하세요.'))

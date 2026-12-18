@@ -14,13 +14,26 @@ const button = (label, click, style) => {
 }
 let state, busy = false
 const marked = new Map()
-function draw({ kind, title, options, selected, id, revision, shared, prepared }) {
+function draw({ kind, title, options, selected, id, revision, shared, prepared, hub }) {
   const section = node('section'), grid = node('div', '', 'grid')
   const single = kind === 'showcase'
   const kindName = { showcase: t('Showcase', '쇼케이스'), sketch: t('Sketch', '스케치'), yammy: 'Yammy' }[kind]
   const bar = node('div', '', 'bar')
   bar.append(node('h2', title), node('aside', single ? t('Choose one', '하나만 선택') : t('Choose one or more', '여러 개 선택 가능')))
-  section.append(node('small', kindName + '  /  ' + (shared ? t('Shared', '공유') : t('On this machine', '이 기기'))), bar, grid)
+  section.append(node('small', kindName + '  /  ' + (shared ? t('Shared', '공유') : t('On this machine', '이 기기'))), bar)
+  if (single) {
+    // Prototypes are running apps. Their hub shows them side by side; this page only lists them.
+    const live = node('p', '', 'prototypes')
+    if (hub) {
+      const link = node('a', t('View prototypes ↗', '프로토타입 보기 ↗'))
+      link.href = hub
+      link.target = '_blank'
+      link.rel = 'noopener'
+      live.append(link, node('span', t('Opens every option running side by side.', '모든 안을 실행 화면으로 나란히 엽니다.')))
+    } else live.textContent = t('Prototypes are not running on this device. Ask your coordinator to start them.', '이 기기에서 프로토타입이 실행 중이 아닙니다. 조정자에게 띄워 달라고 하세요.')
+    section.append(live)
+  }
+  section.append(grid)
   const keys = marked.get(revision) ?? new Set(selected)
   marked.set(revision, keys)
   const update = action => load('choices', { id, revision, action, selected: [...keys] })
