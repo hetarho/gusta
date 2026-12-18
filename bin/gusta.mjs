@@ -293,10 +293,10 @@ async function main() {
   }
 
   if (command === 'context') {
-    const { inspectWork } = await import('../src/work-groups.mjs')
+    const { inspectRuntime } = await import('../src/work-runtime.mjs')
     const { inspectWorkspace } = await import('../src/workspace.mjs')
     const result = await inspectWorkspace(options)
-    result.work = await inspectWork(options)
+    result.work = await inspectRuntime(result)
     if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     else {
       process.stdout.write(`대상: ${result.targetRoot}\n`)

@@ -99,8 +99,8 @@ async function worktreeSource(root, workspace) {
   }
 }
 
-export async function specSource({ targetRoot, ref } = {}) {
-  const workspace = await inspectWorkspace({ targetRoot })
+export async function specSource({ targetRoot, ref, inspection } = {}) {
+  const workspace = inspection ?? await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   if (!ref) return worktreeSource(root, workspace)
   if (!workspace.git?.head) fail('--ref에는 커밋이 있는 Git checkout이 필요합니다.')

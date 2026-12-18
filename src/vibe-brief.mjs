@@ -16,8 +16,8 @@ import { productStage, readScriptContext, classifyE2e, declaredChecks, e2eIssues
 // (nothing is fetched, nothing is written), with the commit it was read at. null where there is no
 // coordination branch to read (no Git checkout): the brief then has only its source's STATE.
 // Only SESSIONS' own lines: a `## inbox` still in STATE is read by the brief from its one source.
-export async function briefInbox(targetRoot, injected = {}) {
-  const session = await vibeSession({ targetRoot }, { unborn: true }).catch((error) => { if (error instanceof SkillPackageError) return null; throw error })
+export async function briefInbox(targetRoot, injected = {}, inspection) {
+  const session = await vibeSession({ targetRoot, inspection }, { unborn: true }).catch((error) => { if (error instanceof SkillPackageError) return null; throw error })
   if (!session) return null
   const view = await coordView(session, { fetch: false, injected })
   return { branch: view.branch, commit: view.commit, inbox: view.sessions.inbox, ...(view.error ? { error: view.error } : {}) }
@@ -164,20 +164,21 @@ export async function readVerification(root, archText, deps = {}) {
 // session fields a single task needs — the task-start diff base, freshness, verification tiers.
 export async function vibeBrief(options = {}) {
   const roots = options.roots ?? (options.task ? [options.task] : [])
-  const source = await specSource({ targetRoot: options.targetRoot, ref: options.ref })
+  const workspace = await inspectWorkspace({ targetRoot: options.targetRoot })
+  const source = await specSource({ inspection: workspace, ref: options.ref })
   // Rules and tasks come from the one source (the working tree, or --ref's commit). The inbox is
   // the coordination branch's as it is now, with either source — it has no past to read at --ref —
   // and the brief says so (source.inbox, the `## inbox` header).
   // options.coordination: a caller that just read the branch (the loop host) hands its read over.
-  const brief = await assembleBrief({ source, roots, deep: Boolean(options.deep), coordination: options.coordination ?? await briefInbox(source.root) })
+  const coordination = options.coordination ?? await briefInbox(source.root, {}, workspace)
+  const brief = await assembleBrief({ source, roots, deep: Boolean(options.deep), coordination })
   const view = options.summary || options.section
   if (!view && (options.offset !== undefined || options.limit !== undefined || options.snapshot !== undefined)) throw new SkillPackageError('--offset·--limit·--snapshot은 --summary 또는 --section과 함께 사용하세요.')
   const single = roots.length === 1 && TASK_ID.test(roots[0]) ? roots[0] : null
   if (!single) return view ? briefView(brief, options) : brief
-  const board = await readTaskBoard({ targetRoot: source.root, ...(source.commit ? { ref: source.commit } : {}) })
+  const board = await readTaskBoard({ inspection: workspace, ref: source.commit })
   const task = board.tasks.find((entry) => entry.id === single) ?? null
   if (!task && !brief.tasks.length) throw new SkillPackageError(`태스크를 찾을 수 없습니다: ${single}`)
-  const workspace = await inspectWorkspace({ targetRoot: source.root })
   const current = workspace.git?.head ?? null
   let diffBase = null
   if (source.kind === 'worktree') {
