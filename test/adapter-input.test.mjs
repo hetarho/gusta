@@ -1,0 +1,138 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { vibeLoop } from './helpers/unit-policy.mjs'
+import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
+import { ADAPTER_INPUT_LIMIT, adapterInput } from '../src/adapter-input.mjs'
+import { vibeBrief } from '../src/vibe-brief.mjs'
+import { agentPrompt } from '../src/agent-adapter.mjs'
+
+const adapterBin = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
+const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+const passed = async () => ({ ok: true, checks: [] })
+
+// The adapter as a host runs it: the job on stdin, the exit code and stderr back.
+function runAdapter(input) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [adapterBin, '--provider', 'claude'], { stdio: ['pipe', 'ignore', 'pipe'] })
+    let stderr = ''
+    child.stderr.on('data', (chunk) => { stderr += chunk })
+    child.on('close', (code) => resolve({ code, stderr }))
+    child.stdin.on('error', () => {})
+    child.stdin.end(input)
+  })
+}
+// A JSON job exactly `length` characters long, its brief one character repeated.
+const sized = (char, length) => `{"brief":"${char.repeat(length - '{"brief":""}'.length)}"}`
+
+// A rule over the limit: by default ARCH-3, a global rule (every ARCH decision is one when cfg
+// always is unset) that T001 does not cite; with cited, ARCH-1, which every task cites.
+async function largeProject(t, { cited = false } = {}) {
+  const made = await fixture(t)
+  const rules = Array.from({ length: 11000 }, (_, index) => `  - rule ${index}: ${'x'.repeat(90)}`).join('\n')
+  const arch = cited ? made.arch.replace('- ARCH-1 [o] runtime: node\n', `- ARCH-1 [o] runtime: node\n${rules}\n`)
+    : made.arch.replace('\n## chg', `- ARCH-3 [o] logging conventions every module follows\n${rules}\n\n## chg`)
+  await writeFile(path.join(made.root, 'spec/ssot/ARCH.md'), arch)
+  await git(made.root, 'add', '-A'); await git(made.root, 'commit', '-q', '-m', 'large rule')
+  return made
+}
+// A command adapter that records what it read, then finishes the task the way vibe task done would.
+async function recordingAdapter(temporary) {
+  const file = path.join(temporary, 'recording-provider.cjs'), config = path.join(temporary, 'adapter.json'), records = path.join(temporary, 'records.jsonl')
+  await writeFile(file, `const fs=require('node:fs'),cp=require('node:child_process');let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',x=>input+=x);process.stdin.on('end',()=>{const job=JSON.parse(input);
+    const id=job.brief.taskId;fs.appendFileSync(${JSON.stringify(records)},JSON.stringify({chars:input.length,task:id,paged:job.brief.paged??null,decisions:job.brief.decisions.map(d=>d.id)})+'\\n');
+    let state=fs.readFileSync('spec/STATE.md','utf8');state=state.split('\\n').filter(line=>!line.startsWith('| '+id+' |')).join('\\n');fs.writeFileSync('spec/STATE.md',state);
+    fs.writeFileSync('spec/tasks/done/'+id+'.example.md',fs.readFileSync('spec/tasks/'+id+'.example.md','utf8').replace('st:todo','st:done@261112').replaceAll('- [ ]','- [v]'));fs.rmSync('spec/tasks/'+id+'.example.md');
+    cp.execFileSync('git',['add','spec']);cp.execFileSync('git',['commit','-q','-m',id+' done']);
+    console.log(JSON.stringify({kind:'task',id,outcome:'completed',pushed:false,next:'implementation'}));});`)
+  await writeFile(config, JSON.stringify({ command: process.execPath, args: [file] }))
+  return { config, records: async () => (await readFile(records, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) }
+}
+const events = async (result) => (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+
+test('adapter: the limit counts decoded characters, not bytes; at the limit the job is read whole, one over is refused with its real size', async () => {
+  // Korean is three UTF-8 bytes a character, so chunk edges fall inside characters.
+  for (const char of ['x', '가']) {
+    const at = await runAdapter(sized(char, ADAPTER_INPUT_LIMIT))
+    // Read and parsed whole: what stops it is the job itself (no role), not its size.
+    assert.equal(at.code, 1)
+    assert.doesNotMatch(at.stderr, /adapter input/)
+    assert.match(at.stderr, /실행기 작업 입력이 올바르지 않습니다/)
+    const over = await runAdapter(sized(char, ADAPTER_INPUT_LIMIT + 1))
+    assert.equal(over.code, 1)
+    assert.match(over.stderr, new RegExp(`^adapter input is ${ADAPTER_INPUT_LIMIT + 1} chars, over the ${ADAPTER_INPUT_LIMIT}-char limit: no model ran`))
+  }
+})
+
+test('a job within the limit is sent as it is; at one character over, its brief goes paged', () => {
+  const job = { role: 'unit', brief: { roots: ['T001'], tasks: [{ id: 'T001', content: '' }], decisions: [{ id: 'ARCH-1', via: [{ kind: 'always' }], text: 'x'.repeat(500) }], sections: [], history: [], referrers: [] } }
+  const length = JSON.stringify(job).length
+  assert.deepEqual(adapterInput(job, { limit: length }), { input: JSON.stringify(job), job })
+  const paged = adapterInput(job, { limit: length - 1 })
+  assert.deepEqual([paged.job.brief.decisions, paged.job.brief.paged.held.decisions, paged.paged.chars], [[], 1, length])
+  // Without a brief there is nothing to page: nothing is sent.
+  const request = adapterInput({ role: 'unit', recovery: { reason: 'request', request: 'x'.repeat(64) } }, { limit: 32 })
+  assert.equal(request.input, null)
+  assert.match(request.error, /is \d+ chars, over the 32-char limit: nothing was sent and no model ran\. Shorten the request/)
+})
+
+test('a brief over the limit keeps the task, the decisions it pulls and verification; the session reads the rest page by page from the same source', async (t) => {
+  const { root } = await largeProject(t)
+  const brief = await vibeBrief({ targetRoot: root, task: 'T001' })
+  assert.ok(JSON.stringify(brief).length > ADAPTER_INPUT_LIMIT)
+  const sent = adapterInput({ schemaVersion: 1, role: 'unit', workspace: root, tag: 'big1', brief })
+  assert.ok(sent.input.length <= ADAPTER_INPUT_LIMIT)
+  assert.equal(sent.input, JSON.stringify(sent.job))
+  const { decisions, tasks, verify, paged } = sent.job.brief
+  assert.deepEqual([decisions.map((entry) => entry.id), tasks.map((task) => task.id), verify.task], [['ARCH-1'], ['T001'], ['node --version']])
+  assert.deepEqual(paged, { input: sent.paged.chars, limit: ADAPTER_INPUT_LIMIT, held: { decisions: 2, sections: 0, history: 0, referrers: 0 }, read: 'vibe brief T001 --summary' })
+  const prompt = await agentPrompt(sent.job)
+  assert.match(prompt, new RegExp(`Paged brief: the whole input was ${sent.paged.chars} chars, over the ${ADAPTER_INPUT_LIMIT}-char limit`))
+  assert.match(prompt, /Held back, not removed: 2 decisions\. Before relying on a global rule, flow or constraint, run cliCommand vibe brief T001 --summary/)
+  assert.match(prompt, /- ARCH-1 \[o\] runtime: node/)
+  assert.doesNotMatch(prompt, /rule 0: x/)
+  // ARCH-2, the verification rule, is held back as a decision but still reaches the session as guidance.
+  assert.match(prompt, /- guidance: UI changes additionally run only affected Chromium specs\./)
+  // The read the prompt names reaches the held rules from the same source.
+  const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'brief', 'T001', ...args, '--json', '--target', root], { maxBuffer: 16 * 1024 * 1024 })).stdout)
+  const summary = await run('--summary')
+  assert.equal(summary.counts.decisions, 3)
+  const page = await run('--section', 'decisions', '--offset', '2', '--limit', '1', '--snapshot', summary.snapshot)
+  assert.equal(page.entries[0].id, 'ARCH-3')
+})
+
+test('vibe loop: a task whose brief is over the limit reaches its implementation unit with the brief paged', async (t) => {
+  const made = await largeProject(t)
+  const adapter = await recordingAdapter(made.temporary)
+  const result = await vibeLoop({ targetRoot: made.root, tag: 'big1', maxUnits: 1, adapter: adapter.config }, { preflight: passed, push: async () => ({ ok: true, pushed: null }) })
+  assert.equal(result.ok, true, result.error)
+  assert.equal(result.units, 1)
+  const [record] = await adapter.records()
+  assert.equal(record.task, 'T001')
+  assert.ok(record.chars <= ADAPTER_INPUT_LIMIT)
+  assert.deepEqual([record.decisions, record.paged.held.decisions], [['ARCH-1'], 2])
+  const seen = await events(result)
+  const pagedEvent = seen.find((event) => event.type === 'brief-paged')
+  assert.deepEqual([pagedEvent.task, pagedEvent.sent], ['T001', record.chars])
+  assert.ok(!seen.some((event) => ['route-escalated', 'input-too-large'].includes(event.type)))
+  assert.equal(JSON.parse(await readFile(result.manifest, 'utf8')).dispatches[0].result.outcome, 'completed')
+})
+
+test('vibe loop: a task whose own part is over the limit even paged starts no adapter and costs no unit; it is parked with its size and the way out', async (t) => {
+  const made = await largeProject(t, { cited: true })
+  const adapter = await recordingAdapter(made.temporary)
+  const result = await vibeLoop({ targetRoot: made.root, tag: 'big2', maxUnits: 3, adapter: adapter.config }, { preflight: passed, push: async () => ({ ok: true, pushed: null }) })
+  assert.deepEqual(await adapter.records(), [])
+  assert.equal(result.units, 0)
+  assert.notEqual(result.reason, 'session-failures')
+  const seen = await events(result)
+  assert.deepEqual(seen.filter((event) => event.type === 'input-too-large').map((event) => event.task), ['T001', 'T002', 'T003'])
+  assert.ok(seen.filter((event) => event.type === 'input-too-large').every((event) => event.paged > event.limit && event.limit === ADAPTER_INPUT_LIMIT))
+  const parked = seen.filter((event) => event.type === 'task-parked')
+  assert.deepEqual(parked.map((event) => event.task), ['T001', 'T002', 'T003'])
+  assert.match(parked[0].why, new RegExp(`^adapter input for T001 is \\d+ chars even with its brief paged to the task's own part, over the ${ADAPTER_INPUT_LIMIT}-char limit: nothing was sent and no model ran\\. Split T001`))
+  assert.ok(!seen.some((event) => event.type === 'route-escalated'))
+})

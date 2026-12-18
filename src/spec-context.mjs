@@ -495,6 +495,24 @@ function ranges(ids) {
   return out.map((entry) => `${entry.domain}-${entry.from}${entry.to > entry.from ? `–${entry.to}` : ''}`).join(' ')
 }
 
+// What a task pulls into its brief itself: the decisions it cites (directly or through changes
+// since its base) and what those or the task text require or are canonical for. What a global
+// rule, the domain scope, a referrer or a flow·constraints section requires is context every task
+// of the domain gets. The set holds the task IDs too.
+const PULLED = new Set(['cited', 'root', 'changed'])
+export function taskPulled(brief) {
+  const own = new Set(brief.tasks.map((task) => task.id))
+  for (let grew = true; grew;) {
+    grew = false
+    for (const entry of brief.decisions) {
+      if (own.has(entry.id) || !entry.via.some((via) => PULLED.has(via.kind) || (TYPED.has(via.kind) && own.has(via.from)))) continue
+      own.add(entry.id)
+      grew = true
+    }
+  }
+  return own
+}
+
 // Markdown for a model to read: verbatim blocks grouped by domain, provenance on each header,
 // issues first, and an end line whose absence means the output was cut.
 export function renderBrief(brief) {

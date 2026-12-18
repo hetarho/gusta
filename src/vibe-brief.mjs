@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { sections, TASK_ID, DECISION_HEAD, DECISION_STATUS } from './spec-format.mjs'
-import { assembleBrief, specSource } from './spec-context.mjs'
+import { assembleBrief, specSource, taskPulled } from './spec-context.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -38,22 +38,9 @@ const gateLine = (line) => GATE.test(line) && CHECKS.test(line)
 // excluded: verification blocks left out of the guidance and why (open or rejected).
 // decision: the [o] decision that labels the tiers, else the first [o] verification one, else null
 // (what a tier change revises: the lint hint, the loop's slow-check suggestion).
-// What a task pulls into its brief itself — the part splitting it can shrink: its own text, the
-// decisions it cites (directly or through changes since its base), and what those or the task text
-// require or are canonical for. What a global rule, the domain scope, a referrer or a flow·
-// constraints section requires is context every task of the domain gets.
-const ROOTED = new Set(['cited', 'root', 'changed'])
-const TYPED = new Set(['canonical', 'requires'])
+// The part splitting a task can shrink (taskPulled): its own text and the decisions it pulls itself.
 function taskChars(brief) {
-  const own = new Set(brief.tasks.map((task) => task.id))
-  for (let grew = true; grew;) {
-    grew = false
-    for (const entry of brief.decisions) {
-      if (own.has(entry.id) || !entry.via.some((via) => ROOTED.has(via.kind) || (TYPED.has(via.kind) && own.has(via.from)))) continue
-      own.add(entry.id)
-      grew = true
-    }
-  }
+  const own = taskPulled(brief)
   return [...brief.tasks.map((task) => task.content), ...brief.decisions.filter((entry) => own.has(entry.id)).map((entry) => entry.text)]
     .reduce((sum, text) => sum + text.length, 0)
 }

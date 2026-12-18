@@ -10,6 +10,7 @@ import { coordView, hostName } from './vibe-coord.mjs'
 import { inboxEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } from './coord-doc.mjs'
 import { vibePrune } from './prune.mjs'
 import { readVerification, vibeBrief } from './vibe-brief.mjs'
+import { adapterInput } from './adapter-input.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait } from './vibe-ci.mjs'
@@ -232,9 +233,13 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
     if (!config?.command || !Array.isArray(config.args) || config.args.some((value) => typeof value !== 'string')) throw new SkillPackageError('adapter에는 command와 문자열 args 배열이 필요합니다.')
     if (config.command.includes('/') && !path.isAbsolute(config.command)) config.command = path.resolve(path.dirname(file), config.command)
   }
+  // What the adapter reads, measured before it starts: a large brief goes paged; one that does not
+  // fit even then runs no model and costs no attempt (the loop parks its task).
+  const sent = adapterInput({ ...job, sessionFile })
+  if (sent.input === null) return { dispatch: id, exitCode: 1, stopped: null, error: sent.error, result: null, usage: null, checks: { runs: 0, cached: 0, ms: 0 }, session: null, log: null, inputTooLarge: sent.tooLarge }
   // Append mode: host and adapter write to one file description without overwriting each other.
   const log = await open(logPath, 'a', 0o600)
-  await writeFile(path.join(directory, `${id}.job.json`), JSON.stringify({ ...job, sessionFile }, null, 2))
+  await writeFile(path.join(directory, `${id}.job.json`), JSON.stringify(sent.job, null, 2))
   let output = '', forced, stopped = null, writing = Promise.resolve()
   // The unit log follows the session live: the adapter's stderr (provider events) goes straight to
   // the file and its stdout is appended in arrival order, not at the end.
@@ -289,13 +294,13 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
         const checks = { runs: ran.length, cached: ran.filter((entry) => entry.cached).length, ms: ran.reduce((total, entry) => total + (Number(entry.ms) || 0), 0), ...(task.length ? { task } : {}) }
         // A usage or rate limit, an overload or a sign-in failure the adapter classified (its last stdout line).
         const failure = code !== 0 && !stopped ? parseFailure(output) : null
-        resolve({ dispatch: id, exitCode: code, stopped, error: error ?? (failure ? `${failure.kind}: ${failure.message}` : null), result, usage, checks, session: session?.trim() ?? null, log: logPath, ...(failure ? { failure } : {}) })
+        resolve({ dispatch: id, exitCode: code, stopped, error: error ?? (failure ? `${failure.kind}: ${failure.message}` : null), result, usage, checks, session: session?.trim() ?? null, log: logPath, ...(failure ? { failure } : {}), ...(sent.paged ? { paged: sent.paged } : {}) })
       }
       child.stdout.on('data', (chunk) => { append(chunk); output += chunk; if (output.length > 1024 * 1024) stop('output-limit') })
       child.on('error', (error) => finish(127, error.message))
       child.on('close', (code) => finish(code ?? 1))
       child.stdin.on('error', () => {})
-      child.stdin.end(JSON.stringify({ ...job, sessionFile }))
+      child.stdin.end(sent.input)
     })
   } finally {
     await writing
@@ -1772,6 +1777,18 @@ export async function vibeLoop(options = {}, injected = {}) {
         Object.assign(job, { route, timeLimit: { minutes: Math.max(1, Math.round(limitMs / 60000)), cutAt: new Date(Date.now() + limitMs).toISOString() } })
       }
       if (requeue) { await save(); continue }
+      // Too large to send even with its brief paged: no model ran, so it is no unit, failure or stall.
+      // The task waits for the owner with its size and the way out; anything else ends the run.
+      if (receipt.inputTooLarge) {
+        await event('input-too-large', { task: selected, ...receipt.inputTooLarge })
+        if (!TASK_ID.test(selected ?? '')) throw new SkillPackageError(receipt.error)
+        await parkTask(selected, null, receipt.error)
+        if (recovery?.taskId === selected) recovery = null
+        if (priorityTask === selected) priorityTask = null
+        await save()
+        continue
+      }
+      if (receipt.paged) await event('brief-paged', { unit: count + 1, task: selected, ...receipt.paged })
       count++
       // What the unit left is checked before anything can leave this machine: the log the host keeps
       // and the unit's own words are redacted, and work holding a secret value is set aside.

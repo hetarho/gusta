@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { executeAgentAdapter } from '../src/agent-adapter.mjs'
 import { LIMIT_EXIT, failureLine } from '../src/provider-limits.mjs'
+import { ADAPTER_INPUT_LIMIT } from '../src/adapter-input.mjs'
 
 try {
   const args = process.argv.slice(2)
@@ -12,11 +13,15 @@ try {
     if (key === '--provider-flag') (options.flags ??= []).push(args.shift())
     else options[key.slice(2)] = args.shift()
   }
-  let input = ''
+  // Decoded as one UTF-8 stream: a character split across two chunks stays one character.
+  process.stdin.setEncoding('utf8')
+  let input = '', size = 0
   for await (const chunk of process.stdin) {
-    input += chunk
-    if (input.length > 1024 * 1024) throw new Error('adapter input exceeded 1 MiB')
+    size += chunk.length
+    if (size <= ADAPTER_INPUT_LIMIT) input += chunk
   }
+  // The host pages a large brief before it sends it; this is the backstop, with the real size.
+  if (size > ADAPTER_INPUT_LIMIT) throw new Error(`adapter input is ${size} chars, over the ${ADAPTER_INPUT_LIMIT}-char limit: no model ran. The host sends a large brief paged; if the task's own part is still over, split the task.`)
   const result = await executeAgentAdapter({ ...options, job: JSON.parse(input) })
   process.stdout.write(`${JSON.stringify(result)}\n`)
 } catch (error) {

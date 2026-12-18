@@ -159,9 +159,15 @@ const TASK_CHECKS = [
 // `## verify` renders every verify field but the decision it came from, so only that stays in the JSON.
 function splitBrief(job) {
   if (!job.brief?.decisions || !job.brief.roots) return { data: job, text: '' }
-  const { tasks, decisions, sections, domains, history, refs, referrers, inbox, issues, verify, ...meta } = job.brief
+  const { tasks, decisions, sections, domains, history, refs, referrers, inbox, issues, verify, paged, ...meta } = job.brief
   const brief = { ...meta, ...(verify?.decision ? { verify: { decision: verify.decision } } : {}) }
-  return { data: { ...job, brief }, text: `Brief (reading scope):\n${renderBrief(job.brief)}\n` }
+  return { data: { ...job, brief }, text: `${paged ? `${pagedText(paged)}\n` : ''}Brief (reading scope):\n${renderBrief(job.brief)}\n` }
+}
+
+// A brief over the host's input limit (adapter-input.mjs) carries only what the task pulls itself.
+function pagedText({ input, limit, held, read }) {
+  const left = Object.entries(held).filter(([, count]) => count).map(([section, count]) => `${count} ${section}`).join(', ')
+  return `Paged brief: the whole input was ${input} chars, over the ${limit}-char limit, so below are only your task files, the decisions they cite or require, and verification. Held back, not removed: ${left || 'nothing else'}. Before relying on a global rule, flow or constraint, run cliCommand ${read} and read the pages your task needs with its next command (--section decisions|sections|history|referrers). Never print the whole brief: it does not fit.`
 }
 
 // What a recovery unit inherits: the blocker, the unfinished attempt the host kept aside, or the
