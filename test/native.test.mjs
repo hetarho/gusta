@@ -183,6 +183,9 @@ native('a brief reads local referrers in order without mixing in committed docum
   }
   await writeFile(path.join(root, 'spec/tasks/T001.example.md'), 'changed in the checkout')
   const source = await specSource({ targetRoot: root })
+  const files = (await source.list('spec/tasks')).filter(name => name.endsWith('.md')).map(name => `spec/tasks/${name}`)
+  assert.match((await source.readBatch(files))[1], /## result/)
+  assert.doesNotMatch((await source.readBatch(files, { headers: true }))[1], /## result/)
   const roots = ['ARCH-1']
   const brief = await assembleBrief({ source, roots })
   assert.deepEqual(brief, await assembleBrief({ source: { ...source, readBatch: undefined }, roots }))

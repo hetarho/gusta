@@ -55,11 +55,13 @@ export function commitSource(root, commit) {
 
 // Only full scans need bulk reads. Keep the source's iteration order and use its
 // single-file reader for unusual paths, oversized blobs and failed batches.
-async function* scanFiles(source, names, pathOf) {
-  const size = 128
+async function* scanFiles(source, names, pathOf, options) {
+  // Local task headers fit in much larger batches. Keep full documents
+  // and Git blobs in smaller batches to bound the bytes in flight.
+  const size = options?.headers && !source.commit ? 1024 : 128
   for (let start = 0; start < names.length; start += size) {
     const paths = names.slice(start, start + size).map(pathOf)
-    const batch = paths.length > 1 ? await source.readBatch?.(paths) : undefined
+    const batch = paths.length > 1 ? await source.readBatch?.(paths, options) : undefined
     for (const [index, file] of paths.entries()) {
       const text = batch?.[index]
       yield [names[start + index], text === undefined ? await source.read(file) : text]
@@ -81,13 +83,13 @@ async function worktreeSource(root, workspace) {
   return {
     kind: workspace.git ? 'worktree' : 'files', root, commit: null, head: workspace.git?.head ?? null, dirty: dirty.sort(),
     read: (relative) => optionalRead(path.join(root, relative)),
-    readBatch: async (paths) => {
+    readBatch: async (paths, options) => {
       // Only full scans of one local directory. Leave mixed or unusual paths
       // to the normal reader, in source order.
       const prefix = paths[0]?.startsWith('spec/ssot/') ? 'spec/ssot/' : 'spec/tasks/'
       if (!paths.every(file => file.startsWith(prefix))) return
       const names = paths.map(file => file.slice(prefix.length))
-      const docs = await nativeDocuments(path.join(root, prefix), names)
+      const docs = await nativeDocuments(path.join(root, prefix), names, options)
       if (docs) return names.map(name => docs.get(name))
     },
     list: async (directory) => {
@@ -430,7 +432,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
         for (const ref of refsIn(section.text ?? '', null)) if (wanted.has(refId(ref))) found.get(refId(ref)).decisions.push({ id: `${domain} ${name}`, kind: ref.kind })
       }
     }
-    for await (const [file, text] of scanFiles(source, activeFiles, (name) => `spec/tasks/${name}`)) {
+    for await (const [file, text] of scanFiles(source, activeFiles, (name) => `spec/tasks/${name}`, { headers: true })) {
       const fields = quoteFields(quoteLine(text ?? '') ?? '')
       for (const ref of splitRefs(fields.get('ssot'))) if (wanted.has(ref)) found.get(ref).tasks.push({ id: file.split('.')[0], st: fields.get('st') ?? null })
     }
