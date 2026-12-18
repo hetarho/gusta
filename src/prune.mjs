@@ -1,5 +1,6 @@
 import { access, rm, readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { git } from './workspace.mjs'
 import { quoteLine, quoteFields, refValue, SKETCH_BRANCH } from './spec-format.mjs'
 import { readRuntime, transaction, runtimeRoot } from './work-runtime.mjs'
@@ -49,17 +50,22 @@ async function tasksLeft(context, group) {
 }
 
 const UNCLEANED = '정리되지 않은 실행이 남아 있습니다.'
-const uncleaned = (entry) => !entry.cleanedAt && entry.status !== 'failed'
+const needsWorkspace = entry => activeAttempt(entry) || entry.operation || entry.branchKept || (!entry.cleanedAt && entry.status !== 'failed')
 
-async function pruneGroup(context, id, activity) {
+async function pruneGroup(context, id, options) {
   const state = await readRuntime(context.root)
   const group = state.groups[id]
+  if (group.status !== 'active') return {}
   if (group.branch === context.coord) return { kept: `${group.branch}는 조정 브랜치라 정리하지 않습니다.` }
   if (group.runner || group.operation) return { kept: '실행기 또는 통합 명령이 실행 중입니다.' }
   const attempts = Object.values(state.attempts).filter((entry) => entry.group === id)
-  if (attempts.some((entry) => activeAttempt(entry) || entry.operation)) return { kept: UNCLEANED }
-  if (!group.managed) return closeAdopted(context, state, group, attempts, activity)
-  if (attempts.some(uncleaned)) return { kept: UNCLEANED }
+  if (attempts.some(needsWorkspace)) return { kept: UNCLEANED }
+  if (!group.managed) return closeAdopted(context, state, group, options)
+  // Pull can recreate an adopted plan in a managed checkout on another device.
+  if (!group.baseRef && !group.ownerSession) {
+    const pending = await pendingFinish(context, group, options.participants ?? [])
+    if (pending) return { kept: pending }
+  }
   if (context.cwd === group.path) return { kept: '지금 이 묶음의 기획 공간에서 실행 중입니다.' }
   const into = await mergedInto(context.cwd, group)
   if (!into) return { kept: `${group.branch}가 ${[group.baseRef, group.push].filter(Boolean).join('·')}에 아직 합쳐지지 않았습니다.` }
@@ -89,28 +95,56 @@ function lastMoved(state, group) {
   return Math.max(Date.parse(group.createdAt) || 0, ...steps.map((event) => Date.parse(event.at) || 0))
 }
 
+// A peer may land the exact submission without writing a verification receipt on this device.
+// An explicit withdrawal ends the submission but never counts as a passed check.
+async function pendingFinish(context, group, participants) {
+  if (!group.finishFailure && (await workInternals.groupVerification(context, group))?.current) return null
+  const participant = participants.find(p => p.branch === group.branch && p.tag === group.integrationTag)
+  if (participant && (await workInternals.groupReadiness(context, group))?.current) {
+    if (participant.status === 'landed' && participant.head === group.ready.commit && !participant.reconciled) return null
+    if (participant.status === 'withdrawn' && participant.withdrawn?.at >= group.ready.at) return null
+    if (group.integration?.reason === 'land-unset') {
+      return `land를 설정하고 work finish --work ${group.id}를 다시 실행하세요. 반영을 포기하면 vibe integration withdraw --participant ${participant.id}로 닫습니다.`
+    }
+  }
+  return '현재 변경의 최종 검증이 남아 있습니다. work finish --work ' + group.id
+}
+
 // An adopted group works in a checkout someone else owns (a session's worktree, or one a person made),
 // so only its record closes. With an owner session it lives as long as that session, and as a sign of
-// that session's life while it moved within the stale window; without one, until every unit is cleaned
-// and no task of its scope is left. A unit left unmerged keeps its own workspace and branch. The session
-// worktree then goes by pruneSessions' own rules.
-async function closeAdopted(context, state, group, attempts, activity) {
-  const present = await exists(group.path)
-  if (present && group.ownerSession) {
-    const live = activity ? await activity(group.branch, group.ownerSession.tag) : '소유 세션의 상태를 확인하지 않았습니다.'
+// that session's life while it moved within the stale window. An independent group owns its
+// final gate and must remain available to work finish even after its last unit integrates.
+async function closeAdopted(context, state, group, { activity, participants = [] }) {
+  const tip = await commitOf(context.cwd, `refs/heads/${group.branch}`)
+  if (group.ownerSession) {
+    const live = activity ? await activity(group.branch, group.ownerSession.tag, group.ready) : '소유 세션의 상태를 확인하지 않았습니다.'
     if (live) return { kept: live }
     if (Date.now() - lastMoved(state, group) < STALE_MINUTES * 60000) return { kept: `최근 ${STALE_MINUTES}분 안에 움직인 묶음이라 소유 세션이 아직 쓰는 것으로 봅니다.` }
-  } else if (present) {
-    if (attempts.some(uncleaned)) return { kept: UNCLEANED }
-    if (await commitOf(context.cwd, `refs/heads/${group.branch}`) && await tasksLeft(context, group)) return { kept: '남은 태스크가 있습니다.' }
+  } else if (tip || await exists(group.path)) {
+    if (!tip) return { kept: `${group.branch} 브랜치를 찾지 못했습니다. 작업 공간을 확인하세요.` }
+    if (await tasksLeft(context, group)) return { kept: '남은 태스크가 있습니다.' }
+    const pending = await pendingFinish(context, group, participants)
+    if (pending) return { kept: pending }
+    const live = await activity?.(group.branch, group.integrationTag)
+    if (live) return { kept: live }
   }
-  const tip = await commitOf(context.cwd, `refs/heads/${group.branch}`)
+  // Refuse to retire a plan that changed while checking the session and its final receipt.
+  const closed = await transaction(context.root, current => {
+    const entry = current.groups[group.id]
+    if (!isDeepStrictEqual(entry, group) ||
+        Object.values(current.attempts).some(unit => unit.group === group.id && needsWorkspace(unit))) return false
+    Object.assign(entry, { status: 'pruned', prunedAt: now(), prunedTip: tip, remoteLeft: group.remoteCopy ? '원격 사본 정리 대기' : null,
+      branchKept: `${group.branch}: 채택한 작업 공간이라 브랜치와 공간은 그 소유자가 정리합니다.` })
+    return true
+  })
+  if (!closed) return { kept: '정리하는 동안 묶음이 바뀌었습니다.' }
   const copy = await dropRemote(context, state, group.id, tip)
   await git(context.cwd, ['update-ref', '-d', seenRef(group.id)], [1, 128])
-  const owned = `${group.branch}: 채택한 작업 공간이라 브랜치와 공간은 그 소유자가 정리합니다.`
-  await transaction(context.root, (current) => { Object.assign(current.groups[group.id], { status: 'pruned', prunedAt: now(), prunedRefs: copy.pruned, branchKept: owned, ...(copy.left ? { prunedTip: tip, remoteLeft: copy.left } : {}) }) })
-  const units = attempts.filter(uncleaned).map((entry) => ({ attempt: entry.id, path: entry.workspace, reason: '묶음은 닫았고, 합쳐지지 않은 실행이라 작업 공간과 브랜치를 보존합니다.' }))
-  return { pruned: copy.pruned, remoteKept: copy.left, closed: true, units }
+  await transaction(context.root, current => {
+    const entry = current.groups[group.id]
+    if (entry.status === 'pruned') Object.assign(entry, { prunedRefs: copy.pruned, remoteLeft: copy.left })
+  })
+  return { pruned: copy.pruned, remoteKept: copy.left, closed: true }
 }
 
 // A finished group's remote copy ends with it (src/work-remote.mjs). left: why some of it is still
@@ -120,7 +154,9 @@ async function dropRemote(context, state, id, tip) {
   const link = await remoteLink(context, state.groups[id]).catch(() => null)
   const copy = link ? await dropGroupRemote(link, state, id, tip) : null
   if (!copy) return { pruned: [], left: null }
-  const left = copy.reason === 'push-failed' ? `원격 사본을 지우지 못했습니다: ${copy.error}` : copy.kept.length ? `${link.remote}/${copy.kept.join(' ')}: 원격의 기준 브랜치에 아직 합쳐지지 않아 원격 사본을 보존합니다.` : null
+  const left = copy.reason === 'push-failed' ? `원격 사본을 지우지 못했습니다: ${copy.error}`
+    : copy.reason === 'remote-ahead' ? `${link.remote}: 다른 기기가 갱신한 작업 기록이나 스냅샷을 보존합니다.`
+    : copy.kept.length ? `${link.remote}/${copy.kept.join(' ')}: 원격의 기준 브랜치에 아직 합쳐지지 않아 원격 사본을 보존합니다.` : null
   return { pruned: copy.removed.map((branch) => `${link.remote}/${branch}`), left }
 }
 
@@ -173,12 +209,11 @@ export async function pruneWork(options = {}) {
     }
     if (!options.groups) continue
     try {
-      const closed = await pruneGroup(context, group.id, options.activity)
+      const closed = await pruneGroup(context, group.id, options)
       result.pruned.push(...(closed.pruned ?? []))
       if (closed.closed) result.closed.push(group.id)
       if (closed.kept) result.kept.push({ work: group.id, path: group.path, reason: closed.kept })
       if (closed.remoteKept) result.kept.push({ work: group.id, reason: closed.remoteKept })
-      result.kept.push(...(closed.units ?? []))
       // A group that stays: what this sweep removed here is removed from its remote copy too.
       if (!closed.pruned && group.remoteCopy) {
         const copy = await publishWork({ targetRoot: context.cwd, work: group.id })
@@ -218,16 +253,19 @@ async function pruneWip(context, tag) {
 async function sessionActivity(context) {
   const view = await coordView(context, { fetch: false }).catch(() => null)
   const shared = await openIntegration(context).then((store) => store.read({ fetch: false })).catch((error) => ({ ok: false, error: error.message }))
-  const live = new Map(shared.ok ? Object.values(shared.state.participants).filter((entry) => ['working', 'ready'].includes(entry.status)).map((entry) => [entry.branch, entry]) : [])
+  const participants = shared.ok ? Object.values(shared.state.participants) : []
+  const live = new Map(participants.filter((entry) => ['working', 'ready'].includes(entry.status)).map((entry) => [entry.branch, entry]))
   const now = new Date().toISOString()
-  return async (branch, tag) => {
-    const participant = live.get(branch)
+  const activity = async (branch, tag, ready) => {
+    const participant = live.get(branch) ?? (ready && participants.find(p => p.branch === branch && p.tag === tag &&
+      p.status === 'paused' && (p.hold || !isStale(p, now))))
     return !shared.ok ? `공동 통합 기록을 읽지 못해 보존합니다: ${shared.error ?? shared.reason}`
       : participant ? `공동 통합 참여자(${participant.status})입니다. 그 세션이 끝났으면 소유자가 vibe integration withdraw --participant ${participant.id}로 닫습니다.`
       : view?.doc.active.some((row) => row.branch === branch && !isStale(row, now)) ? '살아 있는 세션 행이 있습니다.'
       : tag && JSON.parse(await readFile(path.join(context.workspace.git.commonDir, 'gusta', 'v1', 'loops', tag, 'loop.json'), 'utf8').catch(() => '{}')).running ? '이 tag의 loop가 실행 중입니다.'
       : await yammyDeadline(context.runtime, branch).then((end) => end ? 'Yammy 후보의 실행 시간이 남아 있습니다.' : null, () => null)
   }
+  return { activity, participants }
 }
 
 // Session worktrees (vibe session open: branch gusta-session-*) whose work already landed: the
@@ -347,8 +385,8 @@ export async function vibePrune(options = {}) {
   const context = await vibeSession(options)
   if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' }
   const wip = options.tag ? await pruneWip(context, options.tag) : { pruned: [], kept: [] }
-  const activity = await sessionActivity(context)
-  const work = await pruneWork({ targetRoot: context.root, work: options.work, groups: true, activity })
+  const { activity, participants } = await sessionActivity(context)
+  const work = await pruneWork({ targetRoot: context.root, work: options.work, groups: true, activity, participants })
   const reservations = await pruneReservations({ targetRoot: context.root }).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/task-ids/*', reason: error.message }] }))
   // A path this sweep kept (a group's planning checkout) is never also removed as a session worktree.
   const held = await heldByWork(context)

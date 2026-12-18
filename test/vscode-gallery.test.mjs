@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+
+const source = name => readFile(new URL('../vscode/chat/view/' + name + '.js', import.meta.url), 'utf8')
+const gallery = await source('gallery')
+const main = await source('main')
+const submit = main.slice(main.indexOf('function submit('), main.indexOf("window.addEventListener('message'"))
+const saved = { id: 'yammy:sample', kind: 'yammy', revision: 'a'.repeat(64), selected: ['one'],
+  title: 'untrusted title', options: [{ id: 'one', title: 'untrusted option' }, { id: 'two', title: 'other' }] }
+
+// Exercise the gallery and the real composer together without a VS Code window.
+function open(group = saved, language = 'en') {
+  const element = (tag, text, style) => ({
+    tag, text, style, items: [], classList: { toggle() {} }, setAttribute() {}, prepend() {},
+    append(...items) { this.items.push(...items) }, replaceChildren() { this.items = [] },
+  })
+  const nodes = new Map(), calls = []
+  const $ = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, element('div'))
+    return nodes.get(selector)
+  }
+  const context = {
+    state: { choices: true, connection: 'ready', provider: 'codex', access: 'edit' },
+    input: { value: 'unsent message' }, team: true, files: ['local.txt'], pending: false,
+    t: (en, ko) => language === 'ko' ? ko : en, localTool: () => true, panel: { chat() {} },
+    send: (type, data) => calls.push({ type, ...data }), updateComposer() {}, icon() {},
+    $, element, Option: class {}, setTimeout, clearTimeout,
+  }
+  const view = runInNewContext([gallery, submit, 'choiceGallery()'].join('\n'), context)
+  view.sync({ gate: false, reset: true })
+  view.receive({ request: calls[0].request, result: { groups: [group] } })
+  const button = $('#saveBar').items.find(node => node.style === 'primary')
+  const reply = (groups, warnings) => view.receive({ request: calls[1].request, result: { groups, warnings } })
+  return { button, reply, calls, context, $ }
+}
+
+for (const kind of ['yammy', 'sketch', 'showcase']) {
+  test(kind + ' continuation confirms the saved revision and preserves the composer', () => {
+    const group = { ...saved, kind, id: kind + ':sample' }
+    const { button, reply, calls, context } = open(group, kind === 'sketch' ? 'ko' : 'en')
+    button.onclick()
+    assert.deepEqual(calls.map(c => c.action), ['list', 'list'])
+    reply([group])
+    reply([group])
+    assert.equal(calls.length, 3)
+    assert.equal(calls[2].type, 'submit')
+    assert.ok(calls[2].text.includes(group.id + ', revision ' + group.revision))
+    assert.doesNotMatch(calls[2].text, /untrusted|unsent|local.txt|scout/)
+    assert.equal(context.input.value, 'unsent message')
+    assert.equal(context.team, true)
+    assert.deepEqual(context.files, ['local.txt'])
+  })
+}
+
+test('a stale, missing, cleared or unconfirmed selection cannot start a chat turn', () => {
+  for (const [groups, warnings] of [
+    [[{ ...saved, selected: ['two'], revision: 'b'.repeat(64) }]], [[]],
+    [[{ ...saved, selected: [] }]], [[saved], ['sync unavailable']],
+  ]) {
+    const { button, reply, calls, $ } = open()
+    button.onclick()
+    reply(groups, warnings)
+    assert.equal(calls.length, 2)
+    assert.match($('#choiceNotice').textContent, /Review Choices/)
+  }
+  for (const extra of [{ id: 'yammy:sample:extra' }, { revision: 'invalid' }]) {
+    assert.equal(open({ ...saved, ...extra }).button.text, 'Prepare for review')
+  }
+})
+
+test('a busy chat or missing provider during refresh leaves the draft intact', () => {
+  for (const change of [{ active: true }, { approval: {} }, { connection: 'offline' }, { provider: null }]) {
+    const { button, reply, calls, context, $ } = open()
+    $('#provider').click = () => {}
+    button.onclick()
+    Object.assign(context.state, change)
+    reply([saved])
+    assert.equal(calls.length, 2)
+    assert.equal(context.input.value, 'unsent message')
+    assert.deepEqual(context.files, ['local.txt'])
+  }
+})

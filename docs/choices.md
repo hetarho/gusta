@@ -6,7 +6,7 @@ Open **Choices** from GUSTA’s home screen or the VS Code chat panel. You can c
 - **Showcase** lists an active A/B comparison. Choose one approach. The planner checks the selection against the comparison before keeping the prototype as a task reference.
 - **Yammy** lists independently reviewed improvements, including the checks, changed files and commit behind each. Select one or more. **Prepare for review** applies only the selected changes in a separate local worktree. Your checkout stays on its current branch. Inspect the changes and finish verification before landing them.
 
-Saving a selection records intent. It grants no permission to run commands, merge, push code or deploy. In VS Code, a saved set shows **Apply and continue** (Sketch and Showcase) or **Verify and apply** (Yammy). It sends the coordinator only the set's ID, and the coordinator reads your saved selection to continue planning or verify and land the changes. **Archive** hides the current set and retains the work. A change to the alternatives requires a new decision.
+Saving a selection records intent. It grants no permission to run commands, merge, push code or deploy. In VS Code, a saved set shows **Apply and continue** (Sketch and Showcase) or **Verify and apply** (Yammy). VS Code refreshes the set and sends the coordinator its ID and exact revision. If the selection changed, review it again. Your chat draft stays in place. **Archive** hides the current set and retains the work. A change to the alternatives requires a new decision.
 
 ## Use another machine
 

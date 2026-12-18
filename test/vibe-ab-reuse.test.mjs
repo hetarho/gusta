@@ -219,3 +219,42 @@ test('refuses to copy into an ignored file or through an ignored symlink in the 
   assert.equal(await readFile(path.join(target, 'existing.js'), 'utf8'), 'preserve')
   await assert.rejects(access(path.join(temporary, 'other.js')))
 })
+
+test('sharing refuses detached HEAD and rechecks the recipient branch after the producer finishes', async t => {
+  const { root, temporary } = await fixture(t)
+  const opts = await prepare(root, temporary, 'switch')
+  const { variants: [, receiver] } = await abStart({ ...opts, mode: 'tokens' })
+  const share = { ...opts, share: ['a:b:shared.ts'] }
+  const before = await git(receiver.path, 'rev-parse', 'HEAD')
+  await git(receiver.path, 'switch', '--detach')
+  await assert.rejects(abRun(share, host(() => assert.fail())), /브랜치가 바뀌었습니다/)
+  await git(receiver.path, 'switch', receiver.branch)
+  const called = []
+  const result = await abRun(share, host(async (name, dir) => {
+    called.push(name)
+    await git(receiver.path, 'switch', '-qc', 'unrelated')
+    await writeFile(path.join(dir, 'shared.ts'), 'export const shared = true')
+  }))
+  assert.deepEqual(called, ['a'])
+  assert.match(result.variants[1].error, /브랜치가 바뀌었습니다/)
+  assert.equal(await git(receiver.path, 'rev-parse', 'HEAD'), before)
+  await assert.rejects(access(path.join(receiver.path, 'shared.ts')), { code: 'ENOENT' })
+})
+
+test('normal and interrupted sessions leave edits uncommitted on an unexpected branch', async t => {
+  const { root, temporary } = await fixture(t)
+  const opts = await prepare(root, temporary, 'other')
+  const { variants } = await abStart(opts)
+  const before = await git(root, 'rev-parse', 'HEAD')
+  const result = await abRun(opts, host(async (name, dir) => {
+    await git(dir, 'switch', '-qc', 'other-' + name)
+    await writeFile(path.join(dir, 'pending.txt'), 'keep')
+    if (name === 'b') throw new Error('interrupted')
+  }))
+  assert.match(result.variants[0].error, /브랜치가 바뀌었습니다/)
+  assert.match(result.variants[1].error, /interrupted/)
+  for (const variant of variants) {
+    assert.equal(await git(variant.path, 'rev-parse', 'HEAD'), before)
+    assert.equal(await git(variant.path, 'status', '--porcelain'), '?? pending.txt')
+  }
+})

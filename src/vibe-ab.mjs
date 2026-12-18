@@ -13,7 +13,7 @@ import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { commonContext, planShares, receiveFiles, fileInstructions } from './ab-reuse.mjs'
+import { assertVariantBranch, commonContext, planShares, receiveFiles, fileInstructions } from './ab-reuse.mjs'
 import { vibeLog } from './vibe-inbox.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
@@ -258,7 +258,9 @@ async function sessionOptions(ctx, options, deps) {
 }
 // One headless session in a worktree. The transcript and the full prompt it got go to runtime files
 // (results name their paths, never their content); the host commits, so the session needs no Git permission.
-async function headless(execute, session, { role, cwd, prompt, log, subject, partial = false }) {
+async function headless(execute, session, { role, tree, prompt, log, subject, partial = false }) {
+  await assertVariantBranch(tree)
+  const cwd = tree.path
   const started = Date.now()
   const measurementRun = session.measurementRuntime ? usageRun(true, session.measurementRuntime) : null
   const job = { schemaVersion: 1, role, workspace: cwd, prompt, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
@@ -280,15 +282,11 @@ async function headless(execute, session, { role, cwd, prompt, log, subject, par
   }
   if (failure) {
     // What a variant session wrote before it died is committed: the next run, here or on another device, goes on from it.
-    if (partial && await commitPending({ path: cwd }, `${subject}: interrupted, partial work`).catch(() => false)) failure.details.push(`partial work committed: ${(await git(cwd, ['rev-parse', '--short', 'HEAD'])).trim()}`)
+    if (partial && await commitPending(tree, `${subject}: interrupted, partial work`).catch(() => false)) failure.details.push(`partial work committed: ${(await git(cwd, ['rev-parse', '--short', 'HEAD'])).trim()}`)
     if (measurement) { failure.measurement = measurement; failure.details.push(measurement.chatSummary) }
     throw failure
   }
-  const changed = (await git(cwd, ['status', '--porcelain'])).trim() !== ''
-  if (changed) {
-    await git(cwd, ['add', '-A'])
-    await git(cwd, ['commit', '-q', '-m', `${subject}: ${result.summary.split('\n')[0].slice(0, 72)}`])
-  }
+  const changed = await commitPending(tree, `${subject}: ${result.summary.split('\n')[0].slice(0, 72)}`)
   const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim()
   return { at: new Date().toISOString(), provider: session.provider, model: session.model ?? null, outcome: result.outcome, summary: result.summary, view: result.view, path: result.path ?? '',
     commit, changed, ms: Date.now() - started, usage: compactUsage(result.usage), log, promptPath, ...(measurement ? { measurement } : {}) }
@@ -370,7 +368,7 @@ export async function abStart(options = {}, injected = {}) {
     const prepared = depsReport({ [BASE]: await prepare(ctx, slug, prep, { name: BASE, path: tree.path }, await reuseBlockers(ctx.root, reuse, origin)) })
     if (!prepared.ok) return sent(ctx, slug, { schemaVersion: 1, ok: false, slug, origin, ...prepared.report })
     const prompt = [shared.trim() && `Comparison context (the variants build this; you build only the scaffold):\n${shared.trim()}`, brief].filter(Boolean).join('\n\n')
-    const run = record.scaffoldRun = await headless(deps.execute, session, { role: 'scaffold', cwd: tree.path, prompt, log: fileOf(ctx, slug, `${BASE}-run.log`), subject: `ab ${slug}/${BASE}: scaffold` })
+    const run = record.scaffoldRun = await headless(deps.execute, session, { role: 'scaffold', tree, prompt, log: fileOf(ctx, slug, `${BASE}-run.log`), subject: `ab ${slug}/${BASE}: scaffold` })
     if (run.outcome !== 'completed' || !run.changed) {
       await store()
       return sent(ctx, slug, { schemaVersion: 1, ok: false, slug, origin, error: 'scaffold가 완료되지 않았거나 변경이 없어 변형을 만들지 않았습니다. 확인 후 stop --remove.', scaffoldRun: run })
@@ -433,7 +431,7 @@ async function runVariant(ctx, record, name, session, deps, { approach, followUp
     // Follow-ups rely on the current worktree, never on stale excerpts or a second copy.
     const prompt = variantPrompt(record, name, files, { approach: approach ?? variant.approach, followUp, note,
       context: variant.runs.length ? '' : context, instructions })
-    const result = await headless(deps.execute, session, { role: 'variant', cwd: variant.path, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true })
+    const result = await headless(deps.execute, session, { role: 'variant', tree: variant, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true })
     return transfers.length ? { ...result, transfers } : result
   })
   if (followUp !== undefined) run.followUp = true
@@ -648,6 +646,7 @@ async function restore(cwd, commit, before) {
 }
 async function benchRun(ctx, record, name, session, deps, { task, command, round, timeoutMs }) {
   const variant = record.variants[name], cwd = variant.path
+  await assertVariantBranch(variant)
   const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim(), before = await untracked(cwd)
   const log = fileOf(ctx, record.slug, `${name}-bench-${round + 1}.log`), started = Date.now()
   const measurementRun = usageRun(true, dirOf(ctx, record.slug))
@@ -663,7 +662,10 @@ async function benchRun(ctx, record, name, session, deps, { task, command, round
     measurement = await finishUsageRun(measurementRun, 1, { report: () => {} }).catch(() => null)
     const value = (key) => measurement?.totals?.[key]?.known ?? null
     return { round: round + 1, outcome, ...(error ? { error } : {}), passed, ms, processedInput: value('processedInput'), output: value('output'), cacheRead: value('cacheRead'), cacheWrite: value('cacheWrite'), log }
-  } finally { await restore(cwd, commit, before) }
+  } finally {
+    await assertVariantBranch(variant)
+    await restore(cwd, commit, before)
+  }
 }
 
 export async function abBench(options = {}, injected = {}) {
@@ -832,7 +834,10 @@ const dirty = async (tree) => Boolean(tree.path) && (await git(tree.path, ['stat
 // left only when its session failed: that throwaway mock work goes with --force.
 async function checkClean(trees) {
   const names = []
-  for (const [name, tree] of trees) if (name !== BASE && await dirty(tree)) names.push(name)
+  for (const [name, tree] of trees) {
+    if (tree.path) await assertVariantBranch(tree)
+    if (name !== BASE && await dirty(tree)) names.push(name)
+  }
   if (names.length) fail(`커밋되지 않은 변경이 있는 변형: ${names.join(', ')}. vibe ab run으로 끝내거나 직접 커밋·정리하세요.`)
 }
 async function removeWorktrees(ctx, trees) {
@@ -1015,8 +1020,11 @@ const STATE = 'spec/STATE.md'
 const commits = async (ctx, record, variant) => Number((await git(ctx.root, ['rev-list', '--count', `${record.base}..${variant.branch}`])).trim())
 // Edits left in a variant's worktree, committed to its branch by the host.
 async function commitPending(variant, message) {
-  if (!(await dirty(variant))) return false
+  if (!variant.path) return false
+  await assertVariantBranch(variant)
+  if (!(await git(variant.path, ['status', '--porcelain'])).trim()) return false
   await git(variant.path, ['add', '-A'])
+  await assertVariantBranch(variant)
   await git(variant.path, ['commit', '-q', '-m', message])
   return true
 }

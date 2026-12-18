@@ -28,7 +28,7 @@ import { withoutRouterKey } from './providers.mjs'
 import { runCheckCommand, prepareWorkspace, prepareFailure } from './workspace-prepare.mjs'
 import { readE2ePolicy, judgeE2e, e2eHint, E2ePolicyError, NOTHING_RAN, productStage } from './e2e-policy.mjs'
 
-import { activeAttempt as active, workerBusy, pendingReview, workLimits, invalidateReview, overlaps, rankedUnits, unitTasks, touchesErrors, approvedTasks, scopedBoard, isTestPath } from './work-policy.mjs'
+import { activeAttempt as active, workerBusy, pendingReview, unitBranch, workLimits, invalidateReview, overlaps, rankedUnits, unitTasks, touchesErrors, approvedTasks, scopedBoard, isTestPath } from './work-policy.mjs'
 export { runCheckCommand }
 const now = () => new Date().toISOString()
 const date = () => yymmdd()
@@ -101,7 +101,7 @@ function assertFreeWorkspace(state, destination, except) {
       fail('이 작업 공간에는 이미 실행 기록이 있습니다. 종료·정리하거나 다른 공간을 사용하세요.', [attempt.id])
     }
   }
-  if (Object.values(state.groups).some((group) => group.path === destination)) fail('기획·통합 공간을 워커에게 배정할 수 없습니다.')
+  if (Object.values(state.groups).some((group) => group.status !== 'pruned' && group.path === destination)) fail('기획·통합 공간을 워커에게 배정할 수 없습니다.')
 }
 
 async function destination(context, name, requested) {
@@ -598,7 +598,7 @@ export async function startWork(options, injected = {}) {
   if (group.taskScope) scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: baseCommit }), group)
   await transaction(context.root, (state) => {
     if (Object.hasOwn(state.groups, group.id)) fail('같은 이름의 작업 묶음이 이미 있습니다. work status를 확인하세요.')
-    if (Object.values(state.groups).some((entry) => entry.branch === branch || entry.path === target)) fail('이미 사용 중인 기획 브랜치 또는 작업 공간입니다.')
+    if (Object.values(state.groups).some((entry) => entry.status !== 'pruned' && (entry.branch === branch || entry.path === target))) fail('이미 사용 중인 기획 브랜치 또는 작업 공간입니다.')
     if (Object.values(state.attempts).some((entry) => !entry.cleanedAt && entry.workspace === target)) fail('워커가 사용 중인 공간입니다.')
     state.groups[group.id] = group
   })
@@ -734,7 +734,7 @@ async function claimTask(options, next = false, given = null) {
     if (!available) return idle(next ? 'no-eligible-task' : `${options.task}: 다른 실행이 이미 선점했거나 touches 영역을 사용 중입니다.`)
     const { current: { unit }, target } = available
     assertFreeWorkspace(state, target)
-    const branch = adopted ? context.workspace.git.branch : unit.lane ? `lane/${group.id}/${unit.lane}-${id.slice(0, 8)}` : `task/${group.id}/${unit.ids[0]}-${id.slice(0, 8)}`
+    const branch = adopted ? context.workspace.git.branch : unitBranch(group.id, unit.lane, unit.ids[0], id)
     const attempt = { id, group: group.id, taskId: unit.ids[0], tasks: unit.ids, lane: unit.lane, owner, contributors: [owner], workspace: target,
       branch, managed: !adopted, startCommit: commit, touches: unit.touches, status: 'preparing', creator: creator(), createdAt: now(), heartbeatAt: now() }
     state.attempts[id] = attempt
@@ -1148,12 +1148,14 @@ async function pruneAttemptRefs(context, group, attempt) {
     pruned.push(attempt.branch)
   }
   const checkpoint = `refs/gusta/checkpoints/${attempt.id}`
-  if (await git(context.cwd, ['rev-parse', '--verify', '--quiet', checkpoint], [1])) {
-    await git(context.cwd, ['update-ref', '-d', checkpoint])
+  const snapshot = (await git(context.cwd, ['rev-parse', '--verify', '--quiet', checkpoint], [1]))?.trim()
+  if (snapshot) {
+    await git(context.cwd, ['update-ref', '-d', checkpoint, snapshot])
     pruned.push(checkpoint)
+    const name = `wip/${attempt.id.slice(0, 8)}`, remote = group.remote ?? 'origin'
+    if (group.push && await git(context.cwd, ['push', '--quiet', `--force-with-lease=refs/heads/${name}:${snapshot}`, remote, `:refs/heads/${name}`], [1, 128]) !== null) pruned.push(`${remote}/${name}`)
   }
-  if (group.push && await git(context.cwd, ['push', '--quiet', group.remote ?? 'origin', '--delete', `wip/${attempt.id.slice(0, 8)}`], [1, 128]) !== null) pruned.push(`${group.remote ?? 'origin'}/wip/${attempt.id.slice(0, 8)}`)
-  return { pruned, kept: null }
+  return { pruned, kept: null, snapshot }
 }
 
 export async function cleanupWork(options) {
@@ -1176,7 +1178,7 @@ export async function cleanupWork(options) {
     const preservedCandidates = await removeCandidates(context, group, attempt.candidates ?? [], prune)
     const refs = prune ? await pruneAttemptRefs(context, group, attempt) : { pruned: [], kept: null }
     return await finishOperation(context, reservation, (entry) => Object.assign(entry, { status: previous, cleanedAt: now(), workspaceRetained: !attempt.managed, preservedCandidates,
-      ...(prune ? { prunedRefs: refs.pruned, branchKept: refs.kept } : {}) }))
+      ...(prune ? { prunedRefs: refs.pruned, branchKept: refs.kept, prunedCheckpoint: refs.snapshot } : {}) }))
   } catch (error) {
     await finishOperation(context, reservation, (entry) => Object.assign(entry, { status: previous, reason: error.message }))
     throw error
@@ -1198,7 +1200,8 @@ export async function pruneCleanedAttempt(options) {
   return transaction(context.root, (current) => {
     const entry = attemptOf(current, attempt.id)
     Object.assign(entry, { preservedCandidates, prunedRefs: [...(entry.prunedRefs ?? []), ...refs.pruned], branchKept: refs.kept })
-    if (refs.kept === null && attempt.branch && !entry.prunedRefs.includes(attempt.branch)) entry.prunedRefs.push(attempt.branch)
+    if (refs.snapshot) entry.prunedCheckpoint = refs.snapshot
+    if (refs.kept === null && attempt.managed && attempt.branch && !entry.prunedRefs.includes(attempt.branch)) entry.prunedRefs.push(attempt.branch)
     return structuredClone(entry)
   })
 }

@@ -1,7 +1,7 @@
 // Code excerpts and one-way file transfers for prototype comparisons.
 // Git objects are immutable. Neither source checkout paths nor an agent's
 // summary can nominate additional files to read or write.
-import { lstat, mkdir, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { git, gitInput } from './workspace.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
@@ -86,7 +86,17 @@ export async function planShares(root, record, names, requests = []) {
   return edges
 }
 
+// A different branch can have the same HEAD, even in a clean worktree.
+export async function assertVariantBranch({ path: cwd, branch }) {
+  const top = (await git(cwd, ['rev-parse', '--show-toplevel'])).trimEnd()
+  const ref = await git(cwd, ['symbolic-ref', '--quiet', 'HEAD'], [1])
+  if (ref?.trim() !== `refs/heads/${branch}` || await realpath(top) !== await realpath(cwd)) {
+    fail(`변형 작업 공간 또는 브랜치가 바뀌었습니다. ${branch} 작업 공간을 확인하세요: ${cwd}`)
+  }
+}
+
 async function checkFresh(record, name) {
+  await assertVariantBranch(record.variants[name])
   const target = record.variants[name].path
   const head = (await git(target, ['rev-parse', 'HEAD'])).trim()
   if (head !== record.base || (await git(target, ['status', '--porcelain'])).trim()) {
@@ -127,6 +137,7 @@ export async function receiveFiles(root, record, name, incoming) {
       if (!source) transfer.skipped = 'source-not-text-or-missing'
       else {
         await refuseSecrets(root, source.text, '공유 파일')
+        await assertVariantBranch(record.variants[name])
         if (!await copyNew(target, file, source)) transfer.skipped = 'destination-unavailable'
       }
     }

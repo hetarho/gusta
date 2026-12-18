@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.14 and VS Code 0.3.4
+
+Released: 2026-12-18.
+
+- Keep adopted branches and unfinished work on the remote. Plans in a personal checkout stay open through final verification. A closed plan releases its checkout.
+- Check file paths for toolkit secrets as well as commit messages and file contents. Verify prototype branches before copying files and committing changes.
+- Refresh Choices before continuing in VS Code, bind the request to the displayed revision and keep unsent chat drafts.
+
 ## VS Code 0.3.3
 
 Released: 2026-12-18.

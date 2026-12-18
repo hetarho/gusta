@@ -16,7 +16,7 @@ Open **Choices** in a trusted project, even before picking a coordinator. The ba
 - **Showcase** lets you compare approaches and choose one. For new comparisons, select **ab-mode** in **Config**. Speed starts all options independently. Balanced shares selected context while starting them together. Tokens can also reuse a new file across the options that need it.
 - **Yammy** lets you review improvements and select several together. After saving your selection, **Prepare for review** creates an isolated worktree for verification. It leaves your current branch unchanged.
 
-**Save selection** records your choices for the coordinator. When project sync is enabled, you can continue from another clone. After saving, **Apply and continue** asks the coordinator to carry a Sketch or Showcase selection into the next planning step, and **Verify and apply** asks it to verify and land a Yammy selection. Only the set's ID goes into the chat. **Archive** removes a set from the list and keeps the work.
+**Save selection** records your choices for the coordinator. When project sync is enabled, you can continue from another clone. After saving, **Apply and continue** asks the coordinator to carry a Sketch or Showcase selection into the next planning step, and **Verify and apply** asks it to verify and land a Yammy selection. The button checks for changes and sends the set’s ID and revision to the coordinator. It keeps your chat draft. **Archive** removes a set from the list and keeps the work.
 
 ## Remote SSH, WSL and Dev Containers
 

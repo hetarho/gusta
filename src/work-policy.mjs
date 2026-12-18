@@ -19,6 +19,8 @@ export function scopedBoard(board, group) {
     excludedTasks: [...new Set([...(board.excludedTasks ?? []), ...board.tasks.filter((task) => !ids.has(task.id)).map((task) => task.id)])] }
 }
 
+// A restored worktree can be managed locally even when its branch was supplied by a user.
+export const unitBranch = (group, lane, task, id) => `${lane ? 'lane' : 'task'}/${group}/${lane ?? task}-${id.slice(0, 8)}`
 export const activeAttempt = (attempt) => !['released', 'failed', 'integrated'].includes(attempt.status)
 export const workerBusy = (attempt) => ['preparing', 'doing', 'committing', 'verifying'].includes(attempt.status)
 export const pendingReview = (attempt) => ['ready', 'reviewing', 'approved', 'integrating'].includes(attempt.status)

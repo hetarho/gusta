@@ -21,7 +21,7 @@ const TIMED = { lastRun: 'stoppedAt', verified: 'at', ready: 'at', pushed: 'at',
 // Decided per device: the session that owns the group there.
 const SHARED = GROUP_KEYS.filter((key) => key !== 'ownerSession')
 // What a unit's record keeps of this device when the other device's state replaces the rest.
-const PLACED = ['workspace', 'gitDir', 'managed', 'creator', 'candidates', 'preservedCandidates', 'cleanedAt', 'prunedRefs', 'branchKept', 'workspaceRetained', 'prepare']
+const PLACED = ['workspace', 'gitDir', 'managed', 'creator', 'candidates', 'preservedCandidates', 'cleanedAt', 'prunedRefs', 'prunedCheckpoint', 'branchKept', 'workspaceRetained', 'prepare']
 
 // Both devices may have gone on since they last met (base: the record both saw). Each unit and each
 // group setting follows the side that changed it. A unit both changed is named and nothing is merged,

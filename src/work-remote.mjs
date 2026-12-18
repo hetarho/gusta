@@ -9,7 +9,7 @@ import { vibeSession } from './vibe-session.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { progressChecks } from './work-progress.mjs'
-import { activeAttempt } from './work-policy.mjs'
+import { activeAttempt, unitBranch } from './work-policy.mjs'
 import { workInternals } from './work-groups.mjs'
 
 // The remote copy of a work group: what another device needs to go on from where this one stopped.
@@ -168,6 +168,10 @@ async function recordTree(root, files) {
   return String(await gitInput(root, ['mktree'], `${entries.join('\n')}\n`)).trim()
 }
 const leased = (tips, branches) => branches.flatMap((branch) => [`--force-with-lease=refs/heads/${branch}:${tips[branch]}`, `:refs/heads/${branch}`])
+const ownedBranch = attempt => attempt.managed && attempt.branch === unitBranch(attempt.group, attempt.lane, attempt.taskId, attempt.id)
+// Cleanup proves ownership of one exact snapshot. Another device may since have advanced it.
+const retiredSnapshot = (attempt, tips) => attempt.cleanedAt && !attempt.branchKept && attempt.prunedCheckpoint &&
+  tips[snapshotBranch(attempt.id)] === attempt.prunedCheckpoint
 
 // Snapshots the unit workspaces, then pushes what the remote lacks: branches and snapshots
 // fast-forward only, the record only over the commit this device last saw there. A remote that moved
@@ -221,8 +225,8 @@ export async function publishGroup(link, state, id) {
     const removed = []
     for (const attempt of attempts) {
       const pruned = attempt.prunedRefs ?? [], there = attempt.branch ? theirs.tips[attempt.branch] : null
-      if (there && pruned.includes(attempt.branch) && groupTip && await within(root, there, groupTip)) removed.push(attempt.branch)
-      if (theirs.tips[snapshotBranch(attempt.id)] && attempt.cleanedAt && attempt.prunedRefs && !snapshots[attempt.id]) removed.push(snapshotBranch(attempt.id))
+      if (ownedBranch(attempt) && there && pruned.includes(attempt.branch) && groupTip && await within(root, there, groupTip)) removed.push(attempt.branch)
+      if (retiredSnapshot(attempt, theirs.tips)) removed.push(snapshotBranch(attempt.id))
     }
     if (removed.length) await runRemote(link, ['push', '--quiet', remote, ...leased(theirs.tips, removed)])
     return out({ pushed: true, remote, state: commit, tree, refs: pushes.map((spec) => spec.slice(spec.indexOf(':') + 1 + 'refs/heads/'.length)), ...(removed.length ? { removed } : {}) })
@@ -246,8 +250,8 @@ export async function fetchGroup(link, id) {
 // The record a record commit holds, or null when this clone does not have that commit.
 export const readRecord = async (root, commit) => { const body = await git(root, ['show', `${commit}:record.json`], [128]); return body === null ? null : JSON.parse(body) }
 
-// When a group ends its remote copy goes too: always the record (nothing is left to resume) and the
-// unit snapshots, each branch under the rule that removed the local one — a unit's once the group
+// When a group ends its remote copy goes too: the record, matching retired snapshots and
+// each managed branch under the rule that removed the local one — a unit's once the group
 // branch holds it, the group's once a branch it merges into holds it on the remote. A remote record
 // this device has not seen is another device's newer work and stays. Returns { removed, kept }, or
 // null when this device never published the group. A sweep that left something (kept, or a push that
@@ -259,13 +263,18 @@ export async function dropGroupRemote(link, state, id, groupTip) {
     const attempts = Object.values(state.attempts).filter((entry) => entry.group === id), name = recordBranch(id)
     const { tips } = await listRemote(link, [name, group.branch, ...attempts.flatMap((attempt) => [attempt.branch, snapshotBranch(attempt.id)]).filter(Boolean)])
     if (tips[name] && tips[name] !== group.remoteCopy.state) return { removed: [], kept: [], reason: 'remote-ahead' }
+    // A device can publish a new checkpoint before updating the shared record.
+    if (attempts.some(a => a.prunedCheckpoint && tips[snapshotBranch(a.id)] && !retiredSnapshot(a, tips))) {
+      return { removed: [], kept: [], reason: 'remote-ahead' }
+    }
     const removed = tips[name] ? [name] : [], kept = []
     for (const attempt of attempts) {
-      if (tips[snapshotBranch(attempt.id)]) removed.push(snapshotBranch(attempt.id))
-      const there = attempt.branch && attempt.branch !== group.branch ? tips[attempt.branch] : null
+      if (retiredSnapshot(attempt, tips)) removed.push(snapshotBranch(attempt.id))
+      const there = ownedBranch(attempt) && attempt.cleanedAt && !attempt.branchKept && attempt.branch && attempt.branch !== group.branch ? tips[attempt.branch] : null
       if (there && groupTip && await within(root, there, groupTip)) removed.push(attempt.branch)
     }
-    if (tips[group.branch]) (await mergedOnRemote(link, group, tips[group.branch]) ? removed : kept).push(group.branch)
+    // A pulled copy can have a locally managed worktree for an originally adopted branch (no baseRef).
+    if (group.managed && group.baseRef && tips[group.branch]) (await mergedOnRemote(link, group, tips[group.branch]) ? removed : kept).push(group.branch)
     if (removed.length) await runRemote(link, ['push', '--quiet', remote, ...leased(tips, removed)])
     return { removed, kept }
   } catch (error) { return { removed: [], kept: [], reason: 'push-failed', error: reason(error) } }

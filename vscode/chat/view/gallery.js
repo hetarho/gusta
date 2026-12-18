@@ -27,11 +27,12 @@ function choiceGallery() {
   function run(next, picked) {
     if (!ready || action) return
     const group = current()
-    const ref = next === 'list' || !group ? {} : { id: group.id, revision: group.revision }
-    action = next
+    const command = next === 'continue' ? 'list' : next
+    const ref = command === 'list' || !group ? {} : { id: group.id, revision: group.revision }
+    action = { command, handoff: next === 'continue' ? group : null }
     busy(true)
     report(next === 'list' ? t('Refreshing choices…', '선택 목록을 불러오는 중…') : t('Working…', '처리 중…'))
-    send('choices', { request: ++request, action, ...ref, ...(picked ? { selected: picked } : {}) })
+    send('choices', { request: ++request, action: command, ...ref, ...(picked ? { selected: picked } : {}) })
     timer = setTimeout(() => {
       action = null
       busy(false)
@@ -50,22 +51,31 @@ function choiceGallery() {
     $('#pendingChoices span').textContent = label
     $('#pendingChoices').onclick = () => { select(first.id); panel.openGallery() }
   }
-  // The next step belongs to the coordinator. Send only the set's id, never option text from the
-  // catalog: the skill reads the saved selection itself (choices list).
+  function canContinue() {
+    if (!pending && !state.active && !state.approval && state.connection === 'ready') return true
+    report(t('Wait for the current reply, then try again.', '진행 중인 응답이 끝난 뒤 다시 누르세요.'), true)
+    return false
+  }
   function nextStep(group) {
-    const [kind, name] = group.id.split(':')
-    if (kind !== group.kind || !/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(name ?? '')) return null
-    const text = kind === 'yammy'
-      ? t('Verify and apply the Yammy selection saved in Choices (' + group.id + ').', 'Choices에 저장한 Yammy 선택(' + group.id + ')을 검수하고 반영해 줘.')
-      : t('Continue planning ' + name + ' with the selection saved in Choices (' + group.id + ').', name + ' 기획 이어가기 — Choices에 저장한 선택(' + group.id + ')을 반영해 다음 단계로 진행해 줘.')
-    return button(kind === 'yammy' ? t('Verify and apply', '검증하고 반영하기') : t('Apply and continue', '선택 반영하고 다음 단계로'), () => {
-      if (state.active || state.approval || state.connection !== 'ready') return report(t('Wait for the current reply, then try again.', '진행 중인 응답이 끝난 뒤 다시 누르세요.'), true)
-      panel.chat()
-      startScout(false)
-      input.value = text
-      updateComposer()
-      submit(text, true)
+    if (!/^(sketch|showcase|yammy):[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(group.id) ||
+        group.id.split(':')[0] !== group.kind || !/^[a-f0-9]{64}$/.test(group.revision)) return null
+    return button(group.kind === 'yammy' ? t('Verify and apply', '검증하고 반영하기') : t('Apply and continue', '선택 반영하고 다음 단계로'), () => {
+      if (canContinue()) run('continue')
     }, 'primary')
+  }
+  // Send only the validated identifiers the person saw, never text from the catalog.
+  function handoff(group) {
+    const latest = current()
+    if (warnings.length || latest?.id !== group.id || latest.revision !== group.revision || !latest.selected.length) {
+      return report(t('Could not confirm this selection. Review Choices again.', '저장한 선택을 확인할 수 없습니다. 선택 목록을 다시 확인하세요.'), true)
+    }
+    if (!canContinue()) return
+    const ref = group.id + ', revision ' + group.revision
+    const text = group.kind === 'yammy'
+      ? t('Verify and apply the Yammy selection saved in Choices (' + ref + ').', 'Choices에 저장한 Yammy 선택(' + ref + ')을 검수하고 반영해 줘.')
+      : t('Continue planning with the selection saved in Choices (' + ref + ').', 'Choices에 저장한 선택(' + ref + ')을 반영해 다음 기획 단계로 진행해 줘.')
+    panel.chat()
+    submit(text + t(' Stop if the revision differs.', ' revision이 다르면 중단해 줘.'))
   }
   function footer(group, picked) {
     const changed = picked.size !== group.selected.length || group.selected.some(id => !picked.has(id))
@@ -183,9 +193,9 @@ function choiceGallery() {
     cards.scrollTop = 0
   }
   function receive(message) {
-    if (!ready || request !== message.request) return
+    if (!ready || !action || request !== message.request) return
     clearTimeout(timer)
-    const op = action
+    const { command, handoff: requested } = action
     action = null
     busy(false)
     if (message.error) return report(message.error, true)
@@ -197,7 +207,7 @@ function choiceGallery() {
     if (!Array.isArray(result?.groups)) return report(t('Refresh Choices.', '선택 목록을 새로 고치세요.'), true)
     groups = result.groups
     warnings = Array.isArray(result.warnings) ? result.warnings : []
-    if (op !== 'list') drafts.delete(selected)
+    if (command !== 'list') drafts.delete(selected)
     let stale = false
     for (const [id, draft] of drafts) {
       if (groups.find(g => g.id === id)?.revision !== draft.revision) {
@@ -207,6 +217,7 @@ function choiceGallery() {
     }
     if (!current()) selected = (groups.find(g => !g.selected.length) ?? groups[0])?.id || ''
     draw()
+    if (requested) return handoff(requested)
     report(result.notice || (stale ? t('Options changed. Review the new set.', '후보가 변경됐습니다. 다시 확인하세요.') : ''), stale)
   }
   function sync({ gate, reset, changed }) {

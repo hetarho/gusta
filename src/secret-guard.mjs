@@ -27,8 +27,7 @@ export async function refuseSecrets(root, text, what, options = {}) {
   if (leaked.length) throw refusal(what, leaked)
 }
 
-// Refuses a commit about to leave the session (a planning commit) whose message or changed file holds
-// a value. Files stream, so a commit of any size is read; a removed file has nothing left to hold one.
+// Check the message, paths and streamed blobs without buffering a planning diff.
 export async function refuseCommitSecrets(root, parent, commit, what, options = {}) {
   const leaked = await leakedCommits(root, parent, commit, await heldSecrets(root, options))
   if (leaked.length) throw refusal(what, [...new Set(leaked.flatMap((entry) => entry.ids))])
@@ -68,9 +67,13 @@ export async function leakedCommits(root, from, to, secrets, { remote } = {}) {
   const range = from ? [`${from}..${to}`] : remote ? [to, '--not', `--remotes=${remote}`] : [to]
   for (const commit of (await git(root, ['rev-list', '--reverse', ...range])).split('\n').filter(Boolean)) {
     const ids = new Set(findSecretLeaks(await git(root, ['log', '-1', '--format=%B', commit]), secrets)), files = []
-    for (const file of names(await git(root, ['diff-tree', '-r', '-c', '--root', '--no-commit-id', '--name-only', '-z', commit]))) {
+    for (const file of names(await git(root, ['diff-tree', '-r', '-c', '--root', '--no-commit-id', '--no-renames', '--diff-filter=d', '--name-only', '-z', commit]))) {
+      const pathIds = findSecretLeaks(file, secrets)
       const hit = await blobIds(root, `${commit}:${file}`, needles)
-      if (hit.length) { files.push(file); for (const id of hit) ids.add(id) }
+      if (pathIds.length || hit.length) {
+        files.push(pathIds.length ? redactSecrets(file, secrets) : file)
+        for (const id of [...pathIds, ...hit]) ids.add(id)
+      }
     }
     if (ids.size) found.push({ commit, ids: [...ids], files })
   }
@@ -84,11 +87,14 @@ export async function leakedFiles(root, secrets) {
   const found = []
   const entries = names(await git(root, ['status', '--porcelain', '-z', '--untracked-files=all']))
   for (let index = 0; index < entries.length; index += 1) {
+    const status = entries[index].slice(0, 2)
     const file = entries[index].slice(3)
     // A rename's old path follows as its own entry: it is gone from the tree.
-    if (/^[RC]/.test(entries[index])) index += 1
+    if (/^[RC]/.test(status)) index += 1
+    if (status.includes('D')) continue
+    const pathIds = findSecretLeaks(file, secrets)
     const ids = await streamIds(createReadStream(path.join(root, file)), needles)
-    if (ids.length) found.push({ file, ids })
+    if (pathIds.length || ids.length) found.push({ file: pathIds.length ? redactSecrets(file, secrets) : file, ids: [...new Set([...pathIds, ...ids])] })
   }
   return found
 }

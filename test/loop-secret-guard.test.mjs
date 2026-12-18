@@ -180,6 +180,28 @@ test('without a planning branch, a spec/ that carries a value is not copied to t
   assert.equal(await copies(), before); assert.ok(!carries(JSON.stringify(refused)))
 })
 
+test('plan-push refuses secrets in renamed paths without echoing the path or updating any remote ref', async t => {
+  const { root, remote } = await project(t)
+  const refs = () => git(remote, 'for-each-ref', '--format=%(refname) %(objectname)')
+  const before = await refs()
+  const from = await git(root, 'rev-parse', 'HEAD')
+  await git(root, 'mv', 'spec/FORMAT.md', `spec/${SECRET}.md`)
+  const guard = await openSecretGuard(root)
+  const pending = await guard.files()
+  assert.deepEqual(pending.map(item => item.ids), [['api']])
+  assert.ok(!carries(JSON.stringify(pending)))
+  await git(root, 'commit', '-qm', 'move document')
+  const leaks = await guard.commits(from, await git(root, 'rev-parse', 'HEAD'))
+  assert.deepEqual(leaks.map(item => item.ids), [['api']])
+  assert.ok(!carries(JSON.stringify(leaks)))
+  await assert.rejects(vibePlanPush({ targetRoot: root }), error => {
+    assert.deepEqual(error.details, ['secret api'])
+    assert.ok(!carries(error.message + JSON.stringify(error.details)))
+    return true
+  })
+  assert.equal(await refs(), before)
+})
+
 test('a value is refused wherever a session could send it out: inbox and log lines, a planning commit, a working-tree snapshot', async (t) => {
   const { root, remote } = await project(t)
   const refused = (what) => (error) => { assert.match(error.message, new RegExp(`${what}에 secret 값이 들어 있어 내보내지 않았습니다`)); assert.deepEqual(error.details, ['secret api']); assert.ok(!carries(JSON.stringify([error.message, error.details]))); return true }
