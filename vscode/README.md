@@ -12,7 +12,7 @@ Open **Tasks** to delegate implementation or **Choices** to compare results. **A
 
 Open **Choices** in a trusted project, even before picking a coordinator. The badge counts sets awaiting your decision. Use **Refresh** to see work completed on another device.
 
-- **Sketch** lets you inspect drafts and select several ideas. Open a preview to see a wireframe. Local projects use VS Code's integrated browser. Remote windows and VS Code versions without it use your default browser.
+- **Sketch** lets you inspect drafts and select several ideas. Open a preview to see a wireframe. Previews open in VS Code's integrated browser, in remote windows too. Your default browser opens them when VS Code has no integrated browser or cannot forward the preview on the same port.
 - **Showcase** lets you compare approaches and choose one. For new comparisons, select **ab-mode** in **Config**. Speed starts all options independently. Balanced shares selected context while starting them together. Tokens can also reuse a new file across the options that need it.
 - **Yammy** lets you review improvements and select several together. After saving your selection, **Prepare for review** creates an isolated worktree for verification. It leaves your current branch unchanged.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## VS Code 0.3.3
+
+Released: 2026-12-18.
+
+- Open Choices previews in the VS Code integrated browser in remote windows too. GUSTA forwards the preview port first. Your default browser opens the preview when VS Code has no integrated browser or forwards the preview on a different port.
+
 ## 0.23.13 and VS Code 0.3.2
 
 Released: 2026-12-17.

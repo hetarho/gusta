@@ -1,6 +1,6 @@
 // VS Code's integrated browser is an internal command, not extension API, and
-// older versions lack it. Use it only when it exists and the gallery runs on
-// this machine. Remote windows keep openExternal because it forwards the port.
+// older versions lack it. Use it only when it exists. Otherwise, and when the
+// command fails, open the default browser.
 const BROWSER = 'workbench.action.browser.open'
 
 // Keep choice cards out of the model's transcript. Only submit identifiers
@@ -8,16 +8,23 @@ const BROWSER = 'workbench.action.browser.open'
 function choiceBridge({ vscode, send, post, current, t, local = false }) {
   let catalog = [], writing = false
   const pending = new Map()
+  // A remote window's integrated browser loads pages from this machine or,
+  // when VS Code proxies it, from the remote host. Forward the gallery port
+  // and use that browser only when both reach the gallery at the same address.
+  async function reachable(uri) {
+    if (local && !vscode.env.remoteName) return true
+    const forwarded = await vscode.env.asExternalUri(uri)
+    const [host, port] = forwarded.authority.split(':')
+    return forwarded.scheme === 'http' && ['127.0.0.1', 'localhost'].includes(host) && port === uri.authority.split(':')[1]
+  }
   async function open(uri, url) {
-    if (local && !vscode.env.remoteName) {
-      try {
-        if ((await vscode.commands.getCommands(true)).includes(BROWSER)) {
-          // Reuse the gallery tab when it is already open.
-          await vscode.commands.executeCommand(BROWSER, { url, reuseUrlFilter: url })
-          return true
-        }
-      } catch { /* Fall back to the default browser. */ }
-    }
+    try {
+      if ((await vscode.commands.getCommands(true)).includes(BROWSER) && await reachable(uri)) {
+        // Reuse the gallery tab when it is already open.
+        await vscode.commands.executeCommand(BROWSER, { url, reuseUrlFilter: url })
+        return true
+      }
+    } catch { /* Fall back to the default browser. */ }
     return vscode.env.openExternal(uri)
   }
   const fail = (request, error) => post({ type: 'choices', request, error })
@@ -79,8 +86,9 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
       try {
         if (typeof result?.url === 'string' && /^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[a-f0-9]{48}\/$/.test(result.url) && Number(new URL(result.url).port) > 0) {
           const uri = vscode.Uri.parse(result.url)
-          // VS Code resolves forwarding when opening the URI. Do not
-          // resolve it a second time, or expose the URL in chat history.
+          // openExternal takes the original URI and resolves forwarding itself,
+          // so never pass it a forwarded address. Do not expose the URL in chat
+          // history.
           if (await open(uri, result.url)) return post({ type: 'choices', request, opened: true, port: uri.authority.split(':')[1] })
         }
       } catch { /* Do not print a URL containing a preview token. */ }

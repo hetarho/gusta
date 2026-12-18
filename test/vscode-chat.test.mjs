@@ -424,14 +424,59 @@ test('a local gallery opens in the integrated browser when VS Code has one and o
   commands = []
   await preview()
   commands = [browser]
-  c.vscode.env.remoteName = 'ssh-remote'
-  await preview()
-  c.vscode.env.remoteName = undefined
   broken = true
   await preview()
   assert.equal(browsed.length, 1)
-  assert.deepEqual(opened, [valid, valid, valid])
+  assert.deepEqual(opened, [valid, valid])
   c.chat.dispose()
+})
+
+test('a remote gallery opens in the integrated browser only when its forwarded port reaches it from both machines', async () => {
+  const browser = 'workbench.action.browser.open'
+  const valid = 'http://127.0.0.1:4100/' + 'c'.repeat(48) + '/'
+  // A workspace extension host sees a remote folder as a file URI.
+  for (const folder of [remote, local]) {
+    const c = controller([folder])
+    const opened = [], browsed = [], forwarded = []
+    let commands = [browser], address = { scheme: 'http', authority: 'localhost:4100' }
+    c.vscode.Uri = { parse: url => ({ scheme: 'http', authority: new URL(url).host, url }) }
+    c.vscode.env = {
+      remoteName: 'ssh-remote',
+      openExternal: async uri => { opened.push(uri.url); return true },
+      asExternalUri: async uri => { forwarded.push(uri.url); if (!address) throw new Error('no tunnel'); return address },
+    }
+    c.vscode.commands = { getCommands: async () => commands, executeCommand: async (name, options) => { browsed.push([name, options]) } }
+    await c.send('ready')
+    const emit = c.handlers[0]
+    emit({ type: 'ready', choices: true })
+    let request = 1
+    const preview = async () => {
+      await c.send('choices', { request, action: 'preview' })
+      emit({ type: 'choices', request: request++, result: { url: valid } })
+      await tick()
+      assert.equal(c.current().opened, true)
+      assert.equal(c.current().port, '4100')
+    }
+    await preview()
+    address = { scheme: 'http', authority: '127.0.0.1:4100' }
+    await preview()
+    // The browser gets the gallery's own address, which both machines resolve.
+    assert.deepEqual(browsed, [[browser, { url: valid, reuseUrlFilter: valid }], [browser, { url: valid, reuseUrlFilter: valid }]])
+    assert.deepEqual(opened, [])
+    for (const other of [{ scheme: 'http', authority: '127.0.0.1:4101' }, { scheme: 'http', authority: 'example.org:4100' },
+      { scheme: 'https', authority: 'localhost:4100' }, { scheme: 'http', authority: 'localhost' }, null]) {
+      address = other
+      await preview()
+    }
+    assert.deepEqual(forwarded, Array(7).fill(valid))
+    commands = []
+    await preview()
+    assert.equal(forwarded.length, 7)
+    assert.equal(browsed.length, 2)
+    // The default browser always gets the original URI, never a forwarded one.
+    assert.deepEqual(opened, Array(6).fill(valid))
+    c.chat.dispose()
+  }
 })
 
 test('language switches without replacing the live channel or approving a pending action', async () => {
