@@ -544,7 +544,7 @@ function summarize(text) {
 async function taskFields(root) {
   const dir = path.join(root, 'spec/tasks')
   const names = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
-  const batch = await nativeDocuments(dir, names, { quotes: true })
+  const batch = await nativeDocuments(dir, names, { headers: true })
   return new Map(await Promise.all(names.map(async (name) => {
     const content = batch?.get(name) ?? await readOptional(path.join(dir, name))
     return [name.split('.')[0], quoteFields(quoteLine(content ?? '') ?? '')]
@@ -680,7 +680,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   const { local, design, fields, issues, implementation, executable, route } = await routing()
   const reportRoot = path.join(root, 'spec/reports')
   const reports = (await readdir(reportRoot).catch(() => [])).filter((name) => name.endsWith('.md'))
-  const reportDocs = await nativeDocuments(reportRoot, reports, { quotes: true })
+  const reportDocs = await nativeDocuments(reportRoot, reports, { headers: true })
   const reportTo = await Promise.all(reports.map(async (file) => {
     const content = reportDocs?.get(file) ?? await readOptional(path.join(reportRoot, file))
     return quoteFields(quoteLine(content ?? '') ?? '').get('to')

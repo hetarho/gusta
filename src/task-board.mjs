@@ -6,6 +6,8 @@ import { quoteLine, quoteFields, sections, tableRows, splitRefs, TASK_ID, TASK_S
 import { touchesErrors } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
 
+const TASK_TITLE = /^# (T\d{3,}) (.+)$/m
+
 async function optionalRead(file) {
   try { return await readFile(file, 'utf8') } catch (error) {
     if (error.code === 'ENOENT') return null
@@ -55,8 +57,12 @@ export async function readTaskBoard(options = {}) {
     const committed = new Map(wanted.map((file, index) => [file, contents[index]]))
     read = relative => committed.get(relative)
   } else {
-    const local = await nativeDocuments(tasksRoot, files)
-    read = relative => local?.get(path.basename(relative)) ?? optionalRead(path.join(root, relative))
+    const headers = await nativeDocuments(tasksRoot, files, { headers: true })
+    read = relative => {
+      const header = relative.startsWith('spec/tasks/') && headers?.get(path.basename(relative))
+      // A title after the quote is valid too. In that case read the whole file.
+      return header && TASK_TITLE.test(header) ? header : optionalRead(path.join(root, relative))
+    }
   }
   return assembleTaskBoard({ files, archive, read, errors, warnings, root, workspace, commit })
 }
@@ -79,7 +85,7 @@ export async function assembleTaskBoard({ files, archive, read, errors = [], war
     const id = file.split('.')[0]
     const content = await read(`spec/tasks/${file}`) ?? ''
     const fields = quoteFields(quoteLine(content) ?? '')
-    const title = content.match(/^# (T\d{3,}) (.+)$/m)
+    const title = content.match(TASK_TITLE)
     if (!title || title[1] !== id) errors.push(`${file}: 제목의 task ID가 파일명과 다릅니다.`)
     for (const key of ['st', 'ssot', 'base', 'dep']) {
       if (!fields.get(key)) errors.push(`${file}: 인용줄에 ${key}: 값이 없습니다.`)

@@ -65,12 +65,12 @@ fn main() -> io::Result<ExitCode> {
     let no_more = args.next().is_none();
     // Private calls return failure to Node for canonical diagnostics or unsupported input.
     match command {
-        Some(mode @ ("--read-documents" | "--read-quotes" | "--read-skill-files")) if no_more => {
+        Some(mode @ ("--read-documents" | "--read-headers" | "--read-skill-files")) if no_more => {
             let dir = arg.ok_or_else(|| io::Error::other("missing document path"))?;
             documents::read_batch(
                 Path::new(dir),
                 match mode {
-                    "--read-quotes" => documents::Batch::Quotes,
+                    "--read-headers" => documents::Batch::Headers,
                     "--read-skill-files" => documents::Batch::SkillFiles,
                     _ => documents::Batch::Documents,
                 },

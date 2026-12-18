@@ -124,6 +124,8 @@ native('large archives keep file order, duplicate detection, errors and warnings
   const files = Array.from({ length: 260 }, (_, i) => `T${1000 + i}.sample.md`)
   const good = '> st:done@261101\r\n## result\r\n- outcome: 완료\r\n'
   for (const file of files) await writeFile(path.join(dir, file), good)
+  assert.equal(await checkedArchives(dir, files.slice(0, 64)), null)
+  assert.equal(await checkedArchives(dir, files.slice(0, 128)), '+'.repeat(128))
   assert.equal(await checkedArchives(dir, files), '+'.repeat(files.length))
   await writeFile(path.join(dir, files[1]), good + '## result\n')
   await writeFile(path.join(dir, files[2]), good.replace('done@261101', 'todo'))
@@ -164,6 +166,13 @@ native('large checkout reads preserve raw text, diagnostics and the separate com
   }
   await writeFile(path.join(dir, names[1]), Buffer.alloc(4 * 1024 * 1024))
   assert.equal(await nativeDocuments(dir, names), null)
+  const lateTitle = '> st:todo | ssot:- | base:- | dep:-\r\n# T002 Late title\n'
+  await writeFile(path.join(dir, names[1]), lateTitle + 'x'.repeat(4 * 1024 * 1024))
+  const headers = await nativeDocuments(dir, names, { headers: true })
+  assert.equal(headers.get(names[1]), lateTitle.split('#')[0])
+  assert.equal((await readTaskBoard({ targetRoot: root })).tasks[1].title, 'Late title')
+  const board = [cli, 'board', '--json', '--target', root]
+  assert.deepEqual(await result(process.execPath, board), await result(process.execPath, board, js))
 })
 
 native('a brief reads local referrers in order without mixing in committed documents', async t => {
@@ -192,8 +201,8 @@ native('status reads first quotes without sending long bodies, lint still checks
   }
   const file = path.join(root, 'spec/tasks/T001.example.md')
   await writeFile(file, '# T001 예시\n> st:todo | run:codex/demo@high | explore:1h\n> st:done@261101\n' + 'x'.repeat(4 * 1024 * 1024))
-  const quotes = await nativeDocuments(dir, names, { quotes: true })
-  assert.equal(quotes.get(names[0]), '> mode:autopilot | host:예시 | from:- | to:- | push:-\r\n')
+  const headers = await nativeDocuments(dir, names, { headers: true })
+  assert.equal(headers.get(names[0]), '# REPORT 261101-ab0\r\n> mode:autopilot | host:예시 | from:- | to:- | push:-\r\n')
   const args = [cli, 'vibe', 'status', '--no-fetch', '--target', root]
   const status = await result(process.execPath, args)
   assert.equal(status.code, 0)

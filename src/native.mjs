@@ -28,16 +28,16 @@ export async function nativeListing() {
 // Amortize process startup only on sizeable archives. A missing, failed or
 // incompatible executable leaves all files to the ordinary JS checks.
 export async function checkedArchives(directory, files) {
-  if (files.length < 256) return null
+  if (files.length < 128) return null
   const flags = await scan(['--scan-archives', directory], files.join('\0'))
   return flags?.length === files.length && !/[^+?]/.test(flags) ? flags : null
 }
 
 // Only request local Markdown basenames. A partial response is never used:
 // fall back to the caller's ordinary reads, including its error handling.
-export async function nativeDocuments(directory, files, { quotes = false } = {}) {
+export async function nativeDocuments(directory, files, { headers = false } = {}) {
   if (files.length < 64 || files.some(name => !name.endsWith('.md') || /[\\/:\0]/.test(name))) return null
-  return readBatch(directory, files, quotes ? '--read-quotes' : '--read-documents')
+  return readBatch(directory, files, headers ? '--read-headers' : '--read-documents')
 }
 
 export async function nativeSkillFiles(directory, files) {

@@ -6,18 +6,16 @@ use std::path::{Path, PathBuf};
 // parses document contents. Preserve embedded NULs and non-UTF-8 bytes.
 const LIMIT: usize = 4 * 1024 * 1024;
 
-// Status only needs the first "> " line. Do not send task bodies across
-// the pipe. If the scan limit interrupts a line it cannot certify a match.
-fn first_quote(input: impl Read, batch: &mut Vec<u8>) -> io::Result<()> {
-    let mut reader = BufReader::new(input.take((LIMIT + 1) as u64));
-    let start = batch.len();
-    let mut scanned = 0;
+// Keep the prefix through the first "> " line for the board and status.
+// Preserve original bytes and never certify a quote cut off by the limit.
+fn read_header(input: impl Read, batch: &mut Vec<u8>) -> io::Result<()> {
+    let remaining = (LIMIT + 1).saturating_sub(batch.len());
+    let mut reader = BufReader::new(input.take(remaining as u64));
     loop {
-        batch.truncate(start);
+        let start = batch.len();
         let n = reader.read_until(b'\n', batch)?;
-        scanned += n;
-        if scanned > LIMIT {
-            return Err(io::Error::other("quote scan too large"));
+        if batch.len() > LIMIT {
+            return Err(io::Error::other("header batch too large"));
         }
         if n == 0 || batch[start..].starts_with(b"> ") {
             return Ok(());
@@ -28,7 +26,7 @@ fn first_quote(input: impl Read, batch: &mut Vec<u8>) -> io::Result<()> {
 #[derive(PartialEq)]
 pub enum Batch {
     Documents,
-    Quotes,
+    Headers,
     SkillFiles,
 }
 
@@ -59,7 +57,7 @@ pub fn read_batch(
     if names.len() > LIMIT {
         return Err(io::Error::other("too many names"));
     }
-    let quotes = kind == Batch::Quotes;
+    let headers = kind == Batch::Headers;
     let mut batch = Vec::new();
     for name in names.split('\0') {
         let path = if kind == Batch::SkillFiles {
@@ -70,15 +68,16 @@ pub fn read_batch(
             return Err(io::Error::other("expected a Markdown file name"));
         };
         let meta = fs::symlink_metadata(&path)?;
-        if !meta.is_file() || (!quotes && meta.len() > LIMIT.saturating_sub(batch.len() + 4) as u64)
+        if !meta.is_file()
+            || (!headers && meta.len() > LIMIT.saturating_sub(batch.len() + 4) as u64)
         {
             return Err(io::Error::other("unsupported document"));
         }
         let offset = batch.len();
         batch.extend_from_slice(&[0; 4]);
         let file = fs::File::open(path)?;
-        if quotes {
-            first_quote(file, &mut batch)?;
+        if headers {
+            read_header(file, &mut batch)?;
         } else {
             file.take((LIMIT + 1).saturating_sub(batch.len()) as u64)
                 .read_to_end(&mut batch)?;
@@ -97,22 +96,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quotes_keep_the_first_raw_line_and_stop_before_the_body() {
+    fn headers_keep_the_first_raw_line_and_stop_before_the_body() {
         let mut out = b"prefix".to_vec();
-        first_quote(
+        read_header(
             &b"title\r\n > not a quote\n> a:\xff | b:\0\r\n> ignored\n"[..],
             &mut out,
         )
         .unwrap();
-        assert_eq!(out, b"prefix> a:\xff | b:\0\r\n");
-        first_quote(&b">invalid\nnone"[..], &mut out).unwrap();
-        first_quote(&b"> last"[..], &mut out).unwrap();
-        assert_eq!(out, b"prefix> a:\xff | b:\0\r\n> last");
+        assert_eq!(out, b"prefixtitle\r\n > not a quote\n> a:\xff | b:\0\r\n");
+        read_header(&b">invalid\nnone"[..], &mut out).unwrap();
+        read_header(&b"> last"[..], &mut out).unwrap();
+        assert_eq!(
+            out,
+            b"prefixtitle\r\n > not a quote\n> a:\xff | b:\0\r\n>invalid\nnone> last"
+        );
     }
 
     #[test]
     fn an_incomplete_scan_must_fall_back() {
         let input = io::repeat(b'x').take((LIMIT + 100) as u64);
-        assert!(first_quote(input, &mut Vec::new()).is_err());
+        assert!(read_header(input, &mut Vec::new()).is_err());
     }
 }
