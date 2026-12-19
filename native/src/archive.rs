@@ -2,6 +2,7 @@ use crate::space;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Component, Path};
+use std::thread;
 
 // Certify only the two successful archive checks in spec-lint.mjs. A question
 // mark sends the file through the original JS parser for all diagnostics.
@@ -40,19 +41,52 @@ fn complete(text: &str) -> bool {
     status == Some(true) && has_result
 }
 
-// File names arrive in readdir order, separated by NUL. Return one byte per
-// file so no document contents or untrusted fields cross the process boundary.
+// Each reader reuses one buffer. A truncated document cannot certify its
+// final result section, so leave oversized files to the ordinary JS checks.
+fn check_document(input: impl Read, text: &mut String, limit: u64) -> bool {
+    text.clear();
+    input
+        .take(limit + 1)
+        .read_to_string(text)
+        .is_ok_and(|n| n as u64 <= limit && complete(text))
+}
+
+fn scan_chunk(dir: &Path, names: &[&str], flags: &mut [u8]) {
+    let mut text = String::with_capacity(8192);
+    for (name, flag) in names.iter().zip(flags) {
+        if fs::File::open(dir.join(name))
+            .is_ok_and(|file| check_document(file, &mut text, 4 * 1024 * 1024))
+        {
+            *flag = b'+';
+        }
+    }
+}
+
+// File names arrive in readdir order, separated by NUL. Disjoint output
+// slices preserve that order even when the reads finish out of order.
 pub fn scan(dir: &Path, mut input: impl Read, mut output: impl Write) -> io::Result<()> {
     let mut names = String::new();
     input.read_to_string(&mut names)?;
-    let mut flags = Vec::new();
-    for name in names.split_terminator('\0') {
+    let files: Vec<_> = names.split_terminator('\0').collect();
+    for name in &files {
         let mut parts = Path::new(name).components();
         if !matches!(parts.next(), Some(Component::Normal(_))) || parts.next().is_some() {
             return Err(io::Error::other("expected a file name"));
         }
-        let valid = fs::read_to_string(dir.join(name)).is_ok_and(|text| complete(&text));
-        flags.push(if valid { b'+' } else { b'?' });
+    }
+    let mut flags = vec![b'?'; files.len()];
+    let workers = thread::available_parallelism().map_or(1, |n| n.get().min(4));
+    if files.len() < 128 || workers == 1 {
+        scan_chunk(dir, &files, &mut flags);
+    } else {
+        let size = files.len().div_ceil(workers);
+        thread::scope(|scope| -> io::Result<()> {
+            for (chunk, result) in files.chunks(size).zip(flags.chunks_mut(size)) {
+                thread::Builder::new()
+                    .spawn_scoped(scope, move || scan_chunk(dir, chunk, result))?;
+            }
+            Ok(())
+        })?;
     }
     output.write_all(&flags)
 }
@@ -60,6 +94,27 @@ pub fn scan(dir: &Path, mut input: impl Read, mut output: impl Write) -> io::Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn truncated_or_invalid_documents_cannot_certify_a_result() {
+        let good = b"> st:done@261001\n## result\nok\n";
+        let mut buffer = String::new();
+        let size = good.len() as u64;
+        assert!(check_document(&good[..], &mut buffer, size));
+        assert!(!check_document(&good[..], &mut buffer, size - 1));
+        assert!(!check_document(&[0xff][..], &mut buffer, size));
+        assert!(!check_document(&b""[..], &mut buffer, size));
+        assert!(check_document(&good[..], &mut buffer, size));
+    }
+
+    #[test]
+    fn empty_or_invalid_names_produce_no_partial_flags() {
+        let mut flags = Vec::new();
+        scan(Path::new("."), &b""[..], &mut flags).unwrap();
+        let names = b"example.md\0../other.md";
+        assert!(scan(Path::new("."), &names[..], &mut flags).is_err());
+        assert!(flags.is_empty());
+    }
 
     #[test]
     fn first_quote_last_field_and_last_result_win() {
