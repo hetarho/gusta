@@ -149,6 +149,20 @@ async function adapterConfig(options) {
   return config
 }
 
+// The runner's liveness write, every heartbeatMs. It sets heartbeatAt fields only, and history records
+// none of them (the pick lists in work-progress.mjs), so its transaction skips the registry clone and
+// the history diff. test/work-runtime.test.mjs fails when a field written here becomes history.
+export function runnerHeartbeat(state, { group, run, jobs, recorded }, clock = now) {
+  if (state.groups[group]?.runner?.id !== run) { if (recorded) return; fail('runner ownership changed') }
+  state.groups[group].runner.heartbeatAt = clock()
+  for (const job of jobs.values()) {
+    const entry = state.attempts[job.attempt]
+    if (entry?.dispatch?.id !== job.id || job.settled) continue
+    entry.heartbeatAt = clock()
+    if (job.review && entry.review?.id === job.review.id) entry.review.heartbeatAt = clock()
+  }
+}
+
 // However a run stops, what it left goes to the remote (src/work-remote.mjs): the run publishes when
 // it closes, and a run that threw after taking the group is published here.
 export async function runWork(options, deps = {}) {
@@ -320,16 +334,8 @@ async function runGroup(options, deps, taken) {
   const timer = setInterval(() => {
     if (beating) return
     beating = true
-    heartbeat = transaction(context.root, (state) => {
-      if (state.groups[group.id]?.runner?.id !== run.id) { if (recorded) return; fail('runner ownership changed') }
-      state.groups[group.id].runner.heartbeatAt = now()
-      for (const job of jobs.values()) {
-        const entry = state.attempts[job.attempt]
-        if (entry?.dispatch?.id !== job.id || job.settled) continue
-        entry.heartbeatAt = now()
-        if (job.review && entry.review?.id === job.review.id) entry.review.heartbeatAt = now()
-      }
-    }).catch((error) => { heartbeatError = error.message; stop() }).finally(() => { beating = false })
+    heartbeat = transaction(context.root, (state) => runnerHeartbeat(state, { group: group.id, run: run.id, jobs, recorded }), { history: false })
+      .catch((error) => { heartbeatError = error.message; stop() }).finally(() => { beating = false })
     for (const job of jobs.values()) {
       if (job.role !== 'worker' || job.settled || job.checkpointPending || Date.now() - (job.checkpointAt ?? job.startedAt) < checkpointMs) continue
       job.checkpointAt = Date.now()
