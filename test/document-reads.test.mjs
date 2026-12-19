@@ -41,6 +41,21 @@ test('a split quote, UTF-8 character or late title is never taken for a complete
   assert.equal(await read(file), '')
 })
 
+test('a header buffer cannot contribute a previous document to a short or concurrent read', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'gusta-reuse-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const values = ['# heading\n> previous\n' + 'x'.repeat(8192), '', '# next\n', '> short', '한글\r\n> 새 값\r\n']
+  const files = values.map((_, i) => `sample-${i}.md`)
+  await Promise.all(files.map((file, i) => writeFile(path.join(root, file), values[i])))
+  const read = await headerReader(root, files)
+  const expected = ['# heading\n> previous\n', ...values.slice(1)]
+  for (const [i, file] of files.entries()) assert.equal(await read(file), expected[i])
+  assert.deepEqual(await Promise.all(files.map(read)), expected)
+  const broken = await headerReader(root, files, { test() { throw new Error('bad title') } })
+  await assert.rejects(broken(files[0]), /bad title/)
+  assert.equal(await read(files[1]), '')
+})
+
 const names = Array.from({ length: 41 }, (_, n) => `T${String(n + 1).padStart(3, '0')}.sample.md`)
 
 test('board document reads are bounded, ordered and complete before STATE is read', async () => {
