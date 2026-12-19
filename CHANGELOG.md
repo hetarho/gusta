@@ -1,6 +1,8 @@
 # Changelog
 
-## VS Code 0.3.6 (unreleased)
+## VS Code 0.3.6
+
+Released: 2026-12-19.
 
 - Select **Yammy** in Chat to find improvements with Claude or Codex. Enter a time limit or focus, or send an empty request to use project settings. Review the resulting candidates in **Choices**. The button switches off after one request.
 
