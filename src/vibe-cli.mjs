@@ -48,8 +48,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 마감이 지난 실패 관문은 다음 finish·withdraw·plan-push가 expired로 옮긴다
   vibe loop --tag <tag> [--max-units 100] [--max-hours 8]
     [--deadline <ISO>] [--final-reserve-hours <measured>] [--batch-size 3] [--permission-mode bypass|acceptEdits] [--allow-tool <rule> ...]
-    [--verify <batch command> ...] [--no-push-each-unit] [--detach] [--dry-run] [--adapter <json-file>] [--notify-command <command>] [--json]
+    [--verify <batch command> ...] [--no-push-each-unit] [--detach] [--dry-run [--compact]] [--adapter <json-file>] [--notify-command <command>] [--json]
     [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>]] [--effort low|medium|high|xhigh|max|ultra]
+                                                --dry-run --compact는 같은 배정이 이어지면 routing의 tasks에 ID를 모은다.
                                                 --dry-run --json의 launch.command를 launch.wait 방식으로 실행한다.
                                                 종료 결과는 objectiveComplete와 continuation(kind: done|run|user, next)를 담는다.
                                                 run이면 command로 새 단위에 맡기고 기다린다. 그 밖에는 next를 보고한다.
@@ -88,7 +89,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 결정 원문 블록·필수 의존·전역 규칙·flow·constraints·stale base 이후 chg.
                                                 기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 큰 마크다운은 블록 단위로 읽고 전체는 --full 또는 --json
   vibe format --section task|state|ssot|report|ideation|reading|settings|kit  FORMAT 발췌만
-  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
+  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary | --compact]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
+                                                --compact는 remaining 표에 태스크 상태와 실행 가능 여부를 함께 표시한다.
                                                 다른 세션(브랜치·커밋·pushed: 그 커밋이 원격에 있는지)·남은 일·추천 경로(route).
                                                 조정 브랜치(SETTINGS coord, 기본 gusta)를 원격과 맞춘 뒤 읽고, STATE에 남은 옛
                                                 active·inbox·log도 합쳐 보여 준다(coordination.legacy). runnable은 다른 생존 세션이
@@ -228,7 +230,7 @@ const allowed = {
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   sketch: ['port', 'ttl-ms', 'remote'],
 }
-const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async options => {
@@ -362,13 +364,19 @@ export async function runVibeCLI(args) {
     return
   }
   try {
-    const result = await actions[action](options)
+    const { compact, ...input } = options
+    if (compact && action === 'loop' && !input.dryRun) throw new SkillPackageError('loop --compact는 --dry-run과 함께 쓰세요.')
+    if (compact && input.section) throw new SkillPackageError('status --compact와 --section은 함께 쓸 수 없습니다.')
+    const result = await actions[action](input)
     // A brief is read by a model: markdown with an end line unless JSON is asked for.
     if (action === 'brief' && !options.json) {
       process.stdout.write(result.view ? (await import('./vibe-brief.mjs')).renderBriefView(result)
         : (await import('./spec-context.mjs')).renderBrief(options.full || options.deep ? result : (await import('./brief-delivery.mjs')).deliveryBrief(result)))
     } else if (action === 'sketch' && !options.json) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
+    } else if (compact) {
+      const { compactStatus, compactPlan } = await import('./start-preview.mjs')
+      printJSON(action === 'status' ? compactStatus(result) : compactPlan(result))
     } else printJSON(result)
     if (result.ok === false || (action === 'brief' && (result.view ? result.sourceComplete === false : result.complete === false))) process.exitCode = 1
   } catch (error) {

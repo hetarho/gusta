@@ -277,6 +277,8 @@ npx @haeram/gusta install --force
 
 # 세션 도구 (gusta-sketch·gusta-start·gusta-design-mode)
 npx @haeram/gusta vibe status --tag k3f9        # 다른 세션·기기(브랜치·커밋·push 여부)·남은 일·추천 경로
+npx @haeram/gusta vibe status --tag k3f9 --compact --json   # 시작 대화용 태스크 표
+npx @haeram/gusta vibe loop --tag k3f9 --dry-run --compact --json  # 같은 배정이 이어지면 한 번만 표시
 npx @haeram/gusta vibe status --section route   # 스킬을 고를 때 볼 것만: route·settings.unset·attention·counts.inbox (진입 스킬 gusta가 씀)
 npx @haeram/gusta vibe brief T012                # 태스크가 기대는 결정 블록·전역 규칙·flow·constraints·stale base 이후 chg
 npx @haeram/gusta vibe sketch serve tag-filter  # gusta-sketch 와이어프레임(.tmp/sketch/tag-filter/)을 127.0.0.1 포트 하나로 — 살아 있으면 재사용, 기본 8시간 뒤 종료
@@ -353,6 +355,8 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 
 | 키 | 뜻 |
 |---|---|
+| `remaining` (`vibe status --compact`) | `columns` 순서대로 `rows`에 태스크의 id·title·dep·st·runnable과 지정된 경우 run을 담는다. todo는 st로, 실행 가능 여부는 runnable로 본다. 총수는 counts.todo·counts.runnable에 있다. ID가 중복되거나 행이 불완전하면 원래 목록을 돌려준다. `--section`과 별도로 쓴다. |
+| `routing[]` (`vibe loop --dry-run --compact`) | 배정·추천·근거·제외 사유가 같은 연속 태스크의 ID를 `tasks`에 모은다. 실행 디렉터리 아래의 개별 제어·알림 파일 경로는 생략한다. 배정은 예고 시점 기준이며 실행할 때 다시 정한다. `launch.command`에 `--compact`는 들어가지 않는다. |
 | `routing[]` (`vibe loop --dry-run`) | 남은 태스크(`--tasks` 범위)마다 `task`·`recommended`(태스크 `run:`)·`run`(실행할 조합)·`source`(`task`·`nearest`·`default`·`explicit`·`escalated`(무진행 뒤 승격)·`none`)·`skipped`(추천을 못 쓴 이유: `not-in-agents`·`not-logged-in`·`not-installed`·`model-unavailable`·`effort-unsupported`·`pinned-tool`·`blocked`) |
 | `launch` (`vibe loop --dry-run`) | `{command, wait}` — `command`는 이번 실행을 시작할 정확한 loop 명령 줄, `wait`는 기다리는 방법 한 문장(하네스에 완료 알림을 주는 백그라운드 도구가 있으면 그것으로, 없으면 blocking 호출 한 번. sleep하며 반복 조회하지 않음) |
 | `objectiveComplete` (`vibe loop` 결과·종료 알림·`loop.json`) | 요청한 범위가 막힘 없이 끝났을 때만 `true`인 계산 값. 판단할 수 없으면 `false` |
