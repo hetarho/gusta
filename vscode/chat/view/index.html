@@ -140,6 +140,10 @@
       <div id="tools" role="group" aria-label="Tools" data-ko-label="도구"></div>
       <div id="modelFields">
         <h3 data-ko="모델">Model</h3>
+        <div id="modelFeedback" class="row">
+          <span id="modelStatus" role="status"></span>
+          <button type="button" id="retryModels" hidden data-ko="다시 시도">Retry</button>
+        </div>
         <div id="models" role="group" aria-label="Model" data-ko-label="모델"></div>
         <input id="customModel" type="text" maxlength="128" autocomplete="off" spellcheck="false" aria-label="Enter model ID" data-ko-label="모델 ID 직접 입력" placeholder="Enter model ID">
       </div>

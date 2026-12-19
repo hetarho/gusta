@@ -270,13 +270,16 @@ test('Yammy requires explicit write access, an installed skill and no pending ap
   assert.equal(events.at(-1).error, false, events.at(-1).text)
 })
 
-test('Google model lookup is opt-in, cached and only returns model IDs', async t => {
+test('Google model lookup is opt-in, retries after failure and caches only model IDs', async t => {
   const { targetRoot, env, events, emit } = await project(t)
   const folder = path.join(targetRoot, 'tools')
   const log = path.join(folder, 'calls')
   await mkdir(folder)
   await writeFile(path.join(folder, 'agy'), `#!${process.execPath}
-require('node:fs').appendFileSync(${JSON.stringify(log)},process.argv.slice(2).join(' ')+ '\\n')
+const fs = require('node:fs'), log = ${JSON.stringify(log)}
+const first = !fs.existsSync(log)
+fs.appendFileSync(log, process.argv.slice(2).join(' ') + '\\n')
+if (first) process.exit(1)
 console.log('Fetching models...\\nexample-low\\tExample (Low)\\nexample-low\\tduplicate\\r\\nexample-high\\tExample (High)')
 console.log('private@example.test\\taccount\\nprivate-key\\tkey\\n--option\\toption')
 console.error('private diagnostic')`, { mode: 0o755 })
@@ -285,11 +288,13 @@ console.error('private diagnostic')`, { mode: 0o755 })
   assert.ok(events.at(-2).googleModels)
   await session.receive({ type: 'models', provider: 'other' })
   await assert.rejects(readFile(log), { code: 'ENOENT' })
+  await session.receive({ type: 'models', provider: 'google' })
+  assert.deepEqual(events.at(-1), { type: 'models', models: { google: [] } })
   for (let i = 0; i < 2; i++) {
     await session.receive({ type: 'models', provider: 'google' })
     assert.deepEqual(events.at(-1), { type: 'models', models: { google: ['example-low', 'example-high'] } })
   }
-  assert.equal(await readFile(log, 'utf8'), 'models\n')
+  assert.equal(await readFile(log, 'utf8'), 'models\nmodels\n')
 })
 
 test('packaged command supplies one interactive chat over pipes and shuts down on close', { timeout: 15000 }, async t => {

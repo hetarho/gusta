@@ -24,7 +24,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const { t } = language
   const { workspace, window, commands } = vscode
   const folders = () => workspace.workspaceFolders ?? []
-  let folder, channel, gallery, generation = 0, disposed = false
+  let folder, channel, gallery, googleIds, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], scouts: [], revision: 0, approval: null, canShare: false, active: false,
     provider: null, connection: 'idle', error: '', partial: '' })
   let state = blank()
@@ -94,6 +94,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         break
       }
       case 'models':
+        if (Array.isArray(event.models?.google) && event.models.google.length) googleIds = event.models.google
         post({ type: 'models', generation, models: event.models })
         return
       case 'start':
@@ -160,6 +161,9 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     // Preserve visible text across a provider switch or reconnect even if
     // an older remote CLI does not support persistent project history.
     const previous = carry ? state.messages : []
+    // Switching models restarts the CLI. Keep the signed-in account's IDs
+    // only for the current conversation, never across chats or folders.
+    if (!carry) googleIds = undefined
     close()
     const current = generation
     state = blank()
@@ -249,7 +253,10 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (message.type === 'choices' && state.choices) return gallery.request(message)
     if (message.type === 'models' && state.modelSelection) {
       if (message.provider === undefined) return channel.send({ type: 'models' })
-      if (message.provider === 'google' && state.googleModels) return channel.send({ type: 'models', provider: 'google' })
+      if (message.provider === 'google' && state.googleModels) {
+        if (googleIds) return post({ type: 'models', generation, models: { google: googleIds } })
+        return channel.send({ type: 'models', provider: 'google' })
+      }
       return
     }
     if (message.type === 'provider' && !state.active && !state.approval && tools.includes(message.provider)) {

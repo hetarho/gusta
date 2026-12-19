@@ -1,5 +1,9 @@
 # Changelog
 
+## VS Code 0.3.7
+
+- The model picker shows when `agy` is loading, how many models it found and a **Retry** button if the lookup fails. Switching coordinators or models in the same chat reuses the list.
+
 ## VS Code 0.3.6
 
 Released: 2026-12-19.

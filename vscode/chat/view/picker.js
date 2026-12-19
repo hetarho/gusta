@@ -35,7 +35,20 @@ function showAgent(button, agent, fallback) {
 // scout. Only Apply changes a selection. Escape leaves the caller untouched.
 function agentPicker() {
   const dialog = $('#picker'), tools = $('#tools'), models = $('#models'), field = $('#customModel')
+  const status = $('#modelStatus'), retry = $('#retryModels')
   let chosen, suggestions = {}, loading = false, fetchingGoogle = false, commit, role, access
+  function showStatus(google, busy, count) {
+    models.setAttribute('aria-busy', String(busy))
+    status.classList.toggle('loading', busy)
+    retry.hidden = !google || busy || count > 0
+    if (busy) {
+      status.textContent = google
+        ? t('Loading agy models…\nThis can take a few seconds.', 'agy 모델 목록을 불러오는 중…\n몇 초 정도 걸릴 수 있습니다.')
+        : t('Checking models…', '모델 확인 중…')
+    } else if (!google) status.textContent = ''
+    else if (count) status.textContent = t('Available models · ' + count, '사용 가능한 모델 ' + count + '개')
+    else status.textContent = t('Could not load models. Check agy models in the project terminal.', '목록을 가져오지 못했습니다. 프로젝트 터미널에서 agy models를 확인하세요.')
+  }
   function update() {
     const { provider, model } = chosen
     for (const button of tools.children) button.ariaPressed = String(provider === button.dataset.tool)
@@ -63,13 +76,14 @@ function agentPicker() {
   }
   function list() {
     const { provider } = chosen
-    if (provider === 'google' && state.googleModels && !suggestions.google && !fetchingGoogle) {
+    const google = provider === 'google' && state.googleModels
+    if (google && !suggestions.google && !fetchingGoogle) {
       fetchingGoogle = true
       send('models', { provider })
     }
-    models.replaceChildren()
-    if (provider === 'google') models.append(element('small', 'Google · Antigravity (agy)'))
     const ids = suggestions[provider] || []
+    showStatus(google, google ? fetchingGoogle : localTool(provider) && loading, ids.length)
+    models.replaceChildren()
     for (const id of ['', ...ids]) {
       const button = element('button', id || t('Default', '기본값'))
       button.type = 'button'
@@ -77,8 +91,6 @@ function agentPicker() {
       button.onclick = () => { chosen.model = id; field.value = ''; update() }
       models.append(button)
     }
-    if (loading && localTool(provider) || fetchingGoogle && provider === 'google') models.append(element('small', t('Checking models…', '모델 확인 중…')))
-    if (provider === 'google' && suggestions.google?.length === 0) models.append(element('small', t('Models unavailable. Run agy models in the project terminal to check.', '목록을 가져오지 못했습니다. 프로젝트 터미널에서 agy models를 확인하세요.')))
     field.placeholder = provider === 'openrouter' ? t('Enter provider/model', '직접 입력 · 제공사/모델') : t('Enter model ID', '모델 ID 직접 입력')
     if (document.activeElement !== field) field.value = ids.includes(chosen.model) ? '' : chosen.model
     update()
@@ -116,6 +128,7 @@ function agentPicker() {
     tools.querySelector('[aria-pressed=true]').focus()
   }
   for (const button of $('#modes').children) button.onclick = () => { access = button.value; update() }
+  retry.onclick = () => { delete suggestions.google; list() }
   field.oninput = () => { chosen.model = field.value.trim(); update() }
   $('#closePicker').onclick = () => dialog.close()
   dialog.onclick = e => { if (e.target === dialog) dialog.close() }
@@ -131,7 +144,7 @@ function agentPicker() {
       suggestions = { ...suggestions, ...models }
       if (models?.google) fetchingGoogle = false
       else loading = false
-      if (dialog.open) list()
+      if (dialog.open && (models?.google ? chosen.provider === 'google' : localTool(chosen.provider))) list()
     },
     reset() { dialog.close(); suggestions = {}; loading = fetchingGoogle = false },
   }

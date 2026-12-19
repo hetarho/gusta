@@ -83,7 +83,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   async function models(tool) {
     if (tool === 'google') {
       googleCatalog ??= googleModels(env).catch(() => [])
-      return send({ type: 'models', models: { google: await googleCatalog } })
+      const google = await googleCatalog
+      if (!google.length) googleCatalog = undefined
+      return send({ type: 'models', models: { google } })
     }
     if (tool !== undefined) return
     // Discover on demand on the project machine. Never forward auth or CLI output.
