@@ -90,8 +90,21 @@ export function deliveryBrief(full, { transportLimit } = {}) {
     page.paged = { read, held, must: needed.length > 20 ? (citations.length ? 'required' : 'dependencies') : needed.join(','), owners: owners.length > 20 ? 'owners' : owners.join(',') }
     return page
   }
+  // The header names a rule group only for blocks that are off the page: the keyword would
+  // return the delivered ones again. Pages are chosen and compared with the full brief while
+  // the header still carries every group, so what is named afterwards (IDs, no group, no
+  // flow/constraints) never moves a block to another page.
+  const advertise = page => {
+    const here = new Set(page.decisions.map(entry => entry.id))
+    for (const kind of ['always', 'referrer']) {
+      const ids = full.decisions.filter(entry => !here.has(entry.id) && entry.via.some(v => v.kind === kind)).map(entry => entry.id)
+      page.paged[kind] = ids.length > 20 ? kind : ids.join(',')
+    }
+    page.paged.sections = Boolean(page.paged.held.sections)
+    return page
+  }
   // Never tell an adapter to fetch an individually unsendable task or citation.
-  if (force && [...full.tasks, ...named].some(entry => (entry.content ?? entry.text).length > transportLimit)) return make(named)
+  if (force && [...full.tasks, ...named].some(entry => (entry.content ?? entry.text).length > transportLimit)) return advertise(make(named))
   const fits = page => bytes(renderBrief(page)) <= BRIEF_BYTES
   const dependencies = [...named, ...required]
   const direct = [...dependencies, ...canonical]
@@ -122,7 +135,7 @@ export function deliveryBrief(full, { transportLimit } = {}) {
     }
   }
   // No additional lookup when the full reading costs less than paging it.
-  return originalBytes <= bytes(renderBrief(page)) ? full : page
+  return originalBytes <= bytes(renderBrief(page)) ? full : advertise(page)
 }
 
 export function decisionGroup(brief, only) {

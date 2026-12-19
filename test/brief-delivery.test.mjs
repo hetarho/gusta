@@ -14,6 +14,10 @@ import { vibeStatus } from '../src/vibe.mjs'
 import { interruptibleSleep } from '../src/vibe-ci.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+// The last header line of a page that names no pending group. Pages are chosen under it.
+const EVERY_GROUP = 'Read applicable →! and →= targets (--only ID-n,ID-n), rules (--only always, --only ID, --only referrer) and flow/constraints (--section sections --only ID). Locate with --summary. Use --section <name> for other pages.'
+const ruleLine = page => renderBrief(page).split('\n').find(line => line.startsWith('Read applicable'))
+const size = text => Buffer.byteLength(text)
 
 async function chain(t, n = 100) {
   const { root, arch } = await fixture(t, 1)
@@ -56,7 +60,13 @@ test('large graphs keep whole direct owners, transitive requirements, holds, sta
   }
   const implicit = deliveryBrief({ ...full, always: { source: 'default', ids: ['ARCH'] } })
   assert.ok(!implicit.decisions.some(entry => entry.id === 'ARCH-2'))
-  assert.match(renderBrief(implicit), /--only always/)
+  // ARCH-1 is on the page: the header names the one global rule that is not, and the selector returns it.
+  assert.match(ruleLine(implicit), /--only ARCH-2\b/)
+  assert.doesNotMatch(ruleLine(implicit), /--only always/)
+  assert.deepEqual((await vibeBrief({ ...options, only: implicit.paged.always, json: false })).entries.map(entry => entry.text), [full.decisions.find(entry => entry.id === 'ARCH-2').text])
+  // Every global rule is on the configured page, and MORE's constraints are not.
+  assert.match(ruleLine(deliveryBrief(full)), /--section sections --only ID/)
+  assert.doesNotMatch(ruleLine(deliveryBrief(full)), /always|referrer/)
   assert.equal(full.decisions.length, 105)
   assert.ok(full.decisions.find(entry => entry.id === 'MORE-1').via.length > 1)
 })
@@ -159,4 +169,59 @@ test('a single large citation is retrieved verbatim including conditions after t
   assert.equal(page.tasks.length, 1)
   const output = renderBriefView(await vibeBrief({ ...options, only: page.paged.must, json: false }))
   assert.ok(output.includes(block))
+})
+
+// A brief as the assembler shapes it, without a project: blocks grouped by the reason they were included.
+const block = (id, kind, size = 40) => ({ id, domain: id.split('-')[0], via: [{ kind, from: 'T001' }], text: `- ${id} [o] ${'x'.repeat(size)}` })
+const many = (domain, kind, count) => Array.from({ length: count }, (_, i) => block(`${domain}-${i + 1}`, kind, 400))
+const graph = (decisions, extra = {}) => ({ roots: ['T001'], source: { kind: 'commit', commit: 'a'.repeat(40), dirty: [] }, complete: true,
+  tasks: [{ id: 'T001', file: 'spec/tasks/T001.example.md', content: 'task', sha256: 'b'.repeat(64) }], decisions, sections: [], domains: [], history: [],
+  referrers: [], inbox: [], issues: [], refs: { related: [], unfollowed: [], rejected: [], changed: [] }, ...extra })
+const ids = list => list.map(entry => entry.id)
+
+test('a paged header names a rule group only while one of its blocks is off the page, by ID up to twenty', () => {
+  const cited = block('ARCH-1', 'cited')
+  // Twenty-one pending global rules keep the keyword, twenty pending referrers are named, no section is deferred.
+  const referrers = many('REF', 'referrer', 20)
+  const page = deliveryBrief(graph([cited, ...many('RULE', 'always', 21), ...referrers]))
+  assert.deepEqual(ids(page.decisions), ['ARCH-1'])
+  assert.deepEqual([page.paged.always, page.paged.referrer, page.paged.sections], ['always', ids(referrers).join(','), false])
+  assert.match(ruleLine(page), /--only always\b/)
+  assert.ok(ruleLine(page).includes(`referrer: --only ${ids(referrers).join(',')})`))
+  assert.doesNotMatch(ruleLine(page), /--only referrer|--section sections/)
+  // Configured global rules ride on the page: nothing of that group is left to name.
+  const held = { domain: 'REF', name: 'constraints', text: '- only on request' }
+  const whole = deliveryBrief(graph([cited, ...many('RULE', 'always', 3), block('REF-1', 'referrer', 2000)], { always: { source: 'cfg', ids: ['RULE'] }, sections: [{ domain: 'ARCH', name: 'flow', text: '- start' }, held] }))
+  assert.deepEqual(ids(whole.decisions), ['ARCH-1', 'RULE-1', 'RULE-2', 'RULE-3'])
+  assert.deepEqual([whole.paged.always, whole.paged.referrer, whole.paged.sections, whole.sections.length], ['', 'REF-1', true, 1])
+  assert.match(ruleLine(whole), /referrer: --only REF-1\b/)
+  assert.match(ruleLine(whole), /--section sections --only ID/)
+  assert.doesNotMatch(ruleLine(whole), /always|--only referrer/)
+  for (const built of [page, whole]) {
+    // What every page keeps: a target by ID, a domain, locating blocks and the other pages.
+    for (const kept of [/--only ID-n,ID-n/, /--only ID[,)]/, /--summary/, /--section <name>/]) assert.match(ruleLine(built), kept)
+    // A page built by a host that names no pending group still renders, advertising every group.
+    const { always, referrer, sections, ...paged } = built.paged
+    assert.equal(ruleLine({ ...built, paged }), EVERY_GROUP)
+  }
+})
+
+test('what the header names does not move a block to another page', () => {
+  // The page as it is chosen: under the header that advertises every group.
+  const measured = page => size(renderBrief(page)) - size(ruleLine(page)) + size(EVERY_GROUP)
+  const deferred = { named: Array.from({ length: 20 }, (_, i) => block(`GLOBAL-${i + 101}`, 'always', 600)), none: Array.from({ length: 20 }, (_, i) => block(`ARCH-${i + 2}`, 'domain', 600)) }
+  for (const [header, rest] of Object.entries(deferred)) {
+    const deliver = bytes => deliveryBrief(graph([block('ARCH-1', 'cited', bytes), ...rest]))
+    // The cited block exactly fills the page under that header.
+    const fill = 30_000 + BRIEF_BYTES - measured(deliver(30_000))
+    const page = deliver(fill)
+    assert.deepEqual([ids(page.decisions), measured(page)], [['ARCH-1'], BRIEF_BYTES], header)
+    // Twenty named IDs make the page longer than it was measured; with no pending group and no deferred section it is shorter.
+    const drift = size(renderBrief(page)) - BRIEF_BYTES
+    assert.ok(header === 'named' ? drift > 0 : drift < -1, `${header} ${drift}`)
+    assert.deepEqual([page.paged.always, page.paged.referrer, page.paged.sections], [header === 'named' ? ids(rest).join(',') : '', '', false], header)
+    // One byte more and the block leaves the page, as it does under that header.
+    const next = deliver(fill + 1)
+    assert.deepEqual([ids(next.decisions), next.paged.must], [[], 'ARCH-1'], header)
+  }
 })
