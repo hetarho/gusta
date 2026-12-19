@@ -396,6 +396,12 @@ npx @haeram/gusta toolkit status
 
 새 개선안을 찾으려면 VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. [시간과 범위 지정](self-improve.md#yammy로-후보-만들기)
 
+터미널에서 `orchestrator`를 `claude` 또는 `codex`로 설정하고 프로젝트에 스킬을 설치했다면 다음처럼 요청할 수 있습니다. `gusta run`은 요청을 기본 진입 스킬에 전달하고, 이 스킬은 첫 단어 `yammy`를 보고 나머지 요청을 Yammy에 넘깁니다.
+
+```sh
+gusta run -- "yammy 30분 동안 시작 속도를 개선해 줘"
+```
+
 아래는 실행을 재개하거나(다른 기기에서도) 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
 
 ```bash
