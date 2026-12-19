@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { nativeDocuments } from './native.mjs'
+import { readInOrder } from './read-in-order.mjs'
+import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
 import { quoteLine, quoteFields, sections, tableRows, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, RUN, runValue, refValue, isBranch, kitValue, parseKitRef } from './spec-format.mjs'
 import { touchesErrors } from './work-policy.mjs'
@@ -57,12 +58,8 @@ export async function readTaskBoard(options = {}) {
     const committed = new Map(wanted.map((file, index) => [file, contents[index]]))
     read = relative => committed.get(relative)
   } else {
-    const headers = await nativeDocuments(tasksRoot, files, { headers: true })
-    read = relative => {
-      const header = relative.startsWith('spec/tasks/') && headers?.get(path.basename(relative))
-      // A title after the quote is valid too. In that case read the whole file.
-      return header && TASK_TITLE.test(header) ? header : optionalRead(path.join(root, relative))
-    }
+    const header = await headerReader(tasksRoot, files, TASK_TITLE)
+    read = relative => relative.startsWith('spec/tasks/') ? header(path.basename(relative)) : optionalRead(path.join(root, relative))
   }
   return assembleTaskBoard({ files, archive, read, errors, warnings, root, workspace, commit })
 }
@@ -81,12 +78,14 @@ export async function assembleTaskBoard({ files, archive, read, errors = [], war
   const tasks = []
   const graph = new Map()
   const lanes = new Map()
-  for (const file of files) {
-    const id = file.split('.')[0]
+  const headers = await readInOrder(files, async file => {
     const content = await read(`spec/tasks/${file}`) ?? ''
-    const fields = quoteFields(quoteLine(content) ?? '')
-    const title = content.match(TASK_TITLE)
-    if (!title || title[1] !== id) errors.push(`${file}: 제목의 task ID가 파일명과 다릅니다.`)
+    const [, titleId, title] = content.match(TASK_TITLE) ?? []
+    return { file, titleId, title, fields: quoteFields(quoteLine(content) ?? '') }
+  })
+  for (const { file, titleId, title, fields } of headers) {
+    const id = file.split('.')[0]
+    if (titleId !== id) errors.push(`${file}: 제목의 task ID가 파일명과 다릅니다.`)
     for (const key of ['st', 'ssot', 'base', 'dep']) {
       if (!fields.get(key)) errors.push(`${file}: 인용줄에 ${key}: 값이 없습니다.`)
     }
@@ -108,7 +107,7 @@ export async function assembleTaskBoard({ files, archive, read, errors = [], war
     const lane = laneValue(fields.get('lane'))
     graph.set(id, deps)
     lanes.set(id, lane)
-    tasks.push({ id, title: title?.[2] ?? id, file: `spec/tasks/${file}`, st,
+    tasks.push({ id, title: title ?? id, file: `spec/tasks/${file}`, st,
       ssot: splitRefs(fields.get('ssot')), base: splitRefs(fields.get('base')),
       touches: splitRefs(fields.get('touches')), lane, explore, run, ref, kit, deps, waitingOn: deps.filter((dep) => !doneIds.has(dep)), dependencyReady: false,
     })

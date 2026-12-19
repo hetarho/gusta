@@ -4,7 +4,8 @@ import { randomUUID, createHash } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { nativeDocuments } from './native.mjs'
+import { readInOrder } from './read-in-order.mjs'
+import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, batchShow } from './workspace.mjs'
 import { sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
@@ -539,11 +540,11 @@ function summarize(text) {
 async function taskFields(root) {
   const dir = path.join(root, 'spec/tasks')
   const names = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
-  const batch = await nativeDocuments(dir, names, { headers: true })
-  return new Map(await Promise.all(names.map(async (name) => {
-    const content = batch?.get(name) ?? await readOptional(path.join(dir, name))
+  const header = await headerReader(dir, names)
+  return new Map(await readInOrder(names, async (name) => {
+    const content = await header(name)
     return [name.split('.')[0], quoteFields(quoteLine(content ?? '') ?? '')]
-  })))
+  }))
 }
 const timeboxesOf = (tasks, fields) => tasks.flatMap(({ id }) => {
   const timebox = exploreValue(fields.get(id)?.get('explore'))
@@ -680,11 +681,11 @@ export async function vibeStatus(options = {}, injected = {}) {
   const { local, design, fields, issues, implementation, executable, route } = await routing()
   const reportRoot = path.join(root, 'spec/reports')
   const reports = (await readdir(reportRoot).catch(() => [])).filter((name) => name.endsWith('.md'))
-  const reportDocs = await nativeDocuments(reportRoot, reports, { headers: true })
-  const reportTo = await Promise.all(reports.map(async (file) => {
-    const content = reportDocs?.get(file) ?? await readOptional(path.join(reportRoot, file))
+  const reportHeader = await headerReader(reportRoot, reports)
+  const reportTo = await readInOrder(reports, async (file) => {
+    const content = await reportHeader(file)
     return quoteFields(quoteLine(content ?? '') ?? '').get('to')
-  }))
+  })
   const openReports = reports.filter((file, index) => reportTo[index] === '-').map((file) => `spec/reports/${file}`)
   // Untasked planning input: SSOT deltas (rev > tasked), adopted reviews and legacy open/ready
   // ideation. Only the user-invoked gusta-sketch turns it into tasks; execution never plans it, so it

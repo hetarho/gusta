@@ -47,6 +47,8 @@ const requiredCoreFiles = [
   'src/cli-json.mjs',
   'src/work-cli.mjs',
   'src/work-status.mjs',
+  'src/read-in-order.mjs',
+  'src/document-headers.mjs',
   'src/vibe-format.mjs',
   'src/providers.mjs',
   'src/orchestrator.mjs',
