@@ -6,7 +6,18 @@ import { references, refId } from './spec-format.mjs'
 // Only whole groups move to another page. Warnings, holds and verification stay.
 export const BRIEF_BYTES = 40_000
 const bytes = text => Buffer.byteLength(text)
-export const briefSnapshot = brief => createHash('sha256').update(JSON.stringify(brief)).digest('hex')
+
+// Identifies what a brief serves, so a pinned page is refused only when a served block changed.
+// Two labels say where the read happened and move while every served byte stays the same: the
+// coordination branch's commit (any session's log or beat advances it) and, for a working-tree
+// read, the checkout's HEAD (a commit outside spec/ advances it). A --ref read keeps its commit.
+export function briefSnapshot(brief) {
+  const { commit, source: { head, inbox, ...source }, ...served } = brief
+  // JSON drops an undefined key: the inbox's branch and STATE count stay, its commit does not.
+  if (inbox) source.inbox = { ...inbox, commit: undefined }
+  const pinned = source.commit ? { commit, source: { ...source, head } } : { source }
+  return createHash('sha256').update(JSON.stringify({ ...served, ...pinned })).digest('hex')
+}
 
 export function briefCommand(brief) {
   const { commit, head, dirty } = brief.source
