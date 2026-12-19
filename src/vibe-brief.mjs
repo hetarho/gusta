@@ -186,7 +186,12 @@ export async function vibeBrief(options = {}) {
     const saved = await readFile(startFile, 'utf8').then(JSON.parse).catch(() => null)
     diffBase = options.diffBase ?? process.env.GUSTA_DIFF_BASE ?? (saved?.task === single ? saved.diffBase : current)
     if (diffBase) await git(source.root, ['rev-parse', '--verify', `${diffBase}^{commit}`])
-    await writeFile(startFile, JSON.stringify({ task: single, diffBase }))
+    // The record keeps this task's first diff base for later reads and `vibe check`; without it
+    // they fall back to HEAD. A brief is a read: a checkout that cannot be written (a reviewer's
+    // read-only sandbox) must still serve it. Any other failure is a broken checkout and throws.
+    await writeFile(startFile, JSON.stringify({ task: single, diffBase })).catch((error) => {
+      if (!['EACCES', 'EPERM', 'EROFS'].includes(error.code)) throw error
+    })
   }
   const revs = new Map(brief.domains.map((domain) => [domain.id, domain.rev]))
   const base = task?.base ?? []
