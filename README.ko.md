@@ -50,6 +50,8 @@ VS Code의 **Config** 또는 터미널 UI의 **설정**에서 **`ab-mode`**를 �
 
 가끔은 별미도 즐기고 싶으시죠? **Yammy**에 시간을 정해 개선할 곳을 찾아 달라고 하세요. 각 안의 효과와 테스트 결과를 살펴보고 원하는 것만 고릅니다. 기본 설정에서는 최대 두 시간 동안 성능을 개선합니다.
 
+VS Code에서는 **GUSTA Chat → Yammy**를 누르고 시간과 관심 영역을 적어 보내세요. 비워 두면 설정값을 씁니다. 한 번 보내면 일반 대화로 돌아갑니다. [실행과 후보 선택 방법](docs/self-improve.md#yammy로-후보-만들기)
+
 <details>
 <summary>Claude Code와 Codex에서 스킬 직접 사용하기</summary>
 

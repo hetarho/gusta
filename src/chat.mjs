@@ -10,6 +10,8 @@ import { readSettings } from './settings.mjs'
 import { translator, readUiLanguage } from './ui-language.mjs'
 import { recentHistory } from './conversations.mjs'
 
+export const yammyCommand = /^\/gusta-yammy(?=\s|$)/u
+
 function help(t, inline) {
   return [
     t('Type a question for your coordinator. Local results stay private until you use /share.',
@@ -18,6 +20,7 @@ function help(t, inline) {
     '  /agents                      ' + t('Available tools', '도구 상태'),
     '  /config [key]                ' + t('Settings and sources', '현재 설정과 출처'),
     '  /choices                     ' + t('Review pending and saved choices', '남은 선택지와 저장한 선택 확인'),
+    ...(!inline ? ['  /gusta-yammy [request]       ' + t('Find improvements with Claude or Codex', 'Claude 또는 Codex로 개선안 찾기')] : []),
     '  /board [plan]                ' + t('Tasks and prerequisites', '태스크와 의존성'),
     '  /status [plan]               ' + t('Assignments and final verification', '배정 상태와 최종 검증'),
     '  /monitor [plan] [task]       ' + t('Owners, questions, reviews and changes', '담당·질문·검토·변경 파일'),
@@ -66,7 +69,7 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     last = visible(text, t)
     return last
   }
-  async function ask(request, shared, signal) {
+  async function ask(request, shared, signal, yammy = false) {
     if (!provider) fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
     const prior = await conversation?.context(root)
     const history = prior?.history ?? memory
@@ -90,14 +93,15 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
     if (coordinator) {
       let text
       try {
-        text = await coordinator.ask(request, shared, signal, history)
+        text = yammy ? await coordinator.askYammy(request, signal) : await coordinator.ask(request, shared, signal, history)
         guard(text)
         guard(clean(text))
       } catch (error) {
-        coordinator.clear?.()
+        if (!yammy) coordinator.clear?.()
         throw error
       }
       usage.calls++
+      if (yammy) return { action: 'answer', message: text }
       const proposal = text.match(/(?:^|\n)GUSTA_ACTION (\/(?:scout|delegate|start|run|stop|board|status)(?: [^\n]+)?)$/u)
       if (!proposal) return { action: 'answer', message: text }
       return { ...localAction(proposal[1], { manual: false, language }), message: text.slice(0, proposal.index).trim() }
@@ -192,11 +196,14 @@ export function createChat({ root, provider, model, env, fetch, coordinator, onS
       return local(entries.map(entry => `${entry.key}  ${entry.value}  ·  ${entry.source}`).join('\n'))
     }
     const share = /^\/share(?:\s|$)/.test(input)
+    const yammy = yammyCommand.test(input)
+    if (yammy && !coordinator?.askYammy) fail(t('Yammy needs Claude or Codex with Edit or Bypass access in VS Code.',
+      'VS Code에서 Claude 또는 Codex를 선택하고 조정자 권한을 편집이나 바이패스로 설정하세요.'))
     if (share && !last) fail(t('No local result to share.', '공유할 로컬 결과가 없습니다.'))
     const shared = share ? last : undefined
     last = undefined
-    const intent = input.startsWith('/') && !share ? localAction(input, options) :
-      await ask(share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input, shared, signal)
+    const request = share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input
+    const intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy)
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
     const answer = intent.message ? visible(intent.message, t) : ''
     const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')

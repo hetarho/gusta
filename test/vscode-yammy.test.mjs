@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+
+const script = readFileSync(new URL('../vscode/chat/view/main.js', import.meta.url), 'utf8')
+
+// Drive the real composer against the same state messages the host posts.
+function composer() {
+  const nodes = new Map(), sent = []
+  const $ = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, {
+      dataset: {}, value: '', focus() {}, close() {}, setAttribute() {}, replaceChildren() {},
+      click() { if (!this.disabled) this.onclick() },
+    })
+    return nodes.get(selector)
+  }
+  let receive, choose
+  const panel = () => ({ sync() {}, assign() {} })
+  runInNewContext(script, {
+    document: { querySelector: $, querySelectorAll: () => [] },
+    window: { addEventListener: (_, listener) => { receive = listener } },
+    acquireVsCodeApi: () => ({ postMessage: message => sent.push(message) }),
+    agentPicker: () => ({ reset() {}, open(role, current, save) { choose = save } }),
+    choiceGallery: panel, chatMenus: panel, workPanel: panel, agentListView() {}, showAgent() {}, modeName() {},
+    localTool: provider => ['claude', 'codex'].includes(provider), t: en => en, localize() {},
+  })
+  const render = extra => receive({ data: { type: 'state', generation: 1, connection: 'ready', trusted: true, folder: 'project',
+    language: 'en', provider: 'codex', access: 'acceptEdits', defaultAccess: 'bypass', messages: [], scouts: [], ...extra } })
+  render()
+  const input = $('#input')
+  const enter = () => input.onkeydown({ key: 'Enter', preventDefault() {} })
+  return { $, input, render, enter, select: choice => choose(choice), requests: () => sent.filter(m => m.type === 'submit').map(m => m.text) }
+}
+
+test('Yammy toggles without sending, keeps the draft and applies only to one submission', () => {
+  const { $, input, enter, render, requests } = composer()
+  const toggle = $('#yammy')
+  assert.equal(toggle.ariaPressed, 'false')
+  assert.ok($('#submit').disabled)
+  toggle.click()
+  assert.equal(toggle.ariaPressed, 'true')
+  assert.equal($('#yammyInfo').hidden, false)
+  assert.equal($('#submit').disabled, false)
+  input.value = '30분 동안 개선안 찾기'
+  toggle.click()
+  assert.equal(input.value, '30분 동안 개선안 찾기')
+  toggle.click()
+  assert.deepEqual(requests(), [])
+  enter()
+  enter()
+  assert.equal(input.value, '')
+  assert.equal(toggle.ariaPressed, 'false')
+  render({ active: true })
+  assert.ok(toggle.disabled)
+  render()
+  input.value = 'hello'
+  enter()
+  render()
+  toggle.click()
+  $('#submit').click()
+  assert.deepEqual(requests(), ['/gusta-yammy 30분 동안 개선안 찾기', 'hello', '/gusta-yammy'])
+})
+
+test('Yammy keeps a pending draft through provider selection and resets on a new chat', () => {
+  const { $, input, enter, select, render, requests } = composer()
+  render({ provider: 'google', access: undefined })
+  input.value = 'check startup'
+  $('#yammy').click()
+  enter()
+  assert.match($('#yammyHint').textContent, /Claude or Codex/)
+  select({ provider: 'codex', access: 'acceptEdits' })
+  render({ generation: 2, connection: 'connecting' })
+  render({ generation: 2 })
+  assert.deepEqual(requests(), [])
+  assert.equal(input.value, 'check startup')
+  assert.equal($('#yammy').ariaPressed, 'true')
+  render({ generation: 3 })
+  assert.equal($('#yammy').ariaPressed, 'false')
+  assert.equal(input.value, '')
+})
+
+test('Yammy stays separate from research, build, other commands and approvals', () => {
+  const { $, input, enter, render, requests } = composer()
+  $('#team').click()
+  $('#yammy').click()
+  assert.equal($('#team').ariaPressed, 'false')
+  $('#team').click()
+  assert.equal($('#yammy').ariaPressed, 'false')
+  $('#yammy').click()
+  $('#implement').click()
+  assert.equal($('#yammy').ariaPressed, 'false')
+  $('#yammy').click()
+  input.value = '/clear'
+  enter()
+  assert.equal(input.value, '/clear')
+  input.value = '$gusta-yammy 20 minutes'
+  render({ approval: { id: 'held' } })
+  enter()
+  assert.deepEqual(requests(), [])
+  render()
+  enter()
+  assert.deepEqual(requests(), ['/gusta-yammy 20 minutes'])
+})

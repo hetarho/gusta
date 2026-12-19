@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { cli, fixture, commit } from './helpers/work-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { installSkills } from '../src/installer.mjs'
 import { workStatus } from '../src/work-groups.mjs'
 import { editorChat, checkChatFolder } from '../src/editor-chat.mjs'
 import { chatDecoder, chatFrame } from '../src/chat-frames.mjs'
@@ -202,6 +203,71 @@ test('only explicit editor access enables direct work and the mode survives resu
   const chat = await editorChat(setup)
   assert.equal(events.at(-2).defaultAccess, 'acceptEdits')
   chat.dispose()
+})
+
+test('Yammy uses the installed entry once without sharing or replacing the ordinary chat session', async t => {
+  const setup = await project(t)
+  const { targetRoot, events } = setup
+  const { env, calls } = await fakeCoordinator(targetRoot, 'claude')
+  await fakeCoordinator(targetRoot, 'codex')
+  await installSkills({ targetRoot })
+  for (const [provider, layout, command] of [['claude', '.claude', '/gusta-yammy'], ['codex', '.agents', '$gusta-yammy']]) {
+    const session = await editorChat({ ...setup, env, provider, access: 'acceptEdits', model: 'example', conversation: 'new' })
+    t.after(() => session.dispose())
+    const send = text => session.receive({ type: 'send', text })
+    await send('ordinary chat')
+    await send('/gusta-yammy')
+    assert.equal(events.findLast(e => e.type === 'start').speaker, provider)
+    assert.equal(events.at(-1).error, false, events.at(-1).text)
+    const focus = '30분 동안 로딩 지연만\n기존 동작 유지'
+    await send('/gusta-yammy ' + focus)
+    await send('follow up')
+    const [normal, empty, scoped, followup] = (await calls()).slice(-4)
+    const resume = provider === 'claude' ? '--resume' : 'resume'
+    assert.ok(normal.prompt.includes(path.join(layout, 'skills/gusta/SKILL.md')))
+    for (const { prompt, args } of [empty, scoped]) {
+      assert.ok(prompt.includes(path.join(layout, 'skills/gusta-yammy/SKILL.md')))
+      assert.doesNotMatch(prompt, /ordinary chat|GUSTA_ACTION|gusta\/SKILL\.md/)
+      assert.ok(!args.includes(resume))
+      assert.equal(args[args.indexOf('--model') + 1], 'example')
+      assert.ok(args.includes(provider === 'claude' ? 'acceptEdits' : 'workspace-write'))
+    }
+    assert.ok(empty.prompt.endsWith('User: ' + command))
+    assert.ok(scoped.prompt.endsWith('User: ' + command + ' ' + focus))
+    assert.ok(followup.args.includes(resume))
+    assert.equal(followup.prompt, 'User: follow up')
+    session.dispose()
+  }
+})
+
+test('Yammy requires explicit write access, an installed skill and no pending approval', async t => {
+  const setup = await project(t)
+  const { targetRoot, events } = setup
+  const { env } = await fakeCoordinator(targetRoot, 'claude')
+  for (const options of [{}, { provider: 'google' }, { provider: 'openrouter' }, { provider: 'claude' }, { provider: 'claude', access: 'plan' }]) {
+    const session = await editorChat({ ...setup, env, ...options })
+    await session.receive({ type: 'send', text: '/gusta-yammy' })
+    assert.match(events.at(-1).text, /Edit or Bypass/)
+    session.dispose()
+  }
+  const session = await editorChat({ ...setup, env, provider: 'claude', access: 'bypass' })
+  t.after(() => session.dispose())
+  const send = text => session.receive({ type: 'send', text })
+  await send('/gusta-yammy')
+  assert.match(events.at(-1).text, /Install skills/)
+  await send('/gusta-yammy-other')
+  assert.match(events.at(-1).text, /help/)
+  await installSkills({ targetRoot })
+  await send('/scout claude check')
+  const { approval } = events.at(-1)
+  assert.ok(approval)
+  await send('/gusta-yammy')
+  assert.equal(events.at(-1).approval.id, approval.id)
+  assert.equal(events.at(-1).error, true)
+  await assert.rejects(readFile(path.join(targetRoot, 'bin/requests')), { code: 'ENOENT' })
+  await session.receive({ type: 'decision', id: approval.id, approve: false })
+  await send('/gusta-yammy')
+  assert.equal(events.at(-1).error, false, events.at(-1).text)
 })
 
 test('Google model lookup is opt-in, cached and only returns model IDs', async t => {

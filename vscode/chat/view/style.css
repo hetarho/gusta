@@ -83,13 +83,15 @@ code {padding:1px 3px}
 .tools svg {width:15px;height:15px}
 #provider {background:var(--inset);border-color:var(--line);max-width:max(125px,55%);gap:5px}
 #provider:hover {background:var(--hover)}
-#team,#implement {color:var(--text);flex:none}
-#team[aria-pressed=true] {color:var(--accent);background:var(--tint)}
+#team,#implement,#yammy {color:var(--text);flex:none}
+.tools button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:var(--accent)}
+#yammyInfo {font-size:.94em;padding:2px 5px 8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#yammyInfo strong {color:var(--accent)}
 #submit {margin-left:auto;padding:4px;min-width:29px;border-radius:9px}
 #submit:disabled {background:var(--hover);color:var(--dim);opacity:1}
 #submit svg {width:17px;height:17px}
 #submit:has([href="#square"]) {background:var(--vscode-errorForeground);color:var(--surface)}
-@media(max-width:250px){.tools button {padding:3px}#provider {gap:2px}#provider small {display:none}}
+@media(max-width:250px){.tools button {padding:3px}#provider {gap:2px}}
 #share {font-size:.9em;padding:5px;margin:0 0 5px;color:var(--vscode-textLink-foreground);white-space:normal}
 #choices {border-bottom:1px solid var(--line);padding:0 3px 8px;margin-bottom:8px}
 #choices .row {font-size:.95em;gap:8px}
@@ -249,13 +251,19 @@ header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 10p
 #saveBar[inert] {opacity:.6}
 #saveBar .secondary {width:100%;margin-top:5px;white-space:normal;border-color:var(--line)}
 #saveBar p {color:var(--dim);font-size:.9em;margin:6px 0 0}
+@media(max-width:465px) {
+  .tools #team svg,.tools #implement svg,.tools #yammy svg {display:none}
+}
 @media(max-width:380px) {
-  .tools #team svg,.tools #implement svg {display:none}
   #access:not([hidden])~span {display:none}
 }
-@media(max-width:310px) {
+@media(max-width:330px) {
   .tools #team span,.tools #implement span {display:none}
   .tools #team svg,.tools #implement svg {display:block}
+}
+@media(max-width:310px) {
+  .tools {flex-wrap:wrap}
+  .tools #provider {flex:1 0 100%;max-width:100%}
   #tabs button {font-size:.95em;padding:3px 4px}
 }
 @media(max-width:248px) {

@@ -15,9 +15,9 @@ export function checkCoordinatorEnvironment(env) {
   }
 }
 
-export async function coordinatorSkill(root, provider) {
+export async function coordinatorSkill(root, provider, entry = 'gusta') {
   const layouts = SHARED_CLIENTS[provider] ? ['shared'] : provider === 'codex' ? ['codex', 'shared'] : [provider]
-  const candidates = layouts.map(layout => path.join(AGENT_CONFIG[layout].root, 'gusta', 'SKILL.md'))
+  const candidates = layouts.map(layout => path.join(AGENT_CONFIG[layout].root, entry, 'SKILL.md'))
   for (const candidate of candidates) {
     try {
       if ((await stat(path.join(root, candidate))).isFile()) return { skill: candidate, candidates }

@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
+import { yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
@@ -130,7 +131,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }
-    const speaker = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) ? provider : null
+    const speaker = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line) ? provider : null
     active = new AbortController()
     painted = 0
     const { signal } = active

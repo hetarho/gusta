@@ -8,6 +8,14 @@ Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signe
 
 Open **Tasks** to delegate implementation or **Choices** to compare results. **Actions** opens agent, progress and project controls without typing a command. The language menu at the top of chat switches between English (default) and 한국어. You can also use **F1 → GUSTA: Change Language**. VS Code remembers your preference across projects.
 
+## Find improvements with Yammy
+
+Click **Yammy** next to **Research** in Chat. Choose Claude or Codex with **Edit** or **Bypass** access. If the project has no skills yet, use **Actions → Install skills**.
+
+Enter a time limit or focus, such as “Look for slow startup code for 30 minutes”, and press **Enter**. Send an empty request to use **Config → yammy-hours** and **yammy-level**. Click **Yammy** again to turn it off before sending. It switches off after one request.
+
+Yammy uses a separate session, so include the full request and keep chat connected while the agents work. Project settings can allow agents to push separate candidate branches. Review the results in **Choices** and decide which to apply.
+
 ## Choose what to keep
 
 Open **Choices** in a trusted project, even before picking a coordinator. The badge counts sets awaiting your decision. Use **Refresh** to see work completed on another device.

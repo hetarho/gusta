@@ -290,7 +290,7 @@ function workPanel() {
             'GUSTA 스케치로 아이디어를 작업으로 나누세요. 이 브랜치에 작업 문서를 커밋한 뒤 새로 고치세요.')),
           action(t('Plan with coordinator', '조정자와 계획 세우기'), () => {
             chat()
-            startScout(false)
+            setComposerMode('chat')
             if (!input.value.trim()) input.value = t('Help me break this idea into GUSTA tasks. ', '이 아이디어를 GUSTA 작업으로 나눠 줘. ')
             updateComposer()
           }, 'secondary'))

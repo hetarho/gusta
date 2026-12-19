@@ -50,6 +50,8 @@ Tell **GUSTA** what you want in a sentence, such as “Let me filter the list by
 
 In the mood for something special? Give **Yammy** a time limit to look for improvements. Review the impact and test results, then pick your favorites. By default, it spends up to two hours looking for performance improvements.
 
+In VS Code, select **GUSTA Chat → Yammy**. Enter a time limit or focus, or send an empty request to use your settings. Chat returns to normal after one request. [Start Yammy and review improvements](vscode/README.md#find-improvements-with-yammy)
+
 <details>
 <summary>Use the skills directly in Claude Code and Codex</summary>
 

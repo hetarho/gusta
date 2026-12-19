@@ -394,7 +394,9 @@ npx @haeram/gusta toolkit status
 
 ## Yammy
 
-일반적인 실행은 `/gusta-yammy`가 담당합니다. 아래는 실행을 재개하거나(다른 기기에서도) 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
+새 개선안을 찾으려면 VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. [시간과 범위 지정](self-improve.md#yammy로-후보-만들기)
+
+아래는 실행을 재개하거나(다른 기기에서도) 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
 
 ```bash
 npx @haeram/gusta vibe yammy open --tag trial01 --hours 1.5 --json

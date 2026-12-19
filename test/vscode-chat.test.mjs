@@ -47,7 +47,7 @@ test('right-hand Chat has a dedicated view and a strict webview policy', () => {
     assert.doesNotMatch(code, /innerHTML|outerHTML|eval\(|document\.write/)
   }
   assert.match(page, /id="galleryTab"/)
-  for (const id of ['actions', 'history', 'newChat', 'pickFiles', 'share', 'retry', 'crosscheck']) {
+  for (const id of ['actions', 'history', 'newChat', 'pickFiles', 'share', 'retry', 'crosscheck', 'yammy']) {
     assert.equal(page.split('id="' + id + '"').length, 2)
     assert.ok(page.includes('<button id="' + id + '"'))
   }

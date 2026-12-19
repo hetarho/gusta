@@ -6,6 +6,12 @@
 
 `/gusta`는 요청한 기능을 기획하거나 구현합니다. `/gusta-yammy`는 시간을 정해 개선할 곳을 찾고 독립적으로 선택할 수 있는 결과를 모읍니다. Codex에서는 `$gusta-yammy`로 부릅니다.
 
+**VS Code**에서는 GUSTA Chat 입력창의 **Yammy**를 누르세요. 조정자는 Claude 또는 Codex를 고르고 편집이나 바이패스 권한을 확인하세요. 프로젝트에 스킬이 없으면 **기능 → 스킬 설치**로 설치하세요.
+
+Yammy는 별도 세션에서 실행됩니다. 시간과 관심 영역을 적고 **Enter**를 누르세요. 비워 두고 보내면 `yammy-hours`와 `yammy-level` 설정을 사용합니다. 보내기 전에 **Yammy**를 다시 누르면 꺼집니다. 전송 후에는 일반 대화로 돌아갑니다. 검토를 마친 개선안은 **선택(Choices)**에서 확인하세요.
+
+Claude Code에서 직접 실행하는 예시입니다.
+
 ```text
 /gusta config yammy-hours 3
 /gusta config yammy-level ux

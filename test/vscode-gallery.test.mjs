@@ -23,7 +23,7 @@ function open(group = saved, language = 'en') {
   }
   const context = {
     state: { choices: true, connection: 'ready', provider: 'codex', access: 'edit' },
-    input: { value: 'unsent message' }, team: true, files: ['local.txt'], pending: false,
+    input: { value: 'unsent message' }, mode: 'research', files: ['local.txt'], pending: false,
     t: (en, ko) => language === 'ko' ? ko : en, localTool: () => true, panel: { chat() {} },
     send: (type, data) => calls.push({ type, ...data }), updateComposer() {}, icon() {},
     $, element, Option: class {}, setTimeout, clearTimeout,
@@ -49,7 +49,7 @@ for (const kind of ['yammy', 'sketch', 'showcase']) {
     assert.ok(calls[2].text.includes(group.id + ', revision ' + group.revision))
     assert.doesNotMatch(calls[2].text, /untrusted|unsent|local.txt|scout/)
     assert.equal(context.input.value, 'unsent message')
-    assert.equal(context.team, true)
+    assert.equal(context.mode, 'research')
     assert.deepEqual(context.files, ['local.txt'])
   })
 }
