@@ -5,6 +5,7 @@ import test from 'node:test'
 import { agentPrompt, assignedSkill, skillBody } from '../src/agent-adapter.mjs'
 import { runStructuredAgent } from '../src/structured-agent.mjs'
 import { assembleBrief, commitSource } from '../src/spec-context.mjs'
+import { BRIEF_BYTES, deliveryBrief } from '../src/brief-delivery.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 
 const task = 'T001'
@@ -63,6 +64,28 @@ test('the runner keeps an unassigned or incomplete skill intact and gives a task
     requiredReview(review)
     assert.match(review, /do NOT edit files, change Git, or update runtime/)
   }
+})
+
+test('worker instructions follow the delivered task and source completeness even when paged upstream', async t => {
+  const { root, initial } = await fixture(t, 1)
+  const brief = await assembleBrief({ source: commitSource(root, initial), roots: [task] })
+  const prompt = brief => agentPrompt({ role: 'worker', workspace: root, attempt: 'sample', taskId: task, brief })
+  const oversize = '\n  - ' + 'x'.repeat(BRIEF_BYTES)
+  const large = { ...brief, decisions: brief.decisions.map(d => ({ ...d, text: d.text + oversize })) }
+  const page = deliveryBrief(large)
+  assert.equal(page.complete, false)
+  assert.equal(page.sourceComplete, true)
+  const text = await prompt(page)
+  assert.equal(text, await prompt(large))
+  requiredWorker(text)
+  assert.ok(text.includes(page.paged.read))
+  const full = await load('implement')
+  assert.ok((await prompt({ ...page, sourceComplete: false })).includes(full))
+  const deferred = { ...brief, tasks: brief.tasks.map(t => ({ ...t, content: t.content + oversize })) }
+  const withoutTask = deliveryBrief(deferred)
+  assert.deepEqual(withoutTask.tasks, [])
+  assert.ok((await prompt(withoutTask)).includes(full))
+  assert.equal(await prompt(deferred), await prompt(withoutTask))
 })
 
 test('tool-free requests keep the task, diff and reporting constraints with the host-owned steps excluded', async t => {
