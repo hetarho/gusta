@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { SkillPackageError } from './errors.mjs'
 import { PROVIDERS, openRouterModel } from './providers.mjs'
-import { RESULT_SCHEMAS, skillBody, validateAgentResult } from './agent-adapter.mjs'
+import { RESULT_SCHEMAS, skillBody, assignedSkill, validateAgentResult } from './agent-adapter.mjs'
 import { applyReplacements, workerContext, reviewContext, MAX_INPUT } from './agent-files.mjs'
 import { heldSecrets } from './secret-guard.mjs'
 import { findSecretLeaks } from './toolkit-secrets.mjs'
@@ -39,7 +39,7 @@ async function assignment(job, provider) {
     ? 'Implement only taskId. Its editable task is in files. Return complete UTF-8 replacements in files for changed paths from the supplied files array only. null input content means a new file. Include the task acceptance and result. Report checks as not run. Only the host runs checks, commits and submits. If blocked return files [] and a reason. Use empty strings and [] for an unused decision.'
     : 'Review the exact submitted diff against the task and rules. Request changes with evidence when incomplete. Approve only when supported. Never report a test as run by you.'
   const context = writing ? await workerContext(job) : { data: await reviewContext(job) }
-  return { ...context, instruction: `${guidance}\nApply the following GUSTA skill where compatible with these constraints.\n${body}` }
+  return { ...context, instruction: `${guidance}\nApply the following GUSTA skill where compatible with these constraints.\n${assignedSkill(body, job.role)}` }
 }
 
 function accounting(provider, result, ok) {

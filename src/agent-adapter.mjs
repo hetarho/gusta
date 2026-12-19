@@ -218,6 +218,26 @@ export function recoveryText(recovery, tag = '<tag>', root = AGENT_CONFIG.claude
 export const skillBody = (text) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, '')
 
 const bundledSkill = async (name) => skillBody(await readFile(new URL(`../skills/${name}/SKILL.md`, import.meta.url), 'utf8'))
+// A runner has already chosen and claimed the assignment. Keep the authored
+// implementation, verification, result and review rules, without inviting a second
+// claim or a manual close. Unknown layouts must keep the full skill.
+export function assignedSkill(body, role) {
+  if (!['worker', 'reviewer'].includes(role)) return body
+  const worker = role === 'worker'
+  const common = '## 공통 규칙 (모든 spec 스킬)'
+  const expected = worker
+    ? [common, '## 1. 선택과 브리핑', '## 2. 신선도', '## 3. 구현', '## 4. 검증', '## 5. 마감', '### 단독 마감']
+    : [common, '## 1. 검토', '## 2. 결과']
+  const headings = [...body.matchAll(/^###? .+$/gm)]
+  if (headings.length !== expected.length || headings.some(([title], i) => title !== expected[i])) return body
+  const intro = body.slice(0, headings[0].index)
+  const rules = worker
+    ? 'Use FORMAT for documents and cfg.lang/cfg.level for reports. Check brief issues, stale-base/history and relevant revisions. Ignore retired [x] rules. Report unresolved [?], missing decisions or relevant stale requirements to the coordinator as blocked. Stay within touches and this workspace. Block before irreversible or external actions or permission prompts. Leave STATE, inbox and closure to the host.'
+    : 'Use the assigned scope, cfg.lang/cfg.level and only the evidence needed. Flag missing evidence. Never claim a review or write to the inbox.'
+  const focus = worker ? body.slice(headings[3].index, headings[6].index) : body.slice(headings[1].index)
+  return `${intro}${rules}\n\n${focus.trimEnd()}`
+}
+
 // A split or blocked recovery rewrites the task as planning; any other unit with a task implements it.
 const PLANNING_RECOVERY = ['split', 'blocked-task', 'request']
 const unitTask = (job) => PLANNING_RECOVERY.includes(job.recovery?.reason) ? null : job.brief?.taskId ?? job.recovery?.taskId ?? null
@@ -289,7 +309,12 @@ export async function agentPrompt(job, provider = 'claude') {
   }
   const root = await promptSkillRoot(job.workspace, provider)
   const name = job.role === 'worker' ? 'gusta-implement-task' : 'gusta-review-task'
-  const skill = await bundledSkill(name)
+  const body = await bundledSkill(name)
+  const review = job.review ?? job
+  const assigned = job.role === 'worker'
+    ? job.brief?.complete && job.brief.tasks?.some(task => task.id === job.taskId)
+    : review.baseCommit && review.commit
+  const skill = assigned ? assignedSkill(body, job.role) : body
   // A fresh session after a usage limit or a time limit moved the work to another tool: the earlier progress.
   const carried = job.role === 'worker' && job.directive?.note ? 'Continue from the progress in directive.note.\n' : ''
   return `${override}\n${job.brief ? `${BRIEF}\n` : ''}${carried}Use cliCommand with boardCommand or other read-only arguments. Do not download another CLI.\n\nApply this bundled skill subject to the host-owned steps above (relative links under ${root}/${name}/):\n${skill}\n\n${assignment}`
