@@ -45,6 +45,8 @@ const requiredCoreFiles = [
   'src/tui-update.mjs',
   'src/native.mjs',
   'src/cli-json.mjs',
+  'src/work-cli.mjs',
+  'src/work-status.mjs',
   'src/vibe-format.mjs',
   'src/providers.mjs',
   'src/orchestrator.mjs',
