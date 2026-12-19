@@ -67,7 +67,7 @@ test('a pinned page survives commits that only move the coordination branch and 
   await assert.rejects(brief({ ref: head, summary: true, snapshot: briefSnapshot(first) }), refused)
 })
 
-test('a working-tree snapshot survives a commit outside spec and is refused after a spec edit', async (t) => {
+test('a working-tree snapshot survives a commit outside spec that a --ref snapshot does not, and is refused after a spec edit', async (t) => {
   const { brief, next, follow, edit, code, root } = await project(t)
   const first = await brief(), snapshot = briefSnapshot(first)
   const page = await next({ only: 'MORE', limit: 2 })
@@ -78,6 +78,9 @@ test('a working-tree snapshot survives a commit outside spec and is refused afte
   assert.notEqual(moved.commit, first.commit)
   assert.equal(briefSnapshot(moved), snapshot)
   assert.match(await follow(page), /decisions: 2 of 6 at 2\n## MORE-3 /)
+  // A --ref read stays bound to its commit: the same spec bytes at the next commit are another snapshot.
+  const pinned = (await brief({ ref: first.source.head, summary: true })).snapshot
+  await assert.rejects(brief({ ref: moved.source.head, summary: true, snapshot: pinned }), refused)
 
   // One byte of a decision, then of the task. The same bytes give the same snapshot again.
   await edit('spec/ssot/MORE.md', (text) => text.replace('Rule 3', 'Rule 3.'))
@@ -110,7 +113,9 @@ function changedAt(brief, at) {
 }
 
 test('the snapshot covers every served field and leaves out only the coordination commit and a working tree HEAD', async (t) => {
-  const { head, brief: read } = await project(t)
+  const { head, brief: read, edit } = await project(t)
+  // A line only the working tree's STATE still holds: that read counts it in source.inbox.state.
+  await edit('spec/STATE.md', (text) => `${text}\n## inbox\n- 261019 suggest T001: an older line\n`)
   const coordination = { branch: 'shared', commit: 'c'.repeat(40), inbox: ['- 261019 parked ARCH-1: hold for the owner'] }
   for (const [brief, unhashed] of [
     [await read({ coordination, ref: head }), ['source.inbox.commit']],
@@ -118,6 +123,7 @@ test('the snapshot covers every served field and leaves out only the coordinatio
   ]) {
     for (const key of ['tasks', 'decisions', 'sections', 'domains', 'history', 'inbox', 'issues']) assert.ok(brief[key].length, key)
     assert.ok(brief.refs.rejected.length && brief.verify.task.length && brief.scope && brief.always && brief.freshness[0].stale)
+    assert.equal(brief.source.inbox.state, brief.source.commit ? undefined : 1)
     const snapshot = briefSnapshot(brief), paths = [...leaves(brief)]
     for (const key of ['referrers', 'refs', 'verify', 'scope', 'always', 'task', 'size']) assert.ok(paths.some((at) => at[0] === key), key)
     assert.deepEqual(paths.filter((at) => briefSnapshot(changedAt(brief, at)) === snapshot).map((at) => at.join('.')).sort(), unhashed)
