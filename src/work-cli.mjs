@@ -151,6 +151,21 @@ async function dispatch(args) {
     if (LISTS.includes(key)) (options[field] ??= []).push(value)
     else options[field] = value
   }
+  // A Google chat's approved Yammy session is scoped to Codex. Do not
+  // inherit an automatic route or fall back to a different provider.
+  const yammyAccess = process.env.GUSTA_YAMMY_CODEX
+  if (['acceptEdits', 'bypass'].includes(yammyAccess) && ['scout', 'run'].includes(action) && !options.status && !options.stop) {
+    const providers = options.providers?.split(',').map(name => name.trim())
+    if (options.adapter || providers?.some(name => name !== 'codex') ||
+        [options.provider, options.reviewerProvider].some(name => name && !['auto', 'codex'].includes(name))) {
+      throw new SkillPackageError('이 Yammy 세션의 탐색·구현·검토에는 Codex CLI만 사용할 수 있습니다.')
+    }
+    if (!providers) options.provider = 'codex'
+    if (action === 'run') {
+      options.reviewerProvider = 'codex'
+      if (yammyAccess === 'acceptEdits') options.permissionMode = 'acceptEdits'
+    }
+  }
   // A check command runs as its own process group: a stop or hang-up of this CLI ends it too, so a
   // submission or gate never leaves orphaned checks holding the attempt.
   const stop = new AbortController(), signals = ['SIGTERM', 'SIGHUP', 'SIGINT'], abort = () => stop.abort()

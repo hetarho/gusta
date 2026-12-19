@@ -20,7 +20,8 @@ if (args[0] === 'debug') { console.log(JSON.stringify({models:[{slug:'test-coder
 if (args[0] === 'auth' || args[0] === 'login') { console.log('private login response'); process.exit(0) }
 const prompt = fs.readFileSync(0, 'utf8')
 const send = object => console.log(JSON.stringify(object))
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, routerKey: process.env.OPENROUTER_API_KEY }) + '\\n')
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, routerKey: process.env.OPENROUTER_API_KEY,
+  yammyCodex: process.env.GUSTA_YAMMY_CODEX, googleKey: !!(process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY) }) + '\\n')
 console.error('private log')
 send({type:'system', text:'private event'})
 if (args.includes('--output-last-message')) {

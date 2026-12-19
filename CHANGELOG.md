@@ -1,7 +1,10 @@
 # Changelog
 
-## VS Code 0.3.7
+## VS Code 0.3.8
 
+Released: 2026-12-19.
+
+- Keep Google · agy as your coordinator and approve a separate Codex CLI session for Yammy. Research, implementation and independent review use Codex. Verify and apply saved choices with a separate approval.
 - The model picker shows when `agy` is loading, how many models it found and a **Retry** button if the lookup fails. Switching coordinators or models in the same chat reuses the list.
 
 ## VS Code 0.3.6

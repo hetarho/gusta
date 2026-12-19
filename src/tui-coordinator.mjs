@@ -17,6 +17,13 @@ GUSTA_ACTION /run group [provider,provider reviewer]
 GUSTA_ACTION /stop group
 Omit optional providers to use project routing. Use claude or codex for local work. Only include google or openrouter and specific tracked files when explicitly requested. Omit --context for local-only scouts. Do not include secrets. Otherwise answer normally.`
 
+export async function yammyEntry(root, provider, t) {
+  const { skill } = await coordinatorSkill(root, provider, 'gusta-yammy')
+  if (!skill) throw new SkillPackageError(t('Use Actions → Install skills to install gusta-yammy in this project.',
+    '기능 → 스킬 설치에서 이 프로젝트에 gusta-yammy를 설치하세요.'))
+  return skill
+}
+
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
 export function cliCoordinator({ root, provider, model, access = 'plan', skill, env, progress, language }) {
@@ -29,12 +36,10 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
   let session
   // A Yammy command gets its own skill and native session. Neither its
   // instructions nor the ordinary chat's prior approvals carry across.
-  async function askYammy(request, signal) {
-    const { skill: entry } = await coordinatorSkill(root, provider, 'gusta-yammy')
-    if (!entry) throw new SkillPackageError(t('Use Actions → Install skills to install gusta-yammy in this project.',
-      '기능 → 스킬 설치에서 이 프로젝트에 gusta-yammy를 설치하세요.'))
+  async function askYammy(request, signal, routing = '') {
+    const entry = await yammyEntry(root, provider, t)
     const command = claude ? request : '$' + request.slice(1)
-    return run(`Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\nUser: ${command}`, signal)
+    return run(`Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing}User: ${command}`, signal)
   }
   async function ask(request, shared, signal, history = []) {
     const prompt = (session ? '' : (writes ? direct : plan) + '\n' + guide + (skill ? '\nConsult the GUSTA skill at ' + skill : '') + '\n') +

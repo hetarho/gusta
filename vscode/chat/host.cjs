@@ -73,6 +73,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
         state.googleModels = event.googleModels === true
+        state.codexYammy = event.provider === 'google' && event.codexYammy === true
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true

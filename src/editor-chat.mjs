@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
+import { prepareCodexYammy } from './editor-yammy.mjs'
 import { yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
@@ -53,9 +54,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   }
   const onScout = slot => send({ type: 'scout', ...slot })
   const conversation = await openConversation(root, requested)
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation })
+  const prepareYammy = provider === 'google' ? (request, options) => prepareCodexYammy(request, options, progress) : undefined
+  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation, prepareYammy })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, choices: true, delegate: true, history: true,
+  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, codexYammy: !!prepareYammy, choices: true, delegate: true, history: true,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -133,11 +135,12 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }
-    const speaker = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line) ? provider : null
+    const approved = line === '/approve' ? approval : null
+    const speaker = approved?.action === 'yammy' ? 'codex'
+      : !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || !prepareYammy && yammyCommand.test(line) ? provider : null
     active = new AbortController()
     painted = 0
     const { signal } = active
-    const approved = line === '/approve' ? approval : null
     send({ type: 'start', text: line, speaker })
     let text, error = false
     try {

@@ -62,6 +62,24 @@ test('Yammy toggles without sending, keeps the draft and applies only to one sub
   assert.deepEqual(requests(), ['/gusta-yammy 30분 동안 개선안 찾기', 'hello', '/gusta-yammy'])
 })
 
+test('Google can submit a single Yammy request to Codex without switching the coordinator', () => {
+  const { $, input, enter, render, requests } = composer()
+  const google = { provider: 'google', model: 'example', access: undefined, codexYammy: true }
+  render(google)
+  $('#yammy').click()
+  assert.match($('#yammyHint').textContent, /Codex CLI/)
+  enter()
+  assert.deepEqual(requests(), ['/gusta-yammy'])
+  assert.equal($('#yammy').ariaPressed, 'false')
+  render(google)
+  input.value = '$gusta-yammy check startup'
+  enter()
+  render(google)
+  input.value = 'follow up'
+  enter()
+  assert.deepEqual(requests(), ['/gusta-yammy', '/gusta-yammy check startup', 'follow up'])
+})
+
 test('Yammy keeps a pending draft through provider selection and resets on a new chat', () => {
   const { $, input, enter, select, render, requests } = composer()
   render({ provider: 'google', access: undefined })

@@ -54,6 +54,17 @@ for (const kind of ['yammy', 'sketch', 'showcase']) {
   })
 }
 
+test('a Google chat sends only a confirmed Yammy selection to the Codex approval flow', () => {
+  const { button, reply, calls, context } = open()
+  Object.assign(context.state, { provider: 'google', codexYammy: true })
+  button.onclick()
+  reply([saved])
+  assert.match(calls[2].text, /^\/gusta-yammy /)
+  assert.ok(calls[2].text.includes(saved.id + ', revision ' + saved.revision))
+  assert.doesNotMatch(calls[2].text, /untrusted|unsent/)
+  assert.equal(context.input.value, 'unsent message')
+})
+
 test('a stale, missing, cleared or unconfirmed selection cannot start a chat turn', () => {
   for (const [groups, warnings] of [
     [[{ ...saved, selected: ['two'], revision: 'b'.repeat(64) }]], [[]],

@@ -85,7 +85,8 @@ function choiceGallery() {
       ? t('Verify and apply the Yammy selection saved in Choices (' + ref + ').', 'Choices에 저장한 Yammy 선택(' + ref + ')을 검수하고 반영해 줘.')
       : t('Continue planning with the selection saved in Choices (' + ref + ').', 'Choices에 저장한 선택(' + ref + ')을 반영해 다음 기획 단계로 진행해 줘.')
     panel.chat()
-    submit(text + t(' Stop if the revision differs.', ' revision이 다르면 중단해 줘.'))
+    const command = group.kind === 'yammy' && state.codexYammy ? '/gusta-yammy ' : ''
+    submit(command + text + t(' Stop if the revision differs.', ' revision이 다르면 중단해 줘.'))
   }
   function footer(group, picked) {
     const changed = picked.size !== group.selected.length || group.selected.some(id => !picked.has(id))
@@ -102,7 +103,9 @@ function choiceGallery() {
     if (group.selected.length && !changed) {
       const next = nextStep(group)
       if (next) {
-        bar.append(next, element('p', localTool(state.provider) && (!state.access || state.access === 'plan')
+        bar.append(next, element('p', group.kind === 'yammy' && state.codexYammy
+          ? t('Review and approve a separate Codex CLI session to apply this selection.', '저장한 선택을 반영할 별도 Codex CLI 세션을 확인하고 승인하세요.')
+          : localTool(state.provider) && (!state.access || state.access === 'plan')
           ? t('The coordinator continues in chat. With read-only access it can plan but not edit files.', '조정자가 대화에서 이어 갑니다. 읽기 전용이면 계획만 세우고 파일은 고치지 않습니다.')
           : t('The coordinator continues in chat from your saved selection.', '조정자가 저장된 선택을 이어받아 대화에서 진행합니다.')))
       }

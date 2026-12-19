@@ -57,7 +57,7 @@ function hint(text) {
   $('#notice').hidden = !text
 }
 function canRunYammy() {
-  return localTool(state.provider) && ['acceptEdits', 'bypass'].includes(state.access)
+  return state.codexYammy || localTool(state.provider) && ['acceptEdits', 'bypass'].includes(state.access)
 }
 function updateComposer() {
   const busy = state.active || pending || state.connection !== 'ready'
@@ -69,7 +69,9 @@ function updateComposer() {
   $('#yammy').disabled = busy
   $('#yammyInfo').hidden = !yammy
   if (yammy) {
-    const info = canRunYammy()
+    const info = state.codexYammy
+      ? t('Keep Google · agy in chat. Review and approve one separate Codex CLI session for Yammy.', 'Google · agy 대화는 유지됩니다. 요청을 보낸 뒤 별도 Codex CLI 세션의 권한을 확인하고 승인하세요.')
+      : canRunYammy()
       ? t('Agents prepare improvements on separate branches and may push them. Review the results in Choices.', '개선안을 별도 브랜치에 만들고 설정에 따라 원격에 올립니다. 결과는 선택에서 검토하세요.')
       : t('Choose Claude or Codex with Edit or Bypass access to find improvements.', '개선안을 찾으려면 Claude 또는 Codex를 선택하고 편집 또는 바이패스 권한을 설정하세요.')
     if ($('#yammyHint').textContent !== info) $('#yammyHint').textContent = info
@@ -85,7 +87,8 @@ function updateComposer() {
   const label = team ? t('Ask the research team', '여러 에이전트에게 보낼 질문') : state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
   $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim() || team && !scouts.length)
-  const yammyAction = canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
+  const yammyAction = state.codexYammy ? t('Review Codex CLI request (Enter)', 'Codex CLI 실행안 확인 (Enter)')
+    : canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
   $('#submit').title = state.active ? t('Stop (Esc)', '응답 중단 (Esc)') : yammy ? yammyAction : t('Send (Enter)', '보내기 (Enter)')
   $('#submit').setAttribute('aria-label', $('#submit').title)
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
@@ -174,7 +177,7 @@ function render(next) {
     $('#approval').dataset.id = approval.id
     $('#approval pre').textContent = approval.preview
     $('#approval pre').scrollTop = 0
-    $('#approve').textContent = ({ reply: t('Approve and send', '승인하고 전달'), start: t('Approve and create', '승인하고 만들기'), stop: t('Approve and stop', '승인하고 중단'), check: t('Approve and save', '승인하고 등록') })[approval.action] || t('Approve and run', '승인하고 실행')
+    $('#approve').textContent = ({ yammy: t('Run with Codex CLI', 'Codex CLI로 실행'), reply: t('Approve and send', '승인하고 전달'), start: t('Approve and create', '승인하고 만들기'), stop: t('Approve and stop', '승인하고 중단'), check: t('Approve and save', '승인하고 등록') })[approval.action] || t('Approve and run', '승인하고 실행')
     $('#reject').focus({ preventScroll: true })
   }
   hint(state.error)
