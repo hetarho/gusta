@@ -13,24 +13,18 @@ import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, a
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
-import { lintSpec } from './spec-lint.mjs'
-import { workInternals } from './work-groups.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode, agentList } from './settings.mjs'
 import { vibeSession } from './vibe-session.mjs'
-import { runVibeCheck } from './vibe-check.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { e2ePreflight } from './e2e-policy.mjs'
 import { vibeCIWait, githubRepository } from './vibe-ci.mjs'
-import { providerFlags } from './work-providers.mjs'
-import { claudeOptionalFlags, claudeEffort, providerEnvironment } from './agent-adapter.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { loopHint } from './loop-control.mjs'
 import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
-import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration, integrationAttention } from './integration-gate.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
@@ -230,6 +224,7 @@ async function assertSpecClose(root, commit) {
       await mkdir(path.dirname(destination), { recursive: true })
       await writeFile(destination, contents[index] ?? await git(root, ['show', specs[index]]))
     }))
+    const { lintSpec } = await import('./spec-lint.mjs')
     const { errors } = await lintSpec({ targetRoot: candidate, readSource: (file) => git(root, ['show', `${commit}:${file}`], [128]) })
     const issues = await specCloseIssues(candidate)
     if (errors.length || issues.length) fail(`${errors.length ? 'spec lint' : 'spec close'} 실패: 문서 구조와 마감 상태를 고친 뒤 최종 반영하세요. 원격 인계는 vibe checkpoint --handoff를 사용하세요.`, [...errors, ...issues.map((issue) => `${issue.where} ${issue.id}: ${issue.reason ?? `invalid st:${issue.st ?? '(none)'}`}`)].slice(0, 10))
@@ -265,7 +260,7 @@ export async function vibePush(options = {}, injected = {}) {
   const context = await vibeSession(options)
   if (context.yammy) fail('Yammy 후보는 vibe yammy save로 보존하세요.')
   const { branches } = context
-  const integration = Object.hasOwn(injected, 'integration') ? injected.integration : finalizeIntegration
+  const integration = Object.hasOwn(injected, 'integration') ? injected.integration : (await import('./integration-run.mjs')).finalizeIntegration
   if (integration && branches.land) {
     await (injected.assertWorkspace ?? assertImplementationWorkspace)({ ...options, workspace: context.workspace })
     // The session's own tag (its worktree marker): another tag would register a second participant
@@ -595,8 +590,8 @@ export async function vibeStatus(options = {}, injected = {}) {
   const cfg = cfgOf(text)
   // Without Git there is no coordination branch: STATE's own sections are the whole picture.
   // A repository without a commit yet has one (an orphan needs no HEAD).
-  const context = workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true }) : null
-  const settings = context?.settings ?? await readSettings({ root })
+  const context = workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true, state: text }) : null
+  const settings = context?.settings ?? await readSettings({ root }, text)
   // What waits on a person at the shared gate comes first, with the commands to paste.
   const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
   const attention = shared?.ok ? integrationAttention(shared.state) : []
@@ -787,6 +782,7 @@ export async function vibePreflight(options = {}, deps = {}) {
   add('design', !design, design ? `design in progress since ${design.since} (${design.tag}) — end it with gusta-design-mode first` : 'none', true)
   const dirty = (await git(context.root, ['status', '--porcelain'])).split('\n').filter(Boolean)
   add('clean', dirty.length === 0, dirty.length ? `${dirty.length} uncommitted paths — commit or leave them out of unit commits` : 'clean')
+  const { lintSpec } = await import('./spec-lint.mjs')
   const lint = await lintSpec({ targetRoot: context.root })
   add('spec-lint', lint.ok, lint.ok ? `${lint.warnings.length} warnings` : lint.errors.slice(0, 5).join(' / '))
   add('keep-awake', process.platform !== 'darwin' || await which('caffeinate'), process.platform === 'darwin' ? 'caffeinate' : `${process.platform}: keep the machine awake yourself`)
@@ -848,6 +844,9 @@ async function probeRoute(context, options, { agents, catalog, blocked }) {
 // Runs the command once through a real headless worker in a fresh, never-trusted worktree —
 // the same place work-group workers run — so a permission gap shows before the user leaves.
 async function probeWorker(context, options, routing = {}) {
+  const { claudeOptionalFlags, claudeEffort, providerEnvironment } = await import('./agent-adapter.mjs')
+  const { providerFlags } = await import('./work-providers.mjs')
+  const { workInternals } = await import('./work-groups.mjs')
   const { route, unusable } = await probeRoute(context, options, routing)
   if (unusable) return { name: 'worker-probe', ok: false, needsUser: true, failureKind: 'agents', permissionMode: options.permissionMode, detail: `SETTINGS agents의 도구를 쓸 수 없습니다 (gusta agents로 확인): ${unusable.join(', ')}` }
   // Without agents (an explicit command adapter run) the probe takes whichever CLI is installed.
@@ -928,6 +927,7 @@ export async function vibeAwake(options = {}) {
 
 // Compatibility API: callers still receive an exit code; CLI prints one bounded summary.
 export async function vibeCheck(options = {}, command) {
+  const { runVibeCheck } = await import('./vibe-check.mjs')
   const result = await runVibeCheck(options, command)
   process.stdout.write(`${JSON.stringify(result)}\n`)
   return result.exitCode

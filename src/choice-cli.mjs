@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
+import { printJSON } from './cli-json.mjs'
 import { readUiLanguage, setUiLanguage, translator } from './ui-language.mjs'
 
 export async function languageCLI(args) {
@@ -34,7 +35,7 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
   try {
     const result = await choices({ action: action === 'serve' ? 'preview' : action, targetRoot: flags.target,
       language, id, revision: flags.revision, selected: flags.option, archived: flags.archived })
-    if (flags.json) return console.log(JSON.stringify({ schemaVersion: 1, ok: true, ...result }, null, 2))
+    if (flags.json) return printJSON({ schemaVersion: 1, ok: true, ...result })
     if (result.url) return console.log(result.url)
     if (action === 'stop') return console.log(t('Gallery closed.', '갤러리를 닫았습니다.'))
     for (const message of result.warnings) console.error(message)

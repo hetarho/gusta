@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
 import { SkillPackageError } from '../src/errors.mjs'
+import { printJSON } from '../src/cli-json.mjs'
 import { AGENT_CONFIG } from '../src/constants.mjs'
 import { COORDINATORS, SHARED_CLIENTS } from '../src/providers.mjs'
-import { readUiLanguage, translator } from '../src/ui-language.mjs'
 
 const installations = { all: Object.keys(AGENT_CONFIG), both: ['claude', 'codex'], claude: ['claude'], codex: ['codex'], shared: ['shared'] }
 for (const name of [...Object.keys(SHARED_CLIENTS), 'google', 'cursor']) installations[name] = installations.shared
@@ -205,6 +205,7 @@ async function main() {
   }
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
+  const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
   const t = translator(await readUiLanguage())
   const HELP = t(HELP_EN, HELP_KO)
   const bare = process.argv.length === 2
@@ -229,7 +230,7 @@ async function main() {
     const { terminalSession } = await import('../src/orchestrator.mjs')
     const result = await terminalSession({ ...options, request, bare })
     if (!result) process.stdout.write(HELP)
-    else if (result.dryRun) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    else if (result.dryRun) printJSON(result)
     else process.exitCode = result.exitCode
     return
   }
@@ -248,14 +249,14 @@ async function main() {
   if (['migrate', 'outdated'].includes(command)) {
     const { migrateSpec, packageVersions } = await import('../src/migrate.mjs')
     const result = command === 'migrate' ? await migrateSpec(options) : await packageVersions(options)
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    printJSON(result)
     if (result.ok === false || (result.lint && !result.lint.ok)) process.exitCode = 1
     return
   }
   if (command === 'upgrade-context') {
     const { upgradeContext, saveUpgradeContext } = await import('../src/upgrade-context.mjs')
     const result = options.out ? await saveUpgradeContext(options) : await upgradeContext(options)
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    printJSON(result)
     if (!result.ok) process.exitCode = 1
     return
   }
@@ -269,7 +270,7 @@ async function main() {
     const { googleStatus } = await import('../src/google.mjs')
     const [catalog, google] = await Promise.all([agentCatalog(options), googleStatus()])
     const result = { ...catalog, google, openrouter: openRouterStatus(), coordinators: COORDINATORS }
-    if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    if (options.json) printJSON(result)
     else {
       process.stdout.write(`터미널 조정자 선택 (orchestrator): ${result.coordinators.join(', ')}\n`)
       process.stdout.write(`SETTINGS agents: ${result.agents?.join(',') ?? (result.unset ? '미정 (/gusta init)' : '-')}\n`)
@@ -297,7 +298,7 @@ async function main() {
     const { inspectWorkspace } = await import('../src/workspace.mjs')
     const result = await inspectWorkspace(options)
     result.work = await inspectRuntime(result)
-    if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    if (options.json) printJSON(result)
     else {
       process.stdout.write(`대상: ${result.targetRoot}\n`)
       if (result.git) {
@@ -315,7 +316,7 @@ async function main() {
   if (command === 'board') {
     const { readTaskBoard } = await import('../src/task-board.mjs')
     const result = await readTaskBoard(options)
-    if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    if (options.json) printJSON(result)
     else {
       process.stdout.write(`태스크 보드 (현재 checkout): ${result.root}\n`)
       process.stdout.write('파일 기준 조회입니다. dep 충족은 선점 권한·SSOT 신선도·다른 브랜치의 통합 완료를 보장하지 않습니다.\n')
@@ -376,7 +377,7 @@ async function main() {
     const { agentBlock } = await import('../src/agent-block.mjs')
     const result = await agentBlock(options)
     if (options.json) {
-      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+      printJSON(result)
       if (!result.ok) process.exitCode = 1
       return
     }

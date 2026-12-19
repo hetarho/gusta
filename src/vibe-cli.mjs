@@ -1,4 +1,5 @@
 import { SkillPackageError } from './errors.mjs'
+import { printJSON } from './cli-json.mjs'
 
 const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe yammy open --tag <tag> [--hours <hours>]  설정 시간·범위로 격리 실행 시작. 같은 tag는 같은 마감으로 재개(이 기기에 없고 원격에 있으면 받아서)
@@ -251,7 +252,7 @@ const actions = {
   loop: async (options) => (await import('./vibe-loop.mjs')).vibeLoop(options),
   ci: async (options) => (await import('./vibe-ci.mjs')).vibeCIWait(options),
   brief: async (options) => (await import('./vibe-brief.mjs')).vibeBrief({ ...options, json: Boolean(options.json) }),
-  format: async (options) => (await import('./vibe-brief.mjs')).vibeFormat(options),
+  format: async (options) => (await import('./vibe-format.mjs')).vibeFormat(options),
   status: async (options) => (await import('./vibe.mjs')).vibeStatus(options),
   sync: async (options) => (await import('./vibe.mjs')).vibeSync(options),
   'plan-sync': async (options) => (await import('./vibe-plan.mjs')).vibePlanSync(options),
@@ -368,13 +369,13 @@ export async function runVibeCLI(args) {
         : (await import('./spec-context.mjs')).renderBrief(options.full || options.deep ? result : (await import('./brief-delivery.mjs')).deliveryBrief(result)))
     } else if (action === 'sketch' && !options.json) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
-    } else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    } else printJSON(result)
     if (result.ok === false || (action === 'brief' && (result.view ? result.sourceComplete === false : result.complete === false))) process.exitCode = 1
   } catch (error) {
     if (!(error instanceof SkillPackageError)) throw error
     // A refused claim says who holds the task and how (claimed|unlanded; lost: the remote had it first).
     const claim = error.name === 'ClaimError' ? { claim: { task: error.task, owner: error.owner, reason: error.reason, lost: error.lost } } : {}
-    process.stdout.write(`${JSON.stringify({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [], ...claim }, null, 2)}\n`)
+    printJSON({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [], ...claim })
     process.exitCode = 1
   }
 }

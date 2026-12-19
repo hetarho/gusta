@@ -10,6 +10,7 @@ import { workScout } from './work-scout.mjs'
 import { publishWork, publishedLine, workPublish, remoteTwin } from './work-remote.mjs'
 import { pullWork } from './work-pull.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { printJSON } from './cli-json.mjs'
 
 const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work start <name> [--workspace auto|current|new] [--base <ref>] [--branch <branch>] [--path <path>]
@@ -171,7 +172,7 @@ async function dispatch(args) {
   if (action === 'monitor' && !options.json) {
     const text = stripVTControlCharacters(monitorText(result, await readUiLanguage())).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
     process.stdout.write(text + '\n')
-  } else process.stdout.write(`${JSON.stringify(result, withoutLogs, 2)}\n`)
+  } else printJSON(result, withoutLogs)
   if (result.ok === false) process.exitCode = 1
 }
 
@@ -179,7 +180,7 @@ export async function runWorkCLI(args) {
   const json = args.includes('--json')
   try { await dispatch(args) } catch (error) {
     if (!json) throw error
-    process.stdout.write(`${JSON.stringify({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [] }, null, 2)}\n`)
+    printJSON({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [] })
     process.exitCode = 1
   }
 }

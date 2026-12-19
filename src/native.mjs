@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
@@ -9,7 +10,7 @@ export const nativeExecutable = fileURLToPath(new URL(`../bin/native/${process.p
 // Only read-only operations may fall back. Never retry a command that could have
 // launched an agent or changed a checkout. Do not look on PATH for the engine.
 async function scan(args, input = '', encoding = 'utf8') {
-  if (process.env.GUSTA_NATIVE === '0') return null
+  if (process.env.GUSTA_NATIVE === '0' || !existsSync(nativeExecutable)) return null
   try {
     const run = execute(nativeExecutable, args, { encoding, maxBuffer: 4 * 1024 * 1024, windowsHide: true })
     run.child.stdin?.on('error', () => {})

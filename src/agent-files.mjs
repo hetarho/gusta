@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { chmod, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
-import { git } from './workspace.mjs'
+import { batchShow, git } from './workspace.mjs'
 import { quoteFields, quoteLine, splitRefs, TASK_ID } from './spec-format.mjs'
 import { primaryReason } from './brief-delivery.mjs'
 import { assembleBrief, commitSource, renderBrief } from './spec-context.mjs'
@@ -30,18 +30,31 @@ export async function scoutFiles(root, paths, expectedHead) {
   paths.forEach(checkPath)
   const commit = (await git(root, ['rev-parse', '--verify', 'HEAD'])).trim()
   if (expectedHead && commit !== expectedHead) fail('공유할 HEAD가 변경됐습니다. 다시 요청하세요.')
-  const files = []
-  let size = 0
-  for (const name of new Set(paths)) {
-    const line = await git(root, ['ls-tree', '-z', commit, '--', `:(literal)${name}`])
-    const blob = line.match(/^100(?:644|755) blob ([a-f0-9]+)\t([^\0]+)\0$/)
-    if (!blob || blob[2] !== name) fail(`HEAD에 일반 파일이 없습니다: ${name}`)
-    const content = textOnly(await git(root, ['cat-file', 'blob', blob[1]]))
-    size += Buffer.byteLength(content)
-    if (size > MAX_INPUT) fail('--context 범위를 줄이세요.')
-    files.push({ path: name, content })
+  const requested = [...new Set(paths)]
+  const tree = await git(root, ['ls-tree', '-z', '-l', commit, '--', ...requested.map(name => `:(literal)${name}`)])
+  // Validate the complete selection and its byte budget before reading any bodies.
+  const blobs = new Map()
+  for (const row of names(tree)) {
+    const match = row.match(/^100(?:644|755) blob ([a-f0-9]+) +(\d+)\t(.+)$/s)
+    if (match) blobs.set(match[3], { id: match[1], size: Number(match[2]) })
   }
-  return files
+  let size = 0
+  const ids = requested.map(name => {
+    const blob = blobs.get(name)
+    if (!blob) fail(`HEAD에 일반 파일이 없습니다: ${name}`)
+    if (blob.size > MAX_INPUT) fail('작은 UTF-8 텍스트만 보낼 수 있습니다.')
+    size += blob.size
+    if (size > MAX_INPUT) fail('--context 범위를 줄이세요.')
+    return blob.id
+  })
+  const contents = await batchShow(root, ids)
+  return requested.map((name, index) => {
+    const content = contents[index]
+    if (typeof content !== 'string') fail(`HEAD 파일을 읽지 못했습니다: ${name}`)
+    textOnly(content)
+    if (Buffer.byteLength(content) !== blobs.get(name).size) fail(`HEAD 파일 크기가 다릅니다: ${name}`)
+    return { path: name, content }
+  })
 }
 
 export async function reviewContext({ workspace, review, tasks }) {

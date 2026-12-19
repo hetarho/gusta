@@ -170,9 +170,11 @@ export function globalSettingsFile() {
 
 export const readGlobalSettings = () => readOptional(globalSettingsFile())
 
-async function resolveSettings(root) {
+async function resolveSettings(root, stateText) {
   const [local, state, global] = await Promise.all([
-    readOptional(path.join(root, SETTINGS_FILE)), readOptional(path.join(root, 'spec/STATE.md')), readGlobalSettings(),
+    readOptional(path.join(root, SETTINGS_FILE)),
+    stateText === undefined ? readOptional(path.join(root, 'spec/STATE.md')) : stateText,
+    readGlobalSettings(),
   ])
   return effectiveSettings(local, state, global)
 }
@@ -201,9 +203,9 @@ export function configEntries(result, global, t = english => english) {
   })).sort((a, b) => Number(b.key === 'orchestrator') - Number(a.key === 'orchestrator'))
 }
 
-export async function readSettings(options) {
+export async function readSettings(options, stateText) {
   const root = await settingsRoot(options)
-  const result = await resolveSettings(root)
+  const result = await resolveSettings(root, stateText)
   if (result.errors.length) {
     const global = result.errors.some(message => message.startsWith('global:'))
     fail(`${global ? globalSettingsFile() : SETTINGS_FILE} 값이 잘못됐습니다. /gusta config로 고치세요.`, result.errors)
@@ -226,9 +228,11 @@ export async function permissionMode(options, root) {
 }
 
 // The branch the repository calls its default (origin/HEAD), else the main checkout's branch.
-export async function defaultBranch(root) {
+export async function defaultBranch(root, worktrees) {
   const remote = (await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], [1, 128]))?.trim()
   if (remote) return remote.replace(/^[^/]+\//, '')
+  // The first branch line skips detached and bare entries.
+  if (worktrees) return worktrees.find(tree => tree.branch)?.branch ?? null
   const first = (await git(root, ['worktree', 'list', '--porcelain'], [128]))?.match(/^branch refs\/heads\/(.+)$/m)
   return first?.[1] ?? null
 }
