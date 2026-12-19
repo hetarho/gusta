@@ -220,11 +220,16 @@ async function assertSpecClose(root, commit) {
   try {
     const specs = files.map((file) => `${commit}:${file}`)
     const contents = await batchShow(root, specs)
-    await Promise.all(files.map(async (file, index) => {
+    // In a temporary snapshot every destination is distinct. Bound fallback Git
+    // subprocesses and wait for in-flight writes even if another file fails.
+    const directories = new Map()
+    await readInOrder(files, async (file, index) => {
       const destination = path.join(candidate, file)
-      await mkdir(path.dirname(destination), { recursive: true })
+      const directory = path.dirname(destination)
+      if (!directories.has(directory)) directories.set(directory, mkdir(directory, { recursive: true }))
+      await directories.get(directory)
       await writeFile(destination, contents[index] ?? await git(root, ['show', specs[index]]))
-    }))
+    }, contents.some(value => value == null) ? 4 : 16)
     const { lintSpec } = await import('./spec-lint.mjs')
     const { errors } = await lintSpec({ targetRoot: candidate, readSource: (file) => git(root, ['show', `${commit}:${file}`], [128]) })
     const issues = await specCloseIssues(candidate)
