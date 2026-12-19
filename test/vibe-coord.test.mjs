@@ -8,6 +8,7 @@ import { vibePush, vibeTask } from './helpers/unit-policy.mjs'
 import { fileURLToPath } from 'node:url'
 import { vibeStatus, vibeSync, vibeClaim, vibeBeat, vibeCheckpoint, vibePreflight } from '../src/vibe.mjs'
 
+import { sessionActivity } from '../src/vibe-coord.mjs'
 import { vibeInbox, vibeLog } from '../src/vibe-inbox.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { vibeSettings } from '../src/settings.mjs'
@@ -779,4 +780,38 @@ test('vibe inbox --ref takes a list; vibe <command> --help shows that command; p
   assert.match(help, /vibe inbox add/); assert.doesNotMatch(help, /vibe loop/); assert.match(help, /^공통:/m)
   assert.match((await run('--help')).stdout, /vibe loop/)
   assert.doesNotMatch((await run('plan-sync', '--tag', 'aaaa', '--target', root)).stdout ?? '', /지원하지 않는 옵션/)
+})
+
+test('status shares remote lookups only within one view and uses each session’s own latest WIP', async () => {
+  const at = '2026-01-01T00:00Z', fresh = '2026-01-01T02:00Z'
+  const doc = {
+    active: ['ab', 'cd', 'ef', 'self'].map(tag => ({ tag, commit: 'same', at })),
+    unlanded: Array.from({ length: 40 }, (_, n) => ({ commit: n % 2 === 0 ? 'same' : String(n) })),
+  }
+  const calls = [], clocks = []
+  let active = 0, peak = 0
+  const read = fetched => sessionActivity({}, doc, { tag: 'self', fetched }, {
+    now: () => Date.parse(fresh),
+    latest: async (_, tag) => { clocks.push(tag); return tag === 'cd' ? fresh : null },
+    check: async (_, commit, updated) => {
+      calls.push(commit)
+      peak = Math.max(peak, ++active)
+      await new Promise(resolve => setImmediate(resolve))
+      active--
+      return commit === 'same' ? updated : null
+    },
+  })
+  const first = await read(false)
+  assert.deepEqual(first.others.map(r => [r.tag, r.stale, r.minutesAgo, r.pushed]), [
+    ['ab', true, 120, false], ['cd', false, 0, false], ['ef', true, 120, false],
+  ])
+  assert.deepEqual(first.unlanded.map(r => r.commit), doc.unlanded.map(r => r.commit))
+  assert.deepEqual(first.unlanded.slice(0, 2).map(r => r.pushed), [false, null])
+  assert.deepEqual(clocks, ['ab', 'cd', 'ef'])
+  assert.equal(calls.length, 21)
+  assert.ok(peak > 1 && peak <= 4)
+  const next = await read(true)
+  assert.ok(next.others.every(r => r.pushed))
+  assert.equal(next.unlanded[0].pushed, true)
+  assert.equal(calls.length, 42)
 })

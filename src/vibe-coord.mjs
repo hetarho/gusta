@@ -8,10 +8,11 @@ import { readFile, readdir } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { git } from './workspace.mjs'
+import { readInOrder } from './read-in-order.mjs'
 import { readRuntime } from './work-runtime.mjs'
 import { readJSON, atomicJSON } from './loop-control.mjs'
 import { openCoord } from './coord-branch.mjs'
-import { readSessions, applyEvent, claimTask, sweepStale, refreshDue, mergeLegacy, legacySections, isStale, isoMinute, ClaimError, RESERVED_TAGS } from './coord-doc.mjs'
+import { readSessions, applyEvent, claimTask, sweepStale, refreshDue, mergeLegacy, legacySections, isStale, isoMinute, ClaimError, RESERVED_TAGS, STALE_MINUTES } from './coord-doc.mjs'
 import { delegatedCheckout } from './work-policy.mjs'
 import { activeRows, taskRow } from './state-doc.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
@@ -323,4 +324,22 @@ export async function commitOnRemote(context, commit, fetched) {
   const full = (await git(context.root, ['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], [1, 128]))?.trim()
   if (!full) return fetched ? false : null
   return Boolean((await git(context.root, ['for-each-ref', '--count=1', '--format=%(refname)', '--contains', full, `refs/remotes/${context.remote}`], [1, 128, 129]))?.trim())
+}
+
+// One status read often sees the same tip across sessions and finished tasks.
+// Share its in-flight lookup only for this view. Each tag has its own WIP clock.
+export async function sessionActivity(context, doc, { tag, fetched }, { check = commitOnRemote, latest = wipTime, now = Date.now } = {}) {
+  const lookup = new Map()
+  const pushed = commit => {
+    if (!lookup.has(commit)) lookup.set(commit, check(context, commit, fetched))
+    return lookup.get(commit)
+  }
+  const others = await readInOrder(doc.active.filter(row => row.tag !== tag), async row => {
+    const wipAt = await latest(context, row.tag)
+    const lastSeen = [row.at, wipAt].filter(Boolean).map(value => new Date(Date.parse(value)).toISOString()).sort().at(-1) ?? null
+    const minutes = lastSeen ? (now() - Date.parse(lastSeen)) / 60000 : Infinity
+    return { ...row, pushed: await pushed(row.commit), wipAt, lastSeen, minutesAgo: Number.isFinite(minutes) ? Math.round(minutes) : null, stale: minutes > STALE_MINUTES }
+  }, 4)
+  const unlanded = await readInOrder(doc.unlanded, async row => ({ ...row, pushed: await pushed(row.commit) }), 4)
+  return { others, unlanded }
 }

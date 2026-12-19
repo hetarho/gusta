@@ -9,8 +9,8 @@ import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, batchShow } from './workspace.mjs'
 import { sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
-import { inboxEntries, STALE_MINUTES } from './coord-doc.mjs'
-import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, commitOnRemote, wipTime, hostName } from './vibe-coord.mjs'
+import { inboxEntries } from './coord-doc.mjs'
+import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
@@ -525,8 +525,6 @@ export async function vibeCheckpoint(options = {}, injected = {}) {
     next: options.next ?? `Continue unfinished work from ${pushed ? `${remote}/${branch}` : branch}; inspect remaining tasks and verification failures before final integration.` }
 }
 
-const minutesSince = (iso) => iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity
-
 export { summarize as summarizeState }
 function summarize(text) {
   const map = sections(text)
@@ -649,22 +647,14 @@ export async function vibeStatus(options = {}, injected = {}) {
     const dirty = (await git(root, ['status', '--porcelain'])).split('\n').filter(Boolean).length
     result.git = { branch: context.branch, head: workspace.git.head, remote: context.remote, target: branch, remoteHead, ahead, behind, dirty, fetchError }
     view = await coordView(context, { fetch: options.fetch !== false, tag: options.tag, activeFrom: [remoteText], injected })
-    // Others: where each works (branch, commit, and whether that commit is on the remote yet), and
-    // whether it still shows life — its row's `at`, or a newer wip/<tag> snapshot.
-    const sessions = []
-    for (const row of view.doc.active.filter((entry) => entry.tag !== options.tag)) {
-      const wipAt = await wipTime(context, row.tag)
-      const lastSeen = [row.at, wipAt].filter(Boolean).map((value) => new Date(Date.parse(value)).toISOString()).sort().at(-1) ?? null
-      const minutes = minutesSince(lastSeen)
-      sessions.push({ ...row, pushed: await commitOnRemote(context, row.commit, fetching && !fetchError), wipAt, lastSeen, minutesAgo: Number.isFinite(minutes) ? Math.round(minutes) : null, stale: minutes > STALE_MINUTES })
-    }
+    const { others: sessions, unlanded } = await sessionActivity(context, view.doc, { tag: options.tag, fetched: fetching && !fetchError })
     const live = new Set(sessions.filter((row) => !row.stale).map((row) => row.tag))
     if (options.tag) live.add(options.tag)
     const doing = summarize(remoteText ?? text).tasks.filter((task) => task.st?.startsWith('doing@')).map((task) => ({ ...task, tag: task.st.split('.')[1] ?? null }))
     result.others = sessions
     result.orphanDoing = doing.filter((task) => task.tag !== options.tag && !live.has(task.tag))
     result.self = view.doc.active.find((entry) => entry.tag === options.tag) ?? null
-    result.unlanded = await Promise.all(view.doc.unlanded.map(async (row) => ({ ...row, pushed: await commitOnRemote(context, row.commit, fetching && !fetchError) })))
+    result.unlanded = unlanded
     // Planning committed here but never published to the plan branch (advisory: never fails status).
     const plan = context.branches.plan
     if (plan && !context.yammy) {
