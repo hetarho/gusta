@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { compactStatus, compactPlan } from '../src/start-preview.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
+import { vibeStatus } from '../src/vibe.mjs'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('compact status preserves eligibility, flags and ordered task fields with no duplicate ID lists', () => {
@@ -51,6 +54,25 @@ test('compact routing only combines adjacent identical choices and preserves ski
   assert.ok(!('stopFile' in preview || 'manifest' in preview))
   const failed = { ok: false, reason: 'needs-init', modelRequests: 0 }
   assert.deepEqual(compactPlan(failed), failed)
+})
+
+test('a loop preview shares its initial STATE but the next view sees edits', async t => {
+  const { root, state } = await fixture(t, 1)
+  const opts = { tag: 'ab', targetRoot: root, dryRun: true, provider: 'codex' }
+  let snapshot
+  const titles = []
+  const status = async (options, deps) => {
+    snapshot ??= deps
+    await writeFile(path.join(root, 'spec/STATE.md'), state.replace('| example |', '| updated |'))
+    const view = await vibeStatus(options, deps)
+    titles.push(view.remaining[0].title)
+    return view
+  }
+  await vibeLoop(opts, { status })
+  await vibeLoop(opts, { status })
+  assert.deepEqual(titles, ['example', 'updated'])
+  const latest = await vibeStatus({ targetRoot: root }, snapshot)
+  assert.equal(latest.remaining[0].title, 'updated')
 })
 
 test('one preview uses a single limit snapshot, and a new preview takes a fresh one', async t => {

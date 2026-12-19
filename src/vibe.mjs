@@ -54,7 +54,8 @@ async function readOptional(file) {
   }
 }
 
-export const exists = async (root, ref) => Boolean((await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim())
+const resolveCommit = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim() || null
+export const exists = async (root, ref) => Boolean(await resolveCommit(root, ref))
 export const sha = async (root, ref) => (await git(root, ['rev-parse', '--verify', `${ref}^{commit}`])).trim()
 export const ancestor = async (root, older, newer) => (await git(root, ['merge-base', '--is-ancestor', older, newer], [1])) !== null
 
@@ -432,7 +433,7 @@ export async function vibeDeploy(options = {}) {
 async function upstreamOf(context) {
   const branch = context.target ?? context.branch
   const ref = context.remote && branch ? `refs/remotes/${context.remote}/${branch}` : null
-  return { branch, ref, head: ref && await exists(context.root, ref) ? await sha(context.root, ref) : null }
+  return { branch, ref, head: ref ? await resolveCommit(context.root, ref) : null }
 }
 
 // Take a task for this session on the coordination branch (src/vibe-coord.mjs claimSession): no
@@ -587,14 +588,17 @@ async function recentTaskChecks(workspace, root) {
 // branch, synced with the remote unless fetch is off, plus STATE's old sections while a project
 // still has them), what is left, and which way to go.
 export async function vibeStatus(options = {}, injected = {}) {
-  const workspace = await inspectWorkspace(options)
+  // A dry run has just read this checkout, its STATE and settings to plan
+  // the same preview. Never carry this snapshot into a real loop.
+  const preview = options.dryRun ? injected.previewSession : null
+  const workspace = preview?.workspace ?? await inspectWorkspace(options)
   const root = workspace.git?.root ?? workspace.targetRoot
-  const text = await readOptional(path.join(root, 'spec/STATE.md'))
+  const text = preview ? preview.state : await readOptional(path.join(root, 'spec/STATE.md'))
   if (text === null) return { schemaVersion: 1, route: 'architecture', reason: 'spec/STATE.md가 없습니다.', git: Boolean(workspace.git) }
   const cfg = cfgOf(text)
   // Without Git there is no coordination branch: STATE's own sections are the whole picture.
   // A repository without a commit yet has one (an orphan needs no HEAD).
-  const context = workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true, state: text }) : null
+  const context = preview ?? (workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true, state: text }) : null)
   const settings = context?.settings ?? await readSettings({ root }, text)
   // What waits on a person at the shared gate comes first, with the commands to paste.
   const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
@@ -641,10 +645,13 @@ export async function vibeStatus(options = {}, injected = {}) {
       try { await git(root, ['fetch', '--quiet', context.remote]) } catch (error) { fetchError = (error.stderr || error.message).trim() }
     }
     const { branch, head: remoteHead } = await upstreamOf(context)
-    let ahead = 0, behind = 0
-    if (remoteHead && workspace.git.head) [ahead, behind] = (await git(root, ['rev-list', '--left-right', '--count', `HEAD...${remoteHead}`])).trim().split(/\s+/).map(Number)
-    const remoteText = remoteHead ? await git(root, ['show', `${remoteHead}:spec/STATE.md`], [128]) : null
-    const dirty = (await git(root, ['status', '--porcelain'])).split('\n').filter(Boolean).length
+    const [distance, remoteText, porcelain] = await Promise.all([
+      remoteHead && workspace.git.head ? git(root, ['rev-list', '--left-right', '--count', `HEAD...${remoteHead}`]) : '0 0',
+      remoteHead ? git(root, ['show', `${remoteHead}:spec/STATE.md`], [128]) : null,
+      git(root, ['status', '--porcelain']),
+    ])
+    const [ahead, behind] = distance.trim().split(/\s+/).map(Number)
+    const dirty = porcelain.split('\n').filter(Boolean).length
     result.git = { branch: context.branch, head: workspace.git.head, remote: context.remote, target: branch, remoteHead, ahead, behind, dirty, fetchError }
     view = await coordView(context, { fetch: options.fetch !== false, tag: options.tag, activeFrom: [remoteText], injected })
     const { others: sessions, unlanded } = await sessionActivity(context, view.doc, { tag: options.tag, fetched: fetching && !fetchError })
@@ -658,17 +665,17 @@ export async function vibeStatus(options = {}, injected = {}) {
     // Planning committed here but never published to the plan branch (advisory: never fails status).
     const plan = context.branches.plan
     if (plan && !context.yammy) {
-      const tracking = context.remote && await exists(root, `refs/remotes/${context.remote}/${plan}`) ? `refs/remotes/${context.remote}/${plan}` : `refs/heads/${plan}`
-      const known = await exists(root, tracking)
+      const remotePlan = context.remote && await resolveCommit(root, `refs/remotes/${context.remote}/${plan}`)
+      const tracking = remotePlan ?? await resolveCommit(root, `refs/heads/${plan}`)
       // A bare start must see tasks published by another checkout even with land push disabled.
-      if (known && workspace.git.head && (await git(root, ['rev-list', '-1', `HEAD..${tracking}`, '--', 'spec/STATE.md', 'spec/tasks'])).trim()) result.planAhead = plan
-      const tasks = await unpublishedPlanning(root, known ? tracking : null).catch(() => [])
+      if (tracking && workspace.git.head && (await git(root, ['rev-list', '-1', `HEAD..${tracking}`, '--', 'spec/STATE.md', 'spec/tasks'])).trim()) result.planAhead = plan
+      const tasks = await unpublishedPlanning(root, tracking).catch(() => [])
       if (tasks.length) result.unpublishedPlanning = { plan, tasks, nextAction: `기획 브랜치 ${plan}에 없는 기획 커밋입니다. 그 커밋이 있는 checkout에서 바로 vibe plan-push하세요(다른 세션이 실행 중이어도 미루지 않음).` }
     }
     // Tasks the land branch already archived (its remote copy as last fetched, and its local one):
     // a checkout that has not taken land in yet still shows them todo.
-    const land = context.branches.land && await exists(root, `refs/heads/${context.branches.land}`) ? `refs/heads/${context.branches.land}` : null
-    for (const ref of [remoteHead, land].filter(Boolean)) {
+    const land = context.branches.land && await resolveCommit(root, `refs/heads/${context.branches.land}`)
+    for (const ref of new Set([remoteHead, land].filter(Boolean))) {
       const names = (await git(root, ['ls-tree', '--name-only', '-z', `${ref}:spec/tasks/done`], [128]))?.split('\0') ?? []
       for (const name of names) if (/^T\d{3,}\./.test(name)) landed.add(name.split('.')[0])
     }

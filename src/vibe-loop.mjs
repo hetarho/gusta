@@ -431,7 +431,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   hours = (deadline - start) / 3600000
   if (hours <= 0) throw new SkillPackageError('--deadline은 미래여야 합니다.')
   if (optionHours !== undefined && (!Number.isFinite(optionHours) || optionHours < 0 || optionHours >= hours)) throw new SkillPackageError('final-reserve-hours: 0 이상 실행 시간 미만이 필요합니다.')
-  const state = await deps.status({ ...options, tag: options.tag })
+  const state = await deps.status({ ...options, tag: options.tag }, options.dryRun ? { previewSession: context } : undefined)
   let plannedBefore = requestDigest && previous?.request?.digest === requestDigest && previous.request.planned
   let selectedIds = requestText ? (plannedBefore ? previous.scope ?? [] : []) : scopeIds
   // --tasks: the run works only these tasks (and what it creates for them). Checked up front, so an
