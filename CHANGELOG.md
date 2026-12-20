@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.20
+
+Released: 2026-12-20.
+
+- Follow `vibe brief` pages across session logs, heartbeats and unrelated code commits. Changes to the brief or its pinned source still require a fresh snapshot. Run `--summary` once to refresh a snapshot from an earlier version.
+- Read a task brief in a read-only checkout even when Git cannot save the task's starting point.
+- Keep Markdown lookups with `--only` or `--section` within 28,000 UTF-8 bytes, including the next command. An oversized block stays whole on its own page. The first page keeps its 40,000-byte target.
+
 ## 0.23.19
 
 Released: 2026-12-20.
