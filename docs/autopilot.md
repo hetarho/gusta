@@ -86,21 +86,24 @@ loop가 끝나면 결과 JSON(`vibe loop … --json`)·종료 알림·`loop.json
 
 ## 결정 브리핑 — `vibe brief`
 
-구현 세션은 SSOT 문서·STATE·FORMAT을 통째로 읽는 대신 **그 태스크가 기대는 결정 블록**을 한 번에 받습니다. 단독은 `vibe brief`, 작업 묶음 워커는 `work brief`(실행기가 자동 전달), `vibe loop`의 단위가 같은 조립기를 씁니다.
+구현 세션은 SSOT 문서·STATE·FORMAT을 통째로 읽는 대신 **그 태스크가 기대는 결정 블록**을 우선 받습니다. 단독은 `vibe brief`, 작업 묶음 워커는 `work brief`(실행기가 자동 전달), `vibe loop`의 단위가 같은 조립기를 씁니다.
 
 ```bash
 npx @haeram/gusta vibe brief T201 --summary       # 전체 크기·섹션별 블록 수·조회 경로
 npx @haeram/gusta vibe brief T201 --section decisions --offset 0 --limit 10 --json
 npx @haeram/gusta vibe brief T201 --section guidance --offset 0 --limit 10 --json # 조건부 검증 지침
-npx @haeram/gusta vibe brief T201                 # 전체 원문(미커밋 포함), 마크다운
+npx @haeram/gusta vibe brief T201                 # 작업 트리의 첫 페이지(미커밋 포함), 마크다운
+npx @haeram/gusta vibe brief T201 --full          # 전체 브리핑, 마크다운
 npx @haeram/gusta vibe brief T201 --ref HEAD      # 그 커밋만 기준
 npx @haeram/gusta vibe brief AUTH-4               # 결정 하나 + 필수 의존 + 이 결정을 가리키는 곳(referrers)
 npx @haeram/gusta vibe brief AUTH@3               # r3 이후 chg 줄과 바뀐 결정 (gusta-create-task 델타)
 npx @haeram/gusta vibe brief T201 --deep --json   # 미분류 참조까지 끝까지, JSON
 ```
 
-큰 브리핑은 `--summary`로 먼저 범위와 크기를 확인하고 `--section decisions|tasks --offset <n> --limit <n>`으로 완전한 블록을 나눠 읽습니다. 페이지는 전체 closure를 읽었다는 뜻이 아니며 coverage를 확인해 필요한 나머지 범위도 읽습니다. 기본 전체 출력과 실행기에 전달되는 필수 맥락은 줄이지 않습니다.
+첫 페이지의 목표는 40,000바이트입니다. `readingComplete:no`가 보이면 안내된 `--only`나 `--section`으로 필요한 블록을 읽고, `next`가 있으면 그 명령으로 이어 가세요. 마크다운 후속 페이지는 안내문까지 28,000바이트에 맞춰 `--limit`보다 적게 담을 수 있습니다. 블록 하나가 더 크면 통째로 보여 줍니다. `--summary`와 JSON 페이지는 항목 수로 나눕니다.
 
-브리핑에는 태스크 본문, 인용 도메인의 현재 결정 원문 블록(cfg `brief: domain`, 기본) 또는 인용 결정만(`brief: cited`), 필수(`→!`)·정본(`→=`) 참조를 끝까지, 인용 결정을 가리키는 결정, 전역 규칙(cfg `always`, 없으면 ARCH 전체), 관련 도메인의 flow·constraints, 뒤처진 base 이후 chg, 관련 결정함 줄이 들어갑니다. 빠진 것은 `## not included`, 문제는 `## issues`(complete:no, 종료 코드 1)에 남고 크기 때문에 잘라내지 않습니다 — 마지막 `end … chars:N` 줄이 없으면 출력이 잘린 것입니다. 참조 표기(`→!`·`→=`·`→~`·`→`)는 [FORMAT](../skills/gusta-create-architecture/assets/FORMAT.md) Notation에 있고, 기존 `→`는 추측으로 분류하지 않고 결정을 고칠 때 하나씩 표시합니다.
+조정 로그만 추가되면 같은 스냅샷으로 계속 읽을 수 있습니다. 브리핑에 실린 내용이 바뀌어 조회가 거절되면 `--summary`로 새 범위와 스냅샷을 확인하세요. 읽기 전용 환경에서도 조회할 수 있습니다. 태스크 시작 기록을 저장할 수 없고 기존 기록도 없으면 다음 조회의 기본 비교 기준은 그때의 HEAD입니다.
+
+브리핑에는 태스크 본문, 인용 도메인의 현재 결정 원문 블록(cfg `brief: domain`, 기본) 또는 인용 결정만(`brief: cited`), 필수(`→!`)·정본(`→=`) 참조를 끝까지, 인용 결정을 가리키는 결정, 전역 규칙(cfg `always`, 없으면 ARCH 전체), 관련 도메인의 flow·constraints, 뒤처진 base 이후 chg, 관련 결정함 줄이 들어갑니다. 빠진 것은 `## not included`, 문제는 `## issues`(complete:no, 종료 코드 1)에 남고 크기 때문에 잘라내지 않습니다 — 마지막 `end …` 줄이 없으면 출력이 잘린 것입니다. 참조 표기(`→!`·`→=`·`→~`·`→`)는 [FORMAT](../skills/gusta-create-architecture/assets/FORMAT.md) Notation에 있고, 기존 `→`는 추측으로 분류하지 않고 결정을 고칠 때 하나씩 표시합니다.
 
 **범위와 전역 규칙** (STATE cfg): `- brief: domain|cited`, `- always: ARCH-1 ARCH-4 SEC`(결정 ID나 도메인, `-`는 없음). 둘 다 없으면 `domain`·ARCH 전체입니다. `cited`는 훨씬 작지만 **태스크가 지켜야 할 결정을 빠짐없이 인용할 때만** 안전합니다 — 기존 태스크가 그렇지 않다면 `domain`으로 두세요. 측정과 한계는 [0.7.0 보고](history/0.7.0.md)에 있습니다.

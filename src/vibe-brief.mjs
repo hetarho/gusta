@@ -4,7 +4,7 @@ import { inspectWorkspace, git } from './workspace.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { sections, TASK_ID, DECISION_HEAD, DECISION_STATUS } from './spec-format.mjs'
 import { assembleBrief, specSource } from './spec-context.mjs'
-import { briefSnapshot, namedDecision, decisionGroup, BRIEF_BYTES } from './brief-delivery.mjs'
+import { briefSnapshot, namedDecision, decisionGroup, BRIEF_VIEW_BYTES } from './brief-delivery.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -247,12 +247,13 @@ function briefView(brief, options) {
   const snapshot = briefSnapshot(brief)
   if (options.snapshot && options.snapshot !== snapshot) throw new SkillPackageError('brief 원본이 변경됐습니다. --summary로 새 snapshot과 읽기 범위를 확인하세요.')
   const list = selectBlocks(brief, section, collections[section], options.only)
+  const bounded = !options.summary && options.json === false
   const entries = []
   let bytes = 0
   for (const entry of list.slice(offset, offset + limit)) {
-    if (!options.summary && options.json === false) {
-      bytes += Buffer.byteLength(pageText(section, entry)) + 2
-      if (entries.length && bytes > BRIEF_BYTES) break
+    if (bounded) {
+      bytes += Buffer.byteLength(pageText(section, entry)) + 1
+      if (entries.length && bytes > BRIEF_VIEW_BYTES) break
     }
     entries.push(entry)
   }
@@ -260,9 +261,8 @@ function briefView(brief, options) {
     ...Object.fromEntries(['id', 'domain', 'name', 'file', 'path', 'sha256', 'kind', 'level', 'code'].filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])),
     ...(entry.via ? { reason: entry.via[0].kind, from: entry.via[0].from } : {}),
     chars: (entry.text ?? entry.content ?? entry.message ?? entry.lines?.join('\n') ?? '').length }
-  const more = offset + entries.length < list.length
   const command = `vibe brief ${brief.roots.join(' ')}${brief.source.commit ? ` --ref ${brief.source.commit}` : ''}${brief.deep ? ' --deep' : ''} --snapshot ${snapshot} --section ${section}${options.only ? ` --only ${options.only}` : ''}`
-  return { schemaVersion: 1, view: options.summary ? 'summary' : 'page', roots: brief.roots, source: brief.source, snapshot,
+  const view = { schemaVersion: 1, view: options.summary ? 'summary' : 'page', roots: brief.roots, source: brief.source, snapshot,
     ...(brief.taskId ? { taskId: brief.taskId, commit: brief.commit, diffBase: brief.diffBase, freshness: brief.freshness, touches: brief.touches,
       verify: { task: brief.verify.task, batch: brief.verify.batch, ci: brief.verify.ci, declared: brief.verify.declared, partial: brief.verify.partial,
         stage: brief.verify.stage, ...(brief.verify.e2e ? { e2e: brief.verify.e2e } : {}),
@@ -270,12 +270,20 @@ function briefView(brief, options) {
         ...(brief.verify.inferred ? { inferred: brief.verify.inferred } : {}), ...(brief.verify.excluded?.length ? { excluded: brief.verify.excluded } : {}),
         guidanceCount: brief.verify.guidance.length, guidanceSection: 'guidance' } } : {}),
     complete: false, readingComplete: false, sourceComplete: brief.complete, scope: brief.scope, size: brief.size,
-    counts: Object.fromEntries(Object.entries(collections).map(([name, values]) => [name, values.length])),
-    page: { section, offset, limit, total: list.length, returned: entries.length,
-      remaining: Math.max(0, list.length - offset - entries.length), nextOffset: more ? offset + entries.length : null },
-    entries: options.summary ? entries.map(describe) : entries,
-    reading: 'Partial view. Read required blocks, applicable rules, issues, changes and verification guidance from this snapshot before acting.',
-    next: options.summary || more ? `${command} --offset ${options.summary ? offset : offset + entries.length} --limit ${limit}` : null }
+    counts: Object.fromEntries(Object.entries(collections).map(([name, values]) => [name, values.length])) }
+  const page = () => {
+    const end = offset + entries.length
+    const more = end < list.length
+    return { ...view, page: { section, offset, limit, total: list.length, returned: entries.length,
+      remaining: Math.max(0, list.length - end), nextOffset: more ? end : null },
+      entries: options.summary ? entries.map(describe) : entries,
+      reading: 'Partial view. Read required blocks, applicable rules, issues, changes and verification guidance from this snapshot before acting.',
+      next: options.summary || more ? `${command} --offset ${options.summary ? offset : end} --limit ${limit}` : null }
+  }
+  // The next command depends on the final offset and disappears on the last page.
+  // Trim only whole blocks, keeping one even if it exceeds the budget so the reader can advance.
+  while (bounded && entries.length > 1 && Buffer.byteLength(renderBriefView(page())) > BRIEF_VIEW_BYTES) entries.pop()
+  return page()
 }
 
 export function renderBriefView(view) {

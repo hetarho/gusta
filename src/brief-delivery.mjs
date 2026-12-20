@@ -5,6 +5,8 @@ import { references, refId } from './spec-format.mjs'
 // A page target in UTF-8 bytes, independent of the adapter's JSON ceiling.
 // Only whole groups move to another page. Warnings, holds and verification stay.
 export const BRIEF_BYTES = 40_000
+// Leave headroom below the measured 30,000-byte tool output limit for rendered follow-up pages.
+export const BRIEF_VIEW_BYTES = 28_000
 const bytes = text => Buffer.byteLength(text)
 
 // Identifies what a brief serves, so a pinned page is refused only when a served block changed.

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
 import { adapterInput, ADAPTER_INPUT_LIMIT } from '../src/adapter-input.mjs'
-import { BRIEF_BYTES, deliveryBrief } from '../src/brief-delivery.mjs'
+import { BRIEF_BYTES, BRIEF_VIEW_BYTES, deliveryBrief } from '../src/brief-delivery.mjs'
 import { renderBrief } from '../src/spec-context.mjs'
 import { vibeBrief, renderBriefView } from '../src/vibe-brief.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
@@ -135,7 +135,8 @@ test('repeated waits release the shared stop signal on timeout, cancellation and
 
 test('when requirements span pages the next read skips already delivered citations and follows owner obligations', async t => {
   const options = await chain(t)
-  const rules = Array.from({ length: 24 }, (_, i) => `- BASE-${i + 1} [o] →!BASE-${(i + 1) % 24 + 1}\n  - ${'가'.repeat(900)}\n  - end ${i + 1}`)
+  // Ten blocks fit the byte budget on their own, but adding the next command and footer crosses it.
+  const rules = Array.from({ length: 24 }, (_, i) => `- BASE-${i + 1} [o] →!BASE-${(i + 1) % 24 + 1}\n  - ${'가'.repeat(892)}\n  - end ${i + 1}`)
   await options.put('BASE', `# BASE\n> r1\n\n## decisions\n${rules.join('\n')}\n\n## chg\n- r1 261019 initial\n`)
   await options.put('CORE', '# CORE\n> r1\n\n## decisions\n- CORE-1 [o] →!CORE-2\n- CORE-2 [o] Owner condition\n\n## chg\n- r1 261019 initial\n')
   const full = await vibeBrief(options)
@@ -143,20 +144,42 @@ test('when requirements span pages the next read skips already delivered citatio
   assert.deepEqual(page.decisions.map(entry => entry.id), ['ARCH-1'])
   assert.equal(page.paged.must, 'dependencies')
   const read = (only, offset = 0) => vibeBrief({ ...options, json: false, only, offset })
-  const first = await read(page.paged.must)
-  assert.ok(first.page.nextOffset)
-  const second = await read(page.paged.must, first.page.nextOffset)
-  assert.deepEqual([...first.entries, ...second.entries].map(entry => entry.text), rules)
+  assert.equal(BRIEF_BYTES, 40_000)
+  assert.equal(BRIEF_VIEW_BYTES, 28_000)
+  const received = []
+  for (let offset = 0; offset !== null;) {
+    const view = await read(page.paged.must, offset)
+    const output = renderBriefView(view)
+    assert.ok(Buffer.byteLength(output) <= BRIEF_VIEW_BYTES)
+    assert.ok(view.entries.length)
+    received.push(...view.entries.map(entry => entry.text))
+    offset = view.page.nextOffset
+    if (offset !== null) {
+      assert.equal(offset, received.length)
+      assert.ok(output.includes(`--only dependencies --offset ${offset} --limit 20`))
+    } else assert.equal(view.next, null)
+  }
+  assert.deepEqual(received, rules)
+  for (const flags of [{ json: true }, { summary: true, json: false }]) {
+    const view = await vibeBrief({ ...options, ...flags, only: page.paged.must })
+    assert.equal(view.entries.length, 20)
+  }
   assert.deepEqual((await read(page.paged.owners)).entries.map(entry => entry.id), ['CORE-1', 'CORE-2'])
 })
 
 test('a single large citation is retrieved verbatim including conditions after the byte target', async t => {
   const options = await chain(t)
   const block = `- ARCH-1 [o] test\n  - ${'가'.repeat(BRIEF_BYTES)}\n  - last condition`
-  await options.put('ARCH', `# ARCH\n> r1\n\n## decisions\n${block}\n\n## chg\n- r1 261019 initial\n`)
+  await options.put('ARCH', `# ARCH\n> r1\n\n## decisions\n${block}\n- ARCH-2 [o] Next rule\n\n## chg\n- r1 261019 initial\n`)
   const page = deliveryBrief(await vibeBrief(options))
   assert.equal(page.paged.must, 'ARCH-1')
   assert.equal(page.tasks.length, 1)
   const output = renderBriefView(await vibeBrief({ ...options, only: page.paged.must, json: false }))
   assert.ok(output.includes(block))
+  const first = await vibeBrief({ ...options, only: 'ARCH', json: false })
+  assert.deepEqual(first.entries.map(entry => entry.text), [block])
+  assert.equal(first.page.nextOffset, 1)
+  const last = await vibeBrief({ ...options, only: 'ARCH', offset: first.page.nextOffset, json: false })
+  assert.deepEqual(last.entries.map(entry => entry.id), ['ARCH-2'])
+  assert.equal(last.next, null)
 })
