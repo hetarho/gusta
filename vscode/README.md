@@ -12,7 +12,9 @@ Open **Tasks** to delegate implementation or **Choices** to compare results. **A
 
 Click **Yammy** next to **Research** in Chat. If the project has no skills yet, use **Actions → Install skills**.
 
-- With **Google · agy**, sign in to Codex CLI on the project machine. Review the request and the project's `permission-mode` before approving. GUSTA runs that request in a fresh Codex CLI session with Codex for research, implementation and independent review. Your chat stays on Google. Codex receives the Yammy request without your chat history or Google model selection. **Choices → Verify and apply** requires separate approval.
+Your selected **Google · agy**, **Claude** or **Codex** model coordinates Yammy. Set **Config → agents** for subagents. GUSTA routes research, implementation and independent review using the project's tool order, availability and task recommendations. OpenRouter is disabled in the VS Code picker.
+
+- With **Google · agy**, review the model, subagents and project permissions, then choose **Run with agy**. This opens a fresh agy session in your project without prior chat history. **Choices → Verify and apply** requires separate approval.
 - With **Claude** or **Codex**, choose **Edit** or **Bypass** access.
 
 Enter a time limit or focus, such as “Look for slow startup code for 30 minutes”, and press **Enter**. Send an empty request to use **Config → yammy-hours** and **yammy-level**. Click **Yammy** again to turn it off before sending. It switches off after one request.

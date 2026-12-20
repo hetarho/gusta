@@ -3,11 +3,11 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
-import { prepareCodexYammy } from './editor-yammy.mjs'
+import { prepareAgyYammy } from './editor-yammy.mjs'
 import { yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { AGENT_TOOLS, validChatModel } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { googleModels } from './google.mjs'
 import { readSettings } from './settings.mjs'
@@ -16,7 +16,7 @@ import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
 import { openConversation } from './conversations.mjs'
 
-export const editorProviders = [...AGENT_TOOLS, ...CHAT_TOOLS]
+export const editorProviders = [...AGENT_TOOLS, 'google']
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
 const fail = message => { throw new SkillPackageError(message) }
 
@@ -54,10 +54,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   }
   const onScout = slot => send({ type: 'scout', ...slot })
   const conversation = await openConversation(root, requested)
-  const prepareYammy = provider === 'google' ? (request, options) => prepareCodexYammy(request, options, progress) : undefined
+  const prepareYammy = provider === 'google' ? (request, options) => prepareAgyYammy(request, options, model, progress) : undefined
   const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation, prepareYammy })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, codexYammy: !!prepareYammy, choices: true, delegate: true, history: true,
+  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, agyYammy: !!prepareYammy, choices: true, delegate: true, history: true,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -136,8 +136,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       return
     }
     const approved = line === '/approve' ? approval : null
-    const speaker = approved?.action === 'yammy' ? 'codex'
-      : !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || !prepareYammy && yammyCommand.test(line) ? provider : null
+    const fromCoordinator = approved?.action === 'yammy' || !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || !prepareYammy && yammyCommand.test(line)
+    const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
     const { signal } = active

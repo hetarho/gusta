@@ -34,6 +34,8 @@ VS Code에서는 **조정자 선택**에서 도구와 모델을 고릅니다. Cl
 
 확장 0.3.8부터는 같은 대화에서 조정자나 모델을 바꾸면 목록을 재사용합니다. 조회에 실패하면 프로젝트 터미널에서 `agy login --status`와 `agy models`를 확인하세요. 로그인이 필요하면 `agy login`을 실행한 뒤 **다시 시도**를 누르세요.
 
+확장 0.3.9에서 **Yammy**는 대화에서 선택한 agy·Claude·Codex 모델로 실행합니다. 탐색·구현·검토는 프로젝트의 `agents` 설정을 따릅니다. OpenRouter는 VS Code의 도구 선택에서 비활성화되어 있습니다.
+
 Claude와 Codex는 **조정자 권한**에서 이번 대화의 권한을 확인하고 **선택 완료**를 누릅니다. 처음에는 프로젝트의 `permission-mode`가 선택되어 있고, 별도 설정이 없으면 바이패스입니다. 입력창 아래에서 현재 권한을 확인하고 바꿀 수 있습니다.
 
 - **바이패스**에서는 브랜치 전환처럼 직접 요청한 일을 조정자가 현재 작업 공간에서 실행합니다. 명령마다 확인하지 않으며 프로젝트 밖의 파일과 네트워크에 접근할 수 있습니다. 신뢰하는 격리 환경에서만 사용하세요.
@@ -93,7 +95,7 @@ gusta run --dry-run
 gusta
 ```
 
-`google`은 `agy`의 저장된 로그인을 사용한다. GUSTA가 OAuth 토큰을 읽거나 다른 서비스로 넘기지 않는다. API 키·ADC 관련 환경 변수는 전달하지 않는다. `agy`를 개인 계정 로그인 모드로 설정해 둔다. 선택한 모델을 생략하면 CLI 기본값을 쓴다. 작업자 모델은 `GUSTA_GOOGLE_MODEL` 또는 `--google-model`로 지정한다. [헤드리스 실행](https://antigravity.google/docs/cli/headless/)은 빈 임시 디렉터리에서 계획 모드와 터미널 샌드박스를 요청하며 CLI 자체의 권한·로그 보관 정책이 적용된다.
+`google`은 `agy`의 저장된 로그인을 사용한다. GUSTA가 OAuth 토큰을 읽거나 다른 서비스로 넘기지 않는다. API 키·ADC 관련 환경 변수는 전달하지 않는다. `agy`를 개인 계정 로그인 모드로 설정해 둔다. 선택한 모델을 생략하면 CLI 기본값을 쓴다. 작업자 모델은 `GUSTA_GOOGLE_MODEL` 또는 `--google-model`로 지정한다. 일반 [헤드리스 대화](https://antigravity.google/docs/cli/headless/)는 빈 임시 디렉터리에서 계획 모드와 터미널 샌드박스를 요청한다. VS Code에서 승인한 Yammy는 해당 프로젝트에서 `permission-mode`에 따라 실행한다. CLI 자체의 권한·로그 보관 정책이 적용된다.
 
 ```bash
 gusta work scout --provider google --prompt-file question.md --context src/index.mjs --dry-run

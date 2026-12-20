@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm'
 const source = name => readFile(new URL('../vscode/chat/view/' + name + '.js', import.meta.url), 'utf8')
 const gallery = await source('gallery')
 const main = await source('main')
+const yammy = main.slice(main.indexOf('function canRunYammy('), main.indexOf('function updateComposer('))
 const submit = main.slice(main.indexOf('function submit('), main.indexOf("window.addEventListener('message'"))
 const saved = { id: 'yammy:sample', kind: 'yammy', revision: 'a'.repeat(64), selected: ['one'],
   title: 'untrusted title', options: [{ id: 'one', title: 'untrusted option' }, { id: 'two', title: 'other' }] }
@@ -22,13 +23,13 @@ function open(group = saved, language = 'en') {
     return nodes.get(selector)
   }
   const context = {
-    state: { choices: true, connection: 'ready', provider: 'codex', access: 'edit' },
+    state: { choices: true, connection: 'ready', provider: 'codex', access: 'acceptEdits' },
     input: { value: 'unsent message' }, mode: 'research', files: ['local.txt'], pending: false,
-    t: (en, ko) => language === 'ko' ? ko : en, localTool: () => true, panel: { chat() {} },
+    t: (en, ko) => language === 'ko' ? ko : en, localTool: name => ['claude', 'codex'].includes(name), panel: { chat() {} },
     send: (type, data) => calls.push({ type, ...data }), updateComposer() {}, icon() {},
     $, element, Option: class {}, setTimeout, clearTimeout,
   }
-  const view = runInNewContext([gallery, submit, 'choiceGallery()'].join('\n'), context)
+  const view = runInNewContext([gallery, yammy, submit, 'choiceGallery()'].join('\n'), context)
   view.sync({ gate: false, reset: true })
   view.receive({ request: calls[0].request, result: { groups: [group] } })
   const button = $('#saveBar').items.find(node => node.style === 'primary')
@@ -46,6 +47,7 @@ for (const kind of ['yammy', 'sketch', 'showcase']) {
     reply([group])
     assert.equal(calls.length, 3)
     assert.equal(calls[2].type, 'submit')
+    assert.equal(calls[2].text.startsWith('/gusta-yammy '), kind === 'yammy')
     assert.ok(calls[2].text.includes(group.id + ', revision ' + group.revision))
     assert.doesNotMatch(calls[2].text, /untrusted|unsent|local.txt|scout/)
     assert.equal(context.input.value, 'unsent message')
@@ -54,9 +56,9 @@ for (const kind of ['yammy', 'sketch', 'showcase']) {
   })
 }
 
-test('a Google chat sends only a confirmed Yammy selection to the Codex approval flow', () => {
+test('a Google chat sends only a confirmed Yammy selection to the agy approval flow', () => {
   const { button, reply, calls, context } = open()
-  Object.assign(context.state, { provider: 'google', codexYammy: true })
+  Object.assign(context.state, { provider: 'google', agyYammy: true })
   button.onclick()
   reply([saved])
   assert.match(calls[2].text, /^\/gusta-yammy /)

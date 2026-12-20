@@ -17,6 +17,19 @@ function loginEnv(env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => keep.test(name)))
 }
 
+// A project session is only created by the approved Yammy path. Keep it
+// separate from ordinary chat, which never gives agy a project directory.
+export function agyYammyLaunch(env, model, access, prompt) {
+  const permissions = access === 'bypass' ? ['--dangerously-skip-permissions']
+    : ['--mode', 'accept-edits', '--sandbox', '--settings', '{"toolPermission":"proceed-in-sandbox","allowNonWorkspaceAccess":false}']
+  return {
+    args: ['--no-server', '--input-format', 'stream-json', '--output-format', 'stream-json', '--disable-slash-commands',
+      ...permissions, ...(model ? ['--model', model] : [])],
+    env: loginEnv(env),
+    input: JSON.stringify({ event: 'user', message: { content: prompt } }) + '\n',
+  }
+}
+
 export function googleModel(options, model) {
   const env = options.env ?? process.env
   const value = model ?? options.googleModel ?? env.GUSTA_GOOGLE_MODEL ?? null

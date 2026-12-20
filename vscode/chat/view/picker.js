@@ -58,12 +58,10 @@ function agentPicker() {
     $('#modeHint').textContent = access === 'bypass'
       ? t('Runs commands, edits files and changes Git without further approval. Can access the network and files outside this project.', '추가 승인 없이 명령을 실행하고 파일과 Git을 변경합니다. 프로젝트 밖과 네트워크에도 접근할 수 있습니다.')
       : access === 'acceptEdits' ? t('Can edit files and run commands within the limits of the chosen tool.', '파일을 편집합니다. 명령 실행은 도구가 허용하는 범위로 제한됩니다.') : t('Can read the project and propose tasks.', '프로젝트를 읽고 실행할 작업을 제안합니다.')
-    const remote = provider === 'openrouter'
-    const valid = !model || !/^sk-/i.test(model) && (remote
-      ? /^[a-z0-9][\w.-]*\/[a-z0-9][\w.:-]*$/i : /^[a-z0-9][\w.-]*$/i).test(model)
+    const valid = !model || !/^sk-/i.test(model) && /^[a-z0-9][\w.-]*$/i.test(model)
     $('#apply').disabled = !valid
     field.setAttribute('aria-invalid', String(!valid))
-    $('#pickHint').textContent = !valid ? (remote ? t('Use provider/model format.', '제공사/모델 형식으로 입력하세요.') : t('Use letters, numbers, periods, underscores and hyphens.', '영문, 숫자, 점, 밑줄, 하이픈을 사용하세요.')) :
+    $('#pickHint').textContent = !valid ? t('Use letters, numbers, periods, underscores and hyphens.', '영문, 숫자, 점, 밑줄, 하이픈을 사용하세요.') :
       !state.modelSelection ? t('Update the project CLI to choose a model.', '모델을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.') :
       role === 'coordinator' && state.historyUnavailable ? $('#historyWarning').textContent :
       role === 'coordinator' && provider !== state.provider && state.messages.length && state.history
@@ -91,7 +89,7 @@ function agentPicker() {
       button.onclick = () => { chosen.model = id; field.value = ''; update() }
       models.append(button)
     }
-    field.placeholder = provider === 'openrouter' ? t('Enter provider/model', '직접 입력 · 제공사/모델') : t('Enter model ID', '모델 ID 직접 입력')
+    field.placeholder = t('Enter model ID', '모델 ID 직접 입력')
     if (document.activeElement !== field) field.value = ids.includes(chosen.model) ? '' : chosen.model
     update()
   }
@@ -100,6 +98,7 @@ function agentPicker() {
     commit = save
     access = state.access || state.defaultAccess
     chosen = { provider: current?.provider || state.provider || 'claude', model: current?.model || '' }
+    if (chosen.provider === 'openrouter') chosen = { provider: 'claude', model: '' }
     $('#pickTitle').textContent = t('Choose a ' + roleLabel(role), roleLabel(role) + ' 선택')
     tools.replaceChildren()
     for (const [key, name] of Object.entries(names)) {
@@ -107,6 +106,13 @@ function agentPicker() {
       button.type = 'button'
       button.dataset.tool = key
       button.append(icon(key), element('span', name))
+      if (key === 'openrouter') {
+        button.disabled = true
+        button.title = t('OpenRouter is currently unavailable in VS Code.', 'VS Code에서는 현재 OpenRouter를 사용할 수 없습니다.')
+        button.setAttribute('aria-label', button.title)
+        tools.append(button)
+        continue
+      }
       if (key === 'google') {
         button.title = 'Google · Antigravity (agy)'
         button.setAttribute('aria-label', button.title)

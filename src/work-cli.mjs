@@ -175,19 +175,21 @@ async function dispatch(args) {
     if (LISTS.includes(key)) (options[field] ??= []).push(value)
     else options[field] = value
   }
-  // A Google chat's approved Yammy session is scoped to Codex. Do not
-  // inherit an automatic route or fall back to a different provider.
-  const yammyAccess = process.env.GUSTA_YAMMY_CODEX
+  // All Yammy coordinators leave agent and model selection to the same
+  // project router. A changed or undecided list must not trigger CLI auto-probing.
+  const yammyAccess = process.env.GUSTA_YAMMY_ACCESS
   if (['acceptEdits', 'bypass'].includes(yammyAccess) && ['scout', 'run'].includes(action) && !options.status && !options.stop) {
-    const providers = options.providers?.split(',').map(name => name.trim())
-    if (options.adapter || providers?.some(name => name !== 'codex') ||
-        [options.provider, options.reviewerProvider].some(name => name && !['auto', 'codex'].includes(name))) {
-      throw new SkillPackageError('이 Yammy 세션의 탐색·구현·검토에는 Codex CLI만 사용할 수 있습니다.')
+    const { readSettings, agentList } = await import('./settings.mjs')
+    const { values } = await readSettings(options)
+    if (!agentList(values.agents) || values.agents !== process.env.GUSTA_YAMMY_AGENTS) {
+      throw new SkillPackageError('프로젝트 설정에서 agents를 확인하고 Yammy를 다시 시작하세요.')
     }
-    if (!providers) options.provider = 'codex'
-    if (action === 'run') {
-      options.reviewerProvider = 'codex'
-      if (yammyAccess === 'acceptEdits') options.permissionMode = 'acceptEdits'
+    if (options.adapter || options.providers || options.model || options.reviewerModel || options.effort ||
+        options.googleModel || options.openrouterModel || [options.provider, options.reviewerProvider].some(name => name && name !== 'auto')) {
+      throw new SkillPackageError('Yammy는 프로젝트 agents와 태스크 run:으로 배정합니다. 도구·모델·어댑터 지정 없이 다시 실행하세요.')
+    }
+    if (action === 'run' && (yammyAccess === 'acceptEdits' || values['permission-mode'] === 'acceptEdits')) {
+      options.permissionMode = 'acceptEdits'
     }
   }
   // A check command runs as its own process group: a stop or hang-up of this CLI ends it too, so a

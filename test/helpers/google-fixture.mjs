@@ -16,9 +16,12 @@ if (args[0] === '--version') { console.log('1.5.31'); process.exit() }
 if (args[0] === '--help') { console.error('  login    Sign in\\n  --input-format --output-format --json-schema --disable-slash-commands --mode --sandbox --model'); process.exit() }
 if (args[0] === 'login') process.exit(fs.existsSync(log + '.logout') ? 1 : 0)
 const input = JSON.parse(fs.readFileSync(0, 'utf8'))
-const schema = JSON.parse(value('--json-schema'))
 const content = input.message.content
-const data = JSON.parse(content.split('USER\\n').at(-1))
+const schema = args.includes('--json-schema') && JSON.parse(value('--json-schema'))
+const data = schema ? JSON.parse(content.split('USER\\n').at(-1)) : {
+  prompt: content, owner: process.env.GUSTA_ORCHESTRATOR,
+  agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS
+}
 const credentials = Object.keys(process.env).filter(k=> /API_KEY|ADC_AUTH|GOOGLE_APPLICATION_CREDENTIALS/.test(k))
 fs.appendFileSync(log, JSON.stringify({ data, args, cwd: process.cwd(), credentials, input: input.event }) + '\\n')
 function reply(answer) {

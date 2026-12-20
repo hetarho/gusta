@@ -1,5 +1,12 @@
 # Changelog
 
+## VS Code 0.3.9
+
+Released: 2026-12-20.
+
+- Run Yammy with the selected Google · agy, Claude or Codex model. The agy approval shows the coordinator model and the project's subagent settings.
+- Let the project route research, implementation and independent review. OpenRouter is disabled in the VS Code agent picker.
+
 ## 0.23.20
 
 Released: 2026-12-20.

@@ -6,7 +6,7 @@ const { displayLanguage } = require('./language.cjs')
 const { connectChat } = require('./channel.cjs')
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-const tools = ['claude', 'codex', 'google', 'openrouter']
+const tools = ['claude', 'codex', 'google']
 
 function chatPage(webview, vscode) {
   const directory = path.join(__dirname, 'view')
@@ -73,7 +73,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
         state.googleModels = event.googleModels === true
-        state.codexYammy = event.provider === 'google' && event.codexYammy === true
+        state.agyYammy = event.provider === 'google' && event.agyYammy === true
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true

@@ -62,15 +62,18 @@ test('Yammy toggles without sending, keeps the draft and applies only to one sub
   assert.deepEqual(requests(), ['/gusta-yammy 30분 동안 개선안 찾기', 'hello', '/gusta-yammy'])
 })
 
-test('Google can submit a single Yammy request to Codex without switching the coordinator', () => {
+test('Google uses the selected agy model for one approved Yammy request', () => {
   const { $, input, enter, render, requests } = composer()
-  const google = { provider: 'google', model: 'example', access: undefined, codexYammy: true }
+  const google = { provider: 'google', model: 'example', access: undefined, agyYammy: true }
   render(google)
   $('#yammy').click()
-  assert.match($('#yammyHint').textContent, /Codex CLI/)
+  assert.match($('#yammyHint').textContent, /agy model.*project settings/)
+  assert.match($('#submit').title, /agy/)
   enter()
   assert.deepEqual(requests(), ['/gusta-yammy'])
   assert.equal($('#yammy').ariaPressed, 'false')
+  render({ ...google, approval: { id: 'proposal', action: 'yammy', preview: 'Google · agy' } })
+  assert.equal($('#approve').textContent, 'Run with agy')
   render(google)
   input.value = '$gusta-yammy check startup'
   enter()

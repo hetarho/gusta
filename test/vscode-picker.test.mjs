@@ -22,11 +22,14 @@ test('the picker shows a pending agy lookup, allows retry and applies the chosen
   const picker = runInNewContext(source + '\nagentPicker()', {
     $, element, document: { createElementNS: element }, t: en => en,
     state: { messages: [], modelSelection: true, googleModels: true },
-    names: { claude: 'Claude', google: 'Google' }, send: (type, data) => requests.push({ type, ...data }),
+    names: { claude: 'Claude', google: 'Google', codex: 'Codex', openrouter: 'OpenRouter' }, send: (type, data) => requests.push({ type, ...data }),
   })
   let choice
   picker.open('coordinator', { provider: 'claude' }, value => { choice = value })
-  const [claude, google] = $('#tools').children
+  const [claude, google, codex, unavailable] = $('#tools').children
+  assert.ok(!claude.disabled && !google.disabled && !codex.disabled)
+  assert.equal(unavailable.disabled, true)
+  assert.equal(unavailable.onclick, undefined)
   google.onclick()
   picker.receive({ claude: ['other'] })
   assert.equal($('#models')['aria-busy'], 'true')
