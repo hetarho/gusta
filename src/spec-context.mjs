@@ -521,14 +521,21 @@ export function renderBrief(brief) {
   const state = brief.paged ? `readingComplete:no | sourceComplete:${brief.sourceComplete ? 'yes' : 'no'}` : `complete:${brief.complete ? 'yes' : 'no'}`
   out.push(`> source:${source} | ${state} | decisions:${brief.decisions.length}${brief.paged ? '' : ` | unfollowed:${brief.refs.unfollowed.length}`}${brief.scope ? ` | scope:${brief.scope.value} (${brief.scope.source})` : ''}${brief.always ? ` | always:${brief.always.ids.join(' ') || '-'} (${brief.always.source})` : ''}`)
   if (brief.paged) {
-    const { held, read, must, owners } = brief.paged
+    // A page that names no pending groups (one still being measured, or an older host's) has none
+    // of the three fields: every group is advertised.
+    const { held, read, must, owners, always = 'always', referrer = 'referrer', sections = true } = brief.paged
     const pending = Object.keys(held).filter(key => ['tasks', 'issues', 'inbox', 'history', 'guidance'].includes(key))
     out.push('', `Paged brief. Deferred whole blocks: ${Object.entries(held).map(([key, count]) => `${count} ${key}`).join(', ') || 'extra provenance'}.`,
       `Fetch with ${read} and a selector.`)
     if (pending.length) out.push(`Read before acting: --section ${pending.join(', --section ')} (one section per call).`)
     if (must) out.push(`Read remaining citations and requirements: --only ${must}`)
     if (owners) out.push(`Direct canonical owners: --only ${owners}`)
-    out.push('Read applicable →! and →= targets (--only ID-n,ID-n), rules (--only always, --only ID, --only referrer) and flow/constraints (--section sections --only ID). Locate with --summary. Use --section <name> for other pages.')
+    // A group keyword returns the blocks above again, so a group is named only while it has a
+    // block off this page, and by ID when few are left. The label keeps what the keyword said.
+    const group = (kind, only) => only && (only === kind ? `--only ${kind}` : `${kind}: --only ${only}`)
+    const rules = [group('always', always), '--only ID', group('referrer', referrer)].filter(Boolean).join(', ')
+    const kinds = ['→! and →= targets (--only ID-n,ID-n)', `rules (${rules})`, ...(sections ? ['flow/constraints (--section sections --only ID)'] : [])]
+    out.push(`Read applicable ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}. Locate with --summary. Use --section <name> for other pages.`)
   }
   if (brief.issues.length) {
     out.push('', '## issues')

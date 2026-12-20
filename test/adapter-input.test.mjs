@@ -109,7 +109,7 @@ test('a brief over the limit keeps the task, the decisions it pulls and verifica
   const prompt = await agentPrompt(sent.job)
   assert.match(prompt, /Deferred whole blocks: 2 decisions/)
   assert.ok(prompt.includes(paged.read))
-  assert.match(prompt, /--only always/)
+  assert.match(prompt, /always: --only ARCH-2,ARCH-3/)
   assert.match(prompt, /- ARCH-1 \[o\] runtime: node/)
   assert.doesNotMatch(prompt, /rule 0: x/)
   // ARCH-2, the verification rule, is held back as a decision but still reaches the session as guidance.
