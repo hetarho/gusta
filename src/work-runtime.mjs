@@ -53,7 +53,9 @@ async function recovering(root) {
 }
 
 // Only short registry transactions hold this lock; Git and verification run outside it.
-// history false: the update brings its own history (a record merged from another device).
+// history false: nothing is diffed into history, and the whole-registry clone the diff needs is not taken.
+// Either the update brings its own history (a record merged from another device), or it writes only fields
+// history never records (the runner heartbeat, which would otherwise clone the registry every few seconds).
 export async function transaction(root, update, { history = true } = {}) {
   await mkdir(root, { recursive: true })
   const lock = path.join(root, 'lock')
@@ -76,9 +78,12 @@ export async function transaction(root, update, { history = true } = {}) {
   try {
     await writeFile(path.join(lock, 'owner.json'), JSON.stringify(owner), { flag: 'wx' })
     const state = await readRuntime(root)
-    const previous = structuredClone(state)
+    // The clone is only the "before" side of the history diff.
+    const previous = history ? structuredClone(state) : null
     const result = await update(state)
+    // Diffed or not, the written registry carries a history array (recordProgress adds a missing one).
     if (history) recordProgress(previous, state)
+    else state.history ??= []
     temporary = path.join(root, `state.${owner.id}.tmp`)
     await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, { flag: 'wx' })
     await rename(temporary, path.join(root, 'state.json'))
