@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 import { ADAPTER_INPUT_LIMIT, adapterInput } from '../src/adapter-input.mjs'
+import { renderBrief } from '../src/spec-context.mjs'
 import { vibeBrief } from '../src/vibe-brief.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
 
@@ -79,6 +80,23 @@ test('a job within the limit is sent as it is; at one character over, its brief 
   const request = adapterInput({ role: 'unit', recovery: { reason: 'request', request: 'x'.repeat(64) } }, { limit: 32 })
   assert.equal(request.input, null)
   assert.match(request.error, /is \d+ chars, over the 32-char limit: nothing was sent and no model ran\. Shorten the request/)
+})
+
+test('optional rule selectors never push a previously sendable page over the transport limit', () => {
+  const job = { role: 'worker', brief: { ...source, roots: ['T001'], tasks: [{ id: 'T001', content: 'task' }],
+    decisions: [{ id: 'ARCH-1', domain: 'ARCH', via: [{ kind: 'always' }], text: 'x'.repeat(2000) }], sections: [], history: [], referrers: [] } }
+  const end = '\n'
+  const page = adapterInput(job, { limit: JSON.stringify(job).length, end }).job.brief
+  const { always, referrer, sections, ...paged } = page.paged
+  assert.equal(always, 'ARCH-1')
+  const legacy = JSON.stringify({ ...job, brief: { ...page, paged } }) + end
+  const sent = adapterInput(job, { limit: legacy.length, end })
+  assert.equal(sent.input, legacy)
+  assert.deepEqual(sent.job, JSON.parse(legacy))
+  const rendered = renderBrief(sent.job.brief)
+  assert.match(rendered, /--only always/)
+  assert.equal(sent.paged.bytes, Buffer.byteLength(rendered))
+  assert.equal(adapterInput(job, { limit: legacy.length - 1, end }).input, null)
 })
 
 test('a refused job names its way out: split a task whose own decisions fill it, narrow the references that chain the rest in', () => {

@@ -14,9 +14,16 @@ export function adapterInput(job, { end = '', limit = ADAPTER_INPUT_LIMIT, canPa
   const brief = source && canPage ? deliveryBrief(source, { transportLimit: over ? limit : undefined }) : source
   if (!over && brief === source) return { input: whole, job }
   const smaller = brief?.paged ? { ...job, brief } : null
-  const text = smaller ? `${JSON.stringify(smaller)}${end}` : null
+  let text = smaller ? `${JSON.stringify(smaller)}${end}` : null
+  // If the optional selectors cost the last few characters, send the same blocks
+  // with the original group instructions. Older pages already use that format.
+  if (text && text.length > limit && brief.paged.always !== undefined) {
+    const { always, referrer, sections, ...paged } = brief.paged
+    smaller.brief = { ...brief, paged }
+    text = `${JSON.stringify(smaller)}${end}`
+  }
   if (text && text.length <= limit) {
-    const bytes = Buffer.byteLength(renderBrief(brief))
+    const bytes = Buffer.byteLength(renderBrief(smaller.brief))
     return { input: text, job: smaller, paged: { chars: whole.length, sent: text.length, limit, bytes, budget: BRIEF_BYTES } }
   }
   const subject = job.brief?.taskId ?? job.taskId ?? job.recovery?.taskId ?? null
