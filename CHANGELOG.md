@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.19
+
+Released: 2026-12-20.
+
+- Start sessions with smaller task tables and grouped routing in `vibe status --compact` and `vibe loop --dry-run --compact`. Keep the original JSON fields when the flag is omitted.
+- Give assigned workers and reviewers only the instructions for their roles. Preserve access to deferred rules, verification requirements and task results.
+- Load fewer modules for `work status`, reuse Git lookups within one view and limit concurrent file reads on large boards. Report archive errors in file order.
+- Include native readers for macOS on Apple Silicon and Intel, Linux x64 and Windows x64. The CLI can still run with JavaScript alone.
+
 ## VS Code 0.3.8
 
 Released: 2026-12-19.

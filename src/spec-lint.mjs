@@ -1,3 +1,4 @@
+import { readInOrder } from './read-in-order.mjs'
 import { checkedArchives, nativeDocuments } from './native.mjs'
 import { verificationTiers } from './vibe-brief.mjs'
 import { readVerificationPlan } from './verification-plan.mjs'
@@ -508,6 +509,14 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   const archiveRoot = path.join(specRoot, 'tasks', 'done')
   const archive = (await listIfExists(archiveRoot)).filter((file) => file.endsWith('.md'))
   const checked = archive.every((file) => /^T\d{3,}\./.test(file)) ? await checkedArchives(archiveRoot, archive) : null
+  // Keep only the two diagnostics, never an array of complete task histories.
+  const inspected = checked && !checked.includes('?') ? [] : await readInOrder(archive, async (file, index) => {
+    if (checked?.[index] === '+' || !/^T\d{3,}\./.test(file)) return null
+    const content = await readIfExists(path.join(archiveRoot, file)) ?? ''
+    const st = quoteFields(quoteLine(content) ?? '').get('st')
+    const hasResult = (sections(content).get('result') ?? []).some(line => line.trim() !== '')
+    return { st, hasResult }
+  })
   for (const [index, file] of archive.entries()) {
     const named = file.match(/^(T\d{3,})\./)
     if (!named) {
@@ -518,15 +527,13 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     doneIds.add(named[1])
     if (taskIds.has(named[1])) errors.push(`${named[1]}: tasks/done/ 아카이브와 STATE tasks 표에 동시에 있습니다 — done 행은 삭제하세요.`)
     if (fileByTaskId.has(named[1])) errors.push(`${named[1]}: tasks/와 tasks/done/에 파일이 모두 있습니다.`)
-    if (checked?.[index] === '+') continue
-    const content = await readIfExists(path.join(archiveRoot, file))
-    const archivedSt = quoteFields(quoteLine(content ?? '') ?? '').get('st')
+    if (!inspected[index]) continue
+    const { st: archivedSt, hasResult } = inspected[index]
     if (!archivedSt?.startsWith('done@')) {
       errors.push(`tasks/done/${file}: 아카이브된 태스크의 st가 done@가 아닙니다: ${archivedSt ?? '(없음)'}`)
     }
     // 아카이브는 '그때 무엇을 어떻게 검증했나'를 남기는 역사 기록이다 — 비어 있으면 그 기록이 없다.
-    const archivedResult = (sections(content ?? '').get('result') ?? []).filter((line) => line.trim() !== '')
-    if (archivedResult.length === 0) {
+    if (!hasResult) {
       warnings.push(`tasks/done/${file}: ## result가 비어 있습니다 — outcome·at·verified·limits를 남기세요.`)
     }
   }

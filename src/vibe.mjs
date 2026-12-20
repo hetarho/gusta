@@ -4,33 +4,28 @@ import { randomUUID, createHash } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { nativeDocuments } from './native.mjs'
+import { readInOrder } from './read-in-order.mjs'
+import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, batchShow } from './workspace.mjs'
 import { sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
-import { inboxEntries, STALE_MINUTES } from './coord-doc.mjs'
-import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, commitOnRemote, wipTime, hostName } from './vibe-coord.mjs'
+import { inboxEntries } from './coord-doc.mjs'
+import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
-import { lintSpec } from './spec-lint.mjs'
-import { workInternals } from './work-groups.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode, agentList } from './settings.mjs'
 import { vibeSession } from './vibe-session.mjs'
-import { runVibeCheck } from './vibe-check.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { e2ePreflight } from './e2e-policy.mjs'
 import { vibeCIWait, githubRepository } from './vibe-ci.mjs'
-import { providerFlags } from './work-providers.mjs'
-import { claudeOptionalFlags, claudeEffort, providerEnvironment } from './agent-adapter.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { loopHint } from './loop-control.mjs'
 import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
-import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration, integrationAttention } from './integration-gate.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
@@ -59,7 +54,8 @@ async function readOptional(file) {
   }
 }
 
-export const exists = async (root, ref) => Boolean((await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim())
+const resolveCommit = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim() || null
+export const exists = async (root, ref) => Boolean(await resolveCommit(root, ref))
 export const sha = async (root, ref) => (await git(root, ['rev-parse', '--verify', `${ref}^{commit}`])).trim()
 export const ancestor = async (root, older, newer) => (await git(root, ['merge-base', '--is-ancestor', older, newer], [1])) !== null
 
@@ -225,11 +221,17 @@ async function assertSpecClose(root, commit) {
   try {
     const specs = files.map((file) => `${commit}:${file}`)
     const contents = await batchShow(root, specs)
-    await Promise.all(files.map(async (file, index) => {
+    // In a temporary snapshot every destination is distinct. Bound fallback Git
+    // subprocesses and wait for in-flight writes even if another file fails.
+    const directories = new Map()
+    await readInOrder(files, async (file, index) => {
       const destination = path.join(candidate, file)
-      await mkdir(path.dirname(destination), { recursive: true })
+      const directory = path.dirname(destination)
+      if (!directories.has(directory)) directories.set(directory, mkdir(directory, { recursive: true }))
+      await directories.get(directory)
       await writeFile(destination, contents[index] ?? await git(root, ['show', specs[index]]))
-    }))
+    }, contents.some(value => value == null) ? 4 : 16)
+    const { lintSpec } = await import('./spec-lint.mjs')
     const { errors } = await lintSpec({ targetRoot: candidate, readSource: (file) => git(root, ['show', `${commit}:${file}`], [128]) })
     const issues = await specCloseIssues(candidate)
     if (errors.length || issues.length) fail(`${errors.length ? 'spec lint' : 'spec close'} 실패: 문서 구조와 마감 상태를 고친 뒤 최종 반영하세요. 원격 인계는 vibe checkpoint --handoff를 사용하세요.`, [...errors, ...issues.map((issue) => `${issue.where} ${issue.id}: ${issue.reason ?? `invalid st:${issue.st ?? '(none)'}`}`)].slice(0, 10))
@@ -265,7 +267,7 @@ export async function vibePush(options = {}, injected = {}) {
   const context = await vibeSession(options)
   if (context.yammy) fail('Yammy 후보는 vibe yammy save로 보존하세요.')
   const { branches } = context
-  const integration = Object.hasOwn(injected, 'integration') ? injected.integration : finalizeIntegration
+  const integration = Object.hasOwn(injected, 'integration') ? injected.integration : (await import('./integration-run.mjs')).finalizeIntegration
   if (integration && branches.land) {
     await (injected.assertWorkspace ?? assertImplementationWorkspace)({ ...options, workspace: context.workspace })
     // The session's own tag (its worktree marker): another tag would register a second participant
@@ -431,7 +433,7 @@ export async function vibeDeploy(options = {}) {
 async function upstreamOf(context) {
   const branch = context.target ?? context.branch
   const ref = context.remote && branch ? `refs/remotes/${context.remote}/${branch}` : null
-  return { branch, ref, head: ref && await exists(context.root, ref) ? await sha(context.root, ref) : null }
+  return { branch, ref, head: ref ? await resolveCommit(context.root, ref) : null }
 }
 
 // Take a task for this session on the coordination branch (src/vibe-coord.mjs claimSession): no
@@ -524,8 +526,6 @@ export async function vibeCheckpoint(options = {}, injected = {}) {
     next: options.next ?? `Continue unfinished work from ${pushed ? `${remote}/${branch}` : branch}; inspect remaining tasks and verification failures before final integration.` }
 }
 
-const minutesSince = (iso) => iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity
-
 export { summarize as summarizeState }
 function summarize(text) {
   const map = sections(text)
@@ -544,11 +544,11 @@ function summarize(text) {
 async function taskFields(root) {
   const dir = path.join(root, 'spec/tasks')
   const names = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
-  const batch = await nativeDocuments(dir, names, { headers: true })
-  return new Map(await Promise.all(names.map(async (name) => {
-    const content = batch?.get(name) ?? await readOptional(path.join(dir, name))
+  const header = await headerReader(dir, names)
+  return new Map(await readInOrder(names, async (name) => {
+    const content = await header(name)
     return [name.split('.')[0], quoteFields(quoteLine(content ?? '') ?? '')]
-  })))
+  }))
 }
 const timeboxesOf = (tasks, fields) => tasks.flatMap(({ id }) => {
   const timebox = exploreValue(fields.get(id)?.get('explore'))
@@ -588,15 +588,18 @@ async function recentTaskChecks(workspace, root) {
 // branch, synced with the remote unless fetch is off, plus STATE's old sections while a project
 // still has them), what is left, and which way to go.
 export async function vibeStatus(options = {}, injected = {}) {
-  const workspace = await inspectWorkspace(options)
+  // A dry run has just read this checkout, its STATE and settings to plan
+  // the same preview. Never carry this snapshot into a real loop.
+  const preview = options.dryRun ? injected.previewSession : null
+  const workspace = preview?.workspace ?? await inspectWorkspace(options)
   const root = workspace.git?.root ?? workspace.targetRoot
-  const text = await readOptional(path.join(root, 'spec/STATE.md'))
+  const text = preview ? preview.state : await readOptional(path.join(root, 'spec/STATE.md'))
   if (text === null) return { schemaVersion: 1, route: 'architecture', reason: 'spec/STATE.md가 없습니다.', git: Boolean(workspace.git) }
   const cfg = cfgOf(text)
   // Without Git there is no coordination branch: STATE's own sections are the whole picture.
   // A repository without a commit yet has one (an orphan needs no HEAD).
-  const context = workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true }) : null
-  const settings = context?.settings ?? await readSettings({ root })
+  const context = preview ?? (workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true, state: text }) : null)
+  const settings = context?.settings ?? await readSettings({ root }, text)
   // What waits on a person at the shared gate comes first, with the commands to paste.
   const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
   const attention = shared?.ok ? integrationAttention(shared.state) : []
@@ -642,42 +645,37 @@ export async function vibeStatus(options = {}, injected = {}) {
       try { await git(root, ['fetch', '--quiet', context.remote]) } catch (error) { fetchError = (error.stderr || error.message).trim() }
     }
     const { branch, head: remoteHead } = await upstreamOf(context)
-    let ahead = 0, behind = 0
-    if (remoteHead && workspace.git.head) [ahead, behind] = (await git(root, ['rev-list', '--left-right', '--count', `HEAD...${remoteHead}`])).trim().split(/\s+/).map(Number)
-    const remoteText = remoteHead ? await git(root, ['show', `${remoteHead}:spec/STATE.md`], [128]) : null
-    const dirty = (await git(root, ['status', '--porcelain'])).split('\n').filter(Boolean).length
+    const [distance, remoteText, porcelain] = await Promise.all([
+      remoteHead && workspace.git.head ? git(root, ['rev-list', '--left-right', '--count', `HEAD...${remoteHead}`]) : '0 0',
+      remoteHead ? git(root, ['show', `${remoteHead}:spec/STATE.md`], [128]) : null,
+      git(root, ['status', '--porcelain']),
+    ])
+    const [ahead, behind] = distance.trim().split(/\s+/).map(Number)
+    const dirty = porcelain.split('\n').filter(Boolean).length
     result.git = { branch: context.branch, head: workspace.git.head, remote: context.remote, target: branch, remoteHead, ahead, behind, dirty, fetchError }
     view = await coordView(context, { fetch: options.fetch !== false, tag: options.tag, activeFrom: [remoteText], injected })
-    // Others: where each works (branch, commit, and whether that commit is on the remote yet), and
-    // whether it still shows life — its row's `at`, or a newer wip/<tag> snapshot.
-    const sessions = []
-    for (const row of view.doc.active.filter((entry) => entry.tag !== options.tag)) {
-      const wipAt = await wipTime(context, row.tag)
-      const lastSeen = [row.at, wipAt].filter(Boolean).map((value) => new Date(Date.parse(value)).toISOString()).sort().at(-1) ?? null
-      const minutes = minutesSince(lastSeen)
-      sessions.push({ ...row, pushed: await commitOnRemote(context, row.commit, fetching && !fetchError), wipAt, lastSeen, minutesAgo: Number.isFinite(minutes) ? Math.round(minutes) : null, stale: minutes > STALE_MINUTES })
-    }
+    const { others: sessions, unlanded } = await sessionActivity(context, view.doc, { tag: options.tag, fetched: fetching && !fetchError })
     const live = new Set(sessions.filter((row) => !row.stale).map((row) => row.tag))
     if (options.tag) live.add(options.tag)
     const doing = summarize(remoteText ?? text).tasks.filter((task) => task.st?.startsWith('doing@')).map((task) => ({ ...task, tag: task.st.split('.')[1] ?? null }))
     result.others = sessions
     result.orphanDoing = doing.filter((task) => task.tag !== options.tag && !live.has(task.tag))
     result.self = view.doc.active.find((entry) => entry.tag === options.tag) ?? null
-    result.unlanded = await Promise.all(view.doc.unlanded.map(async (row) => ({ ...row, pushed: await commitOnRemote(context, row.commit, fetching && !fetchError) })))
+    result.unlanded = unlanded
     // Planning committed here but never published to the plan branch (advisory: never fails status).
     const plan = context.branches.plan
     if (plan && !context.yammy) {
-      const tracking = context.remote && await exists(root, `refs/remotes/${context.remote}/${plan}`) ? `refs/remotes/${context.remote}/${plan}` : `refs/heads/${plan}`
-      const known = await exists(root, tracking)
+      const remotePlan = context.remote && await resolveCommit(root, `refs/remotes/${context.remote}/${plan}`)
+      const tracking = remotePlan ?? await resolveCommit(root, `refs/heads/${plan}`)
       // A bare start must see tasks published by another checkout even with land push disabled.
-      if (known && workspace.git.head && (await git(root, ['rev-list', '-1', `HEAD..${tracking}`, '--', 'spec/STATE.md', 'spec/tasks'])).trim()) result.planAhead = plan
-      const tasks = await unpublishedPlanning(root, known ? tracking : null).catch(() => [])
+      if (tracking && workspace.git.head && (await git(root, ['rev-list', '-1', `HEAD..${tracking}`, '--', 'spec/STATE.md', 'spec/tasks'])).trim()) result.planAhead = plan
+      const tasks = await unpublishedPlanning(root, tracking).catch(() => [])
       if (tasks.length) result.unpublishedPlanning = { plan, tasks, nextAction: `기획 브랜치 ${plan}에 없는 기획 커밋입니다. 그 커밋이 있는 checkout에서 바로 vibe plan-push하세요(다른 세션이 실행 중이어도 미루지 않음).` }
     }
     // Tasks the land branch already archived (its remote copy as last fetched, and its local one):
     // a checkout that has not taken land in yet still shows them todo.
-    const land = context.branches.land && await exists(root, `refs/heads/${context.branches.land}`) ? `refs/heads/${context.branches.land}` : null
-    for (const ref of [remoteHead, land].filter(Boolean)) {
+    const land = context.branches.land && await resolveCommit(root, `refs/heads/${context.branches.land}`)
+    for (const ref of new Set([remoteHead, land].filter(Boolean))) {
       const names = (await git(root, ['ls-tree', '--name-only', '-z', `${ref}:spec/tasks/done`], [128]))?.split('\0') ?? []
       for (const name of names) if (/^T\d{3,}\./.test(name)) landed.add(name.split('.')[0])
     }
@@ -685,11 +683,11 @@ export async function vibeStatus(options = {}, injected = {}) {
   const { local, design, fields, issues, implementation, executable, route } = await routing()
   const reportRoot = path.join(root, 'spec/reports')
   const reports = (await readdir(reportRoot).catch(() => [])).filter((name) => name.endsWith('.md'))
-  const reportDocs = await nativeDocuments(reportRoot, reports, { headers: true })
-  const reportTo = await Promise.all(reports.map(async (file) => {
-    const content = reportDocs?.get(file) ?? await readOptional(path.join(reportRoot, file))
+  const reportHeader = await headerReader(reportRoot, reports)
+  const reportTo = await readInOrder(reports, async (file) => {
+    const content = await reportHeader(file)
     return quoteFields(quoteLine(content ?? '') ?? '').get('to')
-  }))
+  })
   const openReports = reports.filter((file, index) => reportTo[index] === '-').map((file) => `spec/reports/${file}`)
   // Untasked planning input: SSOT deltas (rev > tasked), adopted reviews and legacy open/ready
   // ideation. Only the user-invoked gusta-sketch turns it into tasks; execution never plans it, so it
@@ -787,6 +785,7 @@ export async function vibePreflight(options = {}, deps = {}) {
   add('design', !design, design ? `design in progress since ${design.since} (${design.tag}) — end it with gusta-design-mode first` : 'none', true)
   const dirty = (await git(context.root, ['status', '--porcelain'])).split('\n').filter(Boolean)
   add('clean', dirty.length === 0, dirty.length ? `${dirty.length} uncommitted paths — commit or leave them out of unit commits` : 'clean')
+  const { lintSpec } = await import('./spec-lint.mjs')
   const lint = await lintSpec({ targetRoot: context.root })
   add('spec-lint', lint.ok, lint.ok ? `${lint.warnings.length} warnings` : lint.errors.slice(0, 5).join(' / '))
   add('keep-awake', process.platform !== 'darwin' || await which('caffeinate'), process.platform === 'darwin' ? 'caffeinate' : `${process.platform}: keep the machine awake yourself`)
@@ -848,6 +847,9 @@ async function probeRoute(context, options, { agents, catalog, blocked }) {
 // Runs the command once through a real headless worker in a fresh, never-trusted worktree —
 // the same place work-group workers run — so a permission gap shows before the user leaves.
 async function probeWorker(context, options, routing = {}) {
+  const { claudeOptionalFlags, claudeEffort, providerEnvironment } = await import('./agent-adapter.mjs')
+  const { providerFlags } = await import('./work-providers.mjs')
+  const { workInternals } = await import('./work-groups.mjs')
   const { route, unusable } = await probeRoute(context, options, routing)
   if (unusable) return { name: 'worker-probe', ok: false, needsUser: true, failureKind: 'agents', permissionMode: options.permissionMode, detail: `SETTINGS agents의 도구를 쓸 수 없습니다 (gusta agents로 확인): ${unusable.join(', ')}` }
   // Without agents (an explicit command adapter run) the probe takes whichever CLI is installed.
@@ -928,6 +930,7 @@ export async function vibeAwake(options = {}) {
 
 // Compatibility API: callers still receive an exit code; CLI prints one bounded summary.
 export async function vibeCheck(options = {}, command) {
+  const { runVibeCheck } = await import('./vibe-check.mjs')
   const result = await runVibeCheck(options, command)
   process.stdout.write(`${JSON.stringify(result)}\n`)
   return result.exitCode

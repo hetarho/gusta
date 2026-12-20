@@ -130,7 +130,10 @@ native('large archives keep file order, duplicate detection, errors and warnings
   await writeFile(path.join(dir, files[1]), good + '## result\n')
   await writeFile(path.join(dir, files[2]), good.replace('done@261101', 'todo'))
   await writeFile(path.join(dir, 'T1000.second.md'), good)
-  assert.equal((await checkedArchives(dir, files)).slice(0, 4), '+??+')
+  // Include uncertain files around chunk boundaries and at the end of an uneven split.
+  for (const i of [64, 65, 129, 194, 258]) await writeFile(path.join(dir, files[i]), good + '## result\n')
+  const flags = await checkedArchives(dir, files.slice(0, -1))
+  assert.deepEqual([...flags].flatMap((flag, i) => flag === '?' ? [i] : []), [1, 2, 64, 65, 129, 194, 258])
   const args = [cli, 'lint', '--target', root]
   const baseline = await result(process.execPath, args, js)
   assert.equal(baseline.code, 1)

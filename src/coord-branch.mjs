@@ -115,33 +115,36 @@ export async function openCoord(context = {}, deps = {}) {
   const textAt = async (commit) => (await git(cwd, ['show', `${commit}:${SESSIONS_FILE}`], [128])) ?? ''
 
   // A branch of this name whose tip holds anything but SESSIONS.md is not a coordination branch:
-  // it is somebody's code that happens to be called the same. Why it cannot be used, or null —
-  // for the branch here and for the remote's as last fetched. Nothing is read from such a
-  // branch, written on it or pushed over it; the owner picks another name.
+  // it is somebody's code that happens to be called the same. Return the verified tips or
+  // the first conflict, checking the branch here and the remote's as last fetched.
   const verified = new Set()
-  async function foreign() {
-    for (const name of [ref, tracking]) {
+  async function inspectTips() {
+    const tips = {}
+    for (const [key, name] of [['local', ref], ['theirs', tracking]]) {
       const commit = name && await commitOf(name)
+      tips[key] = commit
       if (!commit || verified.has(commit)) continue
       const files = (await git(cwd, ['ls-tree', '--full-tree', '--name-only', '-z', commit])).split('\0').filter(Boolean)
       if (files.length !== 1 || files[0] !== SESSIONS_FILE) {
-        return { message: `${branch} 브랜치가 이미 다른 용도로 있습니다(${SESSIONS_FILE} 하나만 담은 조정 브랜치가 아닙니다). 덮어쓰지 않습니다 — spec/SETTINGS.md coord를 다른 이름으로 바꾸세요.`,
-          details: [`${name} ${commit.slice(0, 12)}: ${files.slice(0, 5).join(', ') || '(empty tree)'}${files.length > 5 ? ', …' : ''}`] }
+        return { problem: { message: `${branch} 브랜치가 이미 다른 용도로 있습니다(${SESSIONS_FILE} 하나만 담은 조정 브랜치가 아닙니다). 덮어쓰지 않습니다 — spec/SETTINGS.md coord를 다른 이름으로 바꾸세요.`,
+          details: [`${name} ${commit.slice(0, 12)}: ${files.slice(0, 5).join(', ') || '(empty tree)'}${files.length > 5 ? ', …' : ''}`] } }
       }
       verified.add(commit)
     }
-    return null
+    return tips
   }
+  const foreign = async () => (await inspectTips()).problem
   const refusal = (found) => ({ reason: 'foreign-branch', error: [found.message, ...found.details].join(' ') })
 
   // local is the branch here. Before this clone has one, the last fetched remote branch is the
   // starting point: the first write continues the shared history instead of a second orphan.
   async function state() {
-    const found = await foreign()
-    if (found) fail(found.message, found.details)
-    const local = await commitOf(ref)
-    const commit = local ?? (tracking ? await commitOf(tracking) : null)
-    return { local, commit, text: (commit && await textAt(commit)) || EMPTY_SESSIONS }
+    // Read only the exact commits inspected above. A concurrent write is
+    // detected by update-ref and the next attempt inspects both tips again.
+    const { local, theirs, problem } = await inspectTips()
+    if (problem) fail(problem.message, problem.details)
+    const commit = local ?? theirs
+    return { local, theirs, commit, text: (commit && await textAt(commit)) || EMPTY_SESSIONS }
   }
 
   // A ref Git cannot create because another ref's name holds its path: `gusta` beside an existing
@@ -223,9 +226,9 @@ export async function openCoord(context = {}, deps = {}) {
     }
   }
 
-  async function read() {
-    const { commit, text } = await state()
-    return { commit, text }
+  async function read({ publication = false } = {}) {
+    const { commit, text, local, theirs } = await state()
+    return { commit, text, ...(publication ? { unpublished: await aheadOfTracking(local, theirs) } : {}) }
   }
 
   // Apply mutate(text, { now, commit }) → text | { text, ... } and commit the result. When the
@@ -363,9 +366,10 @@ export async function openCoord(context = {}, deps = {}) {
   // Always false where nothing is published (push off, or no remote).
   async function unpublished() {
     if (!push || !remote) return false
-    const local = await commitOf(ref)
-    const theirs = await commitOf(tracking)
-    return Boolean(local) && !(theirs && (theirs === local || await ancestor(local, theirs)))
+    return aheadOfTracking(await commitOf(ref), await commitOf(tracking))
+  }
+  async function aheadOfTracking(local, theirs) {
+    return Boolean(push && remote && local) && !(theirs && (theirs === local || await ancestor(local, theirs)))
   }
 
   return { branch, ref, remote, push, read, update, sync, publish, unpublished, writable, history, backoff: async () => { const entry = push && remote ? await backoff() : null; return entry && shown(entry) } }

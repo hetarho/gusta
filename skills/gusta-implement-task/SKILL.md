@@ -49,8 +49,10 @@ brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. �
 - 긴 명령은 완료 알림을 기다린다(sleep→조회 반복 금지).
 
 ## 5. 마감
-`vibe task start`로 선점한 단독 태스크는 이 순서로만 닫는다(st·아카이브·STATE를 손으로 고치지 않는다).
 1. 충족한 acceptance는 `[v]`로 체크한다(`[x]` 아님). 인계한 AC로 blocked하지 않고 닫는다.
 2. result 네 줄 `- outcome:` / `- at:` 검증 SHA / `- verified:` 실제로 돌린 검사 / `- limits:` 한계 또는 `-`를 쓴다. agent AC가 있으면 `- agent-acceptance:` 줄을 더한다. 이후에도 지킬 계약은 result에 묻지 말고 gusta-update-ssot로 올린다.
+
+### 단독 마감
+`vibe task start`로 선점했으면 이어서 한다. st·아카이브·STATE는 손으로 고치지 않는다.
 3. `vibe task done T### --tag <tag> [--at <sha>]`.
 4. 출력 files와 관련 변경만 커밋한다(gusta-start 밖에서는 요청받았을 때만, push는 gusta-start 몫).

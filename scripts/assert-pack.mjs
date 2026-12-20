@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { nativeExecutable } from '../src/native.mjs'
+import { checkEngines, releaseEngines } from './native-pack.mjs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +44,13 @@ const requiredCoreFiles = [
   'src/tui-conversations.mjs',
   'src/tui-update.mjs',
   'src/native.mjs',
+  'src/cli-json.mjs',
+  'src/work-cli.mjs',
+  'src/work-status.mjs',
+  'src/read-in-order.mjs',
+  'src/document-headers.mjs',
+  'src/start-preview.mjs',
+  'src/vibe-format.mjs',
   'src/providers.mjs',
   'src/orchestrator.mjs',
   'src/config-cli.mjs',
@@ -82,11 +90,11 @@ const requiredCoreFiles = [
   'README.md',
   'LICENSE',
 ]
-if (existsSync(nativeExecutable)) {
-  const binary = path.relative(projectRoot, nativeExecutable).split(path.sep).join('/')
-  requiredCoreFiles.push(binary)
-  const file = report[0].files.find((entry) => entry.path === binary)
-  if (process.platform !== 'win32' && file && !(file.mode & 0o111)) throw new Error(`Missing executable bit: ${binary}`)
+if (process.argv.includes('--release')) {
+  checkEngines(report[0].files, releaseEngines, { release: true })
+} else if (existsSync(nativeExecutable)) {
+  const local = path.relative(projectRoot, nativeExecutable).split(path.sep).join('/')
+  checkEngines(report[0].files, [local])
 }
 const missing = requiredCoreFiles.filter((file) => !packedFiles.has(file))
 

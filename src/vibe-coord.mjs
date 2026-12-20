@@ -8,10 +8,11 @@ import { readFile, readdir } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { git } from './workspace.mjs'
+import { readInOrder } from './read-in-order.mjs'
 import { readRuntime } from './work-runtime.mjs'
 import { readJSON, atomicJSON } from './loop-control.mjs'
 import { openCoord } from './coord-branch.mjs'
-import { readSessions, applyEvent, claimTask, sweepStale, refreshDue, mergeLegacy, legacySections, isStale, isoMinute, ClaimError, RESERVED_TAGS } from './coord-doc.mjs'
+import { readSessions, applyEvent, claimTask, sweepStale, refreshDue, mergeLegacy, legacySections, isStale, isoMinute, ClaimError, RESERVED_TAGS, STALE_MINUTES } from './coord-doc.mjs'
 import { delegatedCheckout } from './work-policy.mjs'
 import { activeRows, taskRow } from './state-doc.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
@@ -60,7 +61,7 @@ export async function coordFor(context, injected = {}) {
   if (code.includes(branch)) fail(`조정 브랜치 이름 ${branch}은(는) land·deploy·plan 브랜치와 같습니다. spec/SETTINGS.md coord를 다른 이름으로 고치세요(/gusta config).`, code)
   const file = context.yammy ? path.join(context.runtime, 'yammy', branch, RECORD) : path.join(context.runtime, RECORD)
   const record = (await readJSON(file)) ?? {}
-  const open = (name) => openCoord({ cwd: context.root, branch: name, push, remote: context.remote }, injected.coord)
+  const open = (name) => openCoord({ cwd: context.root, branch: name, push, remote: context.remote, record: file }, injected.coord)
   if (record.branch && record.branch !== branch) {
     const serving = await (await open(record.branch)).read().then((state) => state.commit !== null, () => false)
     if (serving) fail(`이 clone의 조정 브랜치는 ${record.branch}인데 이 checkout의 spec/SETTINGS.md coord는 ${branch}입니다. 어느 쪽인지 추측하지 않습니다 — SETTINGS coord를 ${record.branch}로 맞추세요(이름을 바꾸려면 모든 브랜치의 SETTINGS를 고친 뒤 ${record.branch} 브랜치를 지웁니다).`, [file])
@@ -296,7 +297,7 @@ export async function coordView(context, { fetch = true, tag = null, activeFrom 
     const coord = await coordFor(context, injected)
     const synced = fetch ? await coord.store.sync().catch((error) => ({ action: 'none', reason: 'error', error: error.message, lost: [] })) : { action: 'none', reason: 'no-fetch', lost: [] }
     if (synced.action !== 'none') await remember(coord)
-    const { text, commit } = await coord.store.read()
+    const { text, commit, unpublished } = await coord.store.read({ publication: true })
     const record = (await readJSON(coord.file)) ?? {}
     const { remote } = coord.store
     const sessions = readSessions(text)
@@ -304,7 +305,7 @@ export async function coordView(context, { fetch = true, tag = null, activeFrom 
     return { doc: mergeLegacy(sessions, context.state, { activeFrom }), sessions, commit, branch: coord.branch, legacy,
       lost: tag ? synced.lost.filter((entry) => entry.tag === tag).map(({ task, owner, reason }) => ({ task, owner, reason })) : [],
       sync: { action: synced.action, ...(synced.reason ? { reason: synced.reason } : {}), ...(synced.error ? { error: synced.error } : {}) },
-      push: { enabled: coord.push && Boolean(remote), remote, ...(!coord.push ? { reason: 'disabled' } : !remote ? { reason: 'no-remote' } : {}), unpublished: await coord.store.unpublished(), last: record.publish ?? null, ...(backoff ? { backoff } : {}) },
+      push: { enabled: coord.push && Boolean(remote), remote, ...(!coord.push ? { reason: 'disabled' } : !remote ? { reason: 'no-remote' } : {}), unpublished, last: record.publish ?? null, ...(backoff ? { backoff } : {}) },
       ...(writable ? { writable: await coord.store.writable() } : {}) }
   } catch (error) {
     if (!(error instanceof SkillPackageError)) throw error
@@ -323,4 +324,22 @@ export async function commitOnRemote(context, commit, fetched) {
   const full = (await git(context.root, ['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], [1, 128]))?.trim()
   if (!full) return fetched ? false : null
   return Boolean((await git(context.root, ['for-each-ref', '--count=1', '--format=%(refname)', '--contains', full, `refs/remotes/${context.remote}`], [1, 128, 129]))?.trim())
+}
+
+// One status read often sees the same tip across sessions and finished tasks.
+// Share its in-flight lookup only for this view. Each tag has its own WIP clock.
+export async function sessionActivity(context, doc, { tag, fetched }, { check = commitOnRemote, latest = wipTime, now = Date.now } = {}) {
+  const lookup = new Map()
+  const pushed = commit => {
+    if (!lookup.has(commit)) lookup.set(commit, check(context, commit, fetched))
+    return lookup.get(commit)
+  }
+  const others = await readInOrder(doc.active.filter(row => row.tag !== tag), async row => {
+    const wipAt = await latest(context, row.tag)
+    const lastSeen = [row.at, wipAt].filter(Boolean).map(value => new Date(Date.parse(value)).toISOString()).sort().at(-1) ?? null
+    const minutes = lastSeen ? (now() - Date.parse(lastSeen)) / 60000 : Infinity
+    return { ...row, pushed: await pushed(row.commit), wipAt, lastSeen, minutesAgo: Number.isFinite(minutes) ? Math.round(minutes) : null, stale: minutes > STALE_MINUTES }
+  }, 4)
+  const unlanded = await readInOrder(doc.unlanded, async row => ({ ...row, pushed: await pushed(row.commit) }), 4)
+  return { others, unlanded }
 }

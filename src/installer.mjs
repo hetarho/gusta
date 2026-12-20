@@ -17,7 +17,8 @@ import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.m
 import { SkillPackageError } from './errors.mjs'
 import { nativeSkillFiles } from './native.mjs'
 import { getPackageInfo } from './package-info.mjs'
-import { bundledSkillsRoot, discoverSkills, readInOrder } from './skill-set.mjs'
+import { bundledSkillsRoot, discoverSkills } from './skill-set.mjs'
+import { readInOrder } from './read-in-order.mjs'
 
 function sha256(buffer) {
   return createHash('sha256').update(buffer).digest('hex')

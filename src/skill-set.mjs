@@ -2,6 +2,7 @@ import { readdir, readFile, lstat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { readInOrder } from './read-in-order.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -106,20 +107,6 @@ async function readRootEntries(skillsRoot) {
     if (error?.code === 'ENOENT') return []
     throw error
   }
-}
-
-// Bound open files and surface the first error in input order even when
-// several reads fail. Never use this for installation writes.
-export async function readInOrder(items, read) {
-  const results = []
-  for (let i = 0; i < items.length; i += 16) {
-    const batch = await Promise.allSettled(items.slice(i, i + 16).map(read))
-    for (const result of batch) {
-      if (result.status === 'rejected') throw result.reason
-      results.push(result.value)
-    }
-  }
-  return results
 }
 
 export async function discoverSkills({ skillsRoot = bundledSkillsRoot, allowEmpty = false } = {}) {

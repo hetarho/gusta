@@ -9,10 +9,12 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+
+env:
+  VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
 
 jobs:
-  publish:
+  candidate:
     # workflow_run has a privileged token even when its triggering workflow did
     # not. Only a successful push from this repository may authorize publication.
     if: >-
@@ -21,9 +23,8 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    concurrency:
-      group: npm-publish-${{ github.event.workflow_run.head_branch }}
-      cancel-in-progress: false
+    outputs:
+      publish: ${{ steps.guard.outputs.publish }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,11 +34,8 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-      - run: npm ci
       - name: Reuse the verified candidate and skip published versions
         id: guard
-        env:
-          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           if [ "$(git rev-parse HEAD)" != "$VERIFIED_SHA" ] || [ "$GITHUB_SHA" != "$VERIFIED_SHA" ]; then
@@ -60,26 +58,93 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "@haeram/gusta@${VERSION} is not on npm yet — publishing."
           fi
-      - name: Build and verify the packaged engine
-        if: steps.guard.outputs.publish == 'true'
+
+  native:
+    needs: candidate
+    if: needs.candidate.outputs.publish == 'true'
+    strategy:
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin-arm64
+          - os: macos-15-intel
+            platform: darwin-x64
+          - os: windows-2025
+            platform: win32-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.VERIFIED_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run test:native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.platform }}
+          path: bin/native/${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: npm-publish-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.VERIFIED_SHA }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - run: npm ci
+      # Only this workflow run's native jobs produce artifacts.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: bin/native
+          digest-mismatch: error
+      - name: Verify the combined npm package
         run: |
+          chmod 755 bin/native/darwin-{arm64,x64}/gusta
           npm run build:native
           node --test test/native.test.mjs
-          npm run pack:check
+          npm run pack:check -- --release
       - name: Reject an empty skill release
-        if: steps.guard.outputs.publish == 'true'
         # CI permits an empty development snapshot; publication still requires
         # a nonempty skill package. Reuse CI's tests and packaging result.
         run: node ./bin/gusta.mjs validate
       - name: Prepare provenance conflict recovery
-        if: steps.guard.outputs.publish == 'true'
         # npm/cli#10078: keep provenance enabled and fetch an existing Rekor
         # entry after a retry-after-success 409, using Sigstore's recovery path.
         run: |
           npm install --global npm@11.21.2 --ignore-scripts --no-audit --no-fund
           node scripts/prepare-publish.mjs "$(npm root -g)/npm"
           GUSTA_PUBLISH_NPM_ROOT="$(npm root -g)/npm" node --test test/publish-tools.test.mjs
-      - if: steps.guard.outputs.publish == 'true'
-        # CI already ran the full checks for this exact SHA. Keep the pinned
-        # publishing-tool checks above without repeating prepublishOnly's suite.
-        run: npm publish --ignore-scripts --provenance
+      - name: Publish only if this verified version is still current and unpublished
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$VERIFIED_SHA"
+          test "$GITHUB_SHA" = "$VERIFIED_SHA"
+          CURRENT_SHA="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          test -n "$CURRENT_SHA"
+          if [ "$CURRENT_SHA" != "$VERIFIED_SHA" ]; then
+            echo "A newer main commit is awaiting CI — skipping this candidate."
+            exit 0
+          fi
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "@haeram/gusta@${VERSION}" version >/dev/null 2>&1; then
+            echo "Version already published — skipping."
+            exit 0
+          fi
+          npm publish --ignore-scripts --provenance

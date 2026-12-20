@@ -26,7 +26,7 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
 
 ## 1. 시작 — 보여 주고 바로 실행
 인자가 없으면 STATE·태스크대로 실행한다. 남은 작업·이어서 구현도 같다.
-1. 첫 status는 `vibe status --tag <tag> --json` 한 번이다. 기획 브랜치가 앞서면(`planAhead`) 4번의 전용 공간에서 `vibe plan-sync` 뒤 status를 갱신한다. 디자인이 열려 있거나 agents 미정이면 동기화 전에 3번으로 간다.
+1. 첫 status는 `vibe status --tag <tag> --compact --json` 한 번이다. 기획 브랜치가 앞서면(`planAhead`) 4번의 전용 공간에서 `vibe plan-sync` 뒤 status를 갱신한다. 디자인이 열려 있거나 agents 미정이면 동기화 전에 3번으로 간다.
 2. SETTINGS `usage-measurement`가 true인 시작 대화는 분기 전에 [사용량 기준선](references/usage.md)을 시작하고, 아래 조기 종료에도 5절의 Markdown 보고·채팅 요약/링크를 붙인다.
 3. 멈추는 경우 — 이미 연 전용 공간은 `vibe integration close --tag <tag>`로 닫고 한 줄로 끝낸다:
    - 남은 작업 실행인데 태스크가 없으면(route `sketch-first`) 미반영 작업·남은 기획·`attention`과 함께 알린다. 여기서 기획하거나 태스크를 만들지 않는다.
@@ -34,9 +34,9 @@ CLI는 `npx @haeram/gusta` 뒤에 붙인다.
    - `settings.unset`에 `agents`: "쓸 AI 도구가 미정입니다 — /gusta init으로 정하세요". 직접 구현하지 않는다.
 4. 쓰기 전에 아직 열지 않았으면 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다. 열기가 거절되면 [세션 절차](references/session.md)를 읽는다.
 5. 규칙·동작을 바로 바꾸는 요청이면 [요청 실행](references/request.md)을 읽고 아래 dry-run에 `--request-file`을 넣는다.
-6. loop 실행만 `vibe loop --tag <tag> --dry-run --json`으로 한 번 예고한다:
+6. loop 실행만 `vibe loop --tag <tag> --dry-run --compact --json`으로 한 번 예고한다:
    - 맨 위에 `vibe status`의 `attention`(붙여 넣을 명령까지)과 결정함 미확인 수.
-   - 대상 태스크(ID·제목), dep 순서·병렬(lane), 마감, 단위별 배정(`routing`).
+   - 대상 태스크(`remaining` 표의 ID·제목), dep 순서·병렬(lane), 마감, 단위별 배정(`routing`의 `tasks`별).
    - 검증 단계(`phaseGates` 포함), 반영 설정(land·land-via·push·sessionPush), 완료 알림 연결 여부.
    - 다른 세션·기기의 진행(`others` — `pushed:false`는 "아직 push 안 됨")과 건너뛸 태스크(`held`·`unlanded`).
    - ARCH의 제품 단계(`verify.stage`).

@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { SETTINGS, parseSettings, effectiveSettings, applySettings, readSetting, vibeSettings, branchPlan, permissionMode, agentList } from '../src/settings.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
-import { fixture, execute } from './helpers/vibe-fixture.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
+import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
@@ -287,4 +288,18 @@ test('gusta preference --global works outside projects, --unset restores inherit
   assert.equal(read(await project(), 'orchestrator').source, 'default')
   assert.equal(read(await project(), 'orchestrator').value, 'off')
   assert.ok((await project()).unset.includes('agents'))
+})
+
+test('each session resolves settings from its own STATE and respects the latest default branch', async t => {
+  const { root, initial } = await fixture(t, 0)
+  const options = { targetRoot: root }
+  const state = path.join(root, 'spec/STATE.md')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: ?\n- plan: ?\n')
+  await writeFile(state, '## cfg\n- plan: planning\n')
+  assert.equal((await vibeSession(options)).branches.plan, 'planning')
+  await writeFile(state, '## cfg\n')
+  assert.equal((await vibeSession(options)).branches.plan, await git(root, 'branch', '--show-current'))
+  await git(root, 'update-ref', 'refs/remotes/origin/stable', initial)
+  await git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/stable')
+  assert.equal((await vibeSession(options)).branches.plan, 'stable')
 })

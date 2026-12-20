@@ -96,6 +96,27 @@ test('default work status excludes nested execution history and completed groups
   assert.equal((await inspectWork({ targetRoot: root })).attempts[0].dispatch.brief, large)
 })
 
+test('work status scopes details, filters old logs and reports missing groups as JSON', async t => {
+  const { root } = await fixture(t, 0)
+  const runtime = runtimeRoot(await inspectWorkspace({ targetRoot: root }))
+  await mkdir(runtime, { recursive: true })
+  const saved = { schemaVersion: 1, groups: { current: { id: 'current', status: 'active' }, old: { id: 'old', status: 'complete' } },
+    attempts: { first: { id: 'first', group: 'current' }, last: { id: 'last', group: 'old', status: 'integrated', dispatch: { stderr: 'legacy log', log: 'path', brief: 'kept' } } }, history: [] }
+  await writeFile(path.join(runtime, 'state.json'), JSON.stringify(saved))
+  const status = work => execute(process.execPath, [cli, 'work', 'status', '--work', work, '--target', root, '--details', '--json'])
+  const result = JSON.parse((await status('old')).stdout)
+  assert.deepEqual(result.groups, [saved.groups.old])
+  assert.deepEqual(result.attempts, [{ ...saved.attempts.last, dispatch: { log: 'path', brief: 'kept' } }])
+  await assert.rejects(status('missing'), error => {
+    assert.equal(error.code, 1)
+    const response = JSON.parse(error.stdout)
+    assert.equal(response.ok, false)
+    assert.match(response.error, /missing/)
+    assert.deepEqual(response.details, [])
+    return true
+  })
+})
+
 test('brief discovery and stable pages preserve every whole decision and supporting section', async (t) => {
   const { root } = await fixture(t)
   const full = await vibeBrief({ targetRoot: root, task: 'T001' })

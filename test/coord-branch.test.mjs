@@ -19,6 +19,32 @@ const holders = async (store) => (await sessions(store)).active.map((row) => `${
 const rejection = (stderr) => Object.assign(new Error('Command failed: git'), { stderr })
 const REJECTED = ' ! [rejected]        0123abc -> gusta (fetch first)\nerror: failed to push some refs to \'origin\'\n'
 
+test('the session view and publication flag use the same verified tips and refresh on the next call', async t => {
+  const { a } = await machines(t)
+  const ref = `refs/heads/${COORD_BRANCH}`, tracking = `refs/remotes/origin/${COORD_BRANCH}`
+  const { commit, text } = await (await openCoord({ cwd: a })).update(beat('ab'))
+  const code = await git(a, 'rev-parse', 'HEAD')
+  const lookups = []
+  const store = await openCoord({ cwd: a, remote: 'origin' }, {
+    git: async (cwd, args, allowed) => {
+      const answer = await runGit(cwd, args, allowed)
+      if (args[0] === 'rev-parse') lookups.push(args.at(-1))
+      if (args[0] === 'ls-tree' && args.at(-1) === commit) {
+        // Another checkout takes the name right after we inspect the session tree.
+        await git(a, 'update-ref', ref, code, commit)
+      }
+      return answer
+    },
+  })
+  assert.deepEqual(await store.read({ publication: true }), { commit, text, unpublished: true })
+  assert.deepEqual(lookups, [ref, tracking].map(name => name + '^{commit}'))
+  await assert.rejects(store.read(), /이미 다른 용도/)
+  await git(a, 'update-ref', tracking, commit)
+  await git(a, 'update-ref', '-d', ref, code)
+  assert.deepEqual(await store.read({ publication: true }), { commit, text, unpublished: false })
+  assert.deepEqual(await store.read(), { commit, text })
+})
+
 test('쓰기: 작업 트리·HEAD·index를 건드리지 않고, 코드와 히스토리를 공유하지 않는 브랜치를 만든다', async (t) => {
   const { a, temporary } = await machines(t)
   await writeFile(path.join(a, 'untracked.txt'), 'untracked\n')

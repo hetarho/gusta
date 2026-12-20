@@ -30,10 +30,15 @@ export function tableRows(lines = []) {
 }
 
 export function quoteLine(markdown) {
-  for (const line of markdown.split(/\r?\n/)) {
-    if (line.startsWith('> ')) return line.slice(2).trim()
+  // Only LF starts a new line here. A bare CR or Unicode separator is part of the text.
+  let start = 2
+  if (!markdown.startsWith('> ')) {
+    const next = markdown.indexOf('\n> ')
+    if (next < 0) return null
+    start = next + 3
   }
-  return null
+  const end = markdown.indexOf('\n', start)
+  return markdown.slice(start, end < 0 ? undefined : end).trim()
 }
 
 export function quoteFields(quote) {

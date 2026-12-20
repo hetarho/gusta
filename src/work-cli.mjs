@@ -1,15 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
-import { workMonitor, monitorText } from './work-monitor.mjs'
-import { readUiLanguage } from './ui-language.mjs'
-import { workStatus, startWork, configureWork, claimWork, claimNextWork, updateWork, releaseWork, submitWork, integrateWork, finishWork, cleanupWork, recoverWork, workBoard, workHistory, syncWork, unlockWork, workBrief } from './work-groups.mjs'
-import { finishReview, releaseReview, updateReview, resumeWork } from './work-review.mjs'
-import { nextWork, claimReviewWaiting } from './work-wait.mjs'
-import { workRun, recoverRunner } from './work-runner.mjs'
-import { workDoctor } from './work-providers.mjs'
-import { workScout } from './work-scout.mjs'
-import { publishWork, publishedLine, workPublish, remoteTwin } from './work-remote.mjs'
-import { pullWork } from './work-pull.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { printJSON } from './cli-json.mjs'
 
 const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work start <name> [--workspace auto|current|new] [--base <ref>] [--branch <branch>] [--path <path>]
@@ -109,17 +100,50 @@ const STOPS = {
   integrate: () => true, sync: () => true, finish: () => true, 'runner-recover': () => true,
   next: (result, options) => WAITS.includes(result.action) || result.reason === 'needs-reviewer' || (!options.autopilot && ['blocked', 'decide'].includes(result.action)),
 }
-const copyOf = (options, result) => publishWork({ targetRoot: options.targetRoot, work: options.work ?? result?.work ?? result?.group, attempt: options.attempt })
+const remote = () => import('./work-remote.mjs')
+const copyOf = async (options, result) => (await remote()).publishWork({ targetRoot: options.targetRoot, work: options.work ?? result?.work ?? result?.group, attempt: options.attempt })
 // A group this clone lacks may be on the remote, left there by another device.
 async function elsewhere(options, id, error) {
-  const twin = id ? await remoteTwin(options, id) : null
+  if (!id) return
+  const { remoteTwin } = await remote()
+  const twin = await remoteTwin(options, id)
   if (twin) error.message += ` 원격 ${twin.remote}에 있습니다: work pull --work ${id}로 받아 이어 가세요.`
 }
 
-const actions = { monitor: workMonitor, doctor: workDoctor, configure: configureWork, 'claim-next': claimNextWork, next: nextWork, resume: resumeWork, 'review-claim': claimReviewWaiting, 'review-finish': finishReview,
-  'review-update': updateReview, 'review-release': releaseReview, run: workRun, 'runner-recover': recoverRunner, scout: workScout, start: startWork, claim: claimWork, status: workStatus, board: workBoard,
-  history: workHistory, sync: syncWork, publish: workPublish, pull: pullWork, brief: workBrief, update: updateWork, submit: submitWork, integrate: integrateWork, finish: finishWork, release: releaseWork,
-  cleanup: cleanupWork, recover: recoverWork, unlock: unlockWork }
+const groups = () => import('./work-groups.mjs')
+const review = () => import('./work-review.mjs')
+const actions = {
+  status: async options => (await import('./work-status.mjs')).workStatus(options),
+  monitor: async options => (await import('./work-monitor.mjs')).workMonitor(options),
+  doctor: async options => (await import('./work-providers.mjs')).workDoctor(options),
+  scout: async options => (await import('./work-scout.mjs')).workScout(options),
+  run: async options => (await import('./work-runner.mjs')).workRun(options),
+  'runner-recover': async options => (await import('./work-runner.mjs')).recoverRunner(options),
+  next: async options => (await import('./work-wait.mjs')).nextWork(options),
+  'review-claim': async options => (await import('./work-wait.mjs')).claimReviewWaiting(options),
+  'review-finish': async options => (await review()).finishReview(options),
+  'review-update': async options => (await review()).updateReview(options),
+  'review-release': async options => (await review()).releaseReview(options),
+  resume: async options => (await review()).resumeWork(options),
+  publish: async options => (await remote()).workPublish(options),
+  pull: async options => (await import('./work-pull.mjs')).pullWork(options),
+  start: async options => (await groups()).startWork(options),
+  configure: async options => (await groups()).configureWork(options),
+  claim: async options => (await groups()).claimWork(options),
+  'claim-next': async options => (await groups()).claimNextWork(options),
+  board: async options => (await groups()).workBoard(options),
+  brief: async options => (await groups()).workBrief(options),
+  history: async options => (await groups()).workHistory(options),
+  sync: async options => (await groups()).syncWork(options),
+  update: async options => (await groups()).updateWork(options),
+  submit: async options => (await groups()).submitWork(options),
+  integrate: async options => (await groups()).integrateWork(options),
+  finish: async options => (await groups()).finishWork(options),
+  release: async options => (await groups()).releaseWork(options),
+  cleanup: async options => (await groups()).cleanupWork(options),
+  recover: async options => (await groups()).recoverWork(options),
+  unlock: async options => (await groups()).unlockWork(options),
+}
 
 async function dispatch(args) {
   if (!args.length || args.includes('--help') || args.includes('-h')) { process.stdout.write(HELP); return }
@@ -178,15 +202,18 @@ async function dispatch(args) {
     // A step that threw still stopped: what it left is published and the error says where it is.
     if (error.missingWork !== undefined && action !== 'pull') await elsewhere(options, error.missingWork, error)
     else if (['submit', 'integrate', 'sync', 'finish'].includes(action)) {
+      const { publishedLine } = await remote()
       const line = publishedLine(await copyOf(options))
       if (Array.isArray(error.details)) error.details.push(line)
     }
     throw error
   } finally { for (const name of signals) process.off(name, abort) }
   if (action === 'monitor' && !options.json) {
+    const { monitorText } = await import('./work-monitor.mjs')
+    const { readUiLanguage } = await import('./ui-language.mjs')
     const text = stripVTControlCharacters(monitorText(result, await readUiLanguage())).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
     process.stdout.write(text + '\n')
-  } else process.stdout.write(`${JSON.stringify(result, withoutLogs, 2)}\n`)
+  } else printJSON(result, withoutLogs)
   if (result.ok === false) process.exitCode = 1
 }
 
@@ -194,7 +221,7 @@ export async function runWorkCLI(args) {
   const json = args.includes('--json')
   try { await dispatch(args) } catch (error) {
     if (!json) throw error
-    process.stdout.write(`${JSON.stringify({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [] }, null, 2)}\n`)
+    printJSON({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [] })
     process.exitCode = 1
   }
 }

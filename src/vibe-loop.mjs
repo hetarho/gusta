@@ -17,7 +17,7 @@ import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { designOf } from './interactive-state.mjs'
 import { readTimings, recordTiming, timingKey, measured, workingTree, taskCheckRows, taskCheckSummary } from './check-cache.mjs'
-import { inspectWork } from './work-groups.mjs'
+import { inspectWork } from './work-status.mjs'
 import { approvedTasks, overlaps, isTestPath } from './work-policy.mjs'
 import { taskRow, closeTasks, updateTaskNext } from './state-doc.mjs'
 import { SESSION_TAG, TASK_ID, EFFORTS } from './spec-format.mjs'
@@ -363,7 +363,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
-    sleep: interruptibleSleep, finishUsageRun,
+    sleep: interruptibleSleep, finishUsageRun, readLimits,
     tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: settings.agents }), ...injected }
@@ -377,8 +377,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
   // loop sees them; a passed reset frees them) and the tools that failed sign-in in this run.
   const signedOut = []
-  const heldLimits = async () => activeLimits(await readLimits(context.runtime), deps.now())
-  const routeFor = async (status, id, recovering = false, { blocked = null, extra = [] } = {}) => routeAgent({ role: 'worker', recommended: runOf(status, id), recovery: recovering, agents, catalog: await loadCatalog(), explicit,
+  const heldLimits = async () => activeLimits(await deps.readLimits(context.runtime), deps.now())
+  const routeFor = async (status, id, recovering = false, { blocked = null, extra = [], recommended = runOf(status, id) } = {}) => routeAgent({ role: 'worker', recommended, recovery: recovering, agents, catalog: await loadCatalog(), explicit,
     blocked: [...(blocked ?? [...limitBlocks(await heldLimits()), ...signedOut]), ...extra], avoid: stalled.get(id) ?? [] })
   let previous = await readJSON(manifest)
   // Per task, the routes whose units ended it unfinished with nothing to show (no commit, no newly
@@ -431,7 +431,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   hours = (deadline - start) / 3600000
   if (hours <= 0) throw new SkillPackageError('--deadline은 미래여야 합니다.')
   if (optionHours !== undefined && (!Number.isFinite(optionHours) || optionHours < 0 || optionHours >= hours)) throw new SkillPackageError('final-reserve-hours: 0 이상 실행 시간 미만이 필요합니다.')
-  const state = await deps.status({ ...options, tag: options.tag })
+  const state = await deps.status({ ...options, tag: options.tag }, options.dryRun ? { previewSession: context } : undefined)
   let plannedBefore = requestDigest && previous?.request?.digest === requestDigest && previous.request.planned
   let selectedIds = requestText ? (plannedBefore ? previous.scope ?? [] : []) : scopeIds
   // --tasks: the run works only these tasks (and what it creates for them). Checked up front, so an
@@ -488,8 +488,15 @@ export async function vibeLoop(options = {}, injected = {}) {
   // a run re-routes every unit at its start).
   if (options.dryRun) {
     const routing = []
-    for (const task of (state.remaining ?? []).filter((row) => !selectedIds || selectedIds.includes(row.id))) {
-      const routed = await routeFor(state, task.id)
+    // Use one limit snapshot for the whole preview. A real dispatch always rechecks.
+    const selection = selectedIds && new Set(selectedIds)
+    const tasks = (state.remaining ?? []).filter(row => !selection || selection.has(row.id))
+    const blocked = tasks.length ? limitBlocks(await heldLimits()) : []
+    const recommendations = new Map()
+    for (const task of tasks) {
+      // Match runOf's first row even when a damaged STATE repeats an ID.
+      if (!recommendations.has(task.id)) recommendations.set(task.id, task.run ?? null)
+      const routed = await routeFor(state, task.id, false, { blocked, recommended: recommendations.get(task.id) })
       routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
     }
     return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopCommand(asked), wait: LAUNCH_WAIT }, modelRequests: 0 }

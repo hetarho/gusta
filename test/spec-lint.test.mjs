@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -727,6 +727,22 @@ test('긴 chg 요약은 검토 후보다', async () => {
   await withFixture({ arch: wordy }, async (root) => {
     const result = await lintSpec({ targetRoot: root })
     assert.ok(result.reviewHints.some((h) => h.includes('chg r2') && h.includes('요약이')))
+  })
+})
+
+test('완료 문서를 병렬로 읽어도 잘못된 상태와 빈 결과를 파일 순서대로 보고한다', async () => {
+  const done = { 'T001.scaffold.md': T001 }
+  for (let i = 0; i < 32; i++) {
+    const file = `T${100 + i}.example.md`
+    done[file] = `> st:todo\n\n## result\n${i % 2 ? 'ok\n## result\n' : ''}`
+  }
+  await withFixture({ done }, async root => {
+    const names = (await readdir(path.join(root, 'spec/tasks/done'))).filter(name => name.endsWith('.example.md'))
+    const { errors, warnings } = await lintSpec({ targetRoot: root })
+    const files = messages => messages.flatMap(message => message.match(/^tasks\/done\/([^:]+):/)?.slice(1) ?? [])
+    assert.deepEqual(files(errors), names)
+    assert.deepEqual(files(warnings), names)
+    assert.equal(names.length, 32)
   })
 })
 

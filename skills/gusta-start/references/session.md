@@ -12,7 +12,7 @@
 
 - 사용자의 마감 시각은 시간대를 확인해 `--deadline '<ISO with Z or offset>'`으로 넘긴다. `--final-reserve-hours`는 마감 전 검증·수정·CI 예약 **길이**이며 마감 시각이 아니다(생략하면 CLI가 실측으로 정한다). 시작 응답/status의 실제 deadline·workDeadline·예약 시간을 확인한 뒤에만 마감이 설정됐다고 말한다.
 - 맡길 태스크는 `--tasks '<T### ...>'`로 넘긴다(next 줄에 기대지 않음, 끝나면 `scope-done`). 단위 상한은 `--timeout-ms`(기본 1시간, explore는 timebox+30분), `--permission-mode`는 사용자가 그 실행만 바꿀 때 넘긴다. 실제 실행 권한은 시작 probe로 확인한다.
-- 단위 배정은 CLI가 태스크 `run:`과 SETTINGS `agents`로 정한다. 시작 전 `--dry-run`의 `routing`(task·recommended·run·source)을 실행 정보로 보여 주고, `--provider`·`--model`·`--effort`는 사용자가 실행 전체를 고정할 때만 넘긴다.
+- 단위 배정은 CLI가 태스크 `run:`과 SETTINGS `agents`로 정한다. 시작 전 `--dry-run --compact`의 `routing`(tasks·recommended·run·source)을 실행 정보로 보여 주고, `--provider`·`--model`·`--effort`는 사용자가 실행 전체를 고정할 때만 넘긴다.
 - 지침이 작성 도구와 다른 리뷰를 요구하면 `--review risky|all`을 넘긴다.
 - 실행 중 마감·예약·push 설정 변경, 즉시 취소, 단위 완료 후 정지는 [실행 중 제어·복구](loop-control.md)를 따른다.
 

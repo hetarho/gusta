@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
+import { printJSON } from './cli-json.mjs'
 import { SETTINGS, SETTINGS_FILE, globalSettingsFile, settingsRoot, vibeSettings } from './settings.mjs'
 
 const HELP_EN = `gusta config [--global | --target <path>] [--json]
@@ -63,7 +64,6 @@ function parseConfig(args) {
   return { action, key, options }
 }
 
-const printJSON = result => process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
 
 export async function runConfigCLI(args, interactive = true) {
   if (args.includes('-h') || args.includes('--help')) {

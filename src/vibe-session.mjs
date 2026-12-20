@@ -17,19 +17,21 @@ const fail = (message, details = []) => { throw new SkillPackageError(message, d
 // unborn: also a Git repository without a commit yet (branch is the unborn branch's name). Session
 // coordination needs no commit — its branch is an orphan — so its commands pass true; everything
 // that moves code needs HEAD and keeps the default.
-export async function vibeSession(options = {}, { unborn = false } = {}) {
+export async function vibeSession(options = {}, { unborn = false, state: stateText } = {}) {
   const workspace = options.inspection ?? await inspectWorkspace(options)
   if (!workspace.git || (!workspace.git.head && !unborn)) fail('커밋이 있는 Git checkout이 필요합니다.')
   const root = workspace.git.root
-  const state = await readFile(path.join(root, 'spec/STATE.md'), 'utf8').catch((error) => {
+  const state = stateText !== undefined ? stateText : await readFile(path.join(root, 'spec/STATE.md'), 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return null
     throw error
   })
-  const settings = await readSettings({ root })
-  const remotes = (await git(root, ['remote'])).split('\n').map((line) => line.trim()).filter(Boolean)
+  const [settings, remoteList, fallback] = await Promise.all([
+    readSettings({ root }, state), git(root, ['remote']), defaultBranch(root, workspace.git.worktrees),
+  ])
+  const remotes = remoteList.split('\n').map((line) => line.trim()).filter(Boolean)
   const remote = options.remote ?? (remotes.includes('origin') ? 'origin' : remotes[0] ?? null)
   if (options.remote && !remotes.includes(options.remote)) fail(`원격이 없습니다: ${options.remote}`)
-  const branches = branchPlan(settings.values, { branch: workspace.git.branch, defaultBranch: await defaultBranch(root) })
+  const branches = branchPlan(settings.values, { branch: workspace.git.branch, defaultBranch: fallback })
   const yammy = yammyBranch(workspace.git.branch)
   if (yammy) {
     const coord = `gusta-${workspace.git.branch.replaceAll('/', '-')}`

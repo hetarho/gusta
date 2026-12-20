@@ -6,6 +6,7 @@ import { toolkitHarvest, toolkitLint } from './toolkit-author.mjs'
 import { MANIFEST_GUIDE } from './toolkit-manifest.mjs'
 import { toolkitVerify } from './toolkit-verify.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { printJSON } from './cli-json.mjs'
 
 const HELP = `툴킷 (묶어 둔 태스크 템플릿을 프로젝트에 설치해 /gusta start가 맡아 실행하게 한다)
   toolkit add <path> [--answers <json 파일>] [--bind <ID>-<n>] [--secret <ENV>=<값> ...] [--dry-run]
@@ -219,7 +220,7 @@ async function dispatch(args) {
   }
   const interactive = ['add', 'update'].includes(action) && !options.json && !options.dryRun && process.stdin.isTTY
   const result = await actions[action](options, interactive ? { ask: terminalAsk() } : {})
-  if (options.json || action === 'verify') process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+  if (options.json || action === 'verify') printJSON(result)
   else printers[action](result)
   if (result.ok === false) process.exitCode = 1
 }
@@ -228,7 +229,7 @@ export async function runToolkitCLI(args) {
   const json = args.includes('--json') || args[0] === 'verify'
   try { await dispatch([...args]) } catch (error) {
     if (!json || !(error instanceof SkillPackageError)) throw error
-    process.stdout.write(`${JSON.stringify({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [] }, null, 2)}\n`)
+    printJSON({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [] })
     process.exitCode = 1
   }
 }

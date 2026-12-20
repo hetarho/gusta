@@ -43,6 +43,23 @@ test('showMany shows on its own exactly what the batch could not answer', async 
   assert.deepEqual(shown, ['c:dir.md'])
 })
 
+test('showMany limits Git processes when a whole batch fails and preserves input order', async () => {
+  const specs = Array.from({ length: 80 }, (_, i) => `commit:${i}.md`)
+  let active = 0, peak = 0
+  const result = await showMany('/repo', specs, {
+    batch: async () => { throw new Error('too large') },
+    show: async spec => {
+      peak = Math.max(peak, ++active)
+      if (spec !== specs[1]) await new Promise(resolve => setImmediate(resolve))
+      active--
+      return spec
+    },
+  })
+  assert.deepEqual(result, specs)
+  assert.ok(peak > 1 && peak <= 4)
+  assert.equal(active, 0)
+})
+
 test('showMany equals git show for blobs, missing paths, trees and odd names in a real repository', async (t) => {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-batch-')))
   t.after(() => rm(temporary, { recursive: true, force: true }))

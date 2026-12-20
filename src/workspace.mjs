@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { access, readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { readInOrder } from './read-in-order.mjs'
 
 const execute = promisify(execFile)
 const gitEnv = () => ({ ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' })
@@ -145,7 +146,9 @@ export async function gitOperation(root, { run = git, batch = gitInput, present 
 
 export async function showMany(cwd, specs, { batch = gitInput, show = (spec) => git(cwd, ['show', spec], [128]) } = {}) {
   const answers = await batchShow(cwd, specs, batch)
-  return Promise.all(answers.map((answer, index) => answer === undefined ? show(specs[index]) : answer))
+  if (!answers.includes(undefined)) return answers
+  // A failed batch can leave every item for Git. Each subprocess opens several pipes.
+  return readInOrder(answers, (answer, index) => answer === undefined ? show(specs[index]) : answer, 4)
 }
 
 function parseWorktrees(output) {
