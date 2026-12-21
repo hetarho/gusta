@@ -11,16 +11,16 @@ import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
 export const TRANSFER_TIMEOUT_MS = 30 * 60_000
-// Push and fetch carry work content of any size, so the short ceiling would kill a healthy transfer.
-// They get a long one, and a dead connection still ends early: HTTP when the rate stays low (a server
-// silently indexing a big pack sends only tiny keepalives, so the window is minutes, not one), ssh when keepalives go unanswered.
-export function remoteCall(args, env) {
-  if (!['push', 'fetch'].includes(args[0])) return { args, timeout: REMOTE_TIMEOUT_MS, env }
-  return { args: ['-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=300', ...args], timeout: TRANSFER_TIMEOUT_MS,
-    env: env.GIT_SSH_COMMAND ? { ...env, GIT_SSH_COMMAND: `${env.GIT_SSH_COMMAND} -o ServerAliveInterval=15 -o ServerAliveCountMax=4` } : env }
+// Remote calls get the short limit. A caller that sends work content of any size passes a longer one, and a
+// dead connection still ends early: HTTP when the rate stays low (a server silently indexing a big pack sends
+// only tiny keepalives, so the window is minutes, not one), ssh when the connection or its keepalives go unanswered.
+export function remoteCall(args, env, timeoutMs = REMOTE_TIMEOUT_MS) {
+  if (timeoutMs <= REMOTE_TIMEOUT_MS) return { args, timeout: timeoutMs, env }
+  return { args: ['-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=300', ...args], timeout: timeoutMs,
+    env: env.GIT_SSH_COMMAND ? { ...env, GIT_SSH_COMMAND: `${env.GIT_SSH_COMMAND} -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4` } : env }
 }
-export const runRemote = async (context, args, signal) => {
-  const call = remoteCall(args, remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()))
+export const runRemote = async (context, args, signal, { timeoutMs } = {}) => {
+  const call = remoteCall(args, remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()), timeoutMs)
   return (await execute('git', ['-C', context.root, ...call.args], { encoding: 'utf8', timeout: call.timeout, signal, env: call.env })).stdout
 }
 
@@ -35,14 +35,16 @@ export function workCopyRefusal(context) {
 
 // Ready submissions and the loop's closing report use the same non-forcing work-branch push.
 // The participant's pinned commit may differ from HEAD by the time the remote answers.
+// transferMs: the push's time limit (a work copy can be large); every other call keeps the short one.
 export async function publishSessionBranch(context, injected = {}) {
   const { branch } = context, early = workCopyRefusal(context)
   if (early) return early
   const refused = { pushed: false, reason: 'not-a-session-branch', branch }
   const head = injected.head ?? (await git(context.root, ['rev-parse', 'HEAD'])).trim()
   const target = { remote: context.remote, branch, head }
-  let step = []
-  const remote = injected.remote ?? ((args) => runRemote(context, args)), run = (args) => remote(step = args)
+  let limit = REMOTE_TIMEOUT_MS
+  const remote = injected.remote ?? ((args, options) => runRemote(context, args, undefined, options))
+  const run = (args, timeoutMs = REMOTE_TIMEOUT_MS) => { limit = timeoutMs; return remote(args, { timeoutMs }) }
   try {
     // Check the actual remote even for a managed-looking branch. A retry at
     // the same commit can reuse the advertised tip without a second push.
@@ -54,12 +56,12 @@ export async function publishSessionBranch(context, injected = {}) {
       if ((await leakedCommits(context.root, null, head, secrets, { remote: context.remote })).length) {
         return { pushed: false, reason: 'secret-leak', ...target }
       }
-      await run(['push', '--quiet', '--no-follow-tags', context.remote, `${head}:${ref}`])
+      await run(['push', '--quiet', '--no-follow-tags', context.remote, `${head}:${ref}`], injected.transferMs)
     }
   } catch (error) {
     // A killed Git leaves only "Command failed" and an empty stderr; name the timeout so the report shows the cause.
     const text = String(error.stderr || error.message).trim().slice(-400)
-    return { pushed: false, reason: 'push-failed', ...target, error: error.killed ? `timed out after ${remoteCall(step, {}).timeout / 1000} s: ${text}` : text }
+    return { pushed: false, reason: 'push-failed', ...target, error: error.killed ? `timed out after ${limit / 1000} s: ${text}` : text }
   }
   return { pushed: true, ...target }
 }
@@ -79,6 +81,6 @@ export async function retrySessionPush(options) {
   }
   // The loop's work copy is its branch, then its kept snapshots and ladder (loop-remote.mjs imports this module).
   const { withRecord, portable } = await import('./loop-remote.mjs')
-  const sessionBranch = (await withRecord(context, await publishSessionBranch(context, { head: copy.head }), { tag, record: portable(state, context.branch) })).receipt
+  const sessionBranch = (await withRecord(context, await publishSessionBranch(context, { head: copy.head, transferMs: TRANSFER_TIMEOUT_MS }), { tag, record: portable(state, context.branch) })).receipt
   return { schemaVersion: 1, ok: sessionBranch.pushed && sessionBranch.record?.pushed !== false, sessionBranch }
 }

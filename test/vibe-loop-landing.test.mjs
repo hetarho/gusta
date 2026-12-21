@@ -7,7 +7,7 @@ import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 import { vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
 import { vibeSession } from '../src/vibe.mjs'
-import { vibeLoop } from '../src/vibe-loop.mjs'
+import { vibeLoop, unitTransferMs } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { holdIntegration, waitIntegrationChange } from '../src/loop-integration.mjs'
@@ -154,28 +154,42 @@ test('a disabled session copy, protected branches and missing remotes never rece
   assert.deepEqual(await publishSessionBranch({ ...context('gusta/start/x'), remote: null }), { pushed: false, reason: 'no-remote' })
 })
 
-test('pushes and fetches get a transfer ceiling with stall detection, other remote calls keep the short limit', () => {
+test('only a caller that passes a transfer limit gets it, with stall detection on the connection', () => {
   const env = remoteEnv({}, 'ssh -i key')
-  for (const command of ['push', 'fetch']) {
-    const call = remoteCall([command, '--quiet', 'origin'], env)
-    assert.equal(call.timeout, TRANSFER_TIMEOUT_MS)
-    assert.ok(TRANSFER_TIMEOUT_MS > REMOTE_TIMEOUT_MS)
-    assert.deepEqual(call.args.slice(-3), [command, '--quiet', 'origin'])
-    assert.ok(call.args.indexOf('http.lowSpeedLimit=1000') < call.args.indexOf(command) && call.args.includes('-c'))
-    assert.match(call.env.GIT_SSH_COMMAND, /^ssh -i key -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4$/)
-  }
-  assert.deepEqual(remoteCall(['ls-remote', 'origin'], env), { args: ['ls-remote', 'origin'], timeout: REMOTE_TIMEOUT_MS, env })
-  assert.equal(remoteCall(['push', 'origin'], remoteEnv({ GIT_SSH: '/bin/custom' })).env.GIT_SSH_COMMAND, undefined)
+  for (const args of [['push', '--quiet', 'origin'], ['fetch', 'origin'], ['ls-remote', 'origin']]) assert.deepEqual(remoteCall(args, env), { args, timeout: REMOTE_TIMEOUT_MS, env })
+  const call = remoteCall(['push', '--quiet', 'origin'], env, TRANSFER_TIMEOUT_MS)
+  assert.deepEqual(call.args, ['-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=300', 'push', '--quiet', 'origin'])
+  assert.equal(call.timeout, TRANSFER_TIMEOUT_MS)
+  assert.equal(call.env.GIT_SSH_COMMAND, 'ssh -i key -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4')
+  const custom = remoteEnv({ GIT_SSH: '/bin/custom' })
+  assert.equal(remoteCall(['push', 'origin'], custom, TRANSFER_TIMEOUT_MS).env, custom)
 })
 
-test('a session push killed by its timeout says so in the recorded error', async () => {
+test('a session push takes its caller\'s limit, the remote check keeps the short one, and a killed push names its limit', async () => {
   const context = { root: '/nowhere', remote: 'origin', branch: 'gusta/start/x', branches: { land: 'delivery', coord: 'ledger', sessionPush: true } }
-  const sent = await publishSessionBranch(context, { head: 'a'.repeat(40), remote: async ([command]) => {
-    if (command === 'ls-remote') return ''
-    throw Object.assign(new Error('Command failed: git push'), { killed: true, signal: 'SIGTERM', stderr: '' })
-  } })
-  assert.equal(sent.reason, 'push-failed')
-  assert.equal(sent.error, `timed out after ${TRANSFER_TIMEOUT_MS / 1000} s: Command failed: git push`)
+  const head = 'a'.repeat(40)
+  const limits = async (transferMs) => {
+    const seen = []
+    const sent = await publishSessionBranch(context, { head, transferMs, remote: async ([command], { timeoutMs }) => { seen.push([command, timeoutMs]); return '' } })
+    assert.equal(sent.pushed, true)
+    return seen
+  }
+  assert.deepEqual(await limits(), [['ls-remote', REMOTE_TIMEOUT_MS], ['push', REMOTE_TIMEOUT_MS]])
+  assert.deepEqual(await limits(TRANSFER_TIMEOUT_MS), [['ls-remote', REMOTE_TIMEOUT_MS], ['push', TRANSFER_TIMEOUT_MS]])
+  for (const [transferMs, seconds] of [[undefined, 30], [600_000, 600]]) {
+    const sent = await publishSessionBranch(context, { head, transferMs, remote: async ([command]) => {
+      if (command === 'ls-remote') return ''
+      throw Object.assign(new Error('Command failed: git push'), { killed: true, signal: 'SIGTERM', stderr: '' })
+    } })
+    assert.deepEqual([sent.reason, sent.error], ['push-failed', `timed out after ${seconds} s: Command failed: git push`])
+  }
+})
+
+test('a copy inside the run fits before the closing window, within the transfer limit and never under the short one', () => {
+  assert.equal(unitTransferMs(5 * 60_000), 5 * 60_000)
+  assert.equal(unitTransferMs(10 * 3_600_000), TRANSFER_TIMEOUT_MS)
+  assert.equal(unitTransferMs(1000), REMOTE_TIMEOUT_MS)
+  assert.equal(unitTransferMs(-60_000), REMOTE_TIMEOUT_MS)
 })
 
 // A unit that starts a long job outside the session and leaves the task waiting on it.

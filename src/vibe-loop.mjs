@@ -43,7 +43,8 @@ import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance, renderAgentAcceptance } from './agent-acceptance.mjs'
 import { failedGateChecks, holdIntegration, integrationTips, releaseTaskFiles } from './loop-integration.mjs'
-import { publishSessionBranch } from './session-publish.mjs'
+import { publishSessionBranch, TRANSFER_TIMEOUT_MS } from './session-publish.mjs'
+import { REMOTE_TIMEOUT_MS } from './coord-branch.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
 import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
@@ -105,6 +106,9 @@ export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split 
 export const EXPLORE_EXIT_MS = 30 * 60000
 // Closer to the closing window than this, a new unit would only be cut: the window opens instead.
 export const MIN_UNIT_MS = 10 * 60000
+// A work copy sent inside the run may use the time left before the closing window (never less than the short
+// remote limit), so a slow upload cannot eat the closing reserve. The closing copy gets the whole transfer limit.
+export const unitTransferMs = (leftMs) => Math.max(REMOTE_TIMEOUT_MS, Math.min(TRANSFER_TIMEOUT_MS, leftMs))
 export const timeboxMs = (value) => {
   const match = String(value ?? '').match(/^(\d+(?:\.\d+)?)(m|h)$/)
   return match ? Number(match[1]) * (match[2] === 'h' ? 3600000 : 60000) : null
@@ -409,7 +413,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         // the kept snapshots and the ladder go to the remote now, where another device can go on.
         let sessionBranch = null
         if (deps.integration) {
-          const branch = state.secretLeak ? { pushed: false, reason: 'secret-leak' } : await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
+          const branch = state.secretLeak ? { pushed: false, reason: 'secret-leak' } : await deps.publishSession(context, { transferMs: TRANSFER_TIMEOUT_MS }).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
           const sent = (await withRecord(context, branch, { tag: options.tag, record: portable(state, context.branch), publish: deps.publishCopy })).receipt
           const failed = [sent, sent.record].some((part) => part?.reason === 'push-failed')
           sessionBranch = { ...sent, at: new Date().toISOString(), ...(failed ? { nextAction: `From the session worktree, check remote access and retry with vibe session publish --tag ${options.tag}` } : {}) }
@@ -1262,7 +1266,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   let copied = null, elsewhere = false
   const publishSession = async (at, there = null) => {
     if (secretLeak) return { pushed: false, reason: 'secret-leak' }
-    const branch = there ?? await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
+    const transferMs = at === 'close' ? TRANSFER_TIMEOUT_MS : unitTransferMs(deadline - reserve.ms - deps.now())
+    const branch = there ?? await deps.publishSession(context, { transferMs }).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
     const { receipt: sent, copy } = await withRecord(context, branch, { tag: options.tag, record: portable(snapshot(), context.branch), last: copied, publish: deps.publishCopy })
     copied = copy
     elsewhere ||= copy?.reason === 'remote-ahead'
