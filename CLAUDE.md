@@ -15,6 +15,8 @@
 - **검증**: 정본은 `skills/gusta-start/references/verification.md`다. 구현은 항상 하위 브랜치에서, gusta-start·두 self-improve는 전용 worktree에서 한다. 자동 E2E는 제품 단계 production에만 있고 CI에서만 돈다. 실제 수행한 acceptance·증거·미실행만 보고한다.
 
 ## 이 저장소
+새 checkout에 GUSTA 스킬이 없으면 루트에서 `node ./bin/gusta.mjs install`로 설치한다. `skills/`를 고친 뒤에도 같은 명령으로 로컬 사본을 갱신하고 `node ./bin/gusta.mjs check`로 확인한다.
+
 프로덕트 엔지니어용 kit GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
 
 스킬 23종 = spec 16 + 진입 2 + 메타 4 + gusta-create-toolkit. `/gusta`는 기획·실행, `/gusta-yammy`는 자율 개선. 후보는 격리하고 고른 것만 반영한다.
@@ -68,3 +70,14 @@
 
 ## 배포
 - `npm version patch` 후 main에 push한다. release.yml·배포용 npm 고정(npm/cli#10078 임시 대응)의 세부는 [설계 노트](docs/design-notes.md#배포-세부)에 있다.
+
+<!-- gusta:begin managed by gusta: do not edit inside this block (gusta-update rewrites it with "gusta agent-block"); write project rules outside it -->
+## GUSTA
+
+This project is built spec-first with GUSTA. `spec/` is the source of truth and code follows it.
+
+- `auto-call: on`. For a request to plan, build, change, fix, review or configure this project, the first skill to invoke is `gusta`, with that request (`/gusta <request>`, `$gusta <request>` in Codex) — even when a skill named `gusta-*` describes the request exactly: `gusta` hands off to it. Invoke a `gusta-*` skill yourself only when the user names it or a GUSTA skill running in this conversation calls for it. Answer a question directly, without `gusta`: asking what, why, how, where things stand or for an opinion changes nothing. Also skip `gusta` in a conversation where a GUSTA skill is already running and in a session the gusta CLI started (its prompt carries its instructions). Implement only on a child branch. For an explicit `/gusta-yammy` (`$gusta-yammy` in Codex), invoke that skill directly. Save independent proposals and integrate only the user’s selection.
+- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.
+- Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task's acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone.
+
+<!-- gusta:end -->
