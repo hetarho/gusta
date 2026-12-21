@@ -20,7 +20,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 1 | 1 | - | 0 |
+| ARCH | 2 | 2 | - | 0 |
 
 ## tasks
 | id | title | ssot | dep | st |

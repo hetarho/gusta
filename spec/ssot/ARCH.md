@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r1 | Development and verification rules for the GUSTA kit.
+> r2 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -16,6 +16,7 @@ gusta-first: [1, 3, 5]
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
   - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
+  - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
 - ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
@@ -25,7 +26,7 @@ gusta-first: [1, 3, 5]
   - Keep task state in the checkout and session coordination on the configured coordination branch through the CLI.
   - Use SETTINGS for branch and version policy. Only selected, independently reviewed Yammy candidates may land.
 - ARCH-5 [o] Verification
-  - prepare: `node ./bin/gusta.mjs install`
+  - prepare: `node ./bin/gusta.mjs check`
   - task, before each done commit: `node ./bin/gusta.mjs lint`
   - batch, before code push or final completion: `XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check`
   - CI, after code push: GitHub Actions CI on pull requests and pushes to the release branch
@@ -35,4 +36,5 @@ gusta-first: [1, 3, 5]
 - ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
 
 ## chg
+- r2 261221 ARCH-2+ ARCH-5✎ Install local copies in each new worktree → verify the committed copies.
 - r1 261221 Capture the existing kit architecture and configure fresh worktrees.
