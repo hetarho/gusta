@@ -11,6 +11,8 @@ import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
 import { closeTasks, taskRow } from '../src/state-doc.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
+import { withSt } from '../src/task-doc.mjs'
+import { quoteFields, quoteLine } from '../src/spec-format.mjs'
 import { startWork, claimWork, workBoard } from '../src/work-groups.mjs'
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 
@@ -74,6 +76,18 @@ test('start and done write st wherever it sits in the quote line', async (t) => 
   const closed = await run(root, 'done', 'T001', { tag: 'ab12' })
   assert.equal(closed.st, 'done@261020')
   assert.match(await read(root, 'spec/tasks/done/T001.example.md'), /^> ssot:ARCH-1 \| st:done@261020 \| base:ARCH@1/m)
+})
+
+test('withSt rewrites the st the readers see when the quote line repeats it', async (t) => {
+  const dup = '# T001\r\n> ssot:ARCH-1 | st:blocked@261019 | base:ARCH@1 | dep:- | st:todo\r\nbody\r\n'
+  const written = withSt(dup, 'doing@261020.ab12')
+  assert.equal(quoteFields(quoteLine(written)).get('st'), 'doing@261020.ab12')
+  assert.equal(written, dup.replace('st:todo', 'st:doing@261020.ab12'))
+  const { root } = await fixture(t)
+  const file = 'spec/tasks/T001.example.md'
+  await edit(root, file, (text) => text.replace('> st:todo | ssot:ARCH-1 |', '> ssot:ARCH-1 | st:blocked@261019 |').replace('touches:src/', 'touches:src/ | st:todo'))
+  await run(root, 'start', 'T001', { tag: 'ab12' })
+  assert.equal(quoteFields(quoteLine(await read(root, file))).get('st'), 'doing@261020.ab12')
 })
 
 test('start refuses unfinished deps and tasks that are not todo', async (t) => {
