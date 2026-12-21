@@ -4,7 +4,15 @@ import { access, mkdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
 
-export const withSt = (content, st) => content.replace(/^> st:[^|]+\|/m, `> st:${st} |`)
+// st may sit in any field of the quote line quoteLine reads (the first `> ` line); the other fields stay as written.
+export function withSt(content, st) {
+  const start = content.startsWith('> ') ? 0 : content.indexOf('\n> ') + 1
+  if (!start && !content.startsWith('> ')) return content
+  let end = content.indexOf('\n', start)
+  if (end < 0) end = content.length
+  const line = content.slice(start, end).replace(/((?:^>|\|)\s*st\s*:)[^|]*?(\s*)(?=\||$)/, (_, head, tail) => `${head}${st}${tail}`)
+  return content.slice(0, start) + line + content.slice(end)
+}
 
 // Replace `- <key>:` inside ## result, or append it there.
 export function withResultLine(content, key, value) {

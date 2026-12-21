@@ -63,6 +63,19 @@ test('start keeps a remote claim on the STATE row and only completes the task fi
   assert.deepEqual(started.files, ['spec/tasks/T002.example.md'])
 })
 
+test('start and done write st wherever it sits in the quote line', async (t) => {
+  const { root } = await fixture(t)
+  const file = 'spec/tasks/T001.example.md'
+  await edit(root, file, (text) => text.replace('> st:todo | ssot:ARCH-1 |', '> ssot:ARCH-1 | st:todo |'))
+  const started = await run(root, 'start', 'T001', { tag: 'ab12' })
+  assert.deepEqual([started.changed, started.files], [true, [file, 'spec/STATE.md']])
+  assert.match(await read(root, file), /^> ssot:ARCH-1 \| st:doing@261020\.ab12 \| base:ARCH@1 \| dep:- \| touches:src\/$/m)
+  await edit(root, file, finish)
+  const closed = await run(root, 'done', 'T001', { tag: 'ab12' })
+  assert.equal(closed.st, 'done@261020')
+  assert.match(await read(root, 'spec/tasks/done/T001.example.md'), /^> ssot:ARCH-1 \| st:done@261020 \| base:ARCH@1/m)
+})
+
 test('start refuses unfinished deps and tasks that are not todo', async (t) => {
   const { root } = await fixture(t)
   await edit(root, 'spec/tasks/T002.example.md', (text) => text.replace('dep:-', 'dep:T001'))
