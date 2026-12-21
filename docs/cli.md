@@ -8,7 +8,7 @@
 
 - **Ctrl+N**으로 새 대화를 만들고 **Ctrl+R**로 이전 대화를 엽니다. **Ctrl+P**로 제공자를 변경하면 같은 기기의 같은 프로젝트에서 대화 목록과 문답을 유지합니다. 캐시는 이어지지 않으며 다음 질문을 보낼 때 최근 문답이 전달됩니다. 새 대화를 열면 이전 문답은 전달하지 않습니다.
 - **Tab**으로 채팅 메뉴를 열고 **Ctrl+G**로 구현을 맡기세요. 작업 범위를 확인한 다음 실제 배정을 승인합니다. [터미널 안내](terminal.md)
-- **Choices**에서 스케치, 쇼케이스, Yammy 후보를 고르세요. 다른 기기에서는 같은 저장소의 **Choices**를 새로 고치거나 `gusta choices serve`로 브라우저를 여세요. [동기화와 정리](choices.md)
+- **Choices**에서 스케치, 쇼케이스, Yammy 후보를 고르세요. 맞는 안이 없으면 직접 묻거나 모두 버리고 새 후보를 받거나 기획을 끝낼 수 있습니다. 다른 기기에서는 같은 저장소의 **Choices**를 새로 고치거나 `gusta choices serve`로 브라우저를 여세요. [동기화와 정리](choices.md)
 - 새 버전이 있으면 홈에 **F2** 안내가 나타납니다. 업데이트를 선택하면 지원되는 전역 npm 설치를 갱신합니다. 적용하려면 `gusta`를 다시 실행하세요. `GUSTA_NO_UPDATE_CHECK=1`로 조회를 끌 수 있습니다.
 
 터미널에서 `npm install -g @haeram/gusta@latest` 후 `gusta`를 실행하세요. [VS Code 확장](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)에서는 **GUSTA: Install or Update Global CLI**를 선택하세요. 처음에 언어와 도구, 권한을 고르고 `gusta setup`으로 다시 설정합니다.

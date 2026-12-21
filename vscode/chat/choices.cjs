@@ -40,7 +40,7 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
 
   async function request({ action, request, id, revision, selected }) {
     if (!available() || !Number.isSafeInteger(request) || request < 0 || pending.has(request)) return
-    if (!['list', 'preview', 'select', 'clear', 'prepare', 'dismiss'].includes(action)) return
+    if (!['list', 'preview', 'select', 'clear', 'prepare', 'dismiss', 'discard'].includes(action)) return
     if (writing || pending.size >= 4) return fail(request, busy())
     const frame = { type: 'choices', request, action }
     if (action !== 'list' && !(action === 'preview' && id === undefined)) {
@@ -69,14 +69,17 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
         }
       }
       if (action === 'prepare' && (group.kind !== 'yammy' || !group.selected.length)) return fail(request, busy())
-      if (action === 'prepare' && !group.prepared || action === 'dismiss') {
-        const prepare = action === 'prepare'
-        const accept = prepare ? t('Prepare', '검토 준비') : t('Archive', '보관')
-        const question = prepare ? t('Prepare the saved changes for review?', '저장한 변경을 검토할까요?') : t('Archive this set?', '이 목록을 보관할까요?')
-        const effect = prepare
-          ? t('GUSTA will create an isolated worktree. Your current branch stays unchanged.', '별도 작업 폴더를 만듭니다. 현재 브랜치는 변경하지 않습니다.')
-          : t('This removes the set from Choices and keeps the work.', '선택 목록에서 숨기고 작업 결과는 남깁니다.')
-        const detail = [id, group.title, ...group.options.filter(o => group.selected.includes(o.id)).map(o => '• ' + o.title), '', effect].join('\n')
+      const [accept, question, effect] = {
+        prepare: [t('Prepare', '검토 준비'), t('Prepare the saved changes for review?', '저장한 변경을 검토할까요?'),
+          t('GUSTA will create an isolated worktree. Your current branch stays unchanged.', '별도 작업 폴더를 만듭니다. 현재 브랜치는 변경하지 않습니다.')],
+        dismiss: [t('Archive', '보관'), t('Archive this set?', '이 목록을 보관할까요?'),
+          t('This removes the set from Choices and keeps the work.', '선택 목록에서 숨기고 작업 결과는 남깁니다.')],
+        discard: [t('Discard all', '모두 버리기'), t('Discard every option in this set?', '이 목록의 후보를 모두 버릴까요?'),
+          t('Choices closes this set, on your other devices too when it is shared. This step deletes no files or branches.', '이 목록을 Choices에서 닫습니다. 공유 중이면 다른 기기에서도 닫힙니다. 이 단계에서는 파일과 브랜치를 지우지 않습니다.')],
+      }[action] ?? []
+      if (accept && !(action === 'prepare' && group.prepared)) {
+        const shown = action === 'discard' ? group.options : group.options.filter(o => group.selected.includes(o.id))
+        const detail = [id, group.title, ...shown.map(o => '• ' + o.title), '', effect].join('\n')
         writing = true
         let answer
         try { answer = await vscode.window.showWarningMessage(question, { modal: true, detail }, accept) }

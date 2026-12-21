@@ -4,7 +4,7 @@
 // unrelated sets but must never carry a draft to changed candidates.
 function choiceGallery() {
   const sets = $('#sets'), cards = $('#cards'), bar = $('#saveBar'), notice = $('#choiceNotice')
-  const drafts = new Map()
+  const drafts = new Map(), asks = new Map()
   let ready = false, selected = '', groups = [], warnings = [], request = Date.now(), action, timer
   const current = () => groups.find(group => group.id === selected)
   const kind = group => ({ sketch: t('Sketch', '스케치'), showcase: t('Showcase', '쇼케이스'), yammy: 'Yammy' })[group.kind]
@@ -13,6 +13,14 @@ function choiceGallery() {
     node.onclick = click
     return node
   }
+  const question = group => ({
+    sketch: t('Which options should we keep?', '어떤 안을 남길까요?'),
+    showcase: t('Which approach should we build?', '어떤 방식으로 만들까요?'),
+    yammy: t('Which improvements should we apply?', '어떤 개선을 반영할까요?'),
+  })[group.kind]
+  // Only validated identifiers reach the chat, never text from the catalog.
+  const reference = group => /^(sketch|showcase|yammy):[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(group?.id) &&
+    group.id.split(':')[0] === group.kind && /^[a-f0-9]{64}$/.test(group.revision) ? group.id + ', revision ' + group.revision : ''
   function report(text, error = false) {
     notice.textContent = text
     notice.classList.toggle('warn', error)
@@ -24,14 +32,14 @@ function choiceGallery() {
     cards.inert = bar.inert = !!sending
     $('#gallery').setAttribute('aria-busy', String(!!sending))
   }
-  function run(next, picked) {
+  // `after` is the chat request to send once the CLI confirms the set.
+  function run(command, picked, after) {
     if (!ready || action) return
     const group = current()
-    const command = next === 'continue' ? 'list' : next
     const ref = command === 'list' || !group ? {} : { id: group.id, revision: group.revision }
-    action = { command, handoff: next === 'continue' ? group : null }
+    action = { command, after }
     busy(true)
-    report(next === 'list' ? t('Refreshing choices…', '선택 목록을 불러오는 중…') : t('Working…', '처리 중…'))
+    report(command === 'list' && !after ? t('Refreshing choices…', '선택 목록을 불러오는 중…') : t('Working…', '처리 중…'))
     send('choices', { request: ++request, action: command, ...ref, ...(picked ? { selected: picked } : {}) })
     timer = setTimeout(() => {
       action = null
@@ -52,16 +60,25 @@ function choiceGallery() {
     $('#pendingChoices').onclick = () => { select(first.id); panel.openGallery() }
   }
   function canContinue() {
-    if (!pending && !state.active && !state.approval && state.connection === 'ready') return true
-    report(t('Wait for the current reply, then try again.', '진행 중인 응답이 끝난 뒤 다시 누르세요.'), true)
-    return false
+    if (pending || state.active || state.approval || state.connection !== 'ready') {
+      report(t('Wait for the current reply, then try again.', '진행 중인 응답이 끝난 뒤 다시 누르세요.'), true)
+      return false
+    }
+    // Pick a coordinator first. A discard closes the set before its request is sent.
+    if (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access) {
+      $('#provider').click()
+      return false
+    }
+    return true
+  }
+  // Re-read or change the set first. The request names only what the person saw.
+  function followUp(command, group, intent, text) {
+    if (canContinue()) run(command, null, { group, intent, text })
   }
   function nextStep(group) {
-    if (!/^(sketch|showcase|yammy):[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(group.id) ||
-        group.id.split(':')[0] !== group.kind || !/^[a-f0-9]{64}$/.test(group.revision)) return null
-    return button(group.kind === 'yammy' ? t('Verify and apply', '검증하고 반영하기') : t('Apply and continue', '선택 반영하고 다음 단계로'), () => {
-      if (canContinue()) run('continue')
-    }, 'primary')
+    if (!reference(group)) return null
+    return button(group.kind === 'yammy' ? t('Verify and apply', '검증하고 반영하기') : t('Apply and continue', '선택 반영하고 다음 단계로'),
+      () => followUp('list', group, 'continue'), 'primary')
   }
   // Prototypes are apps running on the project machine. Starting them runs project code, so the
   // coordinator does it. The request names only the set's id.
@@ -73,24 +90,39 @@ function choiceGallery() {
       submit(t('Start the prototypes of ' + group.id + ' so I can compare them.', group.id + ' 프로토타입을 비교할 수 있게 띄워 줘.'))
     }, 'preview')
   }
-  // Send only the validated identifiers the person saw, never text from the catalog.
-  function handoff(group) {
-    const latest = current()
-    if (warnings.length || latest?.id !== group.id || latest.revision !== group.revision || !latest.selected.length) {
+  const requests = {
+    continue: (group, ref) => group.kind === 'yammy'
+      ? t('Verify and apply the Yammy selection saved in Choices (' + ref + ').', 'Choices에 저장한 Yammy 선택(' + ref + ')을 검수하고 반영해 줘.')
+      : t('Continue planning with the selection saved in Choices (' + ref + ').', 'Choices에 저장한 선택(' + ref + ')을 반영해 다음 기획 단계로 진행해 줘.'),
+    end: (group, ref) => t('I discarded every option in Choices (' + ref + '). End this planning.', 'Choices(' + ref + ')의 후보를 모두 버렸어. 이번 기획을 끝내 줘.'),
+    renew: (group, ref) => t('I discarded every option in Choices (' + ref + '). Make new options.', 'Choices(' + ref + ')의 후보를 모두 버렸어. 새 후보를 만들어 줘.'),
+    ask: (group, ref) => t('My request below is about the options in Choices (' + ref + ').', '아래 요청은 Choices(' + ref + ')의 후보에 관한 거야.'),
+  }
+  // The person's own words follow a fixed request. Catalog text never reaches the chat.
+  function handoff({ group, intent, text }, result) {
+    // A discarded set leaves the list. The CLI returns it with its new revision.
+    const discarded = intent === 'end' || intent === 'renew'
+    const latest = discarded ? result.group : groups.find(g => g.id === group.id)
+    const ref = reference(latest)
+    if (warnings.length || !ref || latest.id !== group.id || (discarded ? latest.discarded !== true
+      : latest.revision !== group.revision || intent === 'continue' && !latest.selected.length)) {
       return report(t('Could not confirm this selection. Review Choices again.', '저장한 선택을 확인할 수 없습니다. 선택 목록을 다시 확인하세요.'), true)
     }
-    if (!canContinue()) return
-    const ref = group.id + ', revision ' + group.revision
-    const text = group.kind === 'yammy'
-      ? t('Verify and apply the Yammy selection saved in Choices (' + ref + ').', 'Choices에 저장한 Yammy 선택(' + ref + ')을 검수하고 반영해 줘.')
-      : t('Continue planning with the selection saved in Choices (' + ref + ').', 'Choices에 저장한 선택(' + ref + ')을 반영해 다음 기획 단계로 진행해 줘.')
+    if (!canContinue()) {
+      if (discarded) report(t('Discarded every option. Tell the coordinator in chat what to do next.', '후보를 모두 버렸습니다. 다음 할 일은 대화에서 조정자에게 알려 주세요.'), true)
+      return
+    }
     panel.chat()
     const command = group.kind === 'yammy' && canRunYammy() ? '/gusta-yammy ' : ''
-    submit(command + text + t(' Stop if the revision differs.', ' revision이 다르면 중단해 줘.'))
+    submit(command + requests[intent](group, ref) + t(' Stop if the revision differs.', ' revision이 다르면 중단해 줘.') + (text ? '\n\n' + text : ''))
+    if (text && pending) asks.delete(group.id)
   }
   function footer(group, picked) {
     const changed = picked.size !== group.selected.length || group.selected.some(id => !picked.has(id))
     bar.replaceChildren()
+    // Choose this saves one option. The bar holds a combined draft or the saved selection.
+    bar.hidden = !changed && !group.selected.length
+    if (bar.hidden) return
     const count = t(picked.size + ' of ' + group.options.length + ' selected', group.options.length + '개 중 ' + picked.size + '개 선택')
     const row = element('div', null, 'row')
     row.append(element('span', count))
@@ -119,25 +151,30 @@ function choiceGallery() {
     }
   }
   function optionCard(group, option, picked, index) {
-    const card = element('div', null, 'optionCard')
-    const label = element('label')
-    const control = element('input')
-    control.type = group.kind === 'showcase' ? 'radio' : 'checkbox'
-    control.name = 'candidate'
-    control.checked = picked.has(option.id)
-    control.onchange = () => {
-      if (control.type === 'radio') picked.clear()
-      if (control.checked) picked.add(option.id)
-      else picked.delete(option.id)
-      drafts.set(group.id, { revision: group.revision, picked })
-      footer(group, picked)
+    const chosen = group.selected.includes(option.id)
+    const card = element('div', null, chosen ? 'optionCard picked' : 'optionCard')
+    // A Showcase keeps one approach. Other sets can save several options together.
+    const several = group.kind !== 'showcase'
+    const head = element(several ? 'label' : 'div', null, 'optionHead')
+    if (several) {
+      const control = element('input')
+      control.type = 'checkbox'
+      control.name = 'candidate'
+      control.checked = picked.has(option.id)
+      control.onchange = () => {
+        if (control.checked) picked.add(option.id)
+        else picked.delete(option.id)
+        drafts.set(group.id, { revision: group.revision, picked })
+        footer(group, picked)
+      }
+      head.append(control)
     }
     const body = element('div')
     const number = element('span', String(index + 1).padStart(2, '0'), 'ordinal')
     body.append(number, element('strong', option.title))
     if (option.summary) body.append(element('p', option.summary))
-    label.append(control, body)
-    card.append(label)
+    head.append(body)
+    card.append(head)
     if (option.detail || option.files?.length) {
       const more = element('details')
       more.append(element('summary', t('Details', '자세히 보기') + (option.files?.length ? t(' · Files ' + option.files.length, ' · 파일 ' + option.files.length + '개') : '')))
@@ -145,7 +182,58 @@ function choiceGallery() {
       for (const file of option.files ?? []) more.append(element('code', file))
       card.append(more)
     }
+    const choose = button(chosen ? t('Chosen', '선택함') : t('Choose this', '이 안 선택'), () => run('select', [option.id]), 'choose')
+    choose.disabled = chosen
+    if (chosen) choose.prepend(icon('check'))
+    card.append(choose)
     return card
+  }
+  // What still needs a decision stays in view while another set is open.
+  function decideNow(waiting, group) {
+    const list = element('nav', null, 'decideNow')
+    list.setAttribute('aria-label', t('Waiting for you', '결정을 기다리는 목록'))
+    list.append(element('div', t('Waiting for you · ', '결정을 기다리는 목록 · ') + waiting.length, 'eyebrow'))
+    for (const g of waiting) {
+      const item = button(kind(g) + ' · ' + g.title, () => select(g.id))
+      item.append(element('small', t(g.options.length + ' options', '후보 ' + g.options.length + '개')))
+      if (g.id === group.id) item.setAttribute('aria-current', 'true')
+      list.append(item)
+    }
+    return list
+  }
+  // When no option fits: the person's own words, new options, or the end of this planning.
+  function alternatives(group) {
+    const box = element('section', null, 'noneFit')
+    const heading = t('None of these?', '마음에 드는 안이 없나요?')
+    box.setAttribute('aria-label', heading)
+    box.append(element('h3', heading))
+    const words = element('textarea')
+    words.rows = 2
+    words.maxLength = 4000
+    words.placeholder = t('Ask in your own words…', '원하는 것을 직접 말해 보세요…')
+    words.setAttribute('aria-label', words.placeholder)
+    words.value = asks.get(group.id) ?? ''
+    const ask = button(t('Ask the coordinator', '조정자에게 보내기'), () => {
+      const text = words.value.trim()
+      if (text) followUp('list', group, 'ask', text)
+    }, 'secondary')
+    ask.disabled = !words.value.trim()
+    words.oninput = () => {
+      asks.set(group.id, words.value)
+      ask.disabled = !words.value.trim()
+    }
+    words.onkeydown = event => {
+      if (event.isComposing || event.keyCode === 229 || event.key !== 'Enter' || event.shiftKey) return
+      event.preventDefault()
+      ask.onclick()
+    }
+    const renew = button(t('Discard all and ask for new options', '모두 버리고 새 후보 받기'), () => followUp('discard', group, 'renew'), 'discard')
+    // A Yammy run has already closed. Discarding only records that nothing is applied.
+    const end = group.kind === 'yammy'
+      ? button(t('Discard all and end this run', '모두 버리고 이번 실행 끝내기'), () => run('discard'), 'discard')
+      : button(t('Discard all and end this planning', '모두 버리고 이번 기획 끝내기'), () => followUp('discard', group, 'end'), 'discard')
+    box.append(words, ask, renew, end)
+    return box
   }
   function draw() {
     indicators()
@@ -173,15 +261,16 @@ function choiceGallery() {
       return
     }
     const picked = drafts.get(group.id)?.picked ?? new Set(group.selected)
+    const waiting = groups.filter(g => !g.selected.length)
+    if (waiting.some(g => g.id !== group.id)) cards.append(decideNow(waiting, group))
     const label = group.prepared ? t('Ready to review', '검토 준비 완료')
-      : group.selected.length ? t('Saved', '저장 완료') : t('Awaiting selection', '선택 대기')
-    const title = group.kind === 'sketch' ? t('Compare designs', '시안 비교') :
-      group.kind === 'yammy' ? t('Review improvements', '개선 사항 검토') : t('Compare approaches', '구현 방식 비교')
+      : group.selected.length ? t('Saved', '저장 완료') : t('Decide now', '지금 고를 것')
     const summary = element('div', null, 'setSummary')
     sets.title = group.title
-    summary.append(element('div', label + (group.shared ? t(' · Shared', ' · 공유') : t(' · This device', ' · 이 기기')), 'eyebrow'), element('h2', title))
-    const how = group.kind === 'showcase' ? t('Pick one approach.', '한 가지 방식을 선택하세요.') :
-      t('Pick one or more options.', '원하는 후보를 모두 고르세요.')
+    summary.append(element('div', label + ' · ' + kind(group) + (group.shared ? t(' · Shared', ' · 공유') : t(' · This device', ' · 이 기기')), 'eyebrow'),
+      element('h2', question(group)), element('p', group.title, 'topic'))
+    const how = group.kind === 'showcase' ? t('Choose one approach.', '한 가지 방식을 고르세요.') :
+      t('Choose one, or tick several and save them together.', '하나를 고르거나 여러 개에 체크해 함께 저장하세요.')
     summary.append(element('p', group.prepared
       ? t('Changing your selection keeps the existing review branch · ', '선택을 바꿔도 기존 검토 브랜치를 유지합니다 · ') + group.prepared
       : group.selected.length ? t('Saved. Use the button below to carry it into the next step.', '저장했습니다. 아래 버튼으로 이 선택을 반영해 다음 단계로 넘어갑니다.')
@@ -202,7 +291,7 @@ function choiceGallery() {
     group.options.forEach((option, i) => grid.append(optionCard(group, option, picked, i)))
     const archive = button(t('Archive this set', '이 목록 보관하기'), () => run('dismiss'), 'archive')
     archive.title = t('Hide this set from Choices. Saved selections and work stay.', '선택 목록에서 숨깁니다. 저장한 선택과 작업 결과는 지우지 않습니다.')
-    cards.append(grid, archive)
+    cards.append(grid, alternatives(group), archive)
     footer(group, picked)
   }
   function select(id) {
@@ -214,7 +303,7 @@ function choiceGallery() {
   function receive(message) {
     if (!ready || !action || request !== message.request) return
     clearTimeout(timer)
-    const { command, handoff: requested } = action
+    const { command, after } = action
     action = null
     busy(false)
     if (message.error) return report(message.error, true)
@@ -237,10 +326,11 @@ function choiceGallery() {
         stale = true
       }
     }
+    for (const id of asks.keys()) if (!groups.some(g => g.id === id)) asks.delete(id)
     if (!current()) selected = (groups.find(g => !g.selected.length) ?? groups[0])?.id || ''
     draw()
-    if (requested) return handoff(requested)
     report(result.notice || (stale ? t('Options changed. Review the new set.', '후보가 변경됐습니다. 다시 확인하세요.') : ''), stale)
+    if (after) handoff(after, result)
   }
   function sync({ gate, reset, changed }) {
     if (reset) {
@@ -250,6 +340,7 @@ function choiceGallery() {
       warnings = []
       selected = ''
       drafts.clear()
+      asks.clear()
       clearTimeout(timer)
       report('')
     }

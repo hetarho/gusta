@@ -383,6 +383,31 @@ test('choices stay provider-independent and revision-bound, with no chat turns, 
   c.chat.dispose()
 })
 
+test('discarding every option asks first and sends only the set and its revision', async () => {
+  const c = controller([remote])
+  await c.send('ready')
+  c.handlers[0]({ type: 'ready', choices: true })
+  await c.send('choices', { request: 1, action: 'list' })
+  const options = [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two' }]
+  const group = { kind: 'sketch', title: 'demo', id: 'sketch:demo', revision: 'a'.repeat(64), options, selected: [] }
+  c.handlers[0]({ type: 'choices', request: 1, result: { groups: [group] } })
+  const discard = { request: 2, action: 'discard', id: group.id, revision: group.revision }
+  c.vscode.window.showWarningMessage = async () => undefined
+  await c.send('choices', discard)
+  assert.equal(c.current().cancelled, true)
+  assert.equal(c.sent.length, 1)
+  await c.send('choices', { ...discard, revision: 'b'.repeat(64) })
+  assert.equal(c.sent.length, 1)
+  c.vscode.window.showWarningMessage = async (question, options, accept) => {
+    assert.ok(options.modal)
+    assert.match(options.detail, /One\n• Two/)
+    return accept
+  }
+  await c.send('choices', { ...discard, selected: ['one'], why: 'ignored', command: 'ignored' })
+  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...discard }])
+  c.chat.dispose()
+})
+
 test('the gallery opens only a requested loopback preview and never leaks its token into webview messages', async () => {
   const c = controller([remote])
   const opened = []

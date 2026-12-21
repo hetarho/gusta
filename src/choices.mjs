@@ -10,7 +10,7 @@ import { translator } from './ui-language.mjs'
 import { choiceSources, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
-const actionTypes = ['list', 'select', 'clear', 'dismiss', 'prepare', 'finish']
+const actionTypes = ['list', 'select', 'clear', 'dismiss', 'discard', 'prepare', 'finish']
 const decisionRef = id => 'refs/gusta/choices/' + id.replace(':', '/')
 const reviewFile = (ctx, group) => path.join(ctx.runtime, 'choices', group.revision + '.json')
 const valid = (options, ids, kind) => Array.isArray(ids) && ids.length <= (kind === 'showcase' ? 1 : 64) &&
@@ -41,6 +41,8 @@ async function decorate(ctx, group) {
   const revision = digest([id, source, tip, share])
   const data = { id, kind, title, options, selected, revision, shared: share, ...(hub ? { hub } : {}) }
   if (matches && stored.dismissed === true) data.archived = true
+  // Discarding rejects every option at this source. A new source asks again.
+  if (matches && stored.discarded === true) data.discarded = true
   if (kind === 'yammy' && selected.length) {
     const review = await readJSON(reviewFile(ctx, data))
     if (review && review.branch && ctx.workspace.git.worktrees.some(tree => tree.path === review.targetRoot && tree.branch === review.branch)) {
@@ -52,10 +54,10 @@ async function decorate(ctx, group) {
 
 // Each selection replaces one small parentless record, independently of the
 // alternatives it names. Never publish paths, prompts, diffs or server details.
-async function save(ctx, entry, selected, dismissed) {
+async function save(ctx, entry, selected, dismissed, discarded) {
   const { data, source, ref, local, tip } = entry
   const { root, t } = ctx
-  const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, change: randomUUID() }
+  const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), change: randomUUID() }
   const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
   const tree = String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim()
   const next = (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, '-m', 'Record choice'])).trim()
@@ -125,7 +127,8 @@ async function processChoices(ctx, options) {
   if (why !== undefined && (action !== 'select' || typeof why !== 'string' || why.length > 140 || /[|\x00-\x1f\x7f\u2028\u2029]/u.test(why))) {
     fail(t('Use a short reason without pipes or newlines.', '이유는 줄바꿈과 세로줄 없이 140자 이내로 적어 주세요.'))
   }
-  await save(ctx, entry, action === 'select' ? selected : action === 'dismiss' ? data.selected : [], action === 'dismiss')
+  const discard = action === 'discard'
+  await save(ctx, entry, action === 'select' ? selected : action === 'dismiss' ? data.selected : [], action === 'dismiss' || discard, discard)
   if (action === 'select' || action === 'clear') {
     // A successful selection remains valid even if this device cannot update its local history.
     try {
@@ -136,9 +139,11 @@ async function processChoices(ctx, options) {
   const next = await decorate(ctx, { ...data, source: entry.source, published: data.shared })
   entry.data = next.data
   const notice = action === 'dismiss' ? t('Archived. Your work is preserved.', '작업 결과를 유지하고 목록에서 숨겼습니다.')
+    : discard ? t('Discarded every option and closed this set.', '모든 후보를 버리고 이 목록을 닫았습니다.')
     : action === 'clear' ? t('Selection cleared.', '선택을 해제했습니다.')
     : data.shared ? t('Selection saved and shared.', '선택을 저장하고 공유했습니다.') : t('Selection saved on this machine.', '이 기기에 선택을 저장했습니다.')
-  return { groups: list(), warnings, notice }
+  // `group` is the changed set as stored now, archived or not.
+  return { groups: list(), warnings, notice, group: next.data }
 }
 
 export async function choices({ targetRoot, action = 'list', id, revision, selected, why, language = 'en', localOnly = false, archived = false, signal } = {}) {
