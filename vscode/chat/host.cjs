@@ -6,7 +6,7 @@ const { displayLanguage } = require('./language.cjs')
 const { connectChat } = require('./channel.cjs')
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-const tools = ['claude', 'codex', 'google']
+const tools = ['claude', 'codex', 'agy']
 
 function chatPage(webview, vscode) {
   const directory = path.join(__dirname, 'view')
@@ -24,7 +24,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const { t } = language
   const { workspace, window, commands } = vscode
   const folders = () => workspace.workspaceFolders ?? []
-  let folder, channel, gallery, googleIds, generation = 0, disposed = false
+  let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], scouts: [], revision: 0, approval: null, canShare: false, active: false,
     provider: null, connection: 'idle', error: '', partial: '' })
   let state = blank()
@@ -72,8 +72,6 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.access = event.access
         state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
-        state.googleModels = event.googleModels === true
-        state.agyYammy = event.provider === 'google' && event.agyYammy === true
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true
@@ -95,7 +93,6 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         break
       }
       case 'models':
-        if (Array.isArray(event.models?.google) && event.models.google.length) googleIds = event.models.google
         post({ type: 'models', generation, models: event.models })
         return
       case 'start':
@@ -162,9 +159,6 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     // Preserve visible text across a provider switch or reconnect even if
     // an older remote CLI does not support persistent project history.
     const previous = carry ? state.messages : []
-    // Switching models restarts the CLI. Keep the signed-in account's IDs
-    // only for the current conversation, never across chats or folders.
-    if (!carry) googleIds = undefined
     close()
     const current = generation
     state = blank()
@@ -206,18 +200,6 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     onQuestions(state.questions)
     render()
   }
-  async function chooseFiles() {
-    const source = folder, turn = generation
-    const files = await window.showOpenDialog({ defaultUri: source.uri, canSelectFiles: true, canSelectFolders: false,
-      canSelectMany: true, openLabel: t('Include committed files', '커밋된 파일 포함') })
-    if (!files || disposed || turn !== generation || !workspace.isTrusted || folder !== source) return
-    const paths = files.map(uri => workspace.getWorkspaceFolder(uri) === source ? workspace.asRelativePath(uri, false).replaceAll('\\', '/') : '')
-    if (paths.length > 64 || paths.some(file => !file || /\s/.test(file) || file.startsWith('-'))) {
-      return window.showErrorMessage(t('Choose up to 64 project files with no spaces or leading hyphens in their paths.',
-        '이 프로젝트에서 경로에 공백이 없고 하이픈으로 시작하지 않는 파일을 최대 64개 고르세요.'))
-    }
-    post({ type: 'files', generation, paths })
-  }
   async function receive(message) {
     if (disposed || !message || typeof message.type !== 'string') return
     if (message.type === 'ready') {
@@ -252,7 +234,6 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       return
     }
     if (state.connection !== 'ready') return
-    if (message.type === 'files' && !state.active && !state.approval) return chooseFiles()
     if (message.type === 'conversation' && !state.active && !state.approval && state.history &&
         uuid(message.id) && message.id !== state.conversation && state.conversations.some(chat => chat.id === message.id)) {
       return start(state.provider, state.model, state.access, message.id)
@@ -260,16 +241,11 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (message.type === 'choices' && state.choices) return gallery.request(message)
     if (message.type === 'models' && state.modelSelection) {
       if (message.provider === undefined) return channel.send({ type: 'models' })
-      if (message.provider === 'google' && state.googleModels) {
-        if (googleIds) return post({ type: 'models', generation, models: { google: googleIds } })
-        return channel.send({ type: 'models', provider: 'google' })
-      }
       return
     }
     if (message.type === 'provider' && !state.active && !state.approval && tools.includes(message.provider)) {
       if (message.model !== undefined && (!state.modelSelection || !protocol.validChatModel(message.provider, message.model))) return
-      if (message.access !== undefined && (!state.defaultAccess || !['claude', 'codex'].includes(message.provider) ||
-          !['plan', 'acceptEdits', 'bypass'].includes(message.access))) return
+      if (message.access !== undefined && (!state.defaultAccess || !['plan', 'acceptEdits', 'bypass'].includes(message.access))) return
       return start(message.provider, message.model, message.access, state.conversation, true)
     }
     if (message.type === 'monitor' && Number.isSafeInteger(message.request) &&

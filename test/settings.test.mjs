@@ -34,11 +34,11 @@ test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남
   assert.ok((await lintSpec({ targetRoot: root })).errors.some((error) => /SETTINGS.md: prune-branches: no/.test(error)))
 })
 
-test('agents: 미정이면 gusta-init이 묻고, claude·codex의 중복 없는 쉼표 목록(순서=폴백 순서)만 받는다', async (t) => {
+test('agents: 미정이면 gusta-init이 묻고, claude·codex·agy의 중복 없는 쉼표 목록(순서=폴백 순서)만 받는다', async (t) => {
   assert.deepEqual([SETTINGS.agents.default, SETTINGS.agents.required], ['?', true])
-  assert.deepEqual(['claude,codex', 'codex', ' codex , claude ', '?', 'gemini', 'claude,claude', 'claude,', ''].map(agentList), [['claude', 'codex'], ['codex'], ['codex', 'claude'], null, null, null, null, null])
+  assert.deepEqual(['claude,codex', 'codex', ' codex , claude ', 'agy,claude', '?', 'gemini', 'google', 'claude,claude', 'claude,', ''].map(agentList), [['claude', 'codex'], ['codex'], ['codex', 'claude'], ['agy', 'claude'], null, null, null, null, null, null])
   assert.deepEqual(parseSettings('# SETTINGS\n- agents: codex,claude\n').values, { agents: 'codex,claude' })
-  for (const value of ['gemini', 'claude,claude', 'claude;codex']) assert.match(parseSettings(`# SETTINGS\n- agents: ${value}\n`).errors[0], /^agents: .* \(\?\|<claude,codex in fallback order>\)$/, value)
+  for (const value of ['gemini', 'claude,claude', 'claude;codex']) assert.match(parseSettings(`# SETTINGS\n- agents: ${value}\n`).errors[0], /^agents: .* \(\?\|<claude,codex,agy in fallback order>\)$/, value)
   const { root } = await fixture(t, 0)
   await assert.rejects(vibeSettings({ targetRoot: root, set: ['agents=claude,gemini'] }), /agents 값은/)
   const result = await vibeSettings({ targetRoot: root, set: ['agents=codex,claude'] })

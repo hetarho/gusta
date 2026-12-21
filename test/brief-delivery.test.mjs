@@ -56,7 +56,6 @@ test('large graphs keep whole direct owners, transitive requirements, holds, sta
     assert.match(text, /node --version/)
     assert.doesNotMatch(text, /exception 45/)
     assert.equal(text, await agentPrompt(job))
-    assert.equal(adapterInput(job, { canPage: false }).job.brief, full)
   }
   const implicit = deliveryBrief({ ...full, always: { source: 'default', ids: ['ARCH'] } })
   assert.ok(!implicit.decisions.some(entry => entry.id === 'ARCH-2'))

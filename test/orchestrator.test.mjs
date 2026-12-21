@@ -83,7 +83,7 @@ test('shared skill hosts use their own interactive CLI and never replace a skill
   await assert.rejects(read('spec/SETTINGS.md'), { code: 'ENOENT' })
   const prompt = await agentPrompt({ role: 'unit', workspace: root, tag: 'planning' }, 'codex')
   assert.match(prompt, /\.agents\/gusta\/gusta-start\/references/)
-  for (const host of ['google', 'cursor', 'copilot', 'gemini', 'opencode', 'shared']) await run(['check', '--agent', host])
+  for (const host of ['agy', 'cursor', 'copilot', 'gemini', 'opencode', 'shared']) await run(['check', '--agent', host])
   await run(['install'])
   assert.equal(await read('.gusta-lock.json'), lock)
   await assert.rejects(run([], { env: { ...env, GUSTA_ORCHESTRATOR: 'codex' } }), /다시 열 수 없습니다/)

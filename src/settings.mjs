@@ -62,10 +62,10 @@ export const SETTINGS = {
     note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only' },
   'yammy-level': { default: 'performance', ...oneOf(...YAMMY_LEVELS),
     note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. Every candidate still needs a user selection' },
-  agents: { default: '?', required: true, values: '?|<claude,codex in fallback order>', accepts: (value) => value === '?' || agentList(value) !== null,
+  agents: { default: '?', required: true, values: `?|<${AGENT_TOOLS.join(',')} in fallback order>`, accepts: (value) => value === '?' || agentList(value) !== null,
     note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
-  orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS),
-    note: 'terminal coordinator. agy and google use Antigravity in GUSTA chat. Explicit gusta run with agy opens its CLI. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
+  orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
+    note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
@@ -76,7 +76,7 @@ const coerce = (raw) => raw === 'true' ? true : raw === 'false' ? false : raw
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 
 export function parseSettings(text, ignored = new Set()) {
-  const values = {}, errors = [], unknown = [], seen = new Set(), duplicates = new Set()
+  const values = {}, errors = [], unknown = [], seen = new Set(), duplicates = new Set(), renamed = []
   const lines = text.split(/\r?\n/)
   for (const line of lines) {
     const match = line.match(LINE)
@@ -91,11 +91,14 @@ export function parseSettings(text, ignored = new Set()) {
     }
     seen.add(key)
     const value = coerce(raw)
-    if (!SETTINGS[key].accepts(value)) errors.push(`${key}: ${raw || '(empty)'} (${SETTINGS[key].values})`)
+    // A value an earlier version wrote reads as its current name until migrate rewrites the line.
+    const to = Object.hasOwn(SETTINGS[key].renamed ?? {}, value) ? SETTINGS[key].renamed[value] : undefined
+    if (to !== undefined) { values[key] = to; renamed.push({ key, from: value, to }) }
+    else if (!SETTINGS[key].accepts(value)) errors.push(`${key}: ${raw || '(empty)'} (${SETTINGS[key].values})`)
     else values[key] = value
   }
   if (text.trim() && !lines.includes(TITLE)) errors.push(`title is not '${TITLE}'`)
-  return { values, errors, unknown, ...(duplicates.size ? { duplicates: [...duplicates] } : {}) }
+  return { values, errors, unknown, ...(duplicates.size ? { duplicates: [...duplicates] } : {}), ...(renamed.length ? { renamed } : {}) }
 }
 
 // STATE cfg push/plan before they moved here (read only while SETTINGS lacks the key; migrate moves them).

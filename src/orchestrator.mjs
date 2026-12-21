@@ -4,8 +4,7 @@ import { constants } from 'node:os'
 import path from 'node:path'
 import { AGENT_CONFIG } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, COORDINATORS, SHARED_CLIENTS, PROVIDERS, openRouterModel, openRouterStatus, validChatModel } from './providers.mjs'
-import { googleStatus, requireGoogle, googleModel } from './google.mjs'
+import { AGENT_TOOLS, COORDINATORS, SHARED_CLIENTS, PROVIDERS, validChatModel } from './providers.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 
@@ -16,7 +15,7 @@ export function checkCoordinatorEnvironment(env) {
 }
 
 export async function coordinatorSkill(root, provider, entry = 'gusta') {
-  const layouts = SHARED_CLIENTS[provider] ? ['shared'] : provider === 'codex' ? ['codex', 'shared'] : [provider]
+  const layouts = SHARED_CLIENTS[provider] || PROVIDERS[provider]?.layout === 'shared' ? ['shared'] : provider === 'codex' ? ['codex', 'shared'] : [provider]
   const candidates = layouts.map(layout => path.join(AGENT_CONFIG[layout].root, entry, 'SKILL.md'))
   for (const candidate of candidates) {
     try {
@@ -33,12 +32,10 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const configured = await readSetting({ root }, 'orchestrator')
-  if (coordinator !== undefined && (!embedded || ![...AGENT_TOOLS, ...CHAT_TOOLS, 'agy'].includes(coordinator))) {
+  if (coordinator !== undefined && (!embedded || !AGENT_TOOLS.includes(coordinator))) {
     throw new SkillPackageError('Choose a built-in coordinator for this chat.')
   }
-  const selected = coordinator ?? configured
-  // The terminal owns stdin. Only an explicit external run opens agy's own UI.
-  const provider = embedded && selected === 'agy' ? 'google' : selected
+  const provider = coordinator ?? configured
   if (provider === 'off') {
     if (bare) return null
     throw new SkillPackageError(`터미널 조정자를 먼저 설정하세요. 예) gusta config set orchestrator=claude (선택: ${COORDINATORS.join(', ')})`)
@@ -48,20 +45,6 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     await (await import('./project-registry.mjs')).registerProject({ targetRoot: root, optional: true, mark: false })
   }
 
-  if (PROVIDERS[provider]?.builtin) {
-    const google = provider === 'google'
-    const status = google ? await googleStatus(env) : openRouterStatus(env)
-    if (google) {
-      model = googleModel({ env }, model)
-      if (!dryRun) requireGoogle(status)
-    } else {
-      model = dryRun && model === undefined && !env.OPENROUTER_MODEL ? null : openRouterModel({ env, dryRun }, model)
-    }
-    if (embedded) return { root, orchestrator: provider, model }
-    if (dryRun) return { schemaVersion: 1, dryRun, root, orchestrator: provider, entry: 'builtin', model, [provider]: status, modelRequests: 0 }
-    const { runChat } = await import('./chat.mjs')
-    return runChat({ root, provider, model, request, env: { ...env, GUSTA_ORCHESTRATOR: provider } }, deps)
-  }
   if (model !== undefined && !validChatModel(provider, model)) throw new SkillPackageError('선택한 조정자의 --model 지원 여부와 모델 ID를 확인하세요.')
   const client = SHARED_CLIENTS[provider]
   const entry = (client ?? PROVIDERS[provider]).entry
@@ -72,7 +55,9 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, model, modelRequests: 0 }
   const prompt = request ? `${entry} ${request}` : entry
   const exitCode = await new Promise((resolve, reject) => {
-    const child = launch(provider, client ? [client.flag, prompt] : model ? ['--model', model, prompt] : [prompt], {
+    const interactive = PROVIDERS[provider]?.interactive
+    const args = client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...(interactive ? [interactive] : []), prompt]
+    const child = launch(provider, args, {
       cwd: root, stdio: 'inherit', shell: false, env: { ...env, GUSTA_ORCHESTRATOR: provider },
     })
     child.once('error', (error) => reject(error.code === 'ENOENT'

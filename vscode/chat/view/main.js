@@ -2,11 +2,11 @@
 const vscode = acquireVsCodeApi()
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
-const names = { claude: 'Claude', codex: 'Codex', google: 'Google · agy', openrouter: 'OpenRouter' }
+const names = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }
 const input = $('#input')
 const historyBox = $('#messages')
 let state = {}, mode = 'chat', pending = false, keepDraft = false
-let scouts = [], files = []
+let scouts = []
 const send = (type, data = {}) => vscode.postMessage({ type, generation: state.generation, ...data })
 
 function element(tag, text, className) {
@@ -57,7 +57,7 @@ function hint(text) {
   $('#notice').hidden = !text
 }
 function canRunYammy() {
-  return state.agyYammy || localTool(state.provider) && ['acceptEdits', 'bypass'].includes(state.access)
+  return localTool(state.provider) && ['acceptEdits', 'bypass'].includes(state.access)
 }
 function updateComposer() {
   const busy = state.active || pending || state.connection !== 'ready'
@@ -69,11 +69,9 @@ function updateComposer() {
   $('#yammy').disabled = busy
   $('#yammyInfo').hidden = !yammy
   if (yammy) {
-    const info = state.agyYammy
-      ? t('Your selected agy model coordinates Yammy. Subagents follow project settings. Review permissions before running.', '선택한 agy 모델이 Yammy를 조정합니다. 하위 에이전트는 프로젝트 설정을 따릅니다. 전송 후 권한을 확인하세요.')
-      : canRunYammy()
+    const info = canRunYammy()
       ? t('Your selected model coordinates Yammy. Project agents prepare improvements on separate branches and may push them.', '선택한 모델이 Yammy를 조정합니다. 프로젝트 설정에 따라 하위 에이전트가 별도 브랜치에 개선안을 만들고 원격에 올릴 수 있습니다.')
-      : t('Choose Google · agy, or Claude or Codex with Edit or Bypass access.', 'Google · agy를 선택하거나 Claude 또는 Codex에 편집이나 바이패스 권한을 설정하세요.')
+      : t('Choose Claude, Codex or Antigravity (agy) with Edit or Bypass access.', 'Claude, Codex 또는 Antigravity (agy)를 편집이나 바이패스 권한으로 선택하세요.')
     if ($('#yammyHint').textContent !== info) $('#yammyHint').textContent = info
   }
   $('#provider').disabled = busy
@@ -86,8 +84,7 @@ function updateComposer() {
   const label = team ? t('Ask the research team', '여러 에이전트에게 보낼 질문') : state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
   $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim() || team && !scouts.length)
-  const yammyAction = state.agyYammy ? t('Review agy request (Enter)', 'agy 실행안 확인 (Enter)')
-    : canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
+  const yammyAction = canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
   $('#submit').title = state.active ? t('Stop (Esc)', '응답 중단 (Esc)') : yammy ? yammyAction : t('Send (Enter)', '보내기 (Enter)')
   $('#submit').setAttribute('aria-label', $('#submit').title)
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
@@ -100,27 +97,13 @@ function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - 
 
 const picker = agentPicker(), gallery = choiceGallery(), panel = workPanel(), menus = chatMenus()
 
-function showFiles() {
-  const useFiles = scouts.some(agent => agent.provider === 'google')
-  $('#attachments').hidden = !useFiles
-  if (!useFiles) files = []
-  $('#includedFiles').replaceChildren(...files.map(file => {
-    const remove = element('button')
-    remove.append(element('span', file), icon('close'))
-    remove.setAttribute('aria-label', t('Remove ', '제외 · ') + file)
-    remove.onclick = () => { files = files.filter(path => path !== file); showFiles() }
-    return remove
-  }))
-}
 function setScouts(next) {
   scouts = next
-  showFiles()
   agentListView($('#participants'), 'research', scouts, 8, setScouts)
   updateComposer()
 }
 function setComposerMode(next) {
   mode = next
-  if (mode !== 'research') files = []
   hint('')
   setScouts(scouts)
   input.focus()
@@ -139,7 +122,6 @@ function render(next) {
     if (!keepDraft) input.value = ''
     if (!keepDraft || mode !== 'yammy') mode = 'chat'
     keepDraft = false
-    files = []
     pending = false
     picker.reset()
     scouts = [{ provider: 'claude' }, { provider: 'codex' }]
@@ -178,7 +160,7 @@ function render(next) {
     $('#approval').dataset.id = approval.id
     $('#approval pre').textContent = approval.preview
     $('#approval pre').scrollTop = 0
-    $('#approve').textContent = ({ yammy: t('Run with agy', 'agy로 실행'), reply: t('Approve and send', '승인하고 전달'), start: t('Approve and create', '승인하고 만들기'), stop: t('Approve and stop', '승인하고 중단'), check: t('Approve and save', '승인하고 등록') })[approval.action] || t('Approve and run', '승인하고 실행')
+    $('#approve').textContent = ({ reply: t('Approve and send', '승인하고 전달'), start: t('Approve and create', '승인하고 만들기'), stop: t('Approve and stop', '승인하고 중단'), check: t('Approve and save', '승인하고 등록') })[approval.action] || t('Approve and run', '승인하고 실행')
     $('#reject').focus({ preventScroll: true })
   }
   hint(state.error)
@@ -213,8 +195,7 @@ function submit(text, fromInput = false, expectedDecision) {
   if (fromInput && mode === 'research') {
     const tools = scouts.map(agentToken)
     if (!tools.length) return hint(t('Choose at least one agent.', '한 개 이상의 도구를 선택해 주세요.'))
-    if (/^--context(?:\s|$)/.test(text)) return hint(t('Choose files using the file picker.', '파일 선택 버튼으로 파일을 추가하세요.'))
-    text = '/scout ' + tools.join(',') + files.map(file => ' --context ' + file).join('') + ' ' + text
+    text = '/scout ' + tools.join(',') + ' ' + text
   }
   if (text.length > 24000) return hint(t('Messages can contain up to 24,000 characters.', '한 번에 24,000자까지 보낼 수 있습니다.'))
   if (!text.startsWith('/') && (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access)) {
@@ -225,7 +206,6 @@ function submit(text, fromInput = false, expectedDecision) {
   if (fromInput) {
     input.value = ''
     mode = 'chat'
-    files = []
   }
   pending = true
   updateComposer()
@@ -237,10 +217,6 @@ window.addEventListener('message', event => {
   if (message.type === 'focus') panel.chat()
   if (message.generation === state.generation) {
     if (message.type === 'models') picker.receive(message.models)
-    if (message.type === 'files' && mode === 'research' && !state.active && !pending) {
-      files = [...new Set([...files, ...message.paths])]
-      showFiles()
-    }
     if (message.type === 'choices') gallery.receive(message)
     if (message.type === 'monitor') panel.receive(message)
     if (message.type === 'questions') panel.questions(message.count)
@@ -264,7 +240,6 @@ $('#access').onclick = $('#provider').onclick = () => picker.open('coordinator',
   send('provider', choice)
 })
 $('#reconnect').onclick = () => send('reconnect')
-$('#pickFiles').onclick = () => send('files')
 $('#team').onclick = () => setComposerMode(mode === 'research' ? 'chat' : 'research')
 $('#yammy').onclick = () => setComposerMode(mode === 'yammy' ? 'chat' : 'yammy')
 $('#invite').onclick = () => setComposerMode('research')

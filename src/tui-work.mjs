@@ -1,9 +1,7 @@
 import { workMonitor, monitorText, monitorTaskReader } from './work-monitor.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
+import { AGENT_TOOLS as tools, toolLabel as label } from './providers.mjs'
 
 const row = (label, hint, choose, command) => ({ label, hint, choose, command })
-const tools = [...AGENT_TOOLS, ...CHAT_TOOLS]
-const label = tool => ({ claude: 'Claude', codex: 'Codex', google: 'Antigravity (agy)', openrouter: 'OpenRouter' })[tool] ?? tool
 
 export function researchPicker(ui, { back, send }) {
   const { t } = ui
@@ -16,8 +14,7 @@ export function researchPicker(ui, { back, send }) {
       }
       return {
         label: (selected.has(tool) ? '[✓]  ' : '[ ]  ') + label(tool), choose: toggle, toggle,
-        hint: CHAT_TOOLS.includes(tool) ? t('Receives your question only.', '질문만 전달합니다.')
-          : t('Can read this workspace directly.', '현재 작업 공간을 직접 읽을 수 있습니다.'),
+        hint: t('Can read this workspace directly.', '현재 작업 공간을 직접 읽을 수 있습니다.'),
       }
     })
     items.push(row(t('Write question', '질문 작성'), [...selected].map(label).join(' + '), () => {

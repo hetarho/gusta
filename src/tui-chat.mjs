@@ -1,12 +1,13 @@
 import { researchPicker, workPicker } from './tui-work.mjs'
 import { embeddedChat } from './embedded-chat.mjs'
+import { toolLabel } from './providers.mjs'
 
 export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open, thread, snapshot, controls }) {
   const { t } = ui
   const welcome = () => t(
     'Describe what to build, or ask a question.\n\nTab     Show chat actions\nCtrl+G  Assign tasks or ask multiple agents\nCtrl+P  Choose coordinator',
     '만들고 싶은 것을 설명하거나 질문하세요.\n\nTab     대화 메뉴\nCtrl+G  작업 배정 또는 여러 에이전트에게 질문\nCtrl+P  조정자 선택')
-  const author = name => name === 'user' ? t('› You   ', '› 나   ') : '● ' + (name === 'google' ? 'Antigravity (agy)' : name ?? 'GUSTA') + '\n'
+  const author = name => name === 'user' ? t('› You   ', '› 나   ') : '● ' + (toolLabel(name) ?? 'GUSTA') + '\n'
   let history = snapshot.messages.map(item => author(item.who) + item.text + '\n\n').join('')
   const page = {
     kind: 'chat', team, restore, toggle: actions, ...controls, get title() { return t('Chat', '대화') }, provider, back, open, submit, text: '', index: 0, items: [], offset: Infinity,

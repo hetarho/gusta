@@ -62,6 +62,17 @@ export const MIGRATIONS = [
       return { ...input, state: split.state, sessions: split.sessions === EMPTY_SESSIONS ? sessions : mergeSessions('', sessions, split.sessions).text }
     },
   },
+  {
+    id: 'coordinator-names',
+    summary: 'SETTINGS orchestrator google → agy, openrouter → off',
+    run(input) {
+      const { settings } = input
+      if (settings === null || settings === undefined) return input
+      const { renamed = [] } = parseSettings(settings)
+      if (!renamed.length) return input
+      return { ...input, settings: applySettings(settings, Object.fromEntries(renamed.map(({ key, to }) => [key, to]))) }
+    },
+  },
 ]
 
 // What of STATE's session sections a migration takes, given the branch's history.

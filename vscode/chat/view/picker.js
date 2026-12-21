@@ -3,7 +3,7 @@
 const modeName = mode => ({ plan: t('Read only', '읽기 전용'), acceptEdits: t('Edit', '편집'), bypass: t('Bypass', '바이패스') })[mode]
 const roleLabel = role => ({ coordinator: t('coordinator', '조정자'), research: t('researcher', '조사 담당'),
   worker: t('worker', '구현 담당'), reviewer: t('reviewer', '검토 담당') })[role]
-const localTool = provider => ['claude', 'codex'].includes(provider)
+const localTool = provider => Object.hasOwn(names, provider)
 
 function icon(id) {
   const ns = 'http://www.w3.org/2000/svg'
@@ -35,19 +35,12 @@ function showAgent(button, agent, fallback) {
 // scout. Only Apply changes a selection. Escape leaves the caller untouched.
 function agentPicker() {
   const dialog = $('#picker'), tools = $('#tools'), models = $('#models'), field = $('#customModel')
-  const status = $('#modelStatus'), retry = $('#retryModels')
-  let chosen, suggestions = {}, loading = false, fetchingGoogle = false, commit, role, access
-  function showStatus(google, busy, count) {
+  const status = $('#modelStatus')
+  let chosen, suggestions = {}, loading = false, commit, role, access
+  function showStatus(busy) {
     models.setAttribute('aria-busy', String(busy))
     status.classList.toggle('loading', busy)
-    retry.hidden = !google || busy || count > 0
-    if (busy) {
-      status.textContent = google
-        ? t('Loading agy models…\nThis can take a few seconds.', 'agy 모델 목록을 불러오는 중…\n몇 초 정도 걸릴 수 있습니다.')
-        : t('Checking models…', '모델 확인 중…')
-    } else if (!google) status.textContent = ''
-    else if (count) status.textContent = t('Available models · ' + count, '사용 가능한 모델 ' + count + '개')
-    else status.textContent = t('Could not load models. Check agy models in the project terminal.', '목록을 가져오지 못했습니다. 프로젝트 터미널에서 agy models를 확인하세요.')
+    status.textContent = busy ? t('Checking models…', '모델 확인 중…') : ''
   }
   function update() {
     const { provider, model } = chosen
@@ -74,13 +67,8 @@ function agentPicker() {
   }
   function list() {
     const { provider } = chosen
-    const google = provider === 'google' && state.googleModels
-    if (google && !suggestions.google && !fetchingGoogle) {
-      fetchingGoogle = true
-      send('models', { provider })
-    }
     const ids = suggestions[provider] || []
-    showStatus(google, google ? fetchingGoogle : localTool(provider) && loading, ids.length)
+    showStatus(localTool(provider) && loading)
     models.replaceChildren()
     for (const id of ['', ...ids]) {
       const button = element('button', id || t('Default', '기본값'))
@@ -98,7 +86,6 @@ function agentPicker() {
     commit = save
     access = state.access || state.defaultAccess
     chosen = { provider: current?.provider || state.provider || 'claude', model: current?.model || '' }
-    if (chosen.provider === 'openrouter') chosen = { provider: 'claude', model: '' }
     $('#pickTitle').textContent = t('Choose a ' + roleLabel(role), roleLabel(role) + ' 선택')
     tools.replaceChildren()
     for (const [key, name] of Object.entries(names)) {
@@ -106,17 +93,6 @@ function agentPicker() {
       button.type = 'button'
       button.dataset.tool = key
       button.append(icon(key), element('span', name))
-      if (key === 'openrouter') {
-        button.disabled = true
-        button.title = t('OpenRouter is currently unavailable in VS Code.', 'VS Code에서는 현재 OpenRouter를 사용할 수 없습니다.')
-        button.setAttribute('aria-label', button.title)
-        tools.append(button)
-        continue
-      }
-      if (key === 'google') {
-        button.title = 'Google · Antigravity (agy)'
-        button.setAttribute('aria-label', button.title)
-      }
       button.onclick = () => {
         if (chosen.provider === key) return
         chosen = { provider: key, model: key === current?.provider ? current.model || '' : '' }
@@ -125,7 +101,7 @@ function agentPicker() {
       tools.append(button)
     }
     $('#modelFields').hidden = !state.modelSelection
-    if (state.modelSelection && !suggestions.claude && !suggestions.codex && !loading) {
+    if (state.modelSelection && !Object.keys(suggestions).length && !loading) {
       loading = true
       send('models')
     }
@@ -134,7 +110,6 @@ function agentPicker() {
     tools.querySelector('[aria-pressed=true]').focus()
   }
   for (const button of $('#modes').children) button.onclick = () => { access = button.value; update() }
-  retry.onclick = () => { delete suggestions.google; list() }
   field.oninput = () => { chosen.model = field.value.trim(); update() }
   $('#closePicker').onclick = () => dialog.close()
   dialog.onclick = e => { if (e.target === dialog) dialog.close() }
@@ -148,11 +123,10 @@ function agentPicker() {
     open,
     receive(models) {
       suggestions = { ...suggestions, ...models }
-      if (models?.google) fetchingGoogle = false
-      else loading = false
-      if (dialog.open && (models?.google ? chosen.provider === 'google' : localTool(chosen.provider))) list()
+      loading = false
+      if (dialog.open && localTool(chosen.provider)) list()
     },
-    reset() { dialog.close(); suggestions = {}; loading = fetchingGoogle = false },
+    reset() { dialog.close(); suggestions = {}; loading = false },
   }
 }
 

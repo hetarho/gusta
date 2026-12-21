@@ -29,7 +29,7 @@ const LEGACY = HEAD + ACTIVE + INBOX + REST + LOG
 const K3F9 = { tag: 'k3f9', host: 'mbp', mode: 'autopilot', since: '2026-10-13T01:00Z', at: '2026-10-13T02:10Z', doing: 'T002', branch: '-', commit: '-' }
 
 test('sessions-branch: STATE의 active·inbox·log를 조정 문서로 옮기고 여섯 칸 행을 여덟 칸으로 넓히며, 다시 돌려도 같다', () => {
-  assert.deepEqual(MIGRATIONS.map((entry) => entry.id), ['branch-settings', 'sessions-branch'])
+  assert.deepEqual(MIGRATIONS.map((entry) => entry.id), ['branch-settings', 'sessions-branch', 'coordinator-names'])
   const once = sessionsBranch.run({ state: LEGACY, settings: null, sessions: EMPTY_SESSIONS })
   // 남는 것: cfg·ssot·tasks(행의 doing@date.tag 포함)·next — 한 바이트도 바뀌지 않는다.
   assert.equal(once.state, HEAD + REST)
@@ -106,6 +106,20 @@ test('MIGRATIONS 계약: sessions가 없으면(조정 브랜치를 둘 곳이 �
   assert.equal(result.state, HEAD + REST)
   assert.deepEqual(parseSettings(result.settings).values, { land: 'next', push: true, plan: 'trunk' })
   assert.deepEqual(runMigrations(result), { result, applied: [] })
+})
+
+test('coordinator-names: an orchestrator line naming google or openrouter becomes agy or off, once', () => {
+  const coordinatorNames = MIGRATIONS.find((entry) => entry.id === 'coordinator-names')
+  for (const [from, to] of [['google', 'agy'], ['openrouter', 'off']]) {
+    const input = { state: null, settings: `# SETTINGS\n- orchestrator: ${from}\n- agents: claude\n`, sessions: null }
+    assert.deepEqual(parseSettings(input.settings).renamed, [{ key: 'orchestrator', from, to }])
+    const moved = coordinatorNames.run(input)
+    assert.match(moved.settings, new RegExp(`^- orchestrator: ${to}\\b`, 'm'))
+    assert.match(moved.settings, /^- agents: claude$/m)
+    assert.deepEqual(parseSettings(moved.settings), { values: { orchestrator: to, agents: 'claude' }, errors: [], unknown: [] })
+    assert.equal(coordinatorNames.run(moved), moved)
+  }
+  for (const input of [{ state: null, settings: null }, { state: null, settings: '# SETTINGS\n- orchestrator: codex\n' }]) assert.equal(coordinatorNames.run(input), input)
 })
 
 // A coordination branch that lives in memory: what migrateSpec asks of deps.coord.

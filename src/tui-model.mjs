@@ -13,6 +13,7 @@ import { newProject, projectQuestions, validateAnswer, visionReview } from './ne
 import { needsSetup, saveSetup, setupQuestions } from './onboarding.mjs'
 import { registerProject, registeredProjects } from './project-registry.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { AGENT_TOOLS, toolLabel } from './providers.mjs'
 
 const row = (label, hint, choose, command, shortcut) => ({ label, hint, choose, command, shortcut })
 
@@ -211,7 +212,7 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
       return session.start(request, team)
     }
     const commands = [
-      row(configured ? t('Chat  ·  ', '대화 시작  ·  ') + (tool === 'google' ? 'Antigravity (agy)' : tool) : t('Choose coordinator', '조정자 선택'),
+      row(configured ? t('Chat  ·  ', '대화 시작  ·  ') + toolLabel(tool) : t('Choose coordinator', '조정자 선택'),
         configured ? t('Ask your coordinator a question or describe what to build.', '조정자에게 질문하거나 만들고 싶은 것을 설명하세요.')
           : t('Choose who leads the conversation. You can assign tasks to other agents.', '대화를 이끌 도구를 고르세요. 다른 도구에 구현과 검토를 맡길 수 있습니다.'), () => start(''), '/run', configured ? undefined : 'Ctrl+P'),
       row(t('Task board', '작업 보드'), t('Open a task to read the plan and its prerequisites.', '작업을 열어 계획과 선행 작업을 확인합니다.'), () => board(start), '/board'),
@@ -355,8 +356,6 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
 
 function coordinatorHint(tool, t) {
   if (tool === 'off') return t('No coordinator selected. Set implementation tools separately under agents.', '기본 대화 도구를 아직 고르지 않았습니다. 작업을 맡길 도구는 agents에서 따로 정합니다.')
-  if (['claude', 'codex'].includes(tool)) return t(`Chat inside GUSTA using ${tool} CLI and delegate tasks to other agents.`, `${tool} CLI로 GUSTA 안에서 대화하고 다른 도구에 작업을 맡깁니다.`)
-  if (tool === 'google' || tool === 'agy') return t('Chat inside GUSTA with your Antigravity CLI account.', '로그인한 Antigravity CLI 계정으로 GUSTA 내장 대화를 엽니다.')
-  if (tool === 'openrouter') return t('Chat inside GUSTA with your OpenRouter API key and model.', 'OpenRouter API 키와 모델로 GUSTA 내장 대화를 엽니다.')
+  if (AGENT_TOOLS.includes(tool)) return t(`Chat inside GUSTA using ${toolLabel(tool)} and delegate tasks to other agents.`, `${toolLabel(tool)}로 GUSTA 안에서 대화하고 다른 도구에 작업을 맡깁니다.`)
   return t(`Open this project’s GUSTA skill in ${tool}. Your assignments stay in place.`, `${tool}에서 이 프로젝트에 설치한 GUSTA 스킬을 엽니다. 대화 도구를 바꿔도 작업 배정은 유지됩니다.`)
 }

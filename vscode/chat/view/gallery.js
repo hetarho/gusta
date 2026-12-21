@@ -103,9 +103,7 @@ function choiceGallery() {
     if (group.selected.length && !changed) {
       const next = nextStep(group)
       if (next) {
-        bar.append(next, element('p', group.kind === 'yammy' && state.agyYammy
-          ? t('Review the agy session before applying this selection.', '저장한 선택을 반영하기 전에 agy 실행안을 확인하세요.')
-          : localTool(state.provider) && (!state.access || state.access === 'plan')
+        bar.append(next, element('p', localTool(state.provider) && (!state.access || state.access === 'plan')
           ? t('The coordinator continues in chat. With read-only access it can plan but not edit files.', '조정자가 대화에서 이어 갑니다. 읽기 전용이면 계획만 세우고 파일은 고치지 않습니다.')
           : t('The coordinator continues in chat from your saved selection.', '조정자가 저장된 선택을 이어받아 대화에서 진행합니다.')))
       }

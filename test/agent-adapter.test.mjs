@@ -120,7 +120,7 @@ test('CLI 검사와 auto 선택은 모델을 호출하지 않고 필수 flag 지
   await assert.rejects(builtInAdapter({ targetRoot: fixture.root, env: fixture.env, provider: 'claude' }), /사용 가능한/)
   await writeFile(path.join(fixture.root, 'codex'), `#!${process.execPath}\nconsole.log('old cli')`, { mode: 0o755 })
   assert.equal((await inspectProviders({ targetRoot: fixture.root, env: fixture.env })).autoProvider, null)
-  await assert.rejects(builtInAdapter({ targetRoot: fixture.root, env: fixture.env }), /사용 가능한 codex·claude CLI가 없습니다/)
+  await assert.rejects(builtInAdapter({ targetRoot: fixture.root, env: fixture.env }), /사용 가능한 codex·claude·agy CLI가 없습니다/)
 })
 
 test('Orca 실행 파일의 실제 경로가 주어지면 PATH 등록 없이 runtime을 감지한다', async (t) => {

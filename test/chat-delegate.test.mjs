@@ -53,19 +53,15 @@ test('delegation closes over lanes and prerequisites and asks again before start
   await assert.rejects(readFile(log), { code: 'ENOENT' })
 })
 
-test('a structured coordinator can request setup but cannot dispatch on the first approval', async t => {
+test('a coordinator proposal can request setup but cannot dispatch on the first approval', async t => {
   const setup = await fixture(t)
   const { root } = setup
   await checks(setup)
   let calls = 0
-  const env = { ...process.env, OPENROUTER_API_KEY: 'sensitive-example', OPENROUTER_MODEL: 'sample/standard' }
-  const chat = createChat({ root, provider: 'openrouter', env, fetch: async (url, { body }) => {
+  const chat = createChat({ root, provider: 'agy', env: process.env, coordinator: { ask: async () => {
     calls++
-    const parsed = JSON.parse(body)
-    assert.match(parsed.messages[0].content, /For implementation choose delegate/)
-    const proposal = { action: 'delegate', tasks: ['T003'], providers: [], reviewer: '', work: '', message: 'Review this scope.', question: '', context: [] }
-    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(proposal) } }] })
-  } })
+    return 'Review this scope.\nGUSTA_ACTION /delegate T003'
+  } } })
   assert.match(await chat.turn('Implement the last task'), /T001.*\n[\s\S]*T003/)
   const { work } = chat.proposal
   const result = await chat.turn('/approve')

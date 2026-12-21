@@ -4,16 +4,16 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS } from './providers.mjs'
+import { AGENT_TOOLS } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
-const providers = [...AGENT_TOOLS, ...CHAT_TOOLS]
+const STORE = 2
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const clean = text => stripVTControlCharacters(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
 const bytes = value => Buffer.byteLength(JSON.stringify(value))
 const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
 const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
-const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && providers.includes(turn.provider) &&
+const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && AGENT_TOOLS.includes(turn.provider) &&
   [turn.request, turn.answer].every(text => typeof text === 'string' && text && clean(text) === text) &&
   !turn.request.startsWith('/')
 const validChat = chat => chat && typeof chat.id === 'string' && uuid.test(chat.id) && typeof chat.title === 'string' &&
@@ -46,11 +46,16 @@ async function read(file) {
   if (!info) return []
   if (!info.isFile() || info.size > 9 * 1024 * 1024 || !privateToUser(info)) throw new Error('Unsafe conversation store')
   const data = await readJSON(file)
-  if (data?.version !== 1 || !Array.isArray(data.chats) || data.chats.length > 40 || !data.chats.every(validChat)) {
-    throw new Error('Invalid conversation store')
-  }
-  return data.chats
+  if (![1, STORE].includes(data?.version) || !Array.isArray(data.chats) || data.chats.length > 40) throw new Error('Invalid conversation store')
+  const chats = data.version === 1 ? upgrade(data.chats) : data.chats
+  if (!chats.every(validChat)) throw new Error('Invalid conversation store')
+  return chats
 }
+
+// Version 1 stored agy chats as google and kept OpenRouter chats, which no longer have a coordinator.
+const upgrade = chats => chats.map(chat => !Array.isArray(chat?.turns) ? chat : {
+  ...chat, turns: chat.turns.filter(turn => turn?.provider !== 'openrouter').map(turn => turn?.provider === 'google' ? { ...turn, provider: 'agy' } : turn),
+}).filter(chat => !Array.isArray(chat?.turns) || chat.turns.length)
 
 // Bound the prior context independently of the local transcript. A provider
 // receives only ordinary user/model text, never stored tools or native sessions.
@@ -94,7 +99,7 @@ export async function openConversation(root, requested) {
         await mkdir(directory, { recursive: true, mode: 0o700 })
         await controlTransaction(file, async () => {
           changed = change(await read(file))
-          await atomicJSON(file, { version: 1, chats: changed })
+          await atomicJSON(file, { version: STORE, chats: changed })
         })
         chats = changed
         return

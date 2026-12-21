@@ -24,7 +24,6 @@ import { openIntegration } from './integration-gate.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
 import { assertImplementationWorkspace, sessionWorkspacePolicy } from './session-workspace.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
-import { withoutRouterKey } from './providers.mjs'
 import { runCheckCommand, prepareWorkspace, prepareFailure } from './workspace-prepare.mjs'
 import { readE2ePolicy, judgeE2e, e2eHint, E2ePolicyError, NOTHING_RAN, productStage } from './e2e-policy.mjs'
 
@@ -331,7 +330,7 @@ function verifyTimeout(options, fallback = 60 * 60 * 1000) {
 // with each other or with a heavy experiment for the same CPUs.
 async function verify(root, checks, commit, signal, timeout = 60 * 60 * 1000, scope = {}, { runtime = null, heavy = false, injected = {} } = {}) {
   const verdicts = await e2eGate(root, { [scope.TIER ?? 'task']: checks }, injected)
-  const env = { ...withoutRouterKey(), ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, String(value)])) }
+  const env = { ...process.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, String(value)])) }
   const run = async () => {
     const results = []
     const tree = runtime && checks.length ? await commitTree(root, commit) : null
@@ -515,12 +514,9 @@ export async function workBrief(options) {
   return briefFor(context, group, attempt)
 }
 
-async function briefFor(context, group, attempt, { structured = false, worker = false } = {}) {
+async function briefFor(context, group, attempt, { worker = false } = {}) {
   const commit = await head(context.cwd, `refs/heads/${group.branch}`)
-  // A structured worker receives one task with its rules. Keep lane history,
-  // inbox and host commands out of the brief before rendering it.
   const source = commitSource(context.cwd, commit)
-  if (structured) return assembleBrief({ source, roots: [attempt.taskId] })
   // Rules and tasks at the fixed group-branch commit; the inbox from the coordination branch as it
   // is now (the brief names that origin; STATE's own `## inbox` at the commit is read by the assembler).
   const inbox = await groupInbox(context, group, commit)
@@ -577,7 +573,7 @@ export async function startWork(options, injected = {}) {
     if (!adopted) await writeFile(path.join(created.git.gitDir, 'gusta-session.json'), JSON.stringify({ schemaVersion: 1, kind: 'start', tag: group.integrationTag, branch, root: target, sourceRoot: context.cwd, sourceHead: baseCommit }), { flag: 'wx' })
     await (injected.assertWorkspace ?? assertImplementationWorkspace)({ targetRoot: target, workspace: created })
     // A new worktree has no ignored dependencies: ARCH prepare runs once here (reported, not fatal).
-    const prepared = adopted ? null : await prepareWorkspace(target, undefined, { env: withoutRouterKey() })
+    const prepared = adopted ? null : await prepareWorkspace(target)
     const activeGroup = await transaction(context.root, (state) => {
       Object.assign(state.groups[group.id], { gitDir: created.git.gitDir, status: 'active', ...(prepared?.steps.length ? { prepare: prepared } : {}) })
       return state.groups[group.id]
@@ -715,7 +711,7 @@ async function claimTask(options, next = false, given = null) {
     const created = await inspectWorkspace({ targetRoot: selected.workspace })
     if (!adopted) await writeFile(path.join(created.git.gitDir, 'gusta-session.json'), JSON.stringify({ schemaVersion: 1, kind: 'start', tag: id.slice(0, 8), branch: selected.branch, root: selected.workspace, sourceRoot: context.cwd, sourceHead: selected.startCommit }), { flag: 'wx' })
     await assertImplementationWorkspace({ targetRoot: selected.workspace, workspace: created })
-    const prepared = adopted ? null : await prepareWorkspace(selected.workspace, undefined, { env: withoutRouterKey() })
+    const prepared = adopted ? null : await prepareWorkspace(selected.workspace)
     return await transaction(context.root, (state) => {
       if (attemptOf(state, id).status !== 'preparing') fail('작업 공간 준비 중 배정 상태가 변경됐습니다.')
       Object.assign(attemptOf(state, id), { gitDir: created.git.gitDir, status: 'doing', ...(prepared?.steps.length ? { prepare: prepared } : {}) })
@@ -984,7 +980,7 @@ export async function integrateWork(options, injected = {}) {
     const candidateCommit = await head(candidate)
     // The candidate is a new worktree: its dependencies first. A failure is the environment's, not
     // the unit's, so it never goes back to the worker as a correction.
-    const prepared = await prepareWorkspace(candidate, undefined, { signal: options.signal, env: withoutRouterKey() })
+    const prepared = await prepareWorkspace(candidate, undefined, { signal: options.signal })
     if (!prepared.ok || !(await clean(candidate))) throw Object.assign(new SkillPackageError(prepared.ok ? '작업 공간 준비(ARCH prepare)가 후보의 추적·비무시 파일을 바꿨습니다. 준비 명령은 트리를 바꾸지 않아야 합니다.'
       : '통합 후보 작업 공간을 준비하지 못했습니다(ARCH prepare). 구현 결함이 아니라 환경·준비 명령 문제입니다. 환경을 고친 뒤 work integrate를 다시 실행하세요.', prepared.ok ? [] : prepareFailure(prepared)), { environment: true })
     const verification = await verify(candidate, checks, candidateCommit, options.signal, timeout,

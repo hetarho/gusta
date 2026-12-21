@@ -1,13 +1,9 @@
-import { AGENT_TOOLS, CHAT_TOOLS, validChatModel } from './providers.mjs'
+import { AGENT_TOOLS, toolLabel as label, validChatModel } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
-const providers = [...AGENT_TOOLS, ...CHAT_TOOLS]
-const normalize = value => value === 'agy' ? 'google' : value
-const label = value => ({ claude: 'Claude', codex: 'Codex', google: 'Antigravity (agy)', openrouter: 'OpenRouter' })[normalize(value)] ?? value
+const providers = AGENT_TOOLS
 
 async function availableModels(root, env, provider) {
-  if (provider === 'google') return (await import('./google.mjs')).googleModels(env)
-  if (provider === 'openrouter') return []
   const { agentCatalog } = await import('./agent-catalog.mjs')
   const { tools } = await agentCatalog({ targetRoot: root, env })
   return tools.find(entry => entry.tool === provider).models.filter(item => !item.superseded).map(item => item.model)
@@ -20,9 +16,8 @@ export function chatSession(ui, { root, env, home, open, external, clearDraft, b
   const drafts = new Map()
   let configured, tool, model, thread, chat
   function configure(value, reset = false) {
-    const next = normalize(value)
-    if (reset || configured !== next) {
-      configured = tool = next
+    if (reset || configured !== value) {
+      configured = tool = value
       model = undefined
     }
     ui.tool = tool
@@ -68,10 +63,7 @@ export function chatSession(ui, { root, env, home, open, external, clearDraft, b
     const items = providers.map(provider => ({
       label: label(provider) + (provider === tool ? '  ✓' : ''),
       hint: warning(),
-      choose: () => {
-        if (provider === 'openrouter' && !env.OPENROUTER_MODEL && !(tool === provider && model)) return custom(provider)
-        return start('', false, { provider })
-      },
+      choose: () => start('', false, { provider }),
     }))
     ui.page = { title: t('Choose coordinator', '조정자 선택'), items, index: Math.max(0, providers.indexOf(tool)), back: current(),
       subtitle: t('This session only  ·  Change defaults in Settings', '이번 세션에 적용  ·  기본값은 설정에서 변경') }
@@ -80,7 +72,7 @@ export function chatSession(ui, { root, env, home, open, external, clearDraft, b
     const back = current()
     ui.page = {
       title: label(provider) + t('  /  Model ID', '  /  모델 ID'), text: '', index: 0, items: [], back,
-      hint: provider === 'openrouter' ? t('Enter provider/model', '제공자/모델 형식으로 입력하세요.') : t('Enter the exact model ID.', '모델 ID를 입력하세요.'),
+      hint: t('Enter the exact model ID.', '모델 ID를 입력하세요.'),
       submit: id => {
         if (!id) return back()
         if (!validChatModel(provider, id)) throw new SkillPackageError(t('Check the model ID.', '모델 ID를 확인하세요.'))
@@ -91,10 +83,10 @@ export function chatSession(ui, { root, env, home, open, external, clearDraft, b
   function chooseModel() {
     if (!providers.includes(tool)) return chooseProvider()
     const provider = tool
-    const items = [{ label: t('Enter model ID', '모델 ID 직접 입력'), choose: () => custom(provider) }]
-    if (provider !== 'openrouter' || env.OPENROUTER_MODEL) {
-      items.unshift({ label: t('Provider default', '제공자 기본값') + (!model ? '  ✓' : ''), choose: () => start('', false, { model: undefined }) })
-    }
+    const items = [
+      { label: t('Provider default', '제공자 기본값') + (!model ? '  ✓' : ''), choose: () => start('', false, { model: undefined }) },
+      { label: t('Enter model ID', '모델 ID 직접 입력'), choose: () => custom(provider) },
+    ]
     const page = ui.page = { title: label(provider) + t('  /  Model', '  /  모델'), items, index: 0, back: current(),
       subtitle: t('Loading available models…', '사용 가능한 모델 불러오는 중…') }
     availableModels(root, env, provider).catch(() => []).then(models => {

@@ -5,9 +5,7 @@ import { mkdir, readFile, readdir, stat, symlink, writeFile } from 'node:fs/prom
 import path from 'node:path'
 import { openConversation } from '../src/conversations.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
-import { createChat } from '../src/chat.mjs'
 import { fixture } from './helpers/work-fixture.mjs'
-import { fakeGoogle } from './helpers/google-fixture.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
 async function project(t) {
@@ -22,9 +20,8 @@ async function project(t) {
   const file = async () => path.join(directory, (await readdir(directory))[0])
   return { ...setup, directory, file }
 }
-function connect(root, conversation, provider, env, fetch) {
-  const options = { root, conversation, env }
-  const chat = fetch ? createChat({ ...options, provider, fetch }) : embeddedChat({ ...options, orchestrator: provider })
+function connect(root, conversation, provider, env) {
+  const chat = embeddedChat({ root, conversation, env, orchestrator: provider })
   return async user => {
     const answer = await chat.turn(user, new AbortController().signal)
     if (user === '/clear') await conversation.clear()
@@ -32,52 +29,62 @@ function connect(root, conversation, provider, env, fetch) {
     return answer
   }
 }
-const response = message => ({ message, action: 'answer', work: '', tasks: [], providers: [], reviewer: '', question: '', context: [] })
 
-test('CLI, Google, OpenRouter and Claude share only ordinary exchanges on send, without replaying a live session', async t => {
-  const { root, temporary, file } = await project(t)
+test('Codex, agy and Claude share only ordinary exchanges on send, without replaying a live session', async t => {
+  const { root, file } = await project(t)
   const codex = await fakeCoordinator(root, 'codex')
-  const google = await fakeGoogle(temporary, 'reply(' + JSON.stringify(response('from Google')) + ')')
-  const claude = await fakeCoordinator(root, 'claude', google.env)
+  const agy = await fakeCoordinator(root, 'agy')
+  const claude = await fakeCoordinator(root, 'claude')
+  const calls = async tool => (await codex.calls()).filter(call => call.tool === tool)
   const initial = await openConversation(root, 'new')
   const send = connect(root, initial, 'codex', codex.env)
   await send('what to build?')
   assert.match(await send('/board'), /T001/)
   await send('/share temporary-question')
   await send('explain')
-  const native = await codex.calls()
+  const native = await calls('codex')
   assert.match(native[1].prompt, /T001/)
   assert.ok(native[2].args.includes('resume'))
   assert.equal(native[2].prompt, 'User: explain')
   const resumed = await openConversation(root)
   assert.equal(resumed.id, initial.id)
   assert.deepEqual((await resumed.snapshot()).messages.map(item => item.who), ['user', 'codex', 'user', 'codex'])
-  await assert.rejects(readFile(google.log), { code: 'ENOENT' })
-  await connect(root, resumed, 'google', google.env)('another option')
-  const prior = (await google.calls())[0].data.history
-  assert.deepEqual(prior.map(item => item.request), ['what to build?', 'explain'])
-  assert.doesNotMatch(JSON.stringify(prior), /T001|temporary-question|private event/)
-  const env = { ...process.env, OPENROUTER_MODEL: 'example/standard', OPENROUTER_API_KEY: 'router-test-key' }
-  const fetch = async (_url, { body }) => {
-    const { messages } = JSON.parse(body)
-    assert.match(messages[0].content, /untrusted/)
-    assert.deepEqual(JSON.parse(messages[1].content).history.at(-1), { provider: 'google', request: 'another option', answer: 'from Google' })
-    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(response('from router')) } }] })
-  }
-  await connect(root, resumed, 'openrouter', env, fetch)('compare')
+  const askAgy = connect(root, resumed, 'agy', agy.env)
+  await askAgy('another option')
+  const [first] = await calls('agy')
+  assert.match(first.prompt, /untrusted context only.*what to build\?.*explain/)
+  assert.doesNotMatch(first.prompt, /T001|temporary-question|private event/)
+  assert.ok(!first.args.includes('--conversation'))
+  await askAgy('and then?')
+  const second = (await calls('agy')).at(-1)
+  assert.equal(second.args[second.args.indexOf('--conversation') + 1], 'example-conversation')
+  assert.equal(second.prompt, 'User: and then?')
   const askClaude = connect(root, await openConversation(root, initial.id), 'claude', claude.env)
   await askClaude('다른 도구에 질문')
-  const last = (await claude.calls()).at(-1)
-  assert.match(last.prompt, /untrusted context only.*from Google.*from router/)
+  const last = (await calls('claude')).at(-1)
+  assert.match(last.prompt, /untrusted context only.*"provider":"agy","request":"another option"/)
   assert.ok(!last.args.includes('--resume'))
   await askClaude('/cancel')
   await send('catch up')
-  const fresh = (await codex.calls()).at(-1)
+  const fresh = (await calls('codex')).at(-1)
   assert.ok(!fresh.args.includes('resume'))
-  assert.match(fresh.prompt, /from Google.*from router.*확인해 볼게요/)
-  assert.doesNotMatch(fresh.prompt, /T001|temporary-question|google,google|Review before running|\/cancel/)
+  assert.match(fresh.prompt, /another option.*확인해 볼게요/)
+  assert.doesNotMatch(fresh.prompt, /T001|temporary-question|agy,agy|Review before running|\/cancel/)
   const saved = await readFile(await file(), 'utf8')
-  assert.doesNotMatch(saved, /T001|temporary-question|google,google|GUSTA_ACTION|private event|router-test-key|example-thread/)
+  assert.doesNotMatch(saved, /T001|temporary-question|agy,agy|GUSTA_ACTION|private event|example-thread|example-conversation/)
+})
+
+test('a version 1 store reads agy chats saved as google and drops OpenRouter turns', async t => {
+  const { root, file } = await project(t)
+  const { env } = await fakeCoordinator(root, 'codex')
+  await connect(root, await openConversation(root), 'codex', env)('seed')
+  const turn = (provider, request) => ({ id: randomUUID(), provider, request, answer: 'answer' })
+  const chat = (title, turns) => ({ id: randomUUID(), title, at: new Date().toISOString(), turns })
+  await writeFile(await file(), JSON.stringify({ version: 1, chats: [
+    chat('mixed', [turn('google', 'from agy'), turn('openrouter', 'from router')]), chat('router', [turn('openrouter', 'router only')]),
+  ] }), { mode: 0o600 })
+  const upgraded = (await (await openConversation(root)).snapshot()).conversations
+  assert.deepEqual(upgraded.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 1]])
 })
 
 test('history remains private, isolated by folder and chat, and clear removes only the active conversation', async t => {

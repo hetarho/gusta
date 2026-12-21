@@ -1,6 +1,7 @@
 import { stripVTControlCharacters } from 'node:util'
 import { translator } from './ui-language.mjs'
 import { shortPath } from './tui-projects.mjs'
+import { toolLabel } from './providers.mjs'
 
 export const clean = text => stripVTControlCharacters(String(text)).replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ' ')
 const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff01-\uff60\u{1f000}-\u{3ffff}]/u
@@ -115,7 +116,7 @@ export function renderMenu(ui, { columns = 80, rows = 24, color = true } = {}) {
   const headerWidth = width - size(clean(header[1]))
   const listWidth = sidebar ? Math.max(32, Math.floor(width * 0.43)) : width
   const title = home ? t('Home', '홈') : page.title
-  const right = ui.tool && ui.tool !== 'off' ? '● ' + clean(ui.tool === 'google' ? 'Antigravity (agy)' : ui.tool) : t('○ No coordinator', '○ 도구 미선택')
+  const right = ui.tool && ui.tool !== 'off' ? '● ' + clean(toolLabel(ui.tool)) : t('○ No coordinator', '○ 도구 미선택')
   const titleWidth = width - size(clean(header[0]))
   const heading = fit(clean(`GUSTA  ${ui.version ?? ''}   /   ${title}`), titleWidth)
   const gap = titleWidth - size(heading) - size(right)

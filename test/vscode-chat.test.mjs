@@ -47,7 +47,7 @@ test('right-hand Chat has a dedicated view and a strict webview policy', () => {
     assert.doesNotMatch(code, /innerHTML|outerHTML|eval\(|document\.write/)
   }
   assert.match(page, /id="galleryTab"/)
-  for (const id of ['actions', 'history', 'newChat', 'pickFiles', 'share', 'retry', 'crosscheck', 'yammy']) {
+  for (const id of ['actions', 'history', 'newChat', 'share', 'retry', 'crosscheck', 'yammy']) {
     assert.equal(page.split('id="' + id + '"').length, 2)
     assert.ok(page.includes('<button id="' + id + '"'))
   }
@@ -542,37 +542,22 @@ test('language switches without replacing the live channel or approving a pendin
   c.chat.dispose()
 })
 
-test('Google model IDs survive coordinator changes but stop at chat and folder boundaries', async t => {
+test('every coordinator, agy included, takes model IDs from one project lookup and may choose its access', async t => {
   const c = controller()
   t.after(() => c.chat.dispose())
-  const lookup = () => c.send('models', { provider: 'google' })
-  const ready = { type: 'ready', provider: 'google', modelSelection: true, googleModels: true }
-  const models = { google: ['example-a', 'example-b'] }
   await c.send('ready')
-  c.handlers[0](ready)
+  c.handlers[0]({ type: 'ready', provider: 'agy', modelSelection: true, defaultAccess: 'bypass' })
+  await c.send('models', { provider: 'agy' })
   assert.equal(c.sent.length, 0)
-  await lookup()
-  c.handlers[0]({ type: 'models', models: { google: [] } })
-  await lookup()
-  assert.equal(c.sent.length, 2)
-  c.handlers[0]({ type: 'models', models })
-  await c.send('provider', { provider: 'google', model: 'example-b' })
-  assert.equal(c.openings[1].model, 'example-b')
-  c.handlers[1]({ ...ready, model: 'example-b' })
-  const { generation } = c.current()
-  await lookup()
-  assert.deepEqual(c.current(), { type: 'models', generation, models })
-  assert.equal(c.sent.length, 2)
-  await c.send('new')
-  c.handlers[2](ready)
-  await lookup()
-  assert.equal(c.sent.length, 3)
-  c.handlers[2]({ type: 'models', models })
-  c.workspace.workspaceFolders.push(remote)
-  await c.send('folder')
-  c.handlers[3](ready)
-  await lookup()
-  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'models', provider: 'google' }])
+  await c.send('models')
+  assert.deepEqual(c.sent, [[local.name, { type: 'models' }]])
+  c.handlers[0]({ type: 'models', models: { agy: ['example-a'], claude: ['sonnet'] } })
+  assert.deepEqual([c.current().type, c.current().models], ['models', { agy: ['example-a'], claude: ['sonnet'] }])
+  await c.send('provider', { provider: 'agy', model: 'example-a', access: 'acceptEdits' })
+  assert.deepEqual([c.openings.length, c.openings[1].provider, c.openings[1].model], [2, 'agy', 'example-a'])
+  c.handlers[1]({ type: 'ready', provider: 'agy', modelSelection: true, defaultAccess: 'bypass' })
+  for (const provider of ['google', 'openrouter']) await c.send('provider', { provider })
+  assert.equal(c.openings.length, 2)
 })
 
 test('provider switches retain the chat and live reports without replaying stored messages', async () => {
@@ -627,31 +612,14 @@ test('provider switches retain the chat and live reports without replaying store
   c.chat.dispose()
 })
 
-test('Actions are restricted to fixed extension commands and context files from the chosen project', async () => {
+test('Actions are restricted to fixed extension commands', async () => {
   const c = controller()
   await c.send('ready')
   await c.send('project', { action: 'workbench.action.closeWindow' })
   await c.send('project', { action: 'settings', path: '/other', command: 'workbench.action.closeWindow' })
   assert.deepEqual(c.actions, ['gusta.editConfig'])
-  const files = [{ name: 'src/code.ts', folder: local }]
-  c.vscode.window.showOpenDialog = async options => {
-    assert.equal(options.defaultUri, local.uri)
-    return files
-  }
-  c.workspace.getWorkspaceFolder = uri => uri.folder
-  c.workspace.asRelativePath = uri => uri.name
-  await c.send('files', { paths: ['/other'] })
-  assert.equal(c.current().type, 'files')
-  assert.deepEqual(c.current().paths, ['src/code.ts'])
-  files.push({ name: 'other', folder: remote })
-  const errors = []
-  c.vscode.window.showErrorMessage = message => errors.push(message)
-  await c.send('files')
-  assert.equal(errors.length, 1)
   c.workspace.isTrusted = false
   await c.send('project', { action: 'install' })
-  await c.send('files')
-  assert.equal(errors.length, 1)
   assert.deepEqual(c.actions, ['gusta.editConfig'])
   assert.equal(c.sent.length, 0)
   c.chat.dispose()

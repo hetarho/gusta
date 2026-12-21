@@ -140,8 +140,7 @@ code {padding:1px 3px}
 [data-tool] svg:first-child {color:var(--accent)}
 [data-tool=claude] svg:first-child {color:#ed9672}
 [data-tool=codex] svg:first-child {color:#65cbb6}
-[data-tool=google] svg:first-child {color:#86affb}
-[data-tool=openrouter] svg:first-child {color:#bd9af7}
+[data-tool=agy] svg:first-child {color:#86affb}
 .vscode-light [data-tool] svg:first-child {filter:brightness(.66)}
 .agent {min-width:0;justify-content:flex-start;gap:7px}
 .agent span,.agent small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
@@ -174,7 +173,6 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #modelStatus.loading::before {content:"";flex:none;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
 @media(prefers-reduced-motion:no-preference){#modelStatus.loading::before {animation:spin .8s linear infinite}}
 @keyframes spin {to {transform:rotate(360deg)}}
-#retryModels {color:var(--accent);border-color:var(--line);background:var(--inset)}
 #models,#modes {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 #models button,#modes button {border:1px solid var(--line);border-radius:7px;padding:5px 8px;white-space:normal;word-break:break-all;font-size:.94em}
 #modes button {flex:1 0 auto;word-break:keep-all}
@@ -285,11 +283,6 @@ header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 10p
 #history svg:last-child {width:12px}
 #newChat {flex:none}
 #actions {color:var(--text)}
-#attachments {margin-top:6px;font-size:.92em}
-#attachments button {text-align:left;white-space:normal;padding:3px 4px}
-#attachments p {font-size:.92em}
-#includedFiles button {width:100%;justify-content:space-between}
-#includedFiles span {min-width:0}
 #menu {color:var(--text);background:var(--vscode-editorWidget-background,var(--surface));border:1px solid var(--line);border-radius:13px;
   padding:0 12px 12px;width:min(395px,100% - 18px);max-width:none;max-height:calc(100% - 36px);box-shadow:0 8px 40px #0004}
 #menu::backdrop {background:#0005}

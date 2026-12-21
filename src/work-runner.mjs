@@ -4,7 +4,6 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHAT_TOOLS } from './providers.mjs'
 import { builtInAdapter, adapterArgs } from './work-providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, runLabel } from './agent-route.mjs'
@@ -128,7 +127,7 @@ function slotPlan(config, limits) {
 
 async function adapterConfig(options) {
   let config
-  const providerOptions = ['provider', 'providers', 'openrouterModel', 'googleModel', 'reviewerProvider', 'model', 'reviewerModel']
+  const providerOptions = ['provider', 'providers', 'reviewerProvider', 'model', 'reviewerModel']
   if (options.adapter) {
     if (providerOptions.some((key) => options[key] !== undefined)) fail('--adapter와 --provider/--model 옵션을 함께 지정할 수 없습니다.')
     const filename = path.resolve(options.adapter)
@@ -394,10 +393,8 @@ async function runGroup(options, deps, taken) {
     // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer at its
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
-    const remoteModel = CHAT_TOOLS.includes(pin.tool)
-    if (remoteModel) pin.effort = null
     const held = activeLimits(await readLimits(context.root), limitNow())
-    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, agents, catalog: remoteModel ? null : await loadCatalog(), explicit: pin,
+    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, agents, catalog: await loadCatalog(), explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     const route = routeRecord(routed)
     if (config.kind === 'builtin' && !route) {
@@ -427,8 +424,8 @@ async function runGroup(options, deps, taken) {
     const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
     const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
-    const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { structured: remoteModel, worker: !current.correction }).catch(() => null) : null
-    const handoffs = options.handoff && config.kind === 'builtin' && !remoteModel && brief
+    const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { worker: !current.correction }).catch(() => null) : null
+    const handoffs = options.handoff && config.kind === 'builtin' && brief
       ? await workerHandoffs({ root: context.cwd, state: live, brief, env: options.env }).catch(() => []) : []
     const reserved = await transaction(context.root, (state) => {
       const entry = attemptOf(state, attempt.id)
@@ -467,13 +464,9 @@ async function runGroup(options, deps, taken) {
       delete payload.instruction
       if (payload.recordedAgentChecks) payload.instruction = 'Keep recordedAgentChecks IDs and definitions unless acceptance changed. Update observations only.'
     }
-    if (remoteModel) {
-      payload.timeoutMs = config.timeoutMs
-      if (role === 'worker') payload.touches = current.touches ?? []
-    }
     // A large brief goes paged; one that does not fit even then starts no session: the attempt is
     // blocked with the sizes and the way out instead of failing in the adapter.
-    const sent = adapterInput(payload, { end: '\n', canPage: !remoteModel })
+    const sent = adapterInput(payload, { end: '\n' })
     if (sent.input === null) {
       Object.assign(job, { settled: true, error: sent.error, output: '', promise: Promise.resolve(job) })
       await transaction(context.root, (state) => {

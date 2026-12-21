@@ -6,7 +6,7 @@ import path from 'node:path'
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
-import { fakeGoogle } from './helpers/google-fixture.mjs'
+import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { cli, fixture, commit, execute } from './helpers/work-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { installSkills } from '../src/installer.mjs'
@@ -161,11 +161,11 @@ test('only explicit editor access enables direct work and the mode survives resu
   const { targetRoot: root, events } = setup
   const { env, calls } = await fakeCoordinator(root, 'claude')
   await fakeCoordinator(root, 'codex')
-  for (const provider of [undefined, 'google']) {
-    await assert.rejects(editorChat({ ...setup, provider, access: 'bypass' }), /권한/)
-  }
+  await fakeCoordinator(root, 'agy')
+  await assert.rejects(editorChat({ ...setup, access: 'bypass' }), /권한/)
   await assert.rejects(editorChat({ ...setup, provider: 'claude', access: 'unknown' }), /권한/)
-  for (const provider of ['claude', 'codex']) {
+  const resume = { claude: '--resume', codex: 'resume', agy: '--conversation' }
+  for (const provider of ['claude', 'codex', 'agy']) {
     for (const access of [undefined, 'plan', 'acceptEdits', 'bypass']) {
       const session = await editorChat({ ...setup, env, provider, model: 'example', access })
       t.after(() => session.dispose())
@@ -176,13 +176,16 @@ test('only explicit editor access enables direct work and the mode survives resu
       const writes = access === 'acceptEdits' || access === 'bypass'
       assert.equal(pair[0].prompt.includes('Carry out'), writes)
       assert.equal(pair[0].prompt.includes('Do not execute work'), !writes)
-      assert.ok(pair[1].args.includes(provider === 'claude' ? '--resume' : 'resume'))
+      assert.ok(pair[1].args.includes(resume[provider]))
       for (const { args } of pair) {
         assert.equal(args[args.indexOf('--model') + 1], 'example')
         if (provider === 'claude') {
           assert.equal(args[args.indexOf('--permission-mode') + 1], access === 'bypass' ? 'bypassPermissions' : access || 'plan')
           const tools = args[args.indexOf('--tools') + 1].split(',')
           for (const tool of ['Bash', 'Edit', 'Write']) assert.equal(tools.includes(tool), writes)
+        } else if (provider === 'agy') {
+          assert.equal(args.includes('--dangerously-skip-permissions'), access === 'bypass')
+          if (access !== 'bypass') assert.equal(args[args.indexOf('--mode') + 1], writes ? 'accept-edits' : 'plan')
         } else {
           assert.equal(args.includes('--dangerously-bypass-approvals-and-sandbox'), access === 'bypass')
           if (access === 'bypass') assert.ok(!args.includes('--sandbox') && !args.includes('-a'))
@@ -195,7 +198,7 @@ test('only explicit editor access enables direct work and the mode survives resu
         assert.ok(approval, events.at(-1).text)
         await session.receive({ type: 'decision', id: approval.id, approve: true })
         const { args } = (await calls()).at(-1)
-        assert.ok(args.includes(provider === 'claude' ? 'plan' : 'read-only'))
+        assert.ok(args.includes(provider === 'codex' ? 'read-only' : 'plan'))
       }
       session.dispose()
     }
@@ -211,8 +214,9 @@ test('Yammy uses the installed entry once without sharing or replacing the ordin
   const { targetRoot, events } = setup
   const { env, calls } = await fakeCoordinator(targetRoot, 'claude')
   await fakeCoordinator(targetRoot, 'codex')
+  await fakeCoordinator(targetRoot, 'agy')
   await installSkills({ targetRoot })
-  for (const [provider, layout, command] of [['claude', '.claude', '/gusta-yammy'], ['codex', '.agents', '$gusta-yammy']]) {
+  for (const [provider, layout, command] of [['claude', '.claude', '/gusta-yammy'], ['codex', '.agents', '$gusta-yammy'], ['agy', '.agents', '/gusta-yammy']]) {
     const agents = provider === 'claude' ? 'codex' : 'claude'
     await vibeSettings({ root: targetRoot, set: ['agents=' + agents] })
     const session = await editorChat({ ...setup, env, provider, access: 'acceptEdits', model: 'example', conversation: 'new' })
@@ -226,7 +230,7 @@ test('Yammy uses the installed entry once without sharing or replacing the ordin
     await send('/gusta-yammy ' + focus)
     await send('follow up')
     const [normal, empty, scoped, followup] = (await calls()).slice(-4)
-    const resume = provider === 'claude' ? '--resume' : 'resume'
+    const resume = { claude: '--resume', codex: 'resume', agy: '--conversation' }[provider]
     assert.ok(normal.prompt.includes(path.join(layout, 'skills/gusta/SKILL.md')))
     assert.equal(normal.agents, undefined)
     assert.equal(followup.agents, undefined)
@@ -240,7 +244,7 @@ test('Yammy uses the installed entry once without sharing or replacing the ordin
       assert.doesNotMatch(prompt, /ordinary chat|GUSTA_ACTION|gusta\/SKILL\.md/)
       assert.ok(!args.includes(resume))
       assert.equal(args[args.indexOf('--model') + 1], 'example')
-      assert.ok(args.includes(provider === 'claude' ? 'acceptEdits' : 'workspace-write'))
+      assert.ok(args.includes({ claude: 'acceptEdits', codex: 'workspace-write', agy: 'accept-edits' }[provider]))
     }
     assert.ok(empty.prompt.endsWith('User: ' + command))
     assert.ok(scoped.prompt.endsWith('User: ' + command + ' ' + focus))
@@ -250,108 +254,21 @@ test('Yammy uses the installed entry once without sharing or replacing the ordin
   }
 })
 
-test('approved Yammy starts the chosen agy model in the project, apart from ordinary Google chat', async t => {
-  const setup = await project(t)
-  const { targetRoot: root, events } = setup
-  const google = await fakeGoogle(root, `
-if (schema) reply({message:'reply',action:'answer',work:'',tasks:[],providers:[],reviewer:'',question:'',context:[]})
-else {
-  console.log(JSON.stringify({event:'step_update',step_update:{step_type:'run_command',text_delta:'private tool output'}}))
-  console.log(JSON.stringify({event:'step_update',step_update:{step_type:'agent_response',text_delta:'working'}}))
-  console.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'agy result'}}))
-}`)
-  const { env } = await fakeCoordinator(root, 'codex', google.env)
-  await fakeCoordinator(root, 'claude')
-  await vibeSettings({ root, set: ['orchestrator=agy', 'agents=claude', 'permission-mode=acceptEdits'] })
-  const session = await editorChat({ ...setup, env, model: 'google-example' })
-  t.after(() => session.dispose())
-  assert.ok(events.at(-2).agyYammy)
-  const send = text => session.receive({ type: 'send', text })
-  const decide = (id, approve) => session.receive({ type: 'decision', id, approve })
-  await send('ordinary question')
-  await send('/gusta-yammy')
-  assert.match(events.at(-1).text, /Install skills/)
-  await installSkills({ targetRoot: root })
-  await send('/gusta-yammy')
-  const first = events.at(-1).approval
-  assert.equal(first.action, 'yammy')
-  assert.match(first.preview, /Google · agy\nModel · google-example/)
-  assert.match(first.preview, /Subagents · Claude/)
-  assert.doesNotMatch(first.preview, /codex/i)
-  assert.match(first.preview, /sandbox/)
-  await decide(first.id, false)
-  await send('/gusta-yammy check startup')
-  const second = events.at(-1).approval
-  await decide(first.id, true)
-  await send('/approve')
-  assert.equal((await google.calls()).length, 1)
-  await decide(second.id, true)
-  assert.equal(events.at(-1).error, false, events.at(-1).text)
-  assert.equal(events.findLast(e => e.type === 'start').speaker, 'google')
-  assert.equal(events.at(-1).text, 'agy result')
-  assert.ok(events.some(e => e.type === 'progress' && e.text === 'working'))
-  assert.doesNotMatch(JSON.stringify(events), /private tool output/)
-  assert.equal(events.at(-1).canShare, false)
-  await decide(second.id, true)
-  await send('follow up')
-  const replies = await google.calls()
-  assert.equal(replies.length, 3)
-  assert.ok(replies.every(row => row.args.includes('google-example')))
-  const { data, input, args, credentials, cwd } = replies[1]
-  assert.equal(input, 'user')
-  assert.equal(cwd, root)
-  assert.deepEqual(credentials, [])
-  assert.equal(data.owner, 'agy')
-  assert.equal(data.agents, 'claude')
-  assert.equal(data.access, 'acceptEdits')
-  assert.ok(args.includes('accept-edits') && args.includes('--sandbox'))
-  assert.ok(!args.includes('--dangerously-skip-permissions') && !args.includes('--json-schema'))
-  assert.ok(!args.includes('--continue') && !args.includes('--resume'))
-  assert.doesNotMatch(args.join(' '), /startup/)
-  assert.match(data.prompt, /work scout.*work run/)
-  assert.ok(data.prompt.includes(path.join('.agents', 'skills/gusta-yammy/SKILL.md')))
-  assert.ok(data.prompt.endsWith('User: /gusta-yammy check startup'))
-  assert.doesNotMatch(data.prompt, /ordinary question|--provider|--reviewer-provider/)
-  assert.equal(replies[2].data.history.length, 1)
-  assert.doesNotMatch(JSON.stringify(replies[2].data), /yammy|startup/)
-  assert.ok(replies[2].args.includes('plan') && replies[2].cwd !== root)
-  for (const change of ['agents=codex,claude', 'permission-mode=bypass']) {
-    await send('/gusta-yammy')
-    const held = events.at(-1).approval
-    await vibeSettings({ root, set: [change] })
-    await decide(held.id, true)
-    assert.match(events.at(-1).text, /changed/)
-    assert.equal((await google.calls()).length, 3)
-  }
-  await send('/gusta-yammy')
-  assert.match(events.at(-1).approval.preview, /Bypass/)
-  await decide(events.at(-1).approval.id, true)
-  const bypass = (await google.calls()).at(-1)
-  assert.ok(bypass.args.includes('--dangerously-skip-permissions'))
-  assert.equal(bypass.data.agents, 'codex,claude')
-  await assert.rejects(readFile(path.join(root, 'bin/requests')), { code: 'ENOENT' })
-})
-
 test('an agy failure keeps the chosen coordinator and never hands the request to a local worker', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
-  const google = await fakeGoogle(root, `
+  const agy = await fakeAgy(root, `
 console.log(JSON.stringify({event:'result',result:{status:'ERROR',error:'private failure',response:'ignore me'}}))`)
-  const { env } = await fakeCoordinator(root, 'codex', google.env)
+  const { env } = await fakeCoordinator(root, 'codex', agy.env)
   await fakeCoordinator(root, 'claude')
-  await installSkills({ targetRoot: root })
   await vibeSettings({ root, set: ['orchestrator=codex', 'agents=codex,claude'] })
-  const session = await editorChat({ ...setup, env, provider: 'google', language: 'ko' })
+  const session = await editorChat({ ...setup, env, provider: 'agy', access: 'acceptEdits', language: 'ko' })
   t.after(() => session.dispose())
-  await session.receive({ type: 'send', text: '/gusta-yammy' })
-  const { approval } = events.at(-1)
-  assert.match(approval.preview, /모델 · CLI 기본값/)
-  assert.match(approval.preview, /하위 에이전트 · Codex → Claude/)
-  await session.receive({ type: 'decision', id: approval.id, approve: true })
+  await session.receive({ type: 'send', text: 'question' })
   assert.ok(events.at(-1).error)
   assert.match(events.at(-1).text, /agy/)
   assert.doesNotMatch(JSON.stringify(events), /private failure|ignore me/)
-  assert.ok(!(await google.calls())[0].args.includes('--model'))
+  assert.ok(!(await agy.calls())[0].args.includes('--model'))
   await assert.rejects(readFile(path.join(root, 'bin/requests')), { code: 'ENOENT' })
 })
 
@@ -372,7 +289,7 @@ test('Yammy uses project routing for scouts, workers and reviewers and limits wr
   assert.equal(plan.adapter.roles.reviewer.provider, 'route')
   assert.deepEqual(plan.agents, ['claude'])
   assert.equal(plan.permissionMode, 'acceptEdits')
-  for (const args of [['scout', '--providers', 'codex,google'], ['run', '--provider', 'codex'],
+  for (const args of [['scout', '--providers', 'codex,agy'], ['run', '--provider', 'codex'],
     ['run', '--reviewer-provider', 'claude'], ['run', '--adapter', 'adapter.json'], ['run', '--model', 'example']]) {
     await assert.rejects(run(...args), error => /agents/.test(error.stdout))
   }
@@ -412,33 +329,27 @@ test('Yammy requires explicit write access, an installed skill and no pending ap
   assert.equal(events.at(-1).error, false, events.at(-1).text)
 })
 
-test('Google model lookup is opt-in, retries after failure and caches only model IDs', async t => {
+test('agy model IDs come from the shared catalog without their effort suffix or account lines', async t => {
   const { targetRoot, env, events, emit } = await project(t)
   const folder = path.join(targetRoot, 'tools')
-  const log = path.join(folder, 'calls')
   await mkdir(folder)
   await writeFile(path.join(folder, 'agy'), `#!${process.execPath}
-const fs = require('node:fs'), log = ${JSON.stringify(log)}
-const first = !fs.existsSync(log)
-fs.appendFileSync(log, process.argv.slice(2).join(' ') + '\\n')
-if (first) process.exit(1)
-console.log('Fetching models...\\nexample-low\\tExample (Low)\\nexample-low\\tduplicate\\r\\nexample-high\\tExample (High)')
-console.log('private@example.test\\taccount\\nprivate-key\\tkey\\n--option\\toption')
-console.error('private diagnostic')`, { mode: 0o755 })
-  const session = await editorChat({ targetRoot, env: { ...env, PATH: folder + path.delimiter + env.PATH, GOOGLE_API_KEY: 'private-key' }, emit })
+const args = process.argv.slice(2)
+if (args[0] === '--version') console.log('1.5.31')
+if (args[0] === 'models') {
+  console.log('Fetching models...\\nexample-low\\tExample (Low)\\nexample-high\\tExample (High)\\r\\nplain\\tPlain')
+  console.log('private@example.test\\taccount\\n--option\\toption')
+  console.error('private diagnostic')
+}`, { mode: 0o755 })
+  const session = await editorChat({ targetRoot, env: { ...env, PATH: folder + path.delimiter + env.PATH }, emit })
   t.after(() => session.dispose())
-  assert.ok(events.at(-2).googleModels)
-  await session.receive({ type: 'models', provider: 'other' })
-  await assert.rejects(readFile(log), { code: 'ENOENT' })
-  await session.receive({ type: 'models', provider: 'google' })
-  assert.deepEqual(events.at(-1), { type: 'models', models: { google: [] } })
-  for (let i = 0; i < 2; i++) {
-    await session.receive({ type: 'models', provider: 'google' })
-    assert.deepEqual(events.at(-1), { type: 'models', models: { google: ['example-low', 'example-high'] } })
-  }
-  assert.equal(await readFile(log, 'utf8'), 'models\nmodels\n')
+  const before = events.length
+  await session.receive({ type: 'models', provider: 'agy' })
+  assert.equal(events.length, before)
+  await session.receive({ type: 'models' })
+  assert.deepEqual(events.at(-1).models.agy, ['example', 'plain'])
+  assert.doesNotMatch(JSON.stringify(events), /private/)
 })
-
 test('packaged command supplies one interactive chat over pipes and shuts down on close', { timeout: 15000 }, async t => {
   const { targetRoot: cwd, env } = await project(t)
   const child = spawn(process.execPath, [cli, 'chat', '--stdio'], { cwd, env })
@@ -503,7 +414,7 @@ test('editor shares a selected chat across providers and starts an independent n
   next.dispose()
   await vibeSettings({ root, set: ['orchestrator=agy'] })
   const third = await editorChat({ ...setup, env, conversation: 'new' })
-  assert.equal(events.at(-2).provider, 'google')
+  assert.equal(events.at(-2).provider, 'agy')
   assert.notEqual(events.at(-1).conversation, conversation)
   assert.deepEqual(events.at(-1).messages, [])
   assert.equal(events.at(-1).conversations[0].count, 2)

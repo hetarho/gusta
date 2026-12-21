@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import test from 'node:test'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
-import { fakeGoogle } from './helpers/google-fixture.mjs'
+import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { createMenu as terminalMenu } from '../src/tui-model.mjs'
 import { handleKey, renderMenu } from '../src/tui.mjs'
 import { watchForUpdate } from '../src/tui-update.mjs'
@@ -100,8 +100,8 @@ test('Chat history follows the project across coordinators, new chats and a rest
 
 test('Changing a coordinator discards approvals and keeps the ordinary conversation', async t => {
   const { root, temporary } = await project(t, 'claude')
-  const google = await fakeGoogle(temporary, 'process.exit(1)')
-  const { env, calls } = await fakeCoordinator(temporary, 'claude', google.env)
+  const agy = await fakeAgy(temporary, 'process.exit(1)')
+  const { env, calls } = await fakeCoordinator(temporary, 'claude', agy.env)
   await fakeCoordinator(temporary, 'codex')
   const ui = await createMenu({ targetRoot: root, env, screen: 'chat' })
   await ui.page.submit('다른 도구에 질문')
@@ -117,34 +117,32 @@ test('Changing a coordinator discards approvals and keeps the ordinary conversat
   assert.equal((await calls()).length, 1)
 })
 
-test('agy settings use signed-in Antigravity chat inside GUSTA and pass context to the next coordinator', async t => {
+test('agy settings chat with the agy CLI inside GUSTA and pass context to the next coordinator', async t => {
   const { root, temporary } = await project(t, 'agy')
-  const google = await fakeGoogle(temporary, "reply({action:'answer',work:'',tasks:[],question:'',providers:[],reviewer:'',context:[],message:'Here is an example.'})")
-  const { env, calls } = await fakeCoordinator(temporary, 'codex', google.env)
+  const agy = await fakeAgy(temporary, "reply('Here is an example.')")
+  const { env, calls } = await fakeCoordinator(temporary, 'codex', agy.env)
   const ui = await createMenu({ targetRoot: root, env })
   assert.match(view(ui), /Antigravity \(agy\)/)
   await press(ui, 'return')
-  assert.equal(ui.page.provider, 'google')
+  assert.equal(ui.page.provider, 'agy')
   assert.equal(ui.launch, undefined)
   await ui.page.submit('An example please')
   assert.match(ui.page.content, /Here is an example/)
-  const [request] = await google.calls()
+  const [request] = await agy.calls()
   assert.ok(!request.args.includes('--prompt-interactive'))
-  assert.equal(request.data.request, 'An example please')
+  assert.ok(request.prompt.endsWith('User: An example please'))
   await press(ui, 'p', true)
   await choose(ui, /^Codex/)
   await ui.page.submit('Can you explain?')
   assert.match((await calls())[0].prompt, /An example please.*Here is an example/)
   assert.equal(ui.done, false)
   assert.equal(await readSetting({ root }, 'orchestrator'), 'agy')
-  await writeFile(google.log + '.logout', '')
-  const signedOut = await createMenu({ targetRoot: root, env })
-  await press(signedOut, 'r', true)
-  await choose(signedOut, /An example please/)
-  assert.match(view(signedOut), /Coordinator unavailable/)
-  assert.match(view(signedOut), /Can you explain/)
-  assert.equal(signedOut.launch, undefined)
-  assert.equal((await google.calls()).length, 1)
+  const reopened = await createMenu({ targetRoot: root, env })
+  await press(reopened, 'r', true)
+  await choose(reopened, /An example please/)
+  assert.match(view(reopened), /Can you explain/)
+  assert.equal(reopened.launch, undefined)
+  assert.equal((await agy.calls()).length, 1)
   for (const params of [{ embedded: true, coordinator: 'opencode' }, { coordinator: 'claude' }]) {
     await assert.rejects(terminalSession({ targetRoot: root, ...params }, { env }), /built-in coordinator/)
   }

@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { withoutRouterKey } from './providers.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
@@ -188,7 +187,7 @@ export function buildCatalog(probes, agents = null) {
 
 // gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS list.
 export async function agentCatalog(options = {}, deps = {}) {
-  const env = withoutRouterKey(options.env), cwd = options.targetRoot ?? process.cwd()
+  const env = options.env ?? process.env, cwd = options.targetRoot ?? process.cwd()
   const call = deps.call ?? ((command, args) => run(command, args, { env: command === 'agy' ? agyEnvironment(env) : env, cwd }))
   const value = deps.agents !== undefined ? deps.agents : (await readSettings(options)).values.agents
   const agents = agentList(value)

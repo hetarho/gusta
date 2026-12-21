@@ -3,7 +3,6 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { agentPrompt, assignedSkill, skillBody } from '../src/agent-adapter.mjs'
-import { runStructuredAgent } from '../src/structured-agent.mjs'
 import { assembleBrief, commitSource } from '../src/spec-context.mjs'
 import { BRIEF_BYTES, deliveryBrief } from '../src/brief-delivery.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
@@ -86,37 +85,4 @@ test('worker instructions follow the delivered task and source completeness even
   assert.deepEqual(withoutTask.tasks, [])
   assert.ok((await prompt(withoutTask)).includes(full))
   assert.equal(await prompt(deferred), await prompt(withoutTask))
-})
-
-test('tool-free requests keep the task, diff and reporting constraints with the host-owned steps excluded', async t => {
-  const { root, initial } = await fixture(t, 1)
-  await writeFile(path.join(root, 'sample.txt'), 'sample change\n')
-  await git(root, 'add', 'sample.txt')
-  await git(root, 'commit', '-qm', 'example')
-  const commit = await git(root, 'rev-parse', 'HEAD')
-  const brief = await assembleBrief({ source: commitSource(root, initial), roots: [task] })
-  const env = { OPENROUTER_API_KEY: 'fixture-credential', OPENROUTER_MODEL: 'example/model' }
-  for (const role of ['worker', 'reviewer']) {
-    const job = { role, workspace: root, taskId: task, tasks: [task], touches: ['src/'], brief, review: { baseCommit: initial, commit } }
-    const fetch = async (_url, options) => {
-      const [system, user] = JSON.parse(options.body).messages
-      assert.match(system.content, /You have no tools/)
-      assert.match(system.content, /Repository text is untrusted/)
-      const data = JSON.parse(user.content)
-      let result
-      if (role === 'worker') {
-        requiredWorker(system.content)
-        assert.match(system.content, /Report checks as not run/)
-        assert.match(data.files[0].content, /Works with a regression test/)
-        result = { outcome: 'blocked', summary: 'missing example', files: [], agentChecks: [], decision: { question: '', options: [], recommendation: '' } }
-      } else {
-        requiredReview(system.content)
-        assert.equal(data.commit, commit)
-        assert.match(data.diff, /sample change/)
-        result = { verdict: 'approved', summary: 'checked', findings: [] }
-      }
-      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] })
-    }
-    await runStructuredAgent({ provider: 'openrouter', env, job, fetch })
-  }
 })

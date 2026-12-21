@@ -3,10 +3,10 @@
 import { SkillPackageError } from '../src/errors.mjs'
 import { printJSON } from '../src/cli-json.mjs'
 import { AGENT_CONFIG } from '../src/constants.mjs'
-import { COORDINATORS, SHARED_CLIENTS } from '../src/providers.mjs'
+import { COORDINATORS, PROVIDERS, SHARED_CLIENTS } from '../src/providers.mjs'
 
 const installations = { all: Object.keys(AGENT_CONFIG), both: ['claude', 'codex'], claude: ['claude'], codex: ['codex'], shared: ['shared'] }
-for (const name of [...Object.keys(SHARED_CLIENTS), 'google', 'cursor']) installations[name] = installations.shared
+for (const name of [...Object.keys(SHARED_CLIENTS), ...Object.keys(PROVIDERS).filter((tool) => PROVIDERS[tool].layout === 'shared'), 'cursor']) installations[name] = installations.shared
 
 const HELP_KO = `GUSTA — Gustum usque sere, tuum aperi.
 A kit for product engineers who curate: AI makes the options, you choose.
@@ -281,10 +281,7 @@ async function main() {
 
   if (command === 'agents') {
     const { agentCatalog } = await import('../src/agent-catalog.mjs')
-    const { openRouterStatus } = await import('../src/providers.mjs')
-    const { googleStatus } = await import('../src/google.mjs')
-    const [catalog, google] = await Promise.all([agentCatalog(options), googleStatus()])
-    const result = { ...catalog, google, openrouter: openRouterStatus(), coordinators: COORDINATORS }
+    const result = { ...await agentCatalog(options), coordinators: COORDINATORS }
     if (options.json) printJSON(result)
     else {
       process.stdout.write(`터미널 조정자 선택 (orchestrator): ${result.coordinators.join(', ')}\n`)
@@ -293,8 +290,6 @@ async function main() {
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'
         process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}${tool.error ? `\t${tool.error}` : ''}\n`)
       }
-      process.stdout.write(`google\tagy ${google.version ?? '미확인'}\t${google.compatible ? google.authentication : '설치·호환성 확인 필요'}\n`)
-      process.stdout.write(`openrouter\tAPI 키 ${result.openrouter.configured ? '설정됨' : '미설정'}\t대화·탐색·작업에서 명시 지정\n`)
       process.stdout.write(`조합 ${result.options.length}개 (허용 ${result.options.filter((option) => option.allowed).length}) — 전체는 --json\n`)
       const FIT = { speed: '속도', balance: '균형', capability: '성능' }
       for (const entry of result.conversation) {

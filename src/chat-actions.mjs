@@ -1,8 +1,7 @@
 import { workMonitor, monitorText, checkChoices, coveredTasks, runOutcome, verificationText } from './work-monitor.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus, validChatModel } from './providers.mjs'
-import { googleStatus, requireGoogle } from './google.mjs'
+import { AGENT_TOOLS, validChatModel } from './providers.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { prepareFollowup, scoutResult } from './scout-round.mjs'
 import { workScout } from './work-scout.mjs'
@@ -19,13 +18,8 @@ import { translator } from './ui-language.mjs'
 import { delegatedScope } from './chat-delegate.mjs'
 import { commitSource } from './spec-context.mjs'
 
-const tools = [...AGENT_TOOLS, ...CHAT_TOOLS]
+const tools = AGENT_TOOLS
 const actions = ['answer', 'board', 'status', 'agents', 'scout', 'start', 'delegate', 'run', 'stop']
-const string = { type: 'string' }
-const strings = { type: 'array', items: string }
-const fields = { message: string, action: { type: 'string', enum: actions }, work: string, tasks: strings,
-  providers: { type: 'array', items: { type: 'string', enum: tools } }, reviewer: { type: 'string', enum: ['', ...tools] }, question: string, context: strings }
-export const actionSchema = { type: 'object', additionalProperties: false, required: Object.keys(fields), properties: fields }
 
 const fail = message => { throw new SkillPackageError(message) }
 // Only a user command can pin a model. Model-generated proposals keep the
@@ -77,26 +71,12 @@ export function localAction(input, { manual = true, language } = {}) {
   if (action === 'run' && args.length <= 3) return { action, work, ...participants(providers === 'auto' ? '' : providers, reviewer, manual, t), maxDispatches: count,
     ...(note ? { workerNote: note[1].trim() } : {}) }
   if (action === 'start') return { action, work, tasks: args.slice(1), workers: count }
-  if (action === 'scout' && args.length > 1) {
-    const context = []
-    let index = 1
-    while (args[index] === '--context') {
-      const file = args[index + 1]
-      if (!file || file === '--context') fail(t('Specify a HEAD file path after --context.', '--context 뒤에 HEAD 파일 경로를 지정하세요.'))
-      context.push(file)
-      index += 2
-    }
-    return { action, ...participants(args[0], null, manual, t), context, question: args.slice(index).join(' ') }
-  }
+  if (action === 'scout' && args.length > 1) return { action, ...participants(args[0], null, manual, t), question: args.slice(1).join(' ') }
   fail(t('Check the command and arguments. See /help.', '명령과 인자를 확인하세요. /help로 사용법을 볼 수 있습니다.'))
 }
 
 const groupRequired = ['start', 'run', 'stop', 'reply', 'check']
 const column = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
-function checkAccess(status, t) {
-  if (status.google) requireGoogle(status.google)
-  if (status.openrouter && !status.openrouter.configured) fail(t('Set the OPENROUTER_API_KEY environment variable.', 'OPENROUTER_API_KEY 환경 변수가 필요합니다.'))
-}
 const slots = entries => entries.map(s => `${s.role ?? 'scout'} #${s.slot}  ${s.provider === 'route' ? 'auto' : s.provider}${s.model ? ' · ' + s.model : ''}`)
 const stateLine = (s, t) => `${s.work}  ${s.state}${s.outcome ? ' · ' + runOutcome(s.outcome, t) : ''}`
 const commands = (title, commands) => commands?.length ? [`${title}  ${JSON.stringify(commands)}`] : []
@@ -105,15 +85,14 @@ function publicationLine(settings, t) {
   const policy = branchPlan(settings)
   return t('Remote backup  ', '원격 작업 사본  ') + (policy.sessionPush ? t('on', '켜짐') : t('off', '꺼짐')) + t(' · Coordination log ', ' · 조정 기록 ') + (policy.coordPush ? t('on', '켜짐') : t('off', '꺼짐'))
 }
-const revision = async root => (await inspectWorkspace({ targetRoot: root })).git?.head
 
 // Only construct options here. A model never supplies a shell command,
 // environment, adapter, filesystem root, launch flag, or permission mode.
 export async function prepareAction(intent, { root, env, signal, onScout, round, language }) {
-  const { action, work, providers = [], models, reviewer, reviewerModel, question, tasks = [], context = [] } = intent
+  const { action, work, providers = [], models, reviewer, reviewerModel, question, tasks = [] } = intent
   const t = translator(language)
   const rows = items => items.length ? items.join('\n') : t('No items to show.', '표시할 항목이 없습니다.')
-  if (action === 'retry' || action === 'crosscheck') return prepareFollowup(action, round, { root, env, signal, onScout, revision, checkAccess, t })
+  if (action === 'retry' || action === 'crosscheck') return prepareFollowup(action, round, { root, env, signal, onScout, t })
   if ((!['monitor', 'reply', 'check'].includes(action) && !actions.includes(action)) || action === 'answer') fail(t('Unsupported action.', '실행할 수 없는 요청입니다.'))
   if ((groupRequired.includes(action) || work) && (!work || work.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(work))) fail(t('Use a plan name with lowercase letters, digits and hyphens.', '실행 계획 이름을 확인하세요.'))
   if (providers.length > 8 || providers.some(name => !tools.includes(name)) || (reviewer && !tools.includes(reviewer))) fail(t('Choose up to eight supported tools.', '도구 목록을 확인하세요. 한 번에 8개까지 지정할 수 있습니다.'))
@@ -123,18 +102,13 @@ export async function prepareAction(intent, { root, env, signal, onScout, round,
       models.some((model, i) => model !== undefined && !validChatModel(providers[i], model))) ||
       reviewerModel !== undefined && !validChatModel(reviewer, reviewerModel)) fail(t('Check the assigned model IDs.', '배정할 모델 ID를 확인하세요.'))
   if (tasks.length && action !== 'start' && action !== 'delegate') fail(t('Select the scope first with /delegate or /start.', '태스크를 지정하려면 /start로 승인 범위를 먼저 만드세요.'))
-  if (context.length && action !== 'scout') fail(t('File paths are available only for research.', '파일 경로는 탐색에만 지정할 수 있습니다.'))
   const target = { targetRoot: root }
   const group = { ...target, work: work || undefined }
   const scoped = { ...target, env }
 
   if (action === 'agents') {
-    const [cli, google] = await Promise.all([inspectProviders(scoped), googleStatus(env)])
-    return { result: rows([
-      ...cli.providers.map(s => `${s.provider}  ${s.compatible ? t('available', '사용 가능') : t('check installation and compatibility', '설치·호환성 확인 필요')}`),
-      `google  agy ${google.version ?? '-'} · ${google.compatible ? google.authentication : t('check installation and compatibility', '설치·호환성 확인 필요')}`,
-      `openrouter  ${t('API key', 'API 키')} ${openRouterStatus(env).configured ? t('configured', '설정됨') : t('missing', '미설정')}`,
-    ]) }
+    const cli = await inspectProviders(scoped)
+    return { result: rows(cli.providers.map(s => `${s.provider}  ${s.compatible ? t('available', '사용 가능') : t('check installation and compatibility', '설치·호환성 확인 필요')}`)) }
   }
   if (action === 'monitor') return { result: monitorText(await workMonitor({ ...group, task: intent.task }), language) }
   if (action === 'board') {
@@ -176,20 +150,12 @@ export async function prepareAction(intent, { root, env, signal, onScout, round,
     if (!question?.trim() || !providers.length) fail(t('Use /scout <providers> <question>.', '/scout <도구 목록> <질문> 형식으로 입력하세요.'))
     const guard = await agentGuard(root, env)
     guard(question)
-    const expectedHead = context.length ? await revision(root) : null
-    const options = { ...scoped, providers: providers.join(','), models, prompt: question, ...(context.length ? { context, expectedHead } : {}), signal }
+    const options = { ...scoped, providers: providers.join(','), models, prompt: question, signal }
     const plan = await workScout({ ...options, dryRun: true })
-    checkAccess(plan, t)
-    const remote = [...new Set(providers.filter(name => CHAT_TOOLS.includes(name)))]
-    const changes = remote.length ? [
-      ...(context.length ? [`HEAD  ${expectedHead}`] : []),
-      `${remote.join(', ')}  ${context.length ? t('Shared files  ', '공유 파일  ') + JSON.stringify(plan.context) : t('question only', '질문만 전송')}`,
-    ] : []
-    if (providers.some(name => !CHAT_TOOLS.includes(name))) changes.push(t('Claude and Codex can read this workspace directly.', 'Claude·Codex는 작업 공간을 직접 읽을 수 있습니다.'))
     return preview([t(`Read-only research · up to ${plan.parallel} at once`, `병렬 탐색  최대 ${plan.parallel}개 동시 실행`), ...slots(plan.slots),
-      t(`Question  ${JSON.stringify(question)}`, `질문  ${JSON.stringify(question)}`), ...changes], async () => {
+      t(`Question  ${JSON.stringify(question)}`, `질문  ${JSON.stringify(question)}`), t('Each agent reads this workspace directly.', '각 에이전트가 작업 공간을 직접 읽습니다.')], async () => {
       const result = await workScout({ ...options, onScout })
-      return scoutResult(intent, result.slots, expectedHead, guard, t)
+      return scoutResult(intent, result.slots, guard, t)
     })
   }
 
@@ -281,26 +247,20 @@ export async function prepareAction(intent, { root, env, signal, onScout, round,
     ? t('Choose agents under Settings or specify a worker with /run ', '설정에서 agents를 지정하거나 도구를 지정하세요. /run ') + work + ' <provider>'
     : plan.hint ?? t('Check the worker configuration.', '실행기 설정을 확인하세요.'))
   if (providers.length > plan.limits.workers) fail(t('This plan allows fewer concurrent workers.', '작업자 수가 실행 계획의 동시 작업자 한도를 초과합니다.'))
-  checkAccess(plan.adapter, t)
   const board = await workBoard(group)
   if (board.group.runner || board.group.operation) fail(t('This plan is running or integrating. See /monitor ', '이미 실행 또는 통합 중입니다. /monitor ') + work)
   const project = (await readSettings({ root: board.group.path })).values
   const policy = branchPlan(project, { branch: board.group.branch })
   const expectedLaunch = launchKey({ group: board.group, commit: board.commit, settings, project, slots: plan.slots, workerNote,
     maxDispatches: plan.adapter.maxDispatches, permissionMode: plan.permissionMode })
-  const remote = plan.slots.filter(slot => CHAT_TOOLS.includes(slot.provider))
-  const sent = [
-    ...(remote.some(s => s.role === 'worker') ? [t('Worker access  Task, project rules and files declared in touches', '워커 전송  태스크·규칙과 touches 파일'), ...board.tasks.map(t => `  ${t.id}  ${JSON.stringify(t.touches)}`)] : []),
-    ...(remote.some(s => s.role === 'reviewer') ? [t('Reviewer access  Task, project rules and the submitted diff', '리뷰어 전송  태스크·규칙과 제출 커밋 변경분')] : []),
-  ]
   const details = [t(`Background run  ${work} · ${board.commit}`, `백그라운드 실행  ${work} · ${board.commit}`), `${t('Tasks', '대상')}  ${board.tasks.map(t => t.id).join(', ') || t('none', '없음')}`,
     ...slots(plan.slots), ...(workerNote ? [t('Instructions for every worker in this run  ', '이번 실행의 모든 작업자에게 전달  ') + JSON.stringify(workerNote)] : []),
-    ...sent, t('When only questions remain, workers wait up to two hours. Respond with /reply.', '질문만 남으면 최대 2시간 답변 대기 · /reply로 재개'),
+    t('When only questions remain, workers wait up to two hours. Respond with /reply.', '질문만 남으면 최대 2시간 답변 대기 · /reply로 재개'),
     ...(plan.slots.some(s => s.provider === 'route') ? [t('Automatic routing  ', '자동 배정  ') + plan.agents.join(', ')] : []),
-    ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? [t('CLI worker permissions  ', 'CLI 워커 권한  ') + plan.permissionMode, t('CLI workers receive the outcomes and limitations of direct prerequisites in this plan.', 'CLI 워커에게 같은 실행 계획의 직접 선행 작업 결과와 한계를 인계합니다.')] : []),
+    ...(plan.slots.some(s => s.role === 'worker') ? [t('CLI worker permissions  ', 'CLI 워커 권한  ') + plan.permissionMode, t('CLI workers receive the outcomes and limitations of direct prerequisites in this plan.', 'CLI 워커에게 같은 실행 계획의 직접 선행 작업 결과와 한계를 인계합니다.')] : []),
     t(`Review ${board.group.review} · up to ${plan.adapter.maxDispatches} assignments`, `리뷰 ${board.group.review} · 최대 ${plan.adapter.maxDispatches}회 배정`),
     ...commands(t('Task checks', '태스크 검사'), plan.taskVerify), ...commands(t('Integration checks', '단위 검사'), plan.verify), ...commands(t('Final checks', '최종 검사'), plan.groupVerify),
-    ...(plan.slots.some(s => s.role === 'worker' && !CHAT_TOOLS.includes(s.provider)) ? [
+    ...(plan.slots.some(s => s.role === 'worker') ? [
       ...(plan.permissionMode === 'bypass' ? [t('Bypass allows commands and network access without approval prompts or sandboxing.', 'bypass는 승인 창과 샌드박스 없이 명령과 네트워크를 사용합니다.')] : []),
       'MCP  ' + plan.headlessMcp, ...commands(t('Allowed tools', '허용 도구'), board.group.allowTools),
     ] : []),

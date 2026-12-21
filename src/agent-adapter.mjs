@@ -7,7 +7,7 @@ import { SkillPackageError } from './errors.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
 import { deliveryBrief } from './brief-delivery.mjs'
-import { PROVIDERS, STRICT_MCP, withoutRouterKey } from './providers.mjs'
+import { PROVIDERS, STRICT_MCP } from './providers.mjs'
 import { agyArguments, agyEnvironment, agyInput, agyEvent, agyConversation, agyUsage, cleanAgyConversation, readOnlyNote } from './agy.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
@@ -353,7 +353,7 @@ const SHORT_CACHE = new Set(['reviewer'])
 // routed Claude session sets it too: a value the user exported cannot change what the CLI chose.
 // A cache lifetime the user exported is kept: it follows their billing, which the CLI cannot see.
 export function providerEnvironment(provider, env, effort = null, role = null) {
-  const childEnv = provider === 'agy' ? agyEnvironment(withoutRouterKey(env)) : withoutRouterKey(env)
+  const childEnv = provider === 'agy' ? agyEnvironment(env) : { ...env }
   // The provider is an independent foreground run, not a nested interactive session.
   delete childEnv.CLAUDECODE
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
@@ -414,11 +414,7 @@ function checked(role, value, salvage = false) {
 
 // flags: the caller's providerFlags answer; none by default (this never probes the CLI).
 // model·effort: the route the host chose (null: the CLI's own setting).
-export async function executeAgentAdapter({ provider, model, effort = null, job, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, fetch = globalThis.fetch, signal }) {
-  if (PROVIDERS[provider]?.builtin) {
-    const { runStructuredAgent } = await import('./structured-agent.mjs')
-    return runStructuredAgent({ provider, model, job, env, fetch, measurementDeps, signal })
-  }
+export async function executeAgentAdapter({ provider, model, effort = null, job, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, signal }) {
   const { usageMeasurement, ...promptJob } = job
   const agy = provider === 'agy'
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()

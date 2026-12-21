@@ -23,7 +23,7 @@ function composer() {
     acquireVsCodeApi: () => ({ postMessage: message => sent.push(message) }),
     agentPicker: () => ({ reset() {}, open(role, current, save) { choose = save } }),
     choiceGallery: panel, chatMenus: panel, workPanel: panel, agentListView() {}, showAgent() {}, modeName() {},
-    localTool: provider => ['claude', 'codex'].includes(provider), t: en => en, localize() {},
+    localTool: provider => ['claude', 'codex', 'agy'].includes(provider), t: en => en, localize() {},
   })
   const render = extra => receive({ data: { type: 'state', generation: 1, connection: 'ready', trusted: true, folder: 'project',
     language: 'en', provider: 'codex', access: 'acceptEdits', defaultAccess: 'bypass', messages: [], scouts: [], ...extra } })
@@ -62,22 +62,24 @@ test('Yammy toggles without sending, keeps the draft and applies only to one sub
   assert.deepEqual(requests(), ['/gusta-yammy 30분 동안 개선안 찾기', 'hello', '/gusta-yammy'])
 })
 
-test('Google uses the selected agy model for one approved Yammy request', () => {
+test('agy runs Yammy like Claude and Codex, only with Edit or Bypass access', () => {
   const { $, input, enter, render, requests } = composer()
-  const google = { provider: 'google', model: 'example', access: undefined, agyYammy: true }
-  render(google)
+  const agy = { provider: 'agy', model: 'example', access: 'acceptEdits' }
+  render({ ...agy, access: 'plan' })
   $('#yammy').click()
-  assert.match($('#yammyHint').textContent, /agy model.*project settings/)
-  assert.match($('#submit').title, /agy/)
+  assert.match($('#yammyHint').textContent, /Antigravity \(agy\) with Edit or Bypass/)
+  render(agy)
+  assert.match($('#yammyHint').textContent, /Your selected model coordinates Yammy/)
+  assert.match($('#submit').title, /Send to Yammy/)
   enter()
   assert.deepEqual(requests(), ['/gusta-yammy'])
   assert.equal($('#yammy').ariaPressed, 'false')
-  render({ ...google, approval: { id: 'proposal', action: 'yammy', preview: 'Google · agy' } })
-  assert.equal($('#approve').textContent, 'Run with agy')
-  render(google)
+  render({ ...agy, approval: { id: 'proposal', action: 'run', preview: 'plan' } })
+  assert.equal($('#approve').textContent, 'Approve and run')
+  render(agy)
   input.value = '$gusta-yammy check startup'
   enter()
-  render(google)
+  render(agy)
   input.value = 'follow up'
   enter()
   assert.deepEqual(requests(), ['/gusta-yammy', '/gusta-yammy check startup', 'follow up'])
@@ -85,11 +87,11 @@ test('Google uses the selected agy model for one approved Yammy request', () => 
 
 test('Yammy keeps a pending draft through provider selection and resets on a new chat', () => {
   const { $, input, enter, select, render, requests } = composer()
-  render({ provider: 'google', access: undefined })
+  render({ provider: 'agy', access: undefined })
   input.value = 'check startup'
   $('#yammy').click()
   enter()
-  assert.match($('#yammyHint').textContent, /Claude or Codex/)
+  assert.match($('#yammyHint').textContent, /Claude, Codex or Antigravity/)
   select({ provider: 'codex', access: 'acceptEdits' })
   render({ generation: 2, connection: 'connecting' })
   render({ generation: 2 })

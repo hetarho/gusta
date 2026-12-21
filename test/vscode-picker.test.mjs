@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 
 const source = readFileSync(new URL('../vscode/chat/view/picker.js', import.meta.url), 'utf8')
 
-test('the picker shows a pending agy lookup, allows retry and applies the chosen model', () => {
+test('the picker offers every agent CLI, waits for one model lookup and applies the chosen model', () => {
   const nodes = new Map(), requests = []
   const element = () => ({
     dataset: {}, children: [], classList: { toggle() {} },
@@ -21,38 +21,28 @@ test('the picker shows a pending agy lookup, allows retry and applies the chosen
   }
   const picker = runInNewContext(source + '\nagentPicker()', {
     $, element, document: { createElementNS: element }, t: en => en,
-    state: { messages: [], modelSelection: true, googleModels: true },
-    names: { claude: 'Claude', google: 'Google', codex: 'Codex', openrouter: 'OpenRouter' }, send: (type, data) => requests.push({ type, ...data }),
+    state: { messages: [], modelSelection: true },
+    names: { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }, send: (type, data) => requests.push({ type, ...data }),
   })
   let choice
   picker.open('coordinator', { provider: 'claude' }, value => { choice = value })
-  const [claude, google, codex, unavailable] = $('#tools').children
-  assert.ok(!claude.disabled && !google.disabled && !codex.disabled)
-  assert.equal(unavailable.disabled, true)
-  assert.equal(unavailable.onclick, undefined)
-  google.onclick()
-  picker.receive({ claude: ['other'] })
+  const [claude, codex, agy] = $('#tools').children
+  assert.equal($('#tools').children.length, 3)
+  assert.ok(!claude.disabled && !codex.disabled && !agy.disabled)
+  assert.deepEqual(requests, [{ type: 'models' }])
+  agy.onclick()
   assert.equal($('#models')['aria-busy'], 'true')
-  assert.match($('#modelStatus').textContent, /Loading agy/)
-  assert.equal($('#apply').disabled, false)
-  claude.onclick()
-  assert.equal($('#modelStatus').textContent, '')
-  google.onclick()
-  assert.deepEqual(requests, [{ type: 'models' }, { type: 'models', provider: 'google' }])
-  picker.receive({ google: [] })
-  assert.equal($('#retryModels').hidden, false)
-  $('#retryModels').onclick()
-  assert.equal($('#retryModels').hidden, true)
-  assert.equal(requests.length, 3)
+  assert.match($('#modelStatus').textContent, /Checking models/)
   const field = $('#customModel')
   field.value = 'manual-id'
   field.oninput()
-  picker.receive({ google: ['example-a', 'example-b'] })
+  picker.receive({ claude: ['other'], agy: ['example-a', 'example-b'] })
   assert.equal(field.value, 'manual-id')
   assert.equal($('#models')['aria-busy'], 'false')
-  assert.match($('#modelStatus').textContent, /2/)
+  assert.equal($('#modelStatus').textContent, '')
+  assert.equal(requests.length, 1)
   $('#models').children[2].onclick()
   assert.equal(choice, undefined)
   $('#picker form').onsubmit({ preventDefault() {} })
-  assert.deepEqual({ ...choice }, { provider: 'google', model: 'example-b' })
+  assert.deepEqual({ ...choice }, { provider: 'agy', model: 'example-b' })
 })

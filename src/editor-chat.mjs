@@ -3,20 +3,18 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
-import { prepareAgyYammy } from './editor-yammy.mjs'
 import { yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
-import { googleModels } from './google.mjs'
 import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
 import { openConversation } from './conversations.mjs'
 
-export const editorProviders = [...AGENT_TOOLS, 'google']
+export const editorProviders = AGENT_TOOLS
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
 const fail = message => { throw new SkillPackageError(message) }
 
@@ -36,14 +34,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const { values } = await readSettings({ root })
-  const configured = values.orchestrator === 'agy' ? 'google' : values.orchestrator
-  const provider = choice === 'agy' ? 'google' : choice || (editorProviders.includes(configured) ? configured : null)
+  const configured = values.orchestrator
+  const provider = choice || (editorProviders.includes(configured) ? configured : null)
   if (provider && !editorProviders.includes(provider)) fail('지원하는 대화 도구를 선택하세요.')
   if (model !== undefined && !validChatModel(provider, model)) fail('조정자의 모델 ID를 확인하세요.')
   // SETTINGS suggests a selection. Only an explicit choice in the opening
   // frame enables writing. Earlier clients and legacy conversations stay read-only.
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
-  const { skill } = AGENT_TOOLS.includes(provider) ? await coordinatorSkill(root, provider) : {}
+  const { skill } = provider ? await coordinatorSkill(root, provider) : {}
   let active, approval, disposed = false
   let painted = 0
   const send = event => { if (!disposed) emit(event) }
@@ -54,10 +52,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   }
   const onScout = slot => send({ type: 'scout', ...slot })
   const conversation = await openConversation(root, requested)
-  const prepareYammy = provider === 'google' ? (request, options) => prepareAgyYammy(request, options, model, progress) : undefined
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation, prepareYammy })
+  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, googleModels: true, agyYammy: !!prepareYammy, choices: true, delegate: true, history: true,
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, delegate: true, history: true,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -81,14 +78,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       reply({ error: plain(error instanceof SkillPackageError ? error.message : t('Could not read Choices.', '선택 목록을 열지 못했습니다.')).slice(0, 800) })
     } finally { browsing = false }
   }
-  let catalog, googleCatalog
+  let catalog
   async function models(tool) {
-    if (tool === 'google') {
-      googleCatalog ??= googleModels(env).catch(() => [])
-      const google = await googleCatalog
-      if (!google.length) googleCatalog = undefined
-      return send({ type: 'models', models: { google } })
-    }
     if (tool !== undefined) return
     // Discover on demand on the project machine. Never forward auth or CLI output.
     catalog ??= agentCatalog({ targetRoot: root, env }).then(({ tools }) => Object.fromEntries(tools.map(({ tool, models }) =>
@@ -136,7 +127,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       return
     }
     const approved = line === '/approve' ? approval : null
-    const fromCoordinator = approved?.action === 'yammy' || !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || !prepareYammy && yammyCommand.test(line)
+    const fromCoordinator = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line)
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0

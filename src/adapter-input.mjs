@@ -5,13 +5,12 @@ import { renderBrief } from './spec-context.mjs'
 // and what the adapter counts after decoding UTF-8), not bytes.
 export const ADAPTER_INPUT_LIMIT = 1024 * 1024
 
-// Check the reading budget before the transport ceiling. A host with no CLI
-// tools cannot fetch deferred pages and must never treat a page as a full brief.
-export function adapterInput(job, { end = '', limit = ADAPTER_INPUT_LIMIT, canPage = true } = {}) {
+// Check the reading budget before the transport ceiling.
+export function adapterInput(job, { end = '', limit = ADAPTER_INPUT_LIMIT } = {}) {
   const whole = `${JSON.stringify(job)}${end}`
   const over = whole.length > limit
   const source = job.brief?.decisions && job.brief.roots ? job.brief : null
-  const brief = source && canPage ? deliveryBrief(source, { transportLimit: over ? limit : undefined }) : source
+  const brief = source ? deliveryBrief(source, { transportLimit: over ? limit : undefined }) : source
   if (!over && brief === source) return { input: whole, job }
   const smaller = brief?.paged ? { ...job, brief } : null
   let text = smaller ? `${JSON.stringify(smaller)}${end}` : null

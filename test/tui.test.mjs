@@ -8,7 +8,7 @@ import { createMenu as terminalMenu } from '../src/tui-model.mjs'
 import { handleKey, renderMenu, runTUI, refreshPage } from '../src/tui.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { vibeSettings } from '../src/settings.mjs'
-import { fakeGoogle } from './helpers/google-fixture.mjs'
+import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
 
 // Keep background Git discovery out of unrelated interaction and cleanup tests.
@@ -88,7 +88,7 @@ test('the home mark fits the header or wordmark without moving the shortcut bar'
     const output = renderMenu(ui, { columns, rows, color: false })
     const lines = output.split('\n')
     assert.equal(lines.length, rows)
-    assert.match(lines[0], /GUSTA.*● codex/)
+    assert.match(lines[0], /GUSTA.*● Codex/)
     assert.match(lines[1], /workspace/)
     assert.match(lines.at(-1), /Ctrl\+O/)
     assert.equal(output.match(/✦/g)?.length, 1)
@@ -138,7 +138,7 @@ test('TUI restores input and the original screen on interrupt without running a 
   assert.equal(input.isRaw, true)
   input.write('\x03')
   await session
-  assert.match(screen, /Chat.*claude/)
+  assert.match(screen, /Chat.*Claude/)
   assert.ok(screen.endsWith('\x1b[?1049l'))
   assert.equal(input.isRaw, false)
   assert.equal(input.listenerCount('keypress'), 0)
@@ -148,8 +148,8 @@ test('TUI restores input and the original screen on interrupt without running a 
 test('Claude streams in place, previews two scouts, waits for approval and resumes with only explicitly shared results', async t => {
   const root = await project(t)
   await setUiLanguage('ko')
-  const google = await fakeGoogle(path.dirname(root), "reply({summary:'local evidence', proposals:[]})")
-  const { env, calls } = await fakeCoordinator(root, 'claude', google.env)
+  const agy = await fakeAgy(path.dirname(root), "reply({summary:'local evidence', proposals:[]})")
+  const { env, calls } = await fakeCoordinator(root, 'claude', agy.env)
   await vibeSettings({ root, set: ['orchestrator=claude'] })
   const ui = await createMenu({ targetRoot: root, env })
   const frames = []
@@ -162,22 +162,21 @@ test('Claude streams in place, previews two scouts, waits for approval and resum
   assert.ok(frames.some(frame => frame.includes('partial')))
   assert.doesNotMatch(frames.join(''), /private/)
   assert.match(ui.page.content, /병렬 탐색  최대 2개/)
-  assert.match(ui.page.content, /질문만 전송/)
-  await assert.rejects(readFile(google.log), { code: 'ENOENT' })
+  assert.match(ui.page.content, /작업 공간을 직접 읽습니다/)
+  await assert.rejects(readFile(agy.log), { code: 'ENOENT' })
   await ui.page.submit('/approve')
-  assert.equal((await google.calls()).length, 2)
+  assert.equal((await agy.calls()).length, 2)
   assert.match(ui.page.content, /local evidence/)
   assert.equal((await calls()).length, 1)
   await ui.page.submit('/share 종합')
   const [first, next] = await calls()
   assert.ok(first.args.includes('--print') && first.args.includes('plan'))
-  assert.equal(first.routerKey, undefined)
   assert.ok(next.args.includes('example-session'))
   assert.match(next.prompt, /local evidence.*local evidence/)
   assert.ok(next.prompt.endsWith('종합'))
   await ui.page.submit('/approve')
   assert.match(ui.page.content, /승인할 제안이 없습니다/)
-  assert.equal((await google.calls()).length, 2)
+  assert.equal((await agy.calls()).length, 2)
   const waiting = ui.page.submit('wait')
   handleKey(ui, undefined, { name: 'escape' })
   await waiting
@@ -253,7 +252,7 @@ test('the collaboration menu sends a question to both CLIs after approval and ca
   handleKey(ui, '두 의견을 비교해 줘', {})
   await keys(ui, 'return')
   assert.match(ui.page.content, /Read-only research.*2/)
-  assert.match(ui.page.content, /read this workspace directly/)
+  assert.match(ui.page.content, /reads this workspace directly/)
   await assert.rejects(calls(), { code: 'ENOENT' })
   await team()
   await keys(ui, 'return')

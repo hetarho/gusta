@@ -12,19 +12,31 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 if (args.includes('--help')) {
   console.log('--sandbox --output-schema --output-last-message --json --print --output-format --json-schema --permission-mode --allowedTools --tools --permission-prompts')
+  console.log('--input-format --mode --settings --conversation --dangerously-skip-permissions --model --effort --no-server')
   console.log("  --effort (low, high)\\n  --model 'sonnet'")
   process.exit(0)
 }
 if (args.includes('--version')) { console.log('test'); process.exit(0) }
 if (args[0] === 'debug') { console.log(JSON.stringify({models:[{slug:'test-coder'},{slug:'hidden',visibility:'hide'}]})); process.exit(0) }
 if (args[0] === 'auth' || args[0] === 'login') { console.log('private login response'); process.exit(0) }
-const prompt = fs.readFileSync(0, 'utf8')
+if (args[0] === 'models') { console.log('test-agent-high\\tTest Agent (High)'); process.exit(0) }
+if (args[0] === 'conversations') process.exit(0)
+const agy = ${JSON.stringify(name === 'agy')}
+const input = fs.readFileSync(0, 'utf8')
+// agy reads one stream-json user event.
+const prompt = agy ? JSON.parse(input.trim().split('\\n')[0]).message.content : input
 const send = object => console.log(JSON.stringify(object))
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, routerKey: process.env.OPENROUTER_API_KEY,
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt,
   tool: ${JSON.stringify(name)}, agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS }) + '\\n')
 console.error('private log')
 send({type:'system', text:'private event'})
-if (args.includes('--output-last-message')) {
+const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.\\nGUSTA_ACTION /scout agy,agy check' : '답변입니다.'
+if (agy) {
+  const conversation_id = args.includes('--conversation') ? args[args.indexOf('--conversation') + 1] : 'example-conversation'
+  send({event:'step_update', step_update:{conversation_id, step_type:'agent_response', text_delta:'partial'}})
+  const structured = args.includes('--json-schema') ? { structured_output: {summary:'agy report', proposals:[]} } : {}
+  send({event:'result', result:{conversation_id, status:'SUCCESS', response: answer, ...structured}})
+} else if (args.includes('--output-last-message')) {
   fs.writeFileSync(args[args.indexOf('--output-last-message') + 1], JSON.stringify({summary:'codex report', proposals:[]}))
 } else if (args.includes('--json-schema')) {
   send({type:'result', subtype:'success', is_error:false, structured_output:{summary:'claude report', proposals:[]}})
@@ -32,7 +44,7 @@ if (args.includes('--output-last-message')) {
 else if (args.includes('--print')) {
   send({type:'stream_event',event:{delta:{type:'text_delta', text:'partial'}}})
   send({type:'result', subtype:'success', session_id:'example-session',
-    result: prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.\\nGUSTA_ACTION /scout google,google check' : '답변입니다.'})
+    result: answer})
 } else {
   send({type:'thread.started',thread_id:'example-thread'})
   send({type:'item.completed',item:{type:'agent_message', text:'답변입니다.'}})

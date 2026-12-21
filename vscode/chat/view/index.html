@@ -34,8 +34,7 @@
     <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9ZM19 2v6m-3-3h6"/></symbol>
     <symbol id="claude" viewBox="0 0 24 24"><path stroke-width="2.5" d="M12 2v20M2 12h20M7 3.34l10 17.32M3.34 7l17.32 10M17 3.34 7 20.66M20.66 7 3.34 17"/></symbol>
     <symbol id="codex" viewBox="0 0 24 24"><path stroke-width="2.1" d="m4 6 6 6-6 6m9 0h7"/></symbol>
-    <symbol id="google" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2Q12 12 22 12 12 12 12 22 12 12 2 12 12 12 12 2Z"/></symbol>
-    <symbol id="openrouter" viewBox="0 0 24 24"><path stroke-width="2" d="M2 12h4c6 0 6-7 12-7h3m-4-3 4 3-4 3M8 12c5 1 5 7 10 7h3m-4-3 4 3-4 3"/></symbol>
+    <symbol id="agy" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2Q12 12 22 12 12 12 12 22 12 12 2 12 12 12 12 2Z"/></symbol>
   </svg>
   <header>
     <div class="row topRow">
@@ -110,11 +109,6 @@
         <div id="choices" hidden>
           <div class="row"><strong data-ko="병렬 조사">Research team</strong><span data-ko="읽기 전용">Read only</span><button id="endScout" aria-label="Close research team" data-ko-label="조사 닫기"><svg><use href="#close"/></svg></button></div>
           <div id="participants"></div>
-          <div id="attachments" hidden>
-            <button id="pickFiles"><svg><use href="#file"/></svg><span data-ko="커밋된 파일 선택">Choose committed files</span></button>
-            <div id="includedFiles"></div>
-            <p data-ko="Google에 보낼 파일을 승인 전에 확인하세요.">Review files before sharing with Google.</p>
-          </div>
         </div>
         <div id="yammyInfo" hidden>
           <strong data-ko="Yammy · 이번 요청만">Yammy · Next request only</strong>
@@ -143,7 +137,6 @@
         <h3 data-ko="모델">Model</h3>
         <div id="modelFeedback" class="row">
           <span id="modelStatus" role="status"></span>
-          <button type="button" id="retryModels" hidden data-ko="다시 시도">Retry</button>
         </div>
         <div id="models" role="group" aria-label="Model" data-ko-label="모델"></div>
         <input id="customModel" type="text" maxlength="128" autocomplete="off" spellcheck="false" aria-label="Enter model ID" data-ko-label="모델 ID 직접 입력" placeholder="Enter model ID">
