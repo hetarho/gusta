@@ -5,6 +5,12 @@ import { renderBrief } from './spec-context.mjs'
 // and what the adapter counts after decoding UTF-8), not bytes.
 export const ADAPTER_INPUT_LIMIT = 1024 * 1024
 
+// A command adapter is for a runner GUSTA does not ship. The host names a file in this variable for
+// it; the built-in adapter refuses to run under one and writes why there, since a wrapper may drop
+// its output.
+export const COMMAND_ADAPTER_ENV = 'GUSTA_COMMAND_ADAPTER'
+export const WRAPPED_ADAPTER = 'A command adapter handed its job to the built-in GUSTA adapter, so no model ran. Run again without the command adapter: the built-in route pages a brief over the input limit itself and keeps the task\'s run: route, usage-limit waits, sign-in checks and reviewer routing. A command adapter is only for a runner GUSTA does not ship.'
+
 // Check the reading budget before the transport ceiling.
 export function adapterInput(job, { end = '', limit = ADAPTER_INPUT_LIMIT } = {}) {
   const whole = `${JSON.stringify(job)}${end}`

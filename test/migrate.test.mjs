@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { MIGRATIONS, runMigrations, sessionSections, migrateSpec, syncFormat, formatDrift, previousTemplate } from '../src/migrate.mjs'
+import { MIGRATIONS, CAP_NOTE, runMigrations, sessionSections, migrateSpec, syncFormat, formatDrift, previousTemplate } from '../src/migrate.mjs'
 import { getPackageInfo } from '../src/package-info.mjs'
 import { EMPTY_SESSIONS, SESSIONS_FILE, applyEvent, readSessions } from '../src/coord-doc.mjs'
 import { COORD_BRANCH } from '../src/coord-branch.mjs'
@@ -29,7 +29,7 @@ const LEGACY = HEAD + ACTIVE + INBOX + REST + LOG
 const K3F9 = { tag: 'k3f9', host: 'mbp', mode: 'autopilot', since: '2026-10-13T01:00Z', at: '2026-10-13T02:10Z', doing: 'T002', branch: '-', commit: '-' }
 
 test('sessions-branch: STATE의 active·inbox·log를 조정 문서로 옮기고 여섯 칸 행을 여덟 칸으로 넓히며, 다시 돌려도 같다', () => {
-  assert.deepEqual(MIGRATIONS.map((entry) => entry.id), ['branch-settings', 'sessions-branch', 'coordinator-names'])
+  assert.deepEqual(MIGRATIONS.map((entry) => entry.id), ['branch-settings', 'sessions-branch', 'coordinator-names', 'adapter-cap-notes'])
   const once = sessionsBranch.run({ state: LEGACY, settings: null, sessions: EMPTY_SESSIONS })
   // 남는 것: cfg·ssot·tasks(행의 doing@date.tag 포함)·next — 한 바이트도 바뀌지 않는다.
   assert.equal(once.state, HEAD + REST)
@@ -122,6 +122,26 @@ test('coordinator-names: an orchestrator line naming google or openrouter become
   for (const input of [{ state: null, settings: null }, { state: null, settings: '# SETTINGS\n- orchestrator: codex\n' }]) assert.equal(coordinatorNames.run(input), input)
 })
 
+// Inbox entries that worked around the adapter input cap, and two that only look close to one.
+const CAPPED = ['- 261103 decided T020 T021: how to run after vibe loop stopped (each unit job is past the adapter\'s 1 MiB input cap) → implement them in this session',
+  '- 261202 decided T030: relaunch with --adapter: a command adapter that trims the brief, since the built-in adapter\'s 1 MiB input cap refuses the job']
+const UNCAPPED = ['- 261203 parked T040: needs a payment key', '- 261204 decided ARCH-2 T041: the rate limiter adapter keeps its retry limit']
+
+test('adapter-cap-notes: entries that worked around the old adapter input cap get one suggest line, once; the entries stay for the owner', () => {
+  const capNotes = MIGRATIONS.find((entry) => entry.id === 'adapter-cap-notes')
+  const held = apply(EMPTY_SESSIONS, ...[UNCAPPED[0], ...CAPPED, UNCAPPED[1]].map((line) => ({ type: 'inbox-add', line })))
+  const once = capNotes.run({ state: null, settings: null, sessions: held, today: '261222' })
+  const note = `- 261222 suggest T020 T021 T030: ${CAP_NOTE}`
+  assert.deepEqual(readSessions(once.sessions).inbox, [...readSessions(held).inbox, note])
+  assert.equal(capNotes.run(once), once)
+  // Resolved since: the branch held the note once, so it does not come back.
+  const resolved = { state: null, settings: null, sessions: held, today: '261230', history: { existed: true, lines: [note] } }
+  assert.equal(capNotes.run(resolved), resolved)
+  for (const input of [{ state: null, settings: null, sessions: apply(EMPTY_SESSIONS, ...UNCAPPED.map((line) => ({ type: 'inbox-add', line }))) }, { state: null, settings: null, sessions: null }, { state: null, settings: null }]) {
+    assert.equal(capNotes.run(input), input)
+  }
+})
+
 // A coordination branch that lives in memory: what migrateSpec asks of deps.coord.
 function fakeCoord({ text = EMPTY_SESSIONS, onUpdate, dieAfterUpdate = false } = {}) {
   const store = { text, commit: text === EMPTY_SESSIONS ? null : 'c0', calls: [], die: dieAfterUpdate }
@@ -164,7 +184,7 @@ test('migrateSpec: 조정 브랜치를 먼저 쓰고 STATE를 나중에 쓴다 �
   assert.deepEqual(seen, [legacy])
   assert.equal(await readFile(file, 'utf8'), legacy)
   assert.deepEqual(readSessions(coord.text).log, ['- 261013 T001 done', '- 261012 gusta-create-task ARCH'])
-  assert.deepEqual(coord.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate sessions from STATE'])
+  assert.deepEqual(coord.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate sessions-branch'])
   const [written, commit] = [coord.text, coord.commit]
   // 재실행: 조정 문서는 이미 같은 내용이라 다시 쓰지 않고, STATE만 마저 쓴다.
   coord.die = false
@@ -184,7 +204,7 @@ test('migrateSpec: 조정 브랜치를 먼저 쓰고 STATE를 나중에 쓴다 �
   const oneShot = fakeCoord()
   await migrateSpec({ targetRoot: root }, { coord: oneShot.open })
   assert.deepEqual([oneShot.text, await readFile(file, 'utf8')], [written, clean])
-  assert.deepEqual(oneShot.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate sessions from STATE', 'publish'])
+  assert.deepEqual(oneShot.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate sessions-branch', 'publish'])
   // 주입한 저장소만 썼다: 실제 조정 브랜치는 생기지 않았다.
   assert.equal(await git(root, 'branch', '--list', COORD_BRANCH), '')
   // 끝난 이관은 아무것도 읽고 쓰지 않는 것과 같다.
@@ -192,6 +212,16 @@ test('migrateSpec: 조정 브랜치를 먼저 쓰고 STATE를 나중에 쓴다 �
   const again = await migrateSpec({ targetRoot: root }, { coord: oneShot.open })
   assert.deepEqual([again.applied, again.sessions.moved, again.sessions.published, oneShot.calls], [[], [], null, [`open ${COORD_BRANCH} push:true`, 'read']])
   assert.match(again.sessions.note, /옮길 세션 섹션\(active·inbox·log\)이 없습니다/)
+})
+
+test('migrateSpec: a note added to the coordination branch alone is written and published', async (t) => {
+  const { root } = await fixture(t, 1)
+  const coord = fakeCoord({ text: apply(EMPTY_SESSIONS, ...CAPPED.map((line) => ({ type: 'inbox-add', line }))) })
+  const report = await migrateSpec({ targetRoot: root }, { coord: coord.open, now: () => Date.parse('2026-12-22T09:00:00Z') })
+  assert.deepEqual(report.applied, [{ id: 'adapter-cap-notes', summary: MIGRATIONS.at(-1).summary, files: [`${COORD_BRANCH}:${SESSIONS_FILE}`] }])
+  assert.deepEqual(coord.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate adapter-cap-notes', 'publish'])
+  assert.equal(readSessions(coord.text).inbox.at(-1), `- 261222 suggest T020 T021 T030: ${CAP_NOTE}`)
+  assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 
 test('migrateSpec --dry-run: 조정 브랜치도 STATE도 쓰지 않고 무엇이 옮겨질지만 보고한다', async (t) => {

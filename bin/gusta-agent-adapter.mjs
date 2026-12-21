@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import { writeFile } from 'node:fs/promises'
 import { executeAgentAdapter } from '../src/agent-adapter.mjs'
 import { LIMIT_EXIT, failureLine } from '../src/provider-limits.mjs'
-import { ADAPTER_INPUT_LIMIT } from '../src/adapter-input.mjs'
+import { ADAPTER_INPUT_LIMIT, COMMAND_ADAPTER_ENV, WRAPPED_ADAPTER } from '../src/adapter-input.mjs'
 
 try {
   const args = process.argv.slice(2)
@@ -19,6 +20,11 @@ try {
   for await (const chunk of process.stdin) {
     size += chunk.length
     if (size <= ADAPTER_INPUT_LIMIT) input += chunk
+  }
+  const wrapped = process.env[COMMAND_ADAPTER_ENV]
+  if (wrapped) {
+    await writeFile(wrapped, WRAPPED_ADAPTER).catch(() => {})
+    throw new Error(WRAPPED_ADAPTER)
   }
   // The host pages a large brief before it sends it; this is the backstop, with the real size.
   if (size > ADAPTER_INPUT_LIMIT) throw new Error(`adapter input is ${size} chars, over the ${ADAPTER_INPUT_LIMIT}-char limit: no model ran. The host sends a large brief paged; if the task's own part is still over, split the task.`)

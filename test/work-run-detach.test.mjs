@@ -11,9 +11,11 @@ import { runWork, detachWork, workRunStatus, stopWorkRun, recoverRunner, workRun
 import { pruneWork, dispatchLogDir } from '../src/prune.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, readRuntime, transaction } from '../src/work-runtime.mjs'
+import { WRAPPED_ADAPTER } from '../src/adapter-input.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+const adapterBin = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
 const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8' })
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const exists = (file) => access(file).then(() => true, () => false)
@@ -52,6 +54,7 @@ async function fixture(t) {
 let input=''; for await(const chunk of process.stdin) input+=chunk;
 const job=JSON.parse(input);
 if(process.env.GUSTA_TEST_HOLD){console.log('live '+job.taskId);setInterval(()=>{},1000)}
+else if(process.env.GUSTA_TEST_WRAP){try{execFileSync(process.execPath,[${JSON.stringify(adapterBin)},'--provider','claude'],{input,stdio:['pipe','ignore','ignore']})}catch(error){process.exit(error.status??1)}}
 else if(process.env.GUSTA_TEST_FAIL){process.stderr.write(JSON.stringify({type:'assistant',text:'TRANSCRIPT '+'x'.repeat(20000)})+'\\n'+'broken '+job.taskId+'\\n'+JSON.stringify({type:'user',text:'TRANSCRIPT tail'})+'\\n');process.exit(3)}
 else if(job.role==='worker'){
  const file='spec/tasks/'+fs.readdirSync('spec/tasks').find(name=>name.startsWith(job.taskId+'.'));
@@ -238,6 +241,11 @@ test('dispatch 기록은 로그 내용을 담지 않고 실패 이유만 남긴�
   assert.equal(attempt.dispatch.error, 'adapter exited 3: broken T001')
   assert.ok(!(await readFile(path.join(setup.runtime, 'state.json'), 'utf8')).includes('TRANSCRIPT'), 'worker output stays in the log file')
   assert.match(await readFile(attempt.dispatch.log, 'utf8'), /TRANSCRIPT tail/)
+  // A custom command that hands its job to the built-in adapter fails with the way out, though it printed nothing.
+  await startWork({ ...setup, name: 'wrapped', workers: 1 })
+  await runWork({ ...setup, work: 'wrapped', adapter: setup.adapter, verify: checks, env: env({ GUSTA_TEST_WRAP: '1' }), maxDispatches: 1 })
+  const wrapped = Object.values((await readRuntime(setup.runtime)).attempts).find((entry) => entry.id !== attempt.id)
+  assert.equal(wrapped.dispatch.error, `adapter exited 1: ${WRAPPED_ADAPTER}`)
   // A record written before this change still holds a tail: no work action prints it.
   await transaction(setup.runtime, (state) => { state.attempts[attempt.id].dispatch.stderr = 'LEGACY-TRANSCRIPT' })
   const work = (...args) => execute(process.execPath, [cli, 'work', ...args, '--target', setup.root, '--json'], { encoding: 'utf8' })

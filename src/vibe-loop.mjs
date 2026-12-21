@@ -10,7 +10,7 @@ import { coordView, hostName } from './vibe-coord.mjs'
 import { inboxEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } from './coord-doc.mjs'
 import { vibePrune } from './prune.mjs'
 import { readVerification, vibeBrief } from './vibe-brief.mjs'
-import { adapterInput } from './adapter-input.mjs'
+import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
@@ -220,7 +220,7 @@ const positive = (value, fallback, label, integer = false) => {
 // runs the job's route (tool·model·effort the host chose for this unit); a command adapter gets
 // the route inside the job only.
 export async function executeVibeUnit(options, job, directory, limits = {}) {
-  const id = randomUUID(), logPath = path.join(directory, `${id}.log`), sessionFile = path.join(directory, `${id}.session`), checkLog = path.join(directory, `${id}.checks.jsonl`)
+  const id = randomUUID(), logPath = path.join(directory, `${id}.log`), sessionFile = path.join(directory, `${id}.session`), checkLog = path.join(directory, `${id}.checks.jsonl`), wrappedFile = path.join(directory, `${id}.wrapped`)
   let config
   const route = job.route ?? { tool: options.provider, model: options.model ?? null, effort: options.effort ?? null }
   if (!options.adapter) {
@@ -247,7 +247,7 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
   try {
     return await new Promise((resolve) => {
       const child = spawn(config.command, config.args, { cwd: job.workspace, env: { ...process.env, ...options.env,
-        GUSTA_VIBE_UNIT: '1', GUSTA_VIBE_TAG: options.tag, GUSTA_DIFF_BASE: job.diffBase, GUSTA_TIER: 'task', GUSTA_CHECK_LOG: checkLog },
+        GUSTA_VIBE_UNIT: '1', GUSTA_VIBE_TAG: options.tag, GUSTA_DIFF_BASE: job.diffBase, GUSTA_TIER: 'task', GUSTA_CHECK_LOG: checkLog, [COMMAND_ADAPTER_ENV]: options.adapter ? wrappedFile : undefined },
         detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', log.fd] })
       const kill = (signal) => { try { process.platform === 'win32' ? child.kill(signal) : process.kill(-child.pid, signal) } catch {} }
       const stop = (reason) => { stopped ??= reason; kill('SIGTERM'); forced ??= setTimeout(() => kill('SIGKILL'), 2000) }
@@ -294,7 +294,9 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
         const checks = { runs: ran.length, cached: ran.filter((entry) => entry.cached).length, ms: ran.reduce((total, entry) => total + (Number(entry.ms) || 0), 0), ...(task.length ? { task } : {}) }
         // A usage or rate limit, an overload or a sign-in failure the adapter classified (its last stdout line).
         const failure = code !== 0 && !stopped ? parseFailure(output) : null
-        resolve({ dispatch: id, exitCode: code, stopped, error: error ?? (failure ? `${failure.kind}: ${failure.message}` : null), result, usage, checks, session: session?.trim() ?? null, log: logPath, ...(failure ? { failure } : {}), ...(sent.paged ? { paged: sent.paged } : {}) })
+        // The command adapter only handed the job to the built-in one, which refused before any model ran.
+        const wrapped = code !== 0 && options.adapter ? await readFile(wrappedFile, 'utf8').catch(() => null) : null
+        resolve({ dispatch: id, exitCode: code, stopped, error: error ?? wrapped ?? (failure ? `${failure.kind}: ${failure.message}` : null), result, usage, checks, session: session?.trim() ?? null, log: logPath, ...(failure ? { failure } : {}), ...(wrapped ? { wrapped } : {}), ...(sent.paged ? { paged: sent.paged } : {}) })
       }
       child.stdout.setEncoding('utf8')
       child.stdout.on('data', (chunk) => {
@@ -1801,6 +1803,11 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (priorityTask === selected) priorityTask = null
         await save()
         continue
+      }
+      // Every unit through that adapter would do the same: the run ends with the way out.
+      if (receipt.wrapped) {
+        await event('adapter-wrapped', { task: selected })
+        throw new SkillPackageError(receipt.wrapped)
       }
       if (receipt.paged) await event('brief-paged', { unit: count + 1, task: selected, ...receipt.paged })
       count++

@@ -1,6 +1,6 @@
 # command 어댑터 규약
 
-기본 Codex·Claude 어댑터 밖의 실행기를 `work run --adapter /absolute/path/adapter.json`으로 연결할 때 쓴다. provider/model CLI 옵션과 함께 쓰지 않는다.
+기본 Claude·Codex·agy 어댑터 밖의 실행기를 `work run --adapter /absolute/path/adapter.json`으로 연결할 때 쓴다. provider/model CLI 옵션과 함께 쓰지 않는다.
 
 ```json
 {

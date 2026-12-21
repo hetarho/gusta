@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
-import { ADAPTER_INPUT_LIMIT, adapterInput } from '../src/adapter-input.mjs'
+import { ADAPTER_INPUT_LIMIT, COMMAND_ADAPTER_ENV, WRAPPED_ADAPTER, adapterInput } from '../src/adapter-input.mjs'
 import { renderBrief } from '../src/spec-context.mjs'
 import { vibeBrief } from '../src/vibe-brief.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
@@ -16,9 +16,9 @@ const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
 
 // The adapter as a host runs it: the job on stdin, the exit code and stderr back.
-function runAdapter(input) {
+function runAdapter(input, env = process.env) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [adapterBin, '--provider', 'claude'], { stdio: ['pipe', 'ignore', 'pipe'] })
+    const child = spawn(process.execPath, [adapterBin, '--provider', 'claude'], { stdio: ['pipe', 'ignore', 'pipe'], env })
     let stderr = ''
     child.stderr.on('data', (chunk) => { stderr += chunk })
     child.on('close', (code) => resolve({ code, stderr }))
@@ -52,6 +52,14 @@ async function recordingAdapter(temporary) {
   await writeFile(config, JSON.stringify({ command: process.execPath, args: [file] }))
   return { config, records: async () => (await readFile(records, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) }
 }
+// A command adapter that only hands its job to the built-in one and drops everything it prints.
+async function wrappingAdapter(temporary) {
+  const file = path.join(temporary, 'wrapping-provider.cjs'), config = path.join(temporary, 'wrapping.json')
+  await writeFile(file, `const cp=require('node:child_process');let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',x=>input+=x);process.stdin.on('end',()=>{
+    const run=cp.spawnSync(process.execPath,[${JSON.stringify(adapterBin)},'--provider','claude'],{input,stdio:['pipe','ignore','ignore']});process.exit(run.status??1)});`)
+  await writeFile(config, JSON.stringify({ command: process.execPath, args: [file] }))
+  return config
+}
 const events = async (result) => (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
 
 test('adapter: the limit counts decoded characters, not bytes; at the limit the job is read whole, one over is refused with its real size', async () => {
@@ -66,6 +74,23 @@ test('adapter: the limit counts decoded characters, not bytes; at the limit the 
     assert.equal(over.code, 1)
     assert.match(over.stderr, new RegExp(`^adapter input is ${ADAPTER_INPUT_LIMIT + 1} chars, over the ${ADAPTER_INPUT_LIMIT}-char limit: no model ran`))
   }
+})
+
+test('adapter: under a command adapter the built-in adapter runs no model and writes the way out where the host reads it', async (t) => {
+  const made = await fixture(t)
+  const file = path.join(made.temporary, 'wrapped')
+  const refused = await runAdapter('{}', { ...process.env, [COMMAND_ADAPTER_ENV]: file })
+  assert.equal(refused.code, 1)
+  assert.equal(refused.stderr, `${WRAPPED_ADAPTER}\n`)
+  assert.equal(await readFile(file, 'utf8'), WRAPPED_ADAPTER)
+})
+
+test('vibe loop: a command adapter that hands its job to the built-in one ends the run with the way out, even when it drops the output', async (t) => {
+  const made = await fixture(t)
+  const result = await vibeLoop({ targetRoot: made.root, tag: 'wrap1', maxUnits: 3, adapter: await wrappingAdapter(made.temporary) }, { preflight: passed, push: async () => ({ ok: true, pushed: null }) })
+  assert.equal(result.ok, false)
+  assert.equal(result.error, WRAPPED_ADAPTER)
+  assert.equal(result.units ?? 0, 0)
 })
 
 const source = { source: { kind: 'commit', commit: 'a'.repeat(40), dirty: [] }, complete: true, domains: [], issues: [], inbox: [], refs: { related: [], unfollowed: [], rejected: [], changed: [] } }

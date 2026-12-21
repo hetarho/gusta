@@ -10,18 +10,25 @@ import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, legacySections } from './coord-doc.mjs'
+import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, applyEvent } from './coord-doc.mjs'
+import { INBOX_LINE, yymmdd } from './spec-format.mjs'
 import { COORD_BRANCH, openCoord } from './coord-branch.mjs'
 
 const execute = promisify(execFile)
 const BUNDLED_FORMAT = new URL('../skills/gusta-create-architecture/assets/FORMAT.md', import.meta.url)
 const CHANGELOG = new URL('../CHANGELOG.md', import.meta.url)
 
+// An inbox entry that worked around the adapter input cap of releases before the built-in adapter
+// paged a large brief, and the one line that answers all of them.
+const OLD_CAP = /\b(?:1 ?MiB|1048576-char|input)(?: input)? (?:cap|limit)\b/i
+export const CAP_NOTE = 'GUSTA now pages a brief over the adapter input cap inside the built-in adapter, so the workarounds these entries chose for that cap no longer apply: run vibe loop or work run without a command adapter, which keeps task run: routing, usage-limit waits, sign-in checks and reviewer routing. Resolve the entries once read.'
+
 // Structural changes between versions, applied in order to the texts a project keeps: spec/STATE.md
 // (`state`), spec/SETTINGS.md (`settings`) and SESSIONS.md on the coordination branch (`sessions`;
-// null or absent when there is no branch to hold it — not a Git checkout). Each run is pure over
-// those texts and idempotent: on already-migrated input it returns the input itself. Semantic
-// merges (a project's own FORMAT edits) are reported, not guessed — see formatDrift and syncFormat.
+// null or absent when there is no branch to hold it — not a Git checkout). `today` (YYMMDD) dates a
+// line a migration adds. Each run is pure over those texts and idempotent: on already-migrated
+// input it returns the input itself. Semantic merges (a project's own FORMAT edits) are reported,
+// not guessed — see formatDrift and syncFormat.
 export const MIGRATIONS = [
   {
     id: 'branch-settings',
@@ -71,6 +78,25 @@ export const MIGRATIONS = [
       const { renamed = [] } = parseSettings(settings)
       if (!renamed.length) return input
       return { ...input, settings: applySettings(settings, Object.fromEntries(renamed.map(({ key, to }) => [key, to]))) }
+    },
+  },
+  {
+    id: 'adapter-cap-notes',
+    summary: `${SESSIONS_FILE} inbox entries that worked around the old adapter input cap → one suggest line`,
+    // Sessions follow inbox precedents, and these lead them to wrap the built-in adapter or to
+    // implement in the start conversation. The entries are the owner's to resolve: they stay, and
+    // the note is added once — a note the branch ever held (resolved since) does not come back.
+    run(input) {
+      const { sessions } = input
+      if (!sessions) return input
+      const note = (line) => INBOX_LINE.exec(line.trim())?.[4] === CAP_NOTE
+      const inbox = readSessions(sessions).inbox
+      if (inbox.some(note) || input.history?.lines?.some(note)) return input
+      const old = inbox.filter((line) => /\badapter\b/i.test(line) && OLD_CAP.test(line))
+      if (!old.length) return input
+      const refs = [...new Set(old.flatMap((line) => INBOX_LINE.exec(line.trim())?.[3].split(/\s+/) ?? []))].filter((ref) => ref !== '-')
+      const line = `- ${input.today ?? yymmdd()} suggest ${refs.join(' ') || '-'}: ${CAP_NOTE}`
+      return { ...input, sessions: applyEvent(sessions, { type: 'inbox-add', line }).text }
     },
   },
 ]
@@ -273,12 +299,14 @@ export async function migrateSpec(options = {}, deps = {}) {
   const chosen = (key, fallback) => before.settings.find((entry) => entry.key === key)?.value ?? fallback
   const coord = invalidInput || !workspace.git ? null
     : await (deps.coord ?? openCoord)({ cwd: root, branch: chosen('coord', COORD_BRANCH), push: chosen('coord-push', true) !== false })
-  // A sync that cannot reach the remote, or cannot take it in, leaves the branch as last fetched.
-  if (coord?.sync && !options.dryRun && legacySections(disk.state).length) await coord.sync().catch(() => null)
+  // Migrations over the coordination document read what the remote holds. A sync that cannot reach
+  // the remote, or cannot take it in, leaves the branch as last fetched.
+  if (coord?.sync && !options.dryRun) await coord.sync().catch(() => null)
   const held = coord ? await coord.read() : { commit: null, text: null }
   const historyOf = async () => deps.history ? deps.history(coord) : coord.history ? coord.history() : { existed: held.commit !== null, lines: [] }
   const history = coord ? await historyOf() : undefined
-  const original = { ...disk, sessions: held.text, ...(history ? { history } : {}) }
+  const today = yymmdd(new Date(deps.now?.() ?? Date.now()))
+  const original = { ...disk, today, sessions: held.text, ...(history ? { history } : {}) }
   const { result: current, applied: ran } = invalidInput ? { result: original, applied: [] } : runMigrations(original)
   const settings = effectiveSettings(current.settings, current.state, global)
   const ok = !settings.errors.length
@@ -296,16 +324,17 @@ export async function migrateSpec(options = {}, deps = {}) {
   if (!options.dryRun && ok) {
     if (changed.has('sessions')) {
       // The branch may have moved since it was read: the same migrations run on what it holds now.
-      commit = (await coord.update(async (text, at) => runMigrations({ ...disk, sessions: text, history: at.commit === held.commit ? history : await historyOf() }).result.sessions, { message: 'gusta: migrate sessions from STATE' })).commit
+      const ids = ran.filter((entry) => entry.changed.includes('sessions')).map((entry) => entry.id).join(', ')
+      commit = (await coord.update(async (text, at) => runMigrations({ ...disk, today, sessions: text, history: at.commit === held.commit ? history : await historyOf() }).result.sessions, { message: `gusta: migrate ${ids}` })).commit
     }
     for (const key of Object.keys(files).filter((name) => changed.has(name))) {
       await mkdir(path.dirname(files[key]), { recursive: true })
       await writeFile(files[key], current[key])
     }
     if (synced !== projectFormat) await writeFile(formatFile, synced)
-    // Other clones read the moved lines from the remote (SETTINGS coord-push); a run repeated
-    // after a failure publishes too. publish never throws: its answer is reported.
-    if (coord && found.carries) {
+    // Other clones read the moved or added lines from the remote (SETTINGS coord-push); a run
+    // repeated after a failure publishes too. publish never throws: its answer is reported.
+    if (coord && (found.carries || changed.has('sessions'))) {
       const sent = await coord.publish()
       published = { pushed: sent.pushed, reason: sent.reason ?? null, error: sent.error ?? null, lost: sent.lost ?? [] }
       if (sent.commit) commit = sent.commit

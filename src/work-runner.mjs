@@ -29,7 +29,7 @@ import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
-import { adapterInput } from './adapter-input.mjs'
+import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
 
 const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tierChecks, briefFor, e2eGate } = workInternals
 // A session carries its context into the next lane task, correction or answered decision,
@@ -479,7 +479,9 @@ async function runGroup(options, deps, taken) {
     // A log write failure must not end the dispatch. The record never holds log content (it reaches
     // coordinator output): only the adapter's last plain stderr line, as the failure reason.
     file.on('error', () => {})
-    const child = spawn(command, args, { cwd: job.workspace, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'], env: { ...(options.env ?? process.env), GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id } })
+    const wrapped = log.replace(/\.log$/, '.wrapped')
+    const child = spawn(command, args, { cwd: job.workspace, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...(options.env ?? process.env), GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id, [COMMAND_ADAPTER_ENV]: config.kind === 'custom' ? wrapped : undefined } })
     job.child = child
     let output = '', overflow = false, pending = '', reason = null
     // Provider events arrive as JSON lines; the adapter's own message (its error) is plain text.
@@ -516,7 +518,13 @@ async function runGroup(options, deps, taken) {
         file.once('drain', resume).once('close', resume)
       })
       child.on('error', (error) => finish(error.message))
-      child.on('close', (code, signal) => { scan('\n'); if (code === LIMIT_EXIT) job.failure = parseFailure(output); finish(job.timedOut ? 'adapter timeout' : overflow ? 'adapter output exceeded 1 MiB' : code === 0 ? null : `adapter exited ${code ?? signal}${reason ? `: ${reason}` : ''}`) })
+      child.on('close', async (code, signal) => {
+        scan('\n')
+        if (code === LIMIT_EXIT) job.failure = parseFailure(output)
+        // The custom command only handed the job to the built-in adapter, which refused before any model ran.
+        if (code !== 0 && config.kind === 'custom') reason = await readFile(wrapped, 'utf8').catch(() => null) ?? reason
+        finish(job.timedOut ? 'adapter timeout' : overflow ? 'adapter output exceeded 1 MiB' : code === 0 ? null : `adapter exited ${code ?? signal}${reason ? `: ${reason}` : ''}`)
+      })
       child.stdin.on('error', () => {})
       child.stdin.end(sent.input)
     })
