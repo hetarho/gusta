@@ -1,5 +1,24 @@
 # Changelog
 
+## VS Code 0.3.13
+
+Released: 2026-12-21.
+
+- Chat with one coordinator. It routes each request through the GUSTA skill and, with Bypass access, starts research, implementation and review itself after you confirm in chat. The Build and Research buttons and the action approval windows are removed.
+- Tasks shows the remaining tasks in dependency order: what can start now comes first, and each waiting task shows what it waits for.
+- Choices shows what to decide now. Choose an option, discard all to get new options or end the planning, or ask the coordinator in your own words.
+- Choose Antigravity (agy) as the coordinator like Claude and Codex. The Google and OpenRouter options and research file attachments are removed.
+
+## 0.24.0
+
+Released: 2026-12-21.
+
+- Run Antigravity CLI (agy) as a full agent like Claude and Codex for coordination, research, implementation and review, including automatic routing. Gemini Carbon, Neon, Helium and Hydrogen join the capability tiers.
+- Remove OpenRouter, the Google built-in chat and research file sharing (`--context`). Every agent reads the workspace. `orchestrator: google` reads as `agy` and `openrouter` as `off`, and `gusta migrate` rewrites the setting.
+- Saved chats use a new format. Update GUSTA on every device that shares a project folder to keep chat history.
+- Coordinators follow the GUSTA entry skill and start agents with the bundled CLI after you confirm the scope in chat. Starting agents needs Bypass access. The chat commands `/scout`, `/retry`, `/crosscheck`, `/delegate`, `/start`, `/run` and `/check` are removed; ask the coordinator or use `gusta work`.
+- Add `gusta choices discard` to drop every option in a list. Sketch then makes new options or ends the planning as you ask.
+
 ## VS Code 0.3.12
 
 Released: 2026-12-21.
