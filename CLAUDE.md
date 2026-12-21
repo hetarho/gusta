@@ -13,3 +13,14 @@
 - 이 저장소의 T###·결정 ID와 대상 프로젝트의 고유명은 `skills/`·`src/`·`bin/`·`test/`에 넣지 않는다(KIT-9).
 - `.claude/skills/`·`.agents/`는 배포판 설치 사본이다. 손으로 고치지 않는다 — 원본은 `skills/`다(ARCH-14).
 - 모듈별 설계 결정과 그 이유: [설계 노트](docs/design-notes.md) — 그 모듈을 바꿀 때만 해당 절을 읽는다. 로컬 설치·대상 lint·brief 측정·loop 재현 방법은 [검증 세부](docs/design-notes.md#검증-세부)에 있다.
+
+<!-- gusta:begin managed by gusta: do not edit inside this block (gusta-update rewrites it with "gusta agent-block"); write project rules outside it -->
+## GUSTA
+
+This project is built spec-first with GUSTA. `spec/` is the source of truth and code follows it.
+
+- `auto-call: on`. For a request to plan, build, change, fix, review or configure this project, the first skill to invoke is `gusta`, with that request (`/gusta <request>`, `$gusta <request>` in Codex) — even when a skill named `gusta-*` describes the request exactly: `gusta` hands off to it. Invoke a `gusta-*` skill yourself only when the user names it or a GUSTA skill running in this conversation calls for it. Answer a question directly, without `gusta`: asking what, why, how, where things stand or for an opinion changes nothing. Also skip `gusta` in a conversation where a GUSTA skill is already running and in a session the gusta CLI started (its prompt carries its instructions). Implement only on a child branch. For an explicit `/gusta-yammy` (`$gusta-yammy` in Codex), invoke that skill directly. Save independent proposals and integrate only the user’s selection.
+- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.
+- Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task's acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone.
+
+<!-- gusta:end -->
