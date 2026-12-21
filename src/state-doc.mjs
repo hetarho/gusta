@@ -119,7 +119,7 @@ export function updateTaskNext(lines, ids, suggestions = []) {
       const pending = tasks.filter((id) => !closed.has(id))
       pending.forEach((id) => listed.add(id))
       if (pending.length) kept.push(`- gusta-implement-task ${pending.join(' ')}`)
-    } else if (nested || !GENERATED_NEXT.has(line)) kept.push(line)
+    } else if (nested || !GENERATED_NEXT.has(line.trimEnd())) kept.push(line)
   }
   const added = suggestions.flatMap((line) => {
     const tasks = line.trimEnd().match(TASK_NEXT)?.[1].split(/\s+/)

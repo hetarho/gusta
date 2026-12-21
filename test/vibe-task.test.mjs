@@ -190,6 +190,7 @@ test('updateTaskNext drops a closed task from an execution list with trailing or
   assert.deepEqual(updateTaskNext(['- gusta-implement-task T001 '], ['T001']), [])
   assert.deepEqual(updateTaskNext(['- gusta-implement-task T001  T002\t'], ['T001'], ['- gusta-implement-task T002  T003 ']),
     ['- gusta-implement-task T003', '- gusta-implement-task T002'])
+  assert.deepEqual(updateTaskNext(['- no runnable task: resolve blocked, parked or deps '], ['T001'], ['- gusta-implement-task T002']), ['- gusta-implement-task T002'])
   // prose and a nested handoff are not plain execution lists
   const kept = ['- gusta-implement-task T001 after the review ', '- gusta-implement-task T001 ', '  - keep the saved reproduction']
   assert.deepEqual(updateTaskNext(kept, ['T001']), kept)
