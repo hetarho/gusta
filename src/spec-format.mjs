@@ -16,6 +16,17 @@ export function sections(markdown) {
   return map
 }
 
+// Names that head more than one `## ` section: sections() keeps only the last of each.
+export function repeatedSections(markdown) {
+  const seen = new Set()
+  const repeated = new Set()
+  for (const line of markdown.split(/\r?\n/)) {
+    const name = line.match(/^##\s+(.+?)\s*$/)?.[1]
+    if (name) (seen.has(name) ? repeated : seen).add(name)
+  }
+  return [...repeated]
+}
+
 export function tableRows(lines = []) {
   const rows = []
   for (const line of lines) {

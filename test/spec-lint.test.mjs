@@ -176,6 +176,20 @@ test('규칙을 지킨 spec은 오류 없이 통과하고, 아카이브된 done�
   })
 })
 
+test('같은 ## 섹션이 두 번 나오면 오류다 — 뒤 섹션만 검사되고 앞 섹션이 조용히 빠지지 않게', async () => {
+  const arch = ARCH.replace('## chg', '## decisions\n- ARCH-1 [o] stack: deno\n\n## chg')
+  const state = STATE.replace('## log', '## next\n- gusta-implement-task T002\n\n## log')
+  const task = T002.replace('## result', '## acceptance\n- [ ] more\n\n## result')
+  await withFixture({ arch, state, tasks: { 'T002.api.md': task } }, async (root) => {
+    const errors = (await lintSpec({ targetRoot: root })).errors.filter((e) => e.includes('여러 번'))
+    assert.deepEqual(errors, [
+      'STATE.md에 ## next 섹션이 여러 번 있습니다 — 하나로 합치세요.',
+      'ssot/ARCH.md에 ## decisions 섹션이 여러 번 있습니다 — 하나로 합치세요.',
+      'tasks/T002.api.md에 ## acceptance 섹션이 여러 번 있습니다 — 하나로 합치세요.',
+    ])
+  })
+})
+
 test('tasked > rev 는 오류다', async () => {
   const broken = STATE.replace('| ARCH | 2 | 2 | - | 1 |', '| ARCH | 2 | 3 | - | 1 |')
   await withFixture({ state: broken }, async (root) => {

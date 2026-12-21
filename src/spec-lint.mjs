@@ -7,7 +7,7 @@ import { readVerificationPlan } from './verification-plan.mjs'
 import { productStage, readScripts, declaredChecks, e2eIssues } from './e2e-policy.mjs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { sections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
+import { sections, repeatedSections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
 import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
 import { parseSettings } from './settings.mjs'
@@ -135,6 +135,8 @@ function cfgValues(lines = []) {
   }
   return map
 }
+
+const repeatedErrors = (content, where) => repeatedSections(content).map((name) => `${where}에 ## ${name} 섹션이 여러 번 있습니다 — 하나로 합치세요.`)
 
 // views·prototype 줄: [o] 남긴 것은 → 대상, [x] 버린 것은 ← 이유. 남긴 대상들을 돌려준다.
 function keptLines({ lines = [], section, file, errors }) {
@@ -321,6 +323,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   if (format) checkHeader(format, 'format', 'FORMAT.md')
   const parents = new Map()
   const stateSections = sections(state)
+  errors.push(...repeatedErrors(state, 'STATE.md'))
   for (const name of ['cfg', 'ssot', 'tasks', 'next']) {
     if (!stateSections.has(name)) errors.push(`STATE.md에 ## ${name} 섹션이 없습니다.`)
   }
@@ -396,6 +399,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
 
     // skeleton: fixed sections only, in order. 결정은 '결정 블록'(머리줄 + 들여쓴 하위 줄·표)이다.
     const ssotSections = sections(content)
+    errors.push(...repeatedErrors(content, `ssot/${id}.md`))
     for (const name of SSOT_REQUIRED) {
       if (!ssotSections.has(name)) errors.push(`ssot/${id}.md에 ## ${name} 섹션이 없습니다.`)
     }
@@ -591,6 +595,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     }
     const content = activeDocs?.get(file) ?? await readIfExists(path.join(specRoot, 'tasks', file))
     if (content) checkHeader(content, 'task', file)
+    errors.push(...repeatedErrors(content ?? '', `tasks/${file}`))
     const quote = quoteLine(content ?? '')
     if (!quote) {
       errors.push(`tasks/${file}: 인용줄이 없습니다.`)
