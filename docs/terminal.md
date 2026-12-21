@@ -2,7 +2,7 @@
 
 Install with `npm install -g @haeram/gusta@latest` and run `gusta` in any folder. Choose a language, coordinator, workers and permissions on first launch. Use `gusta setup` to change them later.
 
-Select **New project** (`/new-project`) or run `gusta new` in a parent folder. Enter the folder name, stack, initial idea, problem and essential product value. Use “undecided” for open questions. The last three answers start as unconfirmed drafts in `spec/ssot/VISION.md`. **Registered projects** (`/projects`) includes older projects beyond the recent list. Use `gusta projects list` to check the local update branches after upgrading.
+Select **New project** (`/new-project`) or run `gusta new` in a parent folder. After the folder name, fill in `spec/ssot/VISION.md` with the audience and problem, the product outcome and the value to protect. Confirm the answers or keep a draft, then choose a stack. Leave open questions blank. GUSTA initializes a separate Git repository and commits the project files automatically. Resume a draft with `/gusta vision` in your agent’s skill session. **Registered projects** (`/projects`) includes older projects beyond the recent list. Use `gusta projects list` to check the local update branches after upgrading.
 
 Run `gusta` in your project, or press **Ctrl+O** to open a folder. Use **Tab** to see recent projects. The home screen works before you choose a chat provider.
 

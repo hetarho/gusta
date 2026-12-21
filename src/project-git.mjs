@@ -16,6 +16,14 @@ export function gitAt(cwd, objects) {
   })
 }
 
+// A new child owns its history even when the selected parent is another checkout.
+export async function initializeProjectGit(root, land) {
+  const git = gitAt(root)
+  await git(['init', '--quiet', '--template=', ...(land ? ['--initial-branch=' + land] : [])])
+  await git(['config', '--local', 'gusta.initialBranch', await git(['symbolic-ref', '--short', 'HEAD'])])
+  return git
+}
+
 // Only apply instruction blocks explicitly enabled by the effective settings.
 export async function managedInstructions(targetRoot, settings) {
   if (settings['agent-block'] !== true) return []

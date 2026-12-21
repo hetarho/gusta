@@ -242,15 +242,29 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
     }
     if (!folder) return
     if (isRemote(folder.uri)) return remote.terminal(folder.uri, 'gusta new')
-    const { projectQuestions, validateAnswer } = await globalModule('new-project')
+    const { projectQuestions, validateAnswer, visionReview } = await globalModule('new-project')
+    const fields = projectQuestions(t)
     const answers = {}
-    for (const [key, title] of projectQuestions(t)) {
-      const value = await window.showInputBox({ title, prompt: folder.uri.fsPath, ignoreFocusOut: true })
-      if (value === undefined) return
+    let confirmed = false
+    for (let index = 0; index < fields.length; index++) {
+      const [key, title] = fields[index]
+      const prompt = key === 'name' || !visionReview ? folder.uri.fsPath : t('Leave blank if undecided.', '미정이면 비워 두세요.')
+      const value = await window.showInputBox({ title, prompt, value: answers[key], ignoreFocusOut: true })
+      if (value === undefined || !workspace.isTrusted) return
       answers[key] = validateAnswer(key, value)
+      // An older global CLI only supports drafts.
+      if (key === 'value' && visionReview) {
+        const review = visionReview(answers, t)
+        const action = await window.showInformationMessage(review.title, { modal: true, detail: review.summary },
+          ...[review.confirm, review.draft, review.edit].filter(Boolean))
+        if (!action || !workspace.isTrusted) return
+        if (action === review.edit) { index = fields.findIndex(([key]) => key === 'problem') - 1; continue }
+        confirmed = action === review.confirm
+      }
     }
     if (!workspace.isTrusted) return
-    const result = JSON.parse(await run(folder.uri.fsPath, 'new', answers.name, '--stack=' + answers.stack, '--plan=' + answers.plan, '--problem=' + answers.problem, '--value=' + answers.value, '--json'))
+    const result = JSON.parse(await run(folder.uri.fsPath, 'new', answers.name, '--stack=' + answers.stack, '--plan=' + answers.plan,
+      '--problem=' + answers.problem, '--value=' + answers.value, ...confirmed ? ['--confirm-vision'] : [], '--json'))
     await commands.executeCommand('vscode.openFolder', Uri.file(result.root), { forceNewWindow: true })
   })
   command('projects', async () => {
