@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SESSIONS_FILE, EMPTY_SESSIONS, STALE_MINUTES, REFRESH_MINUTES, ClaimError, readSessions, splitState, mergeSessions, claimTask, applyEvent, sweepStale, refreshDue, isStale, legacySections, mergeLegacy, inboxEntries, lineId } from '../src/coord-doc.mjs'
-import { ACTIVE_HEADER, SESSION_ACTIVE_HEADER, activeRows, upsertActive, closeTasks, mergeState } from '../src/state-doc.mjs'
+import { ACTIVE_HEADER, SESSION_ACTIVE_HEADER, activeRows, upsertActive, closeTasks, mergeState, taskRow, setTaskSt } from '../src/state-doc.mjs'
 
 const NOW = '2026-10-13T07:44Z'
 const at = (minutes) => `${new Date(Date.parse(NOW) + minutes * 60000).toISOString().slice(0, 16)}Z`
@@ -59,6 +59,16 @@ test('state-doc 호환: STATE의 여섯 칸 active는 그대로, SESSIONS의 여
   // 끝난 태스크는 여덟 칸 행에서도 doing을 비운다.
   const tasks = `${upsertActive(wide, { tag: 'bbbb', host: 'imac', at: NOW, doing: 'T002' }, { header: SESSION_ACTIVE_HEADER })}\n## tasks\n| id | title | ssot | dep | st |\n|---|---|---|---|---|\n| T002 | second | ARCH | - | todo |\n`
   assert.equal(activeRows(closeTasks(tasks, ['T002']).text)[1].doing, '-')
+})
+
+test('표 칸의 `\\|`는 칸을 나누지 않는다: 읽으면 제자리, 고쳐 써도 이스케이프가 남고 다른 행은 그대로다', () => {
+  const text = MIDDLE.replace('| T001 | first |', '| T001 | Support `a \\| b` filters |').replace('\n\n## next', '\n|T002|x \\|  y|ARCH|-|todo|\n\n## next')
+  assert.deepEqual(taskRow(text, 'T001'), { id: 'T001', title: 'Support `a \\| b` filters', ssot: 'ARCH', dep: '-', st: 'doing@261013.aaaa' })
+  const set = setTaskSt(text, 'T001', 'done@261013')
+  assert.ok(set.includes('| T001 | Support `a \\| b` filters | ARCH | - | done@261013 |\n'))
+  assert.ok(set.includes('|T002|x \\|  y|ARCH|-|todo|\n'))
+  assert.equal(taskRow(set, 'T002').st, 'todo')
+  assert.equal(setTaskSt(set, 'T001', 'doing@261013.aaaa'), setTaskSt(text, 'T001', 'doing@261013.aaaa'))
 })
 
 test('mergeState: unlanded는 ID별로 합치고 양쪽이 바꾼 행은 최신 at이 이긴다', () => {

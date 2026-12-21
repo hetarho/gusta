@@ -16,12 +16,15 @@ export function sections(markdown) {
   return map
 }
 
+// A table row's cells. GFM's `\|` is a pipe inside a cell, so the escape stays in the cell text and
+// a row joined back with ` | ` keeps it.
+export const rowCells = (line) => line.trim().split(/(?<!\\)\|/).slice(1, -1).map((cell) => cell.trim())
+
 export function tableRows(lines = []) {
   const rows = []
   for (const line of lines) {
-    const trimmed = line.trim()
-    if (!trimmed.startsWith('|')) continue
-    const cells = trimmed.split('|').slice(1, -1).map((cell) => cell.trim())
+    if (!line.trim().startsWith('|')) continue
+    const cells = rowCells(line)
     if (cells.length === 0) continue
     if (cells.every((cell) => /^:?-+:?$/.test(cell) || cell === '')) continue
     rows.push(cells)

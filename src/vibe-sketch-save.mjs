@@ -6,7 +6,7 @@ import { designOf } from './interactive-state.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { vibePlanPush } from './vibe-plan.mjs'
 import { parseState, renderState } from './state-doc.mjs'
-import { sections, quoteLine, quoteFields } from './spec-format.mjs'
+import { sections, quoteLine, quoteFields, rowCells } from './spec-format.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -105,8 +105,8 @@ function withIdeationRow(state, slug, st) {
     const before = blocks.findIndex((entry) => entry.name === 'ssot')
     blocks.splice(before < 0 ? blocks.length : before, 0, block)
   }
-  const index = block.body.findIndex((line) => line.trim().startsWith('|') && line.split('|')[1]?.trim() === slug)
-  if (index >= 0 && block.body[index].split('|')[2]?.trim() === st) return state
+  const index = block.body.findIndex((line) => line.trim().startsWith('|') && rowCells(line)[0] === slug)
+  if (index >= 0 && rowCells(block.body[index])[1] === st) return state
   if (index >= 0) block.body[index] = row
   else block.body.push(row)
   return renderState(blocks)

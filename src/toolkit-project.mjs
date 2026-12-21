@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import { chmod, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
-import { sections, tableRows, quoteLine, quoteFields, splitRefs, parseSsot, RUN, TASK_ID } from './spec-format.mjs'
+import { sections, tableRows, rowCells, quoteLine, quoteFields, splitRefs, parseSsot, RUN, TASK_ID } from './spec-format.mjs'
 import { parseState, renderState, closeTasks, updateTaskNext } from './state-doc.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { cell } from './toolkit-doc.mjs'
@@ -169,7 +169,7 @@ export function editTasks(text, { rows = [], drop = [], suggest = [] }) {
   const lines = new Map(rows.map((row) => [row.id, `| ${row.id} | ${cell(row.title)} | ${row.domain} | ${row.dep.join(' ') || '-'} | todo |`]))
   const isRow = (line) => line.trim().startsWith('|')
   block.body = block.body.map((line) => {
-    const id = isRow(line) ? line.split('|')[1].trim() : null
+    const id = isRow(line) ? rowCells(line)[0] : null
     if (!lines.has(id)) return line
     const replaced = lines.get(id)
     lines.delete(id)
