@@ -1,0 +1,38 @@
+---
+gusta-kind: ssot
+gusta-parent: none
+gusta-first: [1, 3, 5]
+---
+# ARCH Architecture
+> r1 | Development and verification rules for the GUSTA kit.
+
+## decisions
+- ARCH-1 [o] Product stage and support scope
+  - product-stage: alpha
+  - supported-browsers: none dedicated to the CLI or editor extension
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback.
+  - supported-app-versions: VS Code ^1.106.0 for the extension
+  - excluded-support: Node.js below 20 and VS Code outside the extension engine range
+  - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
+  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24.
+- ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
+  - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
+  - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
+- ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
+  - Write spec documents in English and skill instructions in Korean. Follow the skill contracts in CLAUDE.md.
+  - Separate policy from I/O and inject external dependencies at module boundaries.
+- ARCH-4 [o] Use Git to isolate implementation and Yammy candidates on child branches.
+  - Keep task state in the checkout and session coordination on the configured coordination branch through the CLI.
+  - Use SETTINGS for branch and version policy. Only selected, independently reviewed Yammy candidates may land.
+- ARCH-5 [o] Verification
+  - prepare: `node ./bin/gusta.mjs install`
+  - task, before each done commit: `node ./bin/gusta.mjs lint`
+  - batch, before code push or final completion: `XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check`
+  - CI, after code push: GitHub Actions CI on pull requests and pushes to the release branch
+  - Run affected deterministic tests for each task. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
+  - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
+  - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
+- ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
+
+## chg
+- r1 261221 Capture the existing kit architecture and configure fresh worktrees.
