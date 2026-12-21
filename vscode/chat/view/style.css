@@ -112,15 +112,9 @@ code {padding:1px 3px}
 #board {overflow:auto;flex:1;padding:0 13px 18px}
 #board h2 {font-size:1em;line-height:1.5;margin:14px 0 5px;color:var(--text)}
 #board .sub {color:var(--dim);font-size:.92em;line-height:1.55;margin:3px 0}
-#board .row {justify-content:space-between;margin:6px 0}
-#board input[type=text],#board select,#board textarea {font:inherit;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,var(--edge));border-radius:5px;padding:5px 8px}
-#board input[type=text],#board textarea {width:100%;margin:4px 0}
-#board select {min-width:0;max-width:70%}
-#board input[type=checkbox] {flex:none;margin:4px 1px 0 0;accent-color:var(--button)}
+#board textarea {font:inherit;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,var(--edge));border-radius:5px;padding:5px 8px;width:100%;margin:4px 0}
 #board .task {display:flex;gap:8px;align-items:flex-start;border-bottom:1px solid var(--edge);padding:7px 2px 5px}
-#board label.task:has(:enabled) {cursor:pointer}
 #board .taskTitle span {color:var(--accent);font-family:var(--vscode-editor-font-family,monospace);font-size:.92em}
-#board label.task:has(:checked),#board label.task:has(:enabled):hover {background:var(--hover)}
 #board .warn,#board .blocked .sub {color:var(--vscode-editorWarning-foreground,var(--accent))}
 #board .warn {margin-top:10px}
 #board .primary,#board .secondary {width:100%;margin:9px 0 5px;white-space:normal}
@@ -135,6 +129,10 @@ code {padding:1px 3px}
 #board pre {white-space:pre-wrap;overflow-wrap:anywhere}
 .followup {flex-wrap:wrap;font-size:.92em}.followup button {border-color:var(--edge);margin:2px 0 6px}
 #board button.task {width:100%;justify-content:flex-start;white-space:normal;text-align:left;line-height:1.55}
+#board .readyNow {margin:12px 0 6px;padding:1px 10px 4px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:10px;background:var(--tint)}
+#board .readyNow h2 {color:var(--accent);margin-top:8px}
+#board .readyNow .task:last-child {border-bottom:0}
+#board .step {font-size:.88em;color:var(--dim);margin:10px 0 0}
 
 /* Shared role and model controls */
 [data-tool] svg:first-child {color:var(--accent)}
@@ -187,13 +185,11 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #customModel::placeholder {color:var(--vscode-input-placeholderForeground)}
 #pickHint {font-size:.9em;margin:10px 0}
 #picker:has([aria-invalid=true]) #pickHint {color:var(--vscode-errorForeground)}
-#board .sectionTitle {font-size:1.14em;margin-top:16px}
-#board .roster,#board .draftRoster,#board .planReports {padding:1px 10px 9px;border:1px solid var(--line);border-radius:10px;margin:8px 0 12px}
+#board .planReports {padding:1px 10px 9px;border:1px solid var(--line);border-radius:10px;margin:8px 0 12px}
 #board summary {cursor:pointer;padding:8px 0 0;font-weight:600}
 #board summary:hover {color:var(--accent)}
 #board .task {padding:9px 2px;border-color:var(--line)}
-#board label.task:has(:checked) {background:var(--tint)}
-#board input[type=checkbox],#board progress {accent-color:var(--accent)}
+#board progress {accent-color:var(--accent)}
 #board .groupLink {background:var(--inset);border:1px solid var(--line);padding:6px 9px;margin:5px 0;border-radius:8px}
 #board .groupLink:hover {background:var(--hover)}
 #workNotice {border-color:var(--line)}
@@ -214,14 +210,9 @@ header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 10p
 #welcome p {max-width:280px}
 #board .task>div,.shortcuts button>span,#board .groupLink b {min-width:0}
 #board .groupLink svg {width:13px;color:var(--dim)}
-#board .pickList {margin:8px 0 10px}
-#board .taskPick {display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
-#board .taskPick>.task {flex:1;min-width:0;border-bottom:0}
-#board .taskPick>.secondary {width:auto;flex:none;margin:0 2px;font-size:.9em;padding:3px 8px;white-space:nowrap}
-#board .planOptions,#board .emptyPlan {padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--inset);margin:8px 0}
+#board .emptyPlan {padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--inset);margin:8px 0}
 #board .emptyPlan h3 {margin:0}
 #historyWarning {margin:4px 12px;color:var(--vscode-editorWarning-foreground,var(--accent));font-size:.92em}
-#board label.row:has([type=checkbox]) {cursor:pointer;align-items:baseline;justify-content:flex-start;padding:4px 0}
 #board .historyEntry {display:grid;gap:2px;padding:6px 0;border-top:1px solid var(--line)}
 #board .historyEntry .sub {font-size:.86em;margin:0}
 #gallery {padding-top:8px}

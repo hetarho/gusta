@@ -1,30 +1,42 @@
 'use strict'
 
-// A selection includes prerequisite units and all the tasks of each lane.
-// Keep the explicit choices separate so unchecking a dependent removes only
-// those prerequisites the user didn't also ask for.
-function selection(tasks, choices) {
-  const byId = new Map(tasks.map(t => [t.id, t]))
-  const lanes = new Map()
-  for (const t of tasks) if (t.lane) {
-    if (!lanes.has(t.lane)) lanes.set(t.lane, [])
-    lanes.get(t.lane).push(t.id)
+// Remaining tasks in the order they can run. A task is ready when it is still
+// todo, outside every plan and waits on nothing open: no unfinished prerequisite
+// of its unit and no shared files with running work. A waiting task sits one
+// step after the latest task it waits on, so a chain reads top to bottom.
+function taskOrder(tasks) {
+  const byId = new Map(tasks.map(task => [task.id, task]))
+  const blockers = task => [...new Set([...task.waitingOn, ...(task.conflicts || [])])]
+  const kinds = new Map(tasks.map(task => {
+    const st = String(task.st)
+    return [task.id, task.assignment || task.covered || st.startsWith('doing@') ? 'active'
+      : st.startsWith('blocked@') ? 'blocked' : blockers(task).length ? 'waiting' : 'ready']
+  }))
+  // Unlisted, started, blocked and ready prerequisites are step 0. A cycle is a board error.
+  const steps = new Map(), trail = new Set()
+  function step(id) {
+    if (kinds.get(id) !== 'waiting' || trail.has(id)) return 0
+    if (!steps.has(id)) {
+      trail.add(id)
+      steps.set(id, 1 + Math.max(0, ...blockers(byId.get(id)).map(other => step(other))))
+      trail.delete(id)
+    }
+    return steps.get(id)
   }
-  const pending = [...choices], ids = new Set(), blocked = []
-  while (pending.length) {
-    const id = pending.pop()
-    if (ids.has(id)) continue
-    ids.add(id)
-    const t = byId.get(id)
-    if (!t || t.assignment || t.mainSession || t.st !== 'todo') blocked.push(id)
-    if (t) pending.push(...t.waitingOn, ...(lanes.get(t.lane) || []))
-  }
-  return { ids, blocked }
+  // A lane runs as one unit, so its tasks stay together in board order.
+  const unit = task => task.lane ? 'lane:' + task.lane : task.id
+  const first = new Map()
+  for (const task of tasks) if (!first.has(unit(task))) first.set(unit(task), first.size)
+  const ordered = tasks.toSorted((a, b) => first.get(unit(a)) - first.get(unit(b)))
+  const of = kind => ordered.filter(task => kinds.get(task.id) === kind)
+  const waiting = []
+  for (const task of of('waiting')) (waiting[step(task.id) - 1] ??= []).push(task)
+  return { ready: of('ready'), active: of('active'), waiting: waiting.filter(Boolean), blocked: of('blocked'), kinds, byId }
 }
 
 function workPanel() {
   const board = $('#board'), groups = $('#groups'), notice = $('#workNotice')
-  const choices = new Set(), drafts = new Map()
+  const drafts = new Map()
   const english = { starting: 'Starting', doing: 'In progress', approved: 'Approved', blocked: 'Blocked', reviewing: 'In review',
     ready: 'Awaiting review', integrating: 'Merging', integrated: 'Merged', verifying: 'Checking', committing: 'Committing',
     preparing: 'Preparing', released: 'Released', changes_requested: 'Changes requested', running: 'Running', stopped: 'Stopped',
@@ -42,10 +54,8 @@ function workPanel() {
   const status = key => Object.hasOwn(english, key) ? t(english[key], korean[key]) : key
   const busy = () => state.active || state.approval || pending || state.connection !== 'ready'
   const visible = () => !$('#work').hidden
-  let viewing = false, choosing = false, custom = false, ready = false, selected = null, request = 0, timer, snapshot, previous = '', name = '', workers = [], reviewer = []
-  let watch = false, autoOpen = false, capacity = '4', budget = '200'
-  let workerNote = '', originalDraft = ''
-  let draftWorkers = [], draftReviewer = [], pickingAgents = false
+  let viewing = false, choosing = false, ready = false, selected = null, request = 0, timer, snapshot, previous = ''
+  let watch = false, autoOpen = false
   const label = text => element('div', text, 'sub')
   function when(at) {
     const date = new Date(at)
@@ -94,8 +104,6 @@ function workPanel() {
       previous = ''
       snapshot = null
       board.replaceChildren()
-      workers = reviewer = []
-      budget = '200'
       board.scrollTop = 0
     }
     viewing = true
@@ -106,20 +114,12 @@ function workPanel() {
   $('#chatTab').onclick = chat
   $('#galleryTab').onclick = openGallery
   $('#workTab').onclick = () => switchGroup(selected)
-  function assign(draft) {
-    if (busy()) return
-    if (draft && !state.modelSelection) return hint(t('Update the project CLI to share instructions with workers.', '입력한 요청을 작업자에게 보내려면 프로젝트의 GUSTA CLI를 업데이트하세요.'))
-    if (draft.length > 4000) return hint(t('Keep instructions under 4,000 characters.', '작업자에게 보낼 요청을 4,000자 이내로 줄여 주세요.'))
-    workerNote = originalDraft = draft
-    custom = !!draft
-    if (!selected && snapshot) draw(snapshot)
-    switchGroup(null)
-    board.scrollTop = 0
-    groups.focus()
-  }
   $('#reload').onclick = refresh
   groups.onchange = () => switchGroup(groups.value || null)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
+  function openTasks() {
+    if (ready) switchGroup(null)
+  }
 
   function questions(count) {
     $('#badge').textContent = String(count)
@@ -134,18 +134,11 @@ function workPanel() {
   function sync({ gate, reset, changed }) {
     if (reset) {
       clearTimeout(timer)
-      choosing = viewing = watch = autoOpen = custom = false
+      choosing = viewing = watch = autoOpen = false
       selected = snapshot = null
-      choices.clear()
       drafts.clear()
-      name = previous = ''
-      workers = reviewer = []
-      workerNote = originalDraft = ''
-      draftWorkers = draftReviewer = []
-      pickingAgents = false
-      capacity = '4'
-      budget = '200'
-      groups.replaceChildren(new Option(t('All tasks', '프로젝트 전체'), ''))
+      previous = ''
+      groups.replaceChildren(new Option(t('Remaining tasks', '남은 작업'), ''))
       board.replaceChildren()
       notice.textContent = ''
       questions(state.questions?.count || 0)
@@ -174,30 +167,13 @@ function workPanel() {
     chat()
     submit(command, false, key)
   }
+  // Return to the plan after approving a reply or a stop proposed here.
   function completed(event) {
-    if (!event.work || !['start', 'run', 'reply', 'stop', 'check'].includes(event.action)) return
-    if (event.action === 'start') {
-      choices.clear()
-      name = ''
-    }
-    if (event.action === 'run') {
-      if (input.value.trim() === originalDraft && workerNote === originalDraft) input.value = ''
-      workerNote = originalDraft = ''
-    }
+    if (!event.work || !['reply', 'stop'].includes(event.action)) return
     if (event.work !== selected) {
       previous = ''
-      workers = reviewer = []
-      budget = '200'
       snapshot = null
       board.replaceChildren()
-    }
-    if (event.action === 'start') {
-      if (!custom && !workerNote && state.delegate) {
-        workers = draftWorkers
-        reviewer = draftReviewer
-      }
-      draftWorkers = draftReviewer = []
-      pickingAgents = custom = false
     }
     selected = event.work
     autoOpen = true
@@ -208,31 +184,30 @@ function workPanel() {
       group.status === 'active' ? status(phase) : status(group.status),
       group.questions ? t('Questions ', '질문 ') + group.questions : '', group.blocked > group.questions ? t('Blocked ', '차단 ') + (group.blocked - group.questions) : ''].filter(Boolean).join(' · ')
   }
-  function taskRow(task, pick) {
-    const row = pick ? element('label', null, 'task') :
-      action('', () => propose('/monitor ' + selected + ' ' + task.id), 'task')
-    if (!pick) {
-      row.title = t('View goal, acceptance criteria and changed files', '목표, 완료 조건과 변경 파일 보기')
+  function stateOf(task, kind) {
+    const a = task.assignment, covered = task.covered
+    if (a) return status(a.status) + (a.group !== selected ? ' · ' + a.group : '')
+    if (covered) return covered.integrated ? t('Merged in ' + covered.work, covered.work + '에 통합됨') : t('In plan ' + covered.work, covered.work + '에 포함됨')
+    return { active: t('In progress', '진행 중'), blocked: t('Blocked', '차단'), waiting: t('Waiting', '대기'), ready: t('Ready', '시작 가능') }[kind] || ''
+  }
+  // Tasks in a plan open their goal, acceptance criteria and reviews in chat.
+  function taskRow(task, order) {
+    const a = task.assignment, kind = order.kinds.get(task.id)
+    const plan = selected || a?.group || task.covered?.work
+    const row = plan ? action('', () => propose('/monitor ' + plan + ' ' + task.id), 'task') : element('div', null, 'task')
+    if (plan) {
+      row.title = t('View goal, acceptance criteria and reviews', '목표, 완료 조건과 검토 보기')
       proposal(row, true)
-    }
-    const a = task.assignment
-    if (pick) {
-      const checkbox = element('input')
-      checkbox.type = 'checkbox'
-      checkbox.value = task.id
-      checkbox.disabled = !!a || task.mainSession || task.st !== 'todo'
-      checkbox.dataset.unavailable = String(checkbox.disabled)
-      row.append(checkbox)
     }
     const body = element('div')
     const title = element('div', null, 'taskTitle')
     title.append(element('span', task.id), document.createTextNode('  ' + task.title))
-    const detail = [task.lane && t('Lane ', '연결 작업 ') + task.lane,
-      a ? status(a.status) : task.covered ? t((task.covered.integrated ? 'Merged in ' : 'In plan ') + task.covered.work,
-        task.covered.work + (task.covered.integrated ? '에 이미 통합됨' : '에 포함됨')) : task.mainSession ? t('Coordinator only', '메인 세션 전용') : task.ready ? t('Available', '배정 가능') : task.st !== 'todo' ? task.st : t('Waiting', '대기'),
-      a && a.group !== selected && a.group,
-      task.waitingOn.length && t('Requires ', '선행 ') + task.waitingOn.join(' '),
-      task.conflicts.length && t('Shares files with ', '경로 중복 ') + task.conflicts.join(' '),
+    const prerequisite = id => order.byId.has(id) ? id + ' (' + stateOf(order.byId.get(id), order.kinds.get(id)) + ')' : id
+    const detail = [['active', 'blocked'].includes(kind) && stateOf(task, kind),
+      kind === 'waiting' && task.waitingOn.length && t('Waits on ', '선행 ') + task.waitingOn.map(prerequisite).join(', '),
+      kind === 'waiting' && task.conflicts?.length && t('Shares files with ', '경로 중복 ') + task.conflicts.map(prerequisite).join(', '),
+      task.mainSession && t('Coordinator only', '조정자 전용'),
+      task.lane && t('Lane ', '연결 작업 ') + task.lane,
       a?.queued && t('Reply queued', '전달 대기')].filter(Boolean)
     if (a?.taskId && a.taskId !== task.id) detail.push(t('Current task ', '현재 ') + a.taskId)
     if (a?.dispatch) {
@@ -241,8 +216,9 @@ function workPanel() {
       if (d.handoffs?.length) detail.push(t('Handoff from ', '인계 ') + d.handoffs.join(' '))
       if (d.role === 'reviewer' && a.worker) detail.push(t('Built by ', '구현 ') + (names[a.worker] || a.worker))
     } else if (a?.owner) detail.push(a.owner)
-    body.append(title, label(detail.join(' · ')))
-    if (a?.status === 'blocked') row.classList.add('blocked')
+    body.append(title)
+    if (detail.length) body.append(label(detail.join(' · ')))
+    if (a?.status === 'blocked' || kind === 'blocked') row.classList.add('blocked')
     if (a && a.taskId === task.id) {
       const summary = a.review?.summary || (a.decision ? '' : a.reason || a.dispatch?.summary)
       if (summary) body.append(label(summary + (a.review?.findings ? t(' · Findings ' + a.review.findings, ' · 지적 ' + a.review.findings + '건') : '')))
@@ -250,28 +226,50 @@ function workPanel() {
     row.append(body)
     return row
   }
-  const delegate = ids => ['/delegate', ...ids, ...(draftWorkers.length ? ['--with', draftWorkers.map(agentToken).join(','), ...draftReviewer.map(agentToken)] : [])].join(' ')
-  // One task straight to a new plan: the same reviewed /delegate proposal as picking it below.
-  // Its prerequisites and lane tasks come along, so offer it only when all of them can start.
-  function startControl(task, data) {
-    if (task.covered && !task.covered.integrated) {
-      const open = action(t('Open plan', '계획 열기'), () => switchGroup(task.covered.work), 'secondary')
-      open.title = t('Continue ' + task.id + ' in ' + task.covered.work, task.covered.work + '에서 ' + task.id + ' 이어 가기')
-      return open
+  // Ready work first, then what runs, then each waiting step and what is stuck.
+  function remaining(data, group) {
+    const order = taskOrder(data.tasks)
+    const rows = (parent, list) => { for (const task of list) parent.append(taskRow(task, order)) }
+    const now = element('section', null, 'readyNow')
+    now.append(element('h2', t('Ready now', '지금 시작 가능') + ' · ' + order.ready.length))
+    if (!order.ready.length) now.append(label(t('Nothing can start yet.', '지금 시작할 수 있는 작업이 없습니다.')))
+    else if (data.errors.length || data.warnings.length) now.append(label(t('Resolve the issues above first.', '위 문제를 먼저 해결하세요.')))
+    else if (!group) now.append(label(t('Ask the coordinator in Chat to start them.', '대화에서 조정자에게 시작을 요청하세요.')))
+    rows(now, order.ready)
+    board.append(now)
+    if (order.active.length) {
+      board.append(element('h2', t('In progress', '진행 중') + ' · ' + order.active.length))
+      rows(board, order.active)
     }
-    if (!state.delegate || task.covered) return null
-    const scope = selection(data.tasks, [task.id])
-    if (scope.blocked.length || data.tasks.some(other => scope.ids.has(other.id) && other.covered)) return null
-    const start = action(t('Start', '구현 시작'), () => propose(delegate([task.id])), 'secondary')
-    const ids = [...scope.ids].join(' ')
-    start.title = scope.ids.size > 1 ? t('Review a plan for ' + ids, ids + ' 실행 계획 검토') : t('Review a plan for ' + task.id, task.id + ' 실행 계획 검토')
-    proposal(start, !data.errors.length && !data.warnings.length && !data.omitted.tasks)
-    return start
+    if (order.waiting.length) {
+      board.append(element('h2', t('Waiting', '대기') + ' · ' + order.waiting.flat().length))
+      order.waiting.forEach((layer, index) => {
+        board.append(element('h3', index ? t('After ' + (index + 1) + ' steps', (index + 1) + '단계 뒤') : t('Next', '다음 차례'), 'step'))
+        rows(board, layer)
+      })
+    }
+    if (order.blocked.length) {
+      board.append(element('h2', t('Blocked', '차단') + ' · ' + order.blocked.length))
+      rows(board, order.blocked)
+    }
   }
   function project(data) {
-    board.append(element('h2', t('Assign coding tasks', '구현 맡기기'), 'sectionTitle'),
-      label(t('A plan gives your team a separate workspace. Workers implement tasks, reviewers check each change and GUSTA coordinates the handoffs.',
-        '실행 계획마다 별도 작업 공간을 만듭니다. 구현 담당이 코드를 작성하면 검토 담당이 확인하고 GUSTA가 다음 작업을 배정합니다.')))
+    if (data.tasks.length) remaining(data)
+    else if (data.groups.length) board.append(label(t('No open tasks on this branch. Choose a plan to see its progress and checks.',
+      '현재 브랜치에 열린 작업이 없습니다. 실행 계획을 선택하면 진행 상황과 검사 결과를 볼 수 있습니다.')))
+    else if (!data.errors.length) {
+      const empty = element('div', null, 'emptyPlan')
+      empty.append(element('h3', t('Start with a task', '작업부터 준비하세요')),
+        label(t('Use the GUSTA sketch skill to turn your idea into tasks. Commit them to this Git branch, then refresh.',
+          'GUSTA 스케치로 아이디어를 작업으로 나누세요. 이 브랜치에 작업 문서를 커밋한 뒤 새로 고치세요.')),
+        action(t('Plan with coordinator', '조정자와 계획 세우기'), () => {
+          chat()
+          setComposerMode('chat')
+          if (!input.value.trim()) input.value = t('Help me break this idea into GUSTA tasks. ', '이 아이디어를 GUSTA 작업으로 나눠 줘. ')
+          updateComposer()
+        }, 'secondary'))
+      board.append(empty)
+    }
     if (data.groups.length) {
       board.append(element('h2', t('Implementation plans', '실행 계획')))
       for (const g of data.groups.slice(0, 6)) {
@@ -280,116 +278,6 @@ function workPanel() {
         board.append(button)
       }
     }
-    if (!data.tasks.length) {
-      if (data.groups.length) board.append(label(t('No open tasks on this branch. Choose a plan to see its progress and checks.',
-        '현재 브랜치에 열린 작업이 없습니다. 실행 계획을 선택하면 진행 상황과 검사 결과를 볼 수 있습니다.')))
-      else if (!data.errors.length) {
-        const empty = element('div', null, 'emptyPlan')
-        empty.append(element('h3', t('Start with a task', '작업부터 준비하세요')),
-          label(t('Use the GUSTA sketch skill to turn your idea into tasks. Commit them to this Git branch, then refresh.',
-            'GUSTA 스케치로 아이디어를 작업으로 나누세요. 이 브랜치에 작업 문서를 커밋한 뒤 새로 고치세요.')),
-          action(t('Plan with coordinator', '조정자와 계획 세우기'), () => {
-            chat()
-            setComposerMode('chat')
-            if (!input.value.trim()) input.value = t('Help me break this idea into GUSTA tasks. ', '이 아이디어를 GUSTA 작업으로 나눠 줘. ')
-            updateComposer()
-          }, 'secondary'))
-        board.append(empty)
-      }
-      return
-    }
-    board.append(element('h2', t('Choose tasks for a new plan', '새 실행 계획에 넣을 작업 선택')))
-    if (state.delegate) board.append(label(t('Start one task right away, or check several and review them as one plan.', '작업 하나는 구현 시작으로 바로, 여러 개는 체크한 뒤 한 실행 계획으로 검토하세요.')))
-    const list = element('div', null, 'pickList')
-    for (const task of data.tasks) {
-      const row = element('div', null, 'taskPick')
-      const control = startControl(task, data)
-      row.append(taskRow(task, true), ...(control ? [control] : []))
-      list.append(row)
-    }
-    const info = label('')
-    const options = element('div', null, 'planOptions')
-    const manual = element('input')
-    manual.type = 'checkbox'
-    manual.checked = custom || !state.delegate || !!workerNote
-    const roster = element('details', null, 'draftRoster')
-    if (state.delegate && !workerNote) {
-      const mode = element('label', null, 'row')
-      mode.append(manual, t('Set a plan name and worker limit', '계획 이름과 동시 구현 인원 직접 설정'))
-      board.append(list, info, roster, mode)
-      roster.open = pickingAgents
-      roster.ontoggle = () => { if (roster.isConnected) pickingAgents = roster.open }
-      const summary = element('summary')
-      const people = element('div'), review = element('div')
-      roster.append(summary, element('h3', t('Workers · implement tasks', '구현 담당 · 코드 작성')), people, review)
-      const redraw = () => {
-        if (!roster.isConnected) return
-        summary.textContent = draftWorkers.length
-          ? t('Team · ', '담당 팀 · ') + [...draftWorkers, ...draftReviewer].map(agent => names[agent.provider]).join(', ')
-          : t('Choose agents and models', '담당 에이전트와 모델 선택')
-        agentListView(people, 'worker', draftWorkers, 8, next => { draftWorkers = next; redraw() })
-        review.replaceChildren()
-        if (draftWorkers.length) {
-          const reviewers = element('div')
-          review.append(element('h3', t('Reviewer · check changes', '검토 담당 · 변경 사항 확인')), reviewers)
-          agentListView(reviewers, 'reviewer', draftReviewer, 1, next => { draftReviewer = next; redraw() })
-          if (!draftReviewer.length) review.append(label(t('Uses the project review policy by default.', '미지정 시 기본 검토 정책을 따릅니다.')))
-        } else {
-          draftReviewer = []
-          review.append(label(t('Leave empty to use the project team. Add a worker to choose a reviewer.', '비워 두면 프로젝트 설정을 사용합니다. 구현 담당을 추가하면 검토 담당도 고를 수 있습니다.')))
-        }
-      }
-      redraw()
-    } else board.append(list, info)
-    const field = element('input')
-    field.placeholder = t('Plan name · e.g. feature', '실행 계획 이름 · 예) feature')
-    field.setAttribute('aria-label', t('Plan name', '실행 계획 이름'))
-    field.type = 'text'
-    field.maxLength = 60
-    field.value = name
-    field.dataset.key = 'name'
-    options.append(field)
-    selectTool(t('Parallel workers', '동시 구현 담당'), [1, 2, 3, 4, 6, 8], capacity, value => { capacity = value }, options)
-    options.append(label(t('Choose agents and models after creating the plan.', '실행 계획을 만든 뒤 담당 에이전트와 모델을 고르세요.')))
-    if (workerNote) options.append(label(t('You can edit your request before sending it to the workers.', '구현 담당에게 보낼 요청을 배정 단계에서 수정할 수 있습니다.')))
-    let current
-    const start = action('', () => propose(manual.checked
-      ? '/start ' + name + ' ' + [...current.ids].join(' ') + ' --workers ' + capacity
-      : delegate([...choices])), 'primary')
-    const hint = label('')
-    function update() {
-      name = field.value
-      options.hidden = !manual.checked
-      roster.hidden = manual.checked
-      current = selection(data.tasks, choices)
-      const valid = !manual.checked || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) && !data.groups.some(group => group.id === name)
-      for (const box of list.querySelectorAll('input')) {
-        box.checked = current.ids.has(box.value)
-        const required = box.checked && !choices.has(box.value)
-        box.disabled = required || box.dataset.unavailable === 'true'
-      }
-      const extra = [...current.ids].filter(id => !choices.has(id))
-      const covered = !manual.checked && data.tasks.filter(task => current.ids.has(task.id) && task.covered).map(task => task.id)
-      info.textContent = current.blocked.length ? t('Unavailable tasks · ', '배정할 수 없는 작업 · ') + current.blocked.join(' ') :
-        covered?.length ? t('Open the existing plan for ', '기존 실행 계획에서 이어 가세요 · ') + covered.join(' ') :
-        extra.length ? t('Included related tasks · ', '함께 필요한 작업 · ') + extra.join(' ') :
-        t('Prerequisites and tasks that must stay together are included automatically.', '선행 작업과 함께 구현해야 하는 작업은 자동으로 포함됩니다.')
-      hint.textContent = !valid ? t('Enter a unique name using lowercase letters, digits and hyphens.', '겹치지 않는 영문 소문자, 숫자, 하이픈 조합으로 이름을 입력하세요.') :
-        manual.checked ? '' : t('Review the plan first, then approve the team before it starts.', '실행 계획을 검토한 다음 담당 팀의 작업 시작을 따로 승인하세요.')
-      start.textContent = current.ids.size ? t('Review plan · ' + current.ids.size, '실행 계획 검토 · 작업 ' + current.ids.size + '개') :
-        t('Select tasks to continue', '작업을 선택하세요')
-      proposal(start, valid && current.ids.size > 0 && !current.blocked.length && !covered?.length && !data.errors.length && !data.warnings.length && !data.omitted.tasks)
-    }
-    list.onchange = event => {
-      const box = event.target
-      if (box.checked) choices.add(box.value)
-      else choices.delete(box.value)
-      update()
-    }
-    manual.onchange = () => { custom = manual.checked; update() }
-    field.oninput = update
-    board.append(options, hint, start)
-    update()
   }
   function question(task) {
     const decision = task.assignment.decision
@@ -424,18 +312,6 @@ function workPanel() {
     box.append(options, field, reply)
     board.append(box)
   }
-  function selectTool(caption, values, value, callback, parent = board) {
-    const row = element('label', null, 'row')
-    const select = element('select')
-    select.setAttribute('aria-label', caption)
-    select.dataset.key = caption
-    for (const count of values) select.append(new Option(String(count), String(count)))
-    select.value = value
-    select.onchange = () => callback(select.value)
-    row.append(element('span', caption), select)
-    parent.append(row)
-    return select
-  }
   function team(data, group) {
     if (!group) return
     const s = data.summary
@@ -461,61 +337,9 @@ function workPanel() {
       const stop = action(t('Stop run', '실행 중단 요청'), () => propose('/stop ' + selected), 'secondary')
       board.append(stop)
       proposal(stop, true)
-    } else if (group.status === 'active' && ['idle','stopped'].includes(group.state) && s?.remaining && !data.errors.length) {
-      if (data.needsCheck) {
-        board.append(element('h2', t('Choose a check', '단위 검사 선택')))
-        if (data.checks.length) {
-          board.append(label(t('Choose a check to run after each merge. Review the script before approving.', '통합할 때마다 실행할 검사를 고르세요. 승인하기 전에 스크립트 내용을 확인할 수 있습니다.')))
-          for (const check of data.checks) {
-            const save = action(t('Review ', '') + check + t(' script', ' 검사 등록안 확인'), () => propose('/check ' + selected + ' ' + check), 'secondary')
-            proposal(save, true)
-            board.append(save)
-          }
-        } else board.append(label(t('Set a check from your terminal. Replace the placeholder, run the command and refresh.', '등록된 단위 검사가 없습니다. 터미널에서 아래 명령의 <검사 명령>을 바꿔 실행하고 새로 고침하세요.')),
-          element('pre', 'gusta work configure --work ' + selected + t(' --verify "<check command>"', ' --verify "<검사 명령>"')))
-      } else {
-        board.append(element('h2', t('Choose your team', '담당 에이전트 선택'), 'sectionTitle'))
-        const automatic = data.agents.length > 0
-        const max = Math.min(8, data.limits.workers)
-        if (state.modelSelection) {
-          const field = element('textarea')
-          field.dataset.key = 'workerNote'
-          field.placeholder = t('Instructions for workers (optional)', '구현 담당에게 보낼 요청 (선택)')
-          field.setAttribute('aria-label', t('Worker instructions', '구현 담당 요청'))
-          field.rows = 2
-          field.maxLength = 4000
-          field.value = workerNote
-          field.oninput = () => { workerNote = field.value }
-          board.append(field, label(t('All workers receive this message within the approved scope.', '이번 실행의 모든 작업자에게 전달합니다. 승인한 태스크 범위에서만 구현합니다.')))
-        }
-        const run = action(t('Review assignments', '구현 배정안 확인'), () => propose(['/run', selected, workers.map(agentToken).join(',') || 'auto',
-          ...reviewer.map(agentToken), '--max-dispatches', budget, ...(workerNote.trim() ? ['--note', workerNote.trim()] : [])].join(' ')), 'primary')
-        const roster = element('div', null, 'roster')
-        board.append(roster)
-        const update = () => {
-          if (selected !== group.id || !roster.isConnected) return
-          roster.replaceChildren()
-          const people = element('div'), review = element('div')
-          roster.append(element('h3', t('Workers · implement tasks', '구현 담당 · 코드 작성')), people)
-          agentListView(people, 'worker', workers, max, next => { workers = next; update() })
-          if (!workers.length) roster.append(label(automatic ? t('Automatic · ', '자동 배정 · ') + data.agents.map(agent => names[agent]).join(' → ') : t('Choose an agent to implement the tasks.', '구현을 맡길 에이전트를 선택하세요.')))
-          else if (workers.length < data.limits.workers) roster.append(label(t('GUSTA cycles through these workers, up to ' + data.limits.workers + ' in parallel.',
-            '목록 순서대로 최대 ' + data.limits.workers + '명까지 동시에 배정합니다.')))
-          roster.append(element('h3', t('Reviewer · check changes', '검토 담당 · 변경 사항 확인')), review)
-          agentListView(review, 'reviewer', reviewer, 1, next => { reviewer = next; update() })
-          if (!reviewer.length) roster.append(label(t('Uses the project review policy by default.', '미지정 시 기본 검토 정책을 따릅니다.')))
-          proposal(run, (automatic || !!workers.length) && workers.length <= max && !data.warnings.length && !data.omitted.tasks)
-        }
-        selectTool(t('Assignment limit', '총 배정 한도'), [1, 5, 10, 20, 50, 100, 200], budget, value => { budget = value })
-        board.append(label(t('Each assignment, review and retry counts toward the limit.', '작업과 검토, 재시도 횟수를 합산합니다.')))
-        board.append(label(t('Parallel limits · Workers ' + data.limits.workers + ' · Reviewers ' + data.limits.reviewers,
-          '동시 배정 한도 · 구현 ' + data.limits.workers + '명 · 검토 ' + data.limits.reviewers + '명')))
-        board.append(run)
-        update()
-      }
     } else if (group.state === 'host-lost') board.append(label(t('Confirm the runner has stopped, then run gusta work runner-recover in your terminal.', '실행기 종료를 확인하고 터미널의 gusta work runner-recover 명령으로 복구하세요.')))
-    if (data.tasks.length) board.append(element('h2', t('Task progress', '작업별 진행 상태')))
-    for (const task of data.tasks) board.append(taskRow(task, false))
+    else if (group.status === 'active' && ['idle', 'stopped'].includes(group.state) && s?.remaining) board.append(label(t('Ask the coordinator in Chat to run this plan.', '대화에서 조정자에게 이 실행 계획의 실행을 요청하세요.')))
+    if (data.tasks.length) remaining(data, group)
     if (data.integrated?.length) {
       board.append(element('h2', t('Merged tasks', '통합 기록')))
       for (const task of data.integrated) {
@@ -542,7 +366,7 @@ function workPanel() {
     const scroll = board.scrollTop
     const active = document.activeElement
     const key = active?.dataset.key
-    groups.replaceChildren(new Option(t('All tasks', '프로젝트 전체'), ''))
+    groups.replaceChildren(new Option(t('Remaining tasks', '남은 작업'), ''))
     for (const g of data.groups) groups.append(new Option(g.id + (g.questions ? t(' · Questions ', ' · 질문 ') + g.questions : ''), g.id))
     groups.value = selected || ''
     board.replaceChildren()
@@ -583,7 +407,7 @@ function workPanel() {
       snapshot = null
       previous = ''
       board.replaceChildren()
-      if (selected) board.append(action(t('Back to all tasks', '프로젝트 전체로 돌아가기'), () => switchGroup(null)))
+      if (selected) board.append(action(t('Back to remaining tasks', '남은 작업으로 돌아가기'), () => switchGroup(null)))
       return
     }
     const data = message.unchanged && previous && previous === message.fingerprint ? snapshot : message.result
@@ -596,5 +420,5 @@ function workPanel() {
     previous = message.fingerprint || ''
     if (watch || viewing && selected) timer = setTimeout(refresh, watch ? 5000 : 15000)
   }
-  return { sync, receive, completed, chat, questions, jump, assign, openGallery }
+  return { sync, receive, completed, chat, questions, jump, openTasks, openGallery }
 }

@@ -13,7 +13,7 @@ GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니�
 
 프로젝트를 작업할 장비에 Git과 Node.js 20 이상을 준비하세요. 신뢰하는 VS Code 창에서 **GUSTA: Install or Update Global CLI**를 실행하고 설정 질문에 답하세요. **Actions → 새 프로젝트**에서 폴더 이름과 VISION을 먼저 입력한 뒤 기술 스택을 선택하세요. GUSTA가 새 폴더에 Git 저장소와 첫 커밋을 만듭니다.
 
-이어서 **F1 → GUSTA: Open Chat**을 선택하세요. **Chat**에서 대화하고 **Tasks**에서 구현과 검토를 맡깁니다. VS Code와 터미널 UI 모두 **[Choices](docs/choices.md)**에서 시안과 프로토타입, Yammy 개선안을 비교하고 고를 수 있습니다.
+이어서 **F1 → GUSTA: Open Chat**을 선택하세요. **Chat**에서 대화하며 조정자에게 구현과 검토를 맡깁니다. **Tasks**는 남은 작업과 지금 시작할 수 있는 작업을 보여 줍니다. VS Code와 터미널 UI 모두 **[Choices](docs/choices.md)**에서 시안과 프로토타입, Yammy 개선안을 비교하고 고를 수 있습니다.
 
 ![VS Code 왼쪽에 GUSTA 작업 목록과 설정, 오른쪽에 시안 선택 목록이 열린 화면](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
