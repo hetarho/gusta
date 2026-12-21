@@ -24,10 +24,10 @@ export const OVERLOAD_RETRY_MS = 30000
 export const LIMIT_POLL_MS = 60000
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-const USAGE = /hit your (?:[\w-]+ )?(?:usage )?limit|usage limit|usage_limit_reached|quota_exceeded|insufficient_quota|exceeded your (?:current )?quota|credit balance is too low|billing_error|out of (?:credits|extra usage)/i
+const USAGE = /hit your (?:[\w-]+ )?(?:usage )?limit|usage limit|usage_limit_reached|quota_exceeded|insufficient_quota|exceeded your (?:current )?quota|credit balance is too low|billing_error|out of (?:credits|extra usage)|wait until quota resets|resource[_ ]exhausted/i
 // Message words only (a bare status number could be anything in a stderr tail); structured status codes
 // are read from the events above.
-const AUTH = /not logged in|please (?:run )?\/?log ?in\b|log ?in again|invalid (?:api|x-api) key|invalid_api_key|authentication[_ ](?:error|failed)|401 unauthori[sz]ed|(?:oauth |access |refresh )?token (?:has )?(?:expired|been revoked)|invalid_grant/i
+const AUTH = /not logged in|not signed in|please (?:run )?\/?log ?in\b|log ?in again|invalid (?:api|x-api) key|invalid_api_key|authentication[_ ](?:error|failed)|401 unauthori[sz]ed|(?:oauth |access |refresh )?token (?:has )?(?:expired|been revoked)|invalid_grant/i
 const RATE = /rate[ _-]?limit|too many requests/i
 const OVERLOAD = /overloaded|server is busy|temporarily unavailable/i
 
@@ -123,6 +123,9 @@ export function classifyFailure({ tool, model = null, events = [], text = '' } =
     if (!kind && (retry?.error === 'authentication_failed' || status === 401 || status === 403)) kind = 'auth'
     if (!kind && (retry?.error === 'rate_limit' || status === 429)) kind = 'rate-limit'
     if (!kind && (retry?.error === 'overloaded' || status === 529)) kind = 'overloaded'
+  } else if (tool === 'agy') {
+    const result = list.filter((event) => event.event === 'result' && event.result?.status !== 'SUCCESS').at(-1)?.result
+    if (result) messages.push(textOf(result.error))
   } else {
     const failed = list.filter((event) => ['turn.failed', 'error'].includes(event.type))
     for (const event of failed) {

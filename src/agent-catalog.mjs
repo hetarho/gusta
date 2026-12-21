@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { withoutRouterKey } from './providers.mjs'
+import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 
@@ -14,7 +15,8 @@ const execute = promisify(execFile)
 // 3 workhorse, 4 frontier. Claude aliases always name the family's latest model and Codex slugs
 // carry the family word, so no version ID is written here. A model with no known family word gets
 // UNKNOWN_TIER: it is never taken as capable, and a known model wins an equal slot.
-export const TIERS = { claude: { haiku: 1, sonnet: 2, opus: 3, fable: 4 }, codex: { luna: 1, terra: 2, sol: 3, astra: 4 } }
+// agy also serves Claude models under their family words; its Gemini families have no tier yet.
+export const TIERS = { claude: { haiku: 1, sonnet: 2, opus: 3, fable: 4 }, codex: { luna: 1, terra: 2, sol: 3, astra: 4 }, agy: { haiku: 1, sonnet: 2, opus: 3, fable: 4 } }
 export const UNKNOWN_TIER = 1
 const effortRank = (effort) => EFFORTS.indexOf(effort) + 1
 // score (capability): one tier step is worth three effort steps, so tiers overlap at their edges
@@ -50,6 +52,7 @@ export const PERMISSION = {
   modes: {
     claude: { auto: '--permission-mode auto', bypass: '--permission-mode bypassPermissions' },
     codex: { auto: '--approve-for-me', bypass: '--dangerously-bypass-approvals-and-sandbox' },
+    agy: { auto: '--mode auto', bypass: '--dangerously-skip-permissions' },
   },
 }
 // A sandboxed shell keeps .git read-only (Codex workspace-write), so every write the CLI makes there
@@ -137,6 +140,15 @@ const PROBES = {
       return { ...entry, models: parseCodexModels(models.stdout) }
     } catch { return { ...entry, error: 'models-unavailable', models: [] } }
   },
+  // `agy login --status` exits 0 when signed in and 1 when not; its text (the account) is never read.
+  async agy(call) {
+    const version = await call('agy', ['--version'])
+    if (version.missing) return { installed: false }
+    const [models, login] = await Promise.all([call('agy', ['models']), call('agy', ['login', '--status'])])
+    const entry = { installed: true, version: version.stdout.trim() || null, loggedIn: login.code === 0 ? true : login.code === 1 ? false : null }
+    const parsed = models.code === 0 ? parseAgyModels(models.stdout) : []
+    return parsed.length ? { ...entry, models: parsed } : { ...entry, error: 'models-unavailable', models: [] }
+  },
 }
 
 // The catalog from probe results. Options are offered models × known efforts, one per tool·tier·effort
@@ -177,7 +189,7 @@ export function buildCatalog(probes, agents = null) {
 // gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS list.
 export async function agentCatalog(options = {}, deps = {}) {
   const env = withoutRouterKey(options.env), cwd = options.targetRoot ?? process.cwd()
-  const call = deps.call ?? ((command, args) => run(command, args, { env, cwd }))
+  const call = deps.call ?? ((command, args) => run(command, args, { env: command === 'agy' ? agyEnvironment(env) : env, cwd }))
   const value = deps.agents !== undefined ? deps.agents : (await readSettings(options)).values.agents
   const agents = agentList(value)
   const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => [tool, await PROBES[tool](call)])))

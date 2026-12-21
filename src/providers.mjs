@@ -28,6 +28,15 @@ export const PROVIDERS = {
     required: ['--sandbox', '--output-schema', '--output-last-message', '--json'],
     optional: [],
   },
+  // Skills from the shared layout; the interactive UI takes its first prompt from a flag.
+  agy: {
+    entry: '/gusta',
+    help: ['--help'],
+    required: ['--input-format', '--output-format', '--json-schema', '--mode', '--sandbox', '--settings', '--conversation', '--dangerously-skip-permissions', '--model', '--effort', '--no-server'],
+    optional: [],
+    layout: 'shared',
+    interactive: '--prompt-interactive',
+  },
   // Remote requests are opt-in per role. Never add an API to CLI discovery,
   // automatic routing, or the fallback order.
   google: { builtin: true, roles: ['scout', 'worker', 'reviewer'] },
@@ -37,7 +46,7 @@ export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => P
 
 export const CHAT_TOOLS = Object.freeze(Object.keys(PROVIDERS).filter(name => PROVIDERS[name].builtin))
 
-export const COORDINATORS = Object.freeze([...AGENT_TOOLS, ...Object.keys(SHARED_CLIENTS), ...CHAT_TOOLS])
+export const COORDINATORS = Object.freeze([...new Set([...AGENT_TOOLS, ...Object.keys(SHARED_CLIENTS), ...CHAT_TOOLS])])
 
 // Model IDs cross the webview, the remote terminal and a provider argument
 // boundary. They must stay a single ID, even in a comma-separated assignment.

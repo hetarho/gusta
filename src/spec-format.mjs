@@ -64,7 +64,7 @@ export const EXIT_LINE = /^- \[[ v]\] exit: \S/
 // from `gusta agents`. Lint checks the shape only: whether a machine has that model is not a doc fact.
 // Effort names in ascending depth, shared with the catalog's ranks (src/agent-catalog.mjs).
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']
-export const RUN = new RegExp(`^(claude|codex)/([A-Za-z0-9][\\w.:[\\]-]*)@(${EFFORTS.join('|')})$`)
+export const RUN = new RegExp(`^(claude|codex|agy)/([A-Za-z0-9][\\w.:[\\]-]*)@(${EFFORTS.join('|')})$`)
 export const runValue = (value) => value && value !== '-' ? value : null
 export const parseRun = (value) => {
   const match = runValue(value)?.match(RUN)

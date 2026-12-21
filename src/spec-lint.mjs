@@ -619,7 +619,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     }
     // 실행 추천은 형식만 본다 — 그 모델이 있는지는 기기마다 다르다(gusta agents).
     const run = runValue(fields.get('run'))
-    if (run && !RUN.test(run)) errors.push(`tasks/${file}: run 형식 오류: ${run} (<claude|codex>/<model>@<${EFFORTS.join('|')}>|-)`)
+    if (run && !RUN.test(run)) errors.push(`tasks/${file}: run 형식 오류: ${run} (<claude|codex|agy>/<model>@<${EFFORTS.join('|')}>|-)`)
     // 시안 참조도 형식만 본다 — 그 브랜치가 있는지는 원격·기기마다 다르다.
     const ref = refValue(fields.get('ref'))
     if (ref && !isBranch(ref)) errors.push(`tasks/${file}: ref 형식 오류: ${ref} (<branch>|-)`)

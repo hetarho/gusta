@@ -10,6 +10,11 @@ const add = (values) => values.length && values.every((value) => value !== null)
 const tokens = (usage, provider) => {
   if (!usage || typeof usage !== 'object') return blank()
   const input = count(usage.input_tokens), output = count(usage.output_tokens)
+  // agy reports input without the cache reads and no cache writes.
+  if (provider === 'agy') {
+    const cacheRead = count(usage.cache_read_tokens)
+    return { input, output, cacheRead, cacheWrite: null, processedInput: input !== null && cacheRead !== null ? input + cacheRead : null }
+  }
   const read = count(provider === 'codex' ? usage.cached_input_tokens : usage.cache_read_input_tokens)
   const cacheRead = provider === 'codex' && input !== null && read > input ? null : read
   const cacheWrite = count(provider === 'codex' ? usage.cache_write_input_tokens : usage.cache_creation_input_tokens)
@@ -49,6 +54,14 @@ export function usageCollector(provider, model = null) {
       }
       return
     }
+    // agy: one result event closes the run; its usage covers the whole conversation.
+    if (provider === 'agy') {
+      if (event.event === 'result') {
+        terminalTurn = event.result?.usage ? tokens(event.result.usage, provider) : null
+        completed = event.result?.status === 'SUCCESS'
+      }
+      return
+    }
     if (event.type === 'turn.completed' && event.usage) {
       terminalTurn = tokens(event.usage, provider)
       completed = true
@@ -72,7 +85,7 @@ export function usageCollector(provider, model = null) {
       const zeroedCrash = terminal?.subtype === 'error_during_execution' && terminal.usage && Object.values(terminal.usage).every((value) => value === null || value === 0)
       const hasTerminalUsage = terminal?.usage && !zeroedCrash
       const source = provider === 'claude' ? hasTerminalUsage ? 'result.usage' : messages.size ? 'assistant.usage' : 'missing'
-        : terminalTurn ? 'turn.completed' : cumulative ? 'token_count.total' : lastTurn ? 'token_count.last' : 'missing'
+        : terminalTurn ? provider === 'agy' ? 'result.usage' : 'turn.completed' : cumulative ? 'token_count.total' : lastTurn ? 'token_count.last' : 'missing'
       let measured = provider === 'claude' ? hasTerminalUsage ? { ...terminal.usage } : messages.size ? { ...merge([...messages.values()]), output: null } : blank()
         : terminalTurn ?? cumulative ?? lastTurn ?? blank()
       const recoverInput = provider === 'claude' && terminal && !completed && messages.size
@@ -83,7 +96,7 @@ export function usageCollector(provider, model = null) {
       }
       // Cumulative resumed counters have an unknown starting baseline. Preserve that limitation
       // without treating all prior turns as usage of this invocation.
-      const cumulativeTokens = provider === 'codex' && ['turn.completed', 'token_count.total'].includes(source) ? measured : null
+      const cumulativeTokens = (provider === 'codex' && ['turn.completed', 'token_count.total'].includes(source)) || (provider === 'agy' && source === 'result.usage') ? measured : null
       if (resumed && cumulativeTokens) measured = blank()
       const reported = terminal?.total_cost_usd
       const reportedUsd = typeof reported === 'number' && Number.isFinite(reported) && reported >= 0 ? reported : null

@@ -224,7 +224,7 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
   let config
   const route = job.route ?? { tool: options.provider, model: options.model ?? null, effort: options.effort ?? null }
   if (!options.adapter) {
-    if (!['claude', 'codex'].includes(route.tool)) throw new SkillPackageError('단위의 실행 도구(route.tool)가 없습니다.')
+    if (!AGENT_TOOLS.includes(route.tool)) throw new SkillPackageError('단위의 실행 도구(route.tool)가 없습니다.')
     config = { command: process.execPath, args: adapterArgs(route.tool, route, await providerFlags(route.tool, { env: { ...process.env, ...options.env } })) }
   }
   else {
@@ -322,7 +322,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (control.length && (options.dryRun || options.detach)) throw new SkillPackageError('실행 중 제어에는 --dry-run 또는 --detach를 함께 쓰지 않습니다.')
   // Without --provider the CLI routes each unit by its task's run: within SETTINGS agents; an explicit
   // --provider/--model/--effort pins the whole run (a person's choice, never the skill's).
-  if (options.provider !== undefined && !['claude', 'codex'].includes(options.provider)) throw new SkillPackageError('--provider는 claude 또는 codex입니다.')
+  if (options.provider !== undefined && !AGENT_TOOLS.includes(options.provider)) throw new SkillPackageError(`--provider는 ${AGENT_TOOLS.join(', ')} 중 하나입니다.`)
   if (options.model !== undefined && options.provider === undefined) throw new SkillPackageError('--model은 --provider와 함께 지정하세요.')
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) throw new SkillPackageError(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   if (options.permissionMode !== undefined && !SETTINGS['permission-mode'].accepts(options.permissionMode)) throw new SkillPackageError('--permission-mode는 bypass 또는 acceptEdits입니다.')

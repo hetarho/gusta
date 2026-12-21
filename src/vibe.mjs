@@ -871,9 +871,11 @@ async function probeWorker(context, options, routing = {}) {
     const schemaFile = path.join(temporary, 'schema.json')
     const resultFile = path.join(temporary, 'result.json')
     await writeFile(schemaFile, JSON.stringify(PROBE_SCHEMA))
+    const { agyArguments, agyInput, agyEvent } = await import('./agy.mjs')
     const args = provider === 'claude'
       ? ['--print', '--output-format', 'json', '--json-schema', JSON.stringify(PROBE_SCHEMA), '--permission-mode', bypass ? 'bypassPermissions' : 'acceptEdits', '--permission-prompts', 'none',
           '--tools', 'Bash,Read', '--allowedTools', ['Read', ...allow].join(',')]
+      : provider === 'agy' ? agyArguments({ access: bypass ? 'bypass' : 'acceptEdits', model, effort, schema: schemaFile })
       : [...(bypass ? ['exec', '--dangerously-bypass-approvals-and-sandbox'] : ['-a', 'never', 'exec', '--sandbox', 'workspace-write']), '--output-schema', schemaFile, '--output-last-message', resultFile,
           ...(model ? ['--model', model] : []), ...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), '-']
     if (provider === 'claude') args.push(...(model ? ['--model', model] : []), ...(effort ? ['--effort', claudeEffort(effort)] : []))
@@ -894,9 +896,13 @@ async function probeWorker(context, options, routing = {}) {
       child.on('error', (error) => { clearTimeout(timer); reject(error) })
       child.on('close', (code) => { if (timedOut) kill('SIGKILL'); clearTimeout(timer); clearTimeout(forced); options.signal?.removeEventListener('abort', abort); code === 0 && !timedOut ? resolve(stdout) : reject(new Error(`${provider} ${timedOut ? 'probe timeout/output limit/stopped' : `exited ${code}`}: ${stderr.trim()}`)) })
       child.stdin.on('error', () => {})
-      child.stdin.end(prompt)
+      child.stdin.end(provider === 'agy' ? agyInput(prompt) : prompt)
     })
-    const result = provider === 'claude' ? JSON.parse(output).structured_output : JSON.parse(await readFile(resultFile, 'utf8'))
+    // agy ends its run at a denied command: no answer, but the denial is reported.
+    const agyResult = provider === 'agy' ? output.split('\n').map(agyEvent).filter((event) => event?.event === 'result').at(-1)?.result : null
+    const result = provider === 'claude' ? JSON.parse(output).structured_output
+      : provider === 'agy' ? agyResult?.structured_output ?? (agyResult?.denied_actions?.length ? { ran: false, exitCode: null, denied: true, note: 'agy denied the command' } : null)
+      : JSON.parse(await readFile(resultFile, 'utf8'))
     const ok = Boolean(result?.ran) && !result.denied && result.exitCode === 0
     return { name: 'worker-probe', ok, needsUser: !ok, failureKind: ok ? null : probeFailureKind(result), ran: Boolean(result?.ran), exitCode: result?.exitCode ?? null, permissionMode: options.permissionMode, route: runLabel({ tool: provider, model, effort }),
       detail: `${provider} ${options.permissionMode}: ${result?.denied ? 'denied' : `exit ${result?.exitCode}`} — ${result?.note ?? ''}`.trim(), allowTool: allow, workspace: probeRoot, workspaceMode: place ? 'new' : 'current',

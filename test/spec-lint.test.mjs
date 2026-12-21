@@ -900,7 +900,7 @@ test('explore 태스크는 시간 제한 형식과 exit 줄이 필수다', async
 
 test('run 추천은 형식만 오류로 보고(필드 없음·-·done 아카이브는 통과), todo의 테스트 아닌 touches 5개 초과는 검토 후보다', async () => {
   const withRun = (value) => T002.replace('dep:T001', `dep:T001 | run:${value}`)
-  for (const value of ['claude/sonnet@high', 'codex/gpt-6.1-sol@ultra', 'claude/claude-opus-5-5@xhigh', '-']) {
+  for (const value of ['claude/sonnet@high', 'codex/gpt-6.1-sol@ultra', 'claude/claude-opus-5-5@xhigh', 'agy/gemini-4-neon@high', '-']) {
     await withFixture({ tasks: { 'T002.api.md': withRun(value) } }, async (root) => assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [], value))
   }
   // 그 기기에 그 모델이 있는지는 판정하지 않는다: 모르는 모델 이름도 형식이 맞으면 통과.
@@ -908,7 +908,7 @@ test('run 추천은 형식만 오류로 보고(필드 없음·-·done 아카이�
   for (const value of ['gemini/pro@high', 'claude/sonnet', 'claude/sonnet@huge', '<tool>/<model>@<effort>']) {
     await withFixture({ tasks: { 'T002.api.md': withRun(value) } }, async (root) => {
       const { errors } = await lintSpec({ targetRoot: root })
-      assert.deepEqual(errors, [`tasks/T002.api.md: run 형식 오류: ${value} (<claude|codex>/<model>@<low|medium|high|xhigh|max|ultra>|-)`], value)
+      assert.deepEqual(errors, [`tasks/T002.api.md: run 형식 오류: ${value} (<claude|codex|agy>/<model>@<low|medium|high|xhigh|max|ultra>|-)`], value)
     })
   }
   // 완료 아카이브는 역사 기록이라 다시 판정하지 않는다(원칙 8).

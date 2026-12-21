@@ -13,7 +13,7 @@ export async function setupQuestions(t) {
   return [
     ['language', 'Language / 언어', ['en', 'ko']],
     ['orchestrator', t('Which tool leads conversations?', '어떤 도구로 대화할까요?')],
-    ['agents', t('Which tools can implement tasks, in order?', '어떤 도구 순서로 구현을 맡길까요?'), ['claude', 'codex', 'claude,codex', 'codex,claude', '?']],
+    ['agents', t('Which tools can implement tasks, in order?', '어떤 도구 순서로 구현을 맡길까요?'), ['claude', 'codex', 'agy', 'claude,codex', 'codex,claude', 'claude,codex,agy', '?']],
     ['permission-mode', t('Worker permissions · bypass allows unsandboxed execution', '작업 권한 · bypass는 샌드박스 없이 실행합니다'), ['acceptEdits', 'bypass']],
   ].map(([key, title, choices]) => ({ key, title, choices: choices ?? SETTINGS[key].values.split('|'), current: values[key] }))
 }
