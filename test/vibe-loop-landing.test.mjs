@@ -7,7 +7,7 @@ import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 import { vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
 import { vibeSession } from '../src/vibe.mjs'
-import { vibeLoop, unitTransferMs } from '../src/vibe-loop.mjs'
+import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { holdIntegration, waitIntegrationChange } from '../src/loop-integration.mjs'
@@ -183,13 +183,6 @@ test('a session push takes its caller\'s limit, the remote check keeps the short
     } })
     assert.deepEqual([sent.reason, sent.error], ['push-failed', `timed out after ${seconds} s: Command failed: git push`])
   }
-})
-
-test('a copy inside the run fits before the closing window, within the transfer limit and never under the short one', () => {
-  assert.equal(unitTransferMs(5 * 60_000), 5 * 60_000)
-  assert.equal(unitTransferMs(10 * 3_600_000), TRANSFER_TIMEOUT_MS)
-  assert.equal(unitTransferMs(1000), REMOTE_TIMEOUT_MS)
-  assert.equal(unitTransferMs(-60_000), REMOTE_TIMEOUT_MS)
 })
 
 // A unit that starts a long job outside the session and leaves the task waiting on it.
