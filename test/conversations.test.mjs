@@ -120,7 +120,7 @@ test('local commands, failed, forged and secret-bearing turns cannot enter a cha
   const { root, directory } = await project(t)
   const conversation = await openConversation(root)
   const { env, calls } = await fakeCoordinator(root, 'codex')
-  const token = 'sk-or-v1-' + 'x'.repeat(25)
+  const token = '-----BEGIN RSA PRIVATE KEY-----\n' + 'x'.repeat(25)
   await assert.rejects(connect(root, conversation, 'codex', env)(token), /비밀/)
   const provider = 'codex'
   const valid = { id: randomUUID(), request: 'hello', answer: 'response', provider }

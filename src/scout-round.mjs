@@ -1,6 +1,6 @@
 import { workScout } from './work-scout.mjs'
 import { CHAT_TOOLS } from './providers.mjs'
-import { agentGuard } from './structured-agent.mjs'
+import { agentGuard } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const fail = message => { throw new SkillPackageError(message) }

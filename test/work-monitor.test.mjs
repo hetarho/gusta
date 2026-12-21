@@ -151,11 +151,11 @@ test('answers bind to the exact question and attempt, not a label reused by anot
     return updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'format', decisionFile })
   }
   await block('Which format?')
-  const env = { ...process.env, OPENROUTER_API_KEY: 'private-answer-value' }
+  const env = { ...process.env, GEMINI_API_KEY: 'private-answer-value' }
   const chat = createChat({ language: 'ko', root, env })
   const other = createChat({ language: 'ko', root, env })
   const command = '/reply team T001 json  using\ntwo lines'
-  await assert.rejects(chat.turn('/reply team T001 ' + env.OPENROUTER_API_KEY), /비밀/)
+  await assert.rejects(chat.turn('/reply team T001 ' + env.GEMINI_API_KEY), /비밀/)
   await assert.rejects(chat.turn('/reply team T002 text'), /질문/)
   const oldKey = (await workMonitor({ ...setup, work })).tasks[0].assignment.decision.key
   const preview = await chat.turn(command, undefined, oldKey)

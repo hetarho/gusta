@@ -2,7 +2,7 @@ import { TASK_ID, quoteLine, quoteFields, splitRefs, sections } from './spec-for
 import { unitTasks } from './work-policy.mjs'
 import { commitSource } from './spec-context.mjs'
 import { git } from './workspace.mjs'
-import { agentGuard } from './structured-agent.mjs'
+import { agentGuard } from './secret-guard.mjs'
 
 const summary = (lines, key) => {
   const prefix = '- ' + key + ': '

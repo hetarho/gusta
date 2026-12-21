@@ -4,7 +4,7 @@ import { sections, TASK_ID } from './spec-format.mjs'
 import { unitTasks } from './work-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
-import { agentGuard } from './structured-agent.mjs'
+import { agentGuard } from './secret-guard.mjs'
 
 const limit = (text, n = 400) => String(text ?? '').trim().slice(0, n)
 const sha = /^[0-9a-f]{40,64}$/

@@ -14,6 +14,18 @@ import { SkillPackageError } from './errors.mjs'
 // One line in a unit's prompt, only when its environment carries secrets (no kit, no cost).
 export const secretHint = (names) => `Toolkit secrets are in this session's environment (${names.join(', ')}): use them only through those variables — never print, log, write into a repository file, put in an inbox line or commit a value. The host checks every commit and file a unit leaves: work that holds a value is set aside and its task parked.`
 
+// A check for text that crosses to or from an agent outside the host's own logs: a held kit secret,
+// a provider key from the environment or a private key block stops the step.
+export async function agentGuard(root, env = process.env) {
+  const secrets = await heldSecrets(root, { env })
+  for (const id of ['GOOGLE_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']) {
+    if (env[id]?.trim()) secrets.push({ id, value: env[id].trim() })
+  }
+  return text => {
+    if (findSecretLeaks(text, secrets).length || /-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text)) throw new SkillPackageError('비밀 값이 감지되어 처리를 중단했습니다.')
+  }
+}
+
 // The secrets of the installed kits whose value this device holds ([] without kits).
 export async function heldSecrets(root, options = {}) {
   return (await readKitSecrets(root, options)).filter((secret) => typeof secret.value === 'string' && secret.value)

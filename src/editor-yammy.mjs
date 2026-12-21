@@ -1,6 +1,6 @@
 import { googleModel } from './google.mjs'
 import { agentList, branchPlan } from './settings.mjs'
-import { agentGuard } from './structured-agent.mjs'
+import { agentGuard } from './secret-guard.mjs'
 import { cliCoordinator, yammyPlan } from './tui-coordinator.mjs'
 import { translator } from './ui-language.mjs'
 import { inspectWorkspace } from './workspace.mjs'

@@ -23,10 +23,12 @@ const knownKey = (provider, env) => `${provider}\0${env.PATH ?? ''}`
 
 async function probe(provider, cwd, env) {
   try {
-    const [{ stdout: version }, { stdout: help }] = await Promise.all([
+    const [{ stdout: version }, usage] = await Promise.all([
       execute(provider, ['--version'], { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 }),
       execute(provider, PROVIDERS[provider].help, { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 }),
     ])
+    // agy prints its help to stderr.
+    const help = usage.stdout + usage.stderr
     const missing = PROVIDERS[provider].required.filter((flag) => !help.includes(flag))
     const extraFlags = listed(provider, help)
     known.set(knownKey(provider, env), Promise.resolve(extraFlags))
@@ -46,7 +48,8 @@ export async function providerFlags(provider, { env = process.env, cwd, run = ex
     try {
       const help = run(provider, PROVIDERS[provider].help, { cwd, env: withoutRouterKey(env), timeout: 5000, maxBuffer: 1024 * 1024 })
       help.child?.stdin?.end()
-      return listed(provider, (await help).stdout)
+      const { stdout, stderr } = await help
+      return listed(provider, stdout + stderr)
     } catch { return [] }
   })())
   return known.get(key)

@@ -1,5 +1,5 @@
 import { workMonitor, monitorText, checkChoices, coveredTasks, runOutcome, verificationText } from './work-monitor.mjs'
-import { agentGuard } from './structured-agent.mjs'
+import { agentGuard } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, CHAT_TOOLS, openRouterStatus, validChatModel } from './providers.mjs'
 import { googleStatus, requireGoogle } from './google.mjs'

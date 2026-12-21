@@ -3,10 +3,9 @@ import { SkillPackageError } from './errors.mjs'
 import { PROVIDERS, openRouterModel } from './providers.mjs'
 import { RESULT_SCHEMAS, skillBody, assignedSkill, validateAgentResult } from './agent-adapter.mjs'
 import { applyReplacements, workerContext, reviewContext, MAX_INPUT } from './agent-files.mjs'
-import { heldSecrets } from './secret-guard.mjs'
-import { findSecretLeaks } from './toolkit-secrets.mjs'
 import { persistUsage } from './usage-measurement.mjs'
 import { recordObservation } from './observe.mjs'
+import { agentGuard } from './secret-guard.mjs'
 
 import { googleCompletion, googleModel } from './google.mjs'
 import { openRouterCompletion } from './openrouter.mjs'
@@ -65,16 +64,6 @@ function matches(schema, value) {
     && Object.keys(value).length === schema.required.length
     && schema.required.every(key => Object.hasOwn(value, key) && matches(schema.properties[key], value[key]))
   return [schema.type].flat().includes(value === null ? 'null' : typeof value)
-}
-
-export async function agentGuard(root, env = process.env) {
-  const secrets = await heldSecrets(root, { env })
-  for (const id of ['OPENROUTER_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']) {
-    if (env[id]?.trim()) secrets.push({ id, value: env[id].trim() })
-  }
-  return text => {
-    if (findSecretLeaks(text, secrets).length || /sk-or-v1-[a-z0-9_-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text)) fail('비밀 값이 감지되어 처리를 중단했습니다.')
-  }
 }
 
 // Both transports accept only one structured answer per request. Pass the
