@@ -29,7 +29,6 @@
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-    <symbol id="build" viewBox="0 0 24 24"><path d="m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16"/></symbol>
     <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
     <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9ZM19 2v6m-3-3h6"/></symbol>
     <symbol id="claude" viewBox="0 0 24 24"><path stroke-width="2.5" d="M12 2v20M2 12h20M7 3.34l10 17.32M3.34 7l17.32 10M17 3.34 7 20.66M20.66 7 3.34 17"/></symbol>
@@ -62,7 +61,7 @@
   </main>
   <main id="work" hidden>
     <div class="row workBar">
-      <select id="groups" aria-label="Implementation plan" data-ko-label="실행 계획"><option value="" data-ko="프로젝트 전체">All tasks</option></select>
+      <select id="groups" aria-label="Implementation plan" data-ko-label="실행 계획"><option value="" data-ko="남은 작업">Remaining tasks</option></select>
       <button id="reload" title="Refresh" data-ko-title="새로 고침" aria-label="Refresh" data-ko-label="새로 고침"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></svg></button>
     </div>
     <div id="workNotice" role="status"></div>
@@ -87,7 +86,7 @@
         <p data-ko="조정자와 대화하거나 에이전트에게 구현을 맡겨 보세요.">Plan with your coordinator or delegate tasks to a team of agents.</p>
         <div class="shortcuts">
           <button id="pendingChoices" hidden><svg><use href="#spark"/></svg><span></span><svg><use href="#arrow"/></svg></button>
-          <button id="openBoard"><svg><use href="#build"/></svg><span data-ko="구현 맡기기">Assign coding tasks</span><svg><use href="#arrow"/></svg></button>
+          <button id="openBoard"><svg><use href="#list"/></svg><span data-ko="남은 작업 보기">See remaining tasks</span><svg><use href="#arrow"/></svg></button>
           <button id="invite"><svg><use href="#search"/></svg><span data-ko="여러 에이전트에 묻기">Ask several agents</span><svg><use href="#arrow"/></svg></button>
           <button data-send="/agents"><svg><use href="#group"/></svg><span data-ko="에이전트 상태 확인">Check agent availability</span><svg><use href="#arrow"/></svg></button>
         </div>

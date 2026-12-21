@@ -269,7 +269,7 @@ $('#team').onclick = () => setComposerMode(mode === 'research' ? 'chat' : 'resea
 $('#yammy').onclick = () => setComposerMode(mode === 'yammy' ? 'chat' : 'yammy')
 $('#invite').onclick = () => setComposerMode('research')
 $('#endScout').onclick = () => setComposerMode('chat')
-$('#openBoard').onclick = () => { setComposerMode('chat'); panel.assign(input.value.trim()) }
+$('#openBoard').onclick = () => panel.openTasks()
 for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
 $('#share').onclick = () => submit('/share ' + t('Summarize points of agreement, disagreements and your recommendation.', '공통점과 의견 차이를 구분하고 다음 단계를 추천해 줘'))
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })

@@ -15,8 +15,8 @@ function composer() {
     })
     return nodes.get(selector)
   }
-  let receive, choose
-  const panel = () => ({ sync() {}, assign() {} })
+  let receive, choose, opened = 0
+  const panel = () => ({ sync() {}, openTasks() { opened++ } })
   runInNewContext(script, {
     document: { querySelector: $, querySelectorAll: () => [] },
     window: { addEventListener: (_, listener) => { receive = listener } },
@@ -30,7 +30,7 @@ function composer() {
   render()
   const input = $('#input')
   const enter = () => input.onkeydown({ key: 'Enter', preventDefault() {} })
-  return { $, input, render, enter, select: choice => choose(choice), requests: () => sent.filter(m => m.type === 'submit').map(m => m.text) }
+  return { $, input, render, enter, select: choice => choose(choice), opened: () => opened, requests: () => sent.filter(m => m.type === 'submit').map(m => m.text) }
 }
 
 test('Yammy toggles without sending, keeps the draft and applies only to one submission', () => {
@@ -101,17 +101,19 @@ test('Yammy keeps a pending draft through provider selection and resets on a new
   assert.equal(input.value, '')
 })
 
-test('Yammy stays separate from research, build, other commands and approvals', () => {
-  const { $, input, enter, render, requests } = composer()
+test('Yammy stays separate from research, the Tasks tab, other commands and approvals', () => {
+  const { $, input, enter, render, opened, requests } = composer()
   $('#team').click()
   $('#yammy').click()
   assert.equal($('#team').ariaPressed, 'false')
   $('#team').click()
   assert.equal($('#yammy').ariaPressed, 'false')
   $('#yammy').click()
+  input.value = 'kept draft'
   $('#openBoard').click()
-  assert.equal($('#yammy').ariaPressed, 'false')
-  $('#yammy').click()
+  assert.equal(opened(), 1)
+  assert.equal($('#yammy').ariaPressed, 'true')
+  assert.equal(input.value, 'kept draft')
   input.value = '/clear'
   enter()
   assert.equal(input.value, '/clear')

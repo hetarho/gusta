@@ -294,21 +294,37 @@ test('the board can poll in a running conversation without sending chat text, a 
   c.chat.dispose()
 })
 
-test('the work picker closes over transitive dependencies and lanes and flags unavailable tasks', async () => {
+test('the Tasks tab proposes no assignment and orders remaining tasks by what can start now', async () => {
   const source = readFileSync(new URL('../vscode/chat/view/board.js', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /innerHTML|outerHTML|eval\(|document\.write/)
+  assert.doesNotMatch(source, /'\/(?:delegate|start|run|check)\b/)
   const { runInNewContext } = await import('node:vm')
-  const select = runInNewContext(source + '\nselection')
-  const tasks = ['T001', 'T002', 'T003', 'T004'].map(id => ({ id, st: 'todo', waitingOn: [] }))
-  tasks[1].lane = tasks[2].lane = 'sequence'
-  tasks[1].waitingOn = ['T001']
-  tasks[3].waitingOn = ['T003']
-  const picked = select(tasks, new Set(['T004']))
-  assert.deepEqual([...picked.ids].sort(), tasks.map(t => t.id))
-  assert.equal(picked.blocked.length, 0)
-  tasks[0].assignment = { group: 'other' }
-  assert.deepEqual([...select(tasks, ['T003']).blocked], ['T001'])
-  assert.deepEqual([...select(tasks, ['T099']).blocked], ['T099'])
+  const order = runInNewContext(source + '\ntaskOrder')
+  const task = (id, extra = {}) => ({ id, st: 'todo', waitingOn: [], conflicts: [], ...extra })
+  const ids = list => Array.from(list, entry => entry.id)
+  const result = order([
+    task('T001'),
+    task('T002', { waitingOn: ['T001'] }),
+    task('T003', { waitingOn: ['T002', 'T006'] }),
+    task('T004', { st: 'doing@261221.ab' }),
+    task('T005', { conflicts: ['T004'] }),
+    task('T006', { assignment: { group: 'plan', taskId: 'T006', status: 'reviewing' } }),
+    task('T007', { covered: { work: 'plan', integrated: true } }),
+    task('T008', { st: 'blocked@261220' }),
+    task('T009', { waitingOn: ['T099'] }),
+    task('T010', { lane: 'auth' }),
+    task('T011', { mainSession: true }),
+    task('T012', { lane: 'auth' }),
+  ])
+  assert.deepEqual(ids(result.ready), ['T001', 'T010', 'T012', 'T011'])
+  assert.deepEqual(ids(result.active), ['T004', 'T006', 'T007'])
+  assert.deepEqual(Array.from(result.waiting, ids), [['T002', 'T005', 'T009'], ['T003']])
+  assert.deepEqual(ids(result.blocked), ['T008'])
+  assert.deepEqual(['T001', 'T002', 'T006', 'T008', 'T099'].map(id => result.kinds.get(id)), ['ready', 'waiting', 'active', 'blocked', undefined])
+  const cycle = order([task('T001', { waitingOn: ['T002'] }), task('T002', { waitingOn: ['T001'] }), task('T003', { waitingOn: ['T001'] })])
+  assert.deepEqual(ids(cycle.waiting.flat()).sort(), ['T001', 'T002', 'T003'])
+  const empty = order([])
+  assert.deepEqual([empty.ready, empty.active, empty.waiting, empty.blocked].map(list => list.length), [0, 0, 0, 0])
 })
 
 test('choices stay provider-independent and revision-bound, with no chat turns, commands or paths', async () => {
@@ -318,8 +334,7 @@ test('choices stay provider-independent and revision-bound, with no chat turns, 
   await c.send('choices', list)
   assert.equal(c.sent.length, 0, 'older CLI has no Choices channel')
   const emit = c.handlers[0]
-  emit({ type: 'ready', choices: true, delegate: true })
-  assert.equal(c.current().delegate, true)
+  emit({ type: 'ready', choices: true })
   assert.equal(c.current().provider, undefined)
   await c.send('choices', { ...list, command: 'ignored', cwd: '/outside' })
   assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...list }])

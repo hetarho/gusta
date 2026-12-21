@@ -13,7 +13,7 @@ GUSTA is a **kit for product engineers**, the people who build products. AI make
 
 Install Git and Node.js 20+ on the project machine. In a trusted VS Code window, run **GUSTA: Install or Update Global CLI** and follow the setup questions. Choose **Actions → New Project** to fill in VISION before selecting a technology stack. GUSTA initializes Git and makes the first commit in the new folder.
 
-Choose **F1 → GUSTA: Open Chat**. Use **Chat** to talk and **Tasks** to delegate implementation and review. In both VS Code and the terminal UI, open **[Choices](docs/choices.md)** to compare sketches, prototypes and Yammy improvements.
+Choose **F1 → GUSTA: Open Chat**. Use **Chat** to talk and to delegate implementation and review to the coordinator. **Tasks** shows what is left and what can start now. In both VS Code and the terminal UI, open **[Choices](docs/choices.md)** to compare sketches, prototypes and Yammy improvements.
 
 ![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 

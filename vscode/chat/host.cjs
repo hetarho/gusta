@@ -77,7 +77,6 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true
-        state.delegate = event.delegate === true
         state.project = event.name
         break
       case 'history': {

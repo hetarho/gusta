@@ -10,7 +10,7 @@ Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signe
 
 ![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
-Open **Tasks** to delegate implementation or **Choices** to compare results. **Actions** opens agent, progress and project controls without typing a command. The language menu at the top of chat switches between English (default) and 한국어. You can also use **F1 → GUSTA: Change Language**. VS Code remembers your preference across projects.
+Ask the coordinator in chat to implement tasks. **Tasks** shows what is left and what can start now. **Choices** compares results. **Actions** opens agent, progress and project controls without typing a command. The language menu at the top of chat switches between English (default) and 한국어. You can also use **F1 → GUSTA: Change Language**. VS Code remembers your preference across projects.
 
 ## Find improvements with Yammy
 
@@ -77,17 +77,17 @@ The terminal and VS Code share up to 40 recent chats per checkout in `$XDG_STATE
 
 </details>
 
-Open **Tasks** to assign implementation. Choose **Research** to compare read-only reports. Select each participant’s provider and model, write your question and review the request. **Retry failed agents** and **Cross-check reports** appear when available. To share a local result with your coordinator, choose **Ask the coordinator to summarize**. You can also use **Actions** to view agent availability, check usage or edit settings.
+Ask the coordinator to assign implementation. Choose **Research** to compare read-only reports. Select each participant’s provider and model, write your question and review the request. **Retry failed agents** and **Cross-check reports** appear when available. To share a local result with your coordinator, choose **Ask the coordinator to summarize**. You can also use **Actions** to view agent availability, check usage or edit settings.
 
 ## Run work in the background
 
-1. Open **Tasks** in a Git project with committed GUSTA tasks. Resume an implementation plan, choose **Start** beside a task, or select several tasks for a new one. A plan gives the team a separate workspace and a shared review history. Only current plans are listed. A plan that worked in a session's folder closes when that session ends.
-2. Choose **Review plan** to include prerequisites and review the proposed scope. GUSTA suggests the team. Use **Choose agents and models** to assign workers and a reviewer before reviewing the plan. For manual setup, choose **Set a plan name and worker limit** or write instructions for every worker on the board.
-3. Approve workspace creation. If asked, choose a check and inspect the script and its pre- and post-scripts. Review agent permissions, checks and publication settings before approving the assignments separately. Each assignment, review and retry counts toward the assignment limit. Costs depend on provider usage.
-4. Follow each task’s progress. Select a task to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a handoff from integrated direct dependencies.
+1. In a Git project with committed GUSTA tasks, ask the coordinator in chat to implement them, or type `/delegate` with task IDs. A plan gives the team a separate workspace and a shared review history. A plan that worked in a session's folder closes when that session ends.
+2. Approve workspace creation, the check and the assignments in chat. Review agent permissions, checks and publication settings first. Each assignment, review and retry counts toward the assignment limit. Costs depend on provider usage.
+3. Open **Tasks** to see the remaining tasks. **Ready now** lists tasks whose prerequisites are all done. Waiting tasks show what they wait on, step by step in dependency order. Choose a current plan from the list to follow its progress.
+4. Select a task in a plan to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a handoff from integrated direct dependencies.
 5. When a worker needs a decision, click **GUSTA · Questions** in the status bar. Pick an option or enter a reply and approve it. Replies become part of the work record. A changed question requires a fresh approval.
 
-Background work continues after chat closes. Open **Tasks** again to see progress and final verification. When only questions remain, a chat-launched runner waits up to two hours without model calls. If the runner has stopped, answer the question and review a new run. Use **Stop run** to stop assignments. The chat stop button interrupts the current response.
+Background work continues after chat closes. Open **Tasks** again to see progress and final verification. When only questions remain, a chat-launched runner waits up to two hours without model calls. If the runner has stopped, answer the question and ask the coordinator to run the plan again. Use **Stop run** to stop assignments. The chat stop button interrupts the current response.
 
 ## Support
 
