@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.2
+
+Released: 2026-12-21.
+
+- A command adapter that only hands its job to the built-in adapter is refused before any model runs. `vibe loop` ends at once with the way out, and `work run` records it as the failure reason. Run without the command adapter: the built-in route pages a large brief itself and keeps the task's `run:` route, usage-limit waits, sign-in checks and reviewer routing.
+- `gusta migrate` adds one `suggest` line to the coordination inbox when entries there worked around the old adapter input cap, by implementing in the start conversation or by wrapping the built-in adapter. The entries stay for you to resolve. Before migrating, it syncs the coordination branch and then publishes the note.
+
 ## VS Code 0.3.14
 
 Released: 2026-12-21.
