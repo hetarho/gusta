@@ -12,6 +12,7 @@ import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.m
 import { SkillPackageError } from './errors.mjs'
 import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, applyEvent } from './coord-doc.mjs'
 import { INBOX_LINE, yymmdd } from './spec-format.mjs'
+import { INPUT_REFUSED } from './adapter-input.mjs'
 import { COORD_BRANCH, openCoord } from './coord-branch.mjs'
 
 const execute = promisify(execFile)
@@ -92,7 +93,7 @@ export const MIGRATIONS = [
       const note = (line) => INBOX_LINE.exec(line.trim())?.[4] === CAP_NOTE
       const inbox = readSessions(sessions).inbox
       if (inbox.some(note) || input.history?.lines?.some(note)) return input
-      const old = inbox.filter((line) => /\badapter\b/i.test(line) && OLD_CAP.test(line))
+      const old = inbox.filter((line) => /\badapter\b/i.test(line) && OLD_CAP.test(line) && !line.includes(INPUT_REFUSED))
       if (!old.length) return input
       const refs = [...new Set(old.flatMap((line) => INBOX_LINE.exec(line.trim())?.[3].split(/\s+/) ?? []))].filter((ref) => ref !== '-')
       const line = `- ${input.today ?? yymmdd()} suggest ${refs.join(' ') || '-'}: ${CAP_NOTE}`

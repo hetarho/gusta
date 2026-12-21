@@ -4,6 +4,9 @@ import { renderBrief } from './spec-context.mjs'
 // The most the built-in adapter reads from stdin, as a JS string length (what JSON.stringify gives
 // and what the adapter counts after decoding UTF-8), not bytes.
 export const ADAPTER_INPUT_LIMIT = 1024 * 1024
+// The words a job over the limit is refused with since the built-in adapter pages a brief: migrate
+// tells a line parked with them from an old workaround.
+export const INPUT_REFUSED = 'nothing was sent and no model ran'
 
 // A command adapter is for a runner GUSTA does not ship. The host names a file in this variable for
 // it; the built-in adapter refuses to run under one and writes why there, since a wrapper may drop
@@ -34,7 +37,7 @@ export function adapterInput(job, { end = '', limit = ADAPTER_INPUT_LIMIT } = {}
   const subject = job.brief?.taskId ?? job.taskId ?? job.recovery?.taskId ?? null
   const chain = brief ? referenceChain(brief) : null
   const tooLarge = { chars: whole.length, ...(text ? { paged: text.length } : {}), limit, ...(chain ? { cited: chain.cited, chained: chain.chained, domains: chain.domains } : {}) }
-  const error = `adapter input${subject ? ` for ${subject}` : ''} is ${text ? `${text.length} chars even with its brief paged to the task's own part` : `${whole.length} chars`}, over the ${limit}-char limit: nothing was sent and no model ran. ${recovery(subject, chain)}`
+  const error = `adapter input${subject ? ` for ${subject}` : ''} is ${text ? `${text.length} chars even with its brief paged to the task's own part` : `${whole.length} chars`}, over the ${limit}-char limit: ${INPUT_REFUSED}. ${recovery(subject, chain)}`
   return { input: null, job, tooLarge, error }
 }
 

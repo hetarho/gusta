@@ -14,6 +14,7 @@ import { parseSettings } from '../src/settings.mjs'
 import { fixture, machines, execute, git, MACHINES_STATE } from './helpers/vibe-fixture.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { vibeBeat } from '../src/vibe.mjs'
+import { adapterInput } from '../src/adapter-input.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const sessionsBranch = MIGRATIONS.find((entry) => entry.id === 'sessions-branch')
@@ -140,6 +141,11 @@ test('adapter-cap-notes: entries that worked around the old adapter input cap ge
   for (const input of [{ state: null, settings: null, sessions: apply(EMPTY_SESSIONS, ...UNCAPPED.map((line) => ({ type: 'inbox-add', line }))) }, { state: null, settings: null, sessions: null }, { state: null, settings: null }]) {
     assert.equal(capNotes.run(input), input)
   }
+  // A task this release parks because its job is still over the cap: the refusal stands, no note.
+  const { error } = adapterInput({ taskId: 'T040', brief: null, pad: 'x'.repeat(1024 * 1024) })
+  const parked = { state: null, settings: null, sessions: apply(EMPTY_SESSIONS, { type: 'inbox-add', line: `- 261221 parked T040: ${error}` }), today: '261222' }
+  assert.match(error, /adapter input for T040 is \d+ chars, over the 1048576-char limit/)
+  assert.equal(capNotes.run(parked), parked)
 })
 
 // A coordination branch that lives in memory: what migrateSpec asks of deps.coord.
