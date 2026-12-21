@@ -176,6 +176,13 @@ test('규칙을 지킨 spec은 오류 없이 통과하고, 아카이브된 done�
   })
 })
 
+test('STATE 표 칸의 `\\|`는 칸을 나누지 않는다', async () => {
+  const piped = STATE.replace('| T002 | api |', '| T002 | api `a \\| b` filter |')
+  await withFixture({ state: piped }, async (root) => {
+    assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])
+  })
+})
+
 test('tasked > rev 는 오류다', async () => {
   const broken = STATE.replace('| ARCH | 2 | 2 | - | 1 |', '| ARCH | 2 | 3 | - | 1 |')
   await withFixture({ state: broken }, async (root) => {

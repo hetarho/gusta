@@ -1,5 +1,6 @@
 // STATE.md as ordered blocks: the preamble (title and quote lines) and one block per ## section.
 // Sessions on different clones push the same STATE, so it merges by section instead of by line.
+import { rowCells as cells } from './spec-format.mjs'
 
 export const ACTIVE_HEADER = ['| tag | host | mode | since | at | doing |', '|---|---|---|---|---|---|']
 // SESSIONS.md (the coordination branch) also says where a session works: its branch and last commit.
@@ -25,7 +26,6 @@ export function renderState(blocks) {
   return `${parts.filter((part) => part !== '').join('\n\n')}\n`
 }
 
-const cells = (line) => line.trim().split('|').slice(1, -1).map((cell) => cell.trim())
 const isRow = (line) => line.trim().startsWith('|')
 const isSeparator = (line) => isRow(line) && cells(line).every((cell) => /^:?-+:?$/.test(cell))
 
