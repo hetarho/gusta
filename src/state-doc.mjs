@@ -197,6 +197,8 @@ export function closeTasks(text, ids, { log, next } = {}) {
 
 const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null)
 const dated = (line) => line.match(/^- (\d{6})\b/)?.[1] ?? ''
+// YYMMDD or '': a plain comparison orders them, without the collator localeCompare loads first.
+const newer = (x, y) => x < y ? 1 : x > y ? -1 : 0
 
 // Lines that either side added survive; a line one side deleted stays deleted.
 function unionLines(base = [], ours = [], theirs = []) {
@@ -209,7 +211,7 @@ function unionLines(base = [], ours = [], theirs = []) {
 function mergeLog(base, ours, theirs) {
   const lines = unionLines(base, ours, theirs).filter((line) => line.trim() !== '')
   // Newest on top; lines with the same date keep their relative order.
-  return lines.map((line, index) => ({ line, index })).sort((a, b) => dated(b.line).localeCompare(dated(a.line)) || a.index - b.index)
+  return lines.map((line, index) => ({ line, index })).sort((a, b) => newer(dated(a.line), dated(b.line)) || a.index - b.index)
     .map(({ line }) => line).slice(0, LOG_LIMIT)
 }
 
