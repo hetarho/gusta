@@ -73,7 +73,9 @@ function updateComposer() {
   $('#provider').disabled = busy
   const label = state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
-  $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim() && !attached.length)
+  const status = imageQueue ? t('Preparing images…', '이미지 준비 중…') : ''
+  if ($('#imageStatus').textContent !== status) $('#imageStatus').textContent = status
+  $('#submit').disabled = !state.active && (busy || !!imageQueue || !yammy && !input.value.trim() && !attached.length)
   const yammyAction = canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
   $('#submit').title = state.active ? t('Stop (Esc)', '응답 중단 (Esc)') : yammy ? yammyAction : t('Send (Enter)', '보내기 (Enter)')
   $('#submit').setAttribute('aria-label', $('#submit').title)
@@ -117,7 +119,7 @@ function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - 
 // Each image is fitted on this machine to the size the CLI accepts in one frame.
 // The long edge stays within what the coordinators read at full detail.
 const attached = []
-let adding = Promise.resolve()
+let imageQueue = null
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 function encoded(blob) {
   return new Promise((resolve, reject) => {
@@ -181,29 +183,44 @@ function drawImages() {
   updateComposer()
 }
 function clearImages() {
+  imageQueue = null
   for (const item of attached.splice(0)) URL.revokeObjectURL(item.url)
   drawImages()
 }
-function addImages(files) {
-  adding = adding.then(async () => {
-    const limit = state.images
-    if (!limit) return hint(t('Update GUSTA on the project machine to send images.', '이미지를 보내려면 프로젝트가 있는 기기의 GUSTA를 업데이트하세요.'))
-    for (const file of files) {
-      if (attached.length >= limit.count) {
-        hint(t('Attach up to ' + limit.count + ' images to one message.', '한 메시지에 이미지를 ' + limit.count + '개까지 첨부할 수 있습니다.'))
-        break
+async function addImages(files) {
+  const limit = state.images
+  if (!limit) return hint(t('Update GUSTA on the project machine to send images.', '이미지를 보내려면 프로젝트가 있는 기기의 GUSTA를 업데이트하세요.'))
+  // A single loop drains successive pastes and drops. Clearing the draft detaches its queue.
+  if (imageQueue) {
+    imageQueue.push(...files)
+    return
+  }
+  imageQueue = files
+  updateComposer()
+  for (const file of files) {
+    if (attached.length >= limit.count) {
+      hint(t('Attach up to ' + limit.count + ' images to one message.', '한 메시지에 이미지를 ' + limit.count + '개까지 첨부할 수 있습니다.'))
+      break
+    }
+    try {
+      const blob = await fitImage(file, limit.bytes)
+      if (imageQueue !== files) return
+      if (!blob) {
+        hint(t('This image is too large to send.', '이미지가 너무 커서 보낼 수 없습니다.'))
+        continue
       }
-      try {
-        const blob = await fitImage(file, limit.bytes)
-        if (!blob) {
-          hint(t('This image is too large to send.', '이미지가 너무 커서 보낼 수 없습니다.'))
-          continue
-        }
-        attached.push({ mediaType: blob.type, data: await encoded(blob), url: URL.createObjectURL(blob) })
-      } catch { hint(t('Could not read this image.', '이미지를 읽지 못했습니다.')) }
+      const data = await encoded(blob)
+      if (imageQueue !== files) return
+      attached.push({ mediaType: blob.type, data, url: URL.createObjectURL(blob) })
+    } catch {
+      if (imageQueue !== files) return
+      hint(t('Could not read this image.', '이미지를 읽지 못했습니다.'))
+      continue
     }
     drawImages()
-  })
+  }
+  imageQueue = null
+  updateComposer()
 }
 
 // Up and Down recall sent messages, as in a terminal. They survive a hidden or reloaded view.
@@ -319,11 +336,13 @@ function render(next) {
 function submit(text, fromInput = false, expectedDecision) {
   text = text.trim()
   if (state.active || state.approval || pending || state.connection !== 'ready') return
+  if (fromInput && imageQueue) return
   const images = fromInput ? attached.map(({ mediaType, data }) => ({ mediaType, data })) : []
-  if (images.length && (mode === 'yammy' || text.startsWith('/'))) return hint(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
   if (fromInput) {
     const entry = /^[$/]gusta-yammy(?=\s|$)/
-    if (mode === 'yammy' || entry.test(text)) {
+    const yammy = mode === 'yammy' || entry.test(text)
+    if (images.length && (yammy || text.startsWith('/'))) return hint(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
+    if (yammy) {
       if (text.startsWith('/') && !entry.test(text)) return hint(t('Turn off Yammy to use other commands.', '다른 명령을 쓰려면 Yammy를 끄세요.'))
       if (!canRunYammy()) return $('#provider').click()
       text = ('/gusta-yammy ' + text.replace(entry, '').trim()).trimEnd()
@@ -410,7 +429,7 @@ input.onkeydown = e => {
   if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
-    submit(input.value, true)
+    if (!e.repeat) submit(input.value, true)
   } else if (e.key === 'Escape' && state.active) send('interrupt')
   else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (recall(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault()

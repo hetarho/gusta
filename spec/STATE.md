@@ -22,9 +22,19 @@ gusta-registered: true
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 2 | 2 | - | 0 |
 
+## review
+| id | st |
+|---|---|
+| bind-draft-images | converted@261221 |
+
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 
+## work
+| id | workers | total | done | remaining | running | review | blocked | updated | history |
+|---|---|---|---|---|---|---|---|---|---|
+| vsux1 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T14:58:12.954Z | [history](work/vsux1.json) |
+
 ## next
-- Use /gusta sketch to plan a change or /gusta-yammy to explore isolated improvements.
+- inspect work board for remaining tasks
