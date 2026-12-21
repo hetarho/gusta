@@ -14,7 +14,7 @@ Ask the coordinator in chat to implement tasks. **Tasks** shows what is left and
 
 ## Find improvements with Yammy
 
-Click **Yammy** next to **Research** in Chat. If the project has no skills yet, use **Actions → Install skills**.
+Click **Yammy** next to the coordinator in Chat. If the project has no skills yet, use **Actions → Install skills**.
 
 Your selected **Claude**, **Codex** or **Antigravity (agy)** model coordinates Yammy. Set **Config → agents** for subagents. GUSTA routes research, implementation and independent review using the project's tool order, availability and task recommendations.
 
@@ -65,7 +65,7 @@ Click the conversation icon next to Tasks or run **GUSTA: Open Chat**. If you mo
 
 Open **Coordinator**, pick Claude, Codex or Antigravity (agy) and choose a model. Model suggestions come from the project machine; agy lists `agy models` without their effort suffix. You can enter a model ID directly or keep the default. Changing the coordinator or model keeps your transcript and unsent draft. Switching providers resets the provider cache. On your next message, the new coordinator receives recent conversation context. Project and global settings stay unchanged. The chosen CLI must be installed and signed in on the project machine. For agy, install Antigravity CLI there and run `agy login`.
 
-For every coordinator, review **Coordinator access** and select **Apply**. The suggested mode follows the project's `permission-mode` setting, which defaults to **Bypass**. In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **Edit** limits execution to Claude's `acceptEdits`, Codex's `workspace-write` or agy's sandboxed `accept-edits`. **Read only** keeps the coordinator read-only. Click the current mode below the input to change it. This choice does not change worker or research permissions.
+For every coordinator, review **Coordinator access** and select **Apply**. The suggested mode follows the project's `permission-mode` setting, which defaults to **Bypass**. In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **Edit** limits execution to Claude's `acceptEdits`, Codex's `workspace-write` or agy's sandboxed `accept-edits`. **Read only** keeps the coordinator read-only. Click the current mode below the input to change it. Starting research, implementation or review agents needs **Bypass**; with **Edit** or **Read only** the coordinator tells you so. This choice does not change worker permissions.
 
 Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. Use **New chat** to start a separate conversation and **Chat history** to reopen a previous one. GUSTA saves successful conversations on the project machine. Commands, previews, shared reports and failed requests stay out of saved history. Your provider may keep its own history.
 
@@ -76,12 +76,12 @@ The terminal and VS Code share up to 40 recent chats per checkout in `$XDG_STATE
 
 </details>
 
-Ask the coordinator to assign implementation. Choose **Research** to compare read-only reports. Select each participant’s provider and model, write your question and review the request. **Retry failed agents** and **Cross-check reports** appear when available. To share a local result with your coordinator, choose **Ask the coordinator to summarize**. You can also use **Actions** to view agent availability, check usage or edit settings.
+Ask for planning, research, implementation or review in plain words. The coordinator picks the GUSTA skill, states the scope and provider usage before it starts agents, and waits for your answer. To share a local result with your coordinator, choose **Ask the coordinator to summarize**. You can also use **Actions** to view agent availability, check usage or edit settings.
 
 ## Run work in the background
 
-1. In a Git project with committed GUSTA tasks, ask the coordinator in chat to implement them, or type `/delegate` with task IDs. A plan gives the team a separate workspace and a shared review history. A plan that worked in a session's folder closes when that session ends.
-2. Approve workspace creation, the check and the assignments in chat. Review agent permissions, checks and publication settings first. Each assignment, review and retry counts toward the assignment limit. Costs depend on provider usage.
+1. In a Git project with committed GUSTA tasks, ask the coordinator in chat to implement them. A plan gives the team a separate workspace and a shared review history. A plan that worked in a session's folder closes when that session ends.
+2. Answer the coordinator's scope in chat. Check the tasks, routed agents, checks and publication settings first. Each assignment, review and retry counts toward the assignment limit. Costs depend on provider usage.
 3. Open **Tasks** to see the remaining tasks. **Ready now** lists tasks whose prerequisites are all done. Waiting tasks show what they wait on, step by step in dependency order. Choose a current plan from the list to follow its progress.
 4. Select a task in a plan to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a handoff from integrated direct dependencies.
 5. When a worker needs a decision, click **GUSTA · Questions** in the status bar. Pick an option or enter a reply and approve it. Replies become part of the work record. A changed question requires a fresh approval.
