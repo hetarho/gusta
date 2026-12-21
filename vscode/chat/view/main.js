@@ -36,12 +36,19 @@ function markdown(parent, text) {
   parent.append(text.slice(start))
 }
 
-function renderMessages() {
+function renderMessages(previous = []) {
   const thread = $('#thread')
   if (thread.dataset.revision === String(state.revision)) return
-  thread.replaceChildren()
+  // The host may trim old rows as it appends. Keep the overlapping rows in place
+  // so selections and focused code controls survive the latest revision.
+  const same = (a, b) => b && a.who === b.who && a.text === b.text && a.error === b.error
+  const start = thread.dataset.revision === undefined ? -1 : previous.findIndex((item, i) =>
+    previous.length - i <= state.messages.length && same(item, state.messages[0]) &&
+    previous.slice(i).every((row, j) => same(row, state.messages[j])))
+  if (start < 0) thread.replaceChildren()
+  else for (let i = 0; i < start; i++) thread.firstChild.remove()
   thread.dataset.revision = String(state.revision)
-  for (const item of state.messages) {
+  for (const item of state.messages.slice(start < 0 ? 0 : previous.length - start)) {
     const mine = item.who === 'user'
     const row = element('article', null, mine ? 'mine' : item.error ? 'error' : '')
     if (!mine) row.append(element('strong', names[item.who] || 'GUSTA'))
@@ -80,8 +87,44 @@ function updateComposer() {
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
   $('#share').hidden = busy || !state.provider || !state.canShare
 }
-function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
-function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
+
+// A null position follows the latest reply. Hidden panels have no usable scroll range.
+const jumpLatest = $('#jumpLatest')
+let readingTop = null, restoreScroll = false
+function chatVisible() {
+  return !document.hidden && !$('#chat').hidden && historyBox.clientHeight > 0 &&
+    historyBox.clientWidth !== 0 && historyBox.scrollHeight > 0
+}
+function syncChatScroll(scrolled = false) {
+  if (!chatVisible()) {
+    restoreScroll = jumpLatest.hidden = true
+    return
+  }
+  if (!state.active && !state.messages?.length) {
+    readingTop = null
+    jumpLatest.hidden = true
+    return
+  }
+  if (restoreScroll || !scrolled && readingTop === null) historyBox.scrollTop = readingTop ?? historyBox.scrollHeight
+  restoreScroll = false
+  // scrollTop can be fractional while the element dimensions are rounded.
+  const remaining = historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop
+  readingTop = remaining > 1 ? historyBox.scrollTop : null
+  jumpLatest.hidden = readingTop === null
+}
+historyBox.onscroll = () => syncChatScroll(true)
+jumpLatest.onclick = () => {
+  if (jumpLatest.hidden || !chatVisible()) return
+  if (document.activeElement === jumpLatest) {
+    const target = state.approval ? $('#reject') : historyBox
+    target.focus({ preventScroll: true })
+  }
+  readingTop = null
+  syncChatScroll()
+}
+document.addEventListener?.('visibilitychange', () => syncChatScroll())
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => syncChatScroll()).observe(historyBox)
+else window.addEventListener('resize', () => syncChatScroll())
 
 // Each image is fitted on this machine to the size the CLI accepts in one frame.
 // The long edge stays within what the coordinators read at full detail.
@@ -186,12 +229,13 @@ function setComposerMode(next) {
 
 function render(next) {
   const reset = state.generation !== next.generation
+  if (reset) readingTop = null
   const changed = state.language !== next.language
   if (changed) {
     localize(next.language)
     delete $('#thread').dataset.revision
   }
-  const stick = reset || nearEnd() || !state.active && next.active
+  const previous = state.messages
   const done = state.active && !next.active
   if (reset) {
     if (!keepDraft) {
@@ -246,14 +290,17 @@ function render(next) {
     $('#reject').focus({ preventScroll: true })
   }
   hint(state.error)
-  renderMessages()
+  renderMessages(previous)
   $('#waiting').hidden = !state.active
   $('#waiting strong').textContent = names[state.speaker] || 'GUSTA'
   $('#waiting .partial').textContent = state.partial
   $('#waiting small').textContent = state.speaker === 'GUSTA' ? t('Working…', '처리 중…') : t('Waiting for a response…', '답변을 기다리는 중…')
   updateComposer()
-  if (stick) scrollEnd()
-  if ((done || reset || !changed && state.connection === 'ready' && !state.messages.length) && !$('#chat').hidden && !$('#picker').open) input.focus()
+  syncChatScroll()
+  const idleFocus = !document.activeElement || document.activeElement === document.body
+  const welcome = !changed && !state.active && state.connection === 'ready' && !state.messages.length
+  if ((reset || idleFocus && (done || welcome)) && readingTop === null && !state.approval &&
+      chatVisible() && !$('#picker').open) input.focus({ preventScroll: true })
 }
 
 function submit(text, fromInput = false, expectedDecision) {
@@ -298,9 +345,8 @@ window.addEventListener('message', event => {
     if (message.type === 'completed') panel.completed(message)
   }
   if (message.type === 'progress' && message.generation === state.generation) {
-    const stick = nearEnd()
     $('#waiting .partial').textContent = message.text
-    if (stick) scrollEnd()
+    syncChatScroll()
   }
 })
 $('#language').onchange = () => send('language', { language: $('#language').value })

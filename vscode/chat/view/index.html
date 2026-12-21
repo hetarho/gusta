@@ -74,10 +74,13 @@
   <main id="chat" hidden>
     <div class="row conversations">
       <button id="history" aria-haspopup="dialog" title="Chat history" data-ko-title="대화 기록" aria-label="Chat history" data-ko-label="대화 기록"><svg><use href="#recent"/></svg><span></span><svg><use href="#chevron"/></svg></button>
+      <button id="jumpLatest" type="button" aria-controls="messages" aria-label="Jump to latest" data-ko-label="최신 메시지로 이동" title="Jump to latest" data-ko-title="최신 메시지로 이동" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-6-6 6 6 6-6M5 21h14"/></svg><span data-ko="최신 메시지">Latest</span>
+      </button>
       <button id="newChat" title="New chat" data-ko-title="새 대화"><svg><use href="#plus"/></svg><span data-ko="새 대화">New chat</span></button>
     </div>
     <p id="historyWarning" role="status" hidden data-ko="대화를 기기에 저장할 수 없습니다. 연결을 바꾸면 이전 대화 맥락이 사라집니다.">Chat storage is unavailable. Reconnecting will lose context.</p>
-    <section id="messages" aria-label="Chat" data-ko-label="대화">
+    <section id="messages" aria-label="Chat" data-ko-label="대화" tabindex="0">
       <div id="welcome" class="center">
         <span class="mark" aria-hidden="true">{{mark}}</span>
         <h1 data-ko="무엇을 함께 할까요?">What shall we build?</h1>
