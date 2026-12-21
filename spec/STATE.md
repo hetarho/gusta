@@ -22,9 +22,15 @@ gusta-registered: true
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 2 | 2 | - | 0 |
 
+## review
+| id | st |
+|---|---|
+| follow-chat-replies | converted@261222 |
+
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T003 | Return to the latest reply without losing reading position | ARCH | - | todo |
 
 ## next
-- Use /gusta sketch to plan a change or /gusta-yammy to explore isolated improvements.
+- gusta-implement-task T003
