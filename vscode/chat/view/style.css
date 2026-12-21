@@ -83,7 +83,7 @@ code {padding:1px 3px}
 .tools svg {width:15px;height:15px}
 #provider {background:var(--inset);border-color:var(--line);max-width:max(125px,55%);gap:5px}
 #provider:hover {background:var(--hover)}
-#team,#implement,#yammy {color:var(--text);flex:none}
+#team,#yammy {color:var(--text);flex:none}
 .tools button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:var(--accent)}
 #yammyInfo {font-size:.94em;padding:2px 5px 8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 #yammyInfo strong {color:var(--accent)}
@@ -259,14 +259,14 @@ header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 10p
 #saveBar .secondary {width:100%;margin-top:5px;white-space:normal;border-color:var(--line)}
 #saveBar p {color:var(--dim);font-size:.9em;margin:6px 0 0}
 @media(max-width:465px) {
-  .tools #team svg,.tools #implement svg,.tools #yammy svg {display:none}
+  .tools #team svg,.tools #yammy svg {display:none}
 }
 @media(max-width:380px) {
   #access:not([hidden])~span {display:none}
 }
 @media(max-width:330px) {
-  .tools #team span,.tools #implement span {display:none}
-  .tools #team svg,.tools #implement svg {display:block}
+  .tools #team span {display:none}
+  .tools #team svg {display:block}
 }
 @media(max-width:310px) {
   .tools {flex-wrap:wrap}

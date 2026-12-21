@@ -83,7 +83,6 @@ function updateComposer() {
   access.dataset.mode = state.access || ''
   access.textContent = modeName(state.access) || (state.defaultAccess ? t('Access', '권한 선택') : t('Read only', '읽기 전용'))
   access.title = state.defaultAccess ? t('Change coordinator access', '조정자 권한 변경') : t('Update the project CLI to choose access.', '권한을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.')
-  $('#implement').disabled = busy
   const label = team ? t('Ask the research team', '여러 에이전트에게 보낼 질문') : state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
   $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim() || team && !scouts.length)
@@ -270,7 +269,7 @@ $('#team').onclick = () => setComposerMode(mode === 'research' ? 'chat' : 'resea
 $('#yammy').onclick = () => setComposerMode(mode === 'yammy' ? 'chat' : 'yammy')
 $('#invite').onclick = () => setComposerMode('research')
 $('#endScout').onclick = () => setComposerMode('chat')
-$('#implement').onclick = $('#openBoard').onclick = () => { setComposerMode('chat'); panel.assign(input.value.trim()) }
+$('#openBoard').onclick = () => { setComposerMode('chat'); panel.assign(input.value.trim()) }
 for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
 $('#share').onclick = () => submit('/share ' + t('Summarize points of agreement, disagreements and your recommendation.', '공통점과 의견 차이를 구분하고 다음 단계를 추천해 줘'))
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })

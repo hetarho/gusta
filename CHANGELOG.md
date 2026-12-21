@@ -1,5 +1,11 @@
 # Changelog
 
+## VS Code 0.3.11
+
+Released: 2026-12-21.
+
+- Remove **Build** from the chat input. Open **Tasks** to assign implementation and write instructions for workers on the board.
+
 ## VS Code 0.3.10
 
 Released: 2026-12-21.

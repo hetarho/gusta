@@ -88,7 +88,7 @@ function chatMenus() {
     open(t('Actions', '기능'))
     heading(t('Team', '에이전트 팀'))
     item('spark', t('Choose coordinator and model', '조정자와 모델 선택'), () => $('#provider').click())
-    item('build', t('Assign coding tasks', '구현 맡기기'), () => $('#implement').click())
+    item('build', t('Assign coding tasks', '구현 맡기기'), () => $('#openBoard').click())
     item('search', t('Ask several agents', '여러 에이전트에 묻기'), () => setComposerMode('research'))
     if (state.nextRound?.retry) item('recent', t('Retry failed agents', '실패한 에이전트만 재시도'), run('/retry'))
     if (state.nextRound?.check) item('group', t('Cross-check reports', '보고서 교차 검토'), run('/crosscheck'))
