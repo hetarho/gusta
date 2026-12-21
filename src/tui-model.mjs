@@ -9,7 +9,7 @@ import { projectPicker, recentFile, recentProjects, shortPath, updateRecent } fr
 import { choiceBrowser } from './tui-choices.mjs'
 import { chatSession } from './tui-conversations.mjs'
 import { readUiLanguage, setUiLanguage, translator } from './ui-language.mjs'
-import { newProject, projectQuestions, validateAnswer } from './new-project.mjs'
+import { newProject, projectQuestions, validateAnswer, visionReview } from './new-project.mjs'
 import { needsSetup, saveSetup, setupQuestions } from './onboarding.mjs'
 import { registerProject, registeredProjects } from './project-registry.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -17,7 +17,7 @@ import { SkillPackageError } from './errors.mjs'
 const row = (label, hint, choose, command, shortcut) => ({ label, hint, choose, command, shortcut })
 
 // Only external skill hosts take over stdin, after the terminal has been restored.
-export async function createMenu({ targetRoot, screen, onboard = false, global, file = recentFile(), env = process.env, choiceRequest } = {}) {
+export async function createMenu({ targetRoot, screen, projectName, onboard = false, global, file = recentFile(), env = process.env, choiceRequest } = {}) {
   const ui = { page: null, done: false, language: await readUiLanguage() }
   const t = ui.t = translator(() => ui.language)
   const scope = global => global ? t('Global', '전역') : t('Project', '프로젝트')
@@ -111,31 +111,49 @@ export async function createMenu({ targetRoot, screen, onboard = false, global, 
     show(t('Registered projects', '등록 프로젝트'), [...rows, row(t('Back', '뒤로'), '', home)], home)
   }
 
-  function create() {
-    const answers = {}
+  function create(name) {
+    const answers = name ? { name: validateAnswer('name', name) } : {}
     const fields = projectQuestions(t)
+    const first = fields.findIndex(([key]) => key === 'problem')
+    const stack = fields.findIndex(([key]) => key === 'stack')
+    function review() {
+      const { title, summary, confirm, draft, edit } = visionReview(answers, t)
+      const proceed = confirmed => { answers.confirmVision = confirmed; ask(stack) }
+      const rows = [
+        row(edit, summary, () => ask(first)),
+        ...confirm ? [row(confirm, summary, () => proceed(true))] : [],
+        row(draft, summary, () => proceed(false)),
+        row(t('Read all answers', '답변 전체 보기'), summary, () =>
+          show(title, [], review, { kind: 'detail', content: summary, offset: 0 })),
+      ]
+      show(title, rows, () => ask(stack - 1), { subtitle: 'spec/ssot/VISION.md' })
+    }
     function ask(index) {
-      const back = index ? () => ask(index - 1) : home
+      const back = index === stack ? review : index ? () => ask(index - 1) : home
       if (index === fields.length) {
         const title = t('Create project', '프로젝트 만들기')
-        const hint = [path.join(parent, answers.name), answers.stack, answers.plan, answers.problem, answers.value].join('\n')
+        const hint = [path.join(parent, answers.name), answers.confirmVision ? t('VISION confirmed', 'VISION 확정') : t('VISION draft', 'VISION 초안'),
+          t('Initialize Git and create the first commit.', 'Git 저장소와 첫 커밋을 만듭니다.')].join('\n')
         return confirm(title, hint, async () => {
           const result = await newProject({ ...answers, targetRoot: parent })
           await openFolder(result.root)
           await updateRecent(file, root).catch(() => {})
           draft = ''
           await home()
-          ui.page.message = t('Ready. Continue planning with ', '준비 완료. 기획 이어가기  ') + result.next
+          ui.page.message = (result.confirmed ? t('VISION confirmed. Next in your agent  ', 'VISION 확정. 에이전트에서 기획 이어가기  ')
+            : t('Complete VISION in your agent  ', '에이전트에서 VISION 작성하기  ')) + result.next
         }, back)
       }
       const [key, title] = fields[index]
-      input(title, shortPath(parent), value => {
+      const hint = key === 'name' ? shortPath(parent) : t('Leave blank if undecided.', '미정이면 비워 두세요.')
+      input(title, hint, value => {
         answers[key] = validateAnswer(key, value)
+        if (index + 1 === stack) return review()
         ask(index + 1)
       }, back)
-      ui.page.text = answers[key] ?? ''
+      ui.page.text = answers[key] === 'undecided' && key !== 'name' ? '' : answers[key] ?? ''
     }
-    ask(0)
+    ask(name ? first : 0)
   }
 
   async function setup(done = home) {
@@ -322,7 +340,7 @@ export async function createMenu({ targetRoot, screen, onboard = false, global, 
 
   await openFolder(targetRoot)
   async function begin() {
-    if (screen === 'new') return create()
+    if (screen === 'new') return create(projectName)
     if (screen === 'config') return config(global ?? (!project && !targetRoot))
     await home()
     if (screen === 'chat') {

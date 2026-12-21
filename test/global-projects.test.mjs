@@ -40,7 +40,12 @@ test('new keeps the parent untouched, validates child paths, and starts with a l
   await git(parent, 'init', '-q')
   const problem = '문제 설명 '.repeat(40) + '끝까지 보존'
   const value = 'Essential value '.repeat(14) + 'Keep this part'
-  const { root } = await run(parent, 'new', 'child folder', '--plan', '첫 기획 $(echo literal)', '--stack', 'undecided', '--problem', problem, '--value', value)
+  const { root, next, confirmed } = await run(parent, 'new', 'child folder', '--plan', '첫 기획 $(echo literal)', '--stack', 'undecided', '--problem', problem, '--value', value)
+  assert.equal(next, '/gusta vision')
+  assert.equal(confirmed, false)
+  assert.equal(await git(root, 'rev-parse', '--show-toplevel'), root)
+  assert.equal(await git(root, 'rev-list', '--count', 'HEAD'), '1')
+  assert.equal(await git(parent, 'rev-parse', '--show-toplevel'), parent)
   const idea = await read(root, 'spec/ideation/initial.md')
   assert.ok(idea.includes(problem) && idea.includes(value))
   assert.match(await read(root, 'spec/ssot/VISION.md'), /full answer in ideation\/initial.md/)
@@ -59,6 +64,57 @@ test('new keeps the parent untouched, validates child paths, and starts with a l
   for (const name of ['.', '..', '../escape', 'a/b', 'a\\b', 'child folder', '-flag']) await assert.rejects(create(parent, name))
   await assert.rejects(newProject({ targetRoot: parent, name: 'bad', stack: 's', plan: 'bad\n## injected' }))
   assert.equal((await registeredProjects()).length, 1)
+})
+
+test('a confirmed VISION is committed and usable before stack selection, drafts stay out of defaults', async t => {
+  const parent = await isolated(t)
+  const draft = await run(parent, 'new', 'draft')
+  assert.equal(draft.next, '/gusta vision')
+  assert.match(await git(draft.root, 'show', 'HEAD:spec/STATE.md'), /Complete spec\/ssot\/VISION.md/)
+  assert.deepEqual((await run(draft.root, 'taste', 'show', '--defaults')).vision, [])
+  assert.deepEqual((await lintSpec({ targetRoot: draft.root })).errors, [])
+  const args = ['--problem', 'Readers lose context', '--plan', 'Compare changes in one place', '--confirm-vision']
+  for (const value of [[], ['--value', '미정'], ['--value', 'UNDECIDED']]) {
+    await assert.rejects(run(parent, 'new', 'confirmed', ...args, ...value), /Confirm VISION/)
+    await assert.rejects(read(parent, 'confirmed/.git/HEAD'), { code: 'ENOENT' })
+  }
+  const value = 'Preserve focus. '.repeat(15).trim()
+  const result = await run(parent, 'new', 'confirmed', ...args, '--value', value)
+  assert.equal(result.confirmed, true)
+  assert.equal(result.next, '/gusta sketch initial')
+  const root = result.root
+  const file = await git(root, 'show', 'HEAD:spec/ssot/VISION.md')
+  assert.match(file, /gusta-first: \[1, 2, 3\]/)
+  assert.doesNotMatch(file, /\[\?\]|Draft:/)
+  assert.match(await git(root, 'show', 'HEAD:spec/STATE.md'), /\| VISION \| 1 \| 1 \| - \| 0 \|/)
+  assert.deepEqual((await run(root, 'taste', 'show', '--defaults')).vision, [
+    '- VISION-1 [o] Readers lose context', '- VISION-2 [o] Compare changes in one place', '- VISION-3 [o] ' + value,
+  ])
+  assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])
+  assert.equal(await git(root, 'status', '--porcelain'), '')
+})
+
+test('skill bootstrap initializes Git only in the new project and never commits existing work', async t => {
+  const root = await isolated(t)
+  const init = folder => run(folder, 'taste', 'init', '--init-git')
+  await assert.rejects(init(root), /Create GUSTA/)
+  await assert.rejects(read(root, '.git/HEAD'), { code: 'ENOENT' })
+  await mkdir(path.join(root, 'spec'))
+  const template = await readFile(new URL('../skills/gusta-create-architecture/assets/STATE.md', import.meta.url))
+  await writeFile(path.join(root, 'spec/STATE.md'), template)
+  await writeFile(path.join(root, 'work.txt'), 'keep')
+  await vibeSettings({ global: true, set: ['land=delivery'] })
+  assert.deepEqual((await init(root)).created, ['spec/ssot/VISION.md', 'spec/TASTE.md'])
+  assert.equal(await git(root, 'symbolic-ref', '--short', 'HEAD'), 'delivery')
+  assert.match(await read(root, 'spec/STATE.md'), /always: -[\s\S]*Complete spec\/ssot\/VISION.md/)
+  assert.equal(await git(root, 'ls-files'), '')
+  assert.equal(await read(root, 'work.txt'), 'keep')
+  await git(root, 'add', 'work.txt')
+  await git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'baseline')
+  const head = await git(root, 'rev-parse', 'HEAD')
+  assert.deepEqual((await init(root)).created, [])
+  assert.equal(await git(root, 'rev-parse', 'HEAD'), head)
+  await assert.rejects(init(path.join(root, 'spec')), /project root/)
 })
 
 test('registration handles copied skills, other machines, worktrees, missing paths and more than ten entries', async t => {
@@ -183,10 +239,43 @@ test('first launch asks once, permits cancellation and creates a child under the
   assert.equal(ui.page.items.length, 1)
   await ui.page.submit()
   assert.equal(ui.page.title, '새 프로젝트 폴더 이름')
-  for (const text of ['created', 'stack', 'idea', 'problem', 'value']) await ui.page.submit(text)
+  await ui.page.submit('created')
+  for (const [number, text] of ['problem', 'idea', 'value'].entries()) {
+    assert.ok(ui.page.title.startsWith('VISION ' + (number + 1) + '/3'))
+    await ui.page.submit(text)
+  }
+  assert.equal(ui.page.title, 'VISION 확인')
+  await ui.page.items.find(item => item.label === '답변 전체 보기').choose()
+  assert.match(ui.page.content, /problem[\s\S]*idea[\s\S]*value/)
+  await ui.page.back()
+  await ui.page.items.find(item => item.label === 'VISION 확정').choose()
+  assert.equal(ui.page.title, '원하는 기술 스택')
+  await ui.page.submit('stack')
   await ui.page.items[1].choose()
   assert.equal(ui.root, path.join(parent, 'created'))
+  assert.equal((await run(ui.root, 'taste', 'show')).vision.length, 3)
+  assert.match(ui.page.message, /gusta sketch initial/)
   assert.equal(await readSetting({ root: ui.root }, 'orchestrator'), 'codex')
+})
+
+test('named wizard can edit or defer VISION without confirming blank answers or creating files on cancel', async t => {
+  const parent = await isolated(t)
+  const ui = await createMenu({ screen: 'new', projectName: 'child', targetRoot: parent, choiceRequest: async () => ({ groups: [] }) })
+  assert.match(ui.page.title, /^VISION 1\/3/)
+  for (const text of ['Problem', 'Outcome', '']) await ui.page.submit(text)
+  assert.ok(!ui.page.items.some(item => item.label === 'Confirm VISION'))
+  await ui.page.items.find(item => item.label === 'Edit answers').choose()
+  assert.equal(ui.page.text, 'Problem')
+  for (const text of ['Edited', 'Outcome', 'Focus']) await ui.page.submit(text)
+  await ui.page.items.find(item => item.label === 'Keep as draft').choose()
+  await ui.page.submit('')
+  await ui.page.back()
+  await assert.rejects(read(parent, 'child/.git/HEAD'), { code: 'ENOENT' })
+  await ui.page.submit('')
+  await ui.page.items[1].choose()
+  assert.match(ui.page.message, /gusta vision/)
+  assert.match(await read(ui.root, 'spec/ssot/VISION.md'), /Draft: Edited/)
+  assert.deepEqual((await run(ui.root, 'taste', 'show')).vision, [])
 })
 
 test('the first upgrade imports legacy recent projects once and uses the committed landing branch', async t => {

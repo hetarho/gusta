@@ -1,5 +1,19 @@
 # Changelog
 
+## VS Code 0.3.12
+
+Released: 2026-12-21.
+
+- Start new projects by describing the problem, the product and its essential value. Review VISION or save a draft before choosing a technology stack.
+
+## 0.23.22
+
+Released: 2026-12-21.
+
+- Start the new project wizard with VISION. Confirm the three answers to begin planning, or save a draft and resume with `/gusta vision`.
+- Initialize Git automatically for new projects, including projects started through the skill. Keep existing repositories and user files intact.
+- Support `gusta new --confirm-vision` for scripts that supply all three answers.
+
 ## VS Code 0.3.10
 
 Released: 2026-12-21.

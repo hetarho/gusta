@@ -36,20 +36,36 @@ async function replace(file, text) {
 }
 
 export const draftLimit = 180
-export async function initialVision({ plan, problem, value } = {}) {
+const known = answer => Boolean(answer && !/^(undecided|미정|tbd|[?-])$/i.test(answer))
+export const visionReady = ({ problem, plan, value }) => [problem, plan, value].every(known)
+
+export async function initialVision({ plan, problem, value, confirmVision = false } = {}) {
+  if (confirmVision && !visionReady({ problem, plan, value })) fail('Confirm VISION only after answering --problem, --plan and --value.')
   const template = await readFile(new URL('../skills/gusta-create-architecture/assets/VISION.md', import.meta.url), 'utf8')
   const answers = [problem, plan, value]
-  return template.replace('<date>', yymmdd()).replace(/^- VISION-([1-3]) \[\?\] .+$/gm, (line, number) => {
+  const header = confirmVision ? template.replace('gusta-first: []', 'gusta-first: [1, 2, 3]')
+    .replace('Initial questions.', 'Confirmed product purpose.') : template
+  const text = header.replace('<date>', yymmdd()).replace(/^- VISION-([1-3]) \[\?\] .+$/gm, (line, number) => {
     const answer = answers[Number(number) - 1]
-    if (!answer || /^(undecided|미정)$/i.test(answer)) return line
+    if (!known(answer)) return line
+    if (confirmVision) return '- VISION-' + number + ' [o] ' + answer
     const draft = Array.from(answer).slice(0, draftLimit).join('')
     return line + ' Draft: ' + draft + (draft === answer ? '' : '… (full answer in ideation/initial.md)')
   })
+  if (Buffer.byteLength(text) > 32768) fail('Keep VISION under 32 KiB. Put details in the initial idea.')
+  return text
 }
-export const visionRow = '| VISION | 1 | 1 | - | 3 |'
+export const visionRow = (confirmed = false) => '| VISION | 1 | 1 | - | ' + (confirmed ? 0 : 3) + ' |'
+
+export function visionFirstState(state, confirmed = false) {
+  return state.replace('always: ARCH', 'always: -')
+    .replace('finish gusta-create-architecture interview', confirmed
+      ? 'Continue /gusta sketch initial with the confirmed VISION, then set cfg always after architecture.'
+      : 'Complete spec/ssot/VISION.md with /gusta vision before architecture and planning.')
+}
 
 // Also used against the private index of an upgrade branch, never the active checkout.
-export async function initializeTasteDocuments(root, { upgrade = false } = {}) {
+export async function initializeTasteDocuments(root, { upgrade = false, bootstrap = false } = {}) {
   const file = path.join(root, 'spec/STATE.md')
   const before = await safe(file, Infinity)
   if (!before) fail('Create spec/STATE.md first.')
@@ -70,14 +86,15 @@ export async function initializeTasteDocuments(root, { upgrade = false } = {}) {
     if (indexed) fail('Restore the existing VISION document.')
     if (!table.test(before)) fail('Expected the STATE ssot table.')
     await add(visionFile, await initialVision())
-    await replace(file, before.replace(table, '$1$2' + visionRow + '$2'))
+    const state = bootstrap && !/^\|\s*ARCH\s*\|/m.test(before) ? visionFirstState(before) : before
+    await replace(file, state.replace(table, '$1$2' + visionRow() + '$2'))
   }
   if (existing === null) await add('spec/TASTE.md', renderTaste({ confirmed: [] }))
   return created
 }
 
-async function initialize({ root, runtime }) {
-  const created = await initializeTasteDocuments(root)
+async function initialize({ root, runtime }, bootstrap) {
+  const created = await initializeTasteDocuments(root, { bootstrap })
   if (await safe(recentFile(runtime)) === null) await replace(recentFile(runtime), renderChoices([]))
   return { created, choicesFile: recentFile(runtime) }
 }
@@ -172,8 +189,21 @@ export async function taste(options = {}) {
   const { action = 'show' } = options
   if (options.global && action === 'show') return { global: parseTaste(await safe(globalFile()), true).confirmed }
   if (options.global && action === 'forget') return controlTransaction(globalFile(), () => edit({}, action, options))
-  const workspace = await inspectWorkspace(options)
+  let workspace = await inspectWorkspace(options)
+  if (action === 'init' && options.initGit && !workspace.git) {
+    // Skill bootstrap runs after copying STATE, before coordination needs Git.
+    const root = workspace.targetRoot
+    const state = await safe(path.join(root, 'spec/STATE.md'), Infinity)
+    if (!state || metadata(state, 'state').values.kind !== 'state' || !/^## ssot\r?$/m.test(state)) fail('Create GUSTA spec/STATE.md first.')
+    const dotGit = await lstat(path.join(root, '.git')).catch(error => { if (error.code !== 'ENOENT') throw error })
+    if (dotGit || await git(root, ['rev-parse', '--git-dir'], [128]) !== null) fail('Check the existing Git repository first.')
+    const { initializeProjectGit } = await import('./project-git.mjs')
+    const { branchPlan, readSettings } = await import('./settings.mjs')
+    await initializeProjectGit(root, branchPlan((await readSettings({ root }, state)).values).land)
+    workspace = await inspectWorkspace(options)
+  }
   if (!workspace.git) fail('Open a Git project first.')
+  if (action === 'init' && options.initGit && workspace.git.root !== workspace.targetRoot) fail('Start in the project root or use gusta new for a child project.')
   const ctx = { root: workspace.git.root, runtime: runtimeRoot(workspace) }
   if (action === 'record') return rememberChoice(ctx, options)
   if (action === 'show') {
@@ -182,7 +212,7 @@ export async function taste(options = {}) {
     const rules = entries => entries.map(({ key, principle }) => ({ key, principle }))
     return { vision: data.vision, project: rules(data.project), global: rules(data.global) }
   }
-  return locked(ctx.runtime, () => action === 'init' ? initialize(ctx) : edit(ctx, action, options))
+  return locked(ctx.runtime, () => action === 'init' ? initialize(ctx, options.initGit) : edit(ctx, action, options))
 }
 
 // Called only after Git has confirmed a landing. Never publish from working files.

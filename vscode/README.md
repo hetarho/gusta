@@ -4,7 +4,7 @@
 
 Install Git and Node.js 20+ with npm on the project machine. In a trusted window, run **GUSTA: Install or Update Global CLI** and confirm the npm command. Follow the questions to choose language, coordinator, workers and permissions. Reopen them with **GUSTA: Global Setup**.
 
-Choose **Actions → New Project** to create a Git repository under the selected folder. In an empty window, select a parent folder first. Enter a name, technology stack, initial idea, problem and essential product value. The draft product values live in `spec/ssot/VISION.md`. The new project opens with its initial plan in `spec/ideation/initial.md`. **GUSTA: Registered Projects** shows local projects and their update results. Review and merge the local `gusta-update-<version>` branches created on CLI upgrades.
+Choose **Actions → New Project** to create a Git repository under the selected folder. In an empty window, select a parent folder first. After the name, complete `spec/ssot/VISION.md` first. Describe the audience and problem, expected outcome and essential value. Confirm your answers or keep a draft, then choose a stack. Git initialization and the initial commit are automatic. The new project opens with its initial plan in `spec/ideation/initial.md`. **GUSTA: Registered Projects** shows local projects and their update results. Review and merge the local `gusta-update-<version>` branches created on CLI upgrades.
 
 Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question.
 

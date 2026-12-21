@@ -6,14 +6,14 @@ import { registerProject, registeredProjects, removeProject } from './project-re
 export async function projectCLI(command, args) {
   const help = {
     setup: 'gusta setup',
-    new: 'gusta new [name --stack <stack> --plan <idea> [--problem <problem>] [--value <value>] [--level novice|mid|expert]] [--target <parent>] [--json]',
+    new: 'gusta new [name] [--problem <audience and problem>] [--plan <outcome>] [--value <core value>] [--confirm-vision] [--stack <stack>] [--level novice|mid|expert] [--target <parent>] [--json]',
     projects: 'gusta projects [list|register|remove|update] [--target <path>] [--json]',
     outline: 'gusta outline [--kind <kind>] [--target <path>] [--json]',
   }[command]
   if (args.includes('--help') || args.includes('-h')) return console.log(help)
   const string = { type: 'string' }
   const options = command === 'setup' ? {} : { target: string, json: { type: 'boolean' } }
-  if (command === 'new') Object.assign(options, { stack: string, plan: string, problem: string, value: string, level: string })
+  if (command === 'new') Object.assign(options, { stack: string, plan: string, problem: string, value: string, 'confirm-vision': { type: 'boolean' }, level: string })
   if (command === 'outline') options.kind = string
   let parsed
   try { parsed = parseArgs({ args, allowPositionals: true, options }) } catch { throw new SkillPackageError(help) }
@@ -21,13 +21,16 @@ export async function projectCLI(command, args) {
   const [arg] = positionals
   const targetRoot = values.target
   if (positionals.length > 1 || (arg && !['new', 'projects'].includes(command)) || targetRoot === '') throw new SkillPackageError(help)
-  if (command === 'setup' || (command === 'new' && !arg && !values.stack && !values.plan && !values.problem && !values.value && !values.json && !values.level)) {
-    return (await import('./tui.mjs')).runTUI({ targetRoot, screen: command, onboard: command === 'new' })
+  const wizard = command === 'new' && Object.keys(values).every(key => key === 'target') &&
+    (!arg || process.stdin.isTTY && process.stdout.isTTY)
+  if (command === 'setup' || wizard) {
+    return (await import('./tui.mjs')).runTUI({ targetRoot, screen: command, projectName: arg, onboard: command === 'new' })
   }
   if (command === 'new') {
     const { newProject } = await import('./new-project.mjs')
-    const result = await newProject({ targetRoot, name: arg, ...values })
-    return values.json ? printJSON(result) : console.log(result.root + '\n' + result.next)
+    const { 'confirm-vision': confirmVision, ...answers } = values
+    const result = await newProject({ targetRoot, name: arg, confirmVision, ...answers })
+    return values.json ? printJSON(result) : console.log(result.root + '\n' + result.vision + '\n' + result.next)
   }
   if (command === 'outline') {
     const result = await (await import('./document-index.mjs')).outline({ targetRoot, kind: values.kind })

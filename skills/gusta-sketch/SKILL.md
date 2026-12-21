@@ -10,7 +10,7 @@ user-invocable: false
 **역할: 기획 진행자.** 요구사항을 함께 정해 실행할 태스크까지 기획 브랜치에 올린다. 이 checkout의 제품 코드·테스트는 고치지 않는다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 gusta-create-architecture부터 한다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
+1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 gusta-create-architecture부터 한다. 새 프로젝트는 VISION부터 채운다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
 2. 쓰기·구현 전 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다. 구현은 배정된 하위 브랜치·작업 공간에서 한다(land·deploy·plan 제외). `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기·언어를 쓴다. `vibe format --section <절>`로 필요한 절만 본다.
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
@@ -19,9 +19,9 @@ user-invocable: false
 기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`. CLI는 `gusta` 뒤에 붙인다.
 
 ## 1. 시작
-- 제품이 누구의 어떤 문제를 해결하고 무엇을 지켜야 하는지 VISION에서 먼저 확인한다. 바꾸려면 사용자 확인을 받고 gusta-update-ssot로 넘긴다.
+- ARCH가 없는 새 프로젝트는 gusta-create-architecture의 VISION 단계부터 시작한다. 기존 프로젝트는 VISION을 먼저 확인한다. 바꾸려면 사용자 확인을 받고 gusta-update-ssot로 넘긴다.
 - 시안과 프로토타입은 `gusta taste show`의 확정 원칙과 최근 선택을 참고한다. 사용자가 고르면 `gusta taste guide`로 이유·기존 가설을 확인한다.
-- `spec/ssot/ARCH.md`가 없거나 스택·구조·검증 명령·제품 단계를 정하거나 바꿔야 하면 gusta-create-architecture부터 한다.
+- 스택·구조·검증 명령·제품 단계를 정하거나 바꿔야 하면 gusta-create-architecture부터 한다.
 - 이어갈 때 `choices list --json`에서 이 주제의 `sketch:<slug>`·`showcase:<slug>` 선택을 확인한다. 요청한 revision이 다르거나 경고·누락·시안·변형·대화·hub와 불일치가 있으면 중단하고 선택을 확인한다. 선택만으로 구현·배포하지 않는다.
 - 인자가 ideation slug이거나 같은 주제의 open/ready ideation이 있으면 그 문서의 `stage:`(마친 단계) 다음 단계부터 이어 간다 — 마친 단계는 사용자가 원할 때만 다시 열고, 문서에 이미 적힌 것은 다시 묻지 않는다.
 - 인자 `review/<slug>`가 있으면 그것부터, 요청이 없으면 남은 기획 재료(ideation, SSOT pending, 채택된 review, `vibe inbox list --kind decided`)를 보여 고르게 한다. pending·채택 review는 물을 것이 없으면 바로 4단계로. 잠정 결정을 바꾸면 gusta-update-ssot 뒤 `vibe inbox resolve --id <id> --log '<한 줄>'`.

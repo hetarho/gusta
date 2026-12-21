@@ -10,26 +10,33 @@ user-invocable: false
 **역할: 엔지니어.** 기술 결정을 이끈다. 무엇을 만들지(기획)는 gusta-create-ssot의 몫이다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 0단계 부트스트랩부터 한다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
+1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 0단계 부트스트랩부터 한다. 새 프로젝트의 VISION을 먼저 채운 뒤 `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
 2. 쓰기·구현 전 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다. 구현은 배정된 하위 브랜치·작업 공간에서 한다(land·deploy·plan 제외). `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기·언어를 쓴다. `vibe format --section <절>`로 필요한 절만 본다.
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
 5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 ## 0. 부트스트랩 (spec/ 없을 때만)
-1. `spec/ssot/`, `spec/tasks/`를 만들고 이 스킬의 `assets/STATE.md`, `assets/FORMAT.md`를 `spec/`으로 복사한다. `gusta projects register` 후 `vibe log --text 'gusta-create-architecture start (spec init)'`.
-2. 첫 질문으로 level을 묻고 cfg의 `?`를 답으로 바꾼다(level = 답, lang = 대화 언어):
+1. 프로젝트 루트에서 `spec/ssot/`, `spec/tasks/`를 만들고 이 스킬의 `assets/STATE.md`, `assets/FORMAT.md`를 `spec/`으로 복사한다.
+2. `gusta taste init --init-git`으로 Git과 VISION을 준비하고 `gusta projects register`로 등록한다.
+
+## VISION
+- 첫 커밋이 있으면 기획 쓰기·채번 전 `vibe plan-sync`. VISION이나 TASTE가 없으면 `gusta taste init`. spec/만 담은 기획 커밋 직후 `vibe plan-push`.
+- `spec/ssot/VISION.md`와 초기 구상을 읽는다. 이미 확인한 내용은 유지하고 누구의 어떤 문제를 풀지, 제품이 어떤 결과를 줄지, 무엇을 끝까지 지킬지 빠진 내용만 하나씩 묻는다.
+- 미정 항목이 있으면 답변을 함께 보여 주고 사용자가 확인한 것만 [o]로 바꾼다. `gusta-first`·rev·chg와 STATE의 [?]·next, 초기 구상의 open을 맞춘다. 맡김은 미정을 확정하지 않는다.
+- 부트스트랩이면 VISION을 저장한 뒤 `vibe log --text 'gusta-create-architecture start (spec init)'`. Git 작성자 정보가 없으면 문서는 보존하고 설정이 필요한 항목을 알린다.
+- `/gusta vision`이면 여기서 마친다. 새 프로젝트의 초안은 다음에 `/gusta vision`으로, 확정한 뒤에는 `/gusta sketch initial`로 잇는다. initial이 없으면 `/gusta sketch`를 쓴다.
+
+## 대화 수준
+- 이후 cfg.level이 `?`일 때만 level을 묻고 cfg를 채운다(level = 답, lang = 대화 언어).
    - a) **expert** — 용어로 빠르게. 세부 기술까지 내가 직접 결정
    - b) **mid** — 선택지와 장단점을 보고 내가 결정
    - c) **novice** — 뭘 만들지만 말하면 기술은 알아서
 
 spec/만 있고 ARCH가 없으면 기존 STATE와 초기 구상을 이어서 첫 ARCH를 쓴다. ARCH가 있으면 개정 모드다: 진행·마감은 gusta-update-ssot 규칙(rev+1·chg·STATE pending·[?] 갱신)을 따르고, 작업 묶음의 활성 attempt에 주는 영향을 보고해 워커가 동기화·재검증하게 한다.
 
-기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`.
-
 ## 1. 컨텍스트
-- VISION이나 TASTE가 없으면 `gusta taste init`. `spec/ssot/VISION.md`와 초기 구상에서 대상·문제·제품의 역할·포기할 수 없는 가치를 확인한다. 사용자가 명시한 것만 [o]로 바꾸고 번호를 `gusta-first`에 넣는다.
-- VISION은 최상위다. 변경은 사용자 확인 후 rev·chg·STATE를 함께 갱신한다. 맡김은 미정 항목을 확정하지 않는다. 스택을 고를 때는 `gusta taste guide`를 따른다.
+- 스택을 고를 때는 `gusta taste guide`를 따른다.
 - 기존 기획에서 알 수 없는 것만 묻는다.
 - 기존 코드베이스면 스택을 스캔해(package.json·디렉토리 구조 등) 정해진 것은 묻지 않고 기록한다.
 - 제품 단계·지원 범위를 처음 정하거나 바꾸면 [제품 지원 정책](references/product-support.md)대로 추천하고 고르게 한다.
