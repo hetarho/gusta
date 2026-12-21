@@ -234,7 +234,13 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     }
     return true
   }
-  const refsIn = (text, self) => references(text).filter((ref) => known.has(ref.domain) && refId(ref) !== self)
+  // One brief parses the same blocks many times; the cache lives only as long as this brief.
+  // Callers get a fresh filtered array and only read the refs in it.
+  const parsedRefs = new Map()
+  const refsIn = (text, self) => {
+    if (!parsedRefs.has(text)) parsedRefs.set(text, references(text))
+    return parsedRefs.get(text).filter((ref) => known.has(ref.domain) && refId(ref) !== self)
+  }
   const absent = new Set()
   const missing = (ref, from, followed) => {
     absent.add(refId(ref))
