@@ -8,7 +8,7 @@ import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 
 import { vibeBeat } from '../src/vibe.mjs'
 import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
-import { closeTasks, taskRow } from '../src/state-doc.mjs'
+import { closeTasks, taskRow, updateTaskNext } from '../src/state-doc.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { startWork, claimWork, workBoard } from '../src/work-groups.mjs'
@@ -184,6 +184,15 @@ test('closeTasks keeps 20 log lines, replaces generated next lines and reports m
   assert.doesNotMatch(closed.text, /older 19/)
   // an active row doing a closed task (solo done or work-group integration) goes back to -
   assert.match(closed.text, /\| ab \| mbp \| pair \| 2026-10-20T08:00Z \| 2026-10-20T08:00Z \| - \|/)
+})
+
+test('updateTaskNext drops a closed task from an execution list with trailing or repeated spaces', () => {
+  assert.deepEqual(updateTaskNext(['- gusta-implement-task T001 '], ['T001']), [])
+  assert.deepEqual(updateTaskNext(['- gusta-implement-task T001  T002\t'], ['T001'], ['- gusta-implement-task T002  T003 ']),
+    ['- gusta-implement-task T003', '- gusta-implement-task T002'])
+  // prose and a nested handoff are not plain execution lists
+  const kept = ['- gusta-implement-task T001 after the review ', '- gusta-implement-task T001 ', '  - keep the saved reproduction']
+  assert.deepEqual(updateTaskNext(kept, ['T001']), kept)
 })
 
 test('done refuses at and limits placeholders unless --at replaces at', async (t) => {

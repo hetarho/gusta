@@ -99,7 +99,7 @@ export function upsertActive(text, row, { remove = false, header = ACTIVE_HEADER
 const taskBlock = (blocks) => blocks.find((entry) => entry.name === 'tasks')
 const rowIndex = (block, id) => block?.body.findIndex((line) => isRow(line) && !isSeparator(line) && rowKey(line) === id) ?? -1
 
-const TASK_NEXT = /^- gusta-implement-task (T\d{3,}(?: T\d{3,})*)$/
+const TASK_NEXT = /^- gusta-implement-task\s+(T\d{3,}(?:\s+T\d{3,})*)$/
 const GENERATED_NEXT = new Set([
   '- no runnable task: resolve blocked, parked or deps',
   '- no runnable task: plan next with gusta-plan', // written before gusta-plan merged into gusta-sketch
@@ -112,7 +112,7 @@ const GENERATED_NEXT = new Set([
 export function updateTaskNext(lines, ids, suggestions = []) {
   const closed = new Set(ids), listed = new Set(), kept = []
   for (const [index, line] of lines.entries()) {
-    const tasks = line.match(TASK_NEXT)?.[1].split(' ')
+    const tasks = line.trimEnd().match(TASK_NEXT)?.[1].split(/\s+/)
     const following = lines.slice(index + 1).find((entry) => entry.trim())
     const nested = /^\s+\S/.test(following ?? '')
     if (tasks && !nested) {
@@ -122,7 +122,7 @@ export function updateTaskNext(lines, ids, suggestions = []) {
     } else if (nested || !GENERATED_NEXT.has(line)) kept.push(line)
   }
   const added = suggestions.flatMap((line) => {
-    const tasks = line.match(TASK_NEXT)?.[1].split(' ')
+    const tasks = line.trimEnd().match(TASK_NEXT)?.[1].split(/\s+/)
     if (!tasks) return kept.includes(line) ? [] : [line]
     const pending = tasks.filter((id) => !closed.has(id) && !listed.has(id))
     pending.forEach((id) => listed.add(id))
