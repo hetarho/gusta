@@ -8,7 +8,7 @@ Run `gusta` in your project, or press **Ctrl+O** to open a folder. Use **Tab** t
 
 ## Chats
 
-Open **New chat** with **Ctrl+N** or **Chat history** with **Ctrl+R**. A project has one conversation list across its built-in providers. **Ctrl+P** changes the coordinator for this session. The project default stays in **Settings**. Select **Antigravity (agy)** to use a signed-in Google account inside GUSTA.
+Open **New chat** with **Ctrl+N** or **Chat history** with **Ctrl+R**. A project has one conversation list across its built-in providers. **Ctrl+P** changes the coordinator for this session. The project default stays in **Settings**.
 
 Switching providers keeps the transcript. The previous provider’s cache cannot transfer. When you next send a message, the coordinator receives recent conversation context. Open a new chat for a fresh start. Local task reports require explicit sharing.
 

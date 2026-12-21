@@ -27,23 +27,19 @@
 
 - **설정**에서 `orchestrator`를 고르고 Enter로 저장합니다. Tab은 프로젝트와 전역을 전환합니다. 키를 선택한 뒤 상속 복원을 고르면 해당 범위의 값만 지웁니다.
 - **스킬 설치**는 변경 건수를 보여 준 뒤 확인을 받습니다. **작업 보드**에서 Enter로 태스크의 선행 작업과 원문을 열고 ↑↓·Page Up·Page Down으로 읽습니다. Esc로 목록의 같은 위치에 돌아옵니다.
-- **대화 시작**에서 Claude·Codex·Google·OpenRouter와 GUSTA 화면 안에서 대화합니다. 답변이 길면 Page Up·Page Down으로 읽습니다. Esc로 응답을 중단하거나 홈으로 돌아갑니다. 기존 기록을 남기고 새 대화를 시작하려면 Ctrl+N을 누릅니다. `/clear`는 현재 대화 기록을 지웁니다.
-- Claude와 Codex는 설치된 CLI를 비대화형으로 호출합니다. 기본 대화에는 프로젝트 스킬이 없어도 됩니다. 후속 질문은 같은 세션으로 이어지며 각 CLI의 기록 설정이 적용됩니다. 조정자는 읽기 전용으로 계획을 세우고 작업은 아래 명령으로 배정합니다. 도구 자체의 대화형 권한 창과 기능이 필요하면 `gusta run`으로 직접 여세요. 공용 스킬 전용 도구는 기존처럼 해당 도구의 화면을 엽니다.
+- **대화 시작**에서 Claude·Codex·Antigravity(agy)와 GUSTA 화면 안에서 대화합니다. 답변이 길면 Page Up·Page Down으로 읽습니다. Esc로 응답을 중단하거나 홈으로 돌아갑니다. 기존 기록을 남기고 새 대화를 시작하려면 Ctrl+N을 누릅니다. `/clear`는 현재 대화 기록을 지웁니다.
+- Claude·Codex·agy는 설치된 CLI를 비대화형으로 호출합니다. 기본 대화에는 프로젝트 스킬이 없어도 됩니다. 후속 질문은 같은 세션으로 이어지며 각 CLI의 기록 설정이 적용됩니다. 조정자는 읽기 전용으로 계획을 세우고 작업은 아래 명령으로 배정합니다. 도구 자체의 대화형 권한 창과 기능이 필요하면 `gusta run`으로 직접 여세요. 공용 스킬 전용 도구는 기존처럼 해당 도구의 화면을 엽니다.
 
 ### 다른 에이전트와 협업하기
 
-VS Code에서는 **조정자 선택**에서 도구와 모델을 고릅니다. Claude와 Codex의 모델 목록은 프로젝트가 있는 컴퓨터에서 읽습니다. 기본값을 쓰거나 모델 ID를 직접 입력해도 됩니다. 도구, 모델 또는 권한을 바꾸면 작성 중인 입력은 남고 새 대화가 열립니다. SSH 연결에서 모델, 조정자 권한과 작업자 요청을 쓰려면 원격 CLI도 0.23.7 이상으로 업데이트하세요.
+VS Code에서는 **조정자 선택**에서 도구와 모델을 고릅니다. Claude·Codex·agy의 모델 목록은 프로젝트가 있는 컴퓨터에서 읽습니다. agy는 `agy models`의 이름에서 에포트 접미사를 뗀 모델을 보여 줍니다. 기본값을 쓰거나 모델 ID를 직접 입력해도 됩니다. 도구, 모델 또는 권한을 바꾸면 작성 중인 입력은 남고 새 대화가 열립니다. SSH 연결에서 모델, 조정자 권한과 작업자 요청을 쓰려면 원격 CLI도 0.23.7 이상으로 업데이트하세요.
 
-**Google · agy**를 선택하면 프로젝트가 있는 컴퓨터에서 `agy models`로 계정의 모델 목록을 조회합니다. 이 기능과 Google 응답 형식 수정은 확장 0.2.4와 CLI 0.23.9부터 제공됩니다. 조회 중에도 기본값을 쓰거나 모델 ID를 직접 입력할 수 있습니다. 목록이 나타나면 모델을 고르고 **선택 완료**를 누르세요.
+**Yammy**는 대화에서 선택한 Claude·Codex·agy 모델로 실행합니다. 탐색·구현·검토는 프로젝트의 `agents` 설정을 따릅니다.
 
-확장 0.3.8부터는 같은 대화에서 조정자나 모델을 바꾸면 목록을 재사용합니다. 조회에 실패하면 프로젝트 터미널에서 `agy login --status`와 `agy models`를 확인하세요. 로그인이 필요하면 `agy login`을 실행한 뒤 **다시 시도**를 누르세요.
-
-확장 0.3.9에서 **Yammy**는 대화에서 선택한 agy·Claude·Codex 모델로 실행합니다. 탐색·구현·검토는 프로젝트의 `agents` 설정을 따릅니다. OpenRouter는 VS Code의 도구 선택에서 비활성화되어 있습니다.
-
-Claude와 Codex는 **조정자 권한**에서 이번 대화의 권한을 확인하고 **선택 완료**를 누릅니다. 처음에는 프로젝트의 `permission-mode`가 선택되어 있고, 별도 설정이 없으면 바이패스입니다. 입력창 아래에서 현재 권한을 확인하고 바꿀 수 있습니다.
+Claude·Codex·agy는 **조정자 권한**에서 이번 대화의 권한을 확인하고 **선택 완료**를 누릅니다. 처음에는 프로젝트의 `permission-mode`가 선택되어 있고, 별도 설정이 없으면 바이패스입니다. 입력창 아래에서 현재 권한을 확인하고 바꿀 수 있습니다.
 
 - **바이패스**에서는 브랜치 전환처럼 직접 요청한 일을 조정자가 현재 작업 공간에서 실행합니다. 명령마다 확인하지 않으며 프로젝트 밖의 파일과 네트워크에 접근할 수 있습니다. 신뢰하는 격리 환경에서만 사용하세요.
-- **편집**은 Claude의 `acceptEdits` 또는 Codex의 `workspace-write`로 실행합니다. 일부 명령은 거부될 수 있습니다.
+- **편집**은 Claude의 `acceptEdits`, Codex의 `workspace-write`, agy의 샌드박스 안 `accept-edits`로 실행합니다. 일부 명령은 거부될 수 있습니다.
 - **읽기 전용**은 조정자가 프로젝트를 읽고 작업을 제안합니다. 조정자 권한은 아래 병렬 작업의 권한과 별개입니다.
 
 - **작업** 탭에서 구현을 맡깁니다. 커밋된 태스크로 새 묶음을 만들거나 기존 묶음을 고릅니다. 작업자와 검토자마다 도구와 모델을 지정할 수 있습니다. 배정 화면에 쓴 요청은 실행을 승인하면 이번 실행의 모든 작업자가 받습니다. 각각 분리된 공간에서 맡은 태스크를 수정하고 검토와 검사를 거칩니다.
@@ -52,7 +48,7 @@ Claude와 Codex는 **조정자 권한**에서 이번 대화의 권한을 확인�
 
 홈에서 **에이전트 협업**을 선택하거나 대화 중 Ctrl+G를 누르면 도구 상태, 병렬 탐색, 결과 종합, 작업 배정 메뉴가 열립니다. 병렬 탐색에서 질문을 입력하면 대상 도구와 질문을 먼저 보여 줍니다. 대화에서 `/agents`로 도구 상태를 확인합니다. 예를 들어 `/scout claude,codex 설치 안내에서 빠진 내용은?`은 두 도구에 같은 질문을 보내기 전 계획을 보여 줍니다. 조정자에게 자연어로 탐색이나 작업 분담을 요청해도 실행안을 제안할 수 있습니다.
 
-1. 대상과 전송 범위를 확인하고 `/approve`로 한 번 실행하거나 `/cancel`로 취소합니다.
+1. 대상을 확인하고 `/approve`로 한 번 실행하거나 `/cancel`로 취소합니다.
 2. 도구별 결과를 읽고 `/share 의견이 다른 부분과 추천안을 정리해 줘`처럼 입력해 그 결과를 조정자에게 보냅니다. 자동으로 전달하지 않습니다. 탐색 중 일부만 실패하면 `/retry`는 실패한 도구만 다시 호출하는 계획을 만듭니다. 보고서가 둘 이상이면 `/crosscheck`로 서로의 제안을 검토할 수 있습니다. 각 검토자는 원래 질문과 다른 참여자의 보고서 발췌를 받습니다. 전송할 내용을 확인하고 승인하세요. 교차 검토 결과까지 받은 뒤 `/share`로 종합을 요청할 수 있습니다. 보고서는 대화를 지우면 사라집니다.
 3. 터미널에서는 **Ctrl+G → 팀 작업 관리**를 엽니다. 새 묶음에서 태스크를 선택하면 선행 작업과 같은 lane의 작업이 함께 선택됩니다. **End → Enter**로 선택을 마치고 묶음 이름과 동시 작업자 수를 정하세요. 기존 묶음에서는 작업자, 검토자, 총 배정 한도를 고르거나 작업자의 질문에 답할 수 있습니다. 실행안을 읽은 후 Ctrl+G에서 승인합니다. 조정자를 끈 상태에서도 팀을 관리할 수 있습니다.
 4. 동시 작업자 수는 `/start <묶음> <태스크 ID들> --workers <수>`로 정합니다. 실행마다 `/run <묶음> [도구 목록] [리뷰어] --max-dispatches <수>`로 총 배정 횟수를 제한할 수 있습니다. 작업과 검토, 재시도를 합친 횟수이며 토큰이나 결제 금액과 다릅니다. 배정 한도에 도달하면 현재 결과를 확인하고 다시 실행할 수 있습니다.
@@ -69,9 +65,8 @@ Claude Code·Antigravity CLI(`agy`)의 `/gusta`, Codex의 `$gusta`, 그 밖의 �
 | `orchestrator` | `gusta run` | 필요한 프로젝트 스킬 |
 | --- | --- | --- |
 | `claude` · `codex` | Claude Code의 `/gusta` · Codex의 `$gusta` | `--agent claude` · `--agent codex`(공용 설치도 가능) |
-| `agy` | [Antigravity CLI](https://antigravity.google/docs/skills/)의 `/gusta` | `--agent shared` |
+| `agy` | [Antigravity CLI](https://antigravity.google/docs/skills/)의 `/gusta` | `--agent agy`(공용 설치) |
 | `copilot` · `gemini` · `opencode` | 각 CLI에서 GUSTA 스킬로 시작하는 대화 | `--agent shared` |
-| `google` · `openrouter` | Google 구독 또는 OpenRouter를 연결한 GUSTA 내장 대화 | 없음 |
 | `off` | 조정자 선택 안내 | 없음 |
 
 공용 스킬은 [Gemini CLI](https://geminicli.com/docs/cli/skills/), [GitHub Copilot](https://docs.github.com/en/copilot/concepts/customizations/agent-skills), [OpenCode](https://opencode.ai/docs/skills/) 등 `.agents/skills`를 읽는 제품에서 직접 열 수도 있다. 제품마다 호출 문법이 다르므로 목록에서 `gusta`를 선택하거나 “gusta 스킬로 기획해 줘”라고 요청한다. `agy`는 `/skills reload` 후 `/gusta` 또는 `/gusta-yammy`를 쓴다.
@@ -83,43 +78,45 @@ gusta run -- "다음 기능을 함께 기획해 줘"
 gusta
 ```
 
-- Claude와 Codex에서 `gusta run`은 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
-- `gusta run --model <ID>`는 이번 Claude, Codex, Google 또는 OpenRouter 대화에 모델을 지정합니다.
+- Claude·Codex·agy에서 `gusta run`은 설정된 CLI에 인자 없는 진입 스킬을 넘긴다. 남은 작업을 바로 시작할 수 있다. `gusta run -- <요청>`은 같은 스킬에 요청을 넘긴다. `run --target <경로>`로 프로젝트를 지정할 수 있다.
+- `gusta run --model <ID>`는 이번 Claude, Codex 또는 agy 대화에 모델을 지정합니다.
 - `gusta run --dry-run`은 조정자와 진입 방식, 선택한 모델 또는 스킬 경로를 JSON으로 보여 준다. 모델은 호출하지 않는다. `gusta --help`는 설정과 관계없이 도움말만 보여 준다.
 - 기본값 `off`에서는 대화 시작 전에 조정자를 고른다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
-- Claude와 Codex는 각 CLI의 로그인·대화형 권한 설정을 사용한다. 자동 작업 배정과 사용량 한도 전환은 별도의 `agents` 설정을 따른다.
+- Claude·Codex·agy는 각 CLI의 로그인·대화형 권한 설정을 사용한다. 자동 작업 배정과 사용량 한도 전환은 별도의 `agents` 설정을 따른다.
 
-### Google 계정과 구독 사용
+### Antigravity CLI(agy) 사용
 
-[Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)를 설치하고 `agy`를 열어 구독한 개인 Google 계정으로 로그인한다. `agy models`로 모델을, 지원되는 버전에서는 `agy usage`로 한도를 확인한다. [Google AI Pro·Ultra의 CLI 한도와 추가 크레딧](https://antigravity.google/pricing)은 로그인한 계정 설정을 따른다. GUSTA가 구독 등급이나 잔여량을 확인하지는 않는다.
+[Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)를 설치하고 `agy login`으로 로그인한다. `agy models`로 모델을, 지원되는 버전에서는 `agy usage`로 한도를 확인한다. [Google AI Pro·Ultra의 CLI 한도와 추가 크레딧](https://antigravity.google/pricing)은 로그인한 계정 설정을 따른다. GUSTA가 구독 등급이나 잔여량을 확인하지는 않는다.
 
 ```bash
-gusta vibe settings --set orchestrator=google
+gusta vibe settings --set orchestrator=agy --set agents=claude,codex,agy
 gusta run --dry-run
 gusta
 ```
 
-`google`은 `agy`의 저장된 로그인을 사용한다. GUSTA가 OAuth 토큰을 읽거나 다른 서비스로 넘기지 않는다. API 키·ADC 관련 환경 변수는 전달하지 않는다. `agy`를 개인 계정 로그인 모드로 설정해 둔다. 선택한 모델을 생략하면 CLI 기본값을 쓴다. 작업자 모델은 `GUSTA_GOOGLE_MODEL` 또는 `--google-model`로 지정한다. 일반 [헤드리스 대화](https://antigravity.google/docs/cli/headless/)는 빈 임시 디렉터리에서 계획 모드와 터미널 샌드박스를 요청한다. VS Code에서 승인한 Yammy는 해당 프로젝트에서 `permission-mode`에 따라 실행한다. CLI 자체의 권한·로그 보관 정책이 적용된다.
+- agy는 저장된 로그인을 사용한다. GUSTA는 API 키·ADC 관련 환경 변수(`GOOGLE_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_APPLICATION_CREDENTIALS`·`AGY_ADC_AUTH`)를 agy에 넘기지 않는다.
+- `agents`에 넣으면 Claude·Codex와 같이 자동 배정과 한도 전환에 쓰인다. 쓰는 역할은 agy 샌드박스 안의 편집 또는 바이패스로, 탐색과 리뷰는 읽기 명령만 허용한 계획 모드로 실행한다.
+- `headless-mcp: isolate`가 agy 세션의 MCP 서버까지 막는지는 확인되지 않았다.
 
 ```bash
-gusta work scout --provider google --prompt-file question.md --context src/index.mjs --dry-run
-gusta work run --work feature --providers google,codex --reviewer-provider claude --dry-run
+gusta work scout --provider agy --prompt-file question.md --dry-run
+gusta work run --work feature --providers agy,codex --reviewer-provider claude --dry-run
 ```
 
 ### GUSTA 내장 대화
 
-`gusta`를 열고 **설정 → orchestrator**에서 Claude, Codex, Google 또는 OpenRouter를 선택한다. VS Code에서는 **F1 → GUSTA: Open Chat**을 실행한 뒤 입력창 아래에서 이번 대화의 조정자를 선택한다. 기본 대화에는 별도 프로젝트 스킬 설치가 필요 없다. OpenRouter는 아래의 API 키와 모델을 설정한다. 요청 없이 열면 입력 전에는 모델을 부르지 않는다.
+`gusta`를 열고 **설정 → orchestrator**에서 Claude, Codex 또는 agy를 선택한다. VS Code에서는 **F1 → GUSTA: Open Chat**을 실행한 뒤 입력창 아래에서 이번 대화의 조정자를 선택한다. 기본 대화에는 별도 프로젝트 스킬 설치가 필요 없다. 요청 없이 열면 입력 전에는 모델을 부르지 않는다.
 
-- 자연어로 질문하거나 탐색·작업 묶음 생성·실행·중단을 요청한다. 실행 제안에 표시된 대상과 전송 범위를 보고 `/approve`로 한 번 실행하거나 `/cancel`로 버린다. 모델이 셸 명령이나 검증 명령을 지정할 수 없다.
-- `/agents`, `/board [묶음]`, `/status [묶음]`, `/monitor [묶음] [태스크]`는 로컬 조회다. `/scout claude,google <질문>`, `/start <묶음> <태스크 ID들>`, `/run <묶음> [워커 목록] [리뷰어]`, `/stop <묶음>`은 같은 미리보기와 승인 절차를 거친다. VS Code에서는 승인과 취소 버튼을 사용한다.
-- `/scout google,openrouter --context src/index.mjs <질문>`처럼 질문 앞에 `--context <경로>`를 반복하면 지정한 HEAD 파일을 공유한다. 내장 명령은 공백 없는 경로를 지원한다. 공백이 있는 경로는 `work scout`에서 따옴표로 감싼다. 파일을 생략하면 두 도구에는 질문만 보낸다. Claude와 Codex 탐색은 프로젝트를 직접 읽을 수 있다.
+- 자연어로 질문하거나 탐색·작업 묶음 생성·실행·중단을 요청한다. 실행 제안에 표시된 대상을 보고 `/approve`로 한 번 실행하거나 `/cancel`로 버린다. 모델이 셸 명령이나 검증 명령을 지정할 수 없다.
+- `/agents`, `/board [묶음]`, `/status [묶음]`, `/monitor [묶음] [태스크]`는 로컬 조회다. `/scout claude,agy <질문>`, `/start <묶음> <태스크 ID들>`, `/run <묶음> [워커 목록] [리뷰어]`, `/stop <묶음>`은 같은 미리보기와 승인 절차를 거친다. VS Code에서는 승인과 취소 버튼을 사용한다.
+- 탐색과 작업을 맡은 도구는 모두 프로젝트를 직접 읽는다.
 - `/start`는 변경 사항을 커밋한 뒤 사용한다. 지정한 태스크만 별도 작업 공간에 연결한다. 프로젝트의 빠른 task 검사를 단위 통합에, batch 검사를 묶음 검증에 사용한다. 검증 명령을 직접 구성할 때는 `work start`를 쓴다. `/run`은 기존 실행기를 백그라운드로 시작한다. 대화를 종료해도 실행기는 유지된다.
-- 조정자에는 입력한 질문과 최근 대화를 보낸다. 로컬 조회와 실행 결과는 `/share [질문]`으로 직전 결과를 직접 공유할 때만 조정자에게 전달한다. 공유 전에 표시된 내용을 확인한다. 탐색과 구현을 승인하면 담당 도구가 아래 범위의 자료를 별도로 받는다.
-- `/usage`는 조정자의 정상 응답 수와 해당 응답에 보고된 사용량만 보여 준다. `/clear`는 메모리 대화와 대기 중인 제안을 지운다. `/help`로 명령을 확인하고 `/exit`로 마친다. 터미널에서 Ctrl+C로 진행 중인 모델 요청이나 탐색을 중단할 수 있다. 표준 입력이 터미널이 아닐 때 `-- <요청>`을 주면 한 번만 처리한다. 승인 없이 끝난 제안은 폐기한다.
+- 조정자에는 입력한 질문과 최근 대화를 보낸다. 로컬 조회와 실행 결과는 `/share [질문]`으로 직전 결과를 직접 공유할 때만 조정자에게 전달한다. 공유 전에 표시된 내용을 확인한다. 탐색과 구현을 승인하면 담당 도구가 프로젝트에서 따로 실행된다.
+- `/usage`는 조정자의 정상 응답 수를 보여 준다. `/clear`는 메모리 대화와 대기 중인 제안을 지운다. `/help`로 명령을 확인하고 `/exit`로 마친다. 터미널에서 Ctrl+C로 진행 중인 모델 요청이나 탐색을 중단할 수 있다. 승인 없이 끝난 제안은 폐기한다.
 
 ## 여러 에이전트에 맡기기
 
-스킬에서 시작한 대화와 터미널에서 연 대화가 같은 `work` 명령을 사용한다. `work doctor --json`으로 설치된 CLI와 OpenRouter 키 설정 여부를 확인한다. Google은 지원되는 CLI에서 로그인 상태도 확인한다. 구독 등급과 모델별 접근 권한은 검사하지 않는다.
+스킬에서 시작한 대화와 터미널에서 연 대화가 같은 `work` 명령을 사용한다. `work doctor --json`으로 설치된 CLI(claude·codex·agy)와 필수 옵션 지원 여부를 확인한다. 로그인 상태와 모델은 `gusta agents`로 본다. 구독 등급과 모델별 접근 권한은 검사하지 않는다.
 
 ### 병렬 탐색
 
@@ -130,21 +127,14 @@ gusta work scout --prompt-file question.md --providers claude,codex --parallel 2
 
 `--providers`는 순서대로 번호를 부여한다. 같은 도구를 반복할 수 있다. 최대 동시 실행 수는 `--parallel`(기본 3, 최대 8)로 제한한다. 각 세션이 독립적으로 탐색하며 결과는 입력 순서로 모은다. 실패한 슬롯이 있으면 성공한 제안을 함께 반환하고 종료 코드 1을 낸다. 단일 `--provider`의 기존 응답 형식은 유지한다.
 
-### OpenRouter 연결
-
-환경 변수 `OPENROUTER_API_KEY`와 `OPENROUTER_MODEL`(`제공사/모델`)을 사용자 환경에 설정한다. 키는 저장소·설정 파일·명령 인자에 넣지 않는다. `--openrouter-model`은 이번 실행의 기본 모델을 정한다. 개별 `--model`·`--reviewer-model`이나 어댑터의 슬롯별 모델이 우선한다. [구조화된 출력](https://openrouter.ai/docs/guides/features/structured-outputs)을 지원하는 모델과 [데이터 수집 거부](https://openrouter.ai/docs/guides/routing/provider-selection)가 가능한 경로가 필요하다.
+### 작업 묶음 실행
 
 ```bash
-gusta work scout --prompt-file question.md --providers codex,openrouter --context src/index.mjs --dry-run
-gusta work run --work feature --providers codex,claude --reviewer-provider openrouter --dry-run
-gusta work run --work feature --providers codex,openrouter --reviewer-provider claude --dry-run
+gusta work run --work feature --providers codex,agy --reviewer-provider claude --dry-run
 gusta work run --work feature --status
 ```
 
 - 기존 작업 묶음에 저장된 검증 명령과 동시 실행 한도를 사용한다. `--dry-run`에서 슬롯별 담당자를 확인한 뒤 플래그를 빼면 실행한다. 리뷰어를 생략하면 첫 워커와 같은 도구를 사용하므로, 구현과 리뷰에 다른 도구를 원하면 `--reviewer-provider`를 지정한다. 조정자는 `--detach`로 맡긴 실행을 `--status`로 확인하고 `--stop`으로 중단할 수 있다.
-- Google과 OpenRouter는 조정자 설정 또는 `work scout`·`work run`의 명시적인 배정으로 사용한다. 기존 `agents` 자동 배정과 한도 대체에는 들어가지 않는다. 각 배정에 한 번씩 요청한다. 재배정과 리뷰도 과금될 수 있다. API 모델에 CLI의 `--effort`는 적용하지 않는다. 원격에 보낼 수 있는 자료만 지정한다.
-- Google과 OpenRouter 탐색은 질문과 `--context`로 이름을 지정한 HEAD의 텍스트 파일만 전송한다(반복 가능). 리뷰는 제출 커밋의 변경분과 해당 태스크의 규칙을 보낸다. 워커는 현재 태스크와 규칙, 수정 지시, `touches` 범위의 텍스트를 보낸다. 역할별 지침도 함께 보낸다.
-- OpenRouter에는 셸과 직접 파일 접근 권한을 주지 않는다. Google과 OpenRouter 워커는 현재 태스크 문서와 지정한 파일의 전체 교체안을 반환한다. 디렉터리를 지정하면 이미 추적 중인 파일만 대상이다. 새 파일은 `touches`에 파일 경로를 명시한다. 호스트가 경로·내용·변경 여부를 확인하고 작업 사본에 반영한 뒤 기존 검증 절차를 실행한다. 요청 크기는 지침과 스키마를 포함해 192 KiB 이내다. 파일은 최대 64개다. API 키·등록된 툴킷 비밀 값·일부 민감 경로를 검사하지만 모든 비밀을 식별할 수는 없다.
 
 ## 직접 설치하기
 
@@ -160,7 +150,7 @@ gusta check
 
 설치한 스킬과 `.gusta-lock.json`을 검토한 뒤 함께 커밋하세요. 새 작업 폴더에는 커밋한 파일만 들어갑니다. 설치 후에는 새 대화를 열어야 스킬을 쓸 수 있습니다.
 
-새 설치는 `all`(Claude 전용과 Codex를 포함한 여러 도구의 공용 스킬)을 씁니다. 범위를 좁힐 때는 `--agent claude`, `--agent codex`, `--agent both`(Claude와 Codex), `--agent shared`(공용) 중에서 고르세요. `agy`·`google`·`copilot`·`gemini`·`opencode`·`cursor`는 설치할 때 모두 `shared`를 가리키므로 같은 파일을 여러 번 설치하지 않습니다.
+새 설치는 `all`(Claude 전용과 Codex를 포함한 여러 도구의 공용 스킬)을 씁니다. 범위를 좁힐 때는 `--agent claude`, `--agent codex`, `--agent both`(Claude와 Codex), `--agent shared`(공용) 중에서 고르세요. `agy`·`copilot`·`gemini`·`opencode`·`cursor`는 설치할 때 모두 `shared`를 가리키므로 같은 파일을 여러 번 설치하지 않습니다.
 
 기존 프로젝트의 `install`과 `check`는 `.gusta-lock.json`에 기록된 도구만 대상으로 합니다. 공용 스킬만 추가하려면 `gusta install --agent shared`, 전부 추가하려면 `gusta install --agent all`을 실행하세요. 이후 `agent-block`과 `check`로 전체 설치를 확인하세요.
 

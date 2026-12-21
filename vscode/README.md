@@ -16,10 +16,9 @@ Open **Tasks** to delegate implementation or **Choices** to compare results. **A
 
 Click **Yammy** next to **Research** in Chat. If the project has no skills yet, use **Actions → Install skills**.
 
-Your selected **Google · agy**, **Claude** or **Codex** model coordinates Yammy. Set **Config → agents** for subagents. GUSTA routes research, implementation and independent review using the project's tool order, availability and task recommendations. OpenRouter is disabled in the VS Code picker.
+Your selected **Claude**, **Codex** or **Antigravity (agy)** model coordinates Yammy. Set **Config → agents** for subagents. GUSTA routes research, implementation and independent review using the project's tool order, availability and task recommendations.
 
-- With **Google · agy**, review the model, subagents and project permissions, then choose **Run with agy**. This opens a fresh agy session in your project without prior chat history. **Choices → Verify and apply** requires separate approval.
-- With **Claude** or **Codex**, choose **Edit** or **Bypass** access.
+- Choose **Edit** or **Bypass** access for the coordinator.
 
 Enter a time limit or focus, such as “Look for slow startup code for 30 minutes”, and press **Enter**. Send an empty request to use **Config → yammy-hours** and **yammy-level**. Click **Yammy** again to turn it off before sending. It switches off after one request.
 
@@ -62,11 +61,9 @@ In a multi-root workspace, select a folder before editing or running a command. 
 
 Click the conversation icon next to Tasks or run **GUSTA: Open Chat**. If you moved the primary sidebar to the right, the secondary sidebar follows your VS Code layout.
 
-Open **Coordinator**, pick Claude, Codex, Google or OpenRouter and choose a model. Claude and Codex suggestions come from the project machine. You can enter a model ID directly or keep the default. Changing the coordinator or model keeps your transcript and unsent draft. Switching providers resets the provider cache. On your next message, the new coordinator receives recent conversation context. Project and global settings stay unchanged. The chosen CLI must be installed and signed in on the project machine. OpenRouter uses `OPENROUTER_API_KEY` and either your chosen `owner/model` or `OPENROUTER_MODEL` there.
+Open **Coordinator**, pick Claude, Codex or Antigravity (agy) and choose a model. Model suggestions come from the project machine; agy lists `agy models` without their effort suffix. You can enter a model ID directly or keep the default. Changing the coordinator or model keeps your transcript and unsent draft. Switching providers resets the provider cache. On your next message, the new coordinator receives recent conversation context. Project and global settings stay unchanged. The chosen CLI must be installed and signed in on the project machine. For agy, install Antigravity CLI there and run `agy login`.
 
-For Google, install Antigravity CLI on the project machine and run `agy login`. Select **Google · agy** and wait for the spinner to clear while `agy models` loads your choices. You can use **Default** or enter an ID immediately. If the lookup fails, choose **Retry**. Switching coordinators or models in the same chat reuses the list.
-
-For Claude or Codex, review **Coordinator access** and select **Apply**. The suggested mode follows the project's `permission-mode` setting, which defaults to **Bypass**. In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **Edit** limits execution to Claude's `acceptEdits` or Codex's `workspace-write`. **Read only** keeps the coordinator read-only. Click the current mode below the input to change it. This choice does not change worker or research permissions.
+For every coordinator, review **Coordinator access** and select **Apply**. The suggested mode follows the project's `permission-mode` setting, which defaults to **Bypass**. In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **Edit** limits execution to Claude's `acceptEdits`, Codex's `workspace-write` or agy's sandboxed `accept-edits`. **Read only** keeps the coordinator read-only. Click the current mode below the input to change it. This choice does not change worker or research permissions.
 
 Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. Use **New chat** to start a separate conversation and **Chat history** to reopen a previous one. GUSTA saves successful conversations on the project machine. Commands, previews, shared reports and failed requests stay out of saved history. Your provider may keep its own history.
 

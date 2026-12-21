@@ -13,7 +13,7 @@ argument-hint: "[요청 또는 스킬 이름과 인자]"
 - 설치된 프로젝트는 진입 때 `gusta projects register`로 이 기기에 등록한다. 명령이 없으면 `npm install -g @haeram/gusta@latest` 또는 확장의 전역 설치를 안내한다.
 
 - `/gusta vision`은 gusta-create-architecture의 VISION 단계로 넘긴다. 새 프로젝트를 현재 폴더에서 시작하면 VISION부터 진행한다. 새 하위 폴더를 요청하면 `gusta new`를 쓴다.
-- 병렬 탐색·묶음 실행 또는 Google·OpenRouter에 명시적으로 탐색·구현·리뷰를 맡기는 요청은 gusta-manage-work로 넘긴다.
+- 병렬 탐색·묶음 실행 요청은 gusta-manage-work로 넘긴다.
 - Yammy 후보 조회·선택은 gusta-yammy로 넘긴다.
 - 첫 단어가 스킬 이름(`gusta-` 생략 가능)이고 나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다.
 - 인자가 없으면 바로 gusta-start로 넘긴다. "남은 작업 해줘"도 같다. 범위·기한은 보존한다.
