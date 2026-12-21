@@ -25,7 +25,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const { workspace, window, commands } = vscode
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, gallery, generation = 0, disposed = false
-  const blank = () => ({ conversations: [], messages: [], scouts: [], revision: 0, approval: null, canShare: false, active: false,
+  const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
     provider: null, connection: 'idle', error: '', partial: '' })
   let state = blank()
 
@@ -98,7 +98,6 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.active = true
         state.error = ''
         state.speaker = event.speaker || 'GUSTA'
-        state.scouts = []
         state.partial = ''
         if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
           append('GUSTA', state.approval.preview)
@@ -114,16 +113,11 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.partial = event.text
         post({ type: 'progress', generation, text: event.text })
         return
-      case 'scout':
-        state.scouts = state.scouts.filter(slot => slot.slot !== event.slot).concat(event).sort((a, b) => a.slot - b.slot)
-        break
       case 'answer':
         state.active = false
-        state.scouts = []
         state.partial = ''
         state.approval = event.approval
         state.canShare = event.canShare
-        state.nextRound = event.nextRound
         append(state.speaker, event.text, event.error)
         if (event.completed) {
           refresh()
