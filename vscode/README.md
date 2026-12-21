@@ -6,7 +6,7 @@ Install Git and Node.js 20+ with npm on the project machine. In a trusted window
 
 Choose **Actions → New Project** to create a Git repository under the selected folder. In an empty window, select a parent folder first. After the name, complete `spec/ssot/VISION.md` first. Describe the audience and problem, expected outcome and essential value. Confirm your answers or keep a draft, then choose a stack. Git initialization and the initial commit are automatic. The new project opens with its initial plan in `spec/ideation/initial.md`. **GUSTA: Registered Projects** shows local projects and their update results. Review and merge the local `gusta-update-<version>` branches created on CLI upgrades.
 
-Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question.
+Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question. While the coordinator works, chat shows what it is doing and for how long. Press Up and Down in the chat box to recall messages you sent.
 
 ![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 

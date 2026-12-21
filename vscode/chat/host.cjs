@@ -7,6 +7,8 @@ const { connectChat } = require('./channel.cjs')
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const tools = ['claude', 'codex', 'agy']
+// What the coordinator is doing, as src/chat-activity.mjs names it. Anything else shows as waiting.
+const activities = ['thinking', 'answering', 'reading', 'searching', 'editing', 'running', 'web', 'agent', 'tool']
 
 function chatPage(webview, vscode) {
   const directory = path.join(__dirname, 'view')
@@ -26,14 +28,15 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
-    provider: null, connection: 'idle', error: '', partial: '', cli: null })
+    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, cli: null })
   let state = blank()
 
   function render() {
     if (disposed) return
     const base = { type: 'state', language: language.value, trusted: workspace.isTrusted, multiple: folders().length > 1,
       folder: folder?.name ?? null, remote: folder?.uri.scheme === 'vscode-remote', generation }
-    post(base.trusted && folder ? { ...base, ...state } : base)
+    // Elapsed time, not a clock reading: a remote extension host's clock may differ from the view's.
+    post(base.trusted && folder ? { ...base, ...state, elapsed: state.active ? Date.now() - state.startedAt : 0 } : base)
   }
   function append(who, text, error = false) {
     if (!text) return
@@ -103,6 +106,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.error = ''
         state.speaker = event.speaker || 'GUSTA'
         state.partial = ''
+        state.activity = ''
+        state.startedAt = Date.now()
         if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
           append('GUSTA', state.approval.preview)
           append('user', event.text === '/approve' ? t('Approved', '실행 승인') : t('Cancelled', '제안 취소'))
@@ -115,11 +120,13 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       case 'progress':
         if (!state.active) return
         state.partial = event.text
-        post({ type: 'progress', generation, text: event.text })
+        state.activity = activities.includes(event.activity) ? event.activity : ''
+        post({ type: 'progress', generation, text: event.text, activity: state.activity })
         return
       case 'answer':
         state.active = false
         state.partial = ''
+        state.activity = ''
         state.approval = event.approval
         state.canShare = event.canShare
         append(state.speaker, event.text, event.error)
@@ -137,6 +144,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.connection = 'offline'
         state.active = false
         state.partial = ''
+        state.activity = ''
         state.approval = null
         state.canShare = false
         state.error = event.text
@@ -337,4 +345,4 @@ function registerChat({ context, vscode, cli, protocol, refresh, language }) {
   return { open, changeLanguage: controller.changeLanguage, async newChat() { await open(); await controller.newChat() } }
 }
 
-module.exports = { registerChat, chatController, chatPage }
+module.exports = { registerChat, chatController, chatPage, activities }

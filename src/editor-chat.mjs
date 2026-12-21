@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
+import { ACTIVITIES } from './chat-activity.mjs'
 import { yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
@@ -59,12 +60,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider ? await coordinatorSkill(root, provider) : {}
   let active, approval, disposed = false
-  let painted = 0
+  let painted = 0, shown
   const send = event => { if (!disposed) emit(event) }
-  function progress(text) {
-    if (!active || active.signal.aborted || Date.now() - painted < 75) return
+  // A new activity is sent at once. Text alone waits out the throttle.
+  function progress(text, activity) {
+    if (!active || active.signal.aborted || activity === shown && Date.now() - painted < 75) return
     painted = Date.now()
-    send({ type: 'progress', text: plain(text).slice(0, 12000) })
+    shown = activity
+    send({ type: 'progress', text: plain(text).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(root, requested)
   const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, inlinePreview: false, language: () => language, conversation })
@@ -163,6 +166,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
+    shown = undefined
     const { signal } = active
     send({ type: 'start', text: line, speaker })
     let text, error = false

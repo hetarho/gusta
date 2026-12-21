@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { providerEnvironment } from './agent-adapter.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
+import { chatActivity } from './chat-activity.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { readSettings } from './settings.mjs'
 import { translator } from './ui-language.mjs'
@@ -110,7 +111,7 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
       childEnv.GUSTA_YAMMY_ACCESS = bypass ? yammy['permission-mode'] : 'acceptEdits'
     }
     const child = spawn(provider, args, { cwd: root, env: childEnv, stdio: 'pipe', shell: false, windowsHide: true })
-    let failure, answer = '', partial = '', id, complete = false, denied = false
+    let failure, answer = '', partial = '', activity, id, complete = false, denied = false
     const closed = new Promise(resolve => {
       child.once('error', error => { failure = error })
       child.once('close', code => resolve(code))
@@ -131,11 +132,12 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
         let event
         try { event = JSON.parse(line) } catch { continue }
         if (!event || event.parent_tool_use_id) continue
+        const shown = partial, was = activity
+        activity = chatActivity(provider, event) ?? activity
         if (agy) {
           const step = event.event === 'step_update' && event.step_update
           if (step?.step_type === 'agent_response' && typeof step.text_delta === 'string') {
             partial = (partial + step.text_delta).slice(-12000)
-            progress(partial)
           } else if (event.event === 'result') {
             id = agyConversation(event)
             complete = event.result?.status === 'SUCCESS'
@@ -145,7 +147,6 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
         } else if (claude) {
           if (event.type === 'stream_event' && event.event?.delta?.type === 'text_delta') {
             partial += event.event.delta.text
-            progress(partial)
           } else if (event.type === 'result') {
             id = event.session_id
             complete = !event.is_error && event.subtype === 'success'
@@ -154,9 +155,9 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
           }
         } else if (event.type === 'thread.started') id = event.thread_id
         else if (event.type === 'item.completed' && event.item?.type === 'agent_message') {
-          answer = event.item.text
-          progress(answer)
+          answer = partial = event.item.text
         } else if (event.type === 'turn.completed') complete = true
+        if (partial !== shown || activity !== was) progress(partial, activity)
       }
       const code = await closed
       signal.throwIfAborted()

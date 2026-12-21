@@ -37,7 +37,10 @@ send({type:'system', text:'private event'})
 const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.' : '답변입니다.'
 if (agy) {
   const conversation_id = args.includes('--conversation') ? args[args.indexOf('--conversation') + 1] : 'example-conversation'
-  send({event:'step_update', step_update:{conversation_id, step_type:'agent_response', text_delta:'partial'}})
+  // A tool step carries its input and output: neither may reach the chat.
+  send({event:'step_update', step_update:{conversation_id, step_type:'tool', state:'ACTIVE', tool_name:'read_file', tool_info:{name:'read_file', parameters:{Path:'/private tool input'}}}})
+  send({event:'step_update', step_update:{conversation_id, step_type:'tool', state:'DONE', tool_name:'read_file', tool_info:{name:'read_file', output:'private tool output'}}})
+  send({event:'step_update', step_update:{conversation_id, step_type:'agent_response', state:'ACTIVE', text_delta:'partial'}})
   const structured = args.includes('--json-schema') ? { structured_output: {summary:'agy report', proposals:[]} } : {}
   send({event:'result', result:{conversation_id, status:'SUCCESS', response: answer, ...structured}})
 } else if (args.includes('--output-last-message')) {
@@ -46,11 +49,15 @@ if (agy) {
   send({type:'result', subtype:'success', is_error:false, structured_output:{summary:'claude report', proposals:[]}})
 } else if (prompt.endsWith('wait')) setInterval(()=>{}, 1000)
 else if (args.includes('--print')) {
-  send({type:'stream_event',event:{delta:{type:'text_delta', text:'partial'}}})
+  send({type:'stream_event',event:{type:'content_block_start',content_block:{type:'tool_use',name:'Read',input:{file_path:'/private tool input'}}}})
+  send({type:'user',message:{content:[{type:'tool_result',content:'private tool output'}]}})
+  send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text:'partial'}}})
   send({type:'result', subtype:'success', session_id:'example-session',
     result: answer})
 } else {
   send({type:'thread.started',thread_id:'example-thread'})
+  send({type:'item.started',item:{type:'command_execution', command:'private tool input'}})
+  send({type:'item.completed',item:{type:'command_execution', command:'private tool input', aggregated_output:'private tool output'}})
   send({type:'item.completed',item:{type:'agent_message', text:'답변입니다.'}})
   send({type:'turn.completed'})
 }

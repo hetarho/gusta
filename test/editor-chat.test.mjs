@@ -123,7 +123,7 @@ test('streaming coordinator resumes, isolates local data and receives a local re
   assert.equal((await calls()).length, 2)
   await send('/share')
   assert.match((await calls()).at(-1).prompt, /T001/)
-  assert.doesNotMatch(JSON.stringify(events), /private log|private event/)
+  assert.doesNotMatch(JSON.stringify(events), /private log|private event|private tool/)
   const request = send('wait')
   for (let attempt = 0; (await calls()).length < 4; attempt++) {
     assert.ok(attempt < 200, 'CLI never received request')
@@ -159,6 +159,28 @@ test('the project host offers model IDs only and keeps an explicit model across 
     await send('two')
     const selected = () => calls().then(rows => rows.slice(-2).map(({ args }) => args[args.indexOf('--model') + 1]))
     assert.deepEqual(await selected(), [model, model])
+    session.dispose()
+  }
+})
+
+test('progress names what each coordinator is doing, never its tool input or output', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  await fakeCoordinator(root, 'agy')
+  const expected = {
+    claude: ['thinking', 'reading', 'thinking', 'answering'], codex: ['running', 'thinking', 'answering'], agy: ['reading', 'thinking', 'answering'],
+  }
+  for (const provider of ['claude', 'codex', 'agy']) {
+    const session = await editorChat({ ...setup, env, provider })
+    t.after(() => session.dispose())
+    const from = events.length
+    await session.receive({ type: 'send', text: 'look around' })
+    const turn = events.slice(from)
+    assert.deepEqual(turn.filter(e => e.type === 'progress').map(e => e.activity), expected[provider], provider)
+    assert.equal(turn.at(-1).text, '답변입니다.')
+    assert.doesNotMatch(JSON.stringify(turn), /private tool|read_file|Read\b|command_execution/)
     session.dispose()
   }
 })

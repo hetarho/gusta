@@ -1,5 +1,25 @@
 # Changelog
 
+## VS Code 0.3.16
+
+Released: 2026-12-21.
+
+- While the coordinator works, chat says what it is doing (thinking, reading files, running a command, writing the answer) and how long the turn has run. Before this, agy showed only “Waiting for a response…” until its first words, often for 20 seconds or more. The activity needs GUSTA 0.24.4 on the project machine. An older CLI shows the elapsed time only.
+- Up and Down in the chat box recall the messages you sent, as in a terminal. Past the newest one, your unsent draft comes back. In a message of several lines, the arrows move the caret until it reaches the first or last line.
+
+## 0.24.4
+
+Released: 2026-12-21.
+
+- `gusta chat --stdio` reports what the coordinator is doing with each progress update: thinking, reading, searching, editing, running a command, checking the web, working with an agent, using another tool or writing the answer. Tool names, inputs and outputs stay with the coordinator. The terminal chat shows the same activity in its hint line.
+- Lint reports a repeated `##` section in SSOT, STATE and task files as a structure error. Before this, the second section hid the first one's problems from lint while briefs still read both.
+- A `\|` inside a STATE or task table cell no longer splits the row.
+- `vibe task start` and `vibe task done` write `st` wherever it sits in a task's quote line, and rewrite the last one when the line repeats it.
+- STATE's `## next` drops closed tasks and replaces the generated line even when the line has trailing or repeated spaces.
+- Chat counts its 24,000-character limit on the typed text, not on the `[Image N]` labels added for pasted images.
+- `gusta migrate` no longer flags tasks parked by the current adapter input cap as old workarounds.
+- `vibe brief` parses each block's references once, and log sorting skips locale collation.
+
 ## VS Code 0.3.15
 
 Released: 2026-12-21.

@@ -80,6 +80,37 @@ function updateComposer() {
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
   $('#share').hidden = busy || !state.provider || !state.canShare
 }
+// The waiting line names what the coordinator is doing and how long the turn has run.
+const ACTIVITY = {
+  thinking: ['Thinking', '생각하는 중'], answering: ['Writing the answer', '답변을 쓰는 중'],
+  reading: ['Reading files', '파일을 읽는 중'], searching: ['Searching', '찾는 중'], editing: ['Editing files', '파일을 고치는 중'],
+  running: ['Running a command', '명령을 실행하는 중'], web: ['Checking the web', '웹을 확인하는 중'],
+  agent: ['Working with an agent', '에이전트와 작업하는 중'], tool: ['Using a tool', '도구를 쓰는 중'],
+}
+let since = 0, ticker = null
+function duration(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000)), minutes = Math.floor(seconds / 60)
+  return minutes ? t(minutes + 'm ' + seconds % 60 + 's', minutes + '분 ' + seconds % 60 + '초') : t(seconds + 's', seconds + '초')
+}
+function showWaiting() {
+  const words = Object.hasOwn(ACTIVITY, state.activity ?? '') && ACTIVITY[state.activity]
+  const label = words ? t(...words) : state.speaker === 'GUSTA' ? t('Working', '처리 중') : t('Waiting for a response', '답변을 기다리는 중')
+  // Only the activity is announced. The ticking time stays out of the live region.
+  if ($('#waiting .activity').textContent !== label + '…') $('#waiting .activity').textContent = label + '…'
+  $('#waiting .elapsed').textContent = ' · ' + duration(Date.now() - since)
+}
+function trackWaiting(active, elapsed) {
+  if (!active) {
+    since = 0
+    clearInterval(ticker)
+    ticker = null
+    return
+  }
+  since ||= Date.now() - (Number(elapsed) || 0)
+  ticker ??= setInterval(showWaiting, 1000)
+  showWaiting()
+}
+
 function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
 function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
 
@@ -175,6 +206,35 @@ function addImages(files) {
   })
 }
 
+// Up and Down recall sent messages, as in a terminal. They survive a hidden or reloaded view.
+// Past the newest entry the unsent draft comes back.
+let sent = (vscode.getState?.()?.sent ?? []).filter(text => typeof text === 'string')
+let recalled = -1, draft = ''
+function remember(text) {
+  if (!text) return
+  sent = sent.filter(entry => entry !== text).concat(text).slice(-100)
+  while (sent.length > 1 && sent.reduce((size, entry) => size + entry.length, 0) > 200000) sent.shift()
+  vscode.setState?.({ ...vscode.getState?.(), sent })
+  recalled = -1
+  draft = ''
+}
+function recall(step) {
+  const { value, selectionStart: start, selectionEnd: end } = input
+  if (start !== end) return false
+  if (step < 0 ? value.slice(0, start).includes('\n') : value.slice(end).includes('\n')) return false
+  const next = recalled < 0 ? (step < 0 ? sent.length - 1 : -1) : recalled + step
+  if (next < 0) return step < 0 && recalled >= 0
+  if (recalled < 0) draft = value
+  recalled = next < sent.length ? next : -1
+  input.value = recalled < 0 ? draft : sent[recalled]
+  // Keep the caret where the next press continues: a long entry opens at its top going up.
+  const caret = step < 0 && input.value.includes('\n') ? 0 : input.value.length
+  input.setSelectionRange?.(caret, caret)
+  hint('')
+  updateComposer()
+  return true
+}
+
 const picker = agentPicker(), gallery = choiceGallery(), panel = workPanel(), menus = chatMenus()
 
 function setComposerMode(next) {
@@ -250,7 +310,7 @@ function render(next) {
   $('#waiting').hidden = !state.active
   $('#waiting strong').textContent = names[state.speaker] || 'GUSTA'
   $('#waiting .partial').textContent = state.partial
-  $('#waiting small').textContent = state.speaker === 'GUSTA' ? t('Working…', '처리 중…') : t('Waiting for a response…', '답변을 기다리는 중…')
+  trackWaiting(state.active, state.elapsed)
   updateComposer()
   if (stick) scrollEnd()
   if ((done || reset || !changed && state.connection === 'ready' && !state.messages.length) && !$('#chat').hidden && !$('#picker').open) input.focus()
@@ -277,6 +337,7 @@ function submit(text, fromInput = false, expectedDecision) {
   }
   send('submit', { text, expectedDecision, ...(images.length ? { images } : {}) })
   if (fromInput) {
+    remember(text)
     input.value = ''
     clearImages()
     mode = 'chat'
@@ -300,6 +361,8 @@ window.addEventListener('message', event => {
   if (message.type === 'progress' && message.generation === state.generation) {
     const stick = nearEnd()
     $('#waiting .partial').textContent = message.text
+    state.activity = message.activity
+    if (state.active) showWaiting()
     if (stick) scrollEnd()
   }
 })
@@ -321,7 +384,7 @@ $('#share').onclick = () => submit('/share ' + t('Summarize this result and sugg
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })
 $('#reject').onclick = () => send('decision', { id: state.approval?.id, approve: false })
 $('#submit').onclick = () => state.active ? send('interrupt') : submit(input.value, true)
-input.oninput = () => { hint(''); updateComposer() }
+input.oninput = () => { recalled = -1; hint(''); updateComposer() }
 // Paste or drop images as in the agent CLIs. They go with the next message.
 const imageFiles = list => [...(list ?? [])].filter(file => file.type.startsWith('image/'))
 input.onpaste = event => {
@@ -349,5 +412,8 @@ input.onkeydown = e => {
     e.preventDefault()
     submit(input.value, true)
   } else if (e.key === 'Escape' && state.active) send('interrupt')
+  else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (recall(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault()
+  }
 }
 send('ready')

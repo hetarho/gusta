@@ -65,6 +65,7 @@ code {padding:1px 3px}
 .copy {margin-left:auto;color:var(--dim);font-size:.91em}
 #waiting small,.hint {color:var(--dim);font-size:.88em}
 #waiting small:before {content:"";width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;background:var(--accent);animation:pulse 1.4s ease-in-out infinite alternate}
+#waiting .elapsed {font-variant-numeric:tabular-nums}
 @keyframes pulse {to {opacity:.3}}
 #approval {display:flex;flex-direction:column;background:var(--hover);border:1px solid var(--edge);margin:5px 10px 12px;border-radius:9px;padding:10px;max-height:82%;min-height:0}
 #approval pre {min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95em;line-height:1.55;scrollbar-gutter:stable}

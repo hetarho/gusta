@@ -1,37 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { runInNewContext } from 'node:vm'
-
-const script = readFileSync(new URL('../vscode/chat/view/main.js', import.meta.url), 'utf8')
-
-// Drive the real composer against the same state messages the host posts.
-function composer() {
-  const nodes = new Map(), sent = []
-  const $ = selector => {
-    if (!nodes.has(selector)) nodes.set(selector, {
-      dataset: {}, value: '', focus() {}, close() {}, setAttribute() {}, replaceChildren() {},
-      click() { if (!this.disabled) this.onclick() },
-    })
-    return nodes.get(selector)
-  }
-  let receive, choose, opened = 0
-  const panel = () => ({ sync() {}, openTasks() { opened++ } })
-  runInNewContext(script, {
-    document: { querySelector: $, querySelectorAll: () => [] },
-    window: { addEventListener: (_, listener) => { receive = listener } },
-    acquireVsCodeApi: () => ({ postMessage: message => sent.push(message) }),
-    agentPicker: () => ({ reset() {}, open(current, save) { choose = save } }),
-    choiceGallery: panel, chatMenus: panel, workPanel: panel, showAgent() {}, modeName() {},
-    localTool: provider => ['claude', 'codex', 'agy'].includes(provider), t: en => en, localize() {},
-  })
-  const render = extra => receive({ data: { type: 'state', generation: 1, connection: 'ready', trusted: true, folder: 'project',
-    language: 'en', provider: 'codex', access: 'acceptEdits', defaultAccess: 'bypass', messages: [], ...extra } })
-  render()
-  const input = $('#input')
-  const enter = () => input.onkeydown({ key: 'Enter', preventDefault() {} })
-  return { $, input, render, enter, select: choice => choose(choice), opened: () => opened, requests: () => sent.filter(m => m.type === 'submit').map(m => m.text) }
-}
+import { composer } from './helpers/webview-composer.mjs'
 
 test('Yammy toggles without sending, keeps the draft and applies only to one submission', () => {
   const { $, input, enter, render, requests } = composer()

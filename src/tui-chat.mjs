@@ -1,6 +1,7 @@
 import { workPicker } from './tui-work.mjs'
 import { embeddedChat } from './embedded-chat.mjs'
 import { toolLabel } from './providers.mjs'
+import { activityLabel } from './chat-activity.mjs'
 
 export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open, thread, snapshot, controls }) {
   const { t } = ui
@@ -16,10 +17,13 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
   }
   const chat = embeddedChat({ root, orchestrator: provider, model, skill, env, progress, conversation: thread, language: () => ui.language })
   let prefix = '', painted = 0
-  function progress(text) {
+  const working = activity => (activityLabel(activity, t) ?? t('Working', '진행 중')) + t('…    Esc to interrupt', '…    Esc 중단')
+  function progress(text, activity) {
     if (ui.done || !ui.abort || ui.abort.signal.aborted) return
-    if (Date.now() - painted < 60) return
+    const hint = working(activity)
+    if (hint === page.hint && Date.now() - painted < 60) return
     painted = Date.now()
+    page.hint = hint
     page.content = prefix + text.slice(0, 12000)
     ui.redraw?.()
   }
@@ -111,7 +115,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     const speaker = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) ? provider : 'GUSTA'
     prefix = history + author('user') + line + '\n\n' + author(speaker)
     page.content = prefix
-    page.hint = t('Working…    Esc to interrupt', '진행 중…    Esc 중단')
+    page.hint = working()
     ui.redraw?.()
     try {
       const result = await chat.turn(line, controller.signal, expectedDecision)
