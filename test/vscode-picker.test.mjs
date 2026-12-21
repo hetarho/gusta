@@ -5,10 +5,10 @@ import { runInNewContext } from 'node:vm'
 
 const source = readFileSync(new URL('../vscode/chat/view/picker.js', import.meta.url), 'utf8')
 
-test('the picker offers every agent CLI, waits for one model lookup and applies the chosen model', () => {
+test('the picker opens at the coordinator button, offers every agent CLI, waits for one model lookup and applies the chosen model', () => {
   const nodes = new Map(), requests = []
   const element = () => ({
-    dataset: {}, children: [], classList: { toggle() {} },
+    dataset: {}, children: [], style: {}, classList: { toggle() {} }, removeAttribute() {}, getBoundingClientRect: () => ({ width: 0 }),
     setAttribute(key, value) { this[key] = value },
     append(...items) { this.children.push(...items) },
     replaceChildren() { this.children = [] },
@@ -20,12 +20,17 @@ test('the picker offers every agent CLI, waits for one model lookup and applies 
     return nodes.get(selector)
   }
   const picker = runInNewContext(source + '\nagentPicker()', {
-    $, element, document: { createElementNS: element }, t: en => en,
+    $, element, document: { createElementNS: element }, t: en => en, innerWidth: 400, innerHeight: 700, addEventListener() {},
     state: { messages: [], modelSelection: true },
     names: { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }, send: (type, data) => requests.push({ type, ...data }),
   })
   let choice
+  // The coordinator button sits at the bottom left: the popover opens just above it.
+  $('#provider').getBoundingClientRect = () => ({ left: 12, top: 640, bottom: 668, width: 90 })
+  $('#picker').offsetWidth = 360
   picker.open({ provider: 'claude' }, value => { choice = value })
+  const { left, top, bottom, maxHeight } = $('#picker').style
+  assert.deepEqual({ left, top, bottom, maxHeight }, { left: '12px', top: 'auto', bottom: '66px', maxHeight: '626px' })
   const [claude, codex, agy] = $('#tools').children
   assert.equal($('#tools').children.length, 3)
   assert.ok(!claude.disabled && !codex.disabled && !agy.disabled)

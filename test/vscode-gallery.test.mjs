@@ -14,7 +14,8 @@ const saved = { id: 'yammy:sample', kind: 'yammy', revision: 'a'.repeat(64), sel
 // Exercise the gallery and the real composer together without a VS Code window.
 function open(group = saved, language = 'en', others = []) {
   const element = (tag, text, style) => ({
-    tag, text, style, items: [], classList: { toggle() {} }, setAttribute() {}, prepend() {},
+    tag, text, style, items: [], classList: { toggle() {} }, setAttribute() {}, prepend() {}, focus() {},
+    showModal() { this.open = true }, close() { this.open = false },
     append(...items) { this.items.push(...items) }, replaceChildren() { this.items = [] },
   })
   const nodes = new Map(), calls = []
@@ -37,7 +38,16 @@ function open(group = saved, language = 'en', others = []) {
   return { button, reply, calls, context, $, view }
 }
 const all = (node, match) => !node ? [] : [...(match(node) ? [node] : []), ...(node.items ?? []).flatMap(item => all(item, match))]
-const press = ({ $ }, text) => all($('#cards'), node => node.text === text)[0].onclick()
+// The confirmation sheet holds every write until the person accepts it.
+const accept = ({ $ }, why) => {
+  assert.equal($('#confirm').open, true)
+  if (why !== undefined) $('#whyInput').value = why
+  $('#confirm form').onsubmit({ preventDefault() {} })
+}
+const press = (view, text) => {
+  all(view.$('#cards'), node => node.text === text)[0].onclick()
+  if (view.$('#confirm').open) accept(view)
+}
 
 for (const kind of ['yammy', 'sketch', 'showcase']) {
   test(kind + ' continuation confirms the saved revision and preserves the composer', () => {
@@ -126,7 +136,14 @@ test('a pending set asks its question and saves the option chosen on its card', 
   const choices = () => all($('#cards'), node => node.style === 'choose')
   assert.deepEqual(choices().map(node => [node.text, node.disabled]), [['Choose this', false], ['Choose this', false]])
   choices()[1].onclick()
-  assert.deepEqual([calls[1].action, calls[1].id, calls[1].revision, [...calls[1].selected]], ['select', group.id, group.revision, ['two']])
+  assert.equal(calls.length, 1, 'nothing is sent while the sheet is open')
+  assert.deepEqual(all($('#confirmOptions'), node => node.text === 'other').length, 1)
+  $('#confirmCancel').onclick()
+  assert.deepEqual([$('#confirm').open, calls.length], [false, 1])
+  choices()[1].onclick()
+  accept({ $ }, ' clear flow ')
+  assert.deepEqual([calls[1].action, calls[1].id, calls[1].revision, [...calls[1].selected], calls[1].why],
+    ['select', group.id, group.revision, ['two'], 'clear flow'])
   view.receive({ request: calls[1].request, result: { groups: [{ ...group, selected: ['two'], revision: 'b'.repeat(64) }] } })
   assert.deepEqual(choices().map(node => [node.text, node.disabled]), [['Choose this', false], ['Chosen', true]])
   assert.equal($('#saveBar').items.find(node => node.style === 'primary').text, 'Apply and continue')
