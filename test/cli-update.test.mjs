@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm, symlink, realpath } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, symlink, realpath, readdir, rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { checkUpdate, installUpdate, shadowingCLI } from '../src/cli-update.mjs'
+import { installLock } from '../src/install-lock.mjs'
 
 const config = { current: '1.9.9', env: {} }
 const release = (version, available = true) => async (url, options) => {
@@ -72,11 +73,35 @@ test('only the matched global binary updates its exact version and installation 
   const info = await check()
   assert.equal(info.automatic, true)
   const calls = []
-  const exec = async (...args) => { calls.push(args); await version('1.10.0') }
-  await assert.rejects(installUpdate({ ...info, latest: '2.0.0 --other' }, { dir, exec }))
-  await assert.rejects(installUpdate(info, { dir, exec: async () => {} }), /verify/)
-  assert.deepEqual(await installUpdate(info, { dir, exec }), { version: '1.10.0' })
-  await assert.rejects(installUpdate(info, { dir, exec }))
+  const exec = async (...args) => { calls.push(args); await new Promise(resolve => setTimeout(resolve, 20)); await version('1.10.0') }
+  const lock = run => installLock(run, { dir: path.join(prefix, 'install.lock'), pause: 2 })
+  await assert.rejects(installUpdate({ ...info, latest: '2.0.0 --other' }, { dir, exec, lock }))
+  await assert.rejects(installUpdate(info, { dir, exec: async () => {}, lock }), /verify/)
+  // Two windows accept the same update. The second waits, finds it installed and leaves npm alone.
+  // By default they meet in the machine's own folder.
+  const prior = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(prefix, 'config')
+  t.after(() => { if (prior === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = prior })
+  assert.deepEqual(await Promise.all([installUpdate(info, { dir, exec }), installUpdate(info, { dir, exec })]), [{ version: '1.10.0' }, { version: '1.10.0' }])
+  assert.equal(calls.length, 1)
+  assert.deepEqual(await readdir(path.join(prefix, 'config/gusta/install.lock')), [])
+  // While npm in another window swaps the package, this one waits instead of reading a missing installation.
+  await version(config.current)
+  let started
+  const retired = new Promise(resolve => { started = resolve })
+  const swapping = lock(async () => {
+    await rename(dir, dir + ' retired')
+    started()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await rename(dir + ' retired', dir)
+    await version('1.10.0')
+  })
+  await retired
+  assert.deepEqual(await installUpdate(info, { dir, exec, lock }), { version: '1.10.0' })
+  await swapping
+  assert.equal(calls.length, 1)
+  await version('1.9.0')
+  await assert.rejects(installUpdate(info, { dir, exec, lock }), /Check the current installation/)
   assert.equal(calls.length, 1)
   assert.equal(calls[0][0], 'npm')
   assert.deepEqual(calls[0][1], ['install', '--global', '--prefix', prefix, '--ignore-scripts', '--no-audit',

@@ -211,7 +211,9 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
       await remote.terminal(folder.uri, installAndSetup)
       return false
     }
-    cli = await runtime.install()
+    // Another window may be installing too. Two global npm installs at once leave no CLI.
+    const { installLock } = await load('install-lock')
+    cli = await installLock(() => runtime.install())
     refresh()
     if (offerSetup && await (await globalModule('onboarding')).needsSetup()) await setup()
     await window.showInformationMessage(t('Global CLI ready. Reconnect chat to use the new version.', '전역 CLI가 준비되었습니다. 대화를 다시 연결하면 새 버전이 적용됩니다.'))

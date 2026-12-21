@@ -222,6 +222,33 @@ test('version maintenance isolates staged changes, skips conflicts and never rep
   assert.equal((await registeredProjects())[0].update.status, 'failed')
 })
 
+test('CLIs updating the same projects at once report one update branch each and no failure', async t => {
+  const parent = await isolated(t)
+  const version = (await getPackageInfo()).version
+  const roots = []
+  for (const name of ['first', 'second']) {
+    const { root } = await create(parent, name)
+    const lock = JSON.parse(await read(root, '.gusta-lock.json'))
+    lock.packageVersion = '0.0.1'
+    for (const agent of Object.keys(lock.agentVersions)) lock.agentVersions[agent] = '0.0.1'
+    await writeFile(path.join(root, '.gusta-lock.json'), JSON.stringify(lock))
+    await git(root, 'add', '-A')
+    await git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'prior')
+    roots.push(root)
+  }
+  // Two sessions in two projects start the upgraded CLI together: each updates every registered project.
+  const runs = await Promise.all([updateProjects(), updateProjects(), updateProjects()])
+  for (const [index, root] of roots.entries()) {
+    const results = runs.map(run => run.projects.find(project => project.root === root))
+    assert.deepEqual(results.map(result => result.error), [undefined, undefined, undefined])
+    assert.deepEqual(results.map(result => result.status).sort(), ['created', 'existing', 'existing'])
+    const commit = await git(root, 'rev-parse', 'gusta-update-' + version)
+    assert.deepEqual(results.map(result => result.commit), [commit, commit, commit])
+    assert.equal((await registeredProjects())[index].update.branch, 'gusta-update-' + version)
+  }
+  assert.deepEqual(runs.map(run => run.ok), [true, true, true])
+})
+
 test('first launch asks once, permits cancellation and creates a child under the selected directory', async t => {
   const parent = await isolated(t)
   const menu = () => createMenu({ targetRoot: parent, onboard: true, choiceRequest: async () => ({ groups: [] }) })

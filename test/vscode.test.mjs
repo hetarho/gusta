@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -72,8 +72,14 @@ test('VS Code requires a confirmed global install, guides setup and creates from
   let installs = 0
   const { commands, workspace, views, answers, actions, temporary } = await host(t, true, undefined, {
     find: async () => undefined,
-    install: async () => { installs++; return path.join(pkg, 'bin/gusta.mjs') },
+    install: async () => {
+      installs++
+      // Another window installing now waits for this turn: two global npm installs at once leave no CLI.
+      assert.deepEqual((await readdir(lock)).length, 1)
+      return path.join(pkg, 'bin/gusta.mjs')
+    },
   })
+  const lock = path.join(temporary, 'config/gusta/install.lock')
   workspace.workspaceFolders.length = 0
   assert.equal((await views['gusta.tasks'].getChildren())[0].command.command, 'gusta.installGlobal')
   await commands['gusta.newProject']()
@@ -81,6 +87,7 @@ test('VS Code requires a confirmed global install, guides setup and creates from
   answers.push('Install global CLI', 'English', 'codex', 'codex,claude', 'acceptEdits', 'Save')
   await commands['gusta.installGlobal']()
   assert.equal(installs, 1)
+  assert.deepEqual(await readdir(lock), [])
   assert.equal(await readSetting({ root: temporary }, 'agents'), 'codex,claude')
   answers.push([{ fsPath: temporary }], 'new folder', 'slow feedback', 'first idea & literal', 'clarity', 'Confirm VISION', 'undecided')
   await commands['gusta.newProject']()

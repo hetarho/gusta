@@ -1,5 +1,18 @@
 # Changelog
 
+## VS Code 0.3.17
+
+Released: 2026-12-22.
+
+- **Install GUSTA CLI** and **Update GUSTA CLI** wait for an install that another window is already running. Before this, accepting the update in two project windows at once ran npm twice over the same files: installs failed, and the `gusta` command could be gone until you installed it again.
+
+## 0.24.5
+
+Released: 2026-12-22.
+
+- Starting `gusta` in two projects at once right after a CLI update no longer marks their updates as failed. Each start prepares the update branch of every registered project, and the one that lost the race recorded `reference already exists` although the branch was there. It now reports that branch, as `gusta projects list` shows.
+- **Update now** in the terminal waits for an install already running in another terminal or in VS Code. When that install brought the offered version, it reports success without running npm again.
+
 ## VS Code 0.3.16
 
 Released: 2026-12-21.

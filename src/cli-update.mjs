@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { installLock } from './install-lock.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
 const name = '@haeram/gusta'
@@ -82,15 +83,23 @@ export async function checkUpdate({
   } catch { return null }
 }
 
-export async function installUpdate(info, { dir = root, exec = promisify(execFile) } = {}) {
-  const prefix = await globalPrefix(dir)
-  const version = async () => JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8')).version
-  if (!prefix || !info.automatic || !newer(info.latest, info.current) || await version() !== info.current) {
-    throw new Error('Check the current installation before updating.')
-  }
-  await exec('npm', installArgs(prefix, info.latest), { cwd: homedir(), timeout: 120000, windowsHide: true })
-  if (await version() !== info.latest) throw new Error('Could not verify the installed version.')
-  // The running module still belongs to the old release. Use the new install for its skills.
-  if (dir === root) await exec(process.execPath, [path.join(dir, 'bin/gusta-maintain.mjs')], { cwd: homedir(), windowsHide: true })
-  return { version: info.latest }
+export async function installUpdate(info, { dir = root, exec = promisify(execFile), lock = installLock } = {}) {
+  const refuse = () => { throw new Error('Check the current installation before updating.') }
+  if (!info.automatic || !newer(info.latest, info.current)) refuse()
+  // Read the installation only inside the lock: npm in another window takes the package away
+  // and puts the new one in its place.
+  return lock(async () => {
+    const prefix = await globalPrefix(dir)
+    const version = async () => JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8')).version
+    const installed = prefix && await version()
+    // Nothing to install when the other window brought the version offered here.
+    if (installed !== info.latest) {
+      if (installed !== info.current) refuse()
+      await exec('npm', installArgs(prefix, info.latest), { cwd: homedir(), timeout: 120000, windowsHide: true })
+      if (await version() !== info.latest) throw new Error('Could not verify the installed version.')
+    }
+    // The running module still belongs to the old release. Use the new install for its skills.
+    if (dir === root) await exec(process.execPath, [path.join(dir, 'bin/gusta-maintain.mjs')], { cwd: homedir(), windowsHide: true })
+    return { version: info.latest }
+  })
 }

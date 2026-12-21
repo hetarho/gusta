@@ -37,13 +37,16 @@ async function prepare(root, scratch, version) {
   // The coordination branch can already occupy refs/heads/gusta.
   const branch = 'gusta-update-' + version
   const ref = 'refs/heads/' + branch
-  const existing = await git(['for-each-ref', '--format=%(refname) %(objectname)', ref])
-  const commitId = existing.split('\n').find(row => row.startsWith(ref + ' '))?.split(' ')[1]
-  if (commitId) {
+  async function published() {
+    const existing = await git(['for-each-ref', '--format=%(refname) %(objectname)', ref])
+    const commitId = existing.split('\n').find(row => row.startsWith(ref + ' '))?.split(' ')[1]
+    if (!commitId) return
     const installed = await git(['cat-file', 'blob', commitId + ':' + LOCK_FILE]).catch(() => null)
     if (JSON.parse(installed)?.packageVersion !== version) throw new Error('Branch name in use: ' + branch)
     return { status: 'existing', branch, commit: commitId }
   }
+  const earlier = await published()
+  if (earlier) return earlier
   const objects = path.resolve(root, await git(['rev-parse', '--git-path', 'objects']))
   const type = await git(['rev-parse', '--show-object-format'])
   await gitAt(scratch)(['init', '--quiet', '--template=', '--object-format=' + type])
@@ -101,8 +104,14 @@ async function prepare(root, scratch, version) {
   await work(['--literal-pathspecs', 'add', '-f', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], paths(changed))
   const tree = await work(['write-tree'])
   const commit = await work(['commit-tree', tree, '-p', base, '-m', 'Update GUSTA to ' + version])
-  // An empty old value means create only, including when two CLIs race.
-  await git(['update-ref', ref, commit, ''])
+  // An empty old value means create only. Every started CLI updates all registered projects,
+  // so two sessions race here: the one that loses reports the branch the other made.
+  try { await git(['update-ref', ref, commit, '']) }
+  catch (error) {
+    const winner = await published()
+    if (!winner) throw error
+    return winner
+  }
   return { status: 'created', branch, base, commit }
 }
 
