@@ -90,29 +90,42 @@ function updateComposer() {
 
 // A null position follows the latest reply. Hidden panels have no usable scroll range.
 const jumpLatest = $('#jumpLatest')
-let readingTop = null, restoreScroll = false
+let readingTop = null, lastScroll = null
 function chatVisible() {
   return !document.hidden && !$('#chat').hidden && historyBox.clientHeight > 0 &&
     historyBox.clientWidth !== 0 && historyBox.scrollHeight > 0
 }
-function syncChatScroll(scrolled = false) {
+// A scroll event can trail a host message or a resize. Read movement before
+// changing the transcript, ignoring events from our own last scroll.
+function captureChatScroll() {
+  if (!lastScroll || !chatVisible()) return
+  const { scrollTop, clientHeight, scrollHeight } = historyBox
+  if (scrollTop === lastScroll.top) return
+  const returned = scrollTop > lastScroll.top && Math.abs(scrollTop - lastScroll.end) <= 1
+  readingTop = returned || scrollHeight - clientHeight - scrollTop <= 1 ? null : scrollTop
+}
+function syncChatScroll() {
   if (!chatVisible()) {
-    restoreScroll = jumpLatest.hidden = true
-    return
-  }
-  if (!state.active && !state.messages?.length) {
-    readingTop = null
+    lastScroll = null
     jumpLatest.hidden = true
     return
   }
-  if (restoreScroll || !scrolled && readingTop === null) historyBox.scrollTop = readingTop ?? historyBox.scrollHeight
-  restoreScroll = false
+  if (!state.active && !state.messages?.length) {
+    readingTop = lastScroll = null
+    jumpLatest.hidden = true
+    return
+  }
+  if (!lastScroll || readingTop === null) historyBox.scrollTop = readingTop ?? historyBox.scrollHeight
   // scrollTop can be fractional while the element dimensions are rounded.
-  const remaining = historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop
-  readingTop = remaining > 1 ? historyBox.scrollTop : null
+  lastScroll = { top: historyBox.scrollTop, end: historyBox.scrollHeight - historyBox.clientHeight }
+  readingTop = lastScroll.end - lastScroll.top > 1 ? lastScroll.top : null
   jumpLatest.hidden = readingTop === null
 }
-historyBox.onscroll = () => syncChatScroll(true)
+function refreshChatScroll() {
+  captureChatScroll()
+  syncChatScroll()
+}
+historyBox.onscroll = refreshChatScroll
 jumpLatest.onclick = () => {
   if (jumpLatest.hidden || !chatVisible()) return
   if (document.activeElement === jumpLatest) {
@@ -122,9 +135,9 @@ jumpLatest.onclick = () => {
   readingTop = null
   syncChatScroll()
 }
-document.addEventListener?.('visibilitychange', () => syncChatScroll())
-if (typeof ResizeObserver === 'function') new ResizeObserver(() => syncChatScroll()).observe(historyBox)
-else window.addEventListener('resize', () => syncChatScroll())
+document.addEventListener?.('visibilitychange', refreshChatScroll)
+if (typeof ResizeObserver === 'function') new ResizeObserver(refreshChatScroll).observe(historyBox)
+else window.addEventListener('resize', refreshChatScroll)
 
 // Each image is fitted on this machine to the size the CLI accepts in one frame.
 // The long edge stays within what the coordinators read at full detail.
@@ -229,7 +242,6 @@ function setComposerMode(next) {
 
 function render(next) {
   const reset = state.generation !== next.generation
-  if (reset) readingTop = null
   const changed = state.language !== next.language
   if (changed) {
     localize(next.language)
@@ -245,6 +257,7 @@ function render(next) {
     if (!keepDraft || mode !== 'yammy') mode = 'chat'
     keepDraft = false
     pending = false
+    readingTop = null
     picker.reset()
     $('#thread').replaceChildren()
     delete $('#thread').dataset.revision
@@ -334,7 +347,10 @@ function submit(text, fromInput = false, expectedDecision) {
 
 window.addEventListener('message', event => {
   const message = event.data
-  if (message.type === 'state') render(message)
+  if (message.type === 'state') {
+    captureChatScroll()
+    render(message)
+  }
   if (message.type === 'focus') panel.chat()
   if (message.generation === state.generation) {
     if (message.type === 'models') picker.receive(message.models)
@@ -345,6 +361,7 @@ window.addEventListener('message', event => {
     if (message.type === 'completed') panel.completed(message)
   }
   if (message.type === 'progress' && message.generation === state.generation) {
+    captureChatScroll()
     $('#waiting .partial').textContent = message.text
     syncChatScroll()
   }

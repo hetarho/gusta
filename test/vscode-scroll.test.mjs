@@ -122,7 +122,7 @@ test('trimming the oldest row retains the focused code, while a clear removes it
 
 test('hidden tabs and a hidden webview preserve both reading and following', () => {
   const { $, box, jump, progress, scroll, hide, resize } = chat()
-  scroll(250)
+  box.scrollTop = 250
   $('#galleryTab').onclick()
   assert.ok(jump.hidden)
   resize(0)
@@ -176,6 +176,49 @@ test('short chats and viewport changes follow only while at the end', () => {
   box.scrollHeight = 1000
   progress('longer')
   assert.equal(box.scrollTop, 350)
+})
+
+// Browsers change scrollTop immediately but may dispatch scroll after host messages.
+for (const update of ['progress', 'completion']) {
+  test('scrolling up before ' + update + ' takes effect before the queued scroll event', () => {
+    const { box, jump, progress, render } = chat()
+    box.scrollTop = 250
+    if (update === 'progress') progress('partial')
+    else render({ active: false })
+    box.onscroll()
+    assert.equal(box.scrollTop, 250)
+    assert.equal(jump.hidden, false)
+  })
+}
+
+test('manual return before scroll dispatch follows the next chunk as it grows', () => {
+  const { $, box, jump, scroll, progress } = chat()
+  scroll(250)
+  box.scrollTop = 1000
+  Object.defineProperty($('#waiting .partial'), 'textContent', { set() { box.scrollHeight = 1800 } })
+  progress('longer')
+  box.onscroll()
+  assert.equal(box.scrollTop, 1200)
+  assert.ok(jump.hidden)
+})
+
+test('a queued follow event before resize keeps following, but a moved reader stays put', () => {
+  const { box, jump, resize } = chat()
+  box.clientHeight = 400
+  box.onscroll()
+  box.resize()
+  assert.equal(box.scrollTop, 1200)
+  assert.ok(jump.hidden)
+  box.scrollTop = 250
+  resize(350)
+  box.onscroll()
+  assert.equal(box.scrollTop, 250)
+  assert.equal(jump.hidden, false)
+  box.scrollTop = 1250
+  resize(300)
+  box.onscroll()
+  assert.equal(box.scrollTop, 1300)
+  assert.ok(jump.hidden)
 })
 
 test('a new generation starts at the end and an approval retains focus', () => {

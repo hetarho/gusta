@@ -70,6 +70,7 @@ function workPanel() {
   }
   function tabs() {
     const wasHidden = $('#chat').hidden
+    if (!wasHidden && (viewing || choosing)) captureChatScroll()
     $('#chatTab').ariaPressed = String(!viewing && !choosing)
     $('#workTab').ariaPressed = String(viewing)
     $('#galleryTab').ariaPressed = String(choosing)
