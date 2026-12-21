@@ -14,8 +14,10 @@ const execute = promisify(execFile)
 // 3 workhorse, 4 frontier. Claude aliases always name the family's latest model and Codex slugs
 // carry the family word, so no version ID is written here. A model with no known family word gets
 // UNKNOWN_TIER: it is never taken as capable, and a known model wins an equal slot.
-// agy also serves Claude models under their family words; its Gemini families have no tier yet.
-export const TIERS = { claude: { haiku: 1, sonnet: 2, opus: 3, fable: 4 }, codex: { luna: 1, terra: 2, sol: 3, astra: 4 }, agy: { haiku: 1, sonnet: 2, opus: 3, fable: 4 } }
+// agy also serves Claude models under their family words. Helium and Hydrogen share the fast tier and its price.
+export const TIERS = { claude: { haiku: 1, sonnet: 2, opus: 3, fable: 4 }, codex: { luna: 1, terra: 2, sol: 3, astra: 4 }, agy: { hydrogen: 1, helium: 1, haiku: 1, sonnet: 2, opus: 3, neon: 3, fable: 4, carbon: 4 } }
+// A model that pairs a planner and an executor family (agy's Orchestrator) has no single tier.
+const PAIRED = { agy: /(^|-)orchestrator(-|$)/ }
 export const UNKNOWN_TIER = 1
 const effortRank = (effort) => EFFORTS.indexOf(effort) + 1
 // score (capability): one tier step is worth three effort steps, so tiers overlap at their edges
@@ -61,7 +63,9 @@ export const sandboxHint = (error) => /Read-only file system|EROFS/.test(`${erro
 
 // The family word a model name carries (opus, terra...), null when none is known.
 export const modelFamily = (tool, model) => {
-  const words = String(model ?? '').toLowerCase().split(/[^a-z0-9]+/)
+  const name = String(model ?? '').toLowerCase()
+  if (PAIRED[tool]?.test(name)) return null
+  const words = name.split(/[^a-z0-9]+/)
   return Object.keys(TIERS[tool] ?? {}).find((name) => words.includes(name)) ?? null
 }
 export const familyTier = (tool, model) => {

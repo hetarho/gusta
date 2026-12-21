@@ -208,7 +208,7 @@ agy는 Claude·Codex와 같은 자리의 에이전트 CLI다: 발견·자동 배
 - 읽는 역할(scout·reviewer, 읽기 전용 조정자)은 `--mode plan`과 읽기 명령의 허용 규칙(`--settings {"permissions":{"allow":["command(git status)",…]}}`)으로 연다. plan 모드는 허용 규칙 밖의 셸 명령을 모두 거절하므로 프롬프트에 허용 명령을 적는다.
 - `--disable-slash-commands`는 쓰지 않는다. `--mode plan`과 함께 주면 plan 모드가 조용히 꺼져 읽기 전용이 아니게 된다.
 - 거절된 명령은 헤드리스 실행을 답 없이 끝낸다(`result.denied_actions`). 어댑터와 조정자는 같은 대화를 `--conversation <id>`로 한 번 이어 간다.
-- 모델: `agy models`의 ID는 에포트 접미사(`-low`…`-max`)가 붙은 이름이다. 카탈로그는 접미사를 떼어 기본 모델과 에포트로 묶고, 실행에는 `--model <기본 모델> --effort <에포트>`를 넘긴다. agy에는 ultra가 없어 max로 넘긴다. 능력 등급(TIERS)은 Claude 계열만 둔다. Gemini 계열의 등급은 소유자가 정할 때까지 비워 둔다.
+- 모델: `agy models`의 ID는 에포트 접미사(`-low`…`-max`)가 붙은 이름이다. 카탈로그는 접미사를 떼어 기본 모델과 에포트로 묶고, 실행에는 `--model <기본 모델> --effort <에포트>`를 넘긴다. agy에는 ultra가 없어 max로 넘긴다. 능력 등급(TIERS)은 Claude 계열에 더해 Gemini를 Carbon 4·Neon 3·Helium과 Hydrogen 1로 둔다(구글의 설명과 API 가격 순서, Helium·Hydrogen은 같은 가격). 계획·실행 모델을 묶은 Orchestrator는 등급이 없다.
 - 환경: `GOOGLE_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_APPLICATION_CREDENTIALS`·`AGY_ADC_AUTH`를 지운다. 이 값들은 저장된 로그인 대신 API 키나 ADC 인증으로 바꾼다. 로그인 여부는 `agy login --status`의 종료 코드로만 본다. 그 출력과 `agy usage`에는 계정 정보가 있어 읽지 않는다.
 - 사용량: `result.usage`(input·output·thinking·cache_read·total)는 대화 누적치이고 input에는 캐시 읽기가 빠져 있다. 처리한 입력은 input+cache_read로 센다.
 - 대화 정리: 끝난 헤드리스 작업의 대화(약 480 KB)는 `agy conversations clean -y <id>`로 지운다. 워커 대화는 다음 실행이 이어 쓰므로 남긴다. 조정자 대화는 사용자의 대화라 남긴다.

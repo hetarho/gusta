@@ -121,6 +121,13 @@ test('agy usage covers the conversation; models split their effort suffix; the c
   const agy = catalog.tools.find(tool => tool.tool === 'agy')
   assert.deepEqual([agy.installed, agy.loggedIn, agy.status, agy.auth], [true, true, 'ok', undefined])
   assert.ok(catalog.options.some(option => option.tool === 'agy' && option.model === 'claude-opus-5-5' && option.effort === 'high' && option.score === 9))
-  assert.ok(catalog.options.some(option => option.tool === 'agy' && option.model === 'gemini-4-neon' && option.known === false))
+  assert.ok(catalog.options.some(option => option.tool === 'agy' && option.model === 'gemini-4-neon' && option.effort === 'low' && option.score === 7 && option.known === undefined))
   assert.equal(catalog.permission.modes.agy.bypass, '--dangerously-skip-permissions')
+})
+
+test('agy Gemini families carry tiers and the paired Orchestrator has none', async () => {
+  const { familyTier } = await import('../src/agent-catalog.mjs')
+  assert.deepEqual(['gemini-4-carbon', 'gemini-4-neon', 'gemini-helium', 'gemini-4-hydrogen'].map(model => familyTier('agy', model).tier), [4, 3, 1, 1])
+  assert.deepEqual(['gemini-pro-orchestrator', 'gemini-pro-orchestrator-neon'].map(model => familyTier('agy', model).known), [false, false])
+  assert.equal(familyTier('agy', 'claude-opus-5-5').tier, 3)
 })
