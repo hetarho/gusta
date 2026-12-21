@@ -11,7 +11,8 @@ import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { holdIntegration, waitIntegrationChange } from '../src/loop-integration.mjs'
-import { publishSessionBranch, retrySessionPush } from '../src/session-publish.mjs'
+import { publishSessionBranch, retrySessionPush, remoteCall, TRANSFER_TIMEOUT_MS } from '../src/session-publish.mjs'
+import { remoteEnv, REMOTE_TIMEOUT_MS } from '../src/coord-branch.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
 
 // A project that publishes: land `delivery` on a bare remote, push true.
@@ -151,6 +152,30 @@ test('a disabled session copy, protected branches and missing remotes never rece
   }
   assert.deepEqual(await publishSessionBranch(context('delivery')), { pushed: false, reason: 'not-a-session-branch', branch: 'delivery' })
   assert.deepEqual(await publishSessionBranch({ ...context('gusta/start/x'), remote: null }), { pushed: false, reason: 'no-remote' })
+})
+
+test('pushes and fetches get a transfer ceiling with stall detection, other remote calls keep the short limit', () => {
+  const env = remoteEnv({}, 'ssh -i key')
+  for (const command of ['push', 'fetch']) {
+    const call = remoteCall([command, '--quiet', 'origin'], env)
+    assert.equal(call.timeout, TRANSFER_TIMEOUT_MS)
+    assert.ok(TRANSFER_TIMEOUT_MS > REMOTE_TIMEOUT_MS)
+    assert.deepEqual(call.args.slice(-3), [command, '--quiet', 'origin'])
+    assert.ok(call.args.indexOf('http.lowSpeedLimit=1000') < call.args.indexOf(command) && call.args.includes('-c'))
+    assert.match(call.env.GIT_SSH_COMMAND, /^ssh -i key -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4$/)
+  }
+  assert.deepEqual(remoteCall(['ls-remote', 'origin'], env), { args: ['ls-remote', 'origin'], timeout: REMOTE_TIMEOUT_MS, env })
+  assert.equal(remoteCall(['push', 'origin'], remoteEnv({ GIT_SSH: '/bin/custom' })).env.GIT_SSH_COMMAND, undefined)
+})
+
+test('a session push killed by its timeout says so in the recorded error', async () => {
+  const context = { root: '/nowhere', remote: 'origin', branch: 'gusta/start/x', branches: { land: 'delivery', coord: 'ledger', sessionPush: true } }
+  const sent = await publishSessionBranch(context, { head: 'a'.repeat(40), remote: async ([command]) => {
+    if (command === 'ls-remote') return ''
+    throw Object.assign(new Error('Command failed: git push'), { killed: true, signal: 'SIGTERM', stderr: '' })
+  } })
+  assert.equal(sent.reason, 'push-failed')
+  assert.equal(sent.error, `timed out after ${TRANSFER_TIMEOUT_MS / 1000} s: Command failed: git push`)
 })
 
 // A unit that starts a long job outside the session and leaves the task waiting on it.

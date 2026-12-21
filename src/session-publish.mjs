@@ -10,8 +10,19 @@ import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
-export const runRemote = async (context, args, signal) => (await execute('git', ['-C', context.root, ...args], { encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS, signal,
-  env: remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()) })).stdout
+export const TRANSFER_TIMEOUT_MS = 30 * 60_000
+// Push and fetch carry work content of any size, so the short ceiling would kill a healthy transfer.
+// They get a long one, and a dead connection still ends early: HTTP when the rate stays low (a server
+// silently indexing a big pack sends only tiny keepalives, so the window is minutes, not one), ssh when keepalives go unanswered.
+export function remoteCall(args, env) {
+  if (!['push', 'fetch'].includes(args[0])) return { args, timeout: REMOTE_TIMEOUT_MS, env }
+  return { args: ['-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=300', ...args], timeout: TRANSFER_TIMEOUT_MS,
+    env: env.GIT_SSH_COMMAND ? { ...env, GIT_SSH_COMMAND: `${env.GIT_SSH_COMMAND} -o ServerAliveInterval=15 -o ServerAliveCountMax=4` } : env }
+}
+export const runRemote = async (context, args, signal) => {
+  const call = remoteCall(args, remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()))
+  return (await execute('git', ['-C', context.root, ...call.args], { encoding: 'utf8', timeout: call.timeout, signal, env: call.env })).stdout
+}
 
 // Why this checkout's branch carries no work copy, known before any remote call; null when it may.
 export function workCopyRefusal(context) {
@@ -30,7 +41,8 @@ export async function publishSessionBranch(context, injected = {}) {
   const refused = { pushed: false, reason: 'not-a-session-branch', branch }
   const head = injected.head ?? (await git(context.root, ['rev-parse', 'HEAD'])).trim()
   const target = { remote: context.remote, branch, head }
-  const run = injected.remote ?? ((args) => runRemote(context, args))
+  let step = []
+  const remote = injected.remote ?? ((args) => runRemote(context, args)), run = (args) => remote(step = args)
   try {
     // Check the actual remote even for a managed-looking branch. A retry at
     // the same commit can reuse the advertised tip without a second push.
@@ -44,7 +56,11 @@ export async function publishSessionBranch(context, injected = {}) {
       }
       await run(['push', '--quiet', '--no-follow-tags', context.remote, `${head}:${ref}`])
     }
-  } catch (error) { return { pushed: false, reason: 'push-failed', ...target, error: String(error.stderr || error.message).trim().slice(-400) } }
+  } catch (error) {
+    // A killed Git leaves only "Command failed" and an empty stderr; name the timeout so the report shows the cause.
+    const text = String(error.stderr || error.message).trim().slice(-400)
+    return { pushed: false, reason: 'push-failed', ...target, error: error.killed ? `timed out after ${remoteCall(step, {}).timeout / 1000} s: ${text}` : text }
+  }
   return { pushed: true, ...target }
 }
 
