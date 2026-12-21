@@ -109,7 +109,7 @@ test('Yammy stays separate from research, build, other commands and approvals', 
   $('#team').click()
   assert.equal($('#yammy').ariaPressed, 'false')
   $('#yammy').click()
-  $('#implement').click()
+  $('#openBoard').click()
   assert.equal($('#yammy').ariaPressed, 'false')
   $('#yammy').click()
   input.value = '/clear'

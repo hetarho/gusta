@@ -77,12 +77,12 @@ The terminal and VS Code share up to 40 recent chats per checkout in `$XDG_STATE
 
 </details>
 
-Choose **Build** to assign implementation. Choose **Research** to compare read-only reports. Select each participant’s provider and model, write your question and review the request. **Retry failed agents** and **Cross-check reports** appear when available. To share a local result with your coordinator, choose **Ask the coordinator to summarize**. You can also use **Actions** to view agent availability, check usage or edit settings.
+Open **Tasks** to assign implementation. Choose **Research** to compare read-only reports. Select each participant’s provider and model, write your question and review the request. **Retry failed agents** and **Cross-check reports** appear when available. To share a local result with your coordinator, choose **Ask the coordinator to summarize**. You can also use **Actions** to view agent availability, check usage or edit settings.
 
 ## Run work in the background
 
 1. Open **Tasks** in a Git project with committed GUSTA tasks. Resume an implementation plan, choose **Start** beside a task, or select several tasks for a new one. A plan gives the team a separate workspace and a shared review history. Only current plans are listed. A plan that worked in a session's folder closes when that session ends.
-2. Choose **Review plan** to include prerequisites and review the proposed scope. GUSTA suggests the team. Use **Choose agents and models** to assign workers and a reviewer before reviewing the plan. For manual setup, choose **Set a plan name and worker limit** or type instructions before selecting **Build**.
+2. Choose **Review plan** to include prerequisites and review the proposed scope. GUSTA suggests the team. Use **Choose agents and models** to assign workers and a reviewer before reviewing the plan. For manual setup, choose **Set a plan name and worker limit** or write instructions for every worker on the board.
 3. Approve workspace creation. If asked, choose a check and inspect the script and its pre- and post-scripts. Review agent permissions, checks and publication settings before approving the assignments separately. Each assignment, review and retry counts toward the assignment limit. Costs depend on provider usage.
 4. Follow each task’s progress. Select a task to inspect its goal, acceptance criteria, reviews and committed changes. Claude and Codex workers receive a handoff from integrated direct dependencies.
 5. When a worker needs a decision, click **GUSTA · Questions** in the status bar. Pick an option or enter a reply and approve it. Replies become part of the work record. A changed question requires a fresh approval.
