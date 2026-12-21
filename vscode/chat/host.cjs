@@ -229,6 +229,12 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (message.type === 'language') return changeLanguage(message.language)
     if (message.type === 'trust') return commands.executeCommand('workbench.trust.manage')
     if (!workspace.isTrusted) return
+    if (message.type === 'project' && !state.active && !state.approval) {
+      if (message.action === 'create') return commands.executeCommand('gusta.newProject')
+      if (message.action === 'projects') return commands.executeCommand('gusta.projects')
+      if (message.action === 'installGlobal') return commands.executeCommand('gusta.installGlobal')
+      if (message.action === 'setup') return commands.executeCommand('gusta.setup')
+    }
     if (message.type === 'folder' && !state.active) return chooseFolder()
     if (!folder || !folders().includes(folder)) return
     if (message.type === 'new' && !state.active) return start(state.provider, state.model, state.access, 'new')

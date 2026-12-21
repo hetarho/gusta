@@ -21,7 +21,7 @@ user-invocable: false
 ## 1. 시작
 - 대상: 사용자가 지정한 도메인, 없으면 STATE ssot 표의 rev와 `wc -c spec/ssot/*.md` 순으로 **한 세션에 끝낼 만큼만**(나머지는 next). 편집 대상은 `spec/ssot/*.md`(ARCH 포함)뿐이고 STATE는 next만 갱신한다. 고른 문서는 편집 전에 `## chg`까지 전부 읽는다.
 - 기본은 편집까지 한다. "검토만/제안만"이면 파일을 건드리지 않는다. `vibe log --text 'gusta-doc-review <IDs> start'`.
-- `npx @haeram/gusta lint`(실행기면 cliCommand)의 검토 후보는 출발점일 뿐이다 — 후보가 아니어도 2절 신호면 대상이고, 후보라도 자동으로 고치지 않는다.
+- `gusta lint`(실행기면 cliCommand)의 검토 후보는 출발점일 뿐이다 — 후보가 아니어도 2절 신호면 대상이고, 후보라도 자동으로 고치지 않는다.
 - 진행 중 태스크(STATE doing, 묶음이면 공유 보드의 활성 attempt)가 참조하는 도메인은 분할하지 않고 문구만 정리한다(분할 제안은 보고에).
 
 ## 2. 신호 → 편집 (결정 하나씩, 의미를 보존하는 것만)

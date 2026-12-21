@@ -193,8 +193,11 @@ async function publishPlan(context, commits) {
   let last, lastPending
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const tip = await planTip(context)
-    const unchanged = () => {
+    const unchanged = async () => {
       const receipt = { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan }
+      const { syncLandedTaste } = await import('./taste.mjs')
+      const taste = await syncLandedTaste(context, tip.commit, plan)
+      if (taste) receipt.taste = taste
       return tip.remote ? receipt : preservePlan(context, tip.commit, receipt)
     }
     if (authority && (await Promise.all(commits.map((entry) => ancestor(root, entry.commit, tip.commit)))).every(Boolean)) return unchanged()
@@ -252,6 +255,9 @@ async function publishPlan(context, commits) {
     const receipt = await mergeInto(context, current, plan)
     const result = { schemaVersion: 1, ok: !['conflict', 'collision'].includes(receipt.action), pushed: tip.remote ? current : null, published: current, plan, remote: tip.remote, local, merge: receipt.action, attempts: attempt }
     if (!result.ok) Object.assign(result, { error: `${plan}에는 올렸지만 이 checkout에 합치지 못했습니다. 충돌을 해결한 뒤 plan-sync하세요.`, details: receipt.conflicts ?? receipt.duplicates })
+    const { syncLandedTaste } = await import('./taste.mjs')
+    const taste = await syncLandedTaste(context, current, plan)
+    if (taste) result.taste = taste
     return tip.remote ? result : preservePlan(context, current, result)
   }
   if (lastPending) return pending(lastPending)

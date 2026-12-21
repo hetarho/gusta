@@ -71,6 +71,8 @@
   <main id="startup" class="center">
     <span class="mark" aria-hidden="true">{{mark}}</span>
     <p>Opening GUSTA…</p><button id="action" class="primary" hidden></button>
+    <button id="startProject" data-ko="새 프로젝트 시작" hidden>New project</button>
+    <button id="globalInstall" data-ko="CLI 전역 설치" hidden>Install global CLI</button>
   </main>
   <main id="chat" hidden>
     <div class="row conversations">
@@ -95,7 +97,7 @@
       <div id="scouts" aria-live="polite"></div>
     </section>
     <div id="notice" role="alert" hidden></div>
-    <button id="reconnect" class="primary" hidden data-ko="새로 연결">Reconnect</button>
+    <button id="offlineInstall" data-ko="CLI 전역 설치" hidden>Install global CLI</button><button id="reconnect" class="primary" hidden data-ko="새로 연결">Reconnect</button>
     <section id="approval" hidden>
       <strong data-ko="이대로 실행할까요?">Review this proposal</strong>
       <pre></pre>

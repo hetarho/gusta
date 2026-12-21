@@ -36,7 +36,12 @@ function draw({ kind, title, options, selected, id, revision, shared, prepared, 
   section.append(grid)
   const keys = marked.get(revision) ?? new Set(selected)
   marked.set(revision, keys)
-  const update = action => load('choices', { id, revision, action, selected: [...keys] })
+  const why = node('input')
+  why.type = 'text'
+  why.maxLength = 140
+  why.placeholder = t('Why this choice? Optional · stored locally', '선택한 이유가 있나요? 선택 사항 · 이 기기에 저장')
+  why.setAttribute('aria-label', why.placeholder)
+  const update = action => load('choices', { id, revision, action, selected: [...keys], ...(action === 'select' && why.value.trim() ? { why: why.value.trim() } : {}) })
   const counter = node('span', '', 'count')
   const save = button(t('Save selection', '선택 저장'), () => update('select'), 'save')
   function count() {
@@ -81,7 +86,7 @@ function draw({ kind, title, options, selected, id, revision, shared, prepared, 
     if (confirm(t('Hide this set and keep the original work?', '작업 결과를 유지하고 목록에서 숨길까요?'))) update('dismiss')
   }))
   if (selected.length) actions.append(button(t('Clear selection', '선택 해제'), () => update('clear')))
-  actions.append(save)
+  actions.append(why, save)
   count()
   section.append(actions)
   return section

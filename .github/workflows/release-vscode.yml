@@ -57,7 +57,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "cli=$cli" >> "$GITHUB_OUTPUT"
-      - name: Package and verify the portable VSIX
+      - name: Package and verify the VSIX
         if: steps.version.outputs.version != ''
         run: |
           set -euo pipefail
@@ -71,11 +71,10 @@ jobs:
           diff -r vscode/chat "$ext/chat"
           cmp vscode/gusta.svg "$ext/gusta.svg"
           cmp vscode/gusta.png "$ext/gusta.png"
-          cmp package.json "$ext/cli/package.json"
-          diff -r skills "$ext/cli/skills"
-          diff -r src "$ext/cli/src"
-          test ! -e "$ext/cli/bin/native"
-          node "$ext/cli/bin/gusta.mjs" validate
+          for file in "$ext"/cli/src/*.mjs; do cmp "src/$(basename "$file")" "$file"; done
+          test ! -e "$ext/cli/bin"
+          test ! -e "$ext/cli/skills"
+          node --input-type=module -e 'await Promise.all(process.argv.slice(1).map(file => import(file)))' "$ext"/cli/src/*.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         id: upload
         if: steps.version.outputs.version != ''

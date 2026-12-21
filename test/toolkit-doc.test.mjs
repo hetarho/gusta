@@ -16,7 +16,7 @@ const RECORD = { name: 'sample-kit', version: '1.2.0', st: 'installed@261210', s
 
 test('KIT.md renders to its fixed skeleton and parses back', () => {
   const text = renderKit(RECORD)
-  assert.equal(text, ['# KIT sample-kit', '> v:1.2.0 | st:installed@261210 | source:kits/sample-kit | ssot:ARCH-1 | vendor:alpha-vendor | sku:SK-1', '', '## tasks', '| key | task | version | st-at-install |', '|---|---|---|---|',
+  assert.equal(text, ['---', 'gusta-kind: kit', '---', '# KIT sample-kit', '> v:1.2.0 | st:installed@261210 | source:kits/sample-kit | ssot:ARCH-1 | vendor:alpha-vendor | sku:SK-1', '', '## tasks', '| key | task | version | st-at-install |', '|---|---|---|---|',
     '| prepare | T003 | 1.0.0 | done@261101 |', '| build | T004 | 1.2.0 | todo |', '', '## outputs', '- report: out/report.txt (text report)', '', '## verify', '- `node check.js --strict`', ''].join('\n'))
   assert.deepEqual(parseKit(text), { ...RECORD, sections: ['tasks', 'outputs', 'verify'] })
   // Nothing bound, no vendor, nothing to list: `-` everywhere, never a blank.
@@ -31,7 +31,7 @@ test('INTAKE.md keeps one line per answer and per secret — a name and a state,
   const secrets = [{ id: 'api', env: 'SAMPLE_KIT_API_KEY', state: 'provided', spendCap: { amount: 2.5, currency: 'USD', meter: 'out/meter.json' }, value: SECRET }, { id: 'extra', env: 'SAMPLE_KIT_EXTRA', state: 'missing', spendCap: null, value: null }]
   const text = renderIntake({ name: 'sample-kit', version: '1.2.0', answers, secrets })
   assert.ok(!text.includes(SECRET))
-  assert.deepEqual(text.split('\n').slice(3), ['- label: weekly / digest second line', '- mode: alpha', '- budget: -', '- secret api: env SAMPLE_KIT_API_KEY | provided | cap 2.5 USD | meter out/meter.json', '- secret extra: env SAMPLE_KIT_EXTRA | missing | cap -', ''])
+  assert.match(text, /^---\ngusta-kind: intake\n---\n# INTAKE /); assert.deepEqual(text.split('\n').slice(6), ['- label: weekly / digest second line', '- mode: alpha', '- budget: -', '- secret api: env SAMPLE_KIT_API_KEY | provided | cap 2.5 USD | meter out/meter.json', '- secret extra: env SAMPLE_KIT_EXTRA | missing | cap -', ''])
   const parsed = parseIntake(text)
   assert.equal(parsed.name, 'sample-kit'); assert.equal(parsed.kit, 'sample-kit@1.2.0'); assert.deepEqual(parsed.malformed, [])
   assert.deepEqual(parsed.answers, [{ id: 'label', value: 'weekly / digest second line' }, { id: 'mode', value: 'alpha' }, { id: 'budget', value: '-' }])

@@ -112,7 +112,7 @@ async function assertSafeDestinationParents(targetRoot, relativePath) {
   }
 }
 
-async function readLock(targetRoot) {
+export async function readLock(targetRoot) {
   const lockPath = path.join(targetRoot, LOCK_FILE)
   try {
     const stats = await lstat(lockPath)

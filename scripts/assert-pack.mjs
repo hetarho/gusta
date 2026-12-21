@@ -22,6 +22,18 @@ const report = JSON.parse(result.stdout)
 const packedFiles = new Set(report[0].files.map((file) => file.path))
 const requiredCoreFiles = [
   'bin/gusta.mjs',
+  'bin/gusta-maintain.mjs',
+  'src/project-registry.mjs',
+  'src/project-updates.mjs',
+  'src/project-git.mjs',
+  'src/project-cli.mjs',
+  'src/new-project.mjs',
+  'src/onboarding.mjs',
+  'src/document-index.mjs',
+  'src/frontmatter.mjs',
+  'src/taste.mjs',
+  'src/taste-doc.mjs',
+  'src/taste-cli.mjs',
   'bin/gusta-agent-adapter.mjs',
   'bin/gusta-vibe-loop.mjs',
   'bin/gusta-vibe-watch.mjs',

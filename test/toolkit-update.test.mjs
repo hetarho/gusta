@@ -12,7 +12,7 @@ import { KIT, SECRET, ANSWERS, injected, kitCopy, template, grepRepo, cli } from
 
 const read = (root, file) => readFile(path.join(root, file), 'utf8')
 const present = (file) => access(file).then(() => true, () => false)
-const quote = (text) => text.split('\n')[1]
+const quote = (text) => text.split('\n').find(line => line.startsWith('> '))
 const add = (root, temporary, options = {}, extra = {}) => toolkitAdd({ path: KIT, targetRoot: root, answersValue: ANSWERS, secret: [`SAMPLE_KIT_API_KEY=${SECRET}`], ...options }, injected(temporary, extra))
 const commit = async (root, message) => { await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', message) }
 const EXPLORE = '- [ ] measured. Method: deterministic check at the task stage.\n- [ ] exit: record the measurement and finish'
@@ -75,7 +75,7 @@ test('update rewrites only tasks that were not started: a doing and a done task 
   // Not started: same number, new text, new version, deps over the final set.
   const tune = await read(root, 'spec/tasks/T004.sample-kit-tune.md')
   assert.notEqual(tune, before.todo)
-  assert.equal(tune.split('\n')[0], '# T004 Tune for the weekly list')
+  assert.equal(tune.split('\n').find(line => line.startsWith('# ')), '# T004 Tune for the weekly list')
   assert.equal(quote(tune), '> st:todo | ssot:- | base:ARCH@1 | dep:T003 | touches:out/ src/sample/ | explore:30m | run:- | kit:sample-kit@2.0.0')
   assert.match(tune, /Version 2 tune after T003, kit 2\.0\.0\./)
   const publish = await read(root, 'spec/tasks/T005.sample-kit-publish.md')

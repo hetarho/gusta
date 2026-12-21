@@ -1,3 +1,4 @@
+import { metadata } from './frontmatter.mjs'
 import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -23,7 +24,7 @@ const SCOPES = ['domain', 'cited']
 // unclassified references instead of pulling them in. Typed references pull, except from a block
 // that is in only as a referrer: it applies a cited decision elsewhere, so it is context, not a
 // rule the task obeys, and lists every reference of its own (--deep follows them).
-const PRECEDENCE = ['cited', 'root', 'changed', 'always', 'canonical', 'requires', 'domain', 'referrer', 'mention', 'unclassified']
+const PRECEDENCE = ['cited', 'root', 'changed', 'first', 'always', 'canonical', 'requires', 'domain', 'referrer', 'mention', 'unclassified']
 const NO_HOP = new Set(['always', 'domain', 'referrer', 'mention', 'unclassified'])
 const KEEPS_REJECTED = new Set(['cited', 'root', 'changed', 'always', 'canonical', 'requires'])
 const TYPED = new Set(['requires', 'canonical'])
@@ -161,7 +162,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     if (!docs.has(id)) {
       const file = domainFile(id)
       const text = prefetched !== undefined ? prefetched : known.has(id) ? await source.read(file) : null
-      const entry = text === null ? null : { id, path: file, sha256: sha256(text), ...parseSsot(text) }
+      const entry = text === null ? null : { id, path: file, sha256: sha256(text), header: metadata(text, 'ssot'), ...parseSsot(text) }
       if (entry && !entry.sections.has('chg')) issue('error', 'unbounded-doc', `${file}에 ## chg가 없습니다 — 잘린 문서이거나 골격 위반이라 마지막 블록의 끝을 확인할 수 없습니다.`)
       if (entry) for (const block of entry.duplicates) issue('error', 'duplicate-decision', `${file}:${block.start} ${block.id}가 두 번 있습니다 — 첫 블록만 실었습니다.`)
       docs.set(id, entry)
@@ -245,6 +246,30 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     const found = ref.number === null ? await addDomain(ref.domain, kind, from) : await add(refId(ref), kind, from)
     if (!found) missing(ref, from, true)
   }
+  // Expand prerequisites upwards only. Use this brief's pinned reader for every ancestor.
+  const introductions = new Map()
+  const introduce = async entry => {
+    if (!introductions.has(entry.domain)) {
+      const chain = new Map()
+      let id = entry.domain
+      while (id) {
+        if (chain.has(id)) { issue('error', 'parent-cycle', 'gusta-parent cycle: ' + [...chain.keys(), id].join(' → ')); break }
+        const target = await doc(id)
+        if (!target) { issue('error', 'missing-parent', 'Missing gusta-parent: ' + id); break }
+        for (const message of target.header.errors) issue('error', 'invalid-header', target.path + ': ' + message)
+        chain.set(id, target.header.first.map(n => id + '-' + n))
+        id = target.header.parent
+      }
+      introductions.set(entry.domain, [...chain.values()].reverse().flat())
+    }
+    for (const id of introductions.get(entry.domain)) {
+      const block = (await doc(id.split('-')[0]))?.decisions.get(id)
+      if (block?.status !== 'decided') issue('error', 'invalid-first', 'gusta-first requires an active decision: ' + id)
+      else if (id === entry.id) {
+        if (!entry.via.some(v => v.kind === 'first')) entry.via.push({ kind: 'first', from: entry.domain })
+      } else await add(id, 'first', entry.id)
+    }
+  }
   const drain = async () => {
     // Multiple incoming edges need one expansion at the strongest pending level.
     // A block upgraded after its turn can still rejoin the end of the set.
@@ -254,6 +279,8 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
       if (entry.expanded && EXPANSION.indexOf(entry.expanded) >= EXPANSION.indexOf(level)) continue
       entry.expanded = level
       if (level === 'context') continue
+      const globalDomain = entry.via.some(v => v.kind === 'always') && !introductions.has(entry.domain)
+      if (globalDomain || entry.via.some(v => !['first', 'domain', 'always'].includes(v.kind))) await introduce(entry)
       for (const ref of refsIn(entry.block.text, entry.id)) {
         if (TYPED.has(ref.kind)) await follow(ref, ref.kind, entry.id)
         else if (ref.kind === 'unclassified' && level === 'strong' && (ref.number !== null || deep)) await follow(ref, 'unclassified', entry.id)
@@ -296,6 +323,22 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   const always = alwaysOverride ? { source: 'override', ids: alwaysOverride }
     : { source: cfg.has('always') ? 'cfg' : 'default', ids: cfg.has('always') ? splitRefs(cfg.get('always')) : known.has('ARCH') ? ['ARCH'] : [] }
   if (parsed.tasks.length) {
+    if (known.has('VISION')) {
+      const purpose = await doc('VISION')
+      if (purpose) {
+        for (const message of purpose.header.errors) issue('error', 'invalid-header', purpose.path + ': ' + message)
+        if (purpose.header.parent) issue('error', 'invalid-vision', 'VISION must be a root SSOT.')
+        if (purpose.header.values.kind === 'ssot') for (const [id, block] of purpose.decisions) {
+          if (block.status === 'decided' && !purpose.header.first.includes(id.split('-')[1])) issue('error', 'invalid-vision', id + ' must appear in gusta-first.')
+        }
+        for (const number of purpose.header.first) {
+          const id = 'VISION-' + number
+          if (purpose.decisions.get(id)?.status !== 'decided') issue('error', 'invalid-first', 'Expected confirmed product value: ' + id)
+          else for (const task of tasks) await add(id, 'first', task.id)
+        }
+        introductions.set('VISION', purpose.header.first.map(n => 'VISION-' + n))
+      }
+    }
     for (const id of always.ids) {
       const found = DOMAIN_ID.test(id) ? await addDomain(id, 'always', 'cfg') : DECISION_ID.test(id) ? await add(id, 'always', 'cfg') : false
       if (!found) issue('error', 'always-unknown', `STATE cfg always의 ${id}가 없습니다.`)
@@ -371,7 +414,8 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   }
 
   // what is in, in a fixed order: cited and named roots first, then by domain and number
-  const first = [...cited, ...parsed.decisions].filter((id, index, list) => included.has(id) && list.indexOf(id) === index)
+  const leading = [...new Set([...introductions.values()].flat())]
+  const first = [...leading, ...cited, ...parsed.decisions].filter((id, index, list) => included.has(id) && list.indexOf(id) === index)
   const ordered = [...first, ...[...included.keys()].filter((id) => !first.includes(id)).sort(byId)]
   const decisions = []
   for (const id of ordered) {

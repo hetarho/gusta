@@ -5,9 +5,9 @@
 ## 일반 터미널: work run
 
 ```bash
-npx @haeram/gusta work doctor --json
-npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --dry-run --json
-npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --json
+gusta work doctor --json
+gusta work run --work feature --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --dry-run --json
+gusta work run --work feature --task-verify '<task 단계>' --verify '<단위 통합>' --group-verify '<결정론적 전체 검수>' --json
 ```
 
 - `work doctor`·`--dry-run`으로 설치·옵션과 배정을 확인한다. Google 로그인은 `google.authentication`이 `signed-in`일 때만 확인됐다고 알린다. 요금·잔여 한도·모델 접근 권한이나 실행 성공을 추정하지 않는다.
@@ -35,8 +35,8 @@ npx @haeram/gusta work run --work feature --task-verify '<task 단계>' --verify
 ### 단일 도구와 혼합 워커
 
 ```sh
-npx @haeram/gusta work start feature --workers 6 --reviewers 1 --max-pending 12 --json
-npx @haeram/gusta work run --work feature --providers codex,claude --verify '<단위 통합>' --json
+gusta work start feature --workers 6 --reviewers 1 --max-pending 12 --json
+gusta work run --work feature --providers codex,claude --verify '<단위 통합>' --json
 ```
 
 `--providers`는 워커 슬롯에 순환 배정한다. 도구별 모델은 `--adapter <file>`로 정한다.
@@ -59,7 +59,7 @@ npx @haeram/gusta work run --work feature --providers codex,claude --verify '<�
 탐색 한 건은 묶음 없이 `summary`·`proposals[]`와 토큰 사용량을 받는다.
 
 ```bash
-npx @haeram/gusta work scout --prompt-file <filled scout prompt> --json   # 도구는 SETTINGS agents에서 CLI가 배정
+gusta work scout --prompt-file <filled scout prompt> --json   # 도구는 SETTINGS agents에서 CLI가 배정
 ```
 
 ## Orca 또는 다른 coordinator

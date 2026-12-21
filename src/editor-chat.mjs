@@ -63,7 +63,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
   let browsing = false
   const discovery = new AbortController()
-  async function browse({ action, request, id, revision, selected }) {
+  async function browse({ action, request, id, revision, selected, why }) {
     if (!Number.isSafeInteger(request) || request < 0 || !['list', 'select', 'prepare', 'clear', 'dismiss', 'preview'].includes(action)) return
     const reply = fields => send({ type: 'choices', request, ...fields })
     if (browsing) return reply({ error: t('Already refreshing. Try again shortly.', '목록을 새로 고치는 중입니다. 잠시 후 다시 시도하세요.') })
@@ -71,7 +71,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     try {
       const { choices } = await import('./choices.mjs')
       if (disposed) return
-      const { prepared, ...result } = await choices({ targetRoot: root, action, id, revision, selected, language, signal: discovery.signal })
+      const { prepared, ...result } = await choices({ targetRoot: root, action, id, revision, selected, why, language, signal: discovery.signal })
       // Keep verification commands local. Bound large catalogs before framing over a remote PTY.
       if (Buffer.byteLength(JSON.stringify(result)) > 740000) {
         return reply({ error: t('Use gusta choices serve to review this large collection.', '목록이 큽니다. gusta choices serve로 확인하세요.') })

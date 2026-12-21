@@ -90,13 +90,13 @@ test('vibe settings --set은 파일을 만들거나 그 줄만 바꾸고, 같은
   await writeFile(file, (await readFile(file, 'utf8')) + '- color: blue\n')
   result = await vibeSettings({ targetRoot: root, set: ['prune-branches=true'] })
   const text = await readFile(file, 'utf8')
-  assert.match(text, /^# SETTINGS\n/); assert.match(text, /^- prune-branches: true {2}# /m); assert.match(text, /^- color: blue$/m)
+  assert.match(text, /^---\ngusta-kind: settings\n---\n# SETTINGS\n/); assert.match(text, /^- prune-branches: true {2}# /m); assert.match(text, /^- color: blue$/m)
   assert.equal(text.match(/prune-branches/g).length, 1)
   assert.deepEqual((await vibeSettings({ targetRoot: root, set: ['prune-branches=true'] })).changed, [])
   assert.deepEqual((await lintSpec({ targetRoot: root })).errors.filter((error) => error.includes('SETTINGS')), [])
   await assert.rejects(vibeSettings({ targetRoot: root, set: ['prune-branches=maybe'] }), /true\|false/)
   await assert.rejects(vibeSettings({ targetRoot: root, set: ['nope=1'] }), /알 수 없는 설정/)
-  assert.equal(applySettings(null, { 'prune-branches': false }).split('\n')[0], '# SETTINGS')
+  assert.equal(applySettings(null, { 'prune-branches': false }).split('\n').find(line => line.startsWith('# ')), '# SETTINGS')
 })
 
 test('브랜치 전략: SETTINGS가 우선이고, 없는 키만 예전 STATE cfg push·plan을 읽는다', () => {

@@ -19,6 +19,7 @@ user-invocable: false
 기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`.
 
 ## 1. 시작
+- VISION은 명시적 사용자 확인이 있어야 바꾼다. 다른 SSOT와 충돌하면 제품 가치를 조용히 바꾸지 말고 대화에서 확인하거나 맡김의 결정함에 남긴다.
 대상 SSOT 식별 → `vibe brief <ID>`로 현재 결정 블록 → `vibe log --text 'gusta-update-ssot <ID> start'`. 출발점:
 - gusta-sketch의 해석표·남긴 시안·고른 프로토타입 — 인터뷰는 거기서 못 정한 공백만 묻는다.
 - ideation 문서 — 원본 활성 문서의 domains·vision·shape·explored로 반영 범위를 확인하고, open 문서는 문서·STATE st를 ready로 바꾼다. ideation/done/은 입력이 아니다.
@@ -34,6 +35,8 @@ user-invocable: false
 ## 3. 적용
 - ✎는 결정 라인 교체, +는 새 번호, 철회는 지우지 않고 [x]로.
 - rev+1, chg 1줄(-는 없어진 것을 남긴다). 인용줄·플로우·제약도 동기화.
+
+`gusta outline --kind ssot`으로 계층을 확인한다. VISION이 있으면 최상위로 둔다. 공통 규칙은 상위에 두고 세부 도메인의 `gusta-parent`에 상위 ID를 쓴다. 먼저 지킬 [o] 결정 번호만 `gusta-first`에 남긴다.
 
 **최종 점검** — 확인 요청 전에 한 줄씩 통과시킨다.
 - 따로 바뀔 정책은 쪼개고, 조건은 줄을 합치지 말고 결정 블록(2칸 들여쓴 하위 항목·표)으로 편다(신호: ` ← ` 2개 이상, ` · ` 3덩어리 이상, 한 줄 700자 초과).

@@ -1,3 +1,8 @@
+---
+gusta-kind: ssot
+gusta-parent: none
+gusta-first: []
+---
 # <ID> <name>
 > r1 | <one-line purpose>
 

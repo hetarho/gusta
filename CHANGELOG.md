@@ -1,5 +1,22 @@
 # Changelog
 
+## VS Code 0.3.10
+
+Released: 2026-12-21.
+
+- Ask about the problem and essential product value during project creation. Collect an optional local reason when saving a selection.
+- Run the global CLI on the project host and offer installation and guided setup from VS Code.
+- Create projects from Actions in a folder or empty window and open registered projects.
+
+## 0.23.21
+
+Released: 2026-12-21.
+
+- Put confirmed product values from VISION first in task briefs. Keep bounded CHOICES and project TASTE, verify inferred reasons with the user and share confirmed principles on landing.
+- Add guided setup, a machine-wide project list and `gusta new` for starting with a stack and an initial idea.
+- Prepare local update branches in registered Git projects on global CLI upgrades. Keep working files, staged changes and remotes untouched.
+- Add Markdown frontmatter, a parent-first SSOT outline and targeted briefs. Preview existing document changes with `gusta migrate --headers --dry-run`.
+
 ## VS Code 0.3.9
 
 Released: 2026-12-20.

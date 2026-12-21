@@ -441,6 +441,11 @@ function settleIntegrated(group, pushed) {
   return coordinated(group, async (session) => {
     const land = session.branches.unset ? null : session.branches.land ?? group.branch
     const landed = pushed && !pushed.error && pushed.branch === land ? await recordLanded(session, pushed.commit) : null
+    if (pushed && !pushed.error && pushed.branch === land) {
+      const { syncLandedTaste } = await import('./taste.mjs')
+      const taste = await syncLandedTaste(session, pushed.commit, land)
+      if (taste) pushed.taste = taste
+    }
     if (landed?.landed?.length) return landed
     const published = await coordWrite(session, (text) => ({ text, changed: false }), { publish: 'always' })
     return { ...published.coordination, ...(landed ? { landed: landed.landed, waiting: landed.waiting } : {}) }

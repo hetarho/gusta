@@ -17,12 +17,13 @@ user-invocable: false
 5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 ## 1. 요청과 예산
-- CLI는 `npx @haeram/gusta` 뒤에 붙인다. 후보별 작업은 반환된 targetRoot에서만 한다. [실행과 선택](references/workflow.md)을 따른다.
+- CLI는 `gusta` 뒤에 붙인다. 후보별 작업은 반환된 targetRoot에서만 한다. [실행과 선택](references/workflow.md)을 따른다.
 - 조회·이어지는 선택·배포 요청은 4절로 간다. 새 실행은 `vibe yammy open --tag <tag> --json`. 사용자가 시간을 주면 이번에만 `--hours <시간>`을 붙인다. 새 tag는 영숫자 8자, 재개는 같은 tag다. 다른 기기의 tag는 `vibe yammy list`의 `runs`에 있다.
 - SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전에 기준선을 시작한다. 마감(할 일 없음·실패·주차 포함)에 Markdown을 저장하고 최종 채팅에 summary와 reportFile 링크를 보낸다(JSON artifact만으로 끝내지 않는다).
 - 첫 줄에 deadline·범위·관심 영역·후보 저장 위치를 알리고 기다리지 않는다. 새 후보를 시작하기 전, 오래 걸리는 배정 전에 `vibe yammy status --tag <tag>`로 남은 시간을 확인한다.
 
 ## 2. 탐색과 채택
+- `gusta taste show`에서 VISION과 프로젝트·전역 확정 원칙 순으로 후보 우선순위를 잡고 최근 선택을 참고한다. 자율 탐색은 취향을 쓰지 않는다. 사용자 선택을 이어받을 때만 `gusta taste guide`를 따른다.
 - `vibe observe show --json`·느린 검사·재작업·변경 이력에서 영역을 골라 [탐색 프롬프트](assets/scout-prompt.md)로 나눈다. 탐색자가 짚은 근거만 확인한다. 진행 중인 일·이미 만든 안·기각된 안은 새 근거 없이 반복하지 않는다.
 - level은 실험 상한이다. 범위는 performance(동작 보존 성능 개선) → quality(버그·유지보수) → design(시각 디자인) → ux(사용 흐름) → product(기획·기능) 순으로 넓어진다. 사용자가 좁힌 범위도 지킨다. 범위 밖은 제안만 남긴다.
 - 과금·데이터 삭제·개인정보·보안·외부 계약·저장 형식·필수 검증 축소·되돌리기 어려운 일은 어느 단계에서도 보류한다. 큰 실험은 gusta-improve 후보로 남긴다.

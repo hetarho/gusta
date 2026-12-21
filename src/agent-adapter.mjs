@@ -265,6 +265,16 @@ async function promptSkillRoot(workspace, provider) {
 
 // The full prompt a session gets; A/B runs save it next to their log for debugging.
 export async function agentPrompt(job, provider = 'claude') {
+  const prompt = await rolePrompt(job, provider)
+  if (!['unit', 'worker', 'variant', 'scaffold'].includes(job.role) || job.resume) return prompt
+  const { preferencePrompt } = await import('./taste.mjs')
+  const preferences = await preferencePrompt(job.workspace, { commit: job.brief?.source?.commit,
+    planning: ['variant', 'scaffold'].includes(job.role) || job.role === 'unit' && !job.brief?.tasks?.length,
+    vision: !job.brief?.decisions?.some(item => item.domain === 'VISION') })
+  return preferences + prompt
+}
+
+async function rolePrompt(job, provider) {
   if (job.role === 'unit') {
     if (!job.workspace || job.resume) fail('단위는 workspace와 새 세션이 필요합니다 (resume 금지).')
     const root = await promptSkillRoot(job.workspace, provider)

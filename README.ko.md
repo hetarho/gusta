@@ -11,7 +11,9 @@ GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니�
 
 [**VS Code 확장 설치**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**터미널 UI 시작하기**](#터미널에서-여러-도구에-맡기기)
 
-VS Code에서 프로젝트를 열고 **F1 → GUSTA: Open Chat**을 선택하세요. **Chat**에서 대화하고 **Tasks**에서 구현과 검토를 맡깁니다. VS Code와 터미널 UI 모두 **[Choices](docs/choices.md)**에서 시안과 프로토타입, Yammy 개선안을 비교하고 고를 수 있습니다.
+프로젝트를 작업할 장비에 Git과 Node.js 20 이상을 준비하세요. 신뢰하는 VS Code 창에서 **GUSTA: Install or Update Global CLI**를 실행하고 설정 질문에 답하세요. **Actions → 새 프로젝트**에서 하위 폴더 이름, 기술 스택과 첫 기획을 입력하거나 기존 프로젝트를 여세요.
+
+이어서 **F1 → GUSTA: Open Chat**을 선택하세요. **Chat**에서 대화하고 **Tasks**에서 구현과 검토를 맡깁니다. VS Code와 터미널 UI 모두 **[Choices](docs/choices.md)**에서 시안과 프로토타입, Yammy 개선안을 비교하고 고를 수 있습니다.
 
 ![VS Code 왼쪽에 GUSTA 작업 목록과 설정, 오른쪽에 시안 선택 목록이 열린 화면](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
@@ -55,7 +57,7 @@ VS Code에서는 **GUSTA Chat → Yammy**를 누르고 시간과 관심 영역�
 <details>
 <summary>Claude Code와 Codex에서 스킬 직접 사용하기</summary>
 
-프로젝트 폴더에서 `npx @haeram/gusta@latest install`을 한 번 실행하세요. 새 대화에서 Claude Code와 Antigravity CLI는 `/gusta`, Codex는 `$gusta`로 시작합니다.
+프로젝트 폴더에서 `gusta install`을 한 번 실행하세요. 새 대화에서 Claude Code와 Antigravity CLI는 `/gusta`, Codex는 `$gusta`로 시작합니다.
 
 할 일 목록이 있을 때 `/gusta`만 입력하면 남은 작업이 바로 시작됩니다. Yammy는 `/gusta-yammy`로 시작하세요. Codex에서는 각각 `$gusta`, `$gusta-yammy`를 씁니다.
 
@@ -79,11 +81,16 @@ VS Code의 **Config**와 터미널 UI의 **설정**에서 현재 값과 출처�
 
 ## 터미널에서 여러 도구에 맡기기
 
-Git과 Node.js 20 이상이 있으면 터미널에서 다음 한 줄로 GUSTA의 터미널 UI를 엽니다.
+Git과 Node.js 20 이상이 있으면 전역 CLI를 한 번 설치하고 어느 폴더에서든 실행할 수 있습니다.
 
 ```sh
-npx @haeram/gusta@latest
+npm install -g @haeram/gusta@latest
+gusta
 ```
+
+`gusta setup`으로 설정을 다시 열고 `gusta new`로 하위 프로젝트를 만드세요. `gusta projects list`에서 등록된 프로젝트와 CLI 업데이트 때 준비된 로컬 브랜치를 확인하고 직접 검토·병합하세요. `gusta outline --json`은 결정 본문을 빼고 문서 계층을 보여 줍니다. [프로젝트 등록과 업데이트](docs/global-workflow.md)
+
+`spec/ssot/VISION.md`에 누구의 어떤 문제를 풀고 무엇을 끝까지 지킬지 기록합니다. `gusta taste show --defaults`로 자동 작업에 적용할 프로젝트·전역 원칙을 확인하세요. [선택 이유와 취향 승격](docs/vision-and-taste.md)
 
 ![GUSTA 터미널 홈에 표시된 바로 가기, 작업 현황과 메시지 입력창](https://gusta.haeram.me/assets/img/gusta-terminal.png)
 

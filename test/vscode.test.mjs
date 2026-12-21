@@ -13,7 +13,7 @@ const noop = () => {}
 const folder = root => ({ name: path.basename(root), uri: { fsPath: root } })
 
 // Only the editor API is simulated. Views, edits and command previews use the package.
-async function host(t, trusted = true, globalState) {
+async function host(t, trusted = true, globalState, runtime) {
   const { root, temporary } = await fixture(t, 1)
   const prior = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temporary, 'config')
@@ -38,13 +38,14 @@ async function host(t, trusted = true, globalState) {
       showQuickPick: options => { const label = answers.shift(); return options.find(item => item.label === label) },
       showWarningMessage: () => answers.shift(),
       showInputBox: () => answers.shift(),
+      showOpenDialog: () => answers.shift(),
       showWorkspaceFolderPick: () => answers.shift(),
       showErrorMessage: error => assert.fail(error),
       showInformationMessage: (text, ...options) => { messages.push(text); if (options.length) return answers.shift() },
       createTerminal: options => ({ show: () => terminals.push(options), sendText: text => { options.sent = text } }),
     },
   }
-  await extension.activate({ subscriptions: [], globalState }, api, pkg)
+  await extension.activate({ subscriptions: [], globalState }, api, pkg, runtime ?? { find: async () => path.join(pkg, 'bin/gusta.mjs') })
   return { root, temporary, views, commands, workspace, answers, terminals, messages, actions }
 }
 
@@ -61,9 +62,36 @@ test('the local extension can show the sidebar in a remote or restricted window 
   assert.deepEqual(terminals, [])
   for (const view of Object.values(views)) assert.equal((await view.getChildren())[0].command.command, 'workbench.trust.manage')
   workspace.isTrusted = true
+  await commands['gusta.refresh']()
   assert.match((await views['gusta.tasks'].getChildren())[0].label, /Example/)
   workspace.workspaceFolders.length = 0
   assert.equal((await views['gusta.tasks'].getChildren())[0].command.command, 'workbench.action.files.openFolder')
+})
+
+test('VS Code requires a confirmed global install, guides setup and creates from a window without a folder', async t => {
+  let installs = 0
+  const { commands, workspace, views, answers, actions, temporary } = await host(t, true, undefined, {
+    find: async () => undefined,
+    install: async () => { installs++; return path.join(pkg, 'bin/gusta.mjs') },
+  })
+  workspace.workspaceFolders.length = 0
+  assert.equal((await views['gusta.tasks'].getChildren())[0].command.command, 'gusta.installGlobal')
+  await commands['gusta.newProject']()
+  assert.equal(installs, 0)
+  answers.push('Install global CLI', 'English', 'codex', 'codex,claude', 'acceptEdits', 'Save')
+  await commands['gusta.installGlobal']()
+  assert.equal(installs, 1)
+  assert.equal(await readSetting({ root: temporary }, 'agents'), 'codex,claude')
+  answers.push([{ fsPath: temporary }], 'new folder', 'undecided', 'first idea & literal', 'slow feedback', 'clarity')
+  await commands['gusta.newProject']()
+  const child = path.join(temporary, 'new folder')
+  assert.match(await readFile(path.join(child, 'spec/ideation/initial.md'), 'utf8'), /first idea & literal/)
+  assert.match(await readFile(path.join(child, 'spec/ssot/VISION.md'), 'utf8'), /slow feedback[\s\S]*first idea & literal[\s\S]*clarity/)
+  assert.deepEqual(actions, ['vscode.openFolder'])
+  answers.push(child)
+  await commands['gusta.projects']()
+  assert.deepEqual(actions, ['vscode.openFolder', 'vscode.openFolder'])
+  assert.equal(answers.length, 0)
 })
 
 test('VS Code opens the task in the selected local root', async t => {

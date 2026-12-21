@@ -1,3 +1,7 @@
+---
+gusta-kind: state
+gusta-registered: false
+---
 # STATE
 > The smallest project this kit fits: `toolkit verify` installs the kit into a copy and runs its tasks here.
 

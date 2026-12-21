@@ -1,6 +1,6 @@
 # 수동 리뷰 세션
 
-실행기나 `work next`가 리뷰 배정을 주지 않은 세션만 읽는다. `work ...`는 `npx @haeram/gusta work ...`의 축약이다.
+실행기나 `work next`가 리뷰 배정을 주지 않은 세션만 읽는다. `work ...`는 `gusta work ...`의 축약이다.
 
 - 선점: `work review-claim --work <group> --owner <reviewer> --json`(특정 제출물은 `--attempt <id>`). 계속 리뷰하는 세션은 `--wait 540`(셸 timeout은 더 길게)으로 기다리고 빈 큐를 모델 호출로 반복 확인하지 않는다. `complete`면 종료, `stalled`·`timeout`이면 reason을 전한다.
 - 반환된 workspace는 제출 커밋에 고정된 checkout이다. `work status`의 currentReview가 받은 review ID와 같은지 확인한다.

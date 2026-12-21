@@ -107,7 +107,9 @@ export function createChat({ root, provider, model, env, fetch, coordinator, pre
       return { ...localAction(proposal[1], { manual: false, language }), message: text.slice(0, proposal.index).trim() }
     }
     guide ??= await instructions(!!prepareYammy)
-    const messages = [{ role: 'system', content: guide }, { role: 'user', content: JSON.stringify({ request, history, shared }) }]
+    const { preferencePrompt } = await import('./taste.mjs')
+    const preferences = await preferencePrompt(root)
+    const messages = [{ role: 'system', content: guide }, { role: 'user', content: JSON.stringify({ request, history, shared, ...(preferences ? { preferences } : {}) }) }]
     const result = await structuredReply({ provider, model, job: { role: 'orchestrator', workspace: root, timeoutMs: 120000 },
       env, fetch, signal, schema: actionSchema, messages }, value => value)
     usage.calls++

@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import path from 'node:path'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
 import { legacyCfg, parseSettings, applySettings, effectiveSettings, readGlobalSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
+import { metadata, withMetadata } from './frontmatter.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
@@ -174,6 +175,11 @@ function merge(base, ours, theirs) {
 // come back. Pure. A merge that would not give back its own result on a second run is not applied
 // (the project text returns), so a synced text always returns unchanged.
 export function syncFormat(previous, project, packaged) {
+  // When the template first adopts YAML, merge into the project's own header.
+  if (metadata(project, 'format').present && !metadata(previous, 'format').present && metadata(packaged, 'format').present) {
+    previous = withMetadata(previous, 'format')
+    project = withMetadata(project, 'format')
+  }
   const [base, ours, incoming] = [previous, project, packaged].map((text) => text.split(/\r?\n/))
   // An owner may already have documented a newly introduced setting. Keep
   // that rule and let formatDrift report the difference for review.

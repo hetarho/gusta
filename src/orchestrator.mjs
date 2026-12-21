@@ -43,7 +43,10 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     if (bare) return null
     throw new SkillPackageError(`터미널 조정자를 먼저 설정하세요. 예) gusta config set orchestrator=claude (선택: ${COORDINATORS.join(', ')})`)
   }
-  if (!dryRun) checkCoordinatorEnvironment(env)
+  if (!dryRun) {
+    checkCoordinatorEnvironment(env)
+    await (await import('./project-registry.mjs')).registerProject({ targetRoot: root, optional: true, mark: false })
+  }
 
   if (PROVIDERS[provider]?.builtin) {
     const google = provider === 'google'

@@ -45,7 +45,7 @@ export async function taskEvidence(root, board, id) {
   const reviews = [...(entry?.reviewHistory ?? []), ...(entry?.review ? [entry.review] : [])].slice(-3)
   const result = {
     schemaVersion: 1, work: board.group.id, id, file, commit: board.commit, status: entry?.status ?? task.st,
-    title: limit(body.split('\n')[0].replace(/^# /, '')), goal: limit(parts.get('goal')?.join('\n'), 1000),
+    title: limit(body.match(/^# (.+)$/m)?.[1] ?? id), goal: limit(parts.get('goal')?.join('\n'), 1000),
     acceptance: limit(parts.get('acceptance')?.join('\n'), 2000),
     unit: entry ? unitTasks(entry) : [id], worker: entry?.workerRoute?.tool, taskChecks: entry?.verification?.length ?? 0,
     integrationChecks: entry?.integrationVerification?.length ?? 0, changes: await changed(root, entry),

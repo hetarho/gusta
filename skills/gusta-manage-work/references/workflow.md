@@ -1,6 +1,6 @@
 # 작업 묶음 조정
 
-아래 `work ...`는 모두 `npx @haeram/gusta work ...`의 축약이다. runtime JSON을 직접 편집하지 않는다.
+아래 `work ...`는 모두 `gusta work ...`의 축약이다. runtime JSON을 직접 편집하지 않는다.
 
 ## 1. 작업 묶음 시작
 - `work status --json`에 활성 묶음이 있으면 이어 쓴다. 사용자가 작은 수정만 요청했다면 작업 묶음을 강제하지 않는다.

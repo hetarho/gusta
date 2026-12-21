@@ -2,6 +2,10 @@
 
 [**Install GUSTA from the Marketplace**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · VS Code 1.106+ · [Website](https://gusta.haeram.me/)
 
+Install Git and Node.js 20+ with npm on the project machine. In a trusted window, run **GUSTA: Install or Update Global CLI** and confirm the npm command. Follow the questions to choose language, coordinator, workers and permissions. Reopen them with **GUSTA: Global Setup**.
+
+Choose **Actions → New Project** to create a Git repository under the selected folder. In an empty window, select a parent folder first. Enter a name, technology stack, initial idea, problem and essential product value. The draft product values live in `spec/ssot/VISION.md`. The new project opens with its initial plan in `spec/ideation/initial.md`. **GUSTA: Registered Projects** shows local projects and their update results. Review and merge the local `gusta-update-<version>` branches created on CLI upgrades.
+
 Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question.
 
 ![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
@@ -29,22 +33,22 @@ Open **Choices** in a trusted project, even before picking a coordinator. The ba
 - **Showcase** lets you compare approaches and choose one. For new comparisons, select **ab-mode** in **Config**. Speed starts all options independently. Balanced shares selected context while starting them together. Tokens can also reuse a new file across the options that need it. **View prototypes** opens the running prototypes side by side and forwards their ports in a remote window. When they are not running on the project machine, **Start prototypes** asks the coordinator to start them.
 - **Yammy** lets you review improvements and select several together. After saving your selection, **Prepare for review** creates an isolated worktree for verification. It leaves your current branch unchanged.
 
-**Save selection** records your choices for the coordinator. When project sync is enabled, you can continue from another clone. After saving, **Apply and continue** asks the coordinator to carry a Sketch or Showcase selection into the next planning step, and **Verify and apply** asks it to verify and land a Yammy selection. The button checks for changes and sends the set’s ID and revision to the coordinator. It keeps your chat draft. **Archive** removes a set from the list and keeps the work.
+**Save selection** records your choices for the coordinator. An optional reason stays in the project’s local choice history. GUSTA asks before promoting a guessed reason to a confirmed preference. Use `gusta taste show` to review preferences and recent choices. When project sync is enabled, you can continue from another clone. After saving, **Apply and continue** asks the coordinator to carry a Sketch or Showcase selection into the next planning step, and **Verify and apply** asks it to verify and land a Yammy selection. The button checks for changes and sends the set’s ID and revision to the coordinator. It keeps your chat draft. **Archive** removes a set from the list and keeps the work.
 
 ## Remote SSH, WSL and Dev Containers
 
 <details>
 <summary>Connect chat to a remote project</summary>
 
-Install GUSTA in **local VS Code**, then open the remote folder. Chat needs Node.js 20+, [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and a writable user cache on the remote host. Install Git and sign in to your provider tools there.
+Install GUSTA in **local VS Code**, then open the remote folder. Chat needs Node.js 20+, [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and a global GUSTA CLI on the remote host. Install Git and sign in to your provider tools there.
 
-Chat works without a global GUSTA install. VS Code transfers the extension’s portable CLI through its remote file system and caches each version by content at `~/.cache/gusta/vscode/<digest>`. Update the extension to update chat. Optional terminal commands fall back to the host’s `gusta` executable if shell integration is unavailable.
+Run **GUSTA: Install or Update Global CLI** in the remote window or run `npm install -g @haeram/gusta@latest` there. Make sure the integrated terminal can find `gusta` on PATH. Each host has its own settings and project list. Reconnect chat after upgrading.
 
 </details>
 
 ## Use the sidebar
 
-Open the GUSTA icon in the Activity Bar in a trusted workspace. Local projects use the bundled JavaScript CLI and skills. Install Git and Node.js 20+ for local commands.
+Open the GUSTA icon in the Activity Bar in a trusted workspace. Local commands use the global npm installation. The extension offers to install it if it is missing.
 
 - **Tasks** shows active tasks, dependencies and document issues. Select a task to open its Markdown file. Saving a task or STATE refreshes the board.
 - **Config** shows effective values and sources. Select a key to change it for this project or use **Edit Global Config** for personal defaults. Reset a key to restore inheritance. Global changes affect every project that inherits that key on this machine.

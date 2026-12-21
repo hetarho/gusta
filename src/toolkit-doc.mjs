@@ -22,7 +22,7 @@ export const kitFilesDir = (name) => `${KITS_DIR}/${name}/files`
 export function renderKit({ name, version, st, source, ssot, vendor, sku, tasks, outputs, verify }) {
   const quote = [`v:${version}`, `st:${st}`, `source:${cell(source)}`, `ssot:${ssot ?? '-'}`, ...(vendor ? [`vendor:${cell(vendor)}`] : []), ...(sku ? [`sku:${cell(sku)}`] : [])]
   const list = (lines) => lines.length ? lines : ['- -']
-  return [`# KIT ${name}`, `> ${quote.join(' | ')}`, '', '## tasks', ...TASK_HEADER, ...tasks.map((row) => `| ${row.key} | ${row.task} | ${row.version} | ${row.st} |`), '',
+  return ['---', 'gusta-kind: kit', '---', `# KIT ${name}`, `> ${quote.join(' | ')}`, '', '## tasks', ...TASK_HEADER, ...tasks.map((row) => `| ${row.key} | ${row.task} | ${row.version} | ${row.st} |`), '',
     '## outputs', ...list(outputs.map((entry) => `- ${entry.id}: ${entry.path} (${cell(entry.kind)})`)), '',
     '## verify', ...list(verify.map((command) => `- \`${command}\``)), ''].join('\n')
 }
@@ -40,7 +40,7 @@ export function parseKit(text) {
 // answers: [{ id, value }] — value already one line (`-` = not asked). secrets: [{ id, env, state, spendCap }].
 export function renderIntake({ name, version, answers, secrets }) {
   const cap = (spendCap) => spendCap ? `cap ${spendCap.amount} ${spendCap.currency} | meter ${spendCap.meter}` : 'cap -'
-  return [`# INTAKE ${name}`, `> kit:${name}@${version} | answers fixed at install; unattended sessions read this instead of asking. Secret lines name a variable and its state, never a value.`, '',
+  return ['---', 'gusta-kind: intake', '---', `# INTAKE ${name}`, `> kit:${name}@${version} | answers fixed at install; unattended sessions read this instead of asking. Secret lines name a variable and its state, never a value.`, '',
     ...answers.map((entry) => `- ${entry.id}: ${cell(entry.value)}`), ...secrets.map((entry) => `- secret ${entry.id}: env ${entry.env} | ${entry.state} | ${cap(entry.spendCap)}`), ''].join('\n')
 }
 

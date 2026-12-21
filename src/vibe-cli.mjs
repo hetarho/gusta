@@ -85,7 +85,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 확인하지 못하면 통과가 아니라 unchecked: reason이 actions-not-run(인증된 조회에 실행 없음)·no-run-on-public-page(인증 없이
                                                 공개 페이지에 없음, 기본 대기 10분)·no-auth(인증 없음, 페이지 닫힘)·transport-failed(전송 실패)로 갈리고 hint·tried가 붙는다
   vibe brief <T###|ID-n|ID|ID@rev ...> [--ref <commit>] [--deep] [--full] [--diff-base <task-start-sha>] [--json]
-    [--summary | --section tasks|decisions|sections|history|refs|referrers|inbox|issues|guidance] [--only ID-n,ID-n|ID|always|required|dependencies|owners|referrer|cited|domain|changed|root] [--offset <n>] [--limit 20] [--snapshot <sha256>]
+    [--summary | --section tasks|decisions|sections|history|refs|referrers|inbox|issues|guidance] [--only ID-n,ID-n|ID|first|always|required|dependencies|owners|referrer|cited|domain|changed|root] [--offset <n>] [--limit 20] [--snapshot <sha256>]
                                                 결정 원문 블록·필수 의존·전역 규칙·flow·constraints·stale base 이후 chg.
                                                 기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 큰 마크다운은 블록 단위로 읽고 전체는 --full 또는 --json
   vibe format --section task|state|ssot|report|ideation|reading|settings|kit  FORMAT 발췌만

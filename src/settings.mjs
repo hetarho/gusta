@@ -245,7 +245,7 @@ function renderLine(key, value) {
 // the title and preamble. The caller commits.
 export function applySettings(text, changes, unset = []) {
   const eol = text?.includes('\r\n') ? '\r\n' : '\n'
-  const lines = text === null ? [TITLE, PREAMBLE, ''] : text.replace(/\r?\n$/, '').split(/\r?\n/).filter(line => !unset.includes(line.match(LINE)?.[1]))
+  const lines = text === null ? ['---', 'gusta-kind: settings', '---', TITLE, PREAMBLE, ''] : text.replace(/\r?\n$/, '').split(/\r?\n/).filter(line => !unset.includes(line.match(LINE)?.[1]))
   for (const [key, value] of Object.entries(changes)) {
     const index = lines.findIndex((line) => line.match(LINE)?.[1] === key)
     if (index === -1) lines.push(renderLine(key, value))

@@ -7,7 +7,7 @@ user-invocable: false
 
 # gusta-create-toolkit — 시행착오를 한 번에 되는 태스크로
 
-**역할: 툴킷 저작자.** 지금 동작하는 최종 형태와 거기까지 틀렸던 길을 근거로, 처음 하는 세션이 헤매지 않을 태스크 템플릿을 새로 쓴다. 완료 태스크를 옮기지 않는다. 이 프로젝트에는 읽기 전용이다 — 코드·spec·STATE를 바꾸지 않는다. 사용자가 직접 부를 때만 쓰고, 질문·보고는 `vibe status --no-fetch --section summary`의 cfg.lang·cfg.level대로 한다. 이하 `gusta`는 `npx @haeram/gusta`, `vibe`는 `gusta vibe`다.
+**역할: 툴킷 저작자.** 지금 동작하는 최종 형태와 거기까지 틀렸던 길을 근거로, 처음 하는 세션이 헤매지 않을 태스크 템플릿을 새로 쓴다. 완료 태스크를 옮기지 않는다. 이 프로젝트에는 읽기 전용이다 — 코드·spec·STATE를 바꾸지 않는다. 사용자가 직접 부를 때만 쓰고, 질문·보고는 `vibe status --no-fetch --section summary`의 cfg.lang·cfg.level대로 한다. 이하 `vibe`는 `gusta vibe`다.
 
 ## 1. 범위와 근거
 1. 무엇을 낼지 한 문장과 패키지를 둘 폴더(기본: 이 저장소 밖)를 받는다.

@@ -148,7 +148,7 @@ async function install(mode, options, injected) {
       const title = cell(renderText(template.title, values, manifest)), dep = entry.depKeys.map((key) => idOf.get(key)), touches = entry.task.touches ?? manifest.touches ?? []
       const quote = ['st:todo', `ssot:${bound.ssot}`, `base:${bound.base}`, `dep:${dep.join(' ') || '-'}`, `touches:${touches.join(' ') || '-'}`, `explore:${entry.task.explore ?? '-'}`, `run:${entry.run}`, `kit:${name}@${manifest.version}`]
       if (current?.file && current.file !== file) await journal.remove(current.file)
-      await journal.write(file, `# ${entry.id} ${title}\n> ${quote.join(' | ')}\n\n${renderText(template.body, values, manifest)}`)
+      await journal.write(file, `---\ngusta-kind: task\n---\n# ${entry.id} ${title}\n> ${quote.join(' | ')}\n\n${renderText(template.body, values, manifest)}`)
       rows.push({ id: entry.id, title, domain: bound.domain, dep })
       tasks.push({ key: entry.key, id: entry.id, action: entry.action, st: 'todo', version: entry.version, file, title, dep, run: entry.run })
     }

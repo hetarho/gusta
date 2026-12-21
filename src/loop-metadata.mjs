@@ -95,7 +95,7 @@ export async function recoverLoopMetadata(root, directory, state, { beat } = {})
   await metadata.beat(true)
   let text = await contents(path.join(root, state.report))
   if (text !== metadata.journal.expectedReport) throw new Error('report recovery conflict')
-  text ??= `# REPORT ${path.basename(state.report, '.md')}\n> mode:autopilot | host:loop-host | from:${state.startedAt} | to:- | push:-\n\n## done\n\n## decided\n\n## parked\n\n## checks\n\n## next\n`
+  text ??= `---\ngusta-kind: report\n---\n# REPORT ${path.basename(state.report, '.md')}\n> mode:autopilot | host:loop-host | from:${state.startedAt} | to:- | push:-\n\n## done\n\n## decided\n\n## parked\n\n## checks\n\n## next\n`
   text = text.replace(/\bto:-/, `to:${new Date().toISOString()}`).replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${state.reason ?? 'host-lost'}\n`)
   await metadata.writeReport(text)
   await metadata.commit(`vibe ${state.tag}: recover host metadata`)

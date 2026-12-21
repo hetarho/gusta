@@ -1,3 +1,6 @@
+---
+gusta-kind: format
+---
 # FORMAT
 > Notation rules for every doc under spec/. Write and read by these rules only. Never invent notation not defined here — define it here first, then use it.
 
@@ -10,6 +13,16 @@
 6. ssot/ holds outcomes only. Out: request traces ("user asked", "as discussed", who approved when), interview history, discarded alternatives beyond their one [x] line, past-bug narration, praise and filler, detail already owned by code or by another doc (reference it instead). In: the rule in force now, its conditions and exceptions, and the reason wherever a trade-off was made. Task files are disposable and may carry request context — ssot/ never does.
 7. Scope exclusion ≠ rejected decision. A boundary that still holds ("free plan cannot export") is a live [o] decision written negatively. [x] means the decision is not in force any more.
 8. A session is pair (a person drives it and decides: gusta-sketch, gusta-design-mode or a direct call) or autopilot (gusta-start's execution; nobody answers). There is no mode to choose. Autopilot never waits for input: it takes the recommended option, writes it as an ordinary decision, and lists it in the SESSIONS inbox and the session report for the owner to confirm. ssot/ never records that a decision was provisional.
+
+## Frontmatter
+- Start each Markdown document with a YAML block between two `---` lines. Use flat, unquoted GUSTA fields. `gusta-kind` is state, settings, format, ssot, task, ideation, review, report, narrative, kit, intake, taste, choices or sessions. Keep changing values (status, revision, dependencies) in their existing quote line only.
+- STATE has `gusta-registered: false` until registration. A true value is a hint. Check the machine registry in every clone. Never store a machine identifier or path in spec.
+- SSOT uses `gusta-parent: none` for a root, otherwise one existing domain ID. No cycles. `gusta-first: [1, 2]` lists local decision numbers to read before details, in order. Use only active [o] rules. Use [] when there are none. Keep details in children and link required rules explicitly.
+- Use `gusta outline --kind ssot --json` for the tree, then `vibe brief <ID-n> --summary` for the relevant path. Read `--only first` for prerequisites. Ancestor and local first decisions are required. Child domains are read on demand. Headerless files remain valid roots.
+
+## Product purpose and taste
+- `ssot/VISION.md` is a root SSOT. Record the intended audience and problem, the product outcome and its non-negotiable value. All confirmed decisions belong in `gusta-first`. Only the owner can change those commitments.
+- `TASTE.md` holds compact reusable principles in confirmed and tentative sections. Use `gusta taste guide` to record choices, check reasons and promote hypotheses. Apply confirmed project principles before global preferences, only where the request and SSOT leave room. Keep raw choice history local.
 
 ## ID
 | target | form | rules |
@@ -82,7 +95,7 @@
 - reports/ is history too: open only the reports whose inbox lines are still unresolved, newest first.
 
 ## State rules
-- STATE cfg `brief` sets task brief scope. Default `domain` includes all current decisions in each cited domain. Use `cited` (cited decisions and their references) only if tasks cite every decision they must obey.
+- STATE cfg `brief` sets task brief scope. New specs use `cited`. Cite every applicable decision. An omitted key uses `domain` for legacy tasks, including all current decisions of each cited domain.
 - STATE cfg `always` adds global rules to every task brief. List decision IDs or domains separated by spaces (`ARCH-1 ARCH-4 SEC`). Omission includes every ARCH decision. `-` includes none. When adding an ARCH decision, include it here only if universal (conventions, test policy, verify tiers).
 - SESSIONS.md (active·inbox·unlanded·log, see Skeletons) is not part of STATE: one copy on the coordination branch for every worktree of the clone, pushed for other clones (SETTINGS `coord-push`), read and written only through `vibe beat|claim|inbox|log|status`. A STATE still carrying active (six cells)·inbox·log follows the same rules until `gusta migrate` moves them.
 - inbox: autopilot appends; the owner reviews it later. Confirm (`/gusta start` inbox cleanup) → delete the line and log it. Change (gusta-sketch) → gusta-update-ssot, then delete the line. Inbox lines never move into ssot/.

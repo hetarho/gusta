@@ -9,16 +9,19 @@ import { projectPicker, recentFile, recentProjects, shortPath, updateRecent } fr
 import { choiceBrowser } from './tui-choices.mjs'
 import { chatSession } from './tui-conversations.mjs'
 import { readUiLanguage, setUiLanguage, translator } from './ui-language.mjs'
+import { newProject, projectQuestions, validateAnswer } from './new-project.mjs'
+import { needsSetup, saveSetup, setupQuestions } from './onboarding.mjs'
+import { registerProject, registeredProjects } from './project-registry.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const row = (label, hint, choose, command, shortcut) => ({ label, hint, choose, command, shortcut })
 
 // Only external skill hosts take over stdin, after the terminal has been restored.
-export async function createMenu({ targetRoot, screen, global, file = recentFile(), env = process.env, choiceRequest } = {}) {
+export async function createMenu({ targetRoot, screen, onboard = false, global, file = recentFile(), env = process.env, choiceRequest } = {}) {
   const ui = { page: null, done: false, language: await readUiLanguage() }
   const t = ui.t = translator(() => ui.language)
   const scope = global => global ? t('Global', '전역') : t('Project', '프로젝트')
-  let root, project, session
+  let root, parent, project, session
   const quit = () => { ui.done = true }
   const show = (title, items, back, extra = {}) => {
     ui.page = { title, items, back, index: 0, ...extra }
@@ -47,6 +50,8 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     if (!(await stat(directory)).isDirectory()) throw new SkillPackageError(t('Choose a folder.', '폴더를 선택하세요.'))
     const spec = (await stat(path.join(directory, 'spec')).catch(() => null))?.isDirectory()
     const settings = await vibeSettings({ root: directory })
+    await registerProject({ targetRoot: directory, optional: true, mark: onboard })
+    parent = workspace.targetRoot
     root = directory
     project = Boolean(workspace.git || spec)
     if (ui.root !== root) {
@@ -91,6 +96,76 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     }, open, direct })
   }
 
+  async function registry() {
+    const entries = await registeredProjects()
+    const rows = entries.map(entry => {
+      const summary = entry.available ? entry.update?.branch ?? entry.update?.status : t('Unavailable', '경로 확인 필요')
+      return row([shortPath(entry.root ?? entry.record), summary].filter(Boolean).join(' · '),
+        entry.update?.error ?? entry.error ?? entry.root, async () => {
+          if (!entry.available) return
+          await openFolder(entry.root)
+          draft = ''
+          await home()
+        })
+    })
+    show(t('Registered projects', '등록 프로젝트'), [...rows, row(t('Back', '뒤로'), '', home)], home)
+  }
+
+  function create() {
+    const answers = {}
+    const fields = projectQuestions(t)
+    function ask(index) {
+      const back = index ? () => ask(index - 1) : home
+      if (index === fields.length) {
+        const title = t('Create project', '프로젝트 만들기')
+        const hint = [path.join(parent, answers.name), answers.stack, answers.plan, answers.problem, answers.value].join('\n')
+        return confirm(title, hint, async () => {
+          const result = await newProject({ ...answers, targetRoot: parent })
+          await openFolder(result.root)
+          await updateRecent(file, root).catch(() => {})
+          draft = ''
+          await home()
+          ui.page.message = t('Ready. Continue planning with ', '준비 완료. 기획 이어가기  ') + result.next
+        }, back)
+      }
+      const [key, title] = fields[index]
+      input(title, shortPath(parent), value => {
+        answers[key] = validateAnswer(key, value)
+        ask(index + 1)
+      }, back)
+      ui.page.text = answers[key] ?? ''
+    }
+    ask(0)
+  }
+
+  async function setup(done = home) {
+    const answers = {}
+    const original = ui.language
+    const cancel = () => { ui.language = original; return done() }
+    async function ask(index) {
+      const questions = await setupQuestions(t)
+      const question = questions[index]
+      const back = index ? () => ask(index - 1) : cancel
+      if (!question) {
+        const hint = Object.entries(answers).map(([key, value]) => key + ' = ' + value).join(' · ')
+        return confirm(t('Save global settings?', '전역 설정을 저장할까요?'), hint, async () => {
+          await saveSetup(answers)
+          return done()
+        }, cancel)
+      }
+      const { key, title, choices, current } = question
+      const rows = choices.map(value => row(({ en: 'English', ko: '한국어' })[value] ?? value,
+        t('Global settings · Esc to go back', '전역 설정 · Esc로 돌아가기'), () => {
+          answers[key] = value
+          if (key === 'language') ui.language = value
+          return ask(index + 1)
+        }))
+      show('GUSTA  ' + (index + 1) + '/' + questions.length + '  ' + title, rows, back,
+        { index: Math.max(0, choices.indexOf(answers[key] ?? current)) })
+    }
+    return ask(0)
+  }
+
   function launch(request) {
     ui.launch = { targetRoot: root, request }
     quit()
@@ -126,6 +201,9 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
       row(t('Agent team', '에이전트 협업'), t('Assign tasks to agents, choose reviewers or ask for independent opinions.', '구현과 검토를 맡기거나 여러 에이전트의 의견을 받습니다.'), () => start('', true), '/team', 'Ctrl+G'),
       ...controls.rows().filter(item => configured || item.command !== '/provider'),
       row(t('Open project', '프로젝트 열기'), t('Browse folders or select a recent project.', '폴더를 탐색하거나 최근 프로젝트에서 선택합니다.'), changeFolder, '/open', 'Ctrl+O'),
+      row(t('New project', '새 프로젝트'), shortPath(parent), create, '/new-project'),
+      row(t('Registered projects', '등록 프로젝트'), t('Open a project on this machine.', '이 기기에 등록된 프로젝트를 엽니다.'), registry, '/projects'),
+      row(t('Global setup', '최초 설정'), t('Choose language, coordinator, workers and permissions.', '언어, 조정자, 구현 도구와 권한을 고릅니다.'), () => setup(), '/setup'),
       row(t('Settings', '설정'), t('Manage project and global settings.', '프로젝트와 전역 설정을 확인하고 바꿉니다.'), () => config(!project), '/config'),
       row(t('Language', '언어'), 'English  ·  한국어', () => ui.languages(), '/language'),
       row(t('Install skills', '스킬 설치'), t('Review files before installing or updating.', '설치 또는 업데이트 계획을 먼저 확인합니다.'), install, '/install'),
@@ -209,6 +287,7 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
     const { create, update, remove } = plan.counts
     confirm(t(`Install skills  /  ${plan.agents.join(', ')}`, `스킬 설치  /  ${plan.agents.join(', ')}`), t(`Create ${create}  ·  Update ${update}  ·  Remove ${remove}\n${root}`, `생성 ${create}개  ·  갱신 ${update}개  ·  제거 ${remove}개\n${root}`), async () => {
       await installSkills({ targetRoot: root })
+      await registerProject({ targetRoot: root })
       await home()
       ui.page.message = t('Skills installed. Review changes and .gusta-lock.json.', '스킬을 설치했습니다. 변경 파일과 .gusta-lock.json을 확인하세요.')
     }, home)
@@ -242,13 +321,17 @@ export async function createMenu({ targetRoot, screen, global, file = recentFile
   }
 
   await openFolder(targetRoot)
-  if (screen === 'config') await config(global ?? (!project && !targetRoot))
-  else {
+  async function begin() {
+    if (screen === 'new') return create()
+    if (screen === 'config') return config(global ?? (!project && !targetRoot))
     await home()
     if (screen === 'chat') {
       try { await ui.page.start('') } catch (error) { ui.page.message = error.message }
     }
   }
+  if (screen === 'setup') await setup(quit)
+  else if (onboard && await needsSetup()) await setup(begin)
+  else await begin()
   return ui
 }
 

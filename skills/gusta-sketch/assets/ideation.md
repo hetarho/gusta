@@ -1,3 +1,6 @@
+---
+gusta-kind: ideation
+---
 # IDEATION <slug>
 > st:open@<YYMMDD> | stage:<last finished stage, 0 before the first> | <one-line want>
 

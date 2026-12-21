@@ -11,7 +11,9 @@ GUSTA is a **kit for product engineers**, the people who build products. AI make
 
 [**Install in VS Code**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**Start in the terminal UI**](#coordinate-multiple-tools-from-the-terminal)
 
-Open a project in VS Code and choose **F1 → GUSTA: Open Chat**. Use **Chat** to talk and **Tasks** to delegate implementation and review. In both VS Code and the terminal UI, open **[Choices](docs/choices.md)** to compare sketches, prototypes and Yammy improvements.
+Install Git and Node.js 20+ on the project machine. In a trusted VS Code window, run **GUSTA: Install or Update Global CLI** and follow the setup questions. Choose **Actions → New Project** to create a folder from your preferred stack and first idea, or open an existing project.
+
+Choose **F1 → GUSTA: Open Chat**. Use **Chat** to talk and **Tasks** to delegate implementation and review. In both VS Code and the terminal UI, open **[Choices](docs/choices.md)** to compare sketches, prototypes and Yammy improvements.
 
 ![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
@@ -55,7 +57,7 @@ In VS Code, select **GUSTA Chat → Yammy**. Enter a time limit or focus, or sen
 <details>
 <summary>Use the skills directly in Claude Code and Codex</summary>
 
-Run `npx @haeram/gusta@latest install` once in your project. Start a new chat with `/gusta` in Claude Code or Antigravity CLI, or `$gusta` in Codex.
+With the global CLI installed, run `gusta install` once in your project. Start a new chat with `/gusta` in Claude Code or Antigravity CLI, or `$gusta` in Codex.
 
 With a plan in place, `/gusta` alone starts the remaining work immediately. Use `/gusta-yammy` for Yammy. In Codex, use `$gusta` and `$gusta-yammy`.
 
@@ -79,11 +81,16 @@ Check each value and its source in **Config** in VS Code or **Settings** in the 
 
 ## Coordinate multiple tools from the terminal
 
-With Git and Node.js 20+ installed, launch the terminal UI from your project folder.
+With Git and Node.js 20+ installed, install the CLI once and launch it in any folder.
 
 ```sh
-npx @haeram/gusta@latest
+npm install -g @haeram/gusta@latest
+gusta
 ```
+
+Use `gusta setup` to revisit preferences and `gusta new` to create a child project. `gusta projects list` shows registered projects and local update branches prepared on CLI upgrades. Review and merge them yourself. `gusta outline --json` shows the document hierarchy without loading full decision text.
+
+Record the problem, intended outcome and essential product value in `spec/ssot/VISION.md`. Use `gusta taste show --defaults` to see confirmed project and global preferences. [Learn how a choice becomes a preference](docs/choices.md).
 
 ![GUSTA terminal home with shortcuts, task status and the message box](https://gusta.haeram.me/assets/img/gusta-terminal.png)
 

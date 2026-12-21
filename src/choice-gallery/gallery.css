@@ -39,3 +39,5 @@ iframe { margin-top:14px; border:1px solid var(--line); border-radius:6px; width
 .actions .count { margin-right:auto; }
 .notice { padding:18px; border:1px solid var(--line); border-radius:12px; }
 @media(max-width:560px){ header,nav,.actions { gap:7px } header { padding:14px 4vw } main{padding-top:24px} .actions .count { width:100% } nav button,button { padding:7px 10px } article {padding:14px} }
+
+.actions input { min-width:12rem; flex:1 1 19rem; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:transparent; color:inherit; font:inherit; }

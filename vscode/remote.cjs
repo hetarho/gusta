@@ -1,8 +1,6 @@
 // A local UI extension sees remote folders as URIs. Never use their fsPath in
 // local Git, node:fs, a Node child process, or a shell command string.
-const { launcher } = require('./chat/runtime.cjs')
-
-function remoteProject(vscode, load, t, cli) {
+function remoteProject(vscode, load, t) {
   const { workspace, window, Uri, FileType } = vscode
   const file = (root, relative) => Uri.joinPath(root, ...relative.split('/'))
   const optional = async (operation, fallback) => {
@@ -58,41 +56,8 @@ function remoteProject(vscode, load, t, cli) {
   async function terminal(root, command) {
     const term = window.createTerminal({ name: 'GUSTA', cwd: root })
     term.show()
-    if (!window.onDidChangeTerminalShellIntegration) return term.sendText(command)
-    const run = launcher(vscode, root, cli, command.slice('gusta '.length))
-    const { chatDecoder } = await load('chat-frames')
-    let staging = false
-    const decode = chatDecoder(frame => {
-      staging = frame.type === 'stage'
-      if (frame.type === 'stage') run.stage(frame).catch(() =>
-        window.showErrorMessage(t('Could not transfer GUSTA to the remote host.', '원격 서버에 GUSTA를 전송하지 못했습니다.')))
-    })
-    let launched = false
-    function start(shell) {
-      if (!shell || launched || !workspace.isTrusted) return
-      launched = true
-      shell.executeCommand(run.command)
-    }
-    const listeners = [
-      window.onDidCloseTerminal(other => { if (other === term) dispose() }),
-      window.onDidChangeTerminalShellIntegration(event => { if (event.terminal === term) start(event.shellIntegration) }),
-      window.onDidStartTerminalShellExecution(async ({ terminal, execution }) => {
-        if (!launched || terminal !== term) return
-        dispose()
-        try {
-          for await (const chunk of execution.read()) {
-            decode(chunk)
-            if (staging || chunk.includes('\x1b[?1049h')) break
-          }
-        } catch { /* Terminal closed. */ }
-      }),
-    ]
-    const timer = setTimeout(() => {
-      dispose()
-      if (!launched && workspace.isTrusted) term.sendText(command)
-    }, 8000)
-    const dispose = () => { clearTimeout(timer); for (const listener of listeners) listener.dispose() }
-    start(term.shellIntegration)
+    // All commands are fixed extension actions. No project text enters the shell.
+    term.sendText(command)
   }
 
   async function install(root) {

@@ -1,3 +1,6 @@
+---
+gusta-kind: report
+---
 # REPORT <YYMMDD>-<tag>
 > mode:autopilot | host:<host> | from:<ISO UTC> | to:- | push:<branch or ->
 

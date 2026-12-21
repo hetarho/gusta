@@ -1,5 +1,9 @@
 # GUSTA terminal
 
+Install with `npm install -g @haeram/gusta@latest` and run `gusta` in any folder. Choose a language, coordinator, workers and permissions on first launch. Use `gusta setup` to change them later.
+
+Select **New project** (`/new-project`) or run `gusta new` in a parent folder. Enter the folder name, stack, initial idea, problem and essential product value. Use “undecided” for open questions. The last three answers start as unconfirmed drafts in `spec/ssot/VISION.md`. **Registered projects** (`/projects`) includes older projects beyond the recent list. Use `gusta projects list` to check the local update branches after upgrading.
+
 Run `gusta` in your project, or press **Ctrl+O** to open a folder. Use **Tab** to see recent projects. The home screen works before you choose a chat provider.
 
 ## Chats

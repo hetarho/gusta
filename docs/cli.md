@@ -11,7 +11,11 @@
 - **Choices**에서 스케치, 쇼케이스, Yammy 후보를 고르세요. 다른 기기에서는 같은 저장소의 **Choices**를 새로 고치거나 `gusta choices serve`로 브라우저를 여세요. [동기화와 정리](choices.md)
 - 새 버전이 있으면 홈에 **F2** 안내가 나타납니다. 업데이트를 선택하면 지원되는 전역 npm 설치를 갱신합니다. 적용하려면 `gusta`를 다시 실행하세요. `GUSTA_NO_UPDATE_CHECK=1`로 조회를 끌 수 있습니다.
 
-터미널에서 `npx @haeram/gusta@latest`를 실행하세요. [VS Code에서 설치](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)하면 **F1 → GUSTA: Open Chat**으로 시작할 수 있습니다.
+터미널에서 `npm install -g @haeram/gusta@latest` 후 `gusta`를 실행하세요. [VS Code 확장](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)에서는 **GUSTA: Install or Update Global CLI**를 선택하세요. 처음에 언어와 도구, 권한을 고르고 `gusta setup`으로 다시 설정합니다.
+
+상위 폴더에서 `gusta new` 또는 **Actions → 새 프로젝트**로 시작하세요. `gusta projects list`에서 장비에 등록된 프로젝트와 각 업데이트 브랜치를 확인할 수 있습니다. [전역 설치, 문서 계층과 이관](global-workflow.md)
+
+`gusta taste show --defaults`로 제품 가치와 확정 원칙을 확인하세요. `gusta taste show`에는 가설과 최근 선택도 나옵니다. 기존 프로젝트에는 `gusta taste init`으로 문서를 추가합니다. [제품의 방향과 취향](vision-and-taste.md)
 
 ![프로젝트의 작업 현황과 메뉴를 보여 주는 GUSTA 터미널](../site/assets/img/gusta-terminal.png)
 
@@ -60,7 +64,7 @@ Claude와 Codex는 **조정자 권한**에서 이번 대화의 권한을 확인�
 
 Claude Code·Antigravity CLI(`agy`)의 `/gusta`, Codex의 `$gusta`, 그 밖의 호환 도구에서 연 `gusta` 스킬은 부른 대화가 조정자다. 다른 도구를 터미널용으로 설정해도 대화를 옮기지 않는다. 스킬에서 쓰는 `gusta vibe …`, `gusta work …`, `gusta board` 등은 그대로 실행한다.
 
-터미널에서 `gusta`를 바로 쓰려면 `npm install -g @haeram/gusta@latest`로 설치하고 `gusta --version`을 확인한다. `npx @haeram/gusta@latest install`은 현재 프로젝트의 스킬만 설치한다. Bash에서 명령을 찾지 못하면 `command -v gusta`로 경로를 확인하고 현재 Node 환경의 `$(npm prefix -g)/bin`이 PATH에 있는지 확인한다. [전역 또는 프로젝트 설정](#설정-확인하기)에서 `orchestrator`를 하나 선택한다.
+터미널에서 `gusta`를 바로 쓰려면 `npm install -g @haeram/gusta@latest`로 설치하고 `gusta --version`을 확인한다. `gusta install`은 현재 프로젝트에 스킬을 설치하고 장비 목록에 등록한다. Bash에서 명령을 찾지 못하면 `command -v gusta`로 경로를 확인하고 현재 Node 환경의 `$(npm prefix -g)/bin`이 PATH에 있는지 확인한다. [전역 또는 프로젝트 설정](#설정-확인하기)에서 `orchestrator`를 하나 선택한다.
 
 | `orchestrator` | `gusta run` | 필요한 프로젝트 스킬 |
 | --- | --- | --- |
@@ -149,18 +153,18 @@ gusta work run --work feature --status
 Node.js 20 이상이 필요합니다. 프로젝트에 `package.json`이 없어도 됩니다. Git 저장소 최상위 폴더에서 먼저 설치 계획을 확인하세요.
 
 ```bash
-npx @haeram/gusta@latest install --dry-run
-npx @haeram/gusta@latest install
-npx @haeram/gusta@latest check
+gusta install --dry-run
+gusta install
+gusta check
 ```
 
 설치한 스킬과 `.gusta-lock.json`을 검토한 뒤 함께 커밋하세요. 새 작업 폴더에는 커밋한 파일만 들어갑니다. 설치 후에는 새 대화를 열어야 스킬을 쓸 수 있습니다.
 
 새 설치는 `all`(Claude 전용과 Codex를 포함한 여러 도구의 공용 스킬)을 씁니다. 범위를 좁힐 때는 `--agent claude`, `--agent codex`, `--agent both`(Claude와 Codex), `--agent shared`(공용) 중에서 고르세요. `agy`·`google`·`copilot`·`gemini`·`opencode`·`cursor`는 설치할 때 모두 `shared`를 가리키므로 같은 파일을 여러 번 설치하지 않습니다.
 
-기존 프로젝트의 `install`과 `check`는 `.gusta-lock.json`에 기록된 도구만 대상으로 합니다. 공용 스킬만 추가하려면 `npx @haeram/gusta@latest install --agent shared`, 전부 추가하려면 `npx @haeram/gusta@latest install --agent all`을 실행하세요. 이후 `agent-block`과 `check`로 전체 설치를 확인하세요.
+기존 프로젝트의 `install`과 `check`는 `.gusta-lock.json`에 기록된 도구만 대상으로 합니다. 공용 스킬만 추가하려면 `gusta install --agent shared`, 전부 추가하려면 `gusta install --agent all`을 실행하세요. 이후 `agent-block`과 `check`로 전체 설치를 확인하세요.
 
-두 도구를 따로 업데이트했다면 `npx @haeram/gusta@latest outdated`로 `agentVersions`를 확인하세요. 버전이 서로 다르면 `mixed: true`로 표시하고, 오래된 버전을 기준으로 변경 이력을 보여 줍니다. 도구별 버전이 없는 예전 설치본은 `check`로 실제 파일을 확인하세요.
+두 도구를 따로 업데이트했다면 `gusta outdated`로 `agentVersions`를 확인하세요. 버전이 서로 다르면 `mixed: true`로 표시하고, 오래된 버전을 기준으로 변경 이력을 보여 줍니다. 도구별 버전이 없는 예전 설치본은 `check`로 실제 파일을 확인하세요.
 
 `install`을 다시 실행하면 스킬을 갱신합니다. 기획 문서 이관과 프로젝트 규칙 확인까지 하려면 [기존 프로젝트 이관](#기존-프로젝트-이관)을 참고하세요.
 
@@ -435,15 +439,15 @@ npx @haeram/gusta vibe yammy journal --file <name.jsonl> --json
 
 ## 기존 프로젝트 이관
 
-기존 프로젝트의 `agents` 순서와 `orchestrator` 설정은 그대로 유지됩니다. `orchestrator`가 프로젝트와 전역에 모두 없으면 `off`입니다. 업데이트해도 새 공급자에 로그인할 필요가 없습니다. 스킬은 호출한 세션이 계속 조정합니다. 터미널에서 시작할 때만 `npx @haeram/gusta@latest vibe settings --set orchestrator=codex`처럼 원하는 도구를 선택하세요.
+기존 프로젝트의 `agents` 순서와 `orchestrator` 설정은 그대로 유지됩니다. `orchestrator`가 프로젝트와 전역에 모두 없으면 `off`입니다. 업데이트해도 새 공급자에 로그인할 필요가 없습니다. 스킬은 호출한 세션이 계속 조정합니다. 터미널에서 시작할 때만 `gusta vibe settings --set orchestrator=codex`처럼 원하는 도구를 선택하세요.
 
 `spec/STATE.md` 없이 스킬만 설치했다면 아래 1단계까지만 실행하세요.
 
 `/gusta update`는 새 버전 확인 → 프로젝트 규칙 조사 → 설치·구조 이관 → 문서·설정·실제 실행 대조 → lint → 커밋을 수행합니다. 최신 버전이어도 조사를 생략하지 않습니다. 실제 정책 차이는 프레임워크 기본 절차에 맞추는 안과 원문·범위·영향을 보여 주고 괜찮은지 확인한 뒤 반영합니다.
 
-`npx @haeram/gusta@latest upgrade-context --all --out <대상 프로젝트 밖 임시 파일>`은 문서·지침·구현 후보 목록과 설정 출처를 한 번만 계산해 파일에 쓰고(한 줄에 항목 하나), 표준 출력에는 snapshot·total 요약만 냅니다. 파일을 나눠 읽고, snapshot을 확인하려고 다시 실행하지 않습니다. 정책 일치 판정이나 본문 읽기를 대신하지 않습니다. 목록의 complete는 정책 검토 완료가 아닙니다. 실제 원문·참조·적용 범위와 소유권은 [프로젝트 규칙 대조](../skills/gusta-update/references/project-rules.md)대로 확인합니다. 직접 이관할 때는:
+`gusta upgrade-context --all --out <대상 프로젝트 밖 임시 파일>`은 문서·지침·구현 후보 목록과 설정 출처를 한 번만 계산해 파일에 쓰고(한 줄에 항목 하나), 표준 출력에는 snapshot·total 요약만 냅니다. 파일을 나눠 읽고, snapshot을 확인하려고 다시 실행하지 않습니다. 정책 일치 판정이나 본문 읽기를 대신하지 않습니다. 목록의 complete는 정책 검토 완료가 아닙니다. 실제 원문·참조·적용 범위와 소유권은 [프로젝트 규칙 대조](../skills/gusta-update/references/project-rules.md)대로 확인합니다. 직접 이관할 때는:
 
-1. `npx @haeram/gusta@latest outdated`로 설치 버전·최신 버전·그 사이 변경(`changes`)을 봅니다. 그다음 `npx @haeram/gusta@latest install --dry-run` → `install` → `check`. 설치는 `.claude/skills`·`.codex/skills`·`.codex/gusta`·`.agents/skills`·`.agents/gusta` 중 선택한 경로와 잠금 파일을 갱신하고, 로컬에서 고친 스킬 파일은 충돌로 보고하며 `--force` 없이 덮어쓰지 않습니다. `spec/`은 건드리지 않습니다. SETTINGS `agent-block`이 true인 프로젝트는 `install` 뒤 `agent-block`으로 지침 파일의 gusta 블록도 갱신해야 `check`가 통과합니다.
+1. `gusta outdated`로 설치 버전·최신 버전·그 사이 변경(`changes`)을 봅니다. 그다음 `gusta install --dry-run` → `install` → `check`. 설치는 `.claude/skills`·`.codex/skills`·`.codex/gusta`·`.agents/skills`·`.agents/gusta` 중 선택한 경로와 잠금 파일을 갱신하고, 로컬에서 고친 스킬 파일은 충돌로 보고하며 `--force` 없이 덮어쓰지 않습니다. STATE가 있으면 등록 표시도 갱신합니다. SETTINGS `agent-block`이 true인 프로젝트는 `install` 뒤 `agent-block`으로 지침 파일의 gusta 블록도 갱신해야 `check`가 통과합니다.
 2. `lint`로 기존 문서를 검사합니다. 새 검사는 기존 문서를 오류로 만들지 않고 경고·검토 후보로 알립니다.
-3. `npx @haeram/gusta@latest migrate --dry-run` → `migrate`로 구조 변경을 이관합니다(예: STATE cfg push·plan → `spec/SETTINGS.md`, STATE의 `active`·`inbox`·`log` → 조정 브랜치의 `SESSIONS.md` — 결과 `sessions`에 옮긴 섹션과 커밋). 여러 번, 여러 checkout에서 실행해도 결과가 같습니다 — 조정 브랜치 히스토리에 한 번이라도 있던 inbox·log 줄은 다시 옮기지 않고(그 뒤 해소된 줄이 되살아나지 않게), 조정 브랜치가 이미 있으면 옛 active 행은 버립니다(세션이 다시 등록합니다. 결과 `sessions.dropped`). `coord` 이름(기본 `gusta`)의 코드 브랜치가 이미 있으면 거절하므로 `vibe settings --set coord=<다른 이름>` 뒤 다시 실행합니다. 옛 버전 CLI와 새 버전은 서로의 선점을 보지 못하니 한 프로젝트의 모든 기기를 함께 올립니다. `spec/FORMAT.md`는 이전에 설치된 템플릿(커밋된 lock·설치 사본, Git에서 읽음)과 줄 단위로 대조해, 이전 템플릿 그대로인 줄만 새 템플릿으로 바꾸고 프로젝트가 쓰거나 고친 줄은 그대로 남깁니다(결과 `applied`의 `format-template`). 남은 차이는 `format.missing`(새 패키지 줄)과 `format.extra`(줄마다 `provenance`: `previousTemplate`·`projectOwned`·`unknown`)로 보고하며, 이전 템플릿을 알 수 없으면(`unknown`) 아무것도 바꾸지 않습니다. 새 줄은 옮기고 프로젝트가 고친 규칙은 남깁니다. `unset`이 있으면 `/gusta init`으로 정합니다. FORMAT에 옮기기 전까지 스킬은 프로젝트 FORMAT에 없는 표기(예: `→!`·`→=`·`→~`)를 쓰지 않습니다.
+3. `gusta migrate --dry-run` → `migrate`로 구조 변경을 이관합니다(예: STATE cfg push·plan → `spec/SETTINGS.md`, STATE의 `active`·`inbox`·`log` → 조정 브랜치의 `SESSIONS.md` — 결과 `sessions`에 옮긴 섹션과 커밋). 여러 번, 여러 checkout에서 실행해도 결과가 같습니다 — 조정 브랜치 히스토리에 한 번이라도 있던 inbox·log 줄은 다시 옮기지 않고(그 뒤 해소된 줄이 되살아나지 않게), 조정 브랜치가 이미 있으면 옛 active 행은 버립니다(세션이 다시 등록합니다. 결과 `sessions.dropped`). `coord` 이름(기본 `gusta`)의 코드 브랜치가 이미 있으면 거절하므로 `vibe settings --set coord=<다른 이름>` 뒤 다시 실행합니다. 옛 버전 CLI와 새 버전은 서로의 선점을 보지 못하니 한 프로젝트의 모든 기기를 함께 올립니다. `spec/FORMAT.md`는 이전에 설치된 템플릿(커밋된 lock·설치 사본, Git에서 읽음)과 줄 단위로 대조해, 이전 템플릿 그대로인 줄만 새 템플릿으로 바꾸고 프로젝트가 쓰거나 고친 줄은 그대로 남깁니다(결과 `applied`의 `format-template`). 남은 차이는 `format.missing`(새 패키지 줄)과 `format.extra`(줄마다 `provenance`: `previousTemplate`·`projectOwned`·`unknown`)로 보고하며, 이전 템플릿을 알 수 없으면(`unknown`) 아무것도 바꾸지 않습니다. 새 줄은 옮기고 프로젝트가 고친 규칙은 남깁니다. `unset`이 있으면 `/gusta init`으로 정합니다. FORMAT에 옮기기 전까지 스킬은 프로젝트 FORMAT에 없는 표기(예: `→!`·`→=`·`→~`)를 쓰지 않습니다.
 4. 버전별 이관 항목은 [CHANGELOG](../CHANGELOG.md)에 있습니다.

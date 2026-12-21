@@ -126,10 +126,12 @@ async function copyLanding(context, gate) {
 // published. A candidate that is not clean or not in land stays and is reported with the reason,
 // and so does a remote candidate branch that is a local landing's only copy off this device.
 async function settle(context, gate, landed, copy = null) {
+  const { syncLandedTaste } = await import('./taste.mjs')
+  const taste = await syncLandedTaste(context, landed, gate.land)
   const coordination = await recordLanded(context, landed).catch((error) => ({ error: error.message }))
   const cleanup = { pruned: [], kept: [] }
   try {
-    if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { coordination, cleanup: { skipped: 'prune-branches: false' } }
+    if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { ...(taste && { taste }), coordination, cleanup: { skipped: 'prune-branches: false' } }
     if (gate.path && gate.executor?.host === os.hostname() && gate.path !== context.root) {
       const head = (await git(gate.path, ['rev-parse', 'HEAD'], [128]))?.trim()
       if (head && (await git(gate.path, ['status', '--porcelain', '--untracked-files=all'])).trim()) cleanup.kept.push({ path: gate.path, reason: '미커밋 변경이 있어 후보를 보존합니다.' })
@@ -142,7 +144,7 @@ async function settle(context, gate, landed, copy = null) {
       if (await git(context.root, ['push', '--quiet', context.remote, '--delete', branch], [1, 128]) !== null) cleanup.pruned.push(`${context.remote}/${branch}`)
     }
   } catch (error) { cleanup.kept.push({ path: gate.path ?? null, reason: error.message }) }
-  return { coordination, cleanup }
+  return { ...(taste && { taste }), coordination, cleanup }
 }
 
 // What a task declares it touches (null: unknown): its file in this checkout, else on the plan branch.
@@ -436,7 +438,7 @@ async function finishCandidate(options, injected, submitted) {
   if (gate.via === 'pr' && options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'Verified; --no-push opens no pull request. Run vibe integration finish without --no-push to open it. Do not rerun full verification.' })
   if (gate.via === 'pr') {
     const merged = await store.settleMergedPR(gate.token)
-    if (merged.ok) return { schemaVersion: 1, ok: true, verified: true, gate: merged.value.gate, version: gate.version, landed: gate.candidate, merged: merged.value.merged, pushed: null, target: gate.land, scope: merged.scope, acceptance, ...await settle(context, gate, gate.candidate) }
+    if (merged.ok) return { schemaVersion: 1, ok: true, verified: true, gate: merged.value.gate, version: gate.version, landed: gate.candidate, merged: merged.value.merged, pushed: null, target: gate.land, scope: merged.scope, acceptance, ...await settle(context, gate, merged.value.merged) }
     if (merged.reason !== 'waiting-pr') return { schemaVersion: 1, ...merged }
     if (!context.branches.push && context.branches.via !== 'pr') return pending('waiting-publication', gate, { verified: true, requiresPr: true })
     const result = await (injected.pr ?? (async () => {

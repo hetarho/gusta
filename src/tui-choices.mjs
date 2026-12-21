@@ -121,6 +121,7 @@ export function choiceBrowser(ui, { root, project, request = load }) {
           const ids = options.map(option => option.id)
           const destination = name === 'prepare' ? '' : group.shared
             ? t('Shared with the project remote.', '프로젝트 원격과 공유됩니다.') : t('Saved on this machine.', '이 기기에 저장합니다.')
+          let why = ''
           const review = [hint, destination, ...options.map(option => '• ' + option.title)].filter(Boolean).join('\n')
           ui.page = { title, subtitle: group.title, items: [
             row(t('Cancel', '취소'), review, restore),
@@ -128,9 +129,21 @@ export function choiceBrowser(ui, { root, project, request = load }) {
               const confirm = ui.page
               show(title, review, () => { ui.page = confirm }, group.title)
             }),
+            ...name === 'select' ? [row(t('Why this choice? (optional)', '왜 이 안을 골랐나요? (선택 사항)'), t('Save a brief reason locally.', '이 기기에 이유를 짧게 남깁니다.'), () => {
+              const confirm = ui.page
+              ui.page = { title: t('Why this choice?', '왜 이 안을 골랐나요?'), text: why, items: [], index: 0,
+                hint: t('Optional · up to 140 characters', '선택 사항 · 140자 이내'), back: () => { ui.page = confirm },
+                submit(value) {
+                  if (value.length > 140 || value.includes('|')) { this.message = t('Up to 140 characters without pipes.', '세로줄 없이 140자 이내로 입력하세요.'); return }
+                  why = value
+                  ui.page = confirm
+                  confirm.index = confirm.items.length - 1
+                  confirm.message = why
+                } }
+            })] : [],
             row(t('Confirm', '확인'), review, async () => {
               const result = await request({ targetRoot: root, action: name, id: group.id, revision: group.revision,
-                language: ui.language, ...(name === 'select' ? { selected: ids } : {}) })
+                language: ui.language, ...(name === 'select' ? { selected: ids, ...(why && { why }) } : {}) })
               if (!active()) return
               snapshot = result
               lastRead = Date.now()

@@ -37,3 +37,7 @@ export { toolkitAdd, toolkitUpdate, toolkitRemove, toolkitStatus } from './toolk
 export { lintToolkit, validateManifest } from './toolkit-manifest.mjs'
 export { toolkitVerify } from './toolkit-verify.mjs'
 export { secretsFile, writeKitSecrets, readKitSecrets, findSecretLeaks, redactSecrets, spendStatus } from './toolkit-secrets.mjs'
+export { taste } from './taste.mjs'
+export { newProject } from './new-project.mjs'
+export { registerProject, registeredProjects, removeProject } from './project-registry.mjs'
+export { outline, migrateHeaders } from './document-index.mjs'

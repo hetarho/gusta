@@ -56,7 +56,7 @@ test('verify installs the kit into a copy of its sample and runs the real unatte
   // The answers came from verify.answers; the host handed each unit the secret of the temporary config home in its environment.
   assert.equal(await readFile(path.join(out, 'outputs/out/report.txt'), 'utf8'), 'verify T001 key:in-env\nverify T002 key:in-env\nverify T003 key:in-env\n')
   assert.equal(path.dirname(result.report), path.join(out, 'reports'))
-  assert.match(await readFile(result.report, 'utf8'), new RegExp(`^# REPORT \\d{6}-${VERIFY_TAG}\\n[\\s\\S]*- task T001: completed[\\s\\S]*- task T003: completed`))
+  assert.match(await readFile(result.report, 'utf8'), new RegExp(`^---\ngusta-kind: report\n---\n# REPORT \\d{6}-${VERIFY_TAG}\\n[\\s\\S]*- task T001: completed[\\s\\S]*- task T003: completed`))
 
   // --keep: the copy is a repository of its own that cannot push anywhere.
   assert.equal(path.dirname(result.project), (await readdir(work)).map((name) => path.join(work, name))[0])

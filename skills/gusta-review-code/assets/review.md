@@ -1,3 +1,6 @@
+---
+gusta-kind: review
+---
 # REVIEW <slug>
 > st:open@<YYMMDD> | scope:<paths or all> | at:<git sha7 or -> | base:ARCH@<rev>
 

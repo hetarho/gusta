@@ -41,7 +41,7 @@ function priority(brief) {
   const direct = new Set([...brief.tasks, ...named].map(entry => entry.id))
   const children = new Map()
   for (const entry of brief.decisions) for (const { kind, from } of entry.via) {
-    if (kind !== 'requires') continue
+    if (kind !== 'requires' && kind !== 'first') continue
     if (!children.has(from)) children.set(from, [])
     children.get(from).push(entry)
   }
@@ -89,6 +89,9 @@ export function deliveryBrief(full, { transportLimit } = {}) {
   const domains = new Set([...named.map(entry => entry.domain), ...full.roots.filter(id => /^[A-Z]+$/.test(id))])
   const sections = full.sections.filter(entry => domains.has(entry.domain))
   const make = (decisions, extra = {}) => {
+    // Keep prerequisites in the assembler's parent-first order inside each page.
+    const first = new Set(decisions.filter(entry => entry.via.some(edge => edge.kind === 'first')))
+    if (first.size) decisions = [...full.decisions.filter(entry => first.has(entry)), ...decisions.filter(entry => !first.has(entry))]
     const page = { ...full, decisions: decisions.map(primaryReason), sections: [], history: [], refs, referrers: [],
       complete: false, readingComplete: false, sourceComplete: full.complete, ...extra }
     const held = Object.fromEntries(Object.entries(totals).map(([key, n]) => [key, n - page[key].length]).filter(([, n]) => n))

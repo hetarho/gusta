@@ -52,6 +52,21 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
         if (!Array.isArray(selected) || !selected.length || selected.length > (group.kind === 'showcase' ? 1 : 64) ||
             new Set(selected).size !== selected.length || !selected.every(key => valid(key, 160) && ids.has(key))) return fail(request, busy())
         frame.selected = selected
+        if (vscode.window.showInputBox) {
+          writing = true
+          let why
+          try {
+            why = await vscode.window.showInputBox({
+              title: t('Why did you choose this?', '이 안을 선택한 이유가 있나요?'),
+              prompt: t('Optional · Saved locally. Press Enter to skip.', '선택 사항 · 이 기기에 저장합니다. Enter로 건너뛸 수 있습니다.'),
+              validateInput: text => text.length > 140 || /[|\r\n]/.test(text) ? t('Up to 140 characters without pipes.', '세로줄 없이 140자 이내로 입력하세요.') : undefined,
+            })
+          } finally { writing = false }
+          if (!available()) return
+          if (why === undefined) return post({ type: 'choices', request, cancelled: true })
+          if (!catalog.includes(group)) return fail(request, busy())
+          if (why.trim()) frame.why = why.trim()
+        }
       }
       if (action === 'prepare' && (group.kind !== 'yammy' || !group.selected.length)) return fail(request, busy())
       if (action === 'prepare' && !group.prepared || action === 'dismiss') {

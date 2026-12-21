@@ -85,7 +85,7 @@ async function readChoices(ctx, options) {
 
 async function processChoices(ctx, options) {
   const { t } = ctx
-  const { action, id, selected, revision, archived } = options
+  const { action, id, selected, revision, archived, why } = options
   const { entries, warnings } = await readChoices(ctx, options)
   const list = () => entries.map(entry => entry.data).filter(g => archived || !g.archived)
   if (action === 'list') return { groups: list(), warnings }
@@ -122,7 +122,17 @@ async function processChoices(ctx, options) {
   if (action === 'select' && (!valid(data.options, selected, data.kind) || !selected.length)) {
     fail(t('Choose valid options from this set.', '이 목록에 있는 안을 선택하세요.'))
   }
+  if (why !== undefined && (action !== 'select' || typeof why !== 'string' || why.length > 140 || /[|\x00-\x1f\x7f\u2028\u2029]/u.test(why))) {
+    fail(t('Use a short reason without pipes or newlines.', '이유는 줄바꿈과 세로줄 없이 140자 이내로 적어 주세요.'))
+  }
   await save(ctx, entry, action === 'select' ? selected : action === 'dismiss' ? data.selected : [], action === 'dismiss')
+  if (action === 'select' || action === 'clear') {
+    // A successful selection remains valid even if this device cannot update its local history.
+    try {
+      const { galleryChoice } = await import('./taste.mjs')
+      await galleryChoice(ctx, data, action === 'select' ? selected : [], why)
+    } catch (error) { warnings.push('CHOICES.md · ' + error.message) }
+  }
   const next = await decorate(ctx, { ...data, source: entry.source, published: data.shared })
   entry.data = next.data
   const notice = action === 'dismiss' ? t('Archived. Your work is preserved.', '작업 결과를 유지하고 목록에서 숨겼습니다.')
@@ -131,7 +141,7 @@ async function processChoices(ctx, options) {
   return { groups: list(), warnings, notice }
 }
 
-export async function choices({ targetRoot, action = 'list', id, revision, selected, language = 'en', localOnly = false, archived = false, signal } = {}) {
+export async function choices({ targetRoot, action = 'list', id, revision, selected, why, language = 'en', localOnly = false, archived = false, signal } = {}) {
   const ctx = await context(targetRoot, language)
   if (!ctx && action === 'list') return { groups: [], warnings: [] }
   if (!ctx) fail(translator(language)('Open a Git project with a commit first.', '커밋이 있는 Git 프로젝트를 먼저 여세요.'))
@@ -147,7 +157,7 @@ export async function choices({ targetRoot, action = 'list', id, revision, selec
     return { ...await openGallery(ctx, { language, id }), ...(forward.length ? { forward } : {}) }
   }
   if (!actionTypes.includes(action) || (localOnly && action !== 'list')) fail('Invalid choices action')
-  const run = () => processChoices(ctx, { action, id, revision, selected, localOnly, archived, signal: action === 'list' ? signal : undefined })
+  const run = () => processChoices(ctx, { action, id, revision, selected, why, localOnly, archived, signal: action === 'list' ? signal : undefined })
   if (localOnly) return run()
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), run)
 }

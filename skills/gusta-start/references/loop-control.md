@@ -20,9 +20,9 @@
 ## 설정 변경 확인
 
 ```sh
-npx @haeram/gusta vibe loop --tag <tag> --configure --deadline '<ISO with Z or offset>' --final-reserve-hours 1 --wait-ms 30000 --json
-npx @haeram/gusta vibe loop --tag <tag> --configure --no-push-each-unit --wait-ms 30000 --json
-npx @haeram/gusta vibe loop --tag <tag> --status --json
+gusta vibe loop --tag <tag> --configure --deadline '<ISO with Z or offset>' --final-reserve-hours 1 --wait-ms 30000 --json
+gusta vibe loop --tag <tag> --configure --no-push-each-unit --wait-ms 30000 --json
+gusta vibe loop --tag <tag> --status --json
 ```
 
 - 접수 응답(`applied:false`·`request.status:pending`)은 확인이 아니다. `requests/<id>.json`이 `status:applied`이고 `actual`의 push·deadline·workDeadline·예약 값을 확인한 뒤에만 설정됐다고 말한다. `--wait-ms` 시간 초과는 취소도 적용도 아니다.

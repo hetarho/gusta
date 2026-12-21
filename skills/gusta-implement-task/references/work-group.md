@@ -1,6 +1,6 @@
 # 작업 묶음의 배정과 세션 루프
 
-`work ...`는 `npx @haeram/gusta work ...`(실행기 안에서는 cliCommand)의 축약이다.
+`work ...`는 `gusta work ...`(실행기 안에서는 cliCommand)의 축약이다.
 
 ## 1. 배정 확인
 `work status --json`으로 배정을 본다. 명령이 실패하면 단독 흐름으로 진행하되 공유 선점을 흉내 내지 않는다.

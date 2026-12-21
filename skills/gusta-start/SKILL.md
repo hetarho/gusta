@@ -22,9 +22,10 @@ user-invocable: false
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
 5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
-CLI는 `npx @haeram/gusta` 뒤에 붙인다.
+CLI는 `gusta` 뒤에 붙인다.
 
 ## 1. 시작 — 보여 주고 바로 실행
+- 자동 진행은 VISION·요청·SSOT를 지키고 열린 선택에만 확정 취향(프로젝트 → 전역)을 적용한다. 사용자 선택을 대신 기록하거나 가설을 승격하지 않는다.
 인자가 없으면 STATE·태스크대로 실행한다. 남은 작업·이어서 구현도 같다.
 1. 첫 status는 `vibe status --tag <tag> --compact --json` 한 번이다. 기획 브랜치가 앞서면(`planAhead`) 4번의 전용 공간에서 `vibe plan-sync` 뒤 status를 갱신한다. 디자인이 열려 있거나 agents 미정이면 동기화 전에 3번으로 간다.
 2. SETTINGS `usage-measurement`가 true인 시작 대화는 분기 전에 [사용량 기준선](references/usage.md)을 시작하고, 아래 조기 종료에도 5절의 Markdown 보고·채팅 요약/링크를 붙인다.

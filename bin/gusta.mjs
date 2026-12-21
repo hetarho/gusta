@@ -15,6 +15,11 @@ A kit for product engineers who curate: AI makes the options, you choose.
 
 사용법:
   gusta                             터미널 화면 열기 (설정 · 작업 보드 · 대화 시작)
+  gusta setup                       전역 설정 시작
+  gusta taste [show|init]           제품 가치·취향·최근 선택
+  gusta new                         현재 폴더 아래에 새 프로젝트 만들기
+  gusta projects [list|register|remove|update] [--json]  기기별 프로젝트 관리
+  gusta outline [--json]            문서 목록과 SSOT 계층
   gusta language [en|ko]            화면 언어 선택
   gusta choices [list|serve|stop]   스케치·쇼케이스·Yammy 후보 비교와 선택
   gusta tui [--target <path>] [--chat]  프로젝트 또는 대화 열기
@@ -37,7 +42,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta upgrade-context [--target <path>] [--offset <n>] [--limit <n> | --all] [--snapshot <sha256>] [--out <file>]
                                  업데이트 전 전체 문서·지침·설정 inventory (읽기 전용 JSON, 의미 판단은 별도)
                                  --all: 한 번에 전체 · --out: 결과를 파일에 쓰고 요약만 출력
-  gusta migrate [--target <path>] [--dry-run]
+  gusta migrate [--headers] [--target <path>] [--dry-run]
                                  spec/ 구조 변경 이관(STATE cfg push/plan → SETTINGS.md, STATE active·inbox·log → 조정 브랜치 SESSIONS.md),
                                  직전 설치 템플릿 그대로인 FORMAT 줄 교체 뒤 남은 FORMAT 차이(줄별 출처)·미정 설정·lint 보고 (JSON)
   gusta context [--target <path>] [--json]
@@ -66,6 +71,11 @@ const HELP_EN = `GUSTA — Gustum usque sere, tuum aperi.
 Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta and $gusta-yammy.
 
   gusta                                   Open your project, chat and manage tasks
+  gusta setup                             Set up global preferences
+  gusta taste [show|init]                 Product purpose, preferences and recent choices
+  gusta new                               Start a project in a new child folder
+  gusta projects [list|register|remove|update] [--json]  Manage projects on this machine
+  gusta outline [--json]                  List documents and the SSOT hierarchy
   gusta language [en|ko]                  Choose English or 한국어
   gusta choices [list|serve|stop]          Compare sketches, prototypes and Yammy improvements
   gusta tui [--target <path>] [--chat]    Open the terminal UI or start chatting
@@ -80,7 +90,7 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
   gusta check [--agent <name>]            Check installed skills
   gusta agent-block [--check|--remove]    Manage the instructions in CLAUDE.md and AGENTS.md
   gusta lint [--hints]                    Check project documentation
-  gusta outdated | upgrade-context | migrate [--dry-run]
+  gusta outdated | upgrade-context | migrate [--headers] [--dry-run]
   gusta context [--json]                  Inspect the workspace
   gusta chat --stdio                      Connect an editor
   gusta vibe --help                       Project and session tools
@@ -114,6 +124,7 @@ function parseOptions(args, command) {
     if (argument === '-h' || argument === '--help') options.help = true
     else if (argument === '-v' || argument === '--version') options.version = true
     else if (argument === '--dry-run') options.dryRun = true
+    else if (command === 'migrate' && argument === '--headers') options.headers = true
     else if (argument === '--force') options.force = true
     else if (argument === '--allow-empty') options.allowEmpty = true
     else if (argument === '--hints') options.hints = true
@@ -193,7 +204,9 @@ function printCounts(result, t) {
 async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
+  if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
   if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)
+  if (command === 'taste') return (await import('../src/taste-cli.mjs')).tasteCLI(rawArgs)
   if (command === 'choices') return (await import('../src/choice-cli.mjs')).choiceCLI(rawArgs)
   if (command === 'chat') {
     if (rawArgs.length !== 1 || rawArgs[0] !== '--stdio') throw new SkillPackageError('편집기 연결은 gusta chat --stdio, 터미널 대화는 gusta tui --chat을 사용하세요.')
@@ -216,9 +229,10 @@ async function main() {
     if (rawArgs.length && !(rawArgs.length === 2 && rawArgs[0] === '--target') && !(rawArgs.length === 1 && /^--target=.+/.test(rawArgs[0]))) {
       throw new SkillPackageError('gusta tui [--target <경로>] [--chat]')
     }
-    return (await import('../src/tui.mjs')).runTUI({ ...parseOptions(rawArgs, 'tui'), screen: chat >= 0 ? 'chat' : 'home' })
+    return (await import('../src/tui.mjs')).runTUI({ ...parseOptions(rawArgs, 'tui'), onboard: true, screen: chat >= 0 ? 'chat' : 'home' })
   }
   if (bare || command === 'run') {
+    if (bare) await (await import('../src/project-registry.mjs')).registerProject({ optional: true })
     const separator = rawArgs.indexOf('--')
     const args = separator < 0 ? rawArgs : rawArgs.slice(0, separator)
     const request = separator < 0 ? '' : rawArgs.slice(separator + 1).join(' ')
@@ -246,6 +260,7 @@ async function main() {
     process.stdout.write(HELP)
     return
   }
+  if (command === 'migrate' && options.headers) return printJSON(await (await import('../src/document-index.mjs')).migrateHeaders(options))
   if (['migrate', 'outdated'].includes(command)) {
     const { migrateSpec, packageVersions } = await import('../src/migrate.mjs')
     const result = command === 'migrate' ? await migrateSpec(options) : await packageVersions(options)
@@ -351,6 +366,7 @@ async function main() {
   if (command === 'install') {
     const { installSkills } = await import('../src/installer.mjs')
     const result = await installSkills(options)
+    if (!result.dryRun) await (await import('../src/project-registry.mjs')).registerProject({ targetRoot: result.targetRoot, exact: true })
     printCounts(result, t)
     return
   }
@@ -415,7 +431,19 @@ async function main() {
   throw new SkillPackageError(`알 수 없는 명령입니다: ${command}`)
 }
 
-main().catch(async (error) => {
+async function start() {
+  // npm --ignore-scripts and manually replaced global installs catch up here.
+  if (!process.argv.some(arg => ['-h', '--help', '--dry-run'].includes(arg)) && import.meta.url.includes('/node_modules/@haeram/gusta/')) {
+    const { isGlobalCLI } = await import('../src/cli-update.mjs')
+    if (await isGlobalCLI()) {
+      try { await (await import('../src/project-updates.mjs')).maintainProjects() }
+      catch (error) { console.error('gusta projects update: ' + error.message) }
+    }
+  }
+  return main()
+}
+
+start().catch(async (error) => {
   if (error instanceof SkillPackageError) {
     process.stderr.write(`오류: ${error.message}\n`)
     for (const detail of error.details) process.stderr.write(`  - ${detail}\n`)

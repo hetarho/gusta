@@ -212,7 +212,7 @@ function selectBlocks(brief, section, entries, only) {
   if (only === undefined) return entries
   if (!['decisions', 'sections'].includes(section)) throw new SkillPackageError('--only는 decisions 또는 sections에서 사용하세요.')
   if (section === 'decisions' && ['required', 'dependencies', 'owners'].includes(only)) return decisionGroup(brief, only)
-  if (section === 'decisions' && ['always', 'referrer', 'cited', 'domain', 'changed', 'root'].includes(only)) {
+  if (section === 'decisions' && ['first', 'always', 'referrer', 'cited', 'domain', 'changed', 'root'].includes(only)) {
     return entries.filter(entry => entry.via.some(v => v.kind === only))
   }
   const names = new Set(only.split(','))

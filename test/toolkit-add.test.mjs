@@ -16,7 +16,7 @@ import { KIT, SECRET, ANSWERS, CATALOG, injected, kitCopy, template, grepRepo } 
 
 const read = (root, file) => readFile(path.join(root, file), 'utf8')
 const present = (file) => access(file).then(() => true, () => false)
-const quote = (text) => text.split('\n')[1]
+const quote = (text) => text.split('\n').find(line => line.startsWith('> '))
 const add = (root, temporary, options = {}, extra = {}) => toolkitAdd({ path: KIT, targetRoot: root, answersValue: ANSWERS, secret: [`SAMPLE_KIT_API_KEY=${SECRET}`], ...options }, injected(temporary, extra))
 
 test('add installs the kit as tasks, records and payload in one spec-only planning commit', async (t) => {
@@ -32,7 +32,7 @@ test('add installs the kit as tasks, records and payload in one spec-only planni
 
   // Task documents: the installer's quote line, the template body with every placeholder filled.
   const prepare = await read(root, 'spec/tasks/T003.sample-kit-prepare.md'), build = await read(root, 'spec/tasks/T004.sample-kit-build.md'), tune = await read(root, 'spec/tasks/T005.sample-kit-tune.md')
-  assert.equal(prepare.split('\n')[0], '# T003 Prepare sample-kit inputs')
+  assert.equal(prepare.split('\n').find(line => line.startsWith('# ')), '# T003 Prepare sample-kit inputs')
   assert.equal(quote(prepare), '> st:todo | ssot:- | base:ARCH@1 | dep:- | touches:out/ | explore:- | run:- | kit:sample-kit@1.0.0')
   assert.equal(quote(build), '> st:todo | ssot:- | base:ARCH@1 | dep:T003 | touches:out/ src/sample/ | explore:- | run:- | kit:sample-kit@1.0.0')
   assert.equal(quote(tune), '> st:todo | ssot:- | base:ARCH@1 | dep:T004 | touches:out/ src/sample/ | explore:30m | run:- | kit:sample-kit@1.0.0')

@@ -157,7 +157,7 @@ test('remote startup, incompatible CLI and malformed output fail closed without 
   }
 })
 
-test('the local channel uses the bundled CLI in the selected folder without a shell', { timeout: 15000 }, async t => {
+test('the local channel uses the global CLI in the selected folder without a shell', { timeout: 15000 }, async t => {
   const { root, temporary } = await fixture(t)
   const answer = {}
   answer.promise = new Promise((resolve, reject) => { answer.resolve = resolve; answer.reject = reject })
@@ -335,8 +335,16 @@ test('choices stay provider-independent and revision-bound, with no chat turns, 
     { action: 'prepare' }, { action: 'finish' }, { generation: -1 },
   ]) await c.send('choices', { ...select, ...extra })
   assert.equal(c.sent.length, 1)
-  await c.send('choices', { ...select, command: 'ignored', prompt: 'ignored', targetRoot: '/' })
-  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...select }])
+  c.vscode.window.showInputBox = async () => undefined
+  await c.send('choices', select)
+  assert.equal(c.current().cancelled, true)
+  assert.equal(c.sent.length, 1)
+  c.vscode.window.showInputBox = async options => {
+    assert.ok(options.validateInput('a|b'))
+    return 'Clear grouping'
+  }
+  await c.send('choices', { ...select, command: 'ignored', prompt: 'ignored', targetRoot: '/', why: 'ignored' })
+  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...select, why: 'Clear grouping' }])
   const saved = { ...group, selected: select.selected, revision: 'c'.repeat(64) }
   emit({ type: 'choices', request: 2, result: { groups: [saved] } })
   const prepare = { request: 3, action: 'prepare', id, revision: saved.revision }
@@ -646,5 +654,14 @@ test('Actions are restricted to fixed extension commands and context files from 
   assert.equal(errors.length, 1)
   assert.deepEqual(c.actions, ['gusta.editConfig'])
   assert.equal(c.sent.length, 0)
+  c.chat.dispose()
+})
+
+test('trusted empty windows can use only fixed global Actions without starting a chat', async () => {
+  const c = controller([])
+  await c.send('ready')
+  for (const action of ['installGlobal', 'setup', 'create', 'projects', 'install', 'unknown']) await c.send('project', { action, path: '/other' })
+  assert.deepEqual(c.actions, ['gusta.installGlobal', 'gusta.setup', 'gusta.newProject', 'gusta.projects'])
+  assert.equal(c.openings.length, 0)
   c.chat.dispose()
 })

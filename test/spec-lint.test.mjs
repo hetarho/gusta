@@ -518,7 +518,7 @@ test('ideation 골격은 FORMAT·템플릿·lint가 같이 말한다: views·pro
   assert.match(line, /`> st:\.\. \| stage:<n>\(opt\) \| <one-line want>`/)
   // 템플릿은 선택 섹션까지 골격 순서대로 보여 주고, 인용줄에 stage를 둔다.
   assert.deepEqual([...template.matchAll(/^## (.+)$/gm)].map((found) => found[1]), skeleton.map((entry) => entry.name))
-  assert.match(template.split('\n')[1], /^> st:open@<YYMMDD> \| stage:<[^>|]+> \| <one-line want>$/)
+  assert.match(template.split('\n').find(line => line.startsWith('> ')), /^> st:open@<YYMMDD> \| stage:<[^>|]+> \| <one-line want>$/)
   // lint는 필수 섹션만 요구한다.
   const required = skeleton.filter((entry) => !entry.optional).map((entry) => entry.name)
   await withFixture({ ideation: { 'done/outline.md': '# IDEATION outline\n> st:converted@260906 | x\n' } }, async (root) => {

@@ -45,7 +45,7 @@ git push origin main --follow-tags
 
 ### VS Code 확장 배포
 
-확장 버전은 `vscode/package.json`에서 관리합니다. 확장이나 번들 CLI·스킬을 배포할 때 아래 명령으로 버전을 올리고, 변경 사항과 함께 커밋합니다.
+확장 버전은 `vscode/package.json`에서 관리합니다. 확장이나 확장에 포함된 파서를 배포할 때 아래 명령으로 버전을 올리고, 변경 사항과 함께 커밋합니다.
 
 ```bash
 (cd vscode && npm version patch --no-git-tag-version)
@@ -76,4 +76,4 @@ npm run package:vscode
 
 Use Rust 1.75+ and Node.js 20+. Run `npm run build:native` to build the optimized CLI into `bin/native/<platform>-<arch>/`. Run it there directly or use `node bin/gusta.mjs`. The Node CLI uses the bundled engine for skill discovery, installed copy checks, archive checks and bulk reads of local tasks, reports and SSOT files. Status, board and brief can stop at the first quote when they only need document headers. Set `GUSTA_NATIVE=0` to compare the JS implementation. An npm install does not require Cargo.
 
-Run `npm run test:native` for Rust and CLI parity tests. The npm release includes binaries tested on Linux x64, macOS arm64 and x64, and Windows x64. Other hosts use JS unless they build their own binary. The portable VSIX uses JS. Keep the package-relative directory structure when moving the executable.
+Run `npm run test:native` for Rust and CLI parity tests. The npm release includes binaries tested on Linux x64, macOS arm64 and x64, and Windows x64. Other hosts use JS unless they build their own binary. The VSIX includes JS readers and invokes the global CLI. Keep the package-relative directory structure when moving the executable.

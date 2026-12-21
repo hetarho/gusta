@@ -8,6 +8,14 @@ Open **Choices** from GUSTA’s home screen or the VS Code chat panel. You can c
 
 Saving a selection records intent. It grants no permission to run commands, merge, push code or deploy. In VS Code, a saved set shows **Apply and continue** (Sketch and Showcase) or **Verify and apply** (Yammy). VS Code refreshes the set and sends the coordinator its ID and exact revision. If the selection changed, review it again. Your chat draft stays in place. **Archive** hides the current set and retains the work. A change to the alternatives requires a new decision.
 
+## How GUSTA remembers choices
+
+You can give a short reason when saving. The latest 12 selections and reasons stay in the clone’s Git common directory under `gusta/v1/CHOICES.md`. Linked worktrees share the file. Sketch, prototype and Yammy sessions can use those examples. Run `gusta taste show` to inspect them or `gusta taste show --defaults` to see only the product purpose and confirmed principles.
+
+A reusable principle can enter `spec/TASTE.md` with a short rationale. If you say “just because”, the agent can suggest a project-only hypothesis. When a later choice appears to fit, it asks whether the reason was the same. Only an explicit yes promotes the hypothesis. Run `gusta taste guide` for the agent workflow.
+
+Explicit requests and SSOT guide each task. For open decisions, GUSTA applies project principles first, then machine-wide ones. Once a GUSTA landing includes a locally confirmed principle, only its key and general rule go into the global `TASTE.md` next to SETTINGS. To remove a principle, run `gusta taste forget <area/key>` in the project or add `--global` for the machine copy.
+
 ## Use another machine
 
 Save sketches with `gusta vibe sketch save`, publish comparisons with `gusta vibe ab publish`, and close Yammy with `gusta vibe yammy close`. With a Git remote and work sharing enabled, open the same repository on the other machine. GUSTA reads reviewed candidate commits, saved planning documents and comparison records directly from Git. It shares only choice identifiers and fingerprints in `refs/gusta/choices/`. A stale view cannot overwrite a newer selection. An offline view is for reading cached work. With sharing disabled, selections stay in this clone.
@@ -19,7 +27,7 @@ Yammy opens a browser gallery on close when reviewed candidates are available. C
 `gusta choices list --json` shows group IDs, revisions, available option IDs, saved selections and any prepared branch on this machine. Use the revision from the view you inspected. Select multiple options by repeating `--option`.
 
 ```sh
-gusta choices select <group> --revision <revision> --option <id>
+gusta choices select <group> --revision <revision> --option <id> [--why <reason>]
 gusta choices prepare <group> --revision <new-revision>
 gusta choices clear <group> --revision <revision>
 gusta choices dismiss <group> --revision <revision>

@@ -17,18 +17,20 @@ user-invocable: false
 5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 ## 0. 부트스트랩 (spec/ 없을 때만)
-1. `spec/ssot/`, `spec/tasks/`를 만들고 이 스킬의 `assets/STATE.md`, `assets/FORMAT.md`를 `spec/`으로 복사한다. `vibe log --text 'gusta-create-architecture start (spec init)'`.
+1. `spec/ssot/`, `spec/tasks/`를 만들고 이 스킬의 `assets/STATE.md`, `assets/FORMAT.md`를 `spec/`으로 복사한다. `gusta projects register` 후 `vibe log --text 'gusta-create-architecture start (spec init)'`.
 2. 첫 질문으로 level을 묻고 cfg의 `?`를 답으로 바꾼다(level = 답, lang = 대화 언어):
    - a) **expert** — 용어로 빠르게. 세부 기술까지 내가 직접 결정
    - b) **mid** — 선택지와 장단점을 보고 내가 결정
    - c) **novice** — 뭘 만들지만 말하면 기술은 알아서
 
-spec/이 있으면 ARCH 개정 모드다: 진행·마감은 gusta-update-ssot 규칙(rev+1·chg·STATE pending·[?] 갱신)을 따르고, 작업 묶음의 활성 attempt에 주는 영향을 보고해 워커가 동기화·재검증하게 한다.
+spec/만 있고 ARCH가 없으면 기존 STATE와 초기 구상을 이어서 첫 ARCH를 쓴다. ARCH가 있으면 개정 모드다: 진행·마감은 gusta-update-ssot 규칙(rev+1·chg·STATE pending·[?] 갱신)을 따르고, 작업 묶음의 활성 attempt에 주는 영향을 보고해 워커가 동기화·재검증하게 한다.
 
 기획 쓰기·채번 전 `vibe plan-sync`, spec/만 담은 커밋 직후 `vibe plan-push`.
 
 ## 1. 컨텍스트
-- 기획 SSOT가 있으면 읽고, 없으면 "무엇을 만드는지 한 줄"만 묻는다.
+- VISION이나 TASTE가 없으면 `gusta taste init`. `spec/ssot/VISION.md`와 초기 구상에서 대상·문제·제품의 역할·포기할 수 없는 가치를 확인한다. 사용자가 명시한 것만 [o]로 바꾸고 번호를 `gusta-first`에 넣는다.
+- VISION은 최상위다. 변경은 사용자 확인 후 rev·chg·STATE를 함께 갱신한다. 맡김은 미정 항목을 확정하지 않는다. 스택을 고를 때는 `gusta taste guide`를 따른다.
+- 기존 기획에서 알 수 없는 것만 묻는다.
 - 기존 코드베이스면 스택을 스캔해(package.json·디렉토리 구조 등) 정해진 것은 묻지 않고 기록한다.
 - 제품 단계·지원 범위를 처음 정하거나 바꾸면 [제품 지원 정책](references/product-support.md)대로 추천하고 고르게 한다.
 - 운영 절차를 정하거나 바꾸면 [프로젝트 규칙 대조](../gusta-update/references/project-rules.md)대로 확인한다.
@@ -54,5 +56,5 @@ gusta-create-ssot의 assets/ssot.md를 `spec/ssot/ARCH.md`로 복사한다(r1). 
 
 ## 4. 마감
 - STATE: ssot 행 `ARCH | 1 | 0 | all | <[?] 수>`, next = 기획 SSOT가 없으면 `gusta-create-ssot`, 있으면 `gusta-create-task ARCH`. `vibe log` 1줄.
-- cfg `always`는 `ARCH` 전체로 둔다. 일부 태스크만 쓰는 결정이 많아지면 모든 태스크가 지킬 결정(제품 단계·지원 범위·컨벤션·테스트 정책·검증 단계)만 남기고, 이후 결정을 더할 때마다 포함 여부를 정한다.
+- 핵심 결정 번호는 `gusta-first`에 읽을 순서로 적는다. cfg `always`에는 모든 태스크가 지킬 결정 ID(제품 단계·지원 범위·컨벤션·테스트 정책·검증 단계)만 공백으로 구분해 적는다. 결정 추가 때마다 포함 여부를 정한다.
 - 보고는 cfg.level대로 — novice: 무엇을 정했고 이제 뭘 할 수 있는지 풀어서 / expert: 결정 목록만.

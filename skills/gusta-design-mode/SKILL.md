@@ -16,9 +16,10 @@ user-invocable: false
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
 5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
-CLI는 `npx @haeram/gusta` 뒤에 붙인다.
+CLI는 `gusta` 뒤에 붙인다.
 
 ## 1. 시작
+- 지정하지 않은 디자인은 `gusta taste show`를 참고한다. 사용자가 방향을 고르면 `gusta taste guide`로 이유와 가설을 확인한다.
 - `vibe status --section summary`의 `design`이 있으면 `vibe design start --tag <그 tag>`, 없으면 세션 tag를 정해 `vibe design start --tag <tag> --scope "<무엇을 디자인하는지 한 줄>"`. 결과가 `resumed`면 "디자인 이어서 합니다: <scope>"만 알린다.
 - 새로 시작할 때 미커밋 변경이 있으면(STATE 제외) 한 번만 묻는다: 지금 따로 커밋 / 디자인에 포함(마감 검사·커밋에 함께 들어간다).
 - 화면: 떠 있는 개발 서버(hot reload)를 재사용하고, 없으면 ARCH·package.json의 dev 명령을 백그라운드로 한 번 띄워 주소를 알린다(못 띄우면 명령만 알린다). 디자인 중 서버를 다시 시작하지 않는다.

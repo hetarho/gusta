@@ -153,6 +153,8 @@ function render(next) {
   $('#folder').disabled = !!state.active || !state.trusted || !!state.folder && !state.multiple
   const gate = !state.trusted || !state.folder || ['idle','connecting'].includes(state.connection)
   $('#startup').hidden = !gate
+  $('#startProject').hidden = $('#globalInstall').hidden = !state.trusted || !!state.folder
+  $('#offlineInstall').hidden = !state.trusted || state.connection !== 'offline'
   if (changed && mode === 'research') setScouts(scouts)
   menus.sync({ gate, reset, changed })
   panel.sync({ gate, reset, changed })
@@ -253,6 +255,8 @@ window.addEventListener('message', event => {
   }
 })
 $('#language').onchange = () => send('language', { language: $('#language').value })
+$('#startProject').onclick = () => send('project', { action: 'create' })
+$('#globalInstall').onclick = $('#offlineInstall').onclick = () => send('project', { action: 'installGlobal' })
 $('#folder').onclick = () => send('folder')
 $('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
 $('#access').onclick = $('#provider').onclick = () => picker.open('coordinator', state, choice => {

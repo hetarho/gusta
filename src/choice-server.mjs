@@ -57,7 +57,7 @@ export async function serveGallery({ root, file, language = 'en', id, idleMs = t
         if (route !== 'choices' || !['select', 'clear', 'dismiss'].includes(message?.action)) return send(400, 'Invalid action')
         touch()
         const result = await request({ targetRoot: root, language, action: message.action, id: message.id,
-          revision: message.revision, selected: message.selected })
+          revision: message.revision, selected: message.selected, why: message.why })
         if (!result.groups.length) res.once('finish', () => { void close() })
         return json(200, result)
       }

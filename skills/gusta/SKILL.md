@@ -10,6 +10,8 @@ argument-hint: "[요청 또는 스킬 이름과 인자]"
 **역할: 길잡이.** 스킬 하나를 골라 넘긴다. 기획·구현·리뷰를 하지 않고 제품 소스를 열지 않는다.
 
 ## 1. 고르기
+- 진입 때 `gusta projects register`로 이 기기에 등록한다. 명령이 없으면 `npm install -g @haeram/gusta@latest` 또는 확장의 전역 설치를 안내한다.
+
 - 병렬 탐색·묶음 실행 또는 Google·OpenRouter에 명시적으로 탐색·구현·리뷰를 맡기는 요청은 gusta-manage-work로 넘긴다.
 - Yammy 후보 조회·선택은 gusta-yammy로 넘긴다.
 - 첫 단어가 스킬 이름(`gusta-` 생략 가능)이고 나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다.
@@ -33,9 +35,10 @@ argument-hint: "[요청 또는 스킬 이름과 인자]"
 | 스킬 문제 제보 | gusta-send-issue |
 
 - 새 요구사항은 구현까지 바로 맡긴다고 명시한 때만 gusta-start다.
-- 목적이 갈릴 때만 `npx @haeram/gusta vibe status --section route --json`을 보고 원하는 결과를 한 번 묻는다(추천과 대안, 선택지형 질문 도구 우선). 내부 스킬은 추천하지 않는다.
+- 목적이 갈릴 때만 `gusta vibe status --section route --json`을 보고 원하는 결과를 한 번 묻는다(추천과 대안, 선택지형 질문 도구 우선). 내부 스킬은 추천하지 않는다.
 
 ## 2. 넘기기
+- 새 작업은 `gusta taste show --defaults`의 VISION과 확정 취향(프로젝트 → 전역)을 함께 넘긴다. 명시한 요청과 SSOT가 우선이다. 사용자가 방향을 고르면 [이유 확인과 취향 승격](references/taste.md)을 따른다.
 - 이 파일이 `.agents/skills`에 있으면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.agents/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에도 같은 경로를 넘긴다.
 - `.codex/skills`에서 열었다면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.codex/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에 맡길 때도 해당 경로를 넘긴다.
 - 그 밖에는 Skill 도구로 `gusta-<name>`에 요청을 넘긴다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.

@@ -1,3 +1,5 @@
+import { parseTaste } from './taste-doc.mjs'
+import { metadata, ancestors } from './frontmatter.mjs'
 import { readInOrder } from './read-in-order.mjs'
 import { checkedArchives, nativeDocuments } from './native.mjs'
 import { verificationTiers } from './vibe-brief.mjs'
@@ -306,6 +308,18 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   // refs may name tasks and decisions another worktree has not landed here. A STATE that still
   // carries active·inbox·log (before `gusta migrate`) is checked below by the rules it always had,
   // with no new warning: integration requires a warning-free spec, and migrate reports the move.
+  function checkHeader(text, kind, file) {
+    const header = metadata(text, kind)
+    for (const message of header.errors) errors.push(file + ': ' + message)
+    return header
+  }
+  checkHeader(state, 'state', 'STATE.md')
+  const taste = await readIfExists(path.join(specRoot, 'TASTE.md'))
+  if (taste !== null) {
+    try { parseTaste(taste) } catch (error) { errors.push('TASTE.md: ' + error.message) }
+  }
+  if (format) checkHeader(format, 'format', 'FORMAT.md')
+  const parents = new Map()
   const stateSections = sections(state)
   for (const name of ['cfg', 'ssot', 'tasks', 'next']) {
     if (!stateSections.has(name)) errors.push(`STATE.md에 ## ${name} 섹션이 없습니다.`)
@@ -478,13 +492,28 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
         )
       }
     }
-    ssotInfo.set(id, { rev, tasked, chgRevs, decisions, doc: parseSsot(content) })
+    const doc = parseSsot(content)
+    const header = checkHeader(content, 'ssot', 'ssot/' + id + '.md')
+    parents.set(id, header.parent)
+    if (id === 'VISION' && header.values.kind === 'ssot') {
+      if (header.parent) errors.push('VISION must be a root SSOT.')
+      for (const [name, decision] of doc.decisions) {
+        if (decision.status === 'decided' && !header.first.includes(name.split('-')[1])) errors.push(name + ' must appear in gusta-first.')
+      }
+    }
+    for (const n of header.first) {
+      if (doc.decisions.get(id + '-' + n)?.status !== 'decided') errors.push(id + ': gusta-first requires an active decision: ' + n)
+    }
+    ssotInfo.set(id, { rev, tasked, chgRevs, decisions, doc })
   }
   for (const file of (await listIfExists(path.join(specRoot, 'ssot'))).filter((f) => f.endsWith('.md'))) {
     const id = file.replace(/\.md$/, '')
     if (!ssotIds.has(id)) errors.push(`ssot/${file}이 STATE ssot 표에 없습니다.`)
   }
   counts.ssot = ssotIds.size
+  for (const id of parents.keys()) {
+    try { ancestors(id, parents) } catch (error) { errors.push(id + ': ' + error.message) }
+  }
   referenceChecks({ ssotInfo, cfg, format, errors, warnings, reviewHints })
 
   // tasks
@@ -561,6 +590,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       continue
     }
     const content = activeDocs?.get(file) ?? await readIfExists(path.join(specRoot, 'tasks', file))
+    if (content) checkHeader(content, 'task', file)
     const quote = quoteLine(content ?? '')
     if (!quote) {
       errors.push(`tasks/${file}: 인용줄이 없습니다.`)
@@ -690,6 +720,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       target.push(`ideation/${file}이 STATE ideation 표에 없습니다.`)
     }
     const content = await readFile(path.join(specRoot, 'ideation', file), 'utf8')
+    checkHeader(content, 'ideation', file)
     const st = ideationChecks({ content, file: `ideation/${file}`, slug: id, archived: false, folder: ideationFolders.get(id), ssotInfo, errors, warnings })
     if (ideationState.has(id) && ideationState.get(id) !== st) warnings.push(`ideation ${id}: 파일 st(${st})와 STATE st(${ideationState.get(id)})가 다릅니다.`)
     if (ideationFolders.has(id) && /^converted@/.test(st ?? '')) errors.push(`ideation/${id}/: converted 문서의 화면 폴더가 남아 있습니다 — 전환 때 지웁니다.`)
@@ -719,6 +750,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       errors.push(`review/${id}.md 파일이 없습니다.`)
       continue
     }
+    checkHeader(content, 'review', 'review/' + id + '.md')
     const fields = quoteFields(quoteLine(content) ?? '')
     for (const key of ['st', 'scope', 'at', 'base']) {
       if (!fields.has(key)) errors.push(`review/${id}.md: 인용줄에 ${key}: 필드가 없습니다.`)
@@ -843,6 +875,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       continue
     }
     const content = reportDocs?.get(file) ?? await readIfExists(path.join(reportRoot, file)) ?? ''
+    if (content) checkHeader(content, 'report', file)
     if (!new RegExp(`^# REPORT ${named[1]}\\s*$`, 'm').test(content)) errors.push(`reports/${file}: 제목이 '# REPORT ${named[1]}'가 아닙니다.`)
     const fields = quoteFields(quoteLine(content) ?? '')
     for (const key of ['mode', 'host', 'from', 'to', 'push']) {
@@ -863,6 +896,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   // prune acts on it, and refuses to guess.
   const settings = await readIfExists(path.join(specRoot, 'SETTINGS.md'))
   if (settings !== null) {
+    checkHeader(settings, 'settings', 'SETTINGS.md')
     const parsed = parseSettings(settings)
     for (const problem of parsed.errors) errors.push(`SETTINGS.md: ${problem}`)
     for (const key of parsed.unknown) warnings.push(`SETTINGS.md: 알 수 없는 설정 ${key} — vibe settings로 지원 키를 확인하세요.`)

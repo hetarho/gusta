@@ -13,7 +13,7 @@ export async function choiceCLI(args) {
   const language = await readUiLanguage(), t = translator(language)
   const help = `gusta choices [list] [--archived] [--json] [--target <path>]
 gusta choices serve | stop
-gusta choices select <group> --revision <revision> --option <id> [--option <id> ...]
+gusta choices select <group> --revision <revision> --option <id> [--option <id> ...] [--why <reason>]
 gusta choices clear | prepare | dismiss | finish <group> --revision <revision>
 
 ${t('Save your choices, then prepare selected Yammy changes for verification. Finish retires landed copies.',
@@ -23,7 +23,7 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
   try {
     parsed = parseArgs({ args, allowPositionals: true, options: {
       json: { type: 'boolean' }, archived: { type: 'boolean' }, target: { type: 'string' },
-      revision: { type: 'string' }, option: { type: 'string', multiple: true },
+      revision: { type: 'string' }, why: { type: 'string' }, option: { type: 'string', multiple: true },
     } })
   } catch { throw new SkillPackageError(help) }
   const { values: flags, positionals } = parsed
@@ -31,10 +31,17 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
   if (positionals.length > 2 || !['list', 'select', 'clear', 'prepare', 'serve', 'stop', 'dismiss', 'finish'].includes(action) ||
       (['list', 'serve', 'stop'].includes(action) ? id || flags.revision : !id || !flags.revision) ||
       (action === 'select') !== Boolean(flags.option) || (flags.archived && action !== 'list')) throw new SkillPackageError(help)
+  if (flags.why !== undefined && action !== 'select') throw new SkillPackageError(help)
+  if (action === 'select' && flags.why === undefined && !flags.json && process.stdin.isTTY && process.stdout.isTTY) {
+    const { createInterface } = await import('node:readline/promises')
+    const input = createInterface({ input: process.stdin, output: process.stdout })
+    try { flags.why = await input.question(t('Why this choice? (optional, local) ', '왜 이 안을 골랐나요? (선택 사항, 로컬 저장) ')) }
+    finally { input.close() }
+  }
   const { choices } = await import('./choices.mjs')
   try {
     const result = await choices({ action: action === 'serve' ? 'preview' : action, targetRoot: flags.target,
-      language, id, revision: flags.revision, selected: flags.option, archived: flags.archived })
+      language, id, revision: flags.revision, selected: flags.option, why: flags.why, archived: flags.archived })
     if (flags.json) return printJSON({ schemaVersion: 1, ok: true, ...result })
     if (result.url) return console.log(result.url)
     if (action === 'stop') return console.log(t('Gallery closed.', '갤러리를 닫았습니다.'))

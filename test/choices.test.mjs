@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fixture, execute, git, configure } from './helpers/vibe-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { choices, sketchAsset } from '../src/choices.mjs'
+import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { abStart, abStop } from '../src/vibe-ab.mjs'
 import { vibeIntegration } from '../src/integration-run.mjs'
@@ -57,11 +58,19 @@ test('two clones see the same saved sketches, reject stale selections and archiv
   assert.deepEqual((await act(other)).groups[0], group)
   await assert.rejects(act(root, 'select', group, ['unknown']), /valid options/)
   await assert.rejects(act(root, 'select', group, ['rows.html', 'rows.html']), /valid options/)
-  const saved = (await act(other, 'select', group, ['rows.html'])).groups[0]
+  const pick = why => choices({ targetRoot: other, action: 'select', id: group.id, revision: group.revision, selected: ['rows.html'], why })
+  await assert.rejects(pick('not|one field'), /short reason/)
+  const saved = (await pick('Less scrolling')).groups[0]
+  const recent = (await taste({ targetRoot: other })).recent
+  assert.equal(recent.length, 1)
+  assert.equal(recent[0].why, 'Less scrolling')
+  assert.equal(await git(other, 'status', '--porcelain'), '')
+  assert.deepEqual((await taste({ targetRoot: root })).recent, [])
   assert.deepEqual(saved.selected, ['rows.html'])
   await assert.rejects(act(root, 'clear', group), /out of date/)
   assert.deepEqual((await act(root)).groups[0], saved)
   const decision = await git(origin, 'show', 'refs/gusta/choices/sketch/sample:selection.json')
+  assert.doesNotMatch(decision, /Less scrolling/)
   assert.ok(!decision.includes(root) && !decision.includes(other) && !decision.includes('Compare layouts'))
   await writeFile(path.join(dir, 'rows.html'), '<b>updated</b>')
   await git(root, 'commit', '-qam', 'changed draft')

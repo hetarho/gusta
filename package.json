@@ -1,6 +1,6 @@
 {
   "name": "@haeram/gusta",
-  "version": "0.23.20",
+  "version": "0.23.21",
   "description": "A kit for product engineers who curate — AI makes the options, you choose. Cultivate and exhibit your taste.",
   "type": "module",
   "bin": {
@@ -24,7 +24,8 @@
     "package:vscode": "node ./scripts/package-vscode.mjs",
     "check": "npm test && npm run validate && npm run pack:check",
     "release:check": "npm test && node ./bin/gusta.mjs validate && npm run pack:check",
-    "prepublishOnly": "npm run release:check"
+    "prepublishOnly": "npm run release:check",
+    "postinstall": "node ./bin/gusta-maintain.mjs"
   },
   "engines": {
     "node": ">=20"

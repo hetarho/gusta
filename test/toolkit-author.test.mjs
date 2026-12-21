@@ -231,7 +231,7 @@ test('the authoring scaffold is refused until every slot is filled, and a filled
   const temporary = await scratch(t), copy = path.join(temporary, 'kit')
   const fill = async (file) => writeFile(path.join(copy, file), (await readFile(path.join(copy, file), 'utf8')).replace(/<fill:[^>]*>/g, 'filled'))
   await cp(kit, copy, { recursive: true })
-  const rest = ['files/rules.md:2: <fill:', 'sample/README.md:1: <fill:', 'sample/spec/ssot/ARCH.md:5: <fill:', 'sample/spec/ssot/ARCH.md:7: <fill:', 'sample/spec/ssot/ARCH.md:8: <fill:']
+  const rest = ['files/rules.md:2: <fill:', 'sample/README.md:1: <fill:', 'sample/spec/ssot/ARCH.md:10: <fill:', 'sample/spec/ssot/ARCH.md:12: <fill:', 'sample/spec/ssot/ARCH.md:13: <fill:']
   const cut = (errors) => errors.map((line) => line.replace(/\d+곳.*$/, 'N곳').replace(/<fill: .*$/, '<fill:'))
   assert.deepEqual(cut(untouched.errors).slice(-6), ['채우지 않은 골격 자리가 N곳', ...rest])
   await fill('toolkit.json')

@@ -242,6 +242,11 @@ async function assertSpecClose(root, commit) {
 // branch's unlanded table (result.coordination, only when some were waiting). The landing itself
 // already succeeded, so a coordination failure is reported and never thrown.
 async function settleLanded(context, result, commit) {
+  if (result.ok && !result.deployed && result.mode !== 'pr') {
+    const { syncLandedTaste } = await import('./taste.mjs')
+    const taste = await syncLandedTaste(context, commit, result.target ?? context.branch)
+    if (taste) result.taste = taste
+  }
   const coordination = await recordLanded(context, commit).catch((error) => ({ error: error.message }))
   return coordination ? { ...result, coordination } : result
 }
