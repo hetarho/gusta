@@ -38,7 +38,6 @@ export function handleKey(ui, text, key) {
   if (name === 'tab') return page.toggle?.()
   if (page.text === undefined && !ctrl && !key.meta) {
     if (name === 'space' || text === ' ') return page.items[page.index]?.toggle?.()
-    if (name === 'd') return page.items[page.index]?.delegate?.()
     if (name === 's') return page.save?.()
   }
   if (name === 'return' || name === 'enter') {

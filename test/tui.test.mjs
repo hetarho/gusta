@@ -8,7 +8,6 @@ import { createMenu as terminalMenu } from '../src/tui-model.mjs'
 import { handleKey, renderMenu, runTUI, refreshPage } from '../src/tui.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { vibeSettings } from '../src/settings.mjs'
-import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
 
 // Keep background Git discovery out of unrelated interaction and cleanup tests.
@@ -145,11 +144,10 @@ test('TUI restores input and the original screen on interrupt without running a 
   assert.equal(output.listenerCount('resize'), 0)
 })
 
-test('Claude streams in place, previews two scouts, waits for approval and resumes with only explicitly shared results', async t => {
+test('Claude streams in place, keeps a reply as an answer and resumes with only explicitly shared results', async t => {
   const root = await project(t)
   await setUiLanguage('ko')
-  const agy = await fakeAgy(path.dirname(root), "reply({summary:'local evidence', proposals:[]})")
-  const { env, calls } = await fakeCoordinator(root, 'claude', agy.env)
+  const { env, calls } = await fakeCoordinator(root, 'claude')
   await vibeSettings({ root, set: ['orchestrator=claude'] })
   const ui = await createMenu({ targetRoot: root, env })
   const frames = []
@@ -161,22 +159,18 @@ test('Claude streams in place, previews two scouts, waits for approval and resum
   assert.equal(ui.page.kind, 'chat')
   assert.ok(frames.some(frame => frame.includes('partial')))
   assert.doesNotMatch(frames.join(''), /private/)
-  assert.match(ui.page.content, /병렬 탐색  최대 2개/)
-  assert.match(ui.page.content, /작업 공간을 직접 읽습니다/)
-  await assert.rejects(readFile(agy.log), { code: 'ENOENT' })
+  assert.match(ui.page.content, /확인해 볼게요/)
   await ui.page.submit('/approve')
-  assert.equal((await agy.calls()).length, 2)
-  assert.match(ui.page.content, /local evidence/)
+  assert.match(ui.page.content, /승인할 제안이 없습니다/)
+  await ui.page.submit('/board')
+  assert.match(ui.page.content, /T001/)
   assert.equal((await calls()).length, 1)
   await ui.page.submit('/share 종합')
   const [first, next] = await calls()
   assert.ok(first.args.includes('--print') && first.args.includes('plan'))
   assert.ok(next.args.includes('example-session'))
-  assert.match(next.prompt, /local evidence.*local evidence/)
+  assert.match(next.prompt, /T001/)
   assert.ok(next.prompt.endsWith('종합'))
-  await ui.page.submit('/approve')
-  assert.match(ui.page.content, /승인할 제안이 없습니다/)
-  assert.equal((await agy.calls()).length, 2)
   const waiting = ui.page.submit('wait')
   handleKey(ui, undefined, { name: 'escape' })
   await waiting
@@ -190,7 +184,7 @@ test('open task details, scroll through the full text and return to the same row
   const ui = await createMenu({ targetRoot: root })
   await keys(ui, 'down', 'return')
   const list = ui.page
-  assert.match(renderMenu(ui), /Enter details/)
+  assert.match(renderMenu(ui), /Enter select/)
   await keys(ui, 'return')
   assert.equal(ui.page.kind, 'detail')
   const screen = () => renderMenu(ui, { columns: 52, rows: 12, color: false })
@@ -239,36 +233,6 @@ test('full-screen picker browses siblings, filters names, reopens and removes re
   assert.equal(ui.root, other)
 })
 
-test('the collaboration menu sends a question to both CLIs after approval and can share both replies', async t => {
-  const root = await project(t)
-  const { env, calls } = await fakeCoordinator(root, 'claude')
-  await fakeCoordinator(root, 'codex')
-  await vibeSettings({ root, set: ['orchestrator=claude'] })
-  const ui = await createMenu({ targetRoot: root, env })
-  const team = () => handleKey(ui, undefined, { name: 'g', ctrl: true })
-  await team()
-  assert.equal(ui.page.title, 'Agent team')
-  await keys(ui, 'down', 'return')
-  handleKey(ui, '두 의견을 비교해 줘', {})
-  await keys(ui, 'return')
-  assert.match(ui.page.content, /Read-only research.*2/)
-  assert.match(ui.page.content, /reads this workspace directly/)
-  await assert.rejects(calls(), { code: 'ENOENT' })
-  await team()
-  await keys(ui, 'return')
-  await ui.page.submit('/approve')
-  assert.match(ui.page.content, /claude report/)
-  assert.match(ui.page.content, /codex report/)
-  assert.equal((await calls()).length, 2)
-  await team()
-  await keys(ui, 'down', 'down', 'return')
-  handleKey(ui, '정리해 줘', {})
-  await keys(ui, 'return')
-  assert.match((await calls())[2].prompt, /claude report.*codex report/)
-  assert.equal(ui.page.kind, 'chat')
-  assert.equal(ui.done, false)
-})
-
 test('a refresh never redraws an old page over a new prompt and only one read runs at a time', async () => {
   let finish, draws = 0, reads = 0
   const ui = { redraw() { draws++ }, page: { refresh: () => new Promise(resolve => { finish = resolve; reads++ }) } }
@@ -282,9 +246,9 @@ test('a refresh never redraws an old page over a new prompt and only one read ru
   assert.deepEqual(ui.page, { text: 'draft' })
 })
 
-test('team manager works with coordination off, previews the selected prerequisites and answers a live question', async t => {
+test('Track work works with coordination off and answers a live question only after approval', async t => {
   const { fixture, commit } = await import('./helpers/work-fixture.mjs')
-  const { claimWork, updateWork, workBoard, configureWork } = await import('../src/work-groups.mjs')
+  const { claimWork, updateWork, workBoard, startWork } = await import('../src/work-groups.mjs')
   const { writeFile } = await import('node:fs/promises')
   const setup = await fixture(t)
   const { root } = setup
@@ -302,6 +266,9 @@ test('team manager works with coordination off, previews the selected prerequisi
   ui.page.filter('/monitor')
   await ui.page.submit()
   assert.match(ui.page.content, /T003.*선행 T001/)
+  await startWork({ targetRoot: root, name: 'team', tasks: ['T001', 'T003'] })
+  const group = { ...setup, work: 'team' }
+  const attempt = await claimWork({ ...group, task: 'T001' })
   const team = () => handleKey(ui, undefined, { ctrl: true, name: 'g' })
   const choose = async pattern => {
     const index = ui.page.items.findIndex(row => pattern.test(row.label))
@@ -309,29 +276,9 @@ test('team manager works with coordination off, previews the selected prerequisi
     ui.page.index = index
     await keys(ui, 'return')
   }
-  const approve = async () => {
-    await team()
-    await choose(/확인한 실행안 승인/)
-  }
   await team()
-  await choose(/구현 맡기기와 진행 확인/)
-  await choose(/맡길 작업 선택/)
-  await choose(/T003/)
-  assert.match(ui.page.items[0].label, /\[\+\].*T001/)
-  await keys(ui, 'end', 'return')
-  await choose(/실행 계획 직접 설정/)
-  await ui.page.submit('team')
-  assert.equal(ui.page.title, '동시 구현 담당 수')
-  await choose(/최대 2명/)
-  assert.match(ui.page.content, /동시 작업자 최대 2명/)
-  assert.match(ui.page.content, /실행 전 확인[\s\S]*T001[\s\S]*T003/)
-  await approve()
-  assert.match(ui.page.content, /team 생성 완료/)
-  const group = { ...setup, work: 'team' }
-  assert.deepEqual((await workBoard(group)).tasks.map(task => task.id), ['T001', 'T003'])
-  const attempt = await claimWork({ ...group, task: 'T001' })
-  await team()
-  await choose(/구현 맡기기와 진행 확인/)
+  await choose(/^진행 확인$/)
+  assert.match(ui.page.subtitle, /조정자에게 요청/)
   await choose(/^team /)
   await choose(/작업 진행과 검토 기록/)
   assert.match(ui.page.content, /통합 0\/2/)
@@ -345,47 +292,11 @@ test('team manager works with coordination off, previews the selected prerequisi
   await choose(/답변 .*T001/)
   await choose(/^json$/)
   assert.match(ui.page.content, /내 답변  "json"/)
-  await approve()
+  assert.equal((await workBoard(group)).attempts[0].status, 'blocked')
+  await team()
+  await choose(/확인한 실행안 승인/)
   const board = await workBoard(group)
   assert.equal(board.attempts[0].directive.note, 'json')
   assert.equal(board.attempts[0].status, 'doing')
-  assert.equal(board.limits.workers, 2)
-  await configureWork({ ...group, verify: ['node --version'] })
-  await team()
-  await choose(/구현 맡기기와 진행 확인/)
-  await choose(/^team /)
-  await choose(/구현과 검토 담당 배정/)
-  await choose(/^Claude$/)
-  await choose(/^Claude$/)
-  assert.equal(ui.page.title, '총 배정 한도')
-  await choose(/^5회/)
-  assert.match(ui.page.content, /최대 5회 배정/)
-  await assert.rejects(calls(), { code: 'ENOENT' })
-})
-
-test('D previews delegation from the board and switching language keeps setup and dispatch approvals separate', async t => {
-  const root = await project(t)
-  const { commit } = await import('./helpers/work-fixture.mjs')
-  const { workStatus } = await import('../src/work-groups.mjs')
-  const { env, calls } = await fakeCoordinator(path.dirname(root), 'codex')
-  await vibeSettings({ root, set: ['orchestrator=off', 'agents=codex', 'session-push=false', 'coord-push=false'] })
-  await commit(root)
-  const ui = await createMenu({ targetRoot: root, env })
-  await keys(ui, 'down', 'return')
-  assert.match(renderMenu(ui), /D delegate/)
-  await keys(ui, 'd')
-  assert.equal(ui.page.kind, 'chat')
-  assert.match(ui.page.content, /Create implementation plan/)
-  assert.deepEqual((await workStatus({ targetRoot: root })).groups, [])
-  await ui.page.submit('/language')
-  await keys(ui, 'down', 'return')
-  assert.equal(ui.language, 'ko')
-  assert.match(ui.page.hint, /승인/)
-  await ui.page.submit('/approve')
-  assert.match(ui.page.content, /Created plan-.*\n\n실행 전 확인\n백그라운드 실행/)
-  await handleKey(ui, undefined, { ctrl: true, name: 'g' })
-  assert.match(ui.page.items[1].label, /승인/)
-  await keys(ui, 'end', 'return')
-  assert.match(ui.page.content, /제안을 취소/)
   await assert.rejects(calls(), { code: 'ENOENT' })
 })

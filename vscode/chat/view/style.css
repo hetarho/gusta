@@ -66,10 +66,6 @@ code {padding:1px 3px}
 #waiting small,.hint {color:var(--dim);font-size:.88em}
 #waiting small:before {content:"";width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;background:var(--accent);animation:pulse 1.4s ease-in-out infinite alternate}
 @keyframes pulse {to {opacity:.3}}
-#scouts {display:grid;gap:5px;margin-bottom:9px}
-#scouts:empty {display:none}
-#scouts div {display:flex;justify-content:space-between;padding:5px 9px;border:1px solid var(--edge);border-radius:6px}
-#scouts span {color:var(--dim)}
 #approval {display:flex;flex-direction:column;background:var(--hover);border:1px solid var(--edge);margin:5px 10px 12px;border-radius:9px;padding:10px;max-height:82%;min-height:0}
 #approval pre {min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95em;line-height:1.55;scrollbar-gutter:stable}
 #approval .row {justify-content:flex-end;flex-wrap:wrap}
@@ -83,7 +79,7 @@ code {padding:1px 3px}
 .tools svg {width:15px;height:15px}
 #provider {background:var(--inset);border-color:var(--line);max-width:max(125px,55%);gap:5px}
 #provider:hover {background:var(--hover)}
-#team,#yammy {color:var(--text);flex:none}
+#yammy {color:var(--text);flex:none}
 .tools button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:var(--accent)}
 #yammyInfo {font-size:.94em;padding:2px 5px 8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 #yammyInfo strong {color:var(--accent)}
@@ -93,11 +89,6 @@ code {padding:1px 3px}
 #submit:has([href="#square"]) {background:var(--vscode-errorForeground);color:var(--surface)}
 @media(max-width:250px){.tools button {padding:3px}#provider {gap:2px}}
 #share {font-size:.9em;padding:5px;margin:0 0 5px;color:var(--vscode-textLink-foreground);white-space:normal}
-#choices {border-bottom:1px solid var(--line);padding:0 3px 8px;margin-bottom:8px}
-#choices .row {font-size:.95em;gap:8px}
-#choices .row span {color:var(--dim);font-size:.9em}
-#choices .row button {margin-left:auto;padding:4px}
-#choices .row svg {width:14px}
 .hint {justify-content:space-between;padding-right:4px}
 @media(prefers-reduced-motion: reduce){*{animation:none!important}}
 @media(max-height:360px){#input{min-height:34px}.hint #access[hidden]~span{display:none}}
@@ -127,14 +118,13 @@ code {padding:1px 3px}
 #board .answerChoices {display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
 #board .answerChoices button {border:1px solid var(--edge);white-space:normal;overflow-wrap:anywhere;text-align:left}
 #board pre {white-space:pre-wrap;overflow-wrap:anywhere}
-.followup {flex-wrap:wrap;font-size:.92em}.followup button {border-color:var(--edge);margin:2px 0 6px}
 #board button.task {width:100%;justify-content:flex-start;white-space:normal;text-align:left;line-height:1.55}
 #board .readyNow {margin:12px 0 6px;padding:1px 10px 4px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:10px;background:var(--tint)}
 #board .readyNow h2 {color:var(--accent);margin-top:8px}
 #board .readyNow .task:last-child {border-bottom:0}
 #board .step {font-size:.88em;color:var(--dim);margin:10px 0 0}
 
-/* Shared role and model controls */
+/* Coordinator and model controls */
 [data-tool] svg:first-child {color:var(--accent)}
 [data-tool=claude] svg:first-child {color:#ed9672}
 [data-tool=codex] svg:first-child {color:#65cbb6}
@@ -147,12 +137,6 @@ code {padding:1px 3px}
 .agent small {color:var(--dim);font-size:.92em}
 #provider:has(small) span {display:none}
 #provider small {color:var(--text);font-size:1em}
-.agentRow {display:flex;align-items:center;gap:4px;padding:2px 0}
-.agentRow .agent {flex:1;padding:6px 9px;border-radius:7px;border-color:var(--line);background:var(--inset)}
-.agentRow .agent:hover {background:var(--hover)}
-.agentRow button:last-child {padding:3px;color:var(--dim)}
-.agentRow button:last-child svg,.addAgent svg {width:14px;height:14px}
-.addAgent {color:var(--accent);font-size:.94em;padding:5px;margin:2px 0}
 h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #picker {position:fixed;inset:auto 0 10px;margin:0 auto;width:min(360px,100% - 18px);max-width:none;max-height:calc(100% - 20px);padding:0;color:var(--text);background:var(--vscode-editorWidget-background,var(--surface));border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 40px #0004}
 #picker::backdrop {background:#0004}
@@ -262,14 +246,10 @@ label.optionHead {cursor:pointer}
 #saveBar .secondary {width:100%;margin-top:5px;white-space:normal;border-color:var(--line)}
 #saveBar p {color:var(--dim);font-size:.9em;margin:6px 0 0}
 @media(max-width:465px) {
-  .tools #team svg,.tools #yammy svg {display:none}
+  .tools #yammy svg {display:none}
 }
 @media(max-width:380px) {
   #access:not([hidden])~span {display:none}
-}
-@media(max-width:330px) {
-  .tools #team span {display:none}
-  .tools #team svg {display:block}
 }
 @media(max-width:310px) {
   .tools {flex-wrap:wrap}

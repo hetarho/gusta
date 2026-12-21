@@ -21,12 +21,12 @@ function composer() {
     document: { querySelector: $, querySelectorAll: () => [] },
     window: { addEventListener: (_, listener) => { receive = listener } },
     acquireVsCodeApi: () => ({ postMessage: message => sent.push(message) }),
-    agentPicker: () => ({ reset() {}, open(role, current, save) { choose = save } }),
-    choiceGallery: panel, chatMenus: panel, workPanel: panel, agentListView() {}, showAgent() {}, modeName() {},
+    agentPicker: () => ({ reset() {}, open(current, save) { choose = save } }),
+    choiceGallery: panel, chatMenus: panel, workPanel: panel, showAgent() {}, modeName() {},
     localTool: provider => ['claude', 'codex', 'agy'].includes(provider), t: en => en, localize() {},
   })
   const render = extra => receive({ data: { type: 'state', generation: 1, connection: 'ready', trusted: true, folder: 'project',
-    language: 'en', provider: 'codex', access: 'acceptEdits', defaultAccess: 'bypass', messages: [], scouts: [], ...extra } })
+    language: 'en', provider: 'codex', access: 'acceptEdits', defaultAccess: 'bypass', messages: [], ...extra } })
   render()
   const input = $('#input')
   const enter = () => input.onkeydown({ key: 'Enter', preventDefault() {} })
@@ -74,8 +74,8 @@ test('agy runs Yammy like Claude and Codex, only with Edit or Bypass access', ()
   enter()
   assert.deepEqual(requests(), ['/gusta-yammy'])
   assert.equal($('#yammy').ariaPressed, 'false')
-  render({ ...agy, approval: { id: 'proposal', action: 'run', preview: 'plan' } })
-  assert.equal($('#approve').textContent, 'Approve and run')
+  render({ ...agy, approval: { id: 'proposal', action: 'stop', preview: 'plan' } })
+  assert.equal($('#approve').textContent, 'Approve and stop')
   render(agy)
   input.value = '$gusta-yammy check startup'
   enter()
@@ -103,13 +103,8 @@ test('Yammy keeps a pending draft through provider selection and resets on a new
   assert.equal(input.value, '')
 })
 
-test('Yammy stays separate from research, the Tasks tab, other commands and approvals', () => {
+test('Yammy stays separate from the Tasks tab, other commands and approvals', () => {
   const { $, input, enter, render, opened, requests } = composer()
-  $('#team').click()
-  $('#yammy').click()
-  assert.equal($('#team').ariaPressed, 'false')
-  $('#team').click()
-  assert.equal($('#yammy').ariaPressed, 'false')
   $('#yammy').click()
   input.value = 'kept draft'
   $('#openBoard').click()
