@@ -147,13 +147,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (!approval || message.id !== approval.id || typeof message.approve !== 'boolean') return
       line = message.approve ? '/approve' : '/cancel'
     } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim() && !images.length) return
+    const typed = line.trim()
     // The transcript and the saved chat name each image as the CLIs do.
-    line = [line.trim(), images.map((image, index) => `[Image ${index + 1}]`).join(' ')].filter(Boolean).join('\n')
+    line = [typed, images.map((image, index) => `[Image ${index + 1}]`).join(' ')].filter(Boolean).join('\n')
     if (message.type === 'send' && line === '/approve') {
       send({ type: 'notice', text: t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.') })
       return
     }
-    if (line.length > 24000) {
+    if (typed.length > 24000) {
       send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }
