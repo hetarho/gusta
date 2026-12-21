@@ -1,5 +1,5 @@
 # Repository instructions
 
-Read [CLAUDE.md](CLAUDE.md) for the repository structure, skill invariants, checks and release procedure.
+Read [CLAUDE.md](CLAUDE.md): this repository's rules live in `spec/ssot/` (VISION, ARCH, KIT, SPEC, SKILL), and CLAUDE.md says where.
 
-Keep this package independent of every target project. Do not embed a target project's name, business concepts, rules, actual task IDs or decision IDs in source, skills, templates, examples or tests. Generalize observed failures into reusable workflow behavior. Anonymize external measurement identifiers while preserving the recorded metrics and limitations.
+Keep this package independent of every target project and of this repository's own spec IDs (KIT-9 in `spec/ssot/KIT.md`).

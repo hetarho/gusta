@@ -181,7 +181,7 @@ const INSTRUCTION = {
   blocked: 'attempt.reason을 확인한다. 직접 고칠 수 있으면 고친 뒤 work update --attempt <id> --status doing으로 재개해 다시 submit하고, 기획 판단이 필요하면 사용자에게 보고하고 멈춘다.',
   wait: 'work next를 다시 호출한다. 통합·검증은 CLI가 백그라운드에서 진행한다.',
   'needs-reviewer': '이 세션의 제출물만 남아 있어 독립 리뷰어가 필요하다. 다른 세션을 열어 같은 요청을 하게 하거나, 새 컨텍스트의 서브에이전트에서 다른 owner로 gusta-review-task를 실행한 뒤 work next를 다시 호출한다.',
-  // Land moves only from the shared fixed candidate (CLAUDE.md principle 12): a finished group never pushes to land itself.
+  // Land moves only from the shared fixed candidate: a finished group never pushes to land itself.
   complete: '남은 일이 없다. 중첩 묶음은 소유 세션의 작업 브랜치에 합치고 그 세션의 다른 작업을 잇는다. 소유 세션 전체가 끝났을 때만 vibe integration finish --tag <session tag> --target <session root>로 공유 통합을 요청하고 후보·waiting/AC/CI 상태를 보고한다. land가 정해지지 않았으면(land-unset) gusta-init으로 먼저 정한다.',
   stalled: 'blocked·finishFailure 원인을 사용자에게 보고하고 멈춘다. 해결되면 work next를 다시 호출한다.',
   decide: 'attempt.decision(question·options·recommendation)을 사용자에게 선택지형으로 묻고, 기획 공간에서 gusta-update-ssot로 반영해 커밋한 뒤 work update --attempt <id> --status doing --note <적용한 결정과 SSOT rev>로 재개한다.',

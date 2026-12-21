@@ -529,7 +529,7 @@ test('ideation 화면 폴더는 활성 문서에만 있고 전환 때 사라진�
   })
 })
 
-test('ideation 골격은 FORMAT·템플릿·lint가 같이 말한다: views·prototype은 shape 뒤의 선택 섹션 (CLAUDE.md 원칙 4)', async () => {
+test('ideation 골격은 FORMAT·템플릿·lint가 같이 말한다: views·prototype은 shape 뒤의 선택 섹션', async () => {
   const asset = (file) => readFile(new URL(`../skills/${file}`, import.meta.url), 'utf8')
   const [format, template] = [await asset('gusta-create-architecture/assets/FORMAT.md'), await asset('gusta-sketch/assets/ideation.md')]
   const line = format.split('\n').find((entry) => entry.startsWith('- ideation: '))
@@ -876,7 +876,7 @@ test('이관 전 STATE에 남은 active·inbox·log는 예전 규칙 그대로 �
   })
 })
 
-test('STATE 골격은 FORMAT·템플릿·lint가 같이 말한다: 세션 섹션은 STATE가 아니라 SESSIONS 골격에 있다 (CLAUDE.md 원칙 4)', async () => {
+test('STATE 골격은 FORMAT·템플릿·lint가 같이 말한다: 세션 섹션은 STATE가 아니라 SESSIONS 골격에 있다', async () => {
   const asset = (name) => readFile(new URL(`../skills/gusta-create-architecture/assets/${name}`, import.meta.url), 'utf8')
   const [format, template] = [await asset('FORMAT.md'), await asset('STATE.md')]
   const skeleton = (name) => [...format.split('\n').find((line) => line.startsWith(`- ${name}: `)).matchAll(/`## ([\w-]+)`(\(opt)?/g)].map((found) => ({ name: found[1], optional: Boolean(found[2]) }))
@@ -932,7 +932,7 @@ test('run 추천은 형식만 오류로 보고(필드 없음·-·done 아카이�
       assert.deepEqual(errors, [`tasks/T002.api.md: run 형식 오류: ${value} (<claude|codex|agy>/<model>@<low|medium|high|xhigh|max|ultra>|-)`], value)
     })
   }
-  // 완료 아카이브는 역사 기록이라 다시 판정하지 않는다(원칙 8).
+  // 완료 아카이브는 역사 기록이라 다시 판정하지 않는다.
   await withFixture({ done: { 'T001.scaffold.md': T001.replace('dep:-', 'dep:- | run:old/format') } }, async (root) => assert.deepEqual((await lintSpec({ targetRoot: root })).errors, []))
   const touches = (list) => T002.replace('dep:T001', `dep:T001 | touches:${list}`)
   const six = 'src/a.ts src/b.ts src/c.ts src/d.ts src/e.ts src/f.ts'

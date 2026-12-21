@@ -46,7 +46,7 @@ test('agents: 미정이면 gusta-init이 묻고, claude·codex·agy의 중복 �
   assert.match(await readFile(path.join(root, 'spec/SETTINGS.md'), 'utf8'), /^- agents: codex,claude {2}# /m)
 })
 
-test('레지스트리의 모든 키는 FORMAT의 Settings 절에 정의돼 있다 (CLAUDE.md 원칙 4)', async () => {
+test('레지스트리의 모든 키는 FORMAT의 Settings 절에 정의돼 있다', async () => {
   const format = await readFile(new URL('../skills/gusta-create-architecture/assets/FORMAT.md', import.meta.url), 'utf8')
   const settings = format.slice(format.indexOf('\n## Settings\n'), format.indexOf('\n## Sessions\n'))
   for (const key of Object.keys(SETTINGS)) assert.ok(settings.includes(`\n  - \`${key}\` (`), `FORMAT Settings에 ${key}가 없습니다.`)

@@ -272,7 +272,7 @@ test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가
     /`gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합/, /먼저 쪼갤 수 있는지/, /score 9 이상이면 impl notes에 이유 한 줄/, /`agents`가 미정이면 `run:-`으로 두고 inbox `suggest`로 gusta-init/]) assert.match(create, pattern)
   const init = await read('gusta-init/SKILL.md')
   for (const pattern of [/`gusta agents --json`의 `tools`/, /이 목록 안에서만 다음 도구로/, /로그인 안 된 도구는 고를 수 없다/, /`agents=claude,codex`/, /agents 미정이면 태스크 `run:`을 비워 둔다/]) assert.match(init, pattern)
-  // FORMAT task skeleton, the task template and lint name the same quote fields (CLAUDE.md principle 4).
+  // FORMAT task skeleton, the task template and lint name the same quote fields.
   const format = await read('gusta-create-architecture/assets/FORMAT.md')
   const fields = (quote) => quote.split('|').map((part) => part.trim().split(':')[0])
   const skeleton = format.split('\n').find((line) => line.startsWith('- task: ')).match(/`> ([^`]+)`/)[1]

@@ -37,7 +37,7 @@ const REFERENCES = {
 
 const root = new URL('../', import.meta.url)
 const bytes = (text) => Buffer.byteLength(text, 'utf8')
-const over = (what, size, limit) => `${what}: ${size}B > ${limit}B — 중복과 로드 범위를 확인하고 필수 지침을 보존하세요 (CLAUDE.md 원칙 14)`
+const over = (what, size, limit) => `${what}: ${size}B > ${limit}B — 중복과 로드 범위를 확인하고 필수 지침을 보존하세요`
 
 // Use the installer’s description parser and file inventory, including nested references.
 const all = await Promise.all((await discoverSkills()).map(async ({ name, metadata, files }) => ({
