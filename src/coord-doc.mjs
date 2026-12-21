@@ -71,8 +71,10 @@ export function mergeLegacy(doc, stateText, { activeFrom = [] } = {}) {
   const old = readSessions(stateText ?? '')
   merged.inbox.push(...old.inbox.filter((line) => !merged.inbox.includes(line)))
   const stamp = (line) => line.match(/^- (\d{6})\b/)?.[1] ?? ''
+  // YYMMDD or '': a plain comparison orders them, without the collator localeCompare loads first.
+  const newer = (x, y) => x < y ? 1 : x > y ? -1 : 0
   merged.log = [...merged.log, ...old.log.filter((line) => !merged.log.includes(line))].map((line, index) => ({ line, index }))
-    .sort((a, b) => stamp(b.line).localeCompare(stamp(a.line)) || a.index - b.index).map(({ line }) => line)
+    .sort((a, b) => newer(stamp(a.line), stamp(b.line)) || a.index - b.index).map(({ line }) => line)
   return merged
 }
 
