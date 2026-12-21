@@ -26,6 +26,7 @@ gusta-registered: true
 | id | st |
 |---|---|
 | bind-draft-images | converted@261221 |
+| recover-chat-draft | converted@261222 |
 
 ## tasks
 | id | title | ssot | dep | st |
@@ -35,6 +36,7 @@ gusta-registered: true
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
 |---|---|---|---|---|---|---|---|---|---|
 | vsux1 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T14:58:12.954Z | [history](work/vsux1.json) |
+| vsux2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T15:26:12.987Z | [history](work/vsux2.json) |
 
 ## next
 - inspect work board for remaining tasks

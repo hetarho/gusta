@@ -5,7 +5,7 @@ const $$ = selector => [...document.querySelectorAll(selector)]
 const names = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }
 const input = $('#input')
 const historyBox = $('#messages')
-let state = {}, mode = 'chat', pending = false, keepDraft = false
+let state = {}, mode = 'chat', pending = false
 const send = (type, data = {}) => vscode.postMessage({ type, generation: state.generation, ...data })
 
 function element(tag, text, className) {
@@ -262,7 +262,7 @@ function setComposerMode(next) {
 }
 
 function render(next) {
-  const reset = state.generation !== next.generation
+  const reset = state.generation !== next.generation || state.trusted !== next.trusted
   const changed = state.language !== next.language
   if (changed) {
     localize(next.language)
@@ -271,12 +271,11 @@ function render(next) {
   const stick = reset || nearEnd() || !state.active && next.active
   const done = state.active && !next.active
   if (reset) {
-    if (!keepDraft) {
+    if (!state.trusted || !next.trusted || next.draftFrom !== state.generation) {
       input.value = ''
+      mode = 'chat'
       clearImages()
     }
-    if (!keepDraft || mode !== 'yammy') mode = 'chat'
-    keepDraft = false
     pending = false
     picker.reset()
     $('#thread').replaceChildren()
@@ -354,6 +353,20 @@ function submit(text, fromInput = false, expectedDecision) {
     $('#provider').click()
     return
   }
+  // A reconnect can change the CLI's limits after the images were prepared.
+  if (images.length) {
+    const limit = state.images
+    if (!limit) return hint(t('This connection cannot send images. Remove the images to send your message.',
+      '현재 연결에서는 이미지를 보낼 수 없습니다. 이미지를 빼고 메시지를 보내 주세요.'))
+    if (images.length > limit.count) return hint(t('Remove extra images to stay within the limit of ' + limit.count + ' per message.',
+      '한 번에 이미지를 ' + limit.count + '개까지 보낼 수 있습니다. 초과한 이미지를 빼 주세요.'))
+    const large = images.findIndex(({ data }) => {
+      const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0
+      return data.length / 4 * 3 - padding > limit.bytes
+    })
+    if (large !== -1) return hint(t('Remove image ' + (large + 1) + ' or attach a smaller version.',
+      (large + 1) + '번 이미지를 빼거나 더 작은 이미지로 바꿔 주세요.'))
+  }
   send('submit', { text, expectedDecision, ...(images.length ? { images } : {}) })
   if (fromInput) {
     remember(text)
@@ -392,7 +405,6 @@ $('#folder').onclick = () => send('folder')
 $('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
 $('#provider').onclick = () => picker.open(state, choice => {
   if (choice.provider === state.provider && choice.model === state.model && choice.access === state.access) return input.focus()
-  keepDraft = true
   send('provider', choice)
 })
 $('#reconnect').onclick = () => send('reconnect')

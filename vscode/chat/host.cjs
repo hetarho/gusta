@@ -162,14 +162,14 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     channel = undefined
   }
   function start(provider, model, access, conversation, carry = false) {
-    // Preserve visible text across a provider switch or reconnect even if
-    // an older remote CLI does not support persistent project history.
-    const previous = carry ? state.messages : []
+    // The view can keep its own draft only if it saw the conversation
+    // we are carrying. It might have missed a reset while hidden.
+    const previous = { messages: state.messages, draftFrom: generation }
     close()
     const current = generation
     state = blank()
     if (!workspace.isTrusted || !folder || !folders().includes(folder) || disposed) return render()
-    state.messages = previous
+    if (carry) Object.assign(state, previous)
     state.conversation = conversation
     state.connection = 'connecting'
     state.provider = provider
