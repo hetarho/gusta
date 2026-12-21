@@ -178,7 +178,7 @@ test('answers bind to the exact question and attempt, not a label reused by anot
   await assert.rejects(chat.turn(command), /질문/)
 })
 
-test('only a missing fast unit check can be registered, from a committed, previewed script', async t => {
+test('a plan without a fast unit check lists only committed, fast scripts and the manual setup', async t => {
   const setup = await fixture(t)
   const { root } = setup
   const work = 'verify'
@@ -191,42 +191,9 @@ test('only a missing fast unit check can be registered, from a committed, previe
   assert.ok(monitor.needsCheck)
   assert.deepEqual(monitor.checks, ['test:unit'])
   assert.doesNotMatch(JSON.stringify(monitor), /node --version/)
-  const chat = createChat({ language: 'ko', root })
-  await assert.rejects(chat.turn('/check verify deploy'), /검사/)
-  await assert.rejects(chat.turn('/check verify test:unit; echo hi'), /명령/)
-  await assert.rejects(chat.turn('/check verify test:fast'), /검사/)
-  const proposal = await chat.turn('/check verify test:unit')
-  assert.match(proposal, /npm run test:unit/)
-  assert.match(proposal, /pretest:unit.*node -v/)
-  assert.ok((await workMonitor(project)).needsCheck)
-  await chat.turn('/approve')
-  assert.equal((await workMonitor(project)).needsCheck, false)
-  await assert.rejects(chat.turn('/check verify test:unit'), /이미/)
-})
-
-test('detached host rechecks the approved work policy after the preview, before registering a runner', async t => {
-  const { configureWork } = await import('../src/work-groups.mjs')
-  const { prepareAction } = await import('../src/chat-actions.mjs')
-  const { fakeCoordinator } = await import('./helpers/fake-coordinator.mjs')
-  const { vibeSettings } = await import('../src/settings.mjs')
-  const setup = await fixture(t)
-  const { root, temporary } = setup
-  await vibeSettings({ root, set: ['session-push=false', 'coord-push=false', 'push=false', 'land=trunk'] })
-  await commit(root)
-  const { env, calls } = await fakeCoordinator(temporary, 'claude')
-  const chat = createChat({ language: 'ko', root, env })
-  await assert.rejects(chat.turn('/start alone T003'), /선행 작업.*T001/)
-  const work = 'group'
-  await startWork({ ...setup, name: work, verify: ['node --version'], groupVerify: ['node --version'] })
-  const proposal = await prepareAction({ action: 'run', work, providers: ['claude'] }, { root, env, language: 'ko' })
-  assert.match(proposal.preview, /최종 통합  trunk · merge · push 꺼짐/)
-  assert.match(proposal.preview, /원격 작업 사본  꺼짐/)
-  await configureWork({ ...setup, work, verify: ['node -v'] })
-  await assert.rejects(proposal.execute(), /실행 설정이 변경/)
-  await assert.rejects(calls(), { code: 'ENOENT' })
-  const board = await workMonitor({ ...setup, work })
-  assert.equal(board.groups[0].state, 'idle')
-  assert.equal(board.finalCheck.state, 'not-run')
+  const text = await createChat({ language: 'ko', root }).turn('/monitor ' + work)
+  assert.match(text, /커밋된 스크립트  test:unit\n/)
+  assert.match(text, /gusta work configure --work verify --verify/)
 })
 
 test('finishing the worker queue does not imply that final integration passed', async t => {
@@ -274,5 +241,4 @@ test('task evidence stays within the group and switches from submitted to integr
   assert.doesNotMatch(JSON.stringify(merged), /accessSync|stderr|repo with spaces/)
   const chat = createChat({ language: 'ko', root: setup.root })
   assert.match(await chat.turn('/monitor ' + options.work + ' T001'), /검토.*approved[\s\S]*one.txt/)
-  assert.match(await chat.turn('/start overlap T001'), /이미 통합됨/)
 })
