@@ -1,5 +1,19 @@
 # Changelog
 
+## VS Code 0.3.14
+
+Released: 2026-12-21.
+
+- Paste or drop up to four images into the chat box, as in the agent CLIs. They go to the coordinator with your message and appear as `[Image 1]` in the transcript. Large images are scaled down first. Needs GUSTA 0.24.1 on the project machine.
+- Choices asks before saving, preparing, archiving or discarding in the panel instead of a VS Code dialog. The sheet lists the options by number and takes the reason for a choice.
+- The coordinator, Actions and Chat history menus open next to their buttons. The access button below the input is removed: change access in the coordinator menu, whose tooltip shows the current mode.
+
+## 0.24.1
+
+Released: 2026-12-21.
+
+- `gusta chat --stdio` takes pasted images from VS Code and passes them with that message only: to Claude as image blocks, to Codex with `--image` and to agy as files it reads.
+
 ## VS Code 0.3.13
 
 Released: 2026-12-21.
