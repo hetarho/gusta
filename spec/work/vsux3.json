@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-21T15:45:49.464Z",
-  "sourceCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+  "snapshotAt": "2026-12-21T15:45:51.354Z",
+  "sourceCommit": "bd6c21f92fc51401b98e1ec8e37cb240c7238210",
   "group": {
     "id": "vsux3",
     "branch": "yammy/uxv1221a/3",
@@ -11,6 +11,25 @@
       "workers": 2,
       "reviewers": 1,
       "maxPending": 8
+    },
+    "ready": {
+      "commit": "bd6c21f92fc51401b98e1ec8e37cb240c7238210",
+      "at": "2026-12-21T15:45:50.876Z",
+      "verified": false,
+      "owner": {
+        "tag": "uxv1221a",
+        "branch": "yammy/uxv1221a/3"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
     },
     "push": null,
     "review": "all",
@@ -49,6 +68,8 @@
       "submittedBase": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
       "submissionId": "98095700-93d9-419d-9108-26d54d969eb6",
       "submittedAt": "2026-12-21T15:45:10.376Z",
+      "integratedCommit": "bd6c21f92fc51401b98e1ec8e37cb240c7238210",
+      "integratedAt": "2026-12-21T15:45:50.479Z",
       "risk": null,
       "review": {
         "id": "4f1eeda7-559f-4997-b9d8-6e344643eb6f",
@@ -105,6 +126,13 @@
           "command": "node ./bin/gusta.mjs lint && node --test test/vscode-scroll.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
           "startedAt": "2026-12-21T15:45:08.877Z",
           "finishedAt": "2026-12-21T15:45:10.194Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-21T15:45:49.963Z",
+          "finishedAt": "2026-12-21T15:45:50.066Z"
         }
       ]
     }
@@ -440,6 +468,69 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 50,
+      "at": "2026-12-21T15:45:50.264Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-21T15:45:49.963Z",
+            "finishedAt": "2026-12-21T15:45:50.066Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 51,
+      "at": "2026-12-21T15:45:50.479Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "bd6c21f92fc51401b98e1ec8e37cb240c7238210",
+        "integratedAt": "2026-12-21T15:45:50.479Z"
+      }
+    },
+    {
+      "sequence": 52,
+      "at": "2026-12-21T15:45:50.878Z",
+      "type": "group",
+      "group": "vsux3",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "bd6c21f92fc51401b98e1ec8e37cb240c7238210",
+          "at": "2026-12-21T15:45:50.876Z",
+          "verified": false,
+          "owner": {
+            "tag": "uxv1221a",
+            "branch": "yammy/uxv1221a/3"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
+        }
       }
     }
   ]
