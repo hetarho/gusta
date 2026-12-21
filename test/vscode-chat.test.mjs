@@ -360,27 +360,30 @@ test('the Tasks tab proposes no assignment and orders remaining tasks by what ca
   const ids = list => Array.from(list, entry => entry.id)
   const result = order([
     task('T001'),
-    task('T002', { waitingOn: ['T001'] }),
+    task('T002', { waitingOn: ['T001'], ready: false }),
     task('T003', { waitingOn: ['T002', 'T006'] }),
-    task('T004', { st: 'doing@261221.ab' }),
-    task('T005', { conflicts: ['T004'] }),
-    task('T006', { assignment: { group: 'plan', taskId: 'T006', status: 'reviewing' } }),
-    task('T007', { covered: { work: 'plan', integrated: true } }),
-    task('T008', { st: 'blocked@261220' }),
+    task('T004', { st: 'doing@261221.ab', ready: false }),
+    task('T005', { conflicts: ['T004'], ready: false }),
+    task('T006', { assignment: { group: 'plan', taskId: 'T006', status: 'reviewing' }, ready: false }),
+    task('T007', { covered: { work: 'plan', integrated: true }, ready: true }),
+    task('T008', { st: 'blocked@261220', ready: false }),
     task('T009', { waitingOn: ['T099'] }),
     task('T010', { lane: 'auth' }),
-    task('T011', { mainSession: true }),
+    task('T011', { mainSession: true }), // Legacy monitors may omit ready.
     task('T012', { lane: 'auth' }),
+    task('T013', { ready: false }),
+    task('T014', { covered: { work: 'plan' }, ready: false }),
   ])
   assert.deepEqual(ids(result.ready), ['T001', 'T010', 'T012', 'T011'])
-  assert.deepEqual(ids(result.active), ['T004', 'T006', 'T007'])
+  assert.deepEqual(ids(result.active), ['T004', 'T006', 'T007', 'T014'])
+  assert.deepEqual(ids(result.held), ['T013'])
   assert.deepEqual(Array.from(result.waiting, ids), [['T002', 'T005', 'T009'], ['T003']])
   assert.deepEqual(ids(result.blocked), ['T008'])
   assert.deepEqual(['T001', 'T002', 'T006', 'T008', 'T099'].map(id => result.kinds.get(id)), ['ready', 'waiting', 'active', 'blocked', undefined])
   const cycle = order([task('T001', { waitingOn: ['T002'] }), task('T002', { waitingOn: ['T001'] }), task('T003', { waitingOn: ['T001'] })])
   assert.deepEqual(ids(cycle.waiting.flat()).sort(), ['T001', 'T002', 'T003'])
   const empty = order([])
-  assert.deepEqual([empty.ready, empty.active, empty.waiting, empty.blocked].map(list => list.length), [0, 0, 0, 0])
+  assert.deepEqual([empty.ready, empty.active, empty.held, empty.waiting, empty.blocked].map(list => list.length), [0, 0, 0, 0, 0])
 })
 
 test('choices stay provider-independent and revision-bound, with no chat turns, commands or paths', async () => {

@@ -1,18 +1,19 @@
 'use strict'
 
-// Remaining tasks in the order they can run. A task is ready when it is still
-// todo, outside every plan and waits on nothing open: no unfinished prerequisite
-// of its unit and no shared files with running work. A waiting task sits one
-// step after the latest task it waits on, so a chain reads top to bottom.
+// Show known blockers first. Older monitors omit ready, so only an explicit
+// false holds an otherwise free task outside the dependency steps.
 function taskOrder(tasks) {
   const byId = new Map(tasks.map(task => [task.id, task]))
   const blockers = task => [...new Set([...task.waitingOn, ...(task.conflicts || [])])]
-  const kinds = new Map(tasks.map(task => {
+  function kind(task) {
     const st = String(task.st)
-    return [task.id, task.assignment || task.covered || st.startsWith('doing@') ? 'active'
-      : st.startsWith('blocked@') ? 'blocked' : blockers(task).length ? 'waiting' : 'ready']
-  }))
-  // Unlisted, started, blocked and ready prerequisites are step 0. A cycle is a board error.
+    if (task.assignment || task.covered || st.startsWith('doing@')) return 'active'
+    if (st.startsWith('blocked@')) return 'blocked'
+    if (blockers(task).length) return 'waiting'
+    return task.ready === false ? 'held' : 'ready'
+  }
+  const kinds = new Map(tasks.map(task => [task.id, kind(task)]))
+  // Each waiting task sits one step after its latest prerequisite.
   const steps = new Map(), trail = new Set()
   function step(id) {
     if (kinds.get(id) !== 'waiting' || trail.has(id)) return 0
@@ -31,7 +32,7 @@ function taskOrder(tasks) {
   const of = kind => ordered.filter(task => kinds.get(task.id) === kind)
   const waiting = []
   for (const task of of('waiting')) (waiting[step(task.id) - 1] ??= []).push(task)
-  return { ready: of('ready'), active: of('active'), waiting: waiting.filter(Boolean), blocked: of('blocked'), kinds, byId }
+  return { ready: of('ready'), active: of('active'), held: of('held'), waiting: waiting.filter(Boolean), blocked: of('blocked'), kinds, byId }
 }
 
 function workPanel() {
@@ -184,10 +185,12 @@ function workPanel() {
       group.status === 'active' ? status(phase) : status(group.status),
       group.questions ? t('Questions ', '질문 ') + group.questions : '', group.blocked > group.questions ? t('Blocked ', '차단 ') + (group.blocked - group.questions) : ''].filter(Boolean).join(' · ')
   }
+  const coordinatorOnly = () => t('Coordinator only', '조정자 전용')
   function stateOf(task, kind) {
     const a = task.assignment, covered = task.covered
     if (a) return status(a.status) + (a.group !== selected ? ' · ' + a.group : '')
     if (covered) return covered.integrated ? t('Merged in ' + covered.work, covered.work + '에 통합됨') : t('In plan ' + covered.work, covered.work + '에 포함됨')
+    if (kind === 'held') return task.mainSession ? coordinatorOnly() : t('Not ready', '배정 불가')
     return { active: t('In progress', '진행 중'), blocked: t('Blocked', '차단'), waiting: t('Waiting', '대기'), ready: t('Ready', '시작 가능') }[kind] || ''
   }
   // Tasks in a plan open their goal, acceptance criteria and reviews in chat.
@@ -206,7 +209,7 @@ function workPanel() {
     const detail = [['active', 'blocked'].includes(kind) && stateOf(task, kind),
       kind === 'waiting' && task.waitingOn.length && t('Waits on ', '선행 ') + task.waitingOn.map(prerequisite).join(', '),
       kind === 'waiting' && task.conflicts?.length && t('Shares files with ', '경로 중복 ') + task.conflicts.map(prerequisite).join(', '),
-      task.mainSession && t('Coordinator only', '조정자 전용'),
+      task.mainSession && coordinatorOnly(),
       task.lane && t('Lane ', '연결 작업 ') + task.lane,
       a?.queued && t('Reply queued', '전달 대기')].filter(Boolean)
     if (a?.taskId && a.taskId !== task.id) detail.push(t('Current task ', '현재 ') + a.taskId)
@@ -226,20 +229,25 @@ function workPanel() {
     row.append(body)
     return row
   }
-  // Ready work first, then what runs, then each waiting step and what is stuck.
   function remaining(data, group) {
     const order = taskOrder(data.tasks)
+    const issues = data.errors.length || data.warnings.length
     const rows = (parent, list) => { for (const task of list) parent.append(taskRow(task, order)) }
     const now = element('section', null, 'readyNow')
     now.append(element('h2', t('Ready now', '지금 시작 가능') + ' · ' + order.ready.length))
-    if (!order.ready.length) now.append(label(t('Nothing can start yet.', '지금 시작할 수 있는 작업이 없습니다.')))
-    else if (data.errors.length || data.warnings.length) now.append(label(t('Resolve the issues above first.', '위 문제를 먼저 해결하세요.')))
+    if (issues) now.append(label(t('Resolve the issues above first.', '위 문제를 먼저 해결하세요.')))
+    else if (!order.ready.length) now.append(label(t('No tasks are ready for assignment.', '지금 배정할 수 있는 작업이 없습니다.')))
     else if (!group) now.append(label(t('Ask the coordinator in Chat to start them.', '대화에서 조정자에게 시작을 요청하세요.')))
     rows(now, order.ready)
     board.append(now)
     if (order.active.length) {
       board.append(element('h2', t('In progress', '진행 중') + ' · ' + order.active.length))
       rows(board, order.active)
+    }
+    if (order.held.length) {
+      board.append(element('h2', t('Not ready for assignment', '배정 불가') + ' · ' + order.held.length))
+      if (!issues) board.append(label(t('Ask the coordinator in Chat what’s needed to start.', '대화에서 조정자에게 시작 조건을 확인하세요.')))
+      rows(board, order.held)
     }
     if (order.waiting.length) {
       board.append(element('h2', t('Waiting', '대기') + ' · ' + order.waiting.flat().length))

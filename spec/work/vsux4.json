@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-21T16:04:12.028Z",
+  "sourceCommit": "4db68314d66bb74cb1331d0a778da3a4517bb3bb",
+  "group": {
+    "id": "vsux4",
+    "branch": "yammy/uxv1221a/4",
+    "status": "active",
+    "createdAt": "2026-12-21T16:00:46.889Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "ready": {
+      "commit": "4db68314d66bb74cb1331d0a778da3a4517bb3bb",
+      "at": "2026-12-21T16:04:11.783Z",
+      "verified": false,
+      "owner": {
+        "tag": "uxv1221a",
+        "branch": "yammy/uxv1221a/4"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
+    },
+    "push": null,
+    "review": "all",
+    "taskScope": [
+      "T004"
+    ]
+  },
+  "summary": {
+    "total": 1,
+    "completed": 1,
+    "remaining": 0,
+    "running": 0,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 0
+  },
+  "tasks": [],
+  "attempts": [
+    {
+      "id": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "group": "vsux4",
+      "taskId": "T004",
+      "tasks": [
+        "T004"
+      ],
+      "lane": null,
+      "owner": "codex-ux04",
+      "contributors": [
+        "codex-ux04"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-21T16:00:47.106Z",
+      "startCommit": "8965b9b1528c09394727809d9c12fc5695ef33d0",
+      "verifiedCommit": "380890ab5a29fb251779cdadb0e30cf229b17910",
+      "submittedBase": "8965b9b1528c09394727809d9c12fc5695ef33d0",
+      "submissionId": "799f7e2b-d64e-43d4-9e04-5a0c7ca29066",
+      "submittedAt": "2026-12-21T16:03:23.514Z",
+      "integratedCommit": "4db68314d66bb74cb1331d0a778da3a4517bb3bb",
+      "integratedAt": "2026-12-21T16:04:11.499Z",
+      "risk": null,
+      "review": {
+        "id": "d8271832-637f-4ed5-92ba-8790374bd960",
+        "owner": "codex-rv04",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T004 at 380890ab5a29fb251779cdadb0e30cf229b17910 meets both acceptance criteria. Explicit false keeps an otherwise free task out of Ready now and visible once with localized guidance. Coordinator-only work is labeled. The graph control changed from three ready tasks to one and the single held control from one to zero. Lint, 28 targeted tests, git diff --check and 288 independent combinations of readiness, status, ownership, dependencies, conflicts and coordinator flags passed. Checks used Node without a live editor or browser.",
+        "findings": [],
+        "commit": "380890ab5a29fb251779cdadb0e30cf229b17910",
+        "baseCommit": "8965b9b1528c09394727809d9c12fc5695ef33d0",
+        "submissionId": "799f7e2b-d64e-43d4-9e04-5a0c7ca29066",
+        "createdAt": "2026-12-21T16:03:26.285Z",
+        "finishedAt": "2026-12-21T16:04:03.445Z"
+      },
+      "steps": [
+        {
+          "taskId": "T004",
+          "commit": "380890ab5a29fb251779cdadb0e30cf229b17910",
+          "at": "2026-12-21T16:03:23.504Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint && node --test test/vscode-board-ready.test.mjs test/vscode-chat.test.mjs",
+              "startedAt": "2026-12-21T16:03:22.146Z",
+              "finishedAt": "2026-12-21T16:03:23.369Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node --test test/vscode-board-ready.test.mjs test/vscode-chat.test.mjs",
+          "startedAt": "2026-12-21T16:03:22.146Z",
+          "finishedAt": "2026-12-21T16:03:23.369Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-21T16:04:11.158Z",
+          "finishedAt": "2026-12-21T16:04:11.234Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 53,
+      "at": "2026-12-21T16:00:46.924Z",
+      "type": "group",
+      "group": "vsux4",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "vsux4",
+        "branch": "yammy/uxv1221a/4",
+        "status": "preparing",
+        "createdAt": "2026-12-21T16:00:46.889Z",
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "push": null,
+        "review": "all",
+        "taskScope": [
+          "T004"
+        ]
+      }
+    },
+    {
+      "sequence": 54,
+      "at": "2026-12-21T16:00:46.970Z",
+      "type": "group",
+      "group": "vsux4",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 55,
+      "at": "2026-12-21T16:00:47.106Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+        "group": "vsux4",
+        "taskId": "T004",
+        "tasks": [
+          "T004"
+        ],
+        "lane": null,
+        "owner": "codex-ux04",
+        "contributors": [
+          "codex-ux04"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-21T16:00:47.106Z",
+        "startCommit": "8965b9b1528c09394727809d9c12fc5695ef33d0"
+      }
+    },
+    {
+      "sequence": 56,
+      "at": "2026-12-21T16:00:47.469Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 57,
+      "at": "2026-12-21T16:03:22.023Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 58,
+      "at": "2026-12-21T16:03:23.514Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": null,
+        "verifiedCommit": "380890ab5a29fb251779cdadb0e30cf229b17910",
+        "submittedBase": "8965b9b1528c09394727809d9c12fc5695ef33d0",
+        "submissionId": "799f7e2b-d64e-43d4-9e04-5a0c7ca29066",
+        "submittedAt": "2026-12-21T16:03:23.514Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T004",
+            "commit": "380890ab5a29fb251779cdadb0e30cf229b17910",
+            "at": "2026-12-21T16:03:23.504Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-board-ready.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T16:03:22.146Z",
+                "finishedAt": "2026-12-21T16:03:23.369Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-board-ready.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T16:03:22.146Z",
+            "finishedAt": "2026-12-21T16:03:23.369Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 59,
+      "at": "2026-12-21T16:03:26.285Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "d8271832-637f-4ed5-92ba-8790374bd960",
+          "owner": "codex-rv04",
+          "status": "reviewing",
+          "commit": "380890ab5a29fb251779cdadb0e30cf229b17910",
+          "baseCommit": "8965b9b1528c09394727809d9c12fc5695ef33d0",
+          "submissionId": "799f7e2b-d64e-43d4-9e04-5a0c7ca29066",
+          "createdAt": "2026-12-21T16:03:26.285Z"
+        }
+      }
+    },
+    {
+      "sequence": 60,
+      "at": "2026-12-21T16:04:03.445Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "d8271832-637f-4ed5-92ba-8790374bd960",
+          "owner": "codex-rv04",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T004 at 380890ab5a29fb251779cdadb0e30cf229b17910 meets both acceptance criteria. Explicit false keeps an otherwise free task out of Ready now and visible once with localized guidance. Coordinator-only work is labeled. The graph control changed from three ready tasks to one and the single held control from one to zero. Lint, 28 targeted tests, git diff --check and 288 independent combinations of readiness, status, ownership, dependencies, conflicts and coordinator flags passed. Checks used Node without a live editor or browser.",
+          "findings": [],
+          "commit": "380890ab5a29fb251779cdadb0e30cf229b17910",
+          "baseCommit": "8965b9b1528c09394727809d9c12fc5695ef33d0",
+          "submissionId": "799f7e2b-d64e-43d4-9e04-5a0c7ca29066",
+          "createdAt": "2026-12-21T16:03:26.285Z",
+          "finishedAt": "2026-12-21T16:04:03.445Z"
+        }
+      }
+    },
+    {
+      "sequence": 61,
+      "at": "2026-12-21T16:04:10.395Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 62,
+      "at": "2026-12-21T16:04:11.359Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-21T16:04:11.158Z",
+            "finishedAt": "2026-12-21T16:04:11.234Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 63,
+      "at": "2026-12-21T16:04:11.499Z",
+      "type": "attempt",
+      "group": "vsux4",
+      "attemptId": "cda4c194-3a7d-4529-ada4-797d5ae427ca",
+      "taskId": "T004",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "4db68314d66bb74cb1331d0a778da3a4517bb3bb",
+        "integratedAt": "2026-12-21T16:04:11.499Z"
+      }
+    },
+    {
+      "sequence": 64,
+      "at": "2026-12-21T16:04:11.784Z",
+      "type": "group",
+      "group": "vsux4",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "4db68314d66bb74cb1331d0a778da3a4517bb3bb",
+          "at": "2026-12-21T16:04:11.783Z",
+          "verified": false,
+          "owner": {
+            "tag": "uxv1221a",
+            "branch": "yammy/uxv1221a/4"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
+        }
+      }
+    }
+  ]
+}
