@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gusta Config"
+  short_description: "gusta 패키지 동작 설정 보기·바꾸기"
+  default_prompt: "Use $gusta-config to show this project's gusta settings (spec/SETTINGS.md) as a table, and change only the values I name."

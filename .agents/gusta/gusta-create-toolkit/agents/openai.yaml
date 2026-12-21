@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gusta Create Toolkit"
+  short_description: "시행착오를 한 번에 구현되는 태스크 묶음으로"
+  default_prompt: "Use $gusta-create-toolkit to distill what this project learned the hard way into a toolkit package another project can implement in one pass."
