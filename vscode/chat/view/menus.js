@@ -42,6 +42,23 @@ function chatMenus() {
     search.setAttribute('aria-label', search.placeholder)
     const results = element('div')
     content.append(search, results)
+    function navigate(event) {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const { key, currentTarget } = event
+      if (key === 'Enter' && currentTarget === search && search.value.trim()) {
+        const matches = results.querySelectorAll('button')
+        if (matches.length !== 1) return
+        event.preventDefault()
+        matches[0].click()
+      } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+        const controls = [search, ...results.querySelectorAll('button')]
+        const next = controls[controls.indexOf(currentTarget) + (key === 'ArrowDown' ? 1 : -1)]
+        if (!next) return
+        event.preventDefault()
+        next.focus()
+      }
+    }
     const draw = () => {
       results.replaceChildren()
       const query = search.value.toLowerCase().trim()
@@ -55,6 +72,7 @@ function chatMenus() {
         label.append(element('small', info))
         button.append(icon(current ? 'check' : 'recent'), label)
         button.setAttribute('aria-current', String(current))
+        button.onkeydown = navigate
         button.onclick = () => {
           dialog.close()
           if (!current) send('conversation', { id: entry.id })
@@ -63,6 +81,7 @@ function chatMenus() {
       }
       if (!results.children.length) results.append(element('p', t('No matching chats.', '검색 결과가 없습니다.')))
     }
+    search.onkeydown = navigate
     search.oninput = draw
     draw()
     search.focus()

@@ -67,7 +67,11 @@ Open **Coordinator**, pick Claude, Codex or Antigravity (agy) and choose a model
 
 For every coordinator, review **Coordinator access** and select **Apply**. The suggested mode follows the project's `permission-mode` setting, which defaults to **Bypass**. In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **Edit** limits execution to Claude's `acceptEdits`, Codex's `workspace-write` or agy's sandboxed `accept-edits`. **Read only** keeps the coordinator read-only. To change it, open the coordinator button below the input; its tooltip shows the current mode. Starting research, implementation or review agents needs **Bypass**; with **Edit** or **Read only** the coordinator tells you so. This choice does not change worker permissions.
 
-Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. Paste or drop up to four images into the message box, as in the agent CLIs: they go to the coordinator with that message, named `[Image 1]` and so on in the transcript. Images too large for one message are scaled down first. Sending images needs GUSTA 0.24.1 or later on the project machine. Use **New chat** to start a separate conversation and **Chat history** to reopen a previous one. GUSTA saves successful conversations on the project machine. Commands, previews, shared reports and failed requests stay out of saved history. Your provider may keep its own history.
+Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. Paste or drop up to four images into the message box, as in the agent CLIs: they go to the coordinator with that message, named `[Image 1]` and so on in the transcript. Images too large for one message are scaled down first. Sending images needs GUSTA 0.24.1 or later on the project machine.
+
+Use **New chat** to start a separate conversation. In **Chat history**, type part of a title and press **Enter** to open a single match. Use **↓** and **↑** to move between the search box and results, then **Enter** to open the focused chat.
+
+GUSTA saves successful conversations on the project machine. Commands, previews, shared reports and failed requests stay out of saved history. Your provider may keep its own history.
 
 <details>
 <summary>Where chats are saved</summary>
