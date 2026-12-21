@@ -1,12 +1,12 @@
-import { researchPicker, workPicker } from './tui-work.mjs'
+import { workPicker } from './tui-work.mjs'
 import { embeddedChat } from './embedded-chat.mjs'
 import { toolLabel } from './providers.mjs'
 
 export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open, thread, snapshot, controls }) {
   const { t } = ui
   const welcome = () => t(
-    'Describe what to build, or ask a question.\n\nTab     Show chat actions\nCtrl+G  Assign tasks or ask multiple agents\nCtrl+P  Choose coordinator',
-    '만들고 싶은 것을 설명하거나 질문하세요.\n\nTab     대화 메뉴\nCtrl+G  작업 배정 또는 여러 에이전트에게 질문\nCtrl+P  조정자 선택')
+    'Describe what to build, or ask a question. Your coordinator picks the GUSTA skill and runs agents.\n\nTab     Show chat actions\nCtrl+G  Track work and answer agent questions\nCtrl+P  Choose coordinator',
+    '만들고 싶은 것을 설명하거나 질문하세요. 조정자가 GUSTA 스킬을 골라 에이전트와 진행합니다.\n\nTab     대화 메뉴\nCtrl+G  진행 확인과 에이전트 질문 답변\nCtrl+P  조정자 선택')
   const author = name => name === 'user' ? t('› You   ', '› 나   ') : '● ' + (toolLabel(name) ?? 'GUSTA') + '\n'
   let history = snapshot.messages.map(item => author(item.who) + item.text + '\n\n').join('')
   const page = {
@@ -70,22 +70,12 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
       { label: t('Approve this step', '확인한 실행안 승인'), hint: t('Approve only the proposal shown in chat.', '대화에 표시된 실행안을 한 번만 승인합니다.'), choose: () => send('/approve') },
       { label: t('Cancel proposal', '제안 취소'), hint: t('Discard the proposal without running it.', '실행하지 않고 제안을 취소합니다.'), choose: () => send('/cancel') },
     ] : [
-      { label: t('Assign and track tasks', '구현 맡기기와 진행 확인'), command: '/monitor',
-        hint: t('Choose tasks, assign implementation and review, or answer an agent’s question.', '작업을 골라 구현과 검토를 맡기거나 에이전트의 질문에 답합니다.'),
+      { label: t('Track work', '진행 확인'), command: '/monitor',
+        hint: t('See plans and reviews, answer an agent’s question or stop a run.', '실행 계획과 검토를 보고, 에이전트의 질문에 답하거나 실행을 중단합니다.'),
         choose: () => workPicker(ui, { root, back: team, send }) },
-      { label: t('Ask Claude and Codex together', 'Claude와 Codex에 같이 묻기'),
-        hint: t('After approval, both tools will inspect the project independently in read-only mode.', '읽기 전용으로 병렬 조사를 제안합니다. 승인 후 두 도구가 프로젝트를 읽습니다.'),
-        choose: () => prompt(t('Ask both agents', '병렬 조사'), '/scout claude,codex', t('Enter a question for both agents. Press Enter to review.', 'Claude와 Codex에 함께 보낼 질문을 입력하세요. Enter로 실행안을 확인합니다.')) },
       { label: t('Ask for a recommendation', '결과 종합 요청'), command: '/share',
         hint: t('Share the latest local result with the coordinator, along with your question.', '직전 결과를 현재 조정자에게 공유하고 추천안을 받습니다.'),
         choose: () => prompt(t('Share results', '결과 종합'), '/share', t('What should the coordinator compare or recommend?', '직전 로컬 결과와 함께 보낼 요청을 입력하세요.')) },
-      { label: t('Select research agents', '조사 담당 선택'),
-        hint: t('Compare independent answers from the agents you choose.', '직접 선택한 에이전트들의 독립적인 답변을 비교합니다.'),
-        choose: () => researchPicker(ui, { back: team, send }) },
-      ...(chat.nextRound?.retry ? [{ label: t('Retry failed research', '실패한 조사만 다시 요청'), command: '/retry',
-        hint: t('Keep successful replies.', '성공한 결과는 유지합니다.'), choose: () => send('/retry') }] : []),
-      ...(chat.nextRound?.check ? [{ label: t('Cross-check reports', '서로의 제안 검토'), command: '/crosscheck',
-        hint: t('Review the excerpts before sharing them across agents.', '다른 참여자의 보고서 발췌를 공유하기 전에 검토합니다.'), choose: () => send('/crosscheck') }] : []),
       { label: t('Plan status', '실행 계획 현황'), command: '/status',
         hint: t('See which implementation plans and agents are running.', '실행 계획과 에이전트 실행 상태를 확인합니다.'), choose: () => send('/status') },
       { label: t('Agent status', '도구 상태'), command: '/agents',

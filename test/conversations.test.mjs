@@ -69,9 +69,9 @@ test('Codex, agy and Claude share only ordinary exchanges on send, without repla
   const fresh = (await calls('codex')).at(-1)
   assert.ok(!fresh.args.includes('resume'))
   assert.match(fresh.prompt, /another option.*확인해 볼게요/)
-  assert.doesNotMatch(fresh.prompt, /T001|temporary-question|agy,agy|Review before running|\/cancel/)
+  assert.doesNotMatch(fresh.prompt, /T001|temporary-question|\/cancel/)
   const saved = await readFile(await file(), 'utf8')
-  assert.doesNotMatch(saved, /T001|temporary-question|agy,agy|GUSTA_ACTION|private event|example-thread|example-conversation/)
+  assert.doesNotMatch(saved, /T001|temporary-question|private event|example-thread|example-conversation/)
 })
 
 test('a version 1 store reads agy chats saved as google and drops OpenRouter turns', async t => {

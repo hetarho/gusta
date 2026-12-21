@@ -265,7 +265,7 @@ export function monitorText(result, language = 'en') {
   if (waitingUntil) lines.push(t('Waiting for answers until ', '답변 대기 기한  ') + new Date(waitingUntil).toLocaleString(t('en-US', 'ko-KR')))
   if (result.finalCheck) lines.push(verificationText(result.finalCheck, t))
   if (result.needsCheck) {
-    lines.push(t('Choose an integration check.', '단위 검사가 필요합니다.'), ...result.checks.map(name => '/check ' + work + ' ' + name),
+    lines.push(t('Choose an integration check.', '단위 검사가 필요합니다.'), ...(result.checks.length ? [t('Committed scripts  ', '커밋된 스크립트  ') + result.checks.join(', ')] : []),
       t('Manual setup  ', '직접 등록  ') + 'gusta work configure --work ' + work + ' --verify "' + t('<check command>', '<검사 명령>') + '"')
   }
   for (const task of work ? orderedTasks(tasks) : tasks) {

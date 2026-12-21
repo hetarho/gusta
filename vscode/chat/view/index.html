@@ -29,7 +29,6 @@
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
     <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9ZM19 2v6m-3-3h6"/></symbol>
     <symbol id="claude" viewBox="0 0 24 24"><path stroke-width="2.5" d="M12 2v20M2 12h20M7 3.34l10 17.32M3.34 7l17.32 10M17 3.34 7 20.66M20.66 7 3.34 17"/></symbol>
     <symbol id="codex" viewBox="0 0 24 24"><path stroke-width="2.1" d="m4 6 6 6-6 6m9 0h7"/></symbol>
@@ -82,33 +81,26 @@
       <div id="welcome" class="center">
         <span class="mark" aria-hidden="true">{{mark}}</span>
         <h1 data-ko="무엇을 함께 할까요?">What shall we build?</h1>
-        <p data-ko="조정자와 대화하거나 에이전트에게 구현을 맡겨 보세요.">Plan with your coordinator or delegate tasks to a team of agents.</p>
+        <p data-ko="원하는 것을 말하면 조정자가 필요한 GUSTA 스킬을 골라 에이전트와 함께 진행합니다.">Tell your coordinator what you want. It picks the GUSTA skill and works with your agents.</p>
         <div class="shortcuts">
           <button id="pendingChoices" hidden><svg><use href="#spark"/></svg><span></span><svg><use href="#arrow"/></svg></button>
           <button id="openBoard"><svg><use href="#list"/></svg><span data-ko="남은 작업 보기">See remaining tasks</span><svg><use href="#arrow"/></svg></button>
-          <button id="invite"><svg><use href="#search"/></svg><span data-ko="여러 에이전트에 묻기">Ask several agents</span><svg><use href="#arrow"/></svg></button>
           <button data-send="/agents"><svg><use href="#group"/></svg><span data-ko="에이전트 상태 확인">Check agent availability</span><svg><use href="#arrow"/></svg></button>
         </div>
       </div>
       <div id="thread" role="log" aria-label="Message" data-ko-label="메시지"></div>
       <div id="waiting" hidden><strong></strong><div class="partial"></div><small role="status">Waiting for a response…</small></div>
-      <div id="scouts" aria-live="polite"></div>
     </section>
     <div id="notice" role="alert" hidden></div>
     <button id="offlineInstall" data-ko="CLI 전역 설치" hidden>Install global CLI</button><button id="reconnect" class="primary" hidden data-ko="새로 연결">Reconnect</button>
     <section id="approval" hidden>
       <strong data-ko="이대로 실행할까요?">Review this proposal</strong>
       <pre></pre>
-      <div class="row"><button id="reject" data-ko="취소">Cancel</button><button id="approve" class="primary">Approve and run</button></div>
+      <div class="row"><button id="reject" data-ko="취소">Cancel</button><button id="approve" class="primary" data-ko="승인">Approve</button></div>
     </section>
     <section id="composer">
-      <div class="row followup"><button id="retry" data-send="/retry" hidden data-ko="실패 건만 다시 요청">Retry failed agents</button><button id="crosscheck" data-send="/crosscheck" hidden data-ko="서로의 제안 검토">Cross-check reports</button></div>
       <button id="share" hidden data-ko="직전 결과를 조정자에게 공유하고 종합 요청">Ask the coordinator to summarize the last result</button>
       <div id="box">
-        <div id="choices" hidden>
-          <div class="row"><strong data-ko="병렬 조사">Research team</strong><span data-ko="읽기 전용">Read only</span><button id="endScout" aria-label="Close research team" data-ko-label="조사 닫기"><svg><use href="#close"/></svg></button></div>
-          <div id="participants"></div>
-        </div>
         <div id="yammyInfo" hidden>
           <strong data-ko="Yammy · 이번 요청만">Yammy · Next request only</strong>
           <p id="yammyHint" role="status"></p>
@@ -116,7 +108,6 @@
         <textarea autofocus id="input" maxlength="24000" rows="2" aria-label="Message" data-ko-label="메시지" placeholder="Ask a question"></textarea>
         <div class="row tools">
           <button id="provider" aria-haspopup="dialog" aria-label="Choose a coordinator" data-ko-label="조정자 선택"></button>
-          <button id="team" title="Ask several agents" data-ko-title="여러 에이전트에 묻기" aria-label="Research team" data-ko-label="병렬 조사" aria-pressed="false" aria-controls="choices"><svg><use href="#search"/></svg><span data-ko="조사">Research</span></button>
           <button id="yammy" title="Find improvements with Yammy" data-ko-title="Yammy로 개선안 찾기" aria-pressed="false" aria-controls="yammyInfo"><svg aria-hidden="true"><use href="#spark"/></svg>Yammy</button>
           <button id="submit" class="primary" title="Send (Enter)" data-ko-title="보내기 (Enter)" aria-label="Send" data-ko-label="보내기"><svg><use href="#send"/></svg></button>
         </div>

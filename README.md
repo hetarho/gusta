@@ -94,12 +94,12 @@ Record the problem, intended outcome and essential product value in `spec/ssot/V
 
 ![GUSTA terminal home with shortcuts, task status and the message box](https://gusta.haeram.me/assets/img/gusta-terminal.png)
 
-Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use **Ctrl+G** to bring in other agents.
+Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use **Ctrl+G** to follow your agents' work.
 
 **Ctrl+N** starts a chat, **Ctrl+R** opens history and **Ctrl+P** changes providers. A switch keeps the conversation on this machine. The new provider receives recent messages on your next turn and starts with a fresh cache. Press **F2** when an update appears. [Terminal guide](docs/terminal.md)
 
-- **Chat inside GUSTA.** Select `claude`, `codex` or `agy` to keep follow-up questions in the same terminal. Press Ctrl+G to consult several agents, ask them to cross-check reports or share results with the coordinator.
-- **Manage a team.** In the Ctrl+G menu, select tasks, choose workers and reviewers, and set a dispatch limit. Review each proposal before approving it.
+- **Chat inside GUSTA.** Select `claude`, `codex` or `agy` to keep follow-up questions in the same terminal. Ask in plain words: the coordinator picks the GUSTA skill and runs other agents after you confirm the scope.
+- **Follow the team.** In the Ctrl+G menu, track plans, answer an agent's question or stop a run.
 - **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
 - **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code, Codex and Antigravity (`agy`) in the order set by `agents`.
 

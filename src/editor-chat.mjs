@@ -50,11 +50,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     painted = Date.now()
     send({ type: 'progress', text: plain(text).slice(0, 12000) })
   }
-  const onScout = slot => send({ type: 'scout', ...slot })
   const conversation = await openConversation(root, requested)
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onScout, inlinePreview: false, language: () => language, conversation })
+  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, choices: true, delegate: true, history: true,
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -149,7 +148,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     }
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', text, error, approval, canShare: chat.canShare, nextRound: chat.nextRound,
+    send({ type: 'answer', text, error, approval, canShare: chat.canShare,
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
   }
   return {

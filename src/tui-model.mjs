@@ -214,10 +214,10 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
     const commands = [
       row(configured ? t('Chat  ·  ', '대화 시작  ·  ') + toolLabel(tool) : t('Choose coordinator', '조정자 선택'),
         configured ? t('Ask your coordinator a question or describe what to build.', '조정자에게 질문하거나 만들고 싶은 것을 설명하세요.')
-          : t('Choose who leads the conversation. You can assign tasks to other agents.', '대화를 이끌 도구를 고르세요. 다른 도구에 구현과 검토를 맡길 수 있습니다.'), () => start(''), '/run', configured ? undefined : 'Ctrl+P'),
+          : t('Choose who leads the conversation. It runs other agents for research, implementation and review.', '대화를 이끌 도구를 고르세요. 조사·구현·검토는 조정자가 다른 도구에 맡깁니다.'), () => start(''), '/run', configured ? undefined : 'Ctrl+P'),
       row(t('Task board', '작업 보드'), t('Open a task to read the plan and its prerequisites.', '작업을 열어 계획과 선행 작업을 확인합니다.'), () => board(start), '/board'),
       ui.choices.shortcut(() => ui.choices.open(home)),
-      row(t('Agent team', '에이전트 협업'), t('Assign tasks to agents, choose reviewers or ask for independent opinions.', '구현과 검토를 맡기거나 여러 에이전트의 의견을 받습니다.'), () => start('', true), '/team', 'Ctrl+G'),
+      row(t('Agent team', '에이전트 협업'), t('Track plans, answer agent questions or stop a run.', '실행 계획을 확인하고 에이전트 질문에 답하거나 실행을 중단합니다.'), () => start('', true), '/team', 'Ctrl+G'),
       ...controls.rows().filter(item => configured || item.command !== '/provider'),
       row(t('Open project', '프로젝트 열기'), t('Browse folders or select a recent project.', '폴더를 탐색하거나 최근 프로젝트에서 선택합니다.'), changeFolder, '/open', 'Ctrl+O'),
       row(t('New project', '새 프로젝트'), shortPath(parent), create, '/new-project'),
@@ -231,9 +231,7 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
     const slashCommands = [...commands,
       ...controls.rows().filter(item => !configured && item.command === '/provider'),
       row(t('Agent status', '도구 상태'), t('See which agents are available.', '사용할 수 있는 에이전트를 확인합니다.'), () => start('/agents'), '/agents'),
-      row(t('Get opinions', '병렬 조사'), t('Ask other agents for their perspectives.', '다른 에이전트의 의견을 요청합니다.'), () => start('', true), '/scout'),
-      row(t('Assign tasks', '구현 맡기기'), t('Select committed tasks or enter /delegate followed by task IDs.', '커밋된 작업을 선택하거나 /delegate 뒤에 작업 ID를 입력하세요.'), () => start('', true), '/delegate'),
-      row(t('Track tasks', '담당자와 진행 상황'), t('Check assignments. Press Ctrl+G to manage the team.', '작업과 담당을 확인합니다. Ctrl+G에서 팀 작업을 관리합니다.'), () => start('/monitor'), '/monitor'),
+      row(t('Track tasks', '담당자와 진행 상황'), t('Check assignments. Press Ctrl+G to answer questions or stop a run.', '작업과 담당을 확인합니다. Ctrl+G에서 질문에 답하거나 실행을 중단합니다.'), () => start('/monitor'), '/monitor'),
       row(t('Plan status', '실행 계획 현황'), t('Show implementation plans and running agents.', '실행 계획과 에이전트 실행 상태를 확인합니다.'), () => start('/status'), '/status'),
       row(t('Chat commands', '대화 명령'), t('Show available chat commands.', '조정자에게 요청할 수 있는 명령을 봅니다.'), () => start('/help'), '/help'),
     ]
@@ -254,8 +252,7 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
     page.submit = () => {
       if (page.text.startsWith('/')) {
         const [action, ...args] = page.text.trim().split(/\s+/)
-        if (['/scout', '/delegate'].includes(action) && !args.length) return start('', true)
-        if (['/agents', '/scout', '/delegate', '/status', '/monitor', '/reply', '/check', '/retry', '/crosscheck', '/share', '/approve', '/cancel', '/start', '/stop', '/clear', '/usage'].includes(action)) return start(page.text)
+        if (['/agents', '/status', '/monitor', '/reply', '/share', '/approve', '/cancel', '/stop', '/clear', '/usage'].includes(action)) return start(page.text)
         if (action === '/run') { draft = args.join(' '); return start(draft) }
         if (args.length || !page.items.length) throw new SkillPackageError(t('Unknown command. Enter / for a list.', '명령을 확인하세요. / 로 목록을 열 수 있습니다.'))
         return page.items[page.index].choose()
@@ -323,7 +320,6 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
         const body = await readFile(path.join(result.root, task.file), 'utf8')
         detail(t('Task  /  ', '작업 상세  /  ') + task.id, task.file, `${wait}\n\n${body}`)
       })
-      if (task.st === 'todo') item.delegate = () => start('/delegate ' + task.id)
       return item
     })
     if (!items.length) {
@@ -356,6 +352,6 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
 
 function coordinatorHint(tool, t) {
   if (tool === 'off') return t('No coordinator selected. Set implementation tools separately under agents.', '기본 대화 도구를 아직 고르지 않았습니다. 작업을 맡길 도구는 agents에서 따로 정합니다.')
-  if (AGENT_TOOLS.includes(tool)) return t(`Chat inside GUSTA using ${toolLabel(tool)} and delegate tasks to other agents.`, `${toolLabel(tool)}로 GUSTA 안에서 대화하고 다른 도구에 작업을 맡깁니다.`)
+  if (AGENT_TOOLS.includes(tool)) return t(`Chat inside GUSTA using ${toolLabel(tool)}. It picks the GUSTA skill and runs other agents.`, `${toolLabel(tool)}로 GUSTA 안에서 대화합니다. 조정자가 GUSTA 스킬을 골라 다른 도구와 진행합니다.`)
   return t(`Open this project’s GUSTA skill in ${tool}. Your assignments stay in place.`, `${tool}에서 이 프로젝트에 설치한 GUSTA 스킬을 엽니다. 대화 도구를 바꿔도 작업 배정은 유지됩니다.`)
 }

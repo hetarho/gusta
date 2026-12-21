@@ -78,9 +78,6 @@ function shortcuts(page, width, t) {
     ? t('Tab menu  Enter send  Esc home', 'Tab 메뉴  Enter 전송  Esc 홈')
     : t('Tab menu  Ctrl+N new  Ctrl+R chats  Ctrl+P provider  Ctrl+G team  Esc home', 'Tab 메뉴  Ctrl+N 새 대화  Ctrl+R 목록  Ctrl+P 조정자  Ctrl+G 협업  Esc 홈')
   if (page.submit) return t('Enter confirm   Esc cancel   Ctrl+U clear', 'Enter 확인   Esc 취소   Ctrl+U 지우기')
-  if (page.kind === 'board' && page.items[page.index]?.delegate) {
-    return t('Enter details   D delegate   Esc back', 'Enter 상세   D 구현 맡기기   Esc 뒤로')
-  }
   return t('↑↓ move   Enter select   ' + (page.toggle ? 'Tab scope   ' : '') + 'Esc back   q quit',
     '↑↓ 이동   Enter 선택   ' + (page.toggle ? 'Tab 범위   ' : '') + 'Esc 뒤로   q 종료')
 }

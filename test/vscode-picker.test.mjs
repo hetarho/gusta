@@ -25,7 +25,7 @@ test('the picker offers every agent CLI, waits for one model lookup and applies 
     names: { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }, send: (type, data) => requests.push({ type, ...data }),
   })
   let choice
-  picker.open('coordinator', { provider: 'claude' }, value => { choice = value })
+  picker.open({ provider: 'claude' }, value => { choice = value })
   const [claude, codex, agy] = $('#tools').children
   assert.equal($('#tools').children.length, 3)
   assert.ok(!claude.disabled && !codex.disabled && !agy.disabled)

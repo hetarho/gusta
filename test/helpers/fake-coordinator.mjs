@@ -30,7 +30,7 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt,
   tool: ${JSON.stringify(name)}, agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS }) + '\\n')
 console.error('private log')
 send({type:'system', text:'private event'})
-const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.\\nGUSTA_ACTION /scout agy,agy check' : '답변입니다.'
+const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.' : '답변입니다.'
 if (agy) {
   const conversation_id = args.includes('--conversation') ? args[args.indexOf('--conversation') + 1] : 'example-conversation'
   send({event:'step_update', step_update:{conversation_id, step_type:'agent_response', text_delta:'partial'}})

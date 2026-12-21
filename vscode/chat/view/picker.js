@@ -1,8 +1,6 @@
 'use strict'
 
 const modeName = mode => ({ plan: t('Read only', '읽기 전용'), acceptEdits: t('Edit', '편집'), bypass: t('Bypass', '바이패스') })[mode]
-const roleLabel = role => ({ coordinator: t('coordinator', '조정자'), research: t('researcher', '조사 담당'),
-  worker: t('worker', '구현 담당'), reviewer: t('reviewer', '검토 담당') })[role]
 const localTool = provider => Object.hasOwn(names, provider)
 
 function icon(id) {
@@ -31,12 +29,12 @@ function showAgent(button, agent, fallback) {
   button.append(icon('chevron'))
 }
 
-// One modal serves the conversation, each worker, the reviewer and each
-// scout. Only Apply changes a selection. Escape leaves the caller untouched.
+// One modal chooses the coordinator. Only Apply changes a selection.
+// Escape leaves the caller untouched.
 function agentPicker() {
   const dialog = $('#picker'), tools = $('#tools'), models = $('#models'), field = $('#customModel')
   const status = $('#modelStatus')
-  let chosen, suggestions = {}, loading = false, commit, role, access
+  let chosen, suggestions = {}, loading = false, commit, access
   function showStatus(busy) {
     models.setAttribute('aria-busy', String(busy))
     status.classList.toggle('loading', busy)
@@ -46,7 +44,7 @@ function agentPicker() {
     const { provider, model } = chosen
     for (const button of tools.children) button.ariaPressed = String(provider === button.dataset.tool)
     for (const button of models.children) button.ariaPressed = String(model === button.value)
-    $('#permissions').hidden = role !== 'coordinator' || !localTool(provider) || !state.defaultAccess
+    $('#permissions').hidden = !localTool(provider) || !state.defaultAccess
     for (const button of $('#modes').children) button.ariaPressed = String(access === button.value)
     $('#modeHint').textContent = access === 'bypass'
       ? t('Runs commands, edits files and changes Git without further approval. Can access the network and files outside this project.', '추가 승인 없이 명령을 실행하고 파일과 Git을 변경합니다. 프로젝트 밖과 네트워크에도 접근할 수 있습니다.')
@@ -56,14 +54,13 @@ function agentPicker() {
     field.setAttribute('aria-invalid', String(!valid))
     $('#pickHint').textContent = !valid ? t('Use letters, numbers, periods, underscores and hyphens.', '영문, 숫자, 점, 밑줄, 하이픈을 사용하세요.') :
       !state.modelSelection ? t('Update the project CLI to choose a model.', '모델을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.') :
-      role === 'coordinator' && state.historyUnavailable ? $('#historyWarning').textContent :
-      role === 'coordinator' && provider !== state.provider && state.messages.length && state.history
+      state.historyUnavailable ? $('#historyWarning').textContent :
+      provider !== state.provider && state.messages.length && state.history
         ? t('Your chat stays here. Provider caches reset on switch. Your next message shares recent chat with ' + names[provider] + ', excluding local reports.',
             '대화 기록은 유지되고 제공자 캐시만 초기화됩니다. 다음 메시지를 보낼 때 ' + names[provider] + '에 최근 대화가 전달됩니다. 로컬 보고서는 제외합니다.') :
-      role === 'coordinator' && state.messages.length && !state.history
+      state.messages.length && !state.history
         ? t('Your transcript stays visible. Update GUSTA to continue with prior context.', '대화 기록은 화면에 남습니다. 이전 맥락을 이어가려면 GUSTA를 업데이트하세요.') :
-      role === 'coordinator' ? t('Keep this chat or use New chat to start separately.', '이 대화를 이어갑니다. 별도로 시작하려면 새 대화를 선택하세요.') :
-      role === 'research' ? t('Research is read only.', '선택한 모델은 코드를 변경하지 않고 조사합니다.') : t('Review the selected models before starting.', '실행 전 배정안에서 모델을 확인할 수 있습니다.')
+      t('Keep this chat or use New chat to start separately.', '이 대화를 이어갑니다. 별도로 시작하려면 새 대화를 선택하세요.')
   }
   function list() {
     const { provider } = chosen
@@ -81,12 +78,11 @@ function agentPicker() {
     if (document.activeElement !== field) field.value = ids.includes(chosen.model) ? '' : chosen.model
     update()
   }
-  function open(title, current, save) {
-    role = title
+  function open(current, save) {
     commit = save
     access = state.access || state.defaultAccess
     chosen = { provider: current?.provider || state.provider || 'claude', model: current?.model || '' }
-    $('#pickTitle').textContent = t('Choose a ' + roleLabel(role), roleLabel(role) + ' 선택')
+    $('#pickTitle').textContent = t('Choose a coordinator', '조정자 선택')
     tools.replaceChildren()
     for (const [key, name] of Object.entries(names)) {
       const button = element('button')
@@ -127,30 +123,5 @@ function agentPicker() {
       if (dialog.open && localTool(chosen.provider)) list()
     },
     reset() { dialog.close(); suggestions = {}; loading = false },
-  }
-}
-
-// Each row maps to one position in the ordered assignment. A provider may
-// appear twice with different models.
-function agentListView(container, role, agents, max, change) {
-  container.replaceChildren()
-  agents.forEach((agent, index) => {
-    const row = element('div', null, 'agentRow')
-    const edit = element('button')
-    showAgent(edit, agent)
-    edit.setAttribute('aria-label', roleLabel(role) + ' ' + (index + 1) + ' · ' + edit.title)
-    edit.onclick = () => picker.open(role, agent, next => change(agents.with(index, next)))
-    const remove = element('button')
-    remove.append(icon('close'))
-    remove.setAttribute('aria-label', t('Remove ' + edit.title, edit.title + ' 제외'))
-    remove.onclick = () => change(agents.filter((_, i) => i !== index))
-    row.append(edit, remove)
-    container.append(row)
-  })
-  if (agents.length < max) {
-    const add = element('button', null, 'addAgent')
-    add.append(icon('plus'), document.createTextNode(t('Add ' + roleLabel(role), roleLabel(role) + ' 추가')))
-    add.onclick = () => picker.open(role, null, next => change([...agents, next]))
-    container.append(add)
   }
 }

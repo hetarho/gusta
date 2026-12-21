@@ -6,7 +6,6 @@ const names = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }
 const input = $('#input')
 const historyBox = $('#messages')
 let state = {}, mode = 'chat', pending = false, keepDraft = false
-let scouts = []
 const send = (type, data = {}) => vscode.postMessage({ type, generation: state.generation, ...data })
 
 function element(tag, text, className) {
@@ -61,10 +60,7 @@ function canRunYammy() {
 }
 function updateComposer() {
   const busy = state.active || pending || state.connection !== 'ready'
-  const team = mode === 'research', yammy = mode === 'yammy'
-  $('#team').ariaPressed = String(team)
-  $('#team').disabled = busy
-  $('#choices').hidden = !team
+  const yammy = mode === 'yammy'
   $('#yammy').ariaPressed = String(yammy)
   $('#yammy').disabled = busy
   $('#yammyInfo').hidden = !yammy
@@ -76,36 +72,29 @@ function updateComposer() {
   }
   $('#provider').disabled = busy
   const access = $('#access')
-  access.hidden = team || !localTool(state.provider)
+  access.hidden = !localTool(state.provider)
   access.disabled = busy
   access.dataset.mode = state.access || ''
   access.textContent = modeName(state.access) || (state.defaultAccess ? t('Access', '권한 선택') : t('Read only', '읽기 전용'))
   access.title = state.defaultAccess ? t('Change coordinator access', '조정자 권한 변경') : t('Update the project CLI to choose access.', '권한을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.')
-  const label = team ? t('Ask the research team', '여러 에이전트에게 보낼 질문') : state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
+  const label = state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
-  $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim() || team && !scouts.length)
+  $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim())
   const yammyAction = canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
   $('#submit').title = state.active ? t('Stop (Esc)', '응답 중단 (Esc)') : yammy ? yammyAction : t('Send (Enter)', '보내기 (Enter)')
   $('#submit').setAttribute('aria-label', $('#submit').title)
   $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
-  $('#retry').hidden = busy || !state.nextRound?.retry || team
-  $('#crosscheck').hidden = busy || !state.nextRound?.check || team
-  $('#share').hidden = busy || !state.provider || !state.canShare || team
+  $('#share').hidden = busy || !state.provider || !state.canShare
 }
 function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
 function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
 
 const picker = agentPicker(), gallery = choiceGallery(), panel = workPanel(), menus = chatMenus()
 
-function setScouts(next) {
-  scouts = next
-  agentListView($('#participants'), 'research', scouts, 8, setScouts)
-  updateComposer()
-}
 function setComposerMode(next) {
   mode = next
   hint('')
-  setScouts(scouts)
+  updateComposer()
   input.focus()
 }
 
@@ -124,7 +113,6 @@ function render(next) {
     keepDraft = false
     pending = false
     picker.reset()
-    scouts = [{ provider: 'claude' }, { provider: 'codex' }]
     $('#thread').replaceChildren()
     delete $('#thread').dataset.revision
   }
@@ -136,7 +124,6 @@ function render(next) {
   $('#startup').hidden = !gate
   $('#startProject').hidden = $('#globalInstall').hidden = !state.trusted || !!state.folder
   $('#offlineInstall').hidden = !state.trusted || state.connection !== 'offline'
-  if (changed && mode === 'research') setScouts(scouts)
   menus.sync({ gate, reset, changed })
   panel.sync({ gate, reset, changed })
   gallery.sync({ gate, reset, changed })
@@ -160,7 +147,7 @@ function render(next) {
     $('#approval').dataset.id = approval.id
     $('#approval pre').textContent = approval.preview
     $('#approval pre').scrollTop = 0
-    $('#approve').textContent = ({ reply: t('Approve and send', '승인하고 전달'), start: t('Approve and create', '승인하고 만들기'), stop: t('Approve and stop', '승인하고 중단'), check: t('Approve and save', '승인하고 등록') })[approval.action] || t('Approve and run', '승인하고 실행')
+    $('#approve').textContent = ({ reply: t('Approve and send', '승인하고 전달'), stop: t('Approve and stop', '승인하고 중단') })[approval.action] || t('Approve', '승인')
     $('#reject').focus({ preventScroll: true })
   }
   hint(state.error)
@@ -168,13 +155,7 @@ function render(next) {
   $('#waiting').hidden = !state.active
   $('#waiting strong').textContent = names[state.speaker] || 'GUSTA'
   $('#waiting .partial').textContent = state.partial
-  $('#waiting small').textContent = state.scouts.length ? t('Collecting reports…', '탐색 결과를 모으는 중…') : state.speaker === 'GUSTA' ? t('Working…', '처리 중…') : t('Waiting for a response…', '답변을 기다리는 중…')
-  const status = { running: t('Researching', '탐색 중'), completed: t('Done', '완료'), failed: t('Failed', '실패'), cancelled: t('Stopped', '중단') }
-  $('#scouts').replaceChildren(...state.scouts.map(slot => {
-    const row = element('div', '#' + slot.slot + '  ' + names[slot.provider] + (slot.model ? ' · ' + slot.model : ''))
-    row.append(element('span', status[slot.status]))
-    return row
-  }))
+  $('#waiting small').textContent = state.speaker === 'GUSTA' ? t('Working…', '처리 중…') : t('Waiting for a response…', '답변을 기다리는 중…')
   updateComposer()
   if (stick) scrollEnd()
   if ((done || reset || !changed && state.connection === 'ready' && !state.messages.length) && !$('#chat').hidden && !$('#picker').open) input.focus()
@@ -183,7 +164,7 @@ function render(next) {
 function submit(text, fromInput = false, expectedDecision) {
   text = text.trim()
   if (state.active || state.approval || pending || state.connection !== 'ready') return
-  if (fromInput && mode !== 'research') {
+  if (fromInput) {
     const entry = /^[$/]gusta-yammy(?=\s|$)/
     if (mode === 'yammy' || entry.test(text)) {
       if (text.startsWith('/') && !entry.test(text)) return hint(t('Turn off Yammy to use other commands.', '다른 명령을 쓰려면 Yammy를 끄세요.'))
@@ -192,11 +173,6 @@ function submit(text, fromInput = false, expectedDecision) {
     }
   }
   if (!text) return
-  if (fromInput && mode === 'research') {
-    const tools = scouts.map(agentToken)
-    if (!tools.length) return hint(t('Choose at least one agent.', '한 개 이상의 도구를 선택해 주세요.'))
-    text = '/scout ' + tools.join(',') + ' ' + text
-  }
   if (text.length > 24000) return hint(t('Messages can contain up to 24,000 characters.', '한 번에 24,000자까지 보낼 수 있습니다.'))
   if (!text.startsWith('/') && (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access)) {
     $('#provider').click()
@@ -234,19 +210,16 @@ $('#startProject').onclick = () => send('project', { action: 'create' })
 $('#globalInstall').onclick = $('#offlineInstall').onclick = () => send('project', { action: 'installGlobal' })
 $('#folder').onclick = () => send('folder')
 $('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
-$('#access').onclick = $('#provider').onclick = () => picker.open('coordinator', state, choice => {
+$('#access').onclick = $('#provider').onclick = () => picker.open(state, choice => {
   if (choice.provider === state.provider && choice.model === state.model && choice.access === state.access) return input.focus()
   keepDraft = true
   send('provider', choice)
 })
 $('#reconnect').onclick = () => send('reconnect')
-$('#team').onclick = () => setComposerMode(mode === 'research' ? 'chat' : 'research')
 $('#yammy').onclick = () => setComposerMode(mode === 'yammy' ? 'chat' : 'yammy')
-$('#invite').onclick = () => setComposerMode('research')
-$('#endScout').onclick = () => setComposerMode('chat')
 $('#openBoard').onclick = () => panel.openTasks()
 for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
-$('#share').onclick = () => submit('/share ' + t('Summarize points of agreement, disagreements and your recommendation.', '공통점과 의견 차이를 구분하고 다음 단계를 추천해 줘'))
+$('#share').onclick = () => submit('/share ' + t('Summarize this result and suggest next steps.', '이 결과를 요약하고 다음 단계를 추천해 줘'))
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })
 $('#reject').onclick = () => send('decision', { id: state.approval?.id, approve: false })
 $('#submit').onclick = () => state.active ? send('interrupt') : submit(input.value, true)

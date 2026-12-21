@@ -7,10 +7,11 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
-import { cli, fixture, commit, execute } from './helpers/work-fixture.mjs'
+import { cli, fixture, commit, execute, checkFile } from './helpers/work-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { installSkills } from '../src/installer.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
+import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder } from '../src/editor-chat.mjs'
 import { chatDecoder, chatFrame } from '../src/chat-frames.mjs'
 
@@ -31,7 +32,24 @@ async function project(t) {
   const env = { ...process.env }
   for (const key of ['GUSTA_ORCHESTRATOR', 'GUSTA_ROLE', 'GUSTA_VIBE_UNIT']) delete env[key]
   const events = []
-  return { targetRoot: root, env, events, emit: event => events.push(event) }
+  return { targetRoot: root, temporary, env, events, emit: event => events.push(event) }
+}
+
+// A plan whose runner waits on a silent agy worker: /stop needs an approval for it.
+async function runningPlan(t, setup, name) {
+  const { env } = await fakeAgy(setup.temporary, 'setTimeout(() => process.exit(1), 60000)')
+  const group = { targetRoot: setup.targetRoot, work: name }
+  await startWork({ targetRoot: setup.targetRoot, name, tasks: 'T001', review: 'all', verify: [checkFile('shared.txt')] })
+  await workRun({ ...group, env, detach: true, workers: [{ provider: 'agy' }], maxDispatches: 5 })
+  // Tests stop their run; this fallback may find the fixture already removed.
+  t.after(() => workRunStatus(group).then(status => status.running && stopWorkRun(group)).catch(() => {}))
+  return group
+}
+const stopped = async group => {
+  for (let attempt = 0; (await workRunStatus(group)).result?.outcome !== 'interrupted'; attempt++) {
+    assert.ok(attempt < 1200, 'runner never stopped')
+    await delay(50)
+  }
 }
 
 test('the framed editor protocol handles split lines, Unicode, terminal control codes and hostile text as data', () => {
@@ -48,7 +66,7 @@ test('the framed editor protocol handles split lines, Unicode, terminal control 
   assert.throws(() => chatFrame({ type: 'send', text: 'a'.repeat(900000) }))
 })
 
-test('chat is scoped to its working directory, is not recursive and selects only supported providers', async t => {
+test('chat is scoped to its working directory, is not recursive and binds each approval to one preview', async t => {
   const setup = await project(t)
   await checkChatFolder(setup.targetRoot, setup.targetRoot)
   await assert.rejects(checkChatFolder(path.dirname(setup.targetRoot), setup.targetRoot), /다릅니다/)
@@ -62,28 +80,32 @@ test('chat is scoped to its working directory, is not recursive and selects only
   await session.receive({ type: 'send', text: '/board' })
   assert.match(setup.events.at(-1).text, /T001/)
   await session.receive({ type: 'send', text: '/start sample T001' })
+  assert.equal(setup.events.at(-1).error, true)
+  assert.deepEqual((await workStatus(setup)).groups, [])
+  const group = await runningPlan(t, setup, 'sample')
+  await session.receive({ type: 'send', text: '/stop sample' })
   const { approval } = setup.events.at(-1)
-  assert.equal(approval.action, 'start')
+  assert.equal(approval.action, 'stop')
   await session.receive({ type: 'send', text: '/approve' })
   await session.receive({ type: 'decision', id: 'stale', approve: true })
-  assert.deepEqual((await workStatus(setup)).groups, [])
+  assert.ok((await workRunStatus(group)).running)
   await session.receive({ type: 'decision', id: approval.id, approve: false })
   assert.equal(setup.events.at(-1).approval, null)
-  await session.receive({ type: 'send', text: '/start sample T001' })
+  await session.receive({ type: 'send', text: '/stop sample' })
   assert.notEqual(setup.events.at(-1).approval.id, approval.id)
   await session.receive({ type: 'decision', id: approval.id, approve: true })
-  assert.deepEqual((await workStatus(setup)).groups, [])
+  assert.ok((await workRunStatus(group)).running)
   const { id } = setup.events.at(-1).approval
   await Promise.all([true, true].map(approve => session.receive({ type: 'decision', id, approve })))
-  assert.equal(setup.events.at(-1).completed?.work, 'sample', setup.events.at(-1).text)
-  assert.deepEqual((await workStatus(setup)).groups.map(g => g.id), ['sample'])
+  assert.deepEqual(setup.events.at(-1).completed, { action: 'stop', work: 'sample' }, setup.events.at(-1).text)
+  await stopped(group)
   const count = setup.events.length
   session.dispose()
   await session.receive({ type: 'send', text: '/board' })
   assert.equal(setup.events.length, count)
 })
 
-test('streaming coordinator resumes, isolates local data and reports each approved scout independently', async t => {
+test('streaming coordinator resumes, isolates local data and receives a local result only on /share', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
   const { env, calls } = await fakeCoordinator(root, 'claude')
@@ -96,19 +118,14 @@ test('streaming coordinator resumes, isolates local data and reports each approv
   await send('more')
   assert.doesNotMatch((await calls())[1].prompt, /T001/)
   assert.ok((await calls())[1].args.includes('--resume'))
-  await send('/scout claude,codex inspect')
-  const { approval } = events.at(-1)
-  assert.ok(approval, events.at(-1).text)
-  assert.equal((await calls()).length, 2)
-  await session.receive({ type: 'decision', id: approval.id, approve: true })
+  await send('/board')
   assert.equal(events.at(-1).canShare, true)
-  for (const slot of [1, 2]) assert.deepEqual(events.filter(e => e.type === 'scout' && e.slot === slot).map(e => e.status), ['running', 'completed'])
-  assert.equal((await calls()).length, 4)
+  assert.equal((await calls()).length, 2)
   await send('/share')
-  assert.match((await calls()).at(-1).prompt, /claude report.*codex report/)
+  assert.match((await calls()).at(-1).prompt, /T001/)
   assert.doesNotMatch(JSON.stringify(events), /private log|private event/)
   const request = send('wait')
-  for (let attempt = 0; (await calls()).length < 6; attempt++) {
+  for (let attempt = 0; (await calls()).length < 4; attempt++) {
     assert.ok(attempt < 200, 'CLI never received request')
     await delay(25)
   }
@@ -119,7 +136,7 @@ test('streaming coordinator resumes, isolates local data and reports each approv
   session.dispose()
 })
 
-test('the project host offers model IDs only and preserves explicit models across chat, investigation and cross-check', async t => {
+test('the project host offers model IDs only and keeps an explicit model across chat turns', async t => {
   const setup = await project(t)
   const { targetRoot, events } = setup
   const { env, calls } = await fakeCoordinator(targetRoot, 'claude')
@@ -142,21 +159,11 @@ test('the project host offers model IDs only and preserves explicit models acros
     await send('two')
     const selected = () => calls().then(rows => rows.slice(-2).map(({ args }) => args[args.indexOf('--model') + 1]))
     assert.deepEqual(await selected(), [model, model])
-    if (provider === 'claude') {
-      for (const command of ['/scout claude:sonnet,codex:test-coder inspect', '/crosscheck']) {
-        await send(command)
-        const { approval } = events.at(-1)
-        assert.match(approval.preview, /claude · sonnet/)
-        assert.match(approval.preview, /codex · test-coder/)
-        await session.receive({ type: 'decision', id: approval.id, approve: true })
-        assert.deepEqual((await selected()).sort(), ['sonnet', 'test-coder'])
-      }
-    }
     session.dispose()
   }
 })
 
-test('only explicit editor access enables direct work and the mode survives resume without changing scouts', async t => {
+test('only explicit editor access enables direct work, only Bypass runs GUSTA agents, and the mode survives resume', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
   const { env, calls } = await fakeCoordinator(root, 'claude')
@@ -175,7 +182,11 @@ test('only explicit editor access enables direct work and the mode survives resu
       const pair = (await calls()).slice(-2)
       const writes = access === 'acceptEdits' || access === 'bypass'
       assert.equal(pair[0].prompt.includes('Carry out'), writes)
-      assert.equal(pair[0].prompt.includes('Do not execute work'), !writes)
+      assert.equal(pair[0].prompt.includes('You are read-only'), !writes)
+      assert.equal(pair[0].prompt.includes('bundled GUSTA CLI'), access === 'bypass')
+      assert.equal(pair[0].prompt.includes('needs Bypass access'), access === 'acceptEdits')
+      assert.match(pair[0].prompt, /GUSTA entry skill/)
+      assert.doesNotMatch(pair[0].prompt, /GUSTA_ACTION/)
       assert.ok(pair[1].args.includes(resume[provider]))
       for (const { args } of pair) {
         assert.equal(args[args.indexOf('--model') + 1], 'example')
@@ -191,14 +202,6 @@ test('only explicit editor access enables direct work and the mode survives resu
           if (access === 'bypass') assert.ok(!args.includes('--sandbox') && !args.includes('-a'))
           else assert.equal(args[args.indexOf('--sandbox') + 1], writes ? 'workspace-write' : 'read-only')
         }
-      }
-      if (access === 'bypass') {
-        await session.receive({ type: 'send', text: '/scout ' + provider + ' inspect' })
-        const { approval } = events.at(-1)
-        assert.ok(approval, events.at(-1).text)
-        await session.receive({ type: 'decision', id: approval.id, approve: true })
-        const { args } = (await calls()).at(-1)
-        assert.ok(args.includes(provider === 'codex' ? 'read-only' : 'plan'))
       }
       session.dispose()
     }
@@ -317,7 +320,9 @@ test('Yammy requires explicit write access, an installed skill and no pending ap
   await send('/gusta-yammy-other')
   assert.match(events.at(-1).text, /help/)
   await installSkills({ targetRoot })
-  await send('/scout claude check')
+  await commit(targetRoot)
+  const group = await runningPlan(t, setup, 'yammy-wait')
+  await send('/stop yammy-wait')
   const { approval } = events.at(-1)
   assert.ok(approval)
   await send('/gusta-yammy')
@@ -325,6 +330,8 @@ test('Yammy requires explicit write access, an installed skill and no pending ap
   assert.equal(events.at(-1).error, true)
   await assert.rejects(readFile(path.join(targetRoot, 'bin/requests')), { code: 'ENOENT' })
   await session.receive({ type: 'decision', id: approval.id, approve: false })
+  await stopWorkRun(group)
+  await stopped(group)
   await send('/gusta-yammy')
   assert.equal(events.at(-1).error, false, events.at(-1).text)
 })
@@ -367,7 +374,8 @@ test('packaged command supplies one interactive chat over pipes and shuts down o
   }))
   assert.deepEqual(await exited, [0, null], stderr)
   assert.deepEqual(events.map(e => e.type), ['hello', 'ready', 'history', 'start', 'answer'])
-  assert.match(events.at(-1).text, /scout/)
+  assert.match(events.at(-1).text, /\/stop/)
+  assert.doesNotMatch(events.at(-1).text, /\/scout|\/delegate/)
 })
 
 test('editor monitoring keeps its own request id and does not consume a pending action or become shared evidence', async t => {
@@ -375,9 +383,6 @@ test('editor monitoring keeps its own request id and does not consume a pending 
   const { events } = setup
   const session = await editorChat(setup)
   t.after(() => session.dispose())
-  await session.receive({ type: 'send', text: '/start example T001' })
-  const { approval } = events.at(-1)
-  assert.ok(approval.id)
   await session.receive({ type: 'monitor', request: 1, work: null, targetRoot: '/' })
   assert.equal(events.at(-1).request, 1)
   assert.equal(events.at(-1).result.tasks.length, 3)
@@ -385,10 +390,15 @@ test('editor monitoring keeps its own request id and does not consume a pending 
   assert.match(fingerprint, /^[a-f0-9]{64}$/)
   await session.receive({ type: 'monitor', request: 10, work: null, fingerprint })
   assert.deepEqual(events.at(-1), { type: 'monitor', request: 10, fingerprint, unchanged: true })
+  const group = await runningPlan(t, setup, 'example')
+  await session.receive({ type: 'send', text: '/stop example' })
+  const { approval } = events.at(-1)
+  assert.ok(approval.id)
   await session.receive({ type: 'monitor', request: 2, work: 'missing' })
   assert.match(events.at(-1).error, /묶음/)
   await session.receive({ type: 'decision', approve: true, id: approval.id })
-  assert.deepEqual(events.at(-1).completed, { action: 'start', work: 'example' })
+  assert.deepEqual(events.at(-1).completed, { action: 'stop', work: 'example' })
+  await stopped(group)
   await session.receive({ type: 'monitor', request: 11, work: null, fingerprint })
   assert.notEqual(events.at(-1).fingerprint, fingerprint)
   assert.equal(events.at(-1).result.groups[0].id, 'example')

@@ -14,9 +14,9 @@ Switching providers keeps the transcript. The previous provider’s cache cannot
 
 GUSTA stores successful messages and replies on this device in `$XDG_STATE_HOME/gusta/conversations` or `~/.local/state/gusta/conversations`. Each checkout retains up to 40 recent chats and up to 80 exchanges or 192 KiB per chat. Up to six exchanges or 48 KB can accompany a new request. Commands, shared reports, errors and approval previews are transient. Chats appear in history after the first saved reply.
 
-In a chat, press **Tab** for actions including new chat, history, coordinator, model, usage and language. **Ctrl+G** opens the agent team. A pending proposal has separate review, approve and cancel actions. Switching chats or providers discards the pending proposal.
+Ask for planning, research, implementation or review in plain words. Your coordinator picks the GUSTA skill, tells you the scope and provider usage before it starts agents, and waits for your answer.
 
-Choose **Select research agents** in the agent team to compare independent answers. Press **Space** to mark agents, then **End → Enter** to write your question. Check who receives it and which agents can read the workspace. After approval, use **Ask for a recommendation** to share results with your coordinator.
+In a chat, press **Tab** for actions including new chat, history, coordinator, model, usage and language. **Ctrl+G** opens the agent team: track plans, answer an agent's question, stop a run or use **Ask for a recommendation** to share the latest local result with your coordinator. A pending answer or stop has separate review, approve and cancel actions. Switching chats or providers discards it.
 
 ## Update GUSTA
 
@@ -34,11 +34,9 @@ For a browser view, choose **Preview in browser** or run `gusta choices serve` i
 
 ## Delegate implementation
 
-Open **Task board**, select a task and press **D** to preview delegation. To assign more than one task, press **Ctrl+G** and choose **Assign and track tasks**. Start with **Choose tasks** to select committed work. Prerequisites and tasks that must move together are included automatically. **End → Enter** shows the plan options.
+Ask your coordinator in chat to implement committed tasks. It includes prerequisites and tasks that must move together, routes agents from the project `agents` setting and task `run:`, and starts them after you confirm the scope. Starting agents needs **Bypass** coordinator access.
 
-With project defaults, review setup first and approve the assignment of workers and reviewers separately. Use **Customize plan** to name the plan and set a limit on simultaneous workers, then assign agents from the plan.
-
-Open the plan to choose the implementation and review tools, inspect checks, or answer a question. **Task progress and review history** updates every five seconds. The task board on the home screen opens the original task descriptions.
+Press **Ctrl+G** and choose **Track work** to open a plan, inspect checks, answer a question or stop a run. **Task progress and review history** updates every five seconds. The task board on the home screen opens the original task descriptions.
 
 ## Language
 

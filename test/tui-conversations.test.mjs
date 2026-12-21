@@ -3,6 +3,8 @@ import path from 'node:path'
 import { writeFile } from 'node:fs/promises'
 import test from 'node:test'
 import { fixture } from './helpers/vibe-fixture.mjs'
+import { fixture as workFixture, commit } from './helpers/work-fixture.mjs'
+import { claimWork, startWork, updateWork, workBoard } from '../src/work-groups.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { createMenu as terminalMenu } from '../src/tui-model.mjs'
@@ -99,21 +101,39 @@ test('Chat history follows the project across coordinators, new chats and a rest
 })
 
 test('Changing a coordinator discards approvals and keeps the ordinary conversation', async t => {
-  const { root, temporary } = await project(t, 'claude')
-  const agy = await fakeAgy(temporary, 'process.exit(1)')
-  const { env, calls } = await fakeCoordinator(temporary, 'claude', agy.env)
+  const setup = await workFixture(t)
+  const { root, temporary } = setup
+  for (const key of ['XDG_CONFIG_HOME', 'XDG_STATE_HOME']) {
+    const old = process.env[key]
+    process.env[key] = path.join(temporary, key)
+    t.after(() => {
+      if (old === undefined) delete process.env[key]
+      else process.env[key] = old
+    })
+  }
+  await vibeSettings({ root, set: ['orchestrator=claude', 'session-push=false', 'coord-push=false'] })
+  await commit(root)
+  await startWork({ targetRoot: root, name: 'team', tasks: 'T001' })
+  const group = { ...setup, work: 'team' }
+  const attempt = await claimWork({ ...group, task: 'T001' })
+  const decisionFile = path.join(temporary, 'question.json')
+  await writeFile(decisionFile, JSON.stringify({ question: 'Format?', options: ['text', 'json'], recommendation: 'text' }))
+  await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'format', decisionFile })
+  const { env, calls } = await fakeCoordinator(temporary, 'claude')
   await fakeCoordinator(temporary, 'codex')
   const ui = await createMenu({ targetRoot: root, env, screen: 'chat' })
   await ui.page.submit('다른 도구에 질문')
+  await ui.page.submit('/reply team T001 json')
   await press(ui, 'tab')
   assert.match(view(ui), /Approve this step/)
   await press(ui, 'escape')
   await press(ui, 'p', true)
   await choose(ui, /^Codex/)
   assert.match(ui.page.content, /확인해 볼게요/)
-  assert.doesNotMatch(ui.page.content, /Read-only research|Review before running/)
+  assert.doesNotMatch(ui.page.content, /Respond to a worker/)
   await ui.page.submit('/approve')
   assert.match(ui.page.content, /No proposal to approve/)
+  assert.equal((await workBoard(group)).attempts[0].status, 'blocked')
   assert.equal((await calls()).length, 1)
 })
 
@@ -211,7 +231,7 @@ test('Update notification preserves the draft, defaults to Later, and installs o
   assert.equal(ui.update, undefined)
 })
 
-test('Tab opens interactive tasks and a research picker without approving calls or losing a draft', async t => {
+test('Tab opens interactive tasks and work tracking without sending calls or losing a draft', async t => {
   const { root, temporary } = await project(t)
   const { env, calls } = await fakeCoordinator(temporary, 'codex')
   await fakeCoordinator(temporary, 'claude')
@@ -227,15 +247,12 @@ test('Tab opens interactive tasks and a research picker without approving calls 
   assert.equal(ui.page.kind, 'chat')
   await press(ui, 'tab')
   await choose(ui, /^Agent team/)
-  await choose(ui, /^Select research agents/)
-  await choose(ui, /Codex/)
-  await choose(ui, /Claude/)
-  await choose(ui, /Write question/)
-  await ui.page.submit('Compare approaches')
-  assert.match(ui.page.content, /Read-only research.*2/)
-  assert.match(ui.page.content, /codex[\s\S]+claude/)
-  await press(ui, 'tab')
-  await choose(ui, /Cancel proposal/)
+  await choose(ui, /^Track work/)
+  assert.equal(ui.page.title, 'Implementation plans')
+  assert.match(view(ui), /Ask your coordinator in chat/)
+  await press(ui, 'escape')
+  await press(ui, 'escape')
+  assert.equal(ui.page.kind, 'chat')
   assert.equal(ui.page.text, 'Message to finish')
   await assert.rejects(calls(), { code: 'ENOENT' })
 })
