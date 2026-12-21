@@ -47,7 +47,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     last = visible(text, t)
     return last
   }
-  async function ask(request, shared, signal, yammy = false) {
+  async function ask(request, shared, signal, yammy = false, images = []) {
     if (!coordinator) fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
     const prior = await conversation?.context(root)
     const history = prior?.history ?? []
@@ -67,7 +67,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     }
     let text
     try {
-      text = yammy ? await coordinator.askYammy(request, signal) : await coordinator.ask(request, shared, signal, history)
+      text = yammy ? await coordinator.askYammy(request, signal) : await coordinator.ask(request, shared, signal, history, images)
       guard(text)
       guard(clean(text))
     } catch (error) {
@@ -90,10 +90,12 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     return prefix + t('Review before running', '실행 전 확인') + '\n' + plan.preview + '\n\n' + t('/approve Approve  ·  /cancel Cancel', '/approve 승인  ·  /cancel 취소')
   }
 
-  async function turn(line, signal, expectedDecision) {
+  // Images go only with a message to the coordinator, never with a command.
+  async function turn(line, signal, expectedDecision, images = []) {
     exchange = undefined
     const input = line.trim()
     if (!input) return ''
+    if (images.length && input.startsWith('/')) fail(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
     if (input === '/help') return help(t, inlinePreview)
     if (input === '/usage') return t(`Coordinator replies ${calls}`, `조정자 응답 ${calls}회`)
     if (input === '/clear') {
@@ -142,7 +144,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     const shared = share ? last : undefined
     last = undefined
     const request = share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input
-    const intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy)
+    const intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy, images)
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
     const answer = intent.message ? visible(intent.message, t) : ''
     const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')

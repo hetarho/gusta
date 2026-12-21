@@ -29,6 +29,30 @@ function showAgent(button, agent, fallback) {
   button.append(icon('chevron'))
 }
 
+// A popover opens beside the control that opened it, on the side with more
+// room, and stays inside the panel. Without a visible control it stays centred.
+const anchors = new Map()
+function place(dialog, trigger) {
+  const box = trigger?.getBoundingClientRect()
+  const anchored = !!box?.width && dialog.open
+  dialog.classList.toggle('anchored', anchored)
+  if (!anchored) {
+    anchors.delete(dialog)
+    return dialog.removeAttribute('style')
+  }
+  anchors.set(dialog, trigger)
+  const gap = 6, edge = 8
+  const above = box.top > innerHeight - box.bottom
+  Object.assign(dialog.style, {
+    margin: '0', right: 'auto',
+    left: Math.max(edge, Math.min(box.left, innerWidth - dialog.offsetWidth - edge)) + 'px',
+    top: above ? 'auto' : box.bottom + gap + 'px',
+    bottom: above ? innerHeight - box.top + gap + 'px' : 'auto',
+    maxHeight: Math.max(120, above ? box.top - gap - edge : innerHeight - box.bottom - gap - edge) + 'px',
+  })
+}
+addEventListener('resize', () => { for (const [dialog, trigger] of anchors) if (dialog.open) place(dialog, trigger) })
+
 // One modal chooses the coordinator. Only Apply changes a selection.
 // Escape leaves the caller untouched.
 function agentPicker() {
@@ -103,6 +127,7 @@ function agentPicker() {
     }
     list()
     dialog.showModal()
+    place(dialog, $('#provider'))
     tools.querySelector('[aria-pressed=true]').focus()
   }
   for (const button of $('#modes').children) button.onclick = () => { access = button.value; update() }

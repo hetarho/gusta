@@ -12,7 +12,7 @@ import { vibeSettings } from '../src/settings.mjs'
 import { installSkills } from '../src/installer.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
-import { editorChat, checkChatFolder } from '../src/editor-chat.mjs'
+import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
 import { chatDecoder, chatFrame } from '../src/chat-frames.mjs'
 
 async function project(t) {
@@ -437,4 +437,57 @@ test('editor shares a selected chat across providers and starts an independent n
   assert.match(events.at(-1).error, /새로 고침/)
   assert.equal((await calls()).length, 2)
   third.dispose()
+})
+
+test('a pasted image reaches each coordinator for that turn only and never with a command', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  await fakeCoordinator(root, 'agy')
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 7)])
+  const image = { type: 'attach', index: 0, mediaType: 'image/png', data: png.toString('base64') }
+  for (const provider of ['claude', 'codex', 'agy']) {
+    const session = await editorChat({ ...setup, env, provider })
+    t.after(() => session.dispose())
+    assert.deepEqual(events.at(-2).images, IMAGE_LIMIT)
+    await session.receive(image)
+    await session.receive({ type: 'send', text: 'what is this', images: 1 })
+    assert.equal(events.findLast(e => e.type === 'start').text, 'what is this\n[Image 1]')
+    const call = (await calls()).at(-1)
+    assert.match(call.prompt, /User: what is this\n\[Image 1\]/)
+    if (provider === 'claude') {
+      assert.deepEqual(call.images, ['image/png:' + png.length])
+      assert.deepEqual(call.paths, [])
+    } else assert.deepEqual(call.sizes, [png.length], provider + ' reads the image file during the turn')
+    for (const file of call.paths) await assert.rejects(readFile(file), { code: 'ENOENT' })
+    // An image goes with one message only. The next turn carries none.
+    await session.receive({ type: 'send', text: 'and now' })
+    const next = (await calls()).at(-1)
+    assert.deepEqual([next.images, next.paths], [[], []])
+    if (provider === 'claude') assert.ok(!next.args.includes('--input-format'))
+    session.dispose()
+  }
+  const session = await editorChat({ ...setup, env, provider: 'claude' })
+  t.after(() => session.dispose())
+  const before = (await calls()).length
+  // An image alone is a message. A command, a mismatched count or a forged file is not.
+  await session.receive(image)
+  await session.receive({ type: 'send', text: '', images: 1 })
+  assert.equal(events.findLast(e => e.type === 'start').text, '[Image 1]')
+  await session.receive(image)
+  await session.receive({ type: 'send', text: '/board', images: 1 })
+  assert.match(events.at(-1).text, /not a command/)
+  await session.receive(image)
+  await session.receive({ type: 'send', text: 'two?', images: 2 })
+  assert.match(events.at(-1).text, /Paste them again/)
+  await session.receive({ ...image, mediaType: 'image/jpeg' })
+  assert.match(events.at(-1).text, /Paste it again/)
+  await session.receive({ type: 'send', text: 'forged', images: 1 })
+  assert.equal((await calls()).length, before + 1)
+  assert.equal(readImage({ mediaType: 'image/svg+xml', data: image.data }), null)
+  assert.equal(readImage({ mediaType: 'image/png', data: image.data + '$' }), null)
+  assert.equal(readImage({ mediaType: 'image/png', data: Buffer.concat([png, Buffer.alloc(IMAGE_LIMIT.bytes)]).toString('base64') }), null)
+  assert.deepEqual(readImage({ mediaType: 'image/png', data: image.data })?.bytes, png)
+  session.dispose()
 })

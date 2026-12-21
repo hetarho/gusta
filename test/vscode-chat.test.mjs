@@ -47,6 +47,7 @@ test('right-hand Chat has a dedicated view and a strict webview policy', () => {
     assert.doesNotMatch(code, /innerHTML|outerHTML|eval\(|document\.write/)
   }
   assert.match(page, /id="galleryTab"/)
+  assert.match(page, /<dialog id="confirm"/)
   for (const id of ['actions', 'history', 'newChat', 'share', 'yammy']) {
     assert.equal(page.split('id="' + id + '"').length, 2)
     assert.ok(page.includes('<button id="' + id + '"'))
@@ -351,29 +352,19 @@ test('choices stay provider-independent and revision-bound, with no chat turns, 
     { action: 'prepare' }, { action: 'finish' }, { generation: -1 },
   ]) await c.send('choices', { ...select, ...extra })
   assert.equal(c.sent.length, 1)
-  c.vscode.window.showInputBox = async () => undefined
-  await c.send('choices', select)
-  assert.equal(c.current().cancelled, true)
-  assert.equal(c.sent.length, 1)
-  c.vscode.window.showInputBox = async options => {
-    assert.ok(options.validateInput('a|b'))
-    return 'Clear grouping'
+  // The gallery asks the person in the panel. The host passes only a reason the CLI accepts.
+  c.vscode.window.showWarningMessage = c.vscode.window.showInputBox = () => assert.fail('Choices never opens a native prompt')
+  for (const why of ['a|b', 'x'.repeat(141), 'line\nbreak', 7]) {
+    await c.send('choices', { ...select, why })
+    assert.match(c.current().error, /140/)
   }
-  await c.send('choices', { ...select, command: 'ignored', prompt: 'ignored', targetRoot: '/', why: 'ignored' })
+  assert.equal(c.sent.length, 1)
+  await c.send('choices', { ...select, command: 'ignored', prompt: 'ignored', targetRoot: '/', why: ' Clear grouping ' })
   assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...select, why: 'Clear grouping' }])
   const saved = { ...group, selected: select.selected, revision: 'c'.repeat(64) }
   emit({ type: 'choices', request: 2, result: { groups: [saved] } })
   const prepare = { request: 3, action: 'prepare', id, revision: saved.revision }
-  c.vscode.window.showWarningMessage = async () => undefined
-  await c.send('choices', prepare)
-  assert.equal(c.current().cancelled, true)
-  assert.equal(c.sent.length, 2)
-  c.vscode.window.showWarningMessage = async (question, options, accept) => {
-    assert.ok(options.modal)
-    assert.match(options.detail, /One/)
-    return accept
-  }
-  await c.send('choices', { ...prepare, selected: ['unknown'], command: 'ignored' })
+  await c.send('choices', { ...prepare, selected: ['unknown'], command: 'ignored', why: 'ignored' })
   assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...prepare }])
   emit({ type: 'choices', request: 3, result: { groups: [saved] } })
   await c.send('ready')
@@ -384,7 +375,7 @@ test('choices stay provider-independent and revision-bound, with no chat turns, 
   c.chat.dispose()
 })
 
-test('discarding every option asks first and sends only the set and its revision', async () => {
+test('discarding every option sends only the set and its current revision', async () => {
   const c = controller([remote])
   await c.send('ready')
   c.handlers[0]({ type: 'ready', choices: true })
@@ -393,19 +384,38 @@ test('discarding every option asks first and sends only the set and its revision
   const group = { kind: 'sketch', title: 'demo', id: 'sketch:demo', revision: 'a'.repeat(64), options, selected: [] }
   c.handlers[0]({ type: 'choices', request: 1, result: { groups: [group] } })
   const discard = { request: 2, action: 'discard', id: group.id, revision: group.revision }
-  c.vscode.window.showWarningMessage = async () => undefined
-  await c.send('choices', discard)
-  assert.equal(c.current().cancelled, true)
-  assert.equal(c.sent.length, 1)
+  c.vscode.window.showWarningMessage = () => assert.fail('Choices never opens a native prompt')
   await c.send('choices', { ...discard, revision: 'b'.repeat(64) })
   assert.equal(c.sent.length, 1)
-  c.vscode.window.showWarningMessage = async (question, options, accept) => {
-    assert.ok(options.modal)
-    assert.match(options.detail, /One\n• Two/)
-    return accept
-  }
   await c.send('choices', { ...discard, selected: ['one'], why: 'ignored', command: 'ignored' })
   assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'choices', ...discard }])
+  c.chat.dispose()
+})
+
+test('pasted images go ahead of their message, one frame each, only to a CLI that takes them', async () => {
+  const c = controller([remote])
+  await c.send('ready')
+  const png = 'iVBORw0KGgo' + 'A'.repeat(40)
+  const image = { mediaType: 'image/png', data: png }
+  // The CLI here predates images: nothing is sent and the composer says to update it.
+  await c.send('submit', { text: 'look', images: [image] })
+  assert.deepEqual(c.sent, [])
+  assert.match(c.current().error, /Update GUSTA/)
+  c.handlers[0]({ type: 'ready', provider: 'claude', images: { count: 2, bytes: 1000 } })
+  assert.deepEqual(c.current().images, { count: 2, bytes: 1000 })
+  for (const images of [[image, image, image], [{ ...image, mediaType: 'image/svg+xml' }], [{ ...image, data: png + '$' }],
+    [{ ...image, data: 'A'.repeat(1400) }], 'image', [null]]) await c.send('submit', { text: 'look', images })
+  assert.deepEqual(c.sent, [])
+  assert.match(c.current().error, /Paste them again/)
+  await c.send('submit', { text: ' look ', images: [{ ...image, path: '/etc/passwd' }, image] })
+  assert.deepEqual(c.sent.map(([, frame]) => frame), [
+    { type: 'attach', index: 0, ...image }, { type: 'attach', index: 1, ...image }, { type: 'send', text: 'look', images: 2 }])
+  c.handlers[0]({ type: 'answer', text: 'done' })
+  await c.send('submit', { text: '', images: [image] })
+  assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'send', text: '', images: 1 }])
+  c.handlers[0]({ type: 'answer', text: 'done' })
+  await c.send('submit', { text: ' ', images: [] })
+  assert.equal(c.sent.length, 5)
   c.chat.dispose()
 })
 

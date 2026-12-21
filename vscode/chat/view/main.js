@@ -71,15 +71,9 @@ function updateComposer() {
     if ($('#yammyHint').textContent !== info) $('#yammyHint').textContent = info
   }
   $('#provider').disabled = busy
-  const access = $('#access')
-  access.hidden = !localTool(state.provider)
-  access.disabled = busy
-  access.dataset.mode = state.access || ''
-  access.textContent = modeName(state.access) || (state.defaultAccess ? t('Access', '권한 선택') : t('Read only', '읽기 전용'))
-  access.title = state.defaultAccess ? t('Change coordinator access', '조정자 권한 변경') : t('Update the project CLI to choose access.', '권한을 선택하려면 프로젝트의 GUSTA CLI를 업데이트하세요.')
   const label = state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
-  $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim())
+  $('#submit').disabled = !state.active && (busy || !yammy && !input.value.trim() && !attached.length)
   const yammyAction = canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
   $('#submit').title = state.active ? t('Stop (Esc)', '응답 중단 (Esc)') : yammy ? yammyAction : t('Send (Enter)', '보내기 (Enter)')
   $('#submit').setAttribute('aria-label', $('#submit').title)
@@ -88,6 +82,98 @@ function updateComposer() {
 }
 function scrollEnd() { historyBox.scrollTop = historyBox.scrollHeight }
 function nearEnd() { return historyBox.scrollHeight - historyBox.clientHeight - historyBox.scrollTop < 55 }
+
+// Each image is fitted on this machine to the size the CLI accepts in one frame.
+// The long edge stays within what the coordinators read at full detail.
+const attached = []
+let adding = Promise.resolve()
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+function encoded(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1])
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+async function fitImage(file, limit) {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const scale = Math.min(1, 1568 / Math.max(bitmap.width, bitmap.height))
+    if (scale === 1 && IMAGE_TYPES.includes(file.type) && file.size <= limit) return file
+    let width = Math.max(1, Math.round(bitmap.width * scale)), height = Math.max(1, Math.round(bitmap.height * scale))
+    for (let attempt = 0; attempt < 5; attempt++) {
+      for (const [type, quality] of [['image/png'], ['image/jpeg', 0.9], ['image/jpeg', 0.75]]) {
+        const canvas = element('canvas')
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d')
+        // JPEG has no transparency: keep transparent areas white, not black.
+        if (type === 'image/jpeg') {
+          context.fillStyle = '#fff'
+          context.fillRect(0, 0, width, height)
+        }
+        context.drawImage(bitmap, 0, 0, width, height)
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, type, quality))
+        if (blob && blob.size <= limit) return blob
+      }
+      width = Math.max(1, Math.round(width * 0.75))
+      height = Math.max(1, Math.round(height * 0.75))
+    }
+    return null
+  } finally { bitmap.close() }
+}
+function drawImages() {
+  const list = $('#attachments')
+  list.replaceChildren()
+  list.hidden = !attached.length
+  attached.forEach((item, index) => {
+    const label = t('Image ' + (index + 1), '이미지 ' + (index + 1))
+    const figure = element('figure')
+    const image = element('img')
+    image.src = item.url
+    image.alt = label
+    const remove = element('button')
+    remove.type = 'button'
+    remove.title = t('Remove ' + label, label + ' 빼기')
+    remove.setAttribute('aria-label', remove.title)
+    remove.append(icon('close'))
+    remove.onclick = () => {
+      URL.revokeObjectURL(item.url)
+      attached.splice(index, 1)
+      drawImages()
+      input.focus()
+    }
+    figure.append(image, element('span', String(index + 1)), remove)
+    list.append(figure)
+  })
+  updateComposer()
+}
+function clearImages() {
+  for (const item of attached.splice(0)) URL.revokeObjectURL(item.url)
+  drawImages()
+}
+function addImages(files) {
+  adding = adding.then(async () => {
+    const limit = state.images
+    if (!limit) return hint(t('Update GUSTA on the project machine to send images.', '이미지를 보내려면 프로젝트가 있는 기기의 GUSTA를 업데이트하세요.'))
+    for (const file of files) {
+      if (attached.length >= limit.count) {
+        hint(t('Attach up to ' + limit.count + ' images to one message.', '한 메시지에 이미지를 ' + limit.count + '개까지 첨부할 수 있습니다.'))
+        break
+      }
+      try {
+        const blob = await fitImage(file, limit.bytes)
+        if (!blob) {
+          hint(t('This image is too large to send.', '이미지가 너무 커서 보낼 수 없습니다.'))
+          continue
+        }
+        attached.push({ mediaType: blob.type, data: await encoded(blob), url: URL.createObjectURL(blob) })
+      } catch { hint(t('Could not read this image.', '이미지를 읽지 못했습니다.')) }
+    }
+    drawImages()
+  })
+}
 
 const picker = agentPicker(), gallery = choiceGallery(), panel = workPanel(), menus = chatMenus()
 
@@ -108,7 +194,10 @@ function render(next) {
   const stick = reset || nearEnd() || !state.active && next.active
   const done = state.active && !next.active
   if (reset) {
-    if (!keepDraft) input.value = ''
+    if (!keepDraft) {
+      input.value = ''
+      clearImages()
+    }
     if (!keepDraft || mode !== 'yammy') mode = 'chat'
     keepDraft = false
     pending = false
@@ -137,6 +226,8 @@ function render(next) {
   const offline = state.connection === 'offline'
   $('#welcome').hidden = !!state.messages.length || !!state.active || offline
   showAgent($('#provider'), state, t('Coordinator', '조정자 선택'))
+  // The coordinator button carries its access too: the picker changes both.
+  if (localTool(state.provider) && state.access) $('#provider').title += ' · ' + modeName(state.access)
   $('#provider').setAttribute('aria-label', state.provider ? t('Choose a coordinator · ', '조정자 선택 · ') + $('#provider').title : t('Coordinator', '조정자 선택'))
   if (offline || state.active || state.approval) $('#picker').close()
   $('#reconnect').hidden = !offline
@@ -164,6 +255,8 @@ function render(next) {
 function submit(text, fromInput = false, expectedDecision) {
   text = text.trim()
   if (state.active || state.approval || pending || state.connection !== 'ready') return
+  const images = fromInput ? attached.map(({ mediaType, data }) => ({ mediaType, data })) : []
+  if (images.length && (mode === 'yammy' || text.startsWith('/'))) return hint(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
   if (fromInput) {
     const entry = /^[$/]gusta-yammy(?=\s|$)/
     if (mode === 'yammy' || entry.test(text)) {
@@ -172,15 +265,16 @@ function submit(text, fromInput = false, expectedDecision) {
       text = ('/gusta-yammy ' + text.replace(entry, '').trim()).trimEnd()
     }
   }
-  if (!text) return
+  if (!text && !images.length) return
   if (text.length > 24000) return hint(t('Messages can contain up to 24,000 characters.', '한 번에 24,000자까지 보낼 수 있습니다.'))
   if (!text.startsWith('/') && (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access)) {
     $('#provider').click()
     return
   }
-  send('submit', { text, expectedDecision })
+  send('submit', { text, expectedDecision, ...(images.length ? { images } : {}) })
   if (fromInput) {
     input.value = ''
+    clearImages()
     mode = 'chat'
   }
   pending = true
@@ -210,7 +304,7 @@ $('#startProject').onclick = () => send('project', { action: 'create' })
 $('#globalInstall').onclick = $('#offlineInstall').onclick = () => send('project', { action: 'installGlobal' })
 $('#folder').onclick = () => send('folder')
 $('#action').onclick = () => send(state.trusted ? 'folder' : 'trust')
-$('#access').onclick = $('#provider').onclick = () => picker.open(state, choice => {
+$('#provider').onclick = () => picker.open(state, choice => {
   if (choice.provider === state.provider && choice.model === state.model && choice.access === state.access) return input.focus()
   keepDraft = true
   send('provider', choice)
@@ -224,6 +318,27 @@ $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve
 $('#reject').onclick = () => send('decision', { id: state.approval?.id, approve: false })
 $('#submit').onclick = () => state.active ? send('interrupt') : submit(input.value, true)
 input.oninput = () => { hint(''); updateComposer() }
+// Paste or drop images as in the agent CLIs. They go with the next message.
+const imageFiles = list => [...(list ?? [])].filter(file => file.type.startsWith('image/'))
+input.onpaste = event => {
+  const files = imageFiles(event.clipboardData?.files)
+  if (!files.length) return
+  event.preventDefault()
+  addImages(files)
+}
+$('#box').ondragover = event => {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  $('#box').classList.add('dropping')
+}
+$('#box').ondragleave = () => $('#box').classList.remove('dropping')
+$('#box').ondrop = event => {
+  $('#box').classList.remove('dropping')
+  const files = imageFiles(event.dataTransfer?.files)
+  if (!files.length) return
+  event.preventDefault()
+  addImages(files)
+}
 input.onkeydown = e => {
   if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter' && !e.shiftKey) {

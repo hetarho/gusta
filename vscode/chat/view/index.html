@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{source}}; script-src 'nonce-{{nonce}}';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{source}}; img-src blob:; script-src 'nonce-{{nonce}}';">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GUSTA Chat</title>
   <link rel="stylesheet" href="{{style}}">
@@ -105,6 +105,7 @@
           <strong data-ko="Yammy · 이번 요청만">Yammy · Next request only</strong>
           <p id="yammyHint" role="status"></p>
         </div>
+        <div id="attachments" role="group" aria-label="Attached images" data-ko-label="첨부한 이미지" hidden></div>
         <textarea autofocus id="input" maxlength="24000" rows="2" aria-label="Message" data-ko-label="메시지" placeholder="Ask a question"></textarea>
         <div class="row tools">
           <button id="provider" aria-haspopup="dialog" aria-label="Choose a coordinator" data-ko-label="조정자 선택"></button>
@@ -112,7 +113,7 @@
           <button id="submit" class="primary" title="Send (Enter)" data-ko-title="보내기 (Enter)" aria-label="Send" data-ko-label="보내기"><svg><use href="#send"/></svg></button>
         </div>
       </div>
-      <div class="hint"><button id="actions" aria-haspopup="dialog"><svg><use href="#settings"/></svg><span data-ko="기능">Actions</span></button><button id="access" aria-haspopup="dialog" hidden></button><span data-ko="Shift + Enter 줄바꿈">Shift + Enter for a new line</span></div>
+      <div class="hint"><button id="actions" aria-haspopup="dialog"><svg><use href="#settings"/></svg><span data-ko="기능">Actions</span></button><span data-ko="Shift + Enter 줄바꿈">Shift + Enter for a new line</span></div>
     </section>
   </main>
   <dialog id="menu" aria-labelledby="menuTitle">
@@ -142,6 +143,23 @@
       </div>
       <p id="pickHint"></p>
       <button id="apply" class="primary" data-ko="선택 완료">Apply</button>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmEffect">
+    <form>
+      <div id="confirmSet" class="eyebrow"></div>
+      <h2 id="confirmTitle"></h2>
+      <ol id="confirmOptions"></ol>
+      <label id="confirmWhy" hidden>
+        <span data-ko="이 안을 고른 이유">Why this choice?</span>
+        <input id="whyInput" type="text" maxlength="140" autocomplete="off" aria-describedby="whyHint">
+        <small id="whyHint"></small>
+      </label>
+      <p id="confirmEffect"></p>
+      <div class="row confirmActions">
+        <button type="button" id="confirmCancel" data-ko="취소">Cancel</button>
+        <button id="confirmAccept" class="primary"></button>
+      </div>
     </form>
   </dialog>
 </body>

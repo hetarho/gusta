@@ -13,14 +13,15 @@ function chatMenus() {
     content.append(button)
     return button
   }
-  function open(title) {
+  function open(title, trigger = $('#actions')) {
     $('#menuTitle').textContent = title
     content.replaceChildren()
     dialog.showModal()
+    place(dialog, trigger)
     dialog.scrollTop = 0
   }
   function openHistory() {
-    open(t('Chat history', '대화 기록'))
+    open(t('Chat history', '대화 기록'), history)
     item('plus', t('New chat', '새 대화'), () => send('new'))
     if (state.historyUnavailable) {
       content.append(element('p', $('#historyWarning').textContent))

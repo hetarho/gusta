@@ -75,6 +75,10 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true
+        // An older CLI cannot take images: the composer then says to update it.
+        state.images = Number.isSafeInteger(event.images?.count) && event.images.count > 0 && event.images.count <= 8 &&
+          Number.isSafeInteger(event.images.bytes) && event.images.bytes > 0 && event.images.bytes <= 600 * 1024
+          ? { count: event.images.count, bytes: event.images.bytes } : null
         state.project = event.name
         break
       case 'history': {
@@ -249,14 +253,31 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     }
     if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
     if (state.active) return
-    if (message.type === 'submit' && typeof message.text === 'string' && message.text.trim() && message.text.length <= 24000) {
+    if (message.type === 'submit' && typeof message.text === 'string' && message.text.length <= 24000) {
       const key = message.expectedDecision
       if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))) return
-      channel.send({ type: 'send', text: message.text.trim(), ...(key ? { expectedDecision: key } : {}) })
+      const images = attachments(message.images)
+      if (!images) {
+        state.error = state.images ? t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.')
+          : t('Update GUSTA on the project machine to send images.', '이미지를 보내려면 프로젝트가 있는 기기의 GUSTA를 업데이트하세요.')
+        return render()
+      }
+      if (!message.text.trim() && !images.length) return
+      // Each image travels in its own frame, ahead of the message it belongs to.
+      for (const [index, image] of images.entries()) if (channel.send({ type: 'attach', index, ...image }) === false) return
+      channel.send({ type: 'send', text: message.text.trim(), ...(images.length ? { images: images.length } : {}), ...(key ? { expectedDecision: key } : {}) })
     }
     if (message.type === 'decision' && state.approval && state.approval.id === message.id && typeof message.approve === 'boolean') {
       channel.send({ type: 'decision', id: message.id, approve: message.approve })
     }
+  }
+  // Only the image types every coordinator reads, within the limits the CLI announced.
+  function attachments(images = []) {
+    const limit = state.images
+    if (!Array.isArray(images) || images.length && !limit || images.length > (limit?.count ?? 0)) return null
+    const valid = images.every(image => ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(image?.mediaType) &&
+      typeof image.data === 'string' && image.data.length <= Math.ceil(limit.bytes / 3) * 4 && /^[A-Za-z0-9+/]+={0,2}$/.test(image.data))
+    return valid ? images.map(({ mediaType, data }) => ({ mediaType, data })) : null
   }
   resetFolders()
   return {

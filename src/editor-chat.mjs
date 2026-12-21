@@ -18,6 +18,22 @@ export const editorProviders = AGENT_TOOLS
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
 const fail = message => { throw new SkillPackageError(message) }
 
+// A pasted image arrives in its own frame before the message it belongs to.
+// One frame stays under the frame limit, so the editor sends at most this much.
+export const IMAGE_LIMIT = { count: 4, bytes: 520 * 1024 }
+const SIGNATURES = {
+  'image/png': bytes => bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  'image/jpeg': bytes => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
+  'image/gif': bytes => ['GIF87a', 'GIF89a'].includes(bytes.subarray(0, 6).toString('latin1')),
+  'image/webp': bytes => bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP',
+}
+export function readImage({ mediaType, data } = {}) {
+  if (!Object.hasOwn(SIGNATURES, mediaType) || typeof data !== 'string' || data.length > Math.ceil(IMAGE_LIMIT.bytes / 3) * 4 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return null
+  const bytes = Buffer.from(data, 'base64')
+  return bytes.length > 12 && bytes.length <= IMAGE_LIMIT.bytes && SIGNATURES[mediaType](bytes) ? { mediaType, bytes } : null
+}
+
 // Only the user-selected terminal cwd identifies the workspace. VS Code can
 // report a symlink or a Windows drive as /C:/... in a remote window.
 export async function checkChatFolder(requested, cwd) {
@@ -53,7 +69,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const conversation = await openConversation(root, requested)
   const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true,
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -109,14 +125,30 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       }
     } finally { reading = false }
   }
+  let staged = []
+  function attach(message) {
+    const image = !active && staged.length < IMAGE_LIMIT.count && message.index === staged.length && readImage(message)
+    if (image) staged.push(image)
+    else {
+      staged = []
+      send({ type: 'notice', text: t('Could not attach this image. Paste it again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
+    }
+  }
   async function submit(message) {
+    const images = message.type === 'send' ? staged : []
+    staged = []
     if (disposed || active) return
+    if (message.type === 'send' && (message.images ?? 0) !== images.length) {
+      send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
+      return
+    }
     let line = message.text
     if (message.type === 'decision') {
       if (!approval || message.id !== approval.id || typeof message.approve !== 'boolean') return
       line = message.approve ? '/approve' : '/cancel'
-    } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim()) return
-    line = line.trim()
+    } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim() && !images.length) return
+    // The transcript and the saved chat name each image as the CLIs do.
+    line = [line.trim(), images.map((image, index) => `[Image ${index + 1}]`).join(' ')].filter(Boolean).join('\n')
     if (message.type === 'send' && line === '/approve') {
       send({ type: 'notice', text: t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.') })
       return
@@ -134,7 +166,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'start', text: line, speaker })
     let text, error = false
     try {
-      text = await chat.turn(line, signal, message.expectedDecision)
+      text = await chat.turn(line, signal, message.expectedDecision, images)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
         else await conversation.append({ user: line, answer: text, provider, history: chat.history })
@@ -162,6 +194,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (message.type === 'interrupt') return active?.abort()
       if (message.type === 'models') return models(message.provider)
       if (message.type === 'monitor') return monitor(message)
+      if (message.type === 'attach') return attach(message)
       return submit(message)
     },
     dispose() { disposed = true; unwatch(); active?.abort(); discovery.abort() },

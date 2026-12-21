@@ -4,7 +4,7 @@
 // unrelated sets but must never carry a draft to changed candidates.
 function choiceGallery() {
   const sets = $('#sets'), cards = $('#cards'), bar = $('#saveBar'), notice = $('#choiceNotice')
-  const drafts = new Map(), asks = new Map()
+  const drafts = new Map(), asks = new Map(), sheet = choiceSheet()
   let ready = false, selected = '', groups = [], warnings = [], request = Date.now(), action, timer
   const current = () => groups.find(group => group.id === selected)
   const kind = group => ({ sketch: t('Sketch', '스케치'), showcase: t('Showcase', '쇼케이스'), yammy: 'Yammy' })[group.kind]
@@ -32,15 +32,26 @@ function choiceGallery() {
     cards.inert = bar.inert = !!sending
     $('#gallery').setAttribute('aria-busy', String(!!sending))
   }
-  // `after` is the chat request to send once the CLI confirms the set.
+  // A write waits for the person in the confirmation sheet. It is sent only
+  // if the set the sheet showed is still the one in view.
   function run(command, picked, after) {
+    if (!ready || action) return
+    const group = current()
+    if (!group || !sheet.asks(command, group)) return dispatch(command, picked, after)
+    sheet.open({ command, group, picked, intent: after?.intent, label: kind(group) }, why => {
+      if (current() !== group) return report(t('Options changed. Review the new set.', '후보가 변경됐습니다. 다시 확인하세요.'), true)
+      dispatch(command, picked, after, why)
+    })
+  }
+  // `after` is the chat request to send once the CLI confirms the set.
+  function dispatch(command, picked, after, why) {
     if (!ready || action) return
     const group = current()
     const ref = command === 'list' || !group ? {} : { id: group.id, revision: group.revision }
     action = { command, after }
     busy(true)
     report(command === 'list' && !after ? t('Refreshing choices…', '선택 목록을 불러오는 중…') : t('Working…', '처리 중…'))
-    send('choices', { request: ++request, action: command, ...ref, ...(picked ? { selected: picked } : {}) })
+    send('choices', { request: ++request, action: command, ...ref, ...(picked ? { selected: picked } : {}), ...(why ? { why } : {}) })
     timer = setTimeout(() => {
       action = null
       busy(false)
@@ -334,6 +345,7 @@ function choiceGallery() {
   }
   function sync({ gate, reset, changed }) {
     if (reset) {
+      sheet.close()
       ready = false
       action = null
       groups = []
@@ -346,6 +358,7 @@ function choiceGallery() {
     }
     const before = ready
     ready = !gate && state.connection === 'ready' && state.choices
+    if (!ready) sheet.close()
     if (reset || changed || before !== ready) draw()
     if (ready && !before) run('list')
     busy(!!action)
@@ -353,4 +366,86 @@ function choiceGallery() {
   sets.onchange = () => select(sets.value)
   $('#refreshChoices').onclick = () => run('list')
   return { receive, sync, refresh() { run('list') } }
+}
+
+// Ask before a write, inside the panel. Catalog text is shown, never sent.
+// Escape, the backdrop and Cancel leave the set unchanged.
+function choiceSheet() {
+  const dialog = $('#confirm'), list = $('#confirmOptions'), field = $('#whyInput'), accept = $('#confirmAccept')
+  const shown = 6
+  let done = null
+  // A reason travels with a selection. The CLI keeps it on this device.
+  function check() {
+    const bad = field.value.length > 140 || /[|\r\n]/.test(field.value)
+    field.setAttribute('aria-invalid', String(bad))
+    $('#whyHint').textContent = bad ? t('Up to 140 characters without pipes.', '세로줄 없이 140자 이내로 입력하세요.')
+      : t('Optional · Saved on this device.', '선택 사항 · 이 기기에 저장합니다.')
+    accept.disabled = bad
+  }
+  function copy(command, group, picked, intent) {
+    const saved = group.options.filter(o => group.selected.includes(o.id))
+    if (command === 'select') {
+      const options = group.options.filter(o => picked.includes(o.id))
+      return { options, accept: t('Save', '저장'),
+        title: options.length > 1 ? t('Save these ' + options.length + ' options?', options.length + '개 안을 저장할까요?') : t('Save this option?', '이 안을 저장할까요?'),
+        effect: t('Saving records your choice. This branch stays unchanged.', '선택을 기록합니다. 이 브랜치는 바뀌지 않습니다.') }
+    }
+    if (command === 'prepare') return { options: saved, accept: t('Prepare', '검토 준비'),
+      title: t('Prepare the saved changes for review?', '저장한 변경을 검토할 준비를 할까요?'),
+      effect: t('GUSTA creates an isolated worktree. Your current branch stays unchanged.', '별도 작업 폴더를 만듭니다. 현재 브랜치는 바뀌지 않습니다.') }
+    if (command === 'dismiss') return { options: saved, accept: t('Archive', '보관'),
+      title: t('Archive this set?', '이 목록을 보관할까요?'),
+      effect: t('Hides this set from Choices. Saved selections and work stay.', '선택 목록에서 숨깁니다. 저장한 선택과 작업 결과는 남습니다.') }
+    const then = {
+      renew: t(' Then the coordinator makes new options in chat.', ' 이어서 조정자가 대화에서 새 후보를 만듭니다.'),
+      end: t(' Then the coordinator ends this planning in chat.', ' 이어서 조정자가 대화에서 이번 기획을 마칩니다.'),
+    }[intent] ?? ''
+    return { options: group.options, accept: t('Discard all', '모두 버리기'), danger: true,
+      title: t('Discard every option in this set?', '이 목록의 후보를 모두 버릴까요?'),
+      effect: (group.shared ? t('Closes this set in Choices on every device.', '모든 기기의 선택 목록에서 이 목록을 닫습니다.') : t('Closes this set in Choices.', '선택 목록에서 이 목록을 닫습니다.')) +
+        t(' No files or branches are deleted.', ' 파일과 브랜치는 지우지 않습니다.') + then }
+  }
+  function open({ command, group, picked = [], intent, label }, next) {
+    const { title, effect, options, danger, accept: text } = copy(command, group, picked, intent)
+    $('#confirmSet').textContent = label + ' · ' + group.title
+    $('#confirmTitle').textContent = title
+    list.replaceChildren()
+    for (const option of options.slice(0, shown)) {
+      const item = element('li')
+      item.append(element('span', String(group.options.indexOf(option) + 1).padStart(2, '0'), 'ordinal'), element('span', option.title))
+      list.append(item)
+    }
+    if (options.length > shown) list.append(element('li', t('+ ' + (options.length - shown) + ' more', '외 ' + (options.length - shown) + '개'), 'more'))
+    list.hidden = !options.length
+    $('#confirmWhy').hidden = command !== 'select'
+    field.value = ''
+    check()
+    $('#confirmEffect').textContent = effect
+    accept.textContent = text
+    accept.classList.toggle('danger', !!danger)
+    done = next
+    dialog.showModal()
+    // A destructive step starts on Cancel.
+    ;(command === 'select' ? field : danger ? $('#confirmCancel') : accept).focus()
+  }
+  function close() {
+    done = null
+    if (dialog.open) dialog.close()
+  }
+  field.oninput = check
+  $('#confirmCancel').onclick = close
+  dialog.onclick = event => { if (event.target === dialog) close() }
+  dialog.oncancel = () => { done = null }
+  $('#confirm form').onsubmit = event => {
+    event.preventDefault()
+    if (!dialog.open || accept.disabled || !done) return
+    const next = done, why = $('#confirmWhy').hidden ? '' : field.value.trim()
+    close()
+    next(why)
+  }
+  return {
+    open,
+    close,
+    asks: (command, group) => ['select', 'dismiss', 'discard'].includes(command) || command === 'prepare' && !group.prepared,
+  }
 }

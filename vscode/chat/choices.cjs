@@ -38,7 +38,9 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
   const valid = (value, length) => typeof value === 'string' && value.length > 0 && value.length <= length && !/[\x00-\x1f\x7f]/.test(value)
   const available = () => current() && vscode.workspace.isTrusted
 
-  async function request({ action, request, id, revision, selected }) {
+  // The gallery asks the person before a write. The host binds the request to
+  // the last catalog and passes only a reason that the CLI also accepts.
+  async function request({ action, request, id, revision, selected, why }) {
     if (!available() || !Number.isSafeInteger(request) || request < 0 || pending.has(request)) return
     if (!['list', 'preview', 'select', 'clear', 'prepare', 'dismiss', 'discard'].includes(action)) return
     if (writing || pending.size >= 4) return fail(request, busy())
@@ -52,42 +54,14 @@ function choiceBridge({ vscode, send, post, current, t, local = false }) {
         if (!Array.isArray(selected) || !selected.length || selected.length > (group.kind === 'showcase' ? 1 : 64) ||
             new Set(selected).size !== selected.length || !selected.every(key => valid(key, 160) && ids.has(key))) return fail(request, busy())
         frame.selected = selected
-        if (vscode.window.showInputBox) {
-          writing = true
-          let why
-          try {
-            why = await vscode.window.showInputBox({
-              title: t('Why did you choose this?', '이 안을 선택한 이유가 있나요?'),
-              prompt: t('Optional · Saved locally. Press Enter to skip.', '선택 사항 · 이 기기에 저장합니다. Enter로 건너뛸 수 있습니다.'),
-              validateInput: text => text.length > 140 || /[|\r\n]/.test(text) ? t('Up to 140 characters without pipes.', '세로줄 없이 140자 이내로 입력하세요.') : undefined,
-            })
-          } finally { writing = false }
-          if (!available()) return
-          if (why === undefined) return post({ type: 'choices', request, cancelled: true })
-          if (!catalog.includes(group)) return fail(request, busy())
+        if (why !== undefined) {
+          if (typeof why !== 'string' || why.length > 140 || /[|\x00-\x1f\x7f\u2028\u2029]/.test(why)) {
+            return fail(request, t('Up to 140 characters without pipes.', '세로줄 없이 140자 이내로 입력하세요.'))
+          }
           if (why.trim()) frame.why = why.trim()
         }
       }
       if (action === 'prepare' && (group.kind !== 'yammy' || !group.selected.length)) return fail(request, busy())
-      const [accept, question, effect] = {
-        prepare: [t('Prepare', '검토 준비'), t('Prepare the saved changes for review?', '저장한 변경을 검토할까요?'),
-          t('GUSTA will create an isolated worktree. Your current branch stays unchanged.', '별도 작업 폴더를 만듭니다. 현재 브랜치는 변경하지 않습니다.')],
-        dismiss: [t('Archive', '보관'), t('Archive this set?', '이 목록을 보관할까요?'),
-          t('This removes the set from Choices and keeps the work.', '선택 목록에서 숨기고 작업 결과는 남깁니다.')],
-        discard: [t('Discard all', '모두 버리기'), t('Discard every option in this set?', '이 목록의 후보를 모두 버릴까요?'),
-          t('Choices closes this set, on your other devices too when it is shared. This step deletes no files or branches.', '이 목록을 Choices에서 닫습니다. 공유 중이면 다른 기기에서도 닫힙니다. 이 단계에서는 파일과 브랜치를 지우지 않습니다.')],
-      }[action] ?? []
-      if (accept && !(action === 'prepare' && group.prepared)) {
-        const shown = action === 'discard' ? group.options : group.options.filter(o => group.selected.includes(o.id))
-        const detail = [id, group.title, ...shown.map(o => '• ' + o.title), '', effect].join('\n')
-        writing = true
-        let answer
-        try { answer = await vscode.window.showWarningMessage(question, { modal: true, detail }, accept) }
-        finally { writing = false }
-        if (!available()) return
-        if (answer !== accept) return post({ type: 'choices', request, cancelled: true })
-        if (!catalog.includes(group)) return fail(request, busy())
-      }
     }
     writing = !['list', 'preview'].includes(action)
     pending.set(request, action)

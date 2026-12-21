@@ -72,6 +72,15 @@ code {padding:1px 3px}
 #composer {margin:6px 10px 2px;max-height:72%;overflow:auto}
 #box {border:1px solid var(--vscode-input-border,var(--line));border-radius:14px;background:color-mix(in srgb,var(--surface) 60%,var(--vscode-input-background));padding:8px}
 #box:focus-within {border-color:color-mix(in srgb,var(--accent) 65%,var(--line))}
+#box.dropping {border-color:var(--accent);background:var(--tint)}
+/* Pasted images wait here until the message is sent. */
+#attachments {display:flex;flex-wrap:wrap;gap:7px;padding:2px 2px 8px}
+#attachments figure {position:relative;margin:0;width:56px;height:56px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--inset)}
+#attachments img {display:block;width:100%;height:100%;object-fit:cover}
+#attachments span {position:absolute;left:4px;bottom:3px;min-width:16px;padding:0 4px;border-radius:6px;background:#000a;color:#fff;font:600 .78em/1.5 var(--vscode-editor-font-family,monospace);text-align:center}
+#attachments button {position:absolute;top:3px;right:3px;min-height:0;padding:2px;border-radius:50%;background:#000b;color:#fff;opacity:.85}
+#attachments button:hover {background:#000;color:#fff;opacity:1}
+#attachments button svg {width:11px;height:11px;stroke-width:2.4}
 #input {border:0;display:block;background:transparent;resize:none;width:100%;padding:4px 5px 9px;line-height:1.55;field-sizing:content;min-height:58px;max-height:24vh;outline:none}
 #input::placeholder {color:var(--dim)}
 .tools {font-size:.94em;gap:3px}
@@ -91,9 +100,7 @@ code {padding:1px 3px}
 #share {font-size:.9em;padding:5px;margin:0 0 5px;color:var(--vscode-textLink-foreground);white-space:normal}
 .hint {justify-content:space-between;padding-right:4px}
 @media(prefers-reduced-motion: reduce){*{animation:none!important}}
-@media(max-height:360px){#input{min-height:34px}.hint #access[hidden]~span{display:none}}
-#access {color:var(--text);font-weight:600}
-#access[data-mode="bypass"] {color:var(--accent)}
+@media(max-height:360px){#input{min-height:34px}.hint>span{display:none}}
 #tabs button[aria-pressed=true] {background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 4px #0002}
 #badge {font:600 .9em var(--vscode-font-family);color:var(--vscode-badge-foreground);background:var(--vscode-badge-background);padding:1px 5px;border-radius:10px}
 #work {padding-top:8px}
@@ -138,8 +145,10 @@ code {padding:1px 3px}
 #provider:has(small) span {display:none}
 #provider small {color:var(--text);font-size:1em}
 h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
-#picker {position:fixed;inset:auto 0 10px;margin:0 auto;width:min(360px,100% - 18px);max-width:none;max-height:calc(100% - 20px);padding:0;color:var(--text);background:var(--vscode-editorWidget-background,var(--surface));border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 40px #0004}
-#picker::backdrop {background:#0004}
+#picker,#confirm {position:fixed;inset:auto 0 10px;margin:0 auto;width:min(360px,100% - 18px);max-width:none;max-height:calc(100% - 20px);padding:0;color:var(--text);background:var(--vscode-editorWidget-background,var(--surface));border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 40px #0004}
+#picker::backdrop,#confirm::backdrop {background:#0004}
+/* A popover opens at the control that opened it: `place` sets its edges. */
+#picker.anchored::backdrop,#menu.anchored::backdrop {background:#0002}
 #picker form {padding:13px;display:grid;grid-template-columns:minmax(0,1fr)}
 .pickTop {justify-content:space-between;margin-bottom:10px}
 .pickTop h2 {font-size:1.1em;margin:0}
@@ -168,6 +177,28 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #customModel {color:var(--vscode-input-foreground);background:var(--vscode-input-background);font:inherit;margin:8px 0 0;padding:6px 9px;border:1px solid var(--line);border-radius:7px;width:100%}
 #customModel::placeholder {color:var(--vscode-input-placeholderForeground)}
 #pickHint {font-size:.9em;margin:10px 0}
+/* Confirm a Choices write in the panel, in the same sheet as the coordinator picker. */
+#confirm form {padding:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+#confirm h2 {font-size:1.1em;line-height:1.4;margin:-4px 0 0}
+#confirmSet {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#confirmOptions {list-style:none;margin:0;padding:2px 0;border:1px solid var(--line);border-radius:10px;background:var(--inset);max-height:min(34vh,230px);overflow:auto}
+#confirmOptions li {display:flex;align-items:baseline;gap:8px;padding:6px 10px;font-size:.94em;line-height:1.45}
+#confirmOptions li+li {border-top:1px solid var(--line)}
+#confirmOptions .ordinal {flex:none;color:var(--accent);font:600 .9em var(--vscode-editor-font-family,monospace)}
+#confirmOptions .ordinal+span {min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#confirmOptions .more {color:var(--dim);padding-left:36px}
+#confirmWhy {display:grid;gap:4px;font-size:.94em}
+#whyInput {color:var(--vscode-input-foreground);background:var(--vscode-input-background);font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;width:100%}
+#whyInput[aria-invalid=true] {border-color:var(--vscode-inputValidation-errorBorder,var(--vscode-errorForeground))}
+#whyHint {color:var(--dim);font-size:.92em}
+#confirm:has([aria-invalid=true]) #whyHint {color:var(--vscode-errorForeground)}
+#confirmEffect {margin:0;color:var(--dim);font-size:.93em;line-height:1.5}
+.confirmActions {justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:2px}
+.confirmActions button {min-width:88px;white-space:normal}
+#confirmCancel {border-color:var(--line);border-radius:8px;padding:7px 12px}
+#confirmAccept.danger {background:var(--vscode-errorForeground);color:var(--surface)}
+#confirmAccept.danger:not(:disabled):hover {background:color-mix(in srgb,var(--vscode-errorForeground) 85%,var(--text));color:var(--surface)}
+@media(max-width:260px){.confirmActions button {flex:1 0 100%}}
 #picker:has([aria-invalid=true]) #pickHint {color:var(--vscode-errorForeground)}
 #board .planReports {padding:1px 10px 9px;border:1px solid var(--line);border-radius:10px;margin:8px 0 12px}
 #board summary {cursor:pointer;padding:8px 0 0;font-weight:600}
@@ -247,9 +278,6 @@ label.optionHead {cursor:pointer}
 #saveBar p {color:var(--dim);font-size:.9em;margin:6px 0 0}
 @media(max-width:465px) {
   .tools #yammy svg {display:none}
-}
-@media(max-width:380px) {
-  #access:not([hidden])~span {display:none}
 }
 @media(max-width:310px) {
   .tools {flex-wrap:wrap}

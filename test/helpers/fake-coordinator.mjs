@@ -23,10 +23,14 @@ if (args[0] === 'models') { console.log('test-agent-high\\tTest Agent (High)'); 
 if (args[0] === 'conversations') process.exit(0)
 const agy = ${JSON.stringify(name === 'agy')}
 const input = fs.readFileSync(0, 'utf8')
-// agy reads one stream-json user event.
-const prompt = agy ? JSON.parse(input.trim().split('\\n')[0]).message.content : input
+// agy reads one stream-json user event. Claude reads one when images come inline.
+const inline = !agy && args.includes('--input-format') ? JSON.parse(input.trim()).message.content : null
+const prompt = agy ? JSON.parse(input.trim().split('\\n')[0]).message.content : inline ? inline.find(part => part.type === 'text').text : input
+// Images: inline blocks (Claude), --image files (Codex) or paths named in the prompt (agy), as they exist during the turn.
+const images = inline ? inline.filter(part => part.type === 'image').map(part => part.source.media_type + ':' + Buffer.from(part.source.data, 'base64').length) : []
+const paths = args.flatMap((arg, index) => arg === '--image' ? [args[index + 1]] : []).concat(agy ? prompt.match(/\\S*gusta-images-\\S*?image-\\d+\\.\\w+/g) ?? [] : [])
 const send = object => console.log(JSON.stringify(object))
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt,
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, images, paths, sizes: paths.map(file => fs.existsSync(file) ? fs.statSync(file).size : -1),
   tool: ${JSON.stringify(name)}, agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS }) + '\\n')
 console.error('private log')
 send({type:'system', text:'private event'})
