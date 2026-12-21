@@ -22,7 +22,8 @@ user-invocable: false
 - ARCH가 없는 새 프로젝트는 gusta-create-architecture의 VISION 단계부터 시작한다. 기존 프로젝트는 VISION을 먼저 확인한다. 바꾸려면 사용자 확인을 받고 gusta-update-ssot로 넘긴다.
 - 시안과 프로토타입은 `gusta taste show`의 확정 원칙과 최근 선택을 참고한다. 사용자가 고르면 `gusta taste guide`로 이유·기존 가설을 확인한다.
 - 스택·구조·검증 명령·제품 단계를 정하거나 바꿔야 하면 gusta-create-architecture부터 한다.
-- 이어갈 때 `choices list --json`에서 이 주제의 `sketch:<slug>`·`showcase:<slug>` 선택을 확인한다. 요청한 revision이 다르거나 경고·누락·시안·변형·대화·hub와 불일치가 있으면 중단하고 선택을 확인한다. 선택만으로 구현·배포하지 않는다.
+- 이어갈 때 `choices list --archived --json`에서 이 주제의 `sketch:<slug>`·`showcase:<slug>` 선택을 확인한다. 요청한 revision이 다르거나 경고·누락·시안·변형·대화·hub와 불일치가 있으면 중단하고 선택을 확인한다. 선택만으로 구현·배포하지 않는다.
+- `discarded`면 사용자가 그 후보를 전부 버린 것이다. 요청대로 새 후보를 만들거나 6절의 전환 마감으로 닫는다. 요청이 없으면 둘 중 하나를 묻는다.
 - 인자가 ideation slug이거나 같은 주제의 open/ready ideation이 있으면 그 문서의 `stage:`(마친 단계) 다음 단계부터 이어 간다 — 마친 단계는 사용자가 원할 때만 다시 열고, 문서에 이미 적힌 것은 다시 묻지 않는다.
 - 인자 `review/<slug>`가 있으면 그것부터, 요청이 없으면 남은 기획 재료(ideation, SSOT pending, 채택된 review, `vibe inbox list --kind decided`)를 보여 고르게 한다. pending·채택 review는 물을 것이 없으면 바로 4단계로. 잠정 결정을 바꾸면 gusta-update-ssot 뒤 `vibe inbox resolve --id <id> --log '<한 줄>'`.
 - `vibe log --text 'sketch <slug> start'`(slug=영문 kebab).

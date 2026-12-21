@@ -12,7 +12,7 @@ const saved = { id: 'yammy:sample', kind: 'yammy', revision: 'a'.repeat(64), sel
   title: 'untrusted title', options: [{ id: 'one', title: 'untrusted option' }, { id: 'two', title: 'other' }] }
 
 // Exercise the gallery and the real composer together without a VS Code window.
-function open(group = saved, language = 'en') {
+function open(group = saved, language = 'en', others = []) {
   const element = (tag, text, style) => ({
     tag, text, style, items: [], classList: { toggle() {} }, setAttribute() {}, prepend() {},
     append(...items) { this.items.push(...items) }, replaceChildren() { this.items = [] },
@@ -31,11 +31,13 @@ function open(group = saved, language = 'en') {
   }
   const view = runInNewContext([gallery, yammy, submit, 'choiceGallery()'].join('\n'), context)
   view.sync({ gate: false, reset: true })
-  view.receive({ request: calls[0].request, result: { groups: [group] } })
+  view.receive({ request: calls[0].request, result: { groups: [group, ...others] } })
   const button = $('#saveBar').items.find(node => node.style === 'primary')
   const reply = (groups, warnings) => view.receive({ request: calls[1].request, result: { groups, warnings } })
-  return { button, reply, calls, context, $ }
+  return { button, reply, calls, context, $, view }
 }
+const all = (node, match) => !node ? [] : [...(match(node) ? [node] : []), ...(node.items ?? []).flatMap(item => all(item, match))]
+const press = ({ $ }, text) => all($('#cards'), node => node.text === text)[0].onclick()
 
 for (const kind of ['yammy', 'sketch', 'showcase']) {
   test(kind + ' continuation confirms the saved revision and preserves the composer', () => {
@@ -116,4 +118,100 @@ test('a showcase opens its running prototypes or asks the coordinator to start t
   assert.equal(waiting.calls.length, 1)
   // A sketch keeps the gallery preview.
   assert.equal(action(open({ ...group, kind: 'sketch', id: 'sketch:sample' })).text, 'Open in browser')
+})
+
+test('a pending set asks its question and saves the option chosen on its card', () => {
+  const group = { ...saved, kind: 'showcase', id: 'showcase:sample', selected: [] }
+  const { calls, $, view } = open(group)
+  assert.equal($('#saveBar').hidden, true)
+  assert.equal(all($('#cards'), node => node.tag === 'input').length, 0)
+  const choices = () => all($('#cards'), node => node.style === 'choose')
+  assert.deepEqual(choices().map(node => [node.text, node.disabled]), [['Choose this', false], ['Choose this', false]])
+  choices()[1].onclick()
+  assert.deepEqual([calls[1].action, calls[1].id, calls[1].revision, [...calls[1].selected]], ['select', group.id, group.revision, ['two']])
+  view.receive({ request: calls[1].request, result: { groups: [{ ...group, selected: ['two'], revision: 'b'.repeat(64) }] } })
+  assert.deepEqual(choices().map(node => [node.text, node.disabled]), [['Choose this', false], ['Chosen', true]])
+  assert.equal($('#saveBar').items.find(node => node.style === 'primary').text, 'Apply and continue')
+})
+
+test('sets still awaiting a decision stay listed at the top', () => {
+  const first = { ...saved, kind: 'sketch', id: 'sketch:first', title: 'first', selected: [] }
+  const second = { ...first, id: 'sketch:second', title: 'second' }
+  const { $ } = open(saved, 'en', [first, second])
+  const strip = () => all($('#cards'), node => node.style === 'decideNow')[0]
+  assert.deepEqual(strip().items.slice(1).map(node => node.text), ['Sketch · first', 'Sketch · second'])
+  assert.equal(all($('#cards'), node => node.style === 'topic')[0].text, 'first')
+  strip().items[2].onclick()
+  assert.equal(all($('#cards'), node => node.style === 'topic')[0].text, 'second')
+})
+
+test('discarding every option ends the planning in chat with the stored revision', () => {
+  const group = { ...saved, kind: 'sketch', id: 'sketch:sample', selected: [] }
+  const closed = { ...group, revision: 'c'.repeat(64), archived: true, discarded: true }
+  const busy = open(group)
+  busy.context.state.active = true
+  press(busy, 'Discard all and end this planning')
+  assert.equal(busy.calls.length, 1)
+  for (const stored of [{ ...closed, discarded: undefined }, { ...closed, id: 'sketch:other' }, undefined]) {
+    const view = open(group)
+    press(view, 'Discard all and end this planning')
+    view.view.receive({ request: view.calls[1].request, result: { groups: [], group: stored } })
+    assert.equal(view.calls.length, 2)
+  }
+  const done = open(group)
+  press(done, 'Discard all and end this planning')
+  const { calls, context, view } = done
+  assert.deepEqual([calls[1].action, calls[1].id, calls[1].revision], ['discard', group.id, group.revision])
+  view.receive({ request: calls[1].request, result: { groups: [], group: closed, notice: 'untrusted notice' } })
+  assert.equal(calls[2].type, 'submit')
+  assert.ok(calls[2].text.startsWith('I discarded every option in Choices (' + group.id + ', revision ' + closed.revision + '). End this planning.'))
+  assert.doesNotMatch(calls[2].text, /untrusted|unsent|local.txt/)
+  assert.equal(context.input.value, 'unsent message')
+})
+
+test('Yammy discards for new options through its command or ends without a chat turn', () => {
+  const group = { ...saved, selected: [] }
+  const closed = { ...group, revision: 'c'.repeat(64), archived: true, discarded: true }
+  const renew = open(group)
+  press(renew, 'Discard all and ask for new options')
+  renew.view.receive({ request: renew.calls[1].request, result: { groups: [], group: closed } })
+  assert.ok(renew.calls[2].text.startsWith('/gusta-yammy I discarded every option in Choices (' + group.id + ', revision ' + closed.revision + '). Make new options.'))
+  const end = open(group)
+  end.context.state.active = true
+  press(end, 'Discard all and end this run')
+  assert.deepEqual([end.calls[1].action, end.calls[1].id], ['discard', group.id])
+  end.view.receive({ request: end.calls[1].request, result: { groups: [], group: closed, notice: 'Discarded' } })
+  assert.equal(end.calls.length, 2)
+  assert.equal(end.$('#choiceNotice').textContent, 'Discarded')
+})
+
+test('words typed for a set reach chat after its revision is confirmed', () => {
+  const group = { ...saved, kind: 'sketch', id: 'sketch:sample', selected: [] }
+  const type = (view, text) => {
+    const box = all(view.$('#cards'), node => node.tag === 'textarea')[0]
+    box.value = text
+    box.oninput()
+    return box
+  }
+  const ask = view => all(view.$('#cards'), node => node.style === 'secondary')[0]
+  const stale = open(group)
+  assert.equal(ask(stale).disabled, true)
+  type(stale, 'keep both')
+  ask(stale).onclick()
+  stale.view.receive({ request: stale.calls[1].request, result: { groups: [{ ...group, revision: 'b'.repeat(64) }] } })
+  assert.equal(stale.calls.length, 2)
+  assert.match(stale.$('#choiceNotice').textContent, /Review Choices/)
+  assert.equal(all(stale.$('#cards'), node => node.tag === 'textarea')[0].value, 'keep both')
+  const korean = open(group, 'ko')
+  const box = type(korean, '  두 안을 섞어 줘  ')
+  box.onkeydown({ key: 'Enter', isComposing: true, preventDefault() {} })
+  assert.equal(korean.calls.length, 1)
+  box.onkeydown({ key: 'Enter', preventDefault() {} })
+  assert.equal(korean.calls[1].action, 'list')
+  korean.view.receive({ request: korean.calls[1].request, result: { groups: [group] } })
+  assert.equal(korean.calls[2].type, 'submit')
+  assert.ok(korean.calls[2].text.startsWith('아래 요청은 Choices(' + group.id + ', revision ' + group.revision + ')'))
+  assert.ok(korean.calls[2].text.endsWith('\n\n두 안을 섞어 줘'))
+  assert.doesNotMatch(korean.calls[2].text, /untrusted|unsent/)
+  assert.equal(korean.context.input.value, 'unsent message')
 })

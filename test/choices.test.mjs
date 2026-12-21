@@ -83,7 +83,14 @@ test('two clones see the same saved sketches, reject stale selections and archiv
   assert.deepEqual((await act(root)).groups, [])
   const archived = (await choices({ targetRoot: root, archived: true })).groups[0]
   assert.ok(archived.archived)
-  assert.equal((await act(root, 'clear', archived)).groups.length, 1)
+  const [restored] = (await act(root, 'clear', archived)).groups
+  // Discarding records that no option was chosen. Every clone sees the set closed.
+  await assert.rejects(act(root, 'discard', archived), /out of date/)
+  const ended = await act(root, 'discard', restored)
+  assert.deepEqual([ended.groups, ended.group.discarded, ended.group.archived, ended.group.selected], [[], true, true, []])
+  assert.deepEqual((await act(other)).groups, [])
+  assert.deepEqual((await choices({ targetRoot: other, archived: true })).groups[0], ended.group)
+  assert.equal((await act(other, 'clear', ended.group)).group.discarded, undefined)
   assert.equal(await readFile(path.join(other, 'spec/ideation/sample/rows.html'), 'utf8'), '<h1>rows</h1>')
   assert.equal(await git(other, 'status', '--porcelain'), '')
 })
@@ -158,6 +165,10 @@ test('CLI selections, local-only sessions and persistent language do not require
   const receipt = await command('choices', 'select', group.id, '--revision', group.revision, '--option', 'grid.html', '--json')
   assert.deepEqual(JSON.parse(receipt).groups[0].selected, ['grid.html'])
   assert.match(JSON.parse(receipt).notice, /이 기기/)
+  const { group: chosen } = JSON.parse(receipt)
+  const ended = JSON.parse(await command('choices', 'discard', chosen.id, '--revision', chosen.revision, '--json'))
+  assert.deepEqual([ended.groups, ended.group.discarded, ended.group.selected], [[], true, []])
+  assert.match(await command('choices', 'list', '--archived'), /sketch:sample .* · 버림/)
   await assert.rejects(command('choices', 'select', group.id, '--option', 'rows.html'))
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })

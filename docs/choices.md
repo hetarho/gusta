@@ -8,6 +8,8 @@ Open **Choices** from GUSTA’s home screen or the VS Code chat panel. You can c
 
 Saving a selection records intent. It grants no permission to run commands, merge, push code or deploy. In VS Code, a saved set shows **Apply and continue** (Sketch and Showcase) or **Verify and apply** (Yammy). VS Code refreshes the set and sends the coordinator its ID and exact revision. If the selection changed, review it again. Your chat draft stays in place. **Archive** hides the current set and retains the work. A change to the alternatives requires a new decision.
 
+In VS Code, **Choose this** saves a single option. If none fits, ask in your own words, or discard every option. **Discard all** records that you chose nothing and closes the set, on other machines too when it is shared. VS Code then asks the coordinator for new options or to end the planning. A closed Yammy run needs no follow-up. To reopen a discarded set, run `gusta choices clear` with the revision from `gusta choices list --archived`.
+
 ## How GUSTA remembers choices
 
 You can give a short reason when saving. The latest 12 selections and reasons stay in the clone’s Git common directory under `gusta/v1/CHOICES.md`. Linked worktrees share the file. Sketch, prototype and Yammy sessions can use those examples. Run `gusta taste show` to inspect them or `gusta taste show --defaults` to see only the product purpose and confirmed principles.
@@ -24,13 +26,14 @@ Yammy opens a browser gallery on close when reviewed candidates are available. C
 
 ## Command line
 
-`gusta choices list --json` shows group IDs, revisions, available option IDs, saved selections and any prepared branch on this machine. Use the revision from the view you inspected. Select multiple options by repeating `--option`.
+`gusta choices list --json` shows group IDs, revisions, available option IDs, saved selections and any prepared branch on this machine. Add `--archived` to include archived and discarded sets. Use the revision from the view you inspected. Select multiple options by repeating `--option`.
 
 ```sh
 gusta choices select <group> --revision <revision> --option <id> [--why <reason>]
 gusta choices prepare <group> --revision <new-revision>
 gusta choices clear <group> --revision <revision>
 gusta choices dismiss <group> --revision <revision>
+gusta choices discard <group> --revision <revision>
 ```
 
 The coordinator uses the selected IDs when you ask it to continue. During review, compare the prepared changes with the project’s verification policy. Only the standard integration gate can complete a landing. After a verified landing, the integration command cleans up the selected Yammy copies already on the destination when `prune-branches` is enabled. Retry with `gusta choices finish <group> --revision <revision>` after a delayed push. Cleanup cannot remove local worktrees on another machine. Unselected candidates, other people’s branches and modified worktrees are preserved.

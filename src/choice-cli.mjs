@@ -14,7 +14,7 @@ export async function choiceCLI(args) {
   const help = `gusta choices [list] [--archived] [--json] [--target <path>]
 gusta choices serve | stop
 gusta choices select <group> --revision <revision> --option <id> [--option <id> ...] [--why <reason>]
-gusta choices clear | prepare | dismiss | finish <group> --revision <revision>
+gusta choices clear | prepare | dismiss | discard | finish <group> --revision <revision>
 
 ${t('Save your choices, then prepare selected Yammy changes for verification. Finish retires landed copies.',
     '후보를 고른 다음 선택한 Yammy 개선만 검증용 폴더에 준비하세요. finish는 반영이 끝난 사본을 정리합니다.')}`
@@ -28,7 +28,7 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
   } catch { throw new SkillPackageError(help) }
   const { values: flags, positionals } = parsed
   const [action = 'list', id] = positionals
-  if (positionals.length > 2 || !['list', 'select', 'clear', 'prepare', 'serve', 'stop', 'dismiss', 'finish'].includes(action) ||
+  if (positionals.length > 2 || !['list', 'select', 'clear', 'prepare', 'serve', 'stop', 'dismiss', 'discard', 'finish'].includes(action) ||
       (['list', 'serve', 'stop'].includes(action) ? id || flags.revision : !id || !flags.revision) ||
       (action === 'select') !== Boolean(flags.option) || (flags.archived && action !== 'list')) throw new SkillPackageError(help)
   if (flags.why !== undefined && action !== 'select') throw new SkillPackageError(help)
@@ -49,7 +49,7 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
     if (result.notice) console.log(result.notice)
     if (!result.groups.length) return console.log(t('No choices pending.', '선택할 후보가 없습니다.'))
     for (const group of result.groups) {
-      console.log(`\n${group.id}  ·  ${group.title}  ·  ${group.shared ? t('Shared', '공유') : t('Local', '이 기기')}${group.archived ? t(' · Archived', ' · 보관') : ''}`)
+      console.log(`\n${group.id}  ·  ${group.title}  ·  ${group.shared ? t('Shared', '공유') : t('Local', '이 기기')}${group.discarded ? t(' · Discarded', ' · 버림') : group.archived ? t(' · Archived', ' · 보관') : ''}`)
       console.log('--revision ' + group.revision)
       for (const item of group.options) {
         console.log(`  [${group.selected.includes(item.id) ? 'x' : ' '}] ${item.title}  ·  ${item.id}`)

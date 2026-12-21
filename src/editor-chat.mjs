@@ -64,7 +64,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   let browsing = false
   const discovery = new AbortController()
   async function browse({ action, request, id, revision, selected, why }) {
-    if (!Number.isSafeInteger(request) || request < 0 || !['list', 'select', 'prepare', 'clear', 'dismiss', 'preview'].includes(action)) return
+    if (!Number.isSafeInteger(request) || request < 0 || !['list', 'select', 'prepare', 'clear', 'dismiss', 'discard', 'preview'].includes(action)) return
     const reply = fields => send({ type: 'choices', request, ...fields })
     if (browsing) return reply({ error: t('Already refreshing. Try again shortly.', '목록을 새로 고치는 중입니다. 잠시 후 다시 시도하세요.') })
     browsing = true
