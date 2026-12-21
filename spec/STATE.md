@@ -29,6 +29,7 @@ gusta-registered: true
 | recover-chat-draft | converted@261222 |
 | task-readiness | converted@261222 |
 | history-keyboard | converted@261222 |
+| confirm-clear-choice | converted@261222 |
 
 ## tasks
 | id | title | ssot | dep | st |
@@ -41,6 +42,7 @@ gusta-registered: true
 | vsux2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T15:26:12.987Z | [history](work/vsux2.json) |
 | vsux4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:04:12.028Z | [history](work/vsux4.json) |
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
+| vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
 - inspect work board for remaining tasks

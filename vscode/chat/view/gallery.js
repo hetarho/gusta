@@ -134,16 +134,15 @@ function choiceGallery() {
     // Choose this saves one option. The bar holds a combined draft or the saved selection.
     bar.hidden = !changed && !group.selected.length
     if (bar.hidden) return
+    const clear = style => button(t('Clear selection', '선택 해제'), () => run('clear'), style)
     const count = t(picked.size + ' of ' + group.options.length + ' selected', group.options.length + '개 중 ' + picked.size + '개 선택')
     const row = element('div', null, 'row')
     row.append(element('span', count))
     if (changed) {
       row.append(button(t('Reset draft', '선택 되돌리기'), () => { drafts.delete(group.id); draw() }))
-    } else if (group.selected.length) {
-      row.append(button(t('Clear selection', '선택 해제'), () => run('clear')))
-    }
+    } else row.append(clear())
     bar.append(row)
-    if (group.selected.length && !changed) {
+    if (!changed) {
       const next = nextStep(group)
       if (next) {
         bar.append(next, element('p', localTool(state.provider) && (!state.access || state.access === 'plan')
@@ -154,9 +153,11 @@ function choiceGallery() {
         const text = group.prepared ? t('Show review folder', '검토할 작업 폴더 확인') : t('Prepare for review', '별도 폴더에서 검토 준비')
         bar.append(button(text, () => run('prepare'), next ? 'secondary' : 'primary'))
       }
+    } else if (!picked.size) {
+      bar.append(clear('primary'))
     } else {
       const save = button(t('Save selection', '선택 저장'), () => run('select', [...picked]), 'primary')
-      save.disabled = !changed || !picked.size || picked.size > 64
+      save.disabled = picked.size > 64
       bar.append(save)
       if (picked.size > 64) bar.append(element('p', t('Select up to 64 options.', '최대 64개까지 선택하세요.')))
     }
@@ -390,6 +391,11 @@ function choiceSheet() {
         title: options.length > 1 ? t('Save these ' + options.length + ' options?', options.length + '개 안을 저장할까요?') : t('Save this option?', '이 안을 저장할까요?'),
         effect: t('Saving records your choice. This branch stays unchanged.', '선택을 기록합니다. 이 브랜치는 바뀌지 않습니다.') }
     }
+    if (command === 'clear') return { options: saved, accept: t('Clear selection', '선택 해제'),
+      title: t('Clear your saved selection?', '저장한 선택을 해제할까요?'),
+      effect: (group.shared ? t('Clears the selection on every device.', '모든 기기에서 선택을 해제합니다.')
+        : t('Clears the selection on this device.', '이 기기에서 선택을 해제합니다.')) +
+        t(' All options and work stay available.', ' 모든 후보와 작업 결과는 그대로 남습니다.') }
     if (command === 'prepare') return { options: saved, accept: t('Prepare', '검토 준비'),
       title: t('Prepare the saved changes for review?', '저장한 변경을 검토할 준비를 할까요?'),
       effect: t('GUSTA creates an isolated worktree. Your current branch stays unchanged.', '별도 작업 폴더를 만듭니다. 현재 브랜치는 바뀌지 않습니다.') }
@@ -425,8 +431,9 @@ function choiceSheet() {
     accept.classList.toggle('danger', !!danger)
     done = next
     dialog.showModal()
-    // A destructive step starts on Cancel.
-    ;(command === 'select' ? field : danger ? $('#confirmCancel') : accept).focus()
+    if (command === 'select') field.focus()
+    else if (danger || command === 'clear') $('#confirmCancel').focus()
+    else accept.focus()
   }
   function close() {
     done = null
@@ -446,6 +453,6 @@ function choiceSheet() {
   return {
     open,
     close,
-    asks: (command, group) => ['select', 'dismiss', 'discard'].includes(command) || command === 'prepare' && !group.prepared,
+    asks: (command, group) => ['select', 'clear', 'dismiss', 'discard'].includes(command) || command === 'prepare' && !group.prepared,
   }
 }

@@ -14,7 +14,7 @@ const saved = { id: 'yammy:sample', kind: 'yammy', revision: 'a'.repeat(64), sel
 // Exercise the gallery and the real composer together without a VS Code window.
 function open(group = saved, language = 'en', others = []) {
   const element = (tag, text, style) => ({
-    tag, text, style, items: [], classList: { toggle() {} }, setAttribute() {}, prepend() {}, focus() {},
+    tag, text, style, items: [], classList: { toggle() {} }, setAttribute() {}, prepend() {}, focus() { context.focused = this },
     showModal() { this.open = true }, close() { this.open = false },
     append(...items) { this.items.push(...items) }, replaceChildren() { this.items = [] },
   })
@@ -147,6 +147,90 @@ test('a pending set asks its question and saves the option chosen on its card', 
   view.receive({ request: calls[1].request, result: { groups: [{ ...group, selected: ['two'], revision: 'b'.repeat(64) }] } })
   assert.deepEqual(choices().map(node => [node.text, node.disabled]), [['Choose this', false], ['Chosen', true]])
   assert.equal($('#saveBar').items.find(node => node.style === 'primary').text, 'Apply and continue')
+})
+
+const footerButton = ($, text) => all($('#saveBar'), node => node.tag === 'button' && node.text === text)[0]
+function toggleOption($, index) {
+  const box = all($('#cards'), node => node.type === 'checkbox')[index]
+  box.checked = !box.checked
+  box.onchange()
+}
+
+test('only a saved selection can be cleared and a nonempty draft still saves', () => {
+  const { $, calls, reply } = open({ ...saved, selected: [] })
+  toggleOption($, 0)
+  toggleOption($, 0)
+  assert.equal($('#saveBar').hidden, true)
+  assert.equal(footerButton($, 'Clear selection'), undefined)
+  toggleOption($, 0)
+  footerButton($, 'Save selection').onclick()
+  accept({ $ })
+  assert.deepEqual([calls[1].action, ...calls[1].selected], ['select', 'one'])
+  reply([saved])
+  toggleOption($, 0)
+  assert.equal(footerButton($, 'Save selection'), undefined)
+  assert.equal(footerButton($, 'Clear selection').style, 'primary')
+  footerButton($, 'Reset draft').onclick()
+  assert.equal(all($('#cards'), node => node.type === 'checkbox')[0].checked, true)
+  assert.equal(calls.length, 2)
+})
+
+test('unticking the last option offers to clear the saved items and lets the user back out', () => {
+  const { $, calls, context, reply } = open({ ...saved, selected: ['one', 'two'] })
+  toggleOption($, 0)
+  assert.ok(footerButton($, 'Save selection'))
+  toggleOption($, 1)
+  assert.equal(calls.length, 1)
+  footerButton($, 'Clear selection').onclick()
+  assert.equal($('#confirm').open, true)
+  assert.equal(context.focused, $('#confirmCancel'))
+  assert.equal($('#confirmAccept').textContent, 'Clear selection')
+  assert.deepEqual($('#confirmOptions').items.map(item => item.items[1].text), ['untrusted option', 'other'])
+  assert.match($('#confirmEffect').textContent, /this device.*options.*work/i)
+  assert.equal($('#confirmWhy').hidden, true)
+  $('#confirmCancel').onclick()
+  assert.equal($('#confirm').open, false)
+  footerButton($, 'Clear selection').onclick()
+  $('#confirm').oncancel()
+  $('#confirm').close()
+  assert.equal(calls.length, 1)
+  footerButton($, 'Clear selection').onclick()
+  accept({ $ })
+  $('#confirm form').onsubmit({ preventDefault() {} })
+  reply([{ ...saved, selected: [], revision: 'b'.repeat(64) }])
+  assert.deepEqual(calls.slice(1), [{ type: 'choices', action: 'clear', id: saved.id, revision: saved.revision, request: calls[1].request }])
+  assert.equal($('#saveBar').hidden, true)
+  assert.equal(all($('#cards'), node => node.style === 'choose').length, 2)
+})
+
+test('a shared Showcase confirms a direct clear in Korean and ignores a late result', () => {
+  const group = { ...saved, kind: 'showcase', id: 'showcase:sample', shared: true }
+  const { $, calls, context, view, reply } = open(group, 'ko')
+  footerButton($, '선택 해제').onclick()
+  assert.equal(calls.length, 1)
+  assert.equal(context.focused, $('#confirmCancel'))
+  assert.equal($('#confirmAccept').textContent, '선택 해제')
+  assert.match($('#confirmTitle').textContent, /선택.*해제/)
+  assert.match($('#confirmEffect').textContent, /모든 기기.*후보.*작업/)
+  assert.deepEqual($('#confirmOptions').items.map(item => item.items[1].text), ['untrusted option'])
+  accept({ $ })
+  assert.deepEqual([calls[1].action, calls[1].id, calls[1].revision], ['clear', group.id, group.revision])
+  view.sync({ gate: false, reset: true })
+  reply([{ ...group, selected: [] }])
+  assert.equal($('#refreshChoices').disabled, true)
+  view.receive({ request: calls[2].request, result: { groups: [group] } })
+  assert.ok(footerButton($, '선택 해제'))
+  assert.deepEqual(calls.map(call => call.action), ['list', 'clear', 'list'])
+})
+
+test('a changed revision invalidates an open clear confirmation', () => {
+  const { $, calls, view, reply } = open()
+  footerButton($, 'Clear selection').onclick()
+  view.refresh()
+  reply([{ ...saved, revision: 'b'.repeat(64), selected: ['two'] }])
+  accept({ $ })
+  assert.deepEqual(calls.map(call => call.action), ['list', 'list'])
+  assert.match($('#choiceNotice').textContent, /Options changed/)
 })
 
 test('sets still awaiting a decision stay listed at the top', () => {

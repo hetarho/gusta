@@ -34,6 +34,8 @@ Open **Choices** in a trusted project, even before picking a coordinator. The se
 
 **Choose this** saves one option for the coordinator. To keep several Sketch or Yammy options, tick them and choose **Save selection**. An optional reason stays in the project’s local choice history. GUSTA asks before promoting a guessed reason to a confirmed preference. Use `gusta taste show` to review preferences and recent choices. When project sync is enabled, you can continue from another clone. After saving, **Apply and continue** asks the coordinator to carry a Sketch or Showcase selection into the next planning step, and **Verify and apply** asks it to verify and land a Yammy selection. The button checks for changes and sends the set’s ID and revision to the coordinator. It keeps your chat draft. **Archive** removes a set from the list and keeps the work.
 
+To undo a saved choice, choose **Clear selection** and confirm. If you untick the last option, you can also choose **Reset draft** to restore the saved selection. Clearing affects every device for shared sets and only this device for local sets. All options and work remain available.
+
 When no option fits, type in **Ask in your own words** and choose **Ask the coordinator**. **Discard all and ask for new options** and **Discard all and end this planning** close the set after you confirm, on your other devices too when it is shared. The coordinator then makes new options or closes the planning. For Yammy, **Discard all and end this run** applies nothing and keeps the candidate branches. Each request checks the set first and sends only its ID and revision with your words.
 
 ## Remote SSH, WSL and Dev Containers
