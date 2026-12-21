@@ -3,7 +3,7 @@
   "displayName": "GUSTA",
   "description": "Chat with a coordinator, compare multiple agents, run reviewed tasks and manage GUSTA settings.",
   "publisher": "hetarho",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "icon": "gusta.png",
   "galleryBanner": {"color": "#2b1b11", "theme": "dark"},
   "license": "MIT",

@@ -212,7 +212,11 @@ function render(next) {
   const gate = !state.trusted || !state.folder || ['idle','connecting'].includes(state.connection)
   $('#startup').hidden = !gate
   $('#startProject').hidden = $('#globalInstall').hidden = !state.trusted || !!state.folder
+  // A missing or outdated CLI is the way on: installing comes first, reconnecting after it.
   $('#offlineInstall').hidden = !state.trusted || state.connection !== 'offline'
+  $('#offlineInstall').className = state.cli ? 'primary' : ''
+  $('#reconnect').className = state.cli ? '' : 'primary'
+  $('#offlineInstall').textContent = state.cli === 'outdated' ? t('Update GUSTA CLI', 'GUSTA CLI 업데이트') : state.cli === 'missing' ? t('Install GUSTA CLI', 'GUSTA CLI 설치') : t('Install global CLI', 'CLI 전역 설치')
   menus.sync({ gate, reset, changed })
   panel.sync({ gate, reset, changed })
   gallery.sync({ gate, reset, changed })

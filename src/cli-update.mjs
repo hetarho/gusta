@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { realpath, readFile } from 'node:fs/promises'
+import { access, constants, realpath, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +27,24 @@ export async function globalPrefix(dir = root) {
   const prefix = path.resolve(base, '../../../..')
   if (path.join(prefix, 'lib/node_modules', name) !== base || /[\x00-\x1f\x7f]/.test(prefix)) return
   if (await realpath(path.join(prefix, 'bin/gusta')).catch(() => '') === path.join(base, 'bin/gusta.mjs')) return prefix
+}
+
+// The first gusta on PATH when it is another copy than this one: a terminal and the editor's remote
+// chat run that one. command: how to remove it when it is a global npm install.
+export async function shadowingCLI({ env = process.env, dir = root } = {}) {
+  if (process.platform === 'win32') return null
+  const own = await realpath(path.join(dir, 'bin/gusta.mjs')).catch(() => null)
+  for (const folder of String(env.PATH ?? '').split(path.delimiter).filter(path.isAbsolute)) {
+    const file = path.join(folder, 'gusta')
+    if (!await access(file, constants.X_OK).then(() => true, () => false)) continue
+    const target = await realpath(file).catch(() => null)
+    if (!target || target === own) return null
+    const base = path.resolve(target, '../..')
+    const version = await readFile(path.join(base, 'package.json'), 'utf8').then((text) => JSON.parse(text).version ?? null, () => null)
+    const prefix = await globalPrefix(base).catch(() => undefined)
+    return { path: file, version, command: prefix ? `npm uninstall --global --prefix ${quote(prefix)} ${name}` : null }
+  }
+  return null
 }
 
 export async function isGlobalCLI() {

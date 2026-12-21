@@ -1,6 +1,6 @@
 const path = require('node:path')
 const { homedir } = require('node:os')
-const { globalRuntime, installCommand } = require('./chat/runtime.cjs')
+const { globalRuntime, installCommand, installAndSetup } = require('./chat/runtime.cjs')
 const { remoteProject } = require('./remote.cjs')
 const { displayLanguage } = require('./chat/language.cjs')
 const { registerChat } = require('./chat/host.cjs')
@@ -205,10 +205,10 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
       return false
     }
     const install = installLabel()
-    const detail = (folder ? folder.uri.authority + '\n' : '') + installCommand
+    const detail = folder ? folder.uri.authority + '\n' + installAndSetup : installCommand
     if (await window.showWarningMessage(t('Install or update GUSTA for this user?', '이 사용자의 전역 GUSTA를 설치하거나 업데이트할까요?'), { modal: true, detail }, install) !== install || !workspace.isTrusted) return false
     if (folder) {
-      await remote.terminal(folder.uri, installCommand + ' && gusta setup')
+      await remote.terminal(folder.uri, installAndSetup)
       return false
     }
     cli = await runtime.install()

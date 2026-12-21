@@ -1,5 +1,6 @@
 import { chatFrame, chatDecoder } from './chat-frames.mjs'
 import { checkChatFolder, editorChat } from './editor-chat.mjs'
+import { getPackageInfo } from './package-info.mjs'
 
 // Both local pipes and the dedicated remote PTY run the same session. Never
 // print a prompt, model diagnostics or application data outside framed output.
@@ -45,5 +46,6 @@ export async function serveChat({ input = process.stdin, output = process.stdout
   if (input.isTTY) input.setRawMode(true)
   input.on('data', data).once('end', close).once('close', close)
   for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT']) process.once(signal, close)
-  send({ type: 'hello', version: 1 })
+  // cli: the editor offers an update before opening when this release is older than it needs.
+  send({ type: 'hello', version: 1, cli: (await getPackageInfo()).version })
 }

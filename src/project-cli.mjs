@@ -3,6 +3,19 @@ import { printJSON } from './cli-json.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { registerProject, registeredProjects, removeProject } from './project-registry.mjs'
 
+// After setup (the editor's install terminal runs it from the copy npm just installed): an older
+// gusta earlier on PATH would still answer every terminal and remote chat.
+async function warnShadowed() {
+  const shadow = await (await import('./cli-update.mjs')).shadowingCLI().catch(() => null)
+  if (!shadow) return
+  const { readUiLanguage, translator } = await import('./ui-language.mjs')
+  const t = translator(await readUiLanguage())
+  const found = `${shadow.path}${shadow.version ? ` (${shadow.version})` : ''}`
+  console.error(t(`Another gusta comes first on PATH: ${found}. Terminals and remote chat run it instead of this install.`,
+    `PATH에서 다른 gusta가 먼저 실행됩니다: ${found}. 터미널과 원격 대화는 이 설치 대신 그것을 씁니다.`))
+  console.error(shadow.command ? t(`Remove it: ${shadow.command}`, `지우세요: ${shadow.command}`) : t('Remove it or put this install first on PATH.', '그것을 지우거나 이 설치를 PATH 앞에 두세요.'))
+}
+
 export async function projectCLI(command, args) {
   const help = {
     setup: 'gusta setup',
@@ -24,7 +37,9 @@ export async function projectCLI(command, args) {
   const wizard = command === 'new' && Object.keys(values).every(key => key === 'target') &&
     (!arg || process.stdin.isTTY && process.stdout.isTTY)
   if (command === 'setup' || wizard) {
-    return (await import('./tui.mjs')).runTUI({ targetRoot, screen: command, projectName: arg, onboard: command === 'new' })
+    const result = await (await import('./tui.mjs')).runTUI({ targetRoot, screen: command, projectName: arg, onboard: command === 'new' })
+    if (command === 'setup') await warnShadowed()
+    return result
   }
   if (command === 'new') {
     const { newProject } = await import('./new-project.mjs')

@@ -1,5 +1,19 @@
 # Changelog
 
+## VS Code 0.3.15
+
+Released: 2026-12-21.
+
+- Chat checks the GUSTA CLI on the project machine before it opens a conversation. A missing CLI, or one older than 0.24.3, puts **Install GUSTA CLI** or **Update GUSTA CLI** first and says why. Before this, an older CLI showed only a coordinator access error and an empty agy model list.
+- On a remote host, the install command lets npm run GUSTA's own install script, then sets up with the copy it just installed. An older `gusta` earlier on PATH no longer answers that step.
+
+## 0.24.3
+
+Released: 2026-12-21.
+
+- `gusta chat --stdio` tells VS Code its version, so the extension can offer an update before opening a conversation.
+- `gusta setup` names another `gusta` that comes first on PATH. Terminals and remote chat would run that copy. When the copy is a global npm install, setup also prints the command that removes it.
+
 ## 0.24.2
 
 Released: 2026-12-21.

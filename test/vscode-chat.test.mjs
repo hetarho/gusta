@@ -6,6 +6,7 @@ import { PassThrough } from 'node:stream'
 import { setImmediate as tick } from 'node:timers/promises'
 import { EventEmitter } from 'node:events'
 import channel from '../vscode/chat/channel.cjs'
+import runtime from '../vscode/chat/runtime.cjs'
 import host from '../vscode/chat/host.cjs'
 import * as protocol from '../src/chat-frames.mjs'
 import { fixture, cli } from './helpers/work-fixture.mjs'
@@ -56,6 +57,8 @@ test('right-hand Chat has a dedicated view and a strict webview policy', () => {
   assert.match(page, /lang="en"/)
 })
 
+const hello = { type: 'hello', version: 1, cli: runtime.minimumCli }
+
 function transport() {
   const calls = [], events = [], sent = [], stream = new PassThrough()
   const hub = new EventEmitter()
@@ -70,7 +73,7 @@ function transport() {
   const window = {
     createTerminal(options) { calls.push(options); return terminal },
     onDidCloseTerminal: listen('close'), onDidChangeTerminalShellIntegration: listen('shell'),
-    onDidStartTerminalShellExecution: listen('start'),
+    onDidStartTerminalShellExecution: listen('start'), onDidEndTerminalShellExecution: listen('end'),
   }
   const shellIntegration = { executeCommand: text => calls.push(text) }
   const connect = (options = {}) => channel.connectChat({ vscode: { window }, folder: remote, protocol, provider,
@@ -95,7 +98,7 @@ test('a dedicated remote shell exchanges only framed data after the CLI handshak
   t.launch()
   assert.deepEqual(t.calls.slice(1), ['gusta chat --stdio'])
   t.stream.write('shell start\r\n\x1b]633;C\x07')
-  t.emit({ type: 'hello', version: 1 })
+  t.emit(hello)
   await tick()
   assert.deepEqual(decode(t.sent[0]), { type: 'open', cwd: remote.uri.path, provider })
   t.emit({ type: 'ready', provider })
@@ -118,7 +121,7 @@ test('an explicit coordinator model reaches the remote host and must be acknowle
   const t = transport()
   t.connect({ model: 'test-model' })
   t.launch()
-  t.emit({ type: 'hello', version: 1 })
+  t.emit(hello)
   await tick()
   assert.equal(decode(t.sent[0]).model, 'test-model')
   t.emit({ type: 'ready', provider })
@@ -132,7 +135,7 @@ test('the selected access mode is bound to the opening frame and must match the 
     const t = transport()
     const c = t.connect({ provider: 'claude', access: 'bypass' })
     t.launch()
-    t.emit({ type: 'hello', version: 1 })
+    t.emit(hello)
     await tick()
     assert.equal(decode(t.sent[0]).access, 'bypass')
     t.emit({ type: 'ready', provider: 'claude', access })
@@ -157,6 +160,57 @@ test('remote startup, incompatible CLI and malformed output fail closed without 
     assert.equal(t.sent.length, 0)
     connection.dispose()
   }
+})
+
+test('a CLI older than the extension needs is offered an update before the conversation opens', async () => {
+  for (const cli of [undefined, '0.24.2', '0.9.99']) {
+    const t = transport()
+    const connection = t.connect()
+    t.launch()
+    t.emit({ type: 'hello', version: 1, ...(cli ? { cli } : {}) })
+    await tick()
+    assert.deepEqual([t.sent.length, t.events.length, t.events[0].type, t.events[0].cli], [0, 1, 'fatal', 'outdated'], String(cli))
+    assert.match(t.events[0].text, new RegExp(`needs ${runtime.minimumCli.replaceAll('.', '\\.')} or later.*older gusta on PATH`))
+    connection.dispose()
+  }
+})
+
+test('a remote shell without gusta is offered the install; any other early end is not', async () => {
+  for (const [exitCode, cli] of [[127, 'missing'], [1, undefined]]) {
+    const t = transport()
+    const connection = t.connect()
+    t.launch()
+    t.hub.emit('end', { terminal: t.terminal, exitCode })
+    t.stream.end()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual([t.events.length, t.events[0].type, t.events[0].cli], [1, 'fatal', cli])
+    if (cli) assert.match(t.events[0].text, /not installed on the remote host/)
+    assert.equal(t.hub.eventNames().length, 0)
+    connection.dispose()
+  }
+})
+
+test('the chat state says when the CLI is missing or outdated, and a reconnect clears it', async () => {
+  const states = []
+  let attempt = 0
+  const folder = { name: 'project', uri: { scheme: 'file', fsPath: '/project' } }
+  const vscode = { workspace: { workspaceFolders: [folder], isTrusted: true }, window: {}, commands: { executeCommand() {} } }
+  const chat = host.chatController({ vscode, protocol, post: event => states.push(structuredClone(event)), refresh() {},
+    connect({ receive }) {
+      attempt++
+      if (attempt === 1) throw Object.assign(new Error('Install the global GUSTA CLI to start chat.'), { cli: 'missing' })
+      if (attempt === 2) receive({ type: 'fatal', text: 'older', cli: 'outdated' })
+      else receive({ type: 'ready', provider: 'claude' })
+      return { send() {}, dispose() {} }
+    },
+  })
+  for (const cli of ['missing', 'outdated', null]) {
+    await chat.receive(cli === 'missing' ? { type: 'ready' } : { type: 'reconnect', generation: states.at(-1).generation })
+    await tick()
+    assert.equal(states.at(-1).cli, cli)
+    assert.equal(states.at(-1).connection, cli ? 'offline' : 'ready')
+  }
+  chat.dispose()
 })
 
 test('the local channel uses the global CLI in the selected folder without a shell', { timeout: 15000 }, async t => {

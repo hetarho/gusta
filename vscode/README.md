@@ -43,7 +43,7 @@ When no option fits, type in **Ask in your own words** and choose **Ask the coor
 
 Install GUSTA in **local VS Code**, then open the remote folder. Chat needs Node.js 20+, [terminal shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) and a global GUSTA CLI on the remote host. Install Git and sign in to your provider tools there.
 
-Run **GUSTA: Install or Update Global CLI** in the remote window or run `npm install -g @haeram/gusta@latest` there. Make sure the integrated terminal can find `gusta` on PATH. Each host has its own settings and project list. Reconnect chat after upgrading.
+Run **GUSTA: Install or Update Global CLI** in the remote window or run `npm install -g @haeram/gusta@latest` there. Chat offers it first when the host has no GUSTA CLI or one older than the extension needs. Setup then names any older `gusta` earlier on PATH and the command that removes it. Each host has its own settings and project list. Reconnect chat after upgrading.
 
 </details>
 

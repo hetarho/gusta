@@ -26,7 +26,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
-    provider: null, connection: 'idle', error: '', partial: '' })
+    provider: null, connection: 'idle', error: '', partial: '', cli: null })
   let state = blank()
 
   function render() {
@@ -140,6 +140,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.approval = null
         state.canShare = false
         state.error = event.text
+        state.cli = event.cli ?? null
         break
       default: return
     }
@@ -174,7 +175,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         if (current === generation && !disposed && workspace.isTrusted) accept(event)
       } })
     } catch (error) {
-      accept({ type: 'fatal', text: error.message })
+      accept({ type: 'fatal', text: error.message, ...(error.cli ? { cli: error.cli } : {}) })
     }
   }
   function resetFolders() {

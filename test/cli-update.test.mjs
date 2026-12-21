@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm, symlink, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { checkUpdate, installUpdate } from '../src/cli-update.mjs'
+import { checkUpdate, installUpdate, shadowingCLI } from '../src/cli-update.mjs'
 
 const config = { current: '1.9.9', env: {} }
 const release = (version, available = true) => async (url, options) => {
@@ -30,6 +30,30 @@ test('check quietly ignores non-upgrades, forged versions, pending CDN uploads, 
   assert.equal(info.automatic, false)
   assert.match(info.command, /npm install -g @haeram\/gusta@1.10.0/)
   await assert.rejects(installUpdate(info))
+})
+
+test('setup names an older global gusta that comes first on PATH and the command that removes it', { skip: process.platform === 'win32' }, async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'gusta path-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const install = async (prefix, version) => {
+    const dir = path.join(root, prefix, 'lib/node_modules/@haeram/gusta')
+    await mkdir(dir + '/bin', { recursive: true })
+    await mkdir(path.join(root, prefix, 'bin'), { recursive: true })
+    await writeFile(dir + '/package.json', JSON.stringify({ name: '@haeram/gusta', version }))
+    await writeFile(dir + '/bin/gusta.mjs', '', { mode: 0o755 })
+    await symlink(dir + '/bin/gusta.mjs', path.join(root, prefix, 'bin/gusta'))
+    return dir
+  }
+  const old = await install('old prefix', '0.23.11'), current = await install('new', '0.24.3')
+  const PATH = (...prefixes) => [path.join(root, 'empty'), ...prefixes.map(prefix => path.join(root, prefix, 'bin'))].join(path.delimiter)
+  assert.deepEqual(await shadowingCLI({ dir: current, env: { PATH: PATH('old prefix', 'new') } }), { path: path.join(root, 'old prefix/bin/gusta'), version: '0.23.11',
+    command: `npm uninstall --global --prefix '${path.join(root, 'old prefix')}' @haeram/gusta` })
+  assert.equal(await shadowingCLI({ dir: current, env: { PATH: PATH('new', 'old prefix') } }), null)
+  assert.equal(await shadowingCLI({ dir: old, env: { PATH: PATH('old prefix', 'new') } }), null)
+  // Not a global npm layout (a checkout, a copied file): named, but with no command to remove it.
+  await mkdir(path.join(root, 'tools/bin'), { recursive: true })
+  await writeFile(path.join(root, 'tools/bin/gusta'), '', { mode: 0o755 })
+  assert.deepEqual(await shadowingCLI({ dir: current, env: { PATH: PATH('tools', 'new') } }), { path: path.join(root, 'tools/bin/gusta'), version: null, command: null })
 })
 
 test('only the matched global binary updates its exact version and installation prefix', { skip: process.platform === 'win32' }, async t => {
