@@ -1,0 +1,446 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-21T15:45:49.464Z",
+  "sourceCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+  "group": {
+    "id": "vsux3",
+    "branch": "yammy/uxv1221a/3",
+    "status": "active",
+    "createdAt": "2026-12-21T15:37:08.113Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "push": null,
+    "review": "all",
+    "taskScope": [
+      "T003"
+    ]
+  },
+  "summary": {
+    "total": 1,
+    "completed": 1,
+    "remaining": 0,
+    "running": 0,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 0
+  },
+  "tasks": [],
+  "attempts": [
+    {
+      "id": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "group": "vsux3",
+      "taskId": "T003",
+      "tasks": [
+        "T003"
+      ],
+      "lane": null,
+      "owner": "codex-ux03",
+      "contributors": [
+        "codex-ux03"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-21T15:37:08.417Z",
+      "startCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+      "verifiedCommit": "3238f626f346fbf9b4d5c911ffec4a6e2d46a9ca",
+      "submittedBase": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+      "submissionId": "98095700-93d9-419d-9108-26d54d969eb6",
+      "submittedAt": "2026-12-21T15:45:10.376Z",
+      "risk": null,
+      "review": {
+        "id": "4f1eeda7-559f-4997-b9d8-6e344643eb6f",
+        "owner": "codex-rv03",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T003 resolves the delayed-scroll defect. The reader stays at 250 px through progress and completion, manual return follows growth to 1100 px, and a queued scroll before resize follows to 1200 px. Hidden geometry, approval and code focus, generation changes, localized control placement and send behavior check out. All 41 affected Node tests and task lint pass. Geometry and focus were simulated.",
+        "findings": [],
+        "commit": "3238f626f346fbf9b4d5c911ffec4a6e2d46a9ca",
+        "baseCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+        "submissionId": "98095700-93d9-419d-9108-26d54d969eb6",
+        "createdAt": "2026-12-21T15:45:14.906Z",
+        "finishedAt": "2026-12-21T15:45:38.654Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "9617332d-b740-4cd7-aa92-6b98e3a58123",
+          "owner": "codex-rv03",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T003 can undo a reader's scroll when a progress or completion message arrives before the queued scroll event. The 37 requested checks and task lint pass.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T003 vscode/chat/view/main.js:98-115, 299, 347-349",
+              "message": "The cached readingTop may be stale when a message or resize is processed. With the submitted chat() fixture, set box.scrollTop = 250 while following at 1000, call progress('partial') or render({ active: false }) before box.onscroll(), then deliver that scroll event. The view jumps back to 1000 and hides Latest. A queued scroll from following at 1000 can also arrive after clientHeight drops from 600 to 400 and before the resize callback, leaving the view stuck at 1000 instead of 1200. Reconcile actual visible movement against the last synchronized position before updating the transcript and distinguish queued programmatic scrolls from reader movement. Add deterministic tests with delayed scroll dispatch for both directions and resize."
+            }
+          ],
+          "commit": "d5f73f5a1bbab86d0e4f9717b2d6155762e1614d",
+          "baseCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+          "submissionId": "a8f68c95-015f-46ec-85ad-cb66ec1ef94d",
+          "createdAt": "2026-12-21T15:42:14.066Z",
+          "finishedAt": "2026-12-21T15:43:01.130Z",
+          "invalidatedAt": "2026-12-21T15:43:07.318Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T003",
+          "commit": "3238f626f346fbf9b4d5c911ffec4a6e2d46a9ca",
+          "at": "2026-12-21T15:45:10.363Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint && node --test test/vscode-scroll.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+              "startedAt": "2026-12-21T15:45:08.877Z",
+              "finishedAt": "2026-12-21T15:45:10.194Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node --test test/vscode-scroll.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+          "startedAt": "2026-12-21T15:45:08.877Z",
+          "finishedAt": "2026-12-21T15:45:10.194Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 36,
+      "at": "2026-12-21T15:37:08.163Z",
+      "type": "group",
+      "group": "vsux3",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "vsux3",
+        "branch": "yammy/uxv1221a/3",
+        "status": "preparing",
+        "createdAt": "2026-12-21T15:37:08.113Z",
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "push": null,
+        "review": "all",
+        "taskScope": [
+          "T003"
+        ]
+      }
+    },
+    {
+      "sequence": 37,
+      "at": "2026-12-21T15:37:08.257Z",
+      "type": "group",
+      "group": "vsux3",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 38,
+      "at": "2026-12-21T15:37:08.418Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+        "group": "vsux3",
+        "taskId": "T003",
+        "tasks": [
+          "T003"
+        ],
+        "lane": null,
+        "owner": "codex-ux03",
+        "contributors": [
+          "codex-ux03"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-21T15:37:08.417Z",
+        "startCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6"
+      }
+    },
+    {
+      "sequence": 39,
+      "at": "2026-12-21T15:37:08.819Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 40,
+      "at": "2026-12-21T15:42:10.115Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 41,
+      "at": "2026-12-21T15:42:11.688Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": null,
+        "verifiedCommit": "d5f73f5a1bbab86d0e4f9717b2d6155762e1614d",
+        "submittedBase": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+        "submissionId": "a8f68c95-015f-46ec-85ad-cb66ec1ef94d",
+        "submittedAt": "2026-12-21T15:42:11.688Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T003",
+            "commit": "d5f73f5a1bbab86d0e4f9717b2d6155762e1614d",
+            "at": "2026-12-21T15:42:11.677Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-scroll.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T15:42:10.257Z",
+                "finishedAt": "2026-12-21T15:42:11.518Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-scroll.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T15:42:10.257Z",
+            "finishedAt": "2026-12-21T15:42:11.518Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 42,
+      "at": "2026-12-21T15:42:14.066Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "9617332d-b740-4cd7-aa92-6b98e3a58123",
+          "owner": "codex-rv03",
+          "status": "reviewing",
+          "commit": "d5f73f5a1bbab86d0e4f9717b2d6155762e1614d",
+          "baseCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+          "submissionId": "a8f68c95-015f-46ec-85ad-cb66ec1ef94d",
+          "createdAt": "2026-12-21T15:42:14.066Z"
+        }
+      }
+    },
+    {
+      "sequence": 43,
+      "at": "2026-12-21T15:43:01.130Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T003 can undo a reader's scroll when a progress or completion message arrives before the queued scroll event. The 37 requested checks and task lint pass.",
+        "review": {
+          "id": "9617332d-b740-4cd7-aa92-6b98e3a58123",
+          "owner": "codex-rv03",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T003 can undo a reader's scroll when a progress or completion message arrives before the queued scroll event. The 37 requested checks and task lint pass.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T003 vscode/chat/view/main.js:98-115, 299, 347-349",
+              "message": "The cached readingTop may be stale when a message or resize is processed. With the submitted chat() fixture, set box.scrollTop = 250 while following at 1000, call progress('partial') or render({ active: false }) before box.onscroll(), then deliver that scroll event. The view jumps back to 1000 and hides Latest. A queued scroll from following at 1000 can also arrive after clientHeight drops from 600 to 400 and before the resize callback, leaving the view stuck at 1000 instead of 1200. Reconcile actual visible movement against the last synchronized position before updating the transcript and distinguish queued programmatic scrolls from reader movement. Add deterministic tests with delayed scroll dispatch for both directions and resize."
+            }
+          ],
+          "commit": "d5f73f5a1bbab86d0e4f9717b2d6155762e1614d",
+          "baseCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+          "submissionId": "a8f68c95-015f-46ec-85ad-cb66ec1ef94d",
+          "createdAt": "2026-12-21T15:42:14.066Z",
+          "finishedAt": "2026-12-21T15:43:01.130Z"
+        }
+      }
+    },
+    {
+      "sequence": 44,
+      "at": "2026-12-21T15:43:07.318Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "9617332d-b740-4cd7-aa92-6b98e3a58123",
+            "owner": "codex-rv03",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T003 can undo a reader's scroll when a progress or completion message arrives before the queued scroll event. The 37 requested checks and task lint pass.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T003 vscode/chat/view/main.js:98-115, 299, 347-349",
+                "message": "The cached readingTop may be stale when a message or resize is processed. With the submitted chat() fixture, set box.scrollTop = 250 while following at 1000, call progress('partial') or render({ active: false }) before box.onscroll(), then deliver that scroll event. The view jumps back to 1000 and hides Latest. A queued scroll from following at 1000 can also arrive after clientHeight drops from 600 to 400 and before the resize callback, leaving the view stuck at 1000 instead of 1200. Reconcile actual visible movement against the last synchronized position before updating the transcript and distinguish queued programmatic scrolls from reader movement. Add deterministic tests with delayed scroll dispatch for both directions and resize."
+              }
+            ],
+            "commit": "d5f73f5a1bbab86d0e4f9717b2d6155762e1614d",
+            "baseCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+            "submissionId": "a8f68c95-015f-46ec-85ad-cb66ec1ef94d",
+            "createdAt": "2026-12-21T15:42:14.066Z",
+            "finishedAt": "2026-12-21T15:43:01.130Z",
+            "invalidatedAt": "2026-12-21T15:43:07.318Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 45,
+      "at": "2026-12-21T15:45:08.716Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 46,
+      "at": "2026-12-21T15:45:10.376Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": null,
+        "submissionId": "98095700-93d9-419d-9108-26d54d969eb6",
+        "submittedAt": "2026-12-21T15:45:10.376Z",
+        "steps": [
+          {
+            "taskId": "T003",
+            "commit": "3238f626f346fbf9b4d5c911ffec4a6e2d46a9ca",
+            "at": "2026-12-21T15:45:10.363Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-scroll.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T15:45:08.877Z",
+                "finishedAt": "2026-12-21T15:45:10.194Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-scroll.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T15:45:08.877Z",
+            "finishedAt": "2026-12-21T15:45:10.194Z"
+          }
+        ],
+        "verifiedCommit": "3238f626f346fbf9b4d5c911ffec4a6e2d46a9ca"
+      }
+    },
+    {
+      "sequence": 47,
+      "at": "2026-12-21T15:45:14.906Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "4f1eeda7-559f-4997-b9d8-6e344643eb6f",
+          "owner": "codex-rv03",
+          "status": "reviewing",
+          "commit": "3238f626f346fbf9b4d5c911ffec4a6e2d46a9ca",
+          "baseCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+          "submissionId": "98095700-93d9-419d-9108-26d54d969eb6",
+          "createdAt": "2026-12-21T15:45:14.906Z"
+        }
+      }
+    },
+    {
+      "sequence": 48,
+      "at": "2026-12-21T15:45:38.654Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "4f1eeda7-559f-4997-b9d8-6e344643eb6f",
+          "owner": "codex-rv03",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T003 resolves the delayed-scroll defect. The reader stays at 250 px through progress and completion, manual return follows growth to 1100 px, and a queued scroll before resize follows to 1200 px. Hidden geometry, approval and code focus, generation changes, localized control placement and send behavior check out. All 41 affected Node tests and task lint pass. Geometry and focus were simulated.",
+          "findings": [],
+          "commit": "3238f626f346fbf9b4d5c911ffec4a6e2d46a9ca",
+          "baseCommit": "113e9c3722a53d194d86ca19ff687068b6f2c7f6",
+          "submissionId": "98095700-93d9-419d-9108-26d54d969eb6",
+          "createdAt": "2026-12-21T15:45:14.906Z",
+          "finishedAt": "2026-12-21T15:45:38.654Z"
+        }
+      }
+    },
+    {
+      "sequence": 49,
+      "at": "2026-12-21T15:45:48.716Z",
+      "type": "attempt",
+      "group": "vsux3",
+      "attemptId": "713bce1b-c8ce-421f-b775-e829c8406a1b",
+      "taskId": "T003",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    }
+  ]
+}

@@ -69,12 +69,15 @@ function workPanel() {
     return button
   }
   function tabs() {
+    const wasHidden = $('#chat').hidden
+    if (!wasHidden && (viewing || choosing)) captureChatScroll()
     $('#chatTab').ariaPressed = String(!viewing && !choosing)
     $('#workTab').ariaPressed = String(viewing)
     $('#galleryTab').ariaPressed = String(choosing)
     $('#work').hidden = !viewing || !ready
     $('#gallery').hidden = !choosing || !ready
     $('#chat').hidden = !$('#startup').hidden || visible() || !$('#gallery').hidden
+    if (wasHidden !== $('#chat').hidden) syncChatScroll()
   }
   function openGallery() {
     viewing = false

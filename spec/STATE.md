@@ -30,7 +30,11 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T003 | Return to the latest reply without losing reading position | ARCH | - | todo |
+
+## work
+| id | workers | total | done | remaining | running | review | blocked | updated | history |
+|---|---|---|---|---|---|---|---|---|---|
+| vsux3 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T15:45:49.464Z | [history](work/vsux3.json) |
 
 ## next
-- gusta-implement-task T003
+- inspect work board for remaining tasks
