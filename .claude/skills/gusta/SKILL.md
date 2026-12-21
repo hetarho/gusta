@@ -1,0 +1,46 @@
+---
+name: gusta
+description: >-
+  gusta 기획·구현 진입점. 지침에 `auto-call: off`가 있으면 사용자 메시지에 gusta가 있을 때만 쓴다. 질문은 이 스킬 없이 답한다. Yammy 외 `gusta-*` 스킬은 직접 부르지 않고 이 스킬이 넘긴다.
+argument-hint: "[요청 또는 스킬 이름과 인자]"
+---
+
+# gusta — 기획과 실행
+
+**역할: 길잡이.** 스킬 하나를 골라 넘긴다. 기획·구현·리뷰를 하지 않고 제품 소스를 열지 않는다.
+
+## 1. 고르기
+- 설치된 프로젝트는 진입 때 `gusta projects register`로 이 기기에 등록한다. 명령이 없으면 `npm install -g @haeram/gusta@latest` 또는 확장의 전역 설치를 안내한다.
+
+- `/gusta vision`은 gusta-create-architecture의 VISION 단계로 넘긴다. 새 프로젝트를 현재 폴더에서 시작하면 VISION부터 진행한다. 새 하위 폴더를 요청하면 `gusta new`를 쓴다.
+- 병렬 탐색·묶음 실행 요청은 gusta-manage-work로 넘긴다.
+- Yammy 후보 조회·선택은 gusta-yammy로 넘긴다.
+- 첫 단어가 스킬 이름(`gusta-` 생략 가능)이고 나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다.
+- 인자가 없으면 바로 gusta-start로 넘긴다. "남은 작업 해줘"도 같다. 범위·기한은 보존한다.
+- 표에서 요청의 목적을 고른다. "알아서"가 붙어도 대상이 있으면 그 대상이 우선이다.
+
+| 요청 | 스킬 |
+|---|---|
+| 기존 작업 실행·이어서 구현·`T###` 실행·작은 수정·명시적 즉시 구현·inbox 정리·배포 | gusta-start |
+| 새 요구사항·기능 추가·기획 변경·새 프로젝트·시안 비교·구상 이어가기 | gusta-sketch |
+| 대상 없이 "알아서 해줘"·스스로 찾아 고치기 | gusta-yammy (기존 표현도 같은 격리·선택 절차) |
+| 화면을 보며 바로 고치기 | gusta-design-mode |
+| 코드 리뷰·리팩토링 제안 | gusta-review-code |
+| SSOT 정리 | gusta-doc-review |
+| 소개 글 | gusta-create-narrative |
+| 측정해 고르는 큰 리팩터링 | gusta-improve |
+| 툴킷 만들기 | gusta-create-toolkit |
+| 첫 설정 | gusta-init |
+| 설정 보기·바꾸기 (`config`·`settings`·`preference`) | gusta-config |
+| 패키지 업데이트 | gusta-update |
+| 스킬 문제 제보 | gusta-send-issue |
+
+- 새 요구사항은 구현까지 바로 맡긴다고 명시한 때만 gusta-start다.
+- 목적이 갈릴 때만 `gusta vibe status --section route --json`을 보고 원하는 결과를 한 번 묻는다(추천과 대안, 선택지형 질문 도구 우선). 내부 스킬은 추천하지 않는다.
+
+## 2. 넘기기
+- Git 초기화 후 새 작업은 `gusta taste show --defaults`의 VISION과 확정 취향(프로젝트 → 전역)을 함께 넘긴다. 명시한 요청과 SSOT가 우선이다. 사용자가 방향을 고르면 [이유 확인과 취향 승격](references/taste.md)을 따른다.
+- 이 파일이 `.agents/skills`에 있으면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.agents/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에도 같은 경로를 넘긴다.
+- `.codex/skills`에서 열었다면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.codex/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에 맡길 때도 해당 경로를 넘긴다.
+- 그 밖에는 Skill 도구로 `gusta-<name>`에 요청을 넘긴다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.
+- 이 스킬을 부른 대화가 조정자다. 별도 조정자를 띄우지 않는다. gusta-start로 넘겼으면 이 대화가 시작 대화다.

@@ -15,7 +15,7 @@
 - **검증**: 정본은 `skills/gusta-start/references/verification.md`다. 구현은 항상 하위 브랜치에서, gusta-start·두 self-improve는 전용 worktree에서 한다. 자동 E2E는 제품 단계 production에만 있고 CI에서만 돈다. 실제 수행한 acceptance·증거·미실행만 보고한다.
 
 ## 이 저장소
-새 checkout에 GUSTA 스킬이 없으면 루트에서 `node ./bin/gusta.mjs install`로 설치한다. `skills/`를 고친 뒤에도 같은 명령으로 로컬 사본을 갱신하고 `node ./bin/gusta.mjs check`로 확인한다.
+`skills/`를 고치면 루트에서 `node ./bin/gusta.mjs install`로 설치 사본을 갱신하고 `node ./bin/gusta.mjs check`로 확인한다. 변경된 `.agents/`·`.claude/skills/`의 GUSTA 파일과 `.gusta-lock.json`을 함께 커밋한다.
 
 프로덕트 엔지니어용 kit GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
 

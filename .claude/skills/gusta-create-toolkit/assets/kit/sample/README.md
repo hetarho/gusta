@@ -1,0 +1,1 @@
+<fill: delete this file once the sample is built. Copy `spec/FORMAT.md` of a gusta project into `spec/`. Add the least code that stands for what a project already has when it installs the kit — the things the foundation task lists under "Needs from the project" — so every task has something real to read, call and check against.>

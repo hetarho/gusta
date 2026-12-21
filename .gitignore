@@ -8,11 +8,3 @@ coverage/
 /bin/native/
 
 /dist/
-
-# Local copies installed from skills/ for this checkout and GUSTA worktrees.
-/.gusta-lock.json
-/.agents/skills/gusta/
-/.agents/skills/gusta-yammy/
-/.agents/gusta/gusta-*/
-/.claude/skills/gusta/
-/.claude/skills/gusta-*/
