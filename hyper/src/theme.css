@@ -54,3 +54,27 @@
   .composer > div { @apply flex items-end gap-2; }
   .composer textarea { @apply min-w-0 flex-1 resize-y; }
 }
+
+@layer components {
+  .room-tabs { @apply flex gap-2 border-b border-edge px-3; }
+  .room-tabs button { @apply flex-1 border-b-2 border-transparent text-sm text-muted; }
+  .room-tabs button[aria-pressed="true"] { @apply border-accent text-accent; }
+  .message-list { @apply space-y-3 px-3 pt-3; }
+  .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-3 py-2; overflow-wrap: anywhere; }
+  .message { @apply space-y-2 bg-canvas; }
+  .owner-message { @apply ml-auto w-fit max-w-[90%] bg-edge; }
+  .message p { white-space: pre-wrap; }
+  .message pre { @apply overflow-x-auto rounded-lg bg-panel p-2; }
+  .message ol, .chat-card ol { @apply list-decimal pl-5; }
+  .message ul, .chat-card ul { @apply list-disc pl-5; }
+  .code-chip { @apply rounded bg-edge px-1 text-accent; }
+  .chat-card { @apply mx-3 mt-3 space-y-1 text-sm; }
+  .chat-card progress { @apply block w-full; }
+  .chat-card [aria-current="step"] { @apply text-accent; }
+  .chat-actions { @apply flex flex-wrap gap-2; }
+  .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-11 items-center rounded-lg px-2; }
+  .chat-actions a, .chat-card > a { @apply text-accent underline; }
+  .chat-input { @apply sticky bottom-0 mt-auto bg-panel; }
+  .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-sm; }
+  .run-band p { @apply text-muted; }
+}

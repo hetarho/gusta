@@ -1,4 +1,5 @@
 import contract from '@contract';
+import type { ChatFrame } from '../chat/reduce';
 
 export const { routes } = contract;
 const [lobby, room, system] = contract.streams;
@@ -9,15 +10,22 @@ export const roomStream = (id: string) => room.replace('<projectId>', id);
 const roomStates = ['idle', 'working', 'question', 'locked', 'stopped'] as const;
 export type RoomState = typeof roomStates[number];
 export type Room = { id: string; name: string; state: RoomState; status: string };
-export type Notice = { project: { id: string; name: string }; summary: string };
+export type Notice = {
+  project: { id: string; name: string } | null;
+  summary: string;
+  id?: number;
+  at?: string;
+  kind?: string;
+  links?: { room?: string | null; report?: string; previews?: (string | { url: string; name?: string })[] };
+};
 export type Connection = 'connecting' | 'online' | 'lost';
 export type Session = { paired: boolean; language?: string };
 export type PairResult = { paired?: boolean; error?: string; triesLeft?: number; remaining?: number };
-type Payloads = { rooms: Room | Room[] | { rooms: Room[] }; notice: Notice };
+type Payloads = { rooms: Room | Room[] | { rooms: Room[] }; notice: Notice; frame: ChatFrame };
 export type HyperEvent = {
   [Kind in keyof Payloads]: { id: number; stream: string; kind: Kind; data: Payloads[Kind] }
 }[keyof Payloads] | {
-  id: number; stream: string; kind: 'frame' | 'previews' | 'accounts' | 'connection'; data: unknown;
+  id: number; stream: string; kind: 'previews' | 'accounts' | 'connection'; data: unknown;
 };
 
 export interface Transport {

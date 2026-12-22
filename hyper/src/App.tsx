@@ -4,6 +4,9 @@ import type { createStore } from './app/store';
 import { t } from './i18n/strings';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
+import { Lobby } from './screens/Lobby';
+import { Room } from './screens/Room';
+import { Chat } from './chat/Chat';
 
 const EDGE_WIDTH = 24;
 const BACK_DISTANCE = 72;
@@ -14,7 +17,6 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
   const { lang, view } = state;
   const conversation = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
-  const draft = view ? state.drafts[view.stream] ?? '' : '';
   const room = view?.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
 
   useEffect(() => {
@@ -61,18 +63,17 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
                       {room && <p>{room.status || t(lang, room.state)}</p>}
                     </div>
                   </header>
-                  <form className="composer" onSubmit={(event) => { event.preventDefault(); void store.send(view); }}>
-                    {state.sendError && <p className="error" role="alert">{t(lang, 'sendError')}</p>}
-                    <label htmlFor="draft">{t(lang, 'draft')}</label>
-                    <div>
-                      <textarea id="draft" rows={2} value={draft}
-                        onChange={(event) => store.editDraft(view.stream, event.target.value)} />
-                      <button className="primary" disabled={!draft.trim() || state.connection !== 'online' ||
-                        state.sending || Boolean(view.id && room?.state !== 'idle')}>
-                        {t(lang, 'send')}
-                      </button>
-                    </div>
-                  </form>
+                  {view.id ? (
+                    <Room key={view.stream} lang={lang}
+                      chat={<Chat store={store} state={state} view={view} room={room} reduceMotion={Boolean(reduceMotion)} />}
+                      summary={state.conversations[view.stream]?.report}
+                      report={state.notices.find((notice) => notice.project?.id === view.id && notice.links?.report)?.links?.report} />
+                  ) : (
+                    <>
+                      <Lobby lang={lang} notices={state.notices} open={store.navigate} />
+                      <Chat store={store} state={state} view={view} reduceMotion={Boolean(reduceMotion)} />
+                    </>
+                  )}
                 </motion.section>
               ) : (
                 <motion.div key="home">

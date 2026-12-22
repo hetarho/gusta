@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react';
+
+const TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g;
+const LIST = /^(?:([-*])|\d+\.)\s+(.+)$/;
+
+export type ChipActions = { copy?: (text: string) => void; fill?: (text: string) => void };
+
+function inline(text: string, actions?: ChipActions): ReactNode[] {
+  return text.split(TOKEN).map((part, key) => {
+    if (part.startsWith('`') && part.endsWith('`')) {
+      const value = part.slice(1, -1);
+      const action = /^\/\w/.test(value) ? actions?.fill : /^gusta\b/.test(value) ? actions?.copy : undefined;
+      return action ? <button type="button" className="code-chip" key={key} onClick={() => action(value)}><code>{value}</code></button>
+        : <code className="code-chip" key={key}>{value}</code>;
+    }
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    const link = /^\[([^\]]+)\]\([^)]+\)$/.exec(part);
+    return link ? <span key={key}>{link[1]}</span> : part;
+  });
+}
+
+export function formatText(text: string, actions?: ChipActions): ReactNode[] {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const blocks: ReactNode[] = [];
+  for (let index = 0; index < lines.length;) {
+    const line = lines[index++];
+    if (!line.trim()) continue;
+    const key = index;
+    const heading = /^#{1,6}\s+(.+)$/.exec(line);
+    const item = LIST.exec(line);
+    if (line.startsWith('```')) {
+      const code = [];
+      while (index < lines.length && !lines[index].startsWith('```')) code.push(lines[index++]);
+      if (index < lines.length) index++;
+      blocks.push(<pre key={key}><code>{code.join('\n')}</code></pre>);
+    } else if (heading) {
+      blocks.push(<h3 key={key}>{inline(heading[1], actions)}</h3>);
+    } else if (item) {
+      const List = item[1] ? 'ul' : 'ol';
+      const items = [item[2]];
+      while (index < lines.length) {
+        const next = LIST.exec(lines[index]);
+        if (!next || Boolean(next[1]) !== Boolean(item[1])) break;
+        items.push(next[2]);
+        index++;
+      }
+      blocks.push(<List key={key}>{items.map((value, n) => <li key={n}>{inline(value, actions)}</li>)}</List>);
+    } else {
+      const paragraph = [line];
+      while (index < lines.length && lines[index].trim() && !/^(?:```|#{1,6}\s)/.test(lines[index]) &&
+        !LIST.test(lines[index])) paragraph.push(lines[index++]);
+      blocks.push(<p key={key}>{inline(paragraph.join('\n'), actions)}</p>);
+    }
+  }
+  return blocks;
+}

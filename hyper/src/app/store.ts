@@ -1,11 +1,12 @@
 import {
   HttpError, lobbyStream, roomStream, routes, systemStream,
-  type Connection, type HyperEvent, type PairResult, type Room, type Session, type Transport,
+  type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
 } from '../api/transport';
+import { emptyConversation, reduceConversation, type Conversation, type InputFrame } from '../chat/reduce';
 import { language, type Language } from '../i18n/strings';
 
-type View = { stream: string; id?: string; title?: string };
-type State = {
+export type View = { stream: string; id?: string; title?: string };
+export type State = {
   phase: 'loading' | 'unavailable' | 'pair' | 'home';
   lang: Language;
   connection: Connection;
@@ -17,7 +18,9 @@ type State = {
   pairError: PairResult | null;
   pairing: boolean;
   sending: boolean;
-  sendError: boolean;
+  sendError: boolean | string;
+  conversations: Record<string, Conversation>;
+  notices: Notice[];
 };
 
 const roomList = (data: Room[] | { rooms: Room[] }) => Array.isArray(data) ? data : data.rooms;
@@ -35,6 +38,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     phase: 'loading', lang: 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
+    conversations: {}, notices: [],
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -84,7 +88,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cursor = 0;
     results.clear();
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
-      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false });
+      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [] });
   }
 
   function onEvent(event: HyperEvent) {
@@ -99,12 +103,41 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // Reopen outside the stream callback, including for synchronous test/mock transports.
       queueMicrotask(() => { if (state.phase === 'home') subscribeEvents(); });
     }
+    if (event.kind === 'frame' && event.data) {
+      const { stream, data } = event;
+      const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data);
+      set({ conversations: { ...state.conversations, [stream]: conversation } });
+    }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
+      addNotices([{ ...event.data, id: event.id }]);
       set({ latestNotice: event.data.summary });
+      if (!event.data.project) return;
       const stream = roomStream(event.data.project.id);
       results.set(stream, event.id);
       if (state.view?.stream === stream) markRead(stream);
       updateUnread();
+    }
+  }
+
+  function addNotices(items: Notice[]) {
+    const key = (notice: Notice) => notice.at
+      ? JSON.stringify([notice.project?.id, notice.at, notice.kind, notice.summary])
+      : String(notice.id);
+    const notices = [...new Map([...items, ...state.notices].map((notice) => [key(notice), notice])).values()]
+      .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (b.id ?? 0) - (a.id ?? 0));
+    set({ notices, latestNotice: notices[0]?.summary ?? state.latestNotice });
+  }
+
+  async function loadNotices() {
+    const current = generation;
+    try {
+      const data = await transport.get<Notice[] | { notices: Notice[] }>(routes.notices.path);
+      if (current === generation) {
+        const notices = Array.isArray(data) ? data : data?.notices;
+        if (Array.isArray(notices)) addNotices(notices);
+      }
+    } catch (error) {
+      if (current === generation && error instanceof HttpError && error.status === 401) unpair();
     }
   }
 
@@ -169,22 +202,39 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  async function send(view: View) {
-    const draft = state.drafts[view.stream] ?? '';
-    if (state.phase !== 'home' || state.connection !== 'online' || state.sending || !draft.trim()) return;
-    if (view.id && state.rooms.find(({ id }) => id === view.id)?.state !== 'idle') return;
+  async function postFrame(view: View, frame: InputFrame) {
+    if (state.phase !== 'home' || state.connection !== 'online' || state.sending) return false;
     const current = generation;
     const path = view.id ? routes.roomFrame.path.replace(':id', encodeURIComponent(view.id)) : routes.lobbyFrame.path;
     set({ sending: true, sendError: false });
     try {
-      await transport.post(path, { type: 'send', text: draft.trim() });
-      if (current === generation && state.drafts[view.stream] === draft) editDraft(view.stream, '');
+      await transport.post(path, frame);
+      return current === generation;
     } catch (error) {
-      if (current !== generation) return;
+      if (current !== generation) return false;
       if (error instanceof HttpError && error.status === 401) unpair();
-      else set({ sendError: true });
+      else if (error instanceof HttpError && error.status === 409) {
+        const conflict = error.data as { state?: Room['state']; status?: string } | null;
+        const currentRoom = state.rooms.find(({ id }) => id === view.id);
+        if (currentRoom && conflict?.state) {
+          set({ rooms: state.rooms.map((room) => room === currentRoom
+            ? { ...room, state: conflict.state!, status: conflict.status ?? '' } : room) });
+        }
+        set({ sendError: conflict?.status || true });
+      } else set({ sendError: true });
+      return false;
     } finally {
       if (current === generation) set({ sending: false });
+    }
+  }
+
+  async function send(view: View) {
+    const draft = state.drafts[view.stream] ?? '';
+    const conversation = state.conversations[view.stream];
+    if (!draft.trim() || conversation?.active || conversation?.run) return;
+    if (view.id && state.rooms.find(({ id }) => id === view.id)?.state !== 'idle') return;
+    if (await postFrame(view, { type: 'send', text: draft.trim() }) && state.drafts[view.stream] === draft) {
+      editDraft(view.stream, '');
     }
   }
 
@@ -193,7 +243,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, send, editDraft,
+    start, pair, send, editDraft, postFrame,
     stop() { generation++; disconnect(); },
     getState: () => state,
     subscribe(listener: () => void) {
@@ -204,6 +254,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (view) markRead(view.stream);
       set({ view, sendError: false });
       updateUnread();
+      if (view?.stream === lobbyStream) void loadNotices();
     },
   };
 }

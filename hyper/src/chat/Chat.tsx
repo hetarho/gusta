@@ -1,0 +1,44 @@
+import { motion } from 'motion/react';
+import type { createStore, State, View } from '../app/store';
+import type { Room } from '../api/transport';
+import { t } from '../i18n/strings';
+import { Composer } from './Composer';
+import { Messages } from './Messages';
+import { Plan } from './Plan';
+import { Question } from './Question';
+import { RunBand } from './RunBand';
+import { emptyConversation } from './reduce';
+
+export function Chat({ store, state, view, room, reduceMotion }: {
+  store: ReturnType<typeof createStore>; state: State;
+  view: View; room?: Room; reduceMotion: boolean;
+}) {
+  const { lang } = state;
+  const conversation = state.conversations[view.stream] ?? emptyConversation;
+  const blocked = state.connection !== 'online' || state.sending;
+  const locked = room?.state === 'locked' || Boolean(conversation.run);
+  const fill = (text: string) => store.editDraft(view.stream, text);
+  const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
+  return (
+    <>
+      <Messages lang={lang} conversation={conversation} actions={{ copy, fill }} />
+      {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
+      <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
+        disabled={blocked || locked || conversation.active} fill={fill}
+        decide={(id, approve) => void store.postFrame(view, { type: 'decision', id, approve })} />
+      <motion.div layout={!reduceMotion} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
+        {locked ? (
+          <>
+            {state.sendError && <p className="error" role="alert">
+              {typeof state.sendError === 'string' ? state.sendError : t(lang, 'sendError')}
+            </p>}
+            <RunBand lang={lang} status={conversation.run?.status} disabled={blocked}
+              stop={() => void store.postFrame(view, { type: 'stopRun' })} />
+          </>
+        ) : <Composer lang={lang} draft={state.drafts[view.stream] ?? ''} error={state.sendError} edit={fill}
+          disabled={blocked || conversation.active || Boolean(view.id && room?.state !== 'idle')}
+          send={() => void store.send(view)} />}
+      </motion.div>
+    </>
+  );
+}
