@@ -16,7 +16,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node --test",
+    "test": "node --test --import ./test/helpers/hermetic-env.mjs",
     "build:native": "node scripts/build-native.mjs",
     "test:native": "cargo test --locked --manifest-path native/Cargo.toml && npm run build:native && node --test test/native.test.mjs",
     "validate": "node ./bin/gusta.mjs validate --allow-empty",
