@@ -44,9 +44,29 @@ import { fileURLToPath } from 'node:url'
  * @property {() => number} clock milliseconds, like Date.now
  * @property {object} deps injected outside world
  *
- * A service module exports `create(context)`, which returns its service object, and optionally
- * `routes(context, service)`, which returns `{method, path, local?, handler}[]`.
- * A local route answers JSON. A refusal is a non-2xx status with `{error: string}`.
+ * @typedef {object} HyperRequest
+ * @property {{[name: string]: string}} params URL-decoded `:name` segments of the route path
+ * @property {URLSearchParams} query
+ * @property {any} body the parsed JSON body, undefined when the request has none
+ *
+ * @typedef {(request: HyperRequest) => any} HyperHandler
+ *   Returns the JSON value of a 200 answer, or a promise of it. undefined answers 204 without a body.
+ *   To refuse, throw an Error with an integer `statusCode` from 400 to 499 and optional `data`, an object:
+ *   `throw Object.assign(new Error('The room is working.'), { statusCode: 409, data: { state: 'working' } })`
+ *   answers 409 with `{...data, error: message}`. Any other throw answers 500 with a fixed `{error}`
+ *   that does not carry the thrown message.
+ *   The server checks pairing, the local token, the host and the body size before it calls a handler.
+ *
+ * @typedef {object} HyperRoute
+ * @property {'GET' | 'POST' | 'DELETE'} method a local route uses GET or POST, the two callLocal sends
+ * @property {string} path one of CONTRACT.routes or CONTRACT.localRoutes
+ * @property {boolean} [local] true for a `/local/` route
+ * @property {HyperHandler} handler
+ *
+ * A service module exports `create(context)`, which returns its service object or a promise of it, and
+ * optionally `routes(context, service)`, which returns HyperRoute[].
+ * A service that holds a listener, a timer or a child process also has `dispose()`. The server awaits it
+ * once at shutdown, in reverse SERVICES order. It is not `close(id)`, which ends one room or preview.
  */
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url))

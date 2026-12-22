@@ -82,7 +82,9 @@ function controlEndpoint(control) {
 // Calls a /local/ route of the running server: GET without a body, POST with one. Returns its JSON.
 // The token goes straight to the recorded IP literal. An own agent never uses a proxy, node:http follows
 // no redirect, and unlike the global fetch it refuses no port.
-export async function callLocal(path, body, { env = process.env, request = http.request } = {}) {
+// There is no default time limit, because adding a project can clone for minutes. A caller that must not
+// wait for a hung server passes a `signal`, such as AbortSignal.timeout(ms).
+export async function callLocal(path, body, { env = process.env, request = http.request, signal } = {}) {
   const t = translator(await readUiLanguage())
   let server
   try { server = JSON.parse(await readFile(serverFile(env), 'utf8')) }
@@ -103,6 +105,7 @@ export async function callLocal(path, body, { env = process.env, request = http.
     method: body === undefined ? 'GET' : 'POST',
     headers: { [LOCAL_TOKEN_HEADER]: server.localToken, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     agent: new http.Agent(),
+    signal,
   }
   let response
   try {

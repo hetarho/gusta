@@ -159,3 +159,15 @@ test('a real call reaches the listener without the proxy of the environment', as
   assert.deepEqual(control.requests, [['POST', '/local/status', `127.0.0.1:${control.port}`, 'secret']])
   assert.deepEqual(proxy.requests, [])
 })
+
+test('a signal ends a call to a server that hangs before or during its answer', { timeout: 10000 }, async t => {
+  const { env, save } = await serverState(t)
+  for (const start of [() => {}, response => response.write('{"ok":')]) {
+    const server = http.createServer((request, response) => start(response))
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    t.after(() => server.closeAllConnections())
+    t.after(() => server.close())
+    await save({ control: { host: '127.0.0.1', port: server.address().port }, localToken: 'secret' })
+    await assert.rejects(callLocal('/local/status', undefined, { env, signal: AbortSignal.timeout(100) }))
+  }
+})
