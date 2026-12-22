@@ -1,5 +1,24 @@
 # Changelog
 
+## VS Code 0.3.19
+
+Released: 2026-12-22.
+
+- Chat answers show headings, numbered and bulleted lists, and link text instead of raw `###`, `1.` and `[text](url)` markup. Commands appear as chips. Clicking a `gusta …` command copies it. Clicking a slash command such as `/gusta-yammy …` puts it in the message box for you to send. Nothing in an answer runs when you click it.
+- If a project has no AI tools set (`agents`), a Yammy request opens a sheet before anything is sent. Choose the tools in the order to use them, the Yammy scope, and whether to save for this project or all projects. **Save and send** then sends the same request. Before this, the coordinator used a whole turn to report the missing setting and listed commands to type. Needs GUSTA 0.24.6 on the project machine.
+- When the coordinator stops because a request needs a different setting, such as a wider Yammy scope, a card under its answer shows the current and suggested values. **Change and run again** opens the sheet with the suggestion selected and sends the request again after you save. Needs GUSTA 0.24.6.
+- During multi-step work, chat shows the coordinator's plan with the current step and a percentage. It also shows how many tasks are integrated, running, in review or blocked, and which check is running, how much output it has produced and how long it has been quiet. Needs GUSTA 0.24.6.
+- **Install skills** in chat installs for the coordinator you selected, in the project folder the chat uses. It also repairs a missing Yammy entry when skills are already installed, and Yammy can retry without reconnecting.
+
+## 0.24.6
+
+Released: 2026-12-22.
+
+- The chat server behind VS Code (`gusta chat --stdio`) holds a Yammy request while `agents` is unset. It saves `agents` and `yammy-level` from the chat sheet to the project or global settings, accepts no other keys and validates values like `gusta vibe settings`.
+- A chat coordinator that stops on a setting can leave a suggestion in the turn's private folder. Chat shows it only after checking the key and value.
+- Chat coordinators keep a short plan in the turn's private folder. Work runs and checks report bounded counts there, so chat shows progress while a coordinator waits on a long command. Check output and command lines stay private.
+- Chat installs skills for the selected coordinator at the chat's project root.
+
 ## VS Code 0.3.18
 
 Released: 2026-12-22.
