@@ -26,6 +26,7 @@ gusta-kind: sessions
 - 261222 suggest T028: 최종 관문 수리 태스크(T027·T028)가 둘 다 Failed tests: [] 로 만들어졌다 — 로그에는 Node 테스트 러너의 '✖ <이름>' 줄이 있었지만 src/vibe-check.mjs의 실패 줄 인식이 FAIL·✕·×·not ok만 보고 ✖(U+2716)를 보지 않는다. 추천안: ✖ 줄을 실패 이름으로 인식하고 회귀 테스트를 더한다(수리 단위가 로그를 다시 뒤지지 않고, timeout 재실행도 이름을 받는다). 대안: npm test 리포터를 TAP으로 바꾼다. T028 범위 밖이라 고치지 않았다.
 
 ## log
+- 261222 gusta-create-task ARCH HYPER start
 - 261222 gusta-create-ssot HYPER r1: 14 decisions, 0 open
 - 261222 gusta-create-ssot HYPER start
 - 261222 gusta-update-ssot ARCH r7: ARCH-2✎ ARCH-5✎ ARCH-17✎ separate web client
@@ -45,4 +46,3 @@ gusta-kind: sessions
 - 261222 T027 done
 - 261222 T018 done
 - 261222 T017 done
-- 261222 T016 done
