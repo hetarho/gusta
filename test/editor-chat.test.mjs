@@ -9,6 +9,7 @@ import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { cli, fixture, commit, execute, checkFile } from './helpers/work-fixture.mjs'
 import { globalSettingsFile, vibeSettings } from '../src/settings.mjs'
+import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH } from '../src/agent-policy.mjs'
 import { installSkills } from '../src/installer.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
@@ -556,6 +557,8 @@ test('a Yammy request waits for agents, starts no turn and proceeds unchanged on
   await fakeCoordinator(root, 'agy')
   await writeFile(path.join(root, 'bin/codex'), `#!${process.execPath}\nconsole.log('old private build')`, { mode: 0o755 })
   await installSkills({ targetRoot: root })
+  // The default is a policy. Only a SETTINGS line that still reads `?` holds a request.
+  await vibeSettings({ root, set: ['agents=?'] })
   const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits' })
   t.after(() => session.dispose())
   const send = text => session.receive({ type: 'send', text })
@@ -598,7 +601,7 @@ test('setup saves only its two settings, to the chosen place, and never during a
     await session.receive({ type: 'saveSetup', request: 1, global: false, ...fields })
     return events.at(-1)
   }
-  for (const fields of [{}, { push: 'true' }, { agents: 'claude', push: 'true' }, { agents: 'claude,other' }, { agents: ['claude'] },
+  for (const fields of [{}, { push: 'true' }, { agents: 'claude', push: 'true' }, { agents: 'x'.repeat(MAX_POLICY_LENGTH + 1) }, { agents: 'claude\ncodex' }, { agents: ['claude'] },
     { agents: 'claude', yammyLevel: 'everything' }, { yammyLevel: ['ux'] }, { agents: 'claude', global: 'yes' }]) {
     const reply = await save(fields)
     assert.ok(reply.type === 'setup' && reply.error && !reply.saved, JSON.stringify(fields))
@@ -653,7 +656,7 @@ $&`))
   assert.equal(await answer('plain'), undefined)
   assert.equal(await answer('suggest yammy-level performance'), undefined)
   assert.equal(await answer('suggest land main'), undefined)
-  assert.equal((await answer('suggest agents claude')).current, '?')
+  assert.equal((await answer('suggest agents claude')).current, DEFAULT_AGENTS_POLICY)
   await vibeSettings({ root, set: ['agents=claude, codex'] })
   assert.equal(await answer('suggest agents claude,codex'), undefined)
   assert.doesNotMatch(JSON.stringify(events.filter(event => event.type === 'history')), /unique reason/)

@@ -42,7 +42,7 @@ gusta-registered: true
 | T024 | Show the policy sheet, the Yammy run band and its summary card in Chat | ARCH | T022 T023 | todo |
 | T025 | Update the skills and FORMAT for the agents policy and user-requested settings | ARCH | T015 | todo |
 | T026 | Update the CLI, autopilot and design notes for the agents policy and the single Chat session | ARCH | T018 T019 T022 | todo |
-| T027 | Fix phase 1 gate failure | ARCH | - | todo |
+| T027 | Fix phase 1 gate failure | ARCH | - | doing@261222.chat1222 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

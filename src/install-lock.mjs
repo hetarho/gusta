@@ -15,6 +15,9 @@ import path from 'node:path'
 const ABANDONED = 5 * 60_000
 // A turn is created a moment before its installer writes who it is.
 const UNWRITTEN = 10_000
+// Installers that give up their numbers for each other's would chase one another upward.
+// Each waits a random moment before it takes a number again: twice as long each time, up to this many ms.
+const STAGGER = 256
 const alive = pid => { try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' } }
 
 // Beside the global settings (globalSettingsFile). No package import: the CLI loads this with
@@ -49,7 +52,8 @@ async function left(file, limit) {
 }
 
 async function take(dir, mine, list) {
-  for (;;) {
+  for (let again = 0; ; again++) {
+    if (again) await new Promise(resolve => setTimeout(resolve, Math.random() * Math.min(2 ** again, STAGGER)))
     const number = Math.max(0, ...numbers(await list(dir))) + 1
     const file = path.join(dir, String(number))
     let handle
