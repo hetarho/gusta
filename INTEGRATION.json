@@ -63,10 +63,11 @@
       "branch": "gusta-session-start-chat1222-e5d64837",
       "head": "249cee48932a53ce40f453a311df120b1db97aec",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-22T05:03:43.498Z",
+      "status": "withdrawn",
+      "at": "2026-12-22T05:03:46.269Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "handed to sketch; no commits"
     },
     "a5bf18d1972f24ceafa56115": {
       "id": "a5bf18d1972f24ceafa56115",
