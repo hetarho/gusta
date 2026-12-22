@@ -138,7 +138,7 @@ test('selection and errors remain readable on resize, and control sequences are 
   ui.page.message = 'error \x1b[2J from file'
   const output = renderMenu(ui, { columns: 54, rows: 15, color: false })
   assert.ok(output.split('\n').length <= 15)
-  assert.match(output, /› agents/)
+  assert.ok(output.includes(`› ${ui.page.items.at(-1).label}`))
   assert.match(output, /error .*from file/)
   assert.doesNotMatch(output, /\x1b\[2J/)
   await keys(ui, 'escape')
@@ -321,4 +321,14 @@ test('Track work works with coordination off and answers a live question only af
   assert.equal(board.attempts[0].directive.note, 'json')
   assert.equal(board.attempts[0].status, 'doing')
   await assert.rejects(calls(), { code: 'ENOENT' })
+})
+
+test('hyper entry leaves the menu with the selected root', async t => {
+  const root = await project(t)
+  const ui = await createMenu({ targetRoot: root })
+  ui.page.filter('/hyper')
+  await keys(ui, 'return')
+  assert.equal(ui.hyperRoot, root)
+  assert.equal(ui.done, true)
+  assert.equal(ui.launch, undefined)
 })

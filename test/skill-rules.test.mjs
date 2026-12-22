@@ -8,8 +8,9 @@ const HEADING = '## 공통 규칙 (모든 spec 스킬)'
 // Only sketch and architecture can start a spec from scratch.
 const EXCEPTIONS = { 1: ['gusta-create-architecture', 'gusta-sketch'] }
 // Skills that write no spec documents carry no common rules: the router only picks a skill, the four meta skills
-// work on this skill set itself, and the toolkit author reads a project to write a package outside it.
-const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-config', 'gusta-init', 'gusta-update', 'gusta-create-toolkit']
+// work on this skill set itself, the toolkit author reads a project to write a package outside it, and the
+// hyper assigner only hands a request to a project.
+const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-config', 'gusta-init', 'gusta-update', 'gusta-create-toolkit', 'gusta-hyper']
 
 async function commonRules() {
   const result = new Map()
@@ -32,7 +33,7 @@ async function commonRules() {
 // Only the two public entries are typed by a person.
 test('진입점은 gusta와 gusta-yammy 두 개이며 나머지 스킬은 내부용이다', async () => {
   const names = (await readdir(skillsRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-  assert.equal(names.length, 23); assert.ok(names.includes('gusta') && names.includes('gusta-yammy'))
+  assert.equal(names.length, 24); assert.ok(names.includes('gusta') && names.includes('gusta-yammy'))
   for (const name of names) {
     const head = (await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8')).match(/^---\n([\s\S]*?)\n---\n/)[1]
     assert.match(head, new RegExp(`^name: ${name}\\ndescription: >-\\n`), `${name}: name이 첫 키, description은 블록`)

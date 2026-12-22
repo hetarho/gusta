@@ -1,0 +1,297 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { callLocal } from '../src/hyper-cli.mjs'
+import { CONTRACT, serverFile, SERVICES } from '../src/hyper-contract.mjs'
+import { pairingCLI } from '../src/hyper-pairing.mjs'
+import { createHyperServer, SERVER } from '../src/hyper-server.mjs'
+
+const refusal = (statusCode, data) => Object.assign(new Error('refused'), { statusCode, data })
+
+function folder(t) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-server-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
+// `services` maps a SERVICES name to a fake module. No real service module is loaded.
+async function start(t, { dir = folder(t), settings, services = {}, deps } = {}) {
+  const env = { XDG_STATE_HOME: dir }
+  const logs = []
+  const server = await createHyperServer({
+    env, root: dir,
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', ...settings },
+    deps: {
+      loadModule: async specifier => services[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null,
+      clientDist: path.join(dir, 'dist'), log: text => logs.push(text), ...deps,
+    },
+  })
+  t.after(() => server.close())
+  const recorded = () => JSON.parse(readFileSync(serverFile(env), 'utf8'))
+  // node:http, because fetch does not let a caller choose Host.
+  const open = (method, target, { headers = {}, body } = {}) => new Promise((resolve, reject) => {
+    http.request({ ...server.control, method, path: target, agent: false, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers } }, resolve)
+      .on('error', reject).end(body === undefined || typeof body === 'string' ? body : JSON.stringify(body))
+  })
+  const call = async (...args) => {
+    const response = await open(...args)
+    let text = ''
+    for await (const chunk of response) text += chunk
+    return { status: response.statusCode, headers: response.headers, text, json: () => JSON.parse(text) }
+  }
+  const pair = async () => {
+    const { code } = await callLocal('/local/pair-code', {}, { env })
+    const response = await call('POST', '/api/pair', { body: { code } })
+    assert.equal(response.status, 200)
+    return { cookie: response.headers['set-cookie'][0].split(';')[0] }
+  }
+  return { server, env, dir, logs, recorded, open, call, pair }
+}
+
+// Reads a stream until it holds `count` events.
+async function events(response, count) {
+  let text = ''
+  for await (const chunk of response) {
+    text += chunk
+    const found = [...text.matchAll(/^id: (\d+)\ndata: (.*)\n\n/gm)]
+    if (found.length >= count) return found.map(([, id, data]) => ({ id: Number(id), event: JSON.parse(data) }))
+  }
+  throw new Error('the stream ended early')
+}
+
+test('an unpaired device gets 401 from every route but session and pair', async t => {
+  let calls = 0
+  const { events, session, pair: pairRoute, ...rest } = CONTRACT.routes
+  const projects = { create: () => ({}), routes: () => Object.values(rest).map(route => ({ ...route, handler: () => { calls++; return { secret: true } } })) }
+  const { call, pair } = await start(t, { services: { projects } })
+  for (const { method, path: route } of [...Object.values(rest), events, { method: 'GET', path: '/api/none' }, { method: 'GET', path: '/api' }, { method: 'HEAD', path: session.path }]) {
+    const response = await call(method, route.replace(':id', 'x'))
+    assert.equal(response.status, 401, `${method} ${route}`)
+    assert.ok(!response.text.includes('secret'))
+  }
+  assert.equal(calls, 0)
+  assert.deepEqual((await call('GET', session.path)).json(), { paired: false, language: 'en' })
+  assert.equal((await call(pairRoute.method, pairRoute.path, { body: { code: '000000' } })).status, 403)
+
+  const headers = await pair()
+  assert.deepEqual((await call('GET', '/api/rooms', { headers })).json(), { secret: true })
+  assert.equal((await call('GET', session.path, { headers })).json().paired, true)
+  assert.equal((await call('GET', '/api/none', { headers })).status, 404)
+  assert.equal((await call('DELETE', '/api/rooms', { headers })).status, 405)
+})
+
+test('handlers get decoded input, and their refusals and failures answer as the contract says', async t => {
+  const rooms = {
+    create: ({ services }) => ({ first: services.projects }),
+    routes: (context, service) => [
+      { ...CONTRACT.routes.roomFrame, handler: ({ params, query, body }) => {
+        if (body?.refuse) throw refusal(409, { state: 'working' })
+        if (body?.fail) throw new Error('body text')
+        return { params, q: query.get('q'), body: body ?? null, first: service.first }
+      } },
+      { ...CONTRACT.routes.rooms, handler: () => undefined },
+    ],
+  }
+  const { call, pair, logs } = await start(t, { services: { rooms, projects: { create: async () => 'projects' } } })
+  const headers = await pair()
+  const post = (body, more) => call('POST', '/api/rooms/a%2Fb/frame?q=1', { headers: { ...headers, ...more }, body })
+  assert.deepEqual((await post({ a: 1 })).json(), { params: { id: 'a/b' }, q: '1', body: { a: 1 }, first: 'projects' })
+  assert.equal((await post()).json().body, null)
+  assert.equal((await call('GET', '/api/rooms', { headers })).status, 204)
+  const refused = await post({ refuse: true })
+  assert.deepEqual([refused.status, refused.json()], [409, { state: 'working', error: 'refused' }])
+  const failed = await post({ fail: true })
+  assert.equal(failed.status, 500)
+  assert.ok(!(failed.text + logs.join('')).includes('body text'))
+  assert.match(logs.join(''), /POST \/api\/rooms\/:id\/frame failed: Error/)
+  assert.equal((await post('{')).status, 400)
+  assert.equal((await post('a=1', { 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await post('x', { 'content-length': SERVER.maxBodyBytes + 1 })).status, 413)
+  assert.equal((await call('POST', '/api/rooms/%zz/frame', { headers, body: {} })).status, 400)
+})
+
+test('a service cannot mount outside its plane or replace a route, and a failed start leaves nothing', async t => {
+  for (const route of [{ method: 'GET', path: '/local/x' }, { method: 'GET', path: '/api/x', local: true }, CONTRACT.routes.pair]) {
+    const dir = folder(t)
+    let disposed = 0
+    const previews = { create: () => ({ dispose: () => { disposed++ } }), routes: () => [{ ...route, handler() {} }] }
+    await assert.rejects(start(t, { dir, services: { previews } }), /Route/)
+    assert.equal(disposed, 1)
+    assert.ok(!existsSync(serverFile({ XDG_STATE_HOME: dir })))
+  }
+})
+
+test('the stream replays after Last-Event-ID and then follows live events in order', { timeout: 10000 }, async t => {
+  const { server, open, call, pair } = await start(t)
+  const { journal } = server.context
+  const headers = await pair()
+  for (const [stream, text] of [['lobby', 1], ['lobby', 2], ['room:a', 3], ['system', 4]]) journal.append(stream, 'frame', { text })
+  const all = await open('GET', '/api/events?after=3', { headers: { ...headers, 'last-event-id': '1' } })
+  assert.equal(all.headers['content-type'], 'text/event-stream')
+  const some = await open('GET', '/api/events?streams=lobby,room:a&after=1', { headers })
+  journal.append('system', 'frame', { text: 5 })
+  journal.append('lobby', 'frame', { text: 'x\ny' })
+  const seen = await events(all, 5)
+  assert.deepEqual(seen.map(({ id }) => id), [2, 3, 4, 5, 6])
+  assert.deepEqual(seen.map(({ event }) => event), journal.since(1))
+  assert.deepEqual((await events(some, 3)).map(({ id }) => id), [2, 3, 6])
+  assert.equal((await call('GET', '/api/events?after=x', { headers })).status, 400)
+})
+
+test('a client that stops reading loses no event', { timeout: 10000 }, async t => {
+  const { server, open, pair } = await start(t)
+  const headers = await pair()
+  const response = await open('GET', '/api/events', { headers })
+  const count = 8
+  for (let i = 0; i < count; i++) server.context.journal.append('lobby', 'frame', 'x'.repeat(300_000))
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.deepEqual((await events(response, count)).map(({ id }) => id), Array.from({ length: count }, (_, i) => i + 1))
+})
+
+test('an open stream gets heartbeats, and one that takes no data is cut', { timeout: 10000 }, async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  let now = Date.now()
+  const { server, open, pair } = await start(t, { deps: { clock: () => now } })
+  const headers = await pair()
+  const response = await open('GET', '/api/events', { headers })
+  t.mock.timers.tick(SERVER.heartbeatMs)
+  assert.equal(String(await new Promise(resolve => response.once('data', resolve))), ':\n\n')
+
+  response.pause()
+  const cut = new Promise(resolve => response.on('error', resolve))
+  for (let i = 0; i < 4; i++) server.context.journal.append('lobby', 'frame', 'x'.repeat(10_000_000))
+  await new Promise(resolve => setTimeout(resolve, 50))
+  now += SERVER.stallMs
+  t.mock.timers.tick(SERVER.heartbeatMs)
+  response.resume()
+  assert.equal((await cut).code, 'ECONNRESET')
+})
+
+test('a paired device survives a restart, and revoking it cuts its stream and its access', { timeout: 10000 }, async t => {
+  const first = await start(t)
+  const headers = await first.pair()
+  await first.server.close()
+  const { call, open, env } = await start(t, { dir: first.dir })
+  assert.equal((await call('GET', '/api/session', { headers })).json().paired, true)
+  const stream = await open('GET', '/api/events', { headers })
+  const ended = new Promise(resolve => stream.on('error', () => {}).on('close', resolve).resume())
+  const { devices } = await callLocal('/local/devices', undefined, { env })
+  assert.equal(devices.length, 1)
+  await callLocal('/local/devices', { revoke: devices[0].id }, { env })
+  await ended
+  assert.equal((await call('GET', '/api/events', { headers })).status, 401)
+  await assert.rejects(callLocal('/local/devices', { revoke: devices[0].id }, { env }), /No paired device/)
+})
+
+test('only the listener address, localhost and the listed names are accepted as host', async t => {
+  const { call, server } = await start(t, { settings: { 'hyper-hosts': 'Box.example, 100.64.0.1' } })
+  const { port } = server.control
+  const status = async (host, target = '/api/session') => (await call('GET', target, { headers: { host } })).status
+  for (const host of [`127.0.0.1:${port}`, 'localhost', `LOCALHOST:${port}`, 'box.example', 'box.example:443', '100.64.0.1']) assert.equal(await status(host), 200, host)
+  for (const host of ['evil.example', '127.0.0.2', 'x.box.example', 'box.example.', 'evil@localhost', 'localhost/x', '[::1]']) {
+    assert.equal(await status(host), 403, host)
+    assert.equal(await status(host, '/'), 403, host)
+  }
+  assert.equal((await call('GET', 'http://evil.example/api/session')).status, 400)
+})
+
+test('a request that changes something is refused from another origin', async t => {
+  const { call } = await start(t, { settings: { 'hyper-hosts': 'box.example' } })
+  const post = async (host, origin, method = 'POST') => (await call(method, '/api/pair', { headers: { host, origin }, body: method === 'POST' ? { code: '000000' } : undefined })).text
+  for (const [host, origin] of [['box.example', 'https://box.example'], ['box.example:443', 'https://box.example'], ['localhost:4600', 'http://localhost:4600']]) {
+    assert.match(await post(host, origin), /No code is active/, origin)
+  }
+  for (const origin of ['https://evil.example', 'https://box.example:4601', 'http://box.example:4601', 'null', '', 'file://box.example']) {
+    assert.match(await post('box.example', origin), /another site/, origin)
+    assert.match(await post('box.example', origin, 'DELETE'), /another site/, origin)
+  }
+})
+
+test('the server file holds the bound address, also when hyper-bind is a name', async t => {
+  for (const [bind, deps] of [['127.0.0.1'], ['localhost'], ['box.example', { lookup: async () => ({ address: '127.0.0.1', family: 4 }) }]]) {
+    const { server, env, recorded } = await start(t, { settings: { 'hyper-bind': bind }, deps })
+    const { control, pid, localToken, preview } = recorded()
+    assert.deepEqual(control, server.control)
+    assert.match(control.host, /^(127\.0\.0\.1|::1)$/)
+    assert.ok(control.port > 0)
+    assert.deepEqual([pid, preview, localToken.length], [process.pid, { port: 4601 }, 43])
+    assert.equal(statSync(serverFile(env)).mode & 0o777, 0o600)
+    assert.deepEqual(await callLocal('/local/devices', undefined, { env }), { devices: [] })
+    await server.close()
+    assert.ok(!existsSync(serverFile(env)))
+  }
+})
+
+test('an address that means every interface is refused before anything listens', async t => {
+  const createServer = () => assert.fail('must not listen')
+  for (const address of ['0.0.0.0', '::', '0:0::0', '::ffff:0.0.0.0', '::%lo']) {
+    for (const [bind, lookup] of [['every.example', async () => ({ address })], [address]]) {
+      await assert.rejects(start(t, { settings: { 'hyper-bind': bind }, deps: { createServer, lookup } }), /hyper-bind/, `${bind} ${address}`)
+    }
+  }
+})
+
+test('a second server is refused while the first one lives', async t => {
+  const { server, dir, env, recorded } = await start(t)
+  const before = recorded()
+  await assert.rejects(start(t, { dir }), /already running/)
+  assert.deepEqual(recorded(), before)
+  await server.close()
+
+  // Left behind by a killed server, or by one from before a reboot whose pid is in use again.
+  const leave = startedAt => writeFileSync(serverFile(env), JSON.stringify({ ...before, startedAt }))
+  leave(before.startedAt)
+  await (await start(t, { dir, deps: { alive: () => false } })).server.close()
+  leave(new Date(Date.now() - 60_000).toISOString())
+  await (await start(t, { dir, deps: { uptime: () => 30 } })).server.close()
+})
+
+test('a local route needs the token of the server file and no forwarding header', async t => {
+  const { call, recorded, env, pair } = await start(t)
+  const token = { 'x-gusta-local': recorded().localToken }
+  const status = async headers => (await call('POST', '/local/pair-code', { headers, body: {} })).status
+  assert.equal(await status(token), 200)
+  for (const headers of [{}, { 'x-gusta-local': 'wrong' }, { 'x-gusta-local': '' }, await pair()]) assert.equal(await status(headers), 401)
+  for (const name of ['Forwarded', 'X-Forwarded-For', 'X-Forwarded-Host', 'X-Forwarded-Proto']) {
+    for (const value of ['127.0.0.1', '']) assert.equal(await status({ ...token, [name]: value }), 403, name)
+  }
+  assert.equal((await call('GET', '/local/none', { headers: token })).status, 404)
+
+  let out = ''
+  await pairingCLI('pair', [], { env, write: text => { out += text } })
+  assert.match(out, new RegExp(`\\d{6}[^]*http://127\\.0\\.0\\.1:${recorded().control.port}`))
+})
+
+test('client files are served without pairing, with the security headers and nothing outside the folder', async t => {
+  const { call, dir } = await start(t)
+  const missing = await call('GET', '/')
+  assert.equal(missing.status, 503)
+  assert.match(missing.text, /npm run build:hyper/)
+  mkdirSync(path.join(dir, 'dist/assets'), { recursive: true })
+  writeFileSync(path.join(dir, 'dist/index.html'), 'index')
+  writeFileSync(path.join(dir, 'dist/assets/a.js'), 'script')
+  writeFileSync(path.join(dir, 'secret.txt'), 'secret')
+  const script = await call('GET', '/assets/a.js')
+  assert.deepEqual([script.text, script.headers['content-type']], ['script', 'text/javascript; charset=utf-8'])
+  for (const target of ['/', '/rooms/x', '/assets', '/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/%00', '/%zz', '//api/session']) {
+    assert.equal((await call('GET', target)).text, 'index', target)
+  }
+  assert.equal((await call('POST', '/', { body: {} })).status, 405)
+  for (const response of [missing, script, await call('GET', '/api/rooms'), await call('GET', '/', { headers: { host: 'evil.example' } })]) {
+    assert.match(response.headers['content-security-policy'], /default-src 'self'.*frame-ancestors 'none'/)
+    assert.equal(response.headers['x-content-type-options'], 'nosniff')
+    assert.equal(response.headers['referrer-policy'], 'no-referrer')
+    assert.equal(response.headers['access-control-allow-origin'], undefined)
+  }
+})
+
+test('closing disposes the services once, last first', async t => {
+  const order = []
+  const fake = name => ({ create: () => ({ dispose: async () => { order.push(name) } }) })
+  const { server } = await start(t, { services: { rooms: fake('rooms'), previews: fake('previews'), projects: { create: () => undefined } } })
+  await Promise.all([server.close(), server.close()])
+  assert.deepEqual(order, ['previews', 'rooms'])
+})

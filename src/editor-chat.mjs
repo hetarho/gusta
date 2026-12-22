@@ -24,6 +24,8 @@ const fail = message => { throw new SkillPackageError(message) }
 // A pasted image arrives in its own frame before the message it belongs to.
 // One frame stays under the frame limit, so the editor sends at most this much.
 export const IMAGE_LIMIT = { count: 4, bytes: 520 * 1024 }
+// The longest message a turn takes.
+export const MESSAGE_LIMIT = 24000
 const SIGNATURES = {
   'image/png': bytes => bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
   'image/jpeg': bytes => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
@@ -47,10 +49,12 @@ export async function checkChatFolder(requested, cwd) {
   }
 }
 
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access, language = 'en', conversation: requested, deps = {} }) {
+// `instructions`: the coordinator's whole role as text. It replaces the GUSTA entry skill and the project rules, and
+// the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access, instructions, language = 'en', conversation: requested, deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
-  const workspace = await inspectWorkspace({ targetRoot })
+  const workspace = instructions ? { targetRoot: await realpath(targetRoot), git: null } : await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const { values } = await readSettings({ root })
   const configured = values.orchestrator
@@ -60,7 +64,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   // SETTINGS suggests a selection. Only an explicit choice in the opening
   // frame enables writing. Earlier clients and legacy conversations stay read-only.
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
-  const { skill } = provider ? await coordinatorSkill(root, provider) : {}
+  const { skill } = provider && !instructions ? await coordinatorSkill(root, provider) : {}
   let active, approval, suggestion = null, disposed = false
   let painted = 0, shown
   const send = event => { if (!disposed) emit(event) }
@@ -87,7 +91,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onPlan, inlinePreview: false, language: () => language, conversation })
+  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -240,7 +244,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       send({ type: 'notice', text: t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.') })
       return
     }
-    if (typed.length > 24000) {
+    if (typed.length > MESSAGE_LIMIT) {
       send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }

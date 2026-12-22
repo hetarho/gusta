@@ -1,0 +1,75 @@
+// The lobby: the owner's one conversation with the hyper orchestrator (HYPER-2, HYPER-3).
+import { readFile } from 'node:fs/promises'
+import { skillBody } from './agent-adapter.mjs'
+import { readSetup } from './chat-setup.mjs'
+import { editorChat } from './editor-chat.mjs'
+import { CONTRACT } from './hyper-contract.mjs'
+import { routes as handoverRoutes } from './hyper-handover.mjs'
+import { readSettings } from './settings.mjs'
+import { readUiLanguage } from './ui-language.mjs'
+
+const STREAM = 'lobby'
+// A nested session refuses to open. GUSTA_HYPER marks a project's room, which the lobby is not.
+const NOT_INHERITED = ['GUSTA_ORCHESTRATOR', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', 'GUSTA_HYPER']
+const CLIENT_FRAMES = ['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'language', 'setup', 'saveSetup', 'models']
+
+const refuse = (statusCode, message, data) => { throw Object.assign(new Error(message), { statusCode, data }) }
+
+// The `orchestrator` setting first, then the policy's order, within the tools the `agents` policy allows (ARCH-15).
+// A tool that is not ready here or is past the switch rule goes behind the others.
+export function lobbyProvider(configured, { policy, tools }) {
+  const known = new Map(tools.map(entry => [entry.tool, entry]))
+  const order = [...policy.tools].sort((a, b) => Number(b === configured) - Number(a === configured))
+  const ready = order.filter(tool => known.get(tool)?.available)
+  return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
+}
+
+export function create({ env, root, journal, deps = {} }) {
+  const { editorChat: openChat = editorChat, readSetup: setup = readSetup } = deps
+  let opening = null, engine = null, working = false, disposed = false
+
+  function emit(frame) {
+    if (frame.type === 'start') working = true
+    if (['answer', 'fatal'].includes(frame.type)) working = false
+    journal.append(STREAM, 'frame', frame)
+  }
+  async function open() {
+    const cleaned = { ...env }
+    for (const key of NOT_INHERITED) delete cleaned[key]
+    const [{ values }, choices, skill, language] = await Promise.all([readSettings({ root }), setup({ root, env: cleaned }),
+      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
+    const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
+      provider: lobbyProvider(values.orchestrator, choices), access: values['permission-mode'] })
+    if (disposed) opened.dispose()
+    return engine = opened
+  }
+
+  return {
+    // Resolves when the engine has taken the frame. The turn it starts reports through the journal.
+    async receive(frame) {
+      if (!CLIENT_FRAMES.includes(frame?.type)) refuse(400, 'The lobby does not take this frame.')
+      // The root folder is not a project: it has no settings file of its own.
+      if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
+      // A failed opening is tried again with the next frame.
+      const chat = await (opening ??= open().catch(error => {
+        opening = null
+        emit({ type: 'fatal', text: error.message.slice(0, 1000) })
+        throw error
+      }))
+      if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
+      // The engine drops a message that arrives mid-turn, so say it was not taken.
+      if (frame.type === 'send' && working) refuse(409, 'The lobby is answering another message.', { state: 'working' })
+      chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
+    },
+    dispose() {
+      disposed = true
+      engine?.dispose()
+    },
+  }
+}
+
+// The hand-over routes have no service of their own, so the lobby mounts them.
+export const routes = (context, lobby) => [
+  { ...CONTRACT.routes.lobbyFrame, handler: ({ body }) => lobby.receive(body) },
+  ...handoverRoutes(context),
+]
