@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T14:12:33.338Z",
-  "sourceCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+  "snapshotAt": "2026-12-22T14:20:38.840Z",
+  "sourceCommit": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -84,12 +84,12 @@
   },
   "summary": {
     "total": 22,
-    "completed": 3,
-    "remaining": 19,
-    "running": 0,
-    "review": 0,
-    "blocked": 0,
-    "unassigned": 19
+    "completed": 4,
+    "remaining": 18,
+    "running": 2,
+    "review": 4,
+    "blocked": 5,
+    "unassigned": 7
   },
   "tasks": [
     {
@@ -100,7 +100,7 @@
         "T031"
       ],
       "lane": "hyper-control",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T033",
@@ -109,15 +109,7 @@
         "T032"
       ],
       "lane": "hyper-control",
-      "status": "todo"
-    },
-    {
-      "id": "T034",
-      "title": "Add, list and remove projects",
-      "dep": [
-        "T029"
-      ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T035",
@@ -125,7 +117,7 @@
       "dep": [
         "T029"
       ],
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T036",
@@ -134,7 +126,7 @@
         "T029"
       ],
       "lane": "hyper-lobby",
-      "status": "todo"
+      "status": "reviewing"
     },
     {
       "id": "T037",
@@ -143,7 +135,7 @@
         "T036"
       ],
       "lane": "hyper-lobby",
-      "status": "todo"
+      "status": "reviewing"
     },
     {
       "id": "T038",
@@ -153,7 +145,7 @@
         "T031"
       ],
       "lane": "hyper-ops",
-      "status": "todo"
+      "status": "ready"
     },
     {
       "id": "T039",
@@ -162,7 +154,7 @@
         "T038"
       ],
       "lane": "hyper-ops",
-      "status": "todo"
+      "status": "ready"
     },
     {
       "id": "T040",
@@ -172,7 +164,7 @@
         "T030"
       ],
       "lane": "hyper-web-core",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T041",
@@ -181,7 +173,7 @@
         "T040"
       ],
       "lane": "hyper-web-core",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T042",
@@ -204,7 +196,7 @@
         "T031"
       ],
       "lane": "hyper-preview",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T044",
@@ -213,7 +205,7 @@
         "T043"
       ],
       "lane": "hyper-preview",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T045",
@@ -663,6 +655,8 @@
       "submittedBase": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
       "submissionId": "e51dd443-0d0d-4cb4-9c61-0e254329fff3",
       "submittedAt": "2026-12-22T14:07:13.613Z",
+      "integratedCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "integratedAt": "2026-12-22T14:12:34.968Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -801,7 +795,436 @@
           "startedAt": "2026-12-22T14:07:13.399Z",
           "finishedAt": "2026-12-22T14:07:13.494Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T14:12:33.601Z",
+          "finishedAt": "2026-12-22T14:12:34.796Z"
+        }
       ]
+    },
+    {
+      "id": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "group": "hyper",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "lane": "hyper-lobby",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+      "contributors": [
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+      ],
+      "status": "reviewing",
+      "reason": null,
+      "createdAt": "2026-12-22T14:12:36.838Z",
+      "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "verifiedCommit": "25be9f02f28a952df18b5b42a4e74bc88417fb99",
+      "submittedBase": "a4235b638411012997af623db52381a38bdc2c5c",
+      "submissionId": "85aedf79-de3c-4614-a9d2-a1c0b99239de",
+      "submittedAt": "2026-12-22T14:17:26.338Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "511 changed lines (limit 300)",
+          "outside touches: src/embedded-chat.mjs test/hyper-handover.test.mjs test/hyper-lobby.test.mjs test/installer.test.mjs test/orchestrator.test.mjs"
+        ],
+        "lines": 511,
+        "files": 18
+      },
+      "dispatch": {
+        "id": "9bdf40f2-8586-4b9e-84c7-ebf2d850a888",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "startedAt": "2026-12-22T14:17:26.879Z"
+      },
+      "review": {
+        "id": "f6fff42c-69a0-4f3c-8a09-936470bc6211",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+        "status": "reviewing",
+        "commit": "25be9f02f28a952df18b5b42a4e74bc88417fb99",
+        "baseCommit": "a4235b638411012997af623db52381a38bdc2c5c",
+        "submissionId": "85aedf79-de3c-4614-a9d2-a1c0b99239de",
+        "createdAt": "2026-12-22T14:17:26.536Z"
+      },
+      "steps": [
+        {
+          "taskId": "T036",
+          "commit": "4e3e0fa7c6ee2f9225beb95e89236d1e313b9f68",
+          "at": "2026-12-22T14:13:23.759Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T14:13:23.525Z",
+              "finishedAt": "2026-12-22T14:13:23.631Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T037",
+          "commit": "25be9f02f28a952df18b5b42a4e74bc88417fb99",
+          "at": "2026-12-22T14:17:26.282Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T14:17:26.108Z",
+              "finishedAt": "2026-12-22T14:17:26.203Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T14:17:26.108Z",
+          "finishedAt": "2026-12-22T14:17:26.203Z"
+        }
+      ]
+    },
+    {
+      "id": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "group": "hyper",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "lane": "hyper-web-core",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+      "contributors": [
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
+      "createdAt": "2026-12-22T14:12:37.277Z",
+      "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "dispatch": {
+        "id": "0e0b70c0-a534-4a13-830b-582e705ceb2a",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "worker",
+        "slot": 2,
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "status": "finished",
+        "startedAt": "2026-12-22T14:12:37.712Z",
+        "finishedAt": "2026-12-22T14:17:37.747Z",
+        "error": "T040: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+        "summary": "T040 웹 셸을 구현했습니다. 이벤트 스트림은 마지막 수신 ID부터 재개합니다. 페어링이 거부되면 남은 시도 횟수를 표시하고, 홈은 로비를 먼저 표시한 뒤 방을 상태별로 정렬합니다. 연결이 끊기면 연결 상태를 표시하고 초안을 보존하며 전송을 막습니다. 태스크 검사에서 spec lint, TypeScript 검사, 집중 테스트 7개가 통과했습니다. 빌드와 전체 검사, 실제 서버의 언어 및 남은 시도 횟수 응답 필드 검증은 공동 최종 관문에 남겼습니다. 브라우저와 E2E 검사는 실행하지 않았습니다."
+      }
+    },
+    {
+      "id": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "group": "hyper",
+      "taskId": "T032",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "lane": "hyper-control",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-3",
+      "contributors": [
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-3"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-22T14:12:37.771Z",
+      "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "dispatch": {
+        "id": "d378cf7d-e7ac-4027-8116-7fb73657c5c1",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "worker",
+        "slot": 3,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-22T14:12:38.147Z"
+      }
+    },
+    {
+      "id": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "group": "hyper",
+      "taskId": "T034",
+      "tasks": [
+        "T034"
+      ],
+      "lane": null,
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+      "contributors": [
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-4",
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-22T14:12:38.213Z",
+      "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "verifiedCommit": "d84973c88a7d72de38be512505121be37166c02e",
+      "submittedBase": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
+      "submissionId": "23e2682d-e677-4c3f-a2bb-b4cde8bd7900",
+      "submittedAt": "2026-12-22T14:18:43.607Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "outside touches: test/hyper-projects.test.mjs",
+          "reworked after a review or integration failure",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 225,
+        "files": 2
+      },
+      "dispatch": {
+        "id": "be0206db-ba2a-4f8c-a2da-b9eaffc95728",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-22T14:18:43.995Z",
+        "finishedAt": "2026-12-22T14:20:38.529Z",
+        "error": null,
+        "summary": "T034(d84973c)를 승인합니다. 직전 리뷰의 P2 세 건은 코드에서 해결을 확인했습니다.\n- SSH 대기: `remoteEnv`를 재사용해 `BatchMode=yes`와 askpass 차단을 적용합니다.\n- 설치 실패 잔여 폴더: 임시 clone에서 설치한 뒤 rename하고, 실패하면 정리한 뒤 400으로 거절합니다.\n- coordinator 스킬 누락: 선택한 provider에 스킬이 없을 때만 그 레이아웃을 설치합니다.\n\n직전 P3 세 건(scp 형식 URL, linked worktree 거절, 빠진 테스트)도 반영됐습니다.\n\n위험 사유도 확인했습니다. 테스트 파일은 태스크 touches에 적혀 있습니다. 재귀 삭제 helper `discard`는 이번 호출에서 만든 clone만 지우며, 프로젝트 제거 경로에서는 호출되지 않습니다.\n\n테스트는 직접 재실행하지 않았습니다. 작업자가 남긴 task 단계 통과 기록(projects 테스트와 lint)을 근거로 했고, 빌드와 전체 검사는 호스트의 최종 관문에 남깁니다. 아래 P3는 선택 개선입니다."
+      },
+      "review": {
+        "id": "fa92d031-311c-4e30-bfeb-54e1741f5545",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T034(d84973c)를 승인합니다. 직전 리뷰의 P2 세 건은 코드에서 해결을 확인했습니다.\n- SSH 대기: `remoteEnv`를 재사용해 `BatchMode=yes`와 askpass 차단을 적용합니다.\n- 설치 실패 잔여 폴더: 임시 clone에서 설치한 뒤 rename하고, 실패하면 정리한 뒤 400으로 거절합니다.\n- coordinator 스킬 누락: 선택한 provider에 스킬이 없을 때만 그 레이아웃을 설치합니다.\n\n직전 P3 세 건(scp 형식 URL, linked worktree 거절, 빠진 테스트)도 반영됐습니다.\n\n위험 사유도 확인했습니다. 테스트 파일은 태스크 touches에 적혀 있습니다. 재귀 삭제 helper `discard`는 이번 호출에서 만든 clone만 지우며, 프로젝트 제거 경로에서는 호출되지 않습니다.\n\n테스트는 직접 재실행하지 않았습니다. 작업자가 남긴 task 단계 통과 기록(projects 테스트와 lint)을 근거로 했고, 빌드와 전체 검사는 호스트의 최종 관문에 남깁니다. 아래 P3는 선택 개선입니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T034 · src/hyper-projects.mjs:77, 92",
+            "message": "설치 충돌로 추가가 거절되면 `error.message`만 전달되고 `SkillPackageError.details`의 충돌 파일 목록은 버려집니다. 소유자는 어떤 파일 때문인지 알 수 없고, 메시지가 안내하는 `--force`는 `gusta hyper add`에 없습니다. `details`를 메시지에 붙이면 해결됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T034 · src/hyper-projects.mjs:26-28",
+            "message": "`orchestrator` 기본값은 `off`입니다. URL 추가는 clone이 끝난 뒤에야 'Select a coordinator'로 거절되어, 큰 저장소는 받고 나서 버립니다. 거절 메시지에는 설정 방법도 없습니다. clone 전에 확인하고 `gusta config set --global orchestrator=<tool>` 형태의 안내를 넣는 편이 좋습니다. 명령 문법은 실제 CLI에 맞춰 확인하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T034 · src/hyper-projects.mjs:56",
+            "message": "`list()`는 root 아래 모든 깊이의 등록 프로젝트를 포함합니다. 그래서 `root/app`과 `root/group/app`이 함께 등록되어 있으면 `gusta hyper remove app`은 경로 순서상 먼저인 하나를 조용히 제거합니다. 폴더는 남지만 그 프로젝트의 방과 미리보기가 닫힙니다. 이름이 둘 이상 일치하면 id를 요구하며 거절하는 편이 안전합니다."
+          }
+        ],
+        "commit": "d84973c88a7d72de38be512505121be37166c02e",
+        "baseCommit": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
+        "submissionId": "23e2682d-e677-4c3f-a2bb-b4cde8bd7900",
+        "createdAt": "2026-12-22T14:18:43.790Z",
+        "finishedAt": "2026-12-22T14:20:38.522Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "14f666dc-4a62-4c01-8a8d-e39588372186",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T034(538b447): 추가·제거·라우트의 기본 흐름은 구현됐지만 P2 세 건이 남아 승인하지 않습니다. SSH clone이 터미널에서 멈출 수 있고, clone 뒤 설치가 실패하면 폴더만 남으며, 일부 기존 설치 저장소에는 선택한 coordinator 스킬이 설치되지 않습니다. 위험 사유의 테스트 파일은 기준 커밋의 touches에 이미 있어 문제로 보지 않았습니다. 테스트는 직접 재실행하지 않았고, 작업자의 task 단계 통과 기록만 확인했습니다. 전체 검사는 호스트의 최종 관문에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T034 · src/hyper-projects.mjs:21-22",
+              "message": "Git 환경에 `GIT_TERMINAL_PROMPT=0`만 설정합니다. 이 값은 ssh의 질문을 막지 못합니다. `execFile`은 자식을 제어 터미널에서 분리하지 않고 `stdio` 옵션도 적용하지 않습니다(`detached:true`를 줘도 자식의 세션 ID가 부모와 같음을 확인).\n- 재현: 터미널의 `gusta hyper serve`에서, known_hosts에 없는 호스트나 암호 있는 키(agent 없음)를 쓰는 SSH URL을 추가합니다.\n- 문제: ssh가 /dev/tty에서 답을 기다릴 수 있습니다. `callLocal`에는 시간 제한이 없어 추가 명령이 끝나지 않습니다. 태스크의 'without a TTY so a missing credential fails instead of waiting'에 어긋납니다.\n- 수정: `src/coord-branch.mjs`의 `remoteEnv`를 재사용하고(`BatchMode=yes`, askpass 차단, 사용자의 `core.sshCommand` 유지), 주입한 git 실행기가 받는 env를 테스트로 확인하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T034 · src/hyper-projects.mjs:72-73",
+              "message": "`installSkills`와 `registerProject`의 실패를 처리하지 않습니다.\n- 재현: lock 없이 자체 `.agents/skills/gusta/SKILL.md`를 커밋했거나 `.claude`가 심볼릭 링크인 저장소를 URL로 추가합니다.\n- 문제: clone한 폴더는 `root/<name>`에 남고 등록은 되지 않습니다. 같은 URL을 다시 추가하면 409 'already exists'가 되고, 폴더 이름으로 추가해도 다시 실패합니다. `SkillPackageError`에는 `statusCode`가 없어 서버 계약상 고정 문구의 500이 되므로, 소유자는 이유를 알 수 없습니다.\n- 수정: 이유를 담은 4xx로 거절하세요. URL 추가는 임시 clone에서 설치한 뒤 rename하거나, 실패 때 이번에 만든 clone만 치우세요. 충돌 저장소로 '폴더·등록 없음'과 오류 메시지를 확인하는 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T034 · src/hyper-projects.mjs:72",
+              "message": "`agents: context.deps?.agents`는 선택한 coordinator와 무관하고, 실행 환경에서 이 값을 정하는 곳이 없습니다. 값이 없으면 `installSkills`는 기존 lock에 있는 레이아웃만 다룹니다.\n- 재현: Claude 전용 설치를 커밋한 저장소를, coordinator가 codex인 서버에 추가합니다.\n- 문제: codex용 스킬이 설치되지 않은 채 추가가 성공합니다(acceptance 1, HYPER-7 → ARCH-7 위반). 동시에 커밋된 Claude 스킬 사본은 번들 버전으로 갱신됩니다. 로컬에서 고친 사본이 있으면, coordinator 스킬이 이미 있어도 충돌로 추가가 실패합니다.\n- 수정: `src/orchestrator.mjs`의 `coordinatorSkill(root, provider)`로 확인하고, 없을 때만 선택한 provider의 레이아웃을 설치하세요(T033과 같은 방식). Claude 전용 lock + codex 사례를 테스트하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · src/hyper-projects.mjs:105",
+              "message": "사용자 이름 없는 scp 형식(`host:owner/repo.git`, ssh config 별칭 등)은 폴더 이름으로 분류되어 'Invalid project folder name'으로 거절됩니다. `:`가 첫 `/`보다 앞에 오는 값도 URL로 분류하고, CLI의 URL·폴더 분류 테스트를 추가하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · src/hyper-projects.mjs:73 (src/project-registry.mjs:46)",
+              "message": "root 아래 폴더가 linked worktree이면 `registerProject`는 `exact:true`여도 main worktree 경로를 등록합니다. 그 경로가 root 밖이면 `add`는 성공을 반환하지만 `list()`에는 없고 `remove`는 404가 됩니다. 이런 폴더는 이유와 함께 거절하는 편이 안전합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · test/hyper-projects.test.mjs:30-40",
+              "message": "다음 경로는 테스트가 없습니다: root 밖을 가리키는 심볼릭 링크 거절(`'../outside'`는 이름 문법 검사에서 먼저 걸림), 같은 이름의 폴더가 있을 때의 409, 스킬이 없는 새 저장소를 이름으로 추가. `history` 단언은 서비스와 무관한 임시 파일만 확인합니다."
+            }
+          ],
+          "commit": "538b447bbf75bf4e1171d6f52764200fbd5031e2",
+          "baseCommit": "a4235b638411012997af623db52381a38bdc2c5c",
+          "submissionId": "11cc62fa-89bc-4a69-ac42-912331305c82",
+          "createdAt": "2026-12-22T14:15:33.864Z",
+          "finishedAt": "2026-12-22T14:17:20.907Z",
+          "invalidatedAt": "2026-12-22T14:17:26.368Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T034",
+          "commit": "d84973c88a7d72de38be512505121be37166c02e",
+          "at": "2026-12-22T14:18:43.562Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T14:18:43.386Z",
+              "finishedAt": "2026-12-22T14:18:43.485Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T14:18:43.386Z",
+          "finishedAt": "2026-12-22T14:18:43.485Z"
+        }
+      ]
+    },
+    {
+      "id": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "group": "hyper",
+      "taskId": "T035",
+      "tasks": [
+        "T035"
+      ],
+      "lane": null,
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
+      "contributors": [
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5"
+      ],
+      "status": "blocked",
+      "reason": "decision: 중복 프레임과 연속된 서로 다른 턴을 어떻게 구별해야 하나요?",
+      "createdAt": "2026-12-22T14:12:38.703Z",
+      "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "dispatch": {
+        "id": "7c320aa1-8d18-4e3a-a9d8-8b2d57dc5e7e",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "worker",
+        "slot": 5,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "finished",
+        "startedAt": "2026-12-22T14:19:08.733Z",
+        "finishedAt": "2026-12-22T14:20:25.066Z",
+        "error": null,
+        "summary": "알림 서비스와 격리된 fake-journal 테스트를 추가했고 작업 범위 검사와 lint는 통과했습니다. 다만 프레임에 턴 식별자나 보장된 턴 시작 신호가 없어 현재 중복 제거가 연속된 다음 턴의 알림을 억제할 수 있습니다. 작업 결과에 미검증 범위를 기록했습니다."
+      }
+    },
+    {
+      "id": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "group": "hyper",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "lane": "hyper-ops",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-6",
+      "contributors": [
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-6"
+      ],
+      "status": "ready",
+      "reason": null,
+      "createdAt": "2026-12-22T14:12:39.295Z",
+      "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "verifiedCommit": "187549719bf5c29e08f824173c4fff87829eb9f5",
+      "submittedBase": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
+      "submissionId": "60a77eec-3c76-4756-a72c-bbddcc4a2ff7",
+      "submittedAt": "2026-12-22T14:19:31.028Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "outside touches: test/hyper-doctor.test.mjs test/hyper-service.test.mjs test/tui.test.mjs",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 254,
+        "files": 8
+      },
+      "dispatch": {
+        "id": "fa0d41c0-8a26-46b7-85db-d85cb9a90b6e",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "worker",
+        "slot": 6,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "finished",
+        "startedAt": "2026-12-22T14:18:15.498Z",
+        "finishedAt": "2026-12-22T14:19:31.034Z",
+        "error": null,
+        "summary": "T039의 systemd 사용자 서비스와 터미널 메뉴 진입점을 구현했습니다. 주입된 의존성을 사용하는 서비스 테스트, 해당 TUI 테스트, task-tier lint가 통과했습니다. 실제 호스트에서 서비스 시작은 관찰하지 않았으며 빌드, 통합 검사 및 전체 테스트는 공동 최종 관문에 인계했습니다."
+      },
+      "steps": [
+        {
+          "taskId": "T038",
+          "commit": "664862c25b969cc9c8d0f0dc3e77e276aa9bd4ff",
+          "at": "2026-12-22T14:17:06.255Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T14:17:06.043Z",
+              "finishedAt": "2026-12-22T14:17:06.160Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T039",
+          "commit": "187549719bf5c29e08f824173c4fff87829eb9f5",
+          "at": "2026-12-22T14:19:30.979Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T14:19:30.813Z",
+              "finishedAt": "2026-12-22T14:19:30.907Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T14:19:30.813Z",
+          "finishedAt": "2026-12-22T14:19:30.907Z"
+        }
+      ]
+    },
+    {
+      "id": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "group": "hyper",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "lane": "hyper-preview",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
+      "contributors": [
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5"
+      ],
+      "status": "blocked",
+      "reason": "T043: 태스크 result에 limits 기록이 필요합니다.",
+      "createdAt": "2026-12-22T14:13:19.919Z",
+      "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+      "dispatch": {
+        "id": "6959fdd2-ba1b-420c-8331-de74efec58f3",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "worker",
+        "slot": 5,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-22T14:13:20.260Z",
+        "finishedAt": "2026-12-22T14:19:08.433Z",
+        "error": "T043: 태스크 result에 limits 기록이 필요합니다.",
+        "summary": "T043: 미리보기 전용 리스너(`src/hyper-preview-server.mjs`)와 등록부 서비스·라우트(`src/hyper-previews.mjs`)를 구현하고, 테스트 파일 2개를 추가했습니다.\n\n**검증**\n- `vibe check --tier task`로 새 테스트 17개와 `gusta lint`가 통과했습니다.\n- `npm run check`는 최종 관문 몫이라 실행하지 않았습니다.\n- T032 제어 서버와 합친 구성, 실제 개발 서버·터널·휴대폰에서는 확인하지 않았습니다.\n\n**남은 한계**\n- 완료기준대로 `/api/`·`/local/` 경로는 등록된 미리보기에서도 404입니다. 자체 `/api/`를 쓰는 앱은 그 부분이 동작하지 않습니다.\n- 공개 주소가 없으면 `<label>.<사설 호스트>`의 이름 해석을 소유자의 네트워크가 제공해야 합니다. 루프백이 아닌 IP만 설정돼 있으면 열기를 409로 거절합니다.\n- 프록시는 이름이 `gusta`로 시작하는 쿠키를 버립니다. T032가 작업 중인 쿠키 이름 `gusta-hyper-device`가 여기에 걸리는 것을 확인했습니다.\n- 미리보기 포트가 이미 쓰이고 있으면 서비스 생성이 실패합니다. 서버를 여러 개 띄우는 테스트는 `hyper-preview-port`를 `0`으로 둬야 합니다.\n- 종료용 pid 없이 등록된 미리보기는 서버가 꺼져도 다음 열기·목록 조회 때까지 등록이 남습니다. 그 사이 다른 프로그램이 같은 포트를 쓰면 외부에 노출됩니다.\n- 한도 초과로 멈춘 사실은 `system` 스트림 이벤트로만 남습니다. 방에 보이려면 웹 클라이언트가 이 이벤트를 표시해야 합니다.\n- WebSocket은 구현 노트의 `net` 대신 `node:http`로 연결하고, 101 응답 뒤에만 소켓을 잇습니다. 거절된 업그레이드로 경로 검사를 우회하지 못하게 하기 위해서입니다."
+      }
     }
   ],
   "history": [
@@ -4932,6 +5355,2661 @@
       "group": "hyper",
       "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
       "taskId": "T029",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 165,
+      "at": "2026-12-22T14:12:34.878Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T14:12:33.601Z",
+            "finishedAt": "2026-12-22T14:12:34.796Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 166,
+      "at": "2026-12-22T14:12:34.968Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
+        "integratedAt": "2026-12-22T14:12:34.968Z"
+      }
+    },
+    {
+      "sequence": 167,
+      "at": "2026-12-22T14:12:36.838Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T036",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+        "group": "hyper",
+        "taskId": "T036",
+        "tasks": [
+          "T036",
+          "T037"
+        ],
+        "lane": "hyper-lobby",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T14:12:36.838Z",
+        "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5"
+      }
+    },
+    {
+      "sequence": 168,
+      "at": "2026-12-22T14:12:37.092Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T036",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 169,
+      "at": "2026-12-22T14:12:37.216Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T036",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a2ad6e6a-e021-440d-a6b7-33e20c34f0b7",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:12:37.216Z"
+        }
+      }
+    },
+    {
+      "sequence": 170,
+      "at": "2026-12-22T14:12:37.226Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T036",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a2ad6e6a-e021-440d-a6b7-33e20c34f0b7",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:12:37.216Z"
+        }
+      }
+    },
+    {
+      "sequence": 171,
+      "at": "2026-12-22T14:12:37.277Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+        "group": "hyper",
+        "taskId": "T040",
+        "tasks": [
+          "T040",
+          "T041"
+        ],
+        "lane": "hyper-web-core",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T14:12:37.277Z",
+        "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5"
+      }
+    },
+    {
+      "sequence": 172,
+      "at": "2026-12-22T14:12:37.573Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 173,
+      "at": "2026-12-22T14:12:37.712Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0e0b70c0-a534-4a13-830b-582e705ceb2a",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:12:37.712Z"
+        }
+      }
+    },
+    {
+      "sequence": 174,
+      "at": "2026-12-22T14:12:37.720Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0e0b70c0-a534-4a13-830b-582e705ceb2a",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T14:12:37.712Z"
+        }
+      }
+    },
+    {
+      "sequence": 175,
+      "at": "2026-12-22T14:12:37.771Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T032",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+        "group": "hyper",
+        "taskId": "T032",
+        "tasks": [
+          "T032",
+          "T033"
+        ],
+        "lane": "hyper-control",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-3",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T14:12:37.771Z",
+        "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5"
+      }
+    },
+    {
+      "sequence": 176,
+      "at": "2026-12-22T14:12:38.031Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T032",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 177,
+      "at": "2026-12-22T14:12:38.147Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T032",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d378cf7d-e7ac-4027-8116-7fb73657c5c1",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:12:38.147Z"
+        }
+      }
+    },
+    {
+      "sequence": 178,
+      "at": "2026-12-22T14:12:38.156Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T032",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d378cf7d-e7ac-4027-8116-7fb73657c5c1",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T14:12:38.147Z"
+        }
+      }
+    },
+    {
+      "sequence": 179,
+      "at": "2026-12-22T14:12:38.213Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+        "group": "hyper",
+        "taskId": "T034",
+        "tasks": [
+          "T034"
+        ],
+        "lane": null,
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-4",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-4"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T14:12:38.213Z",
+        "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5"
+      }
+    },
+    {
+      "sequence": 180,
+      "at": "2026-12-22T14:12:38.497Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 181,
+      "at": "2026-12-22T14:12:38.632Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8ce135a6-83a8-40ad-b067-80a0bbac541b",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:12:38.632Z"
+        }
+      }
+    },
+    {
+      "sequence": 182,
+      "at": "2026-12-22T14:12:38.646Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8ce135a6-83a8-40ad-b067-80a0bbac541b",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:12:38.632Z"
+        }
+      }
+    },
+    {
+      "sequence": 183,
+      "at": "2026-12-22T14:12:38.703Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+        "group": "hyper",
+        "taskId": "T035",
+        "tasks": [
+          "T035"
+        ],
+        "lane": null,
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T14:12:38.703Z",
+        "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5"
+      }
+    },
+    {
+      "sequence": 184,
+      "at": "2026-12-22T14:12:39.055Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 185,
+      "at": "2026-12-22T14:12:39.209Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "70be0193-3ba3-4dbc-82ad-8739425f7561",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:12:39.209Z"
+        }
+      }
+    },
+    {
+      "sequence": 186,
+      "at": "2026-12-22T14:12:39.221Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "70be0193-3ba3-4dbc-82ad-8739425f7561",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:12:39.209Z"
+        }
+      }
+    },
+    {
+      "sequence": 187,
+      "at": "2026-12-22T14:12:39.295Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+        "group": "hyper",
+        "taskId": "T038",
+        "tasks": [
+          "T038",
+          "T039"
+        ],
+        "lane": "hyper-ops",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-6",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-6"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T14:12:39.295Z",
+        "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5"
+      }
+    },
+    {
+      "sequence": 188,
+      "at": "2026-12-22T14:12:39.718Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 189,
+      "at": "2026-12-22T14:12:39.896Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "215f8943-f403-4bc2-888c-ee64047f4c02",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:12:39.896Z"
+        }
+      }
+    },
+    {
+      "sequence": 190,
+      "at": "2026-12-22T14:12:39.907Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "215f8943-f403-4bc2-888c-ee64047f4c02",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:12:39.896Z"
+        }
+      }
+    },
+    {
+      "sequence": 191,
+      "at": "2026-12-22T14:13:19.855Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 프로젝트 식별자가 없는 계정 이벤트의 알림에 어떤 프로젝트를 지정해야 하나요?"
+      }
+    },
+    {
+      "sequence": 192,
+      "at": "2026-12-22T14:13:19.860Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "70be0193-3ba3-4dbc-82ad-8739425f7561",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:12:39.209Z",
+          "finishedAt": "2026-12-22T14:13:19.860Z",
+          "error": null,
+          "summary": "계정 전환·로그인 이벤트에는 프로젝트 식별자가 없지만, 모든 알림에는 프로젝트가 필수입니다. 작업 결과에 충돌과 미실행 검사를 기록했습니다. 구현과 검사는 수행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 193,
+      "at": "2026-12-22T14:13:19.919Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+        "group": "hyper",
+        "taskId": "T043",
+        "tasks": [
+          "T043",
+          "T044"
+        ],
+        "lane": "hyper-preview",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T14:13:19.919Z",
+        "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5"
+      }
+    },
+    {
+      "sequence": 194,
+      "at": "2026-12-22T14:13:20.161Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 195,
+      "at": "2026-12-22T14:13:20.260Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6959fdd2-ba1b-420c-8331-de74efec58f3",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:13:20.260Z"
+        }
+      }
+    },
+    {
+      "sequence": 196,
+      "at": "2026-12-22T14:13:20.269Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6959fdd2-ba1b-420c-8331-de74efec58f3",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T14:13:20.260Z"
+        }
+      }
+    },
+    {
+      "sequence": 197,
+      "at": "2026-12-22T14:13:23.255Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T036",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 198,
+      "at": "2026-12-22T14:13:23.434Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T036",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 199,
+      "at": "2026-12-22T14:13:23.454Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T036",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 200,
+      "at": "2026-12-22T14:13:23.763Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T037",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T036",
+            "commit": "4e3e0fa7c6ee2f9225beb95e89236d1e313b9f68",
+            "at": "2026-12-22T14:13:23.759Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:13:23.525Z",
+                "finishedAt": "2026-12-22T14:13:23.631Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 201,
+      "at": "2026-12-22T14:13:23.768Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a2ad6e6a-e021-440d-a6b7-33e20c34f0b7",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:12:37.216Z",
+          "finishedAt": "2026-12-22T14:13:23.768Z",
+          "error": null,
+          "summary": "T036: added the internal skill `gusta-hyper`, the lobby session's instructions. It picks the project and hands the request over, and never does the work itself. It includes `agents/openai.yaml`, the installed copies and the lock. CLAUDE.md and `test/skill-rules.test.mjs` now count 24 skills.\n\n`vibe check --tier task` passed: the skill-rule and budget tests, `validate --allow-empty`, `check` and `lint`. I checked the command names against `HYPER_COMMANDS`; the commands and their flags were not run.\n\n`test/skill-rules.test.mjs` is outside the task's touches, and I edited it because the impl notes require it. `docs/design-notes.md` still says 23 skills because it is also outside touches. The full suite is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 202,
+      "at": "2026-12-22T14:13:23.913Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3fb80838-04dd-4b2a-8da2-a8a256a9e883",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:13:23.913Z"
+        }
+      }
+    },
+    {
+      "sequence": 203,
+      "at": "2026-12-22T14:13:23.925Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3fb80838-04dd-4b2a-8da2-a8a256a9e883",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T14:13:23.913Z"
+        }
+      }
+    },
+    {
+      "sequence": 204,
+      "at": "2026-12-22T14:13:24.586Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 누락된 결정론적 테스트를 어느 작업에서 작성할까요?"
+      }
+    },
+    {
+      "sequence": 205,
+      "at": "2026-12-22T14:13:24.591Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "8ce135a6-83a8-40ad-b067-80a0bbac541b",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:12:38.632Z",
+          "finishedAt": "2026-12-22T14:13:24.591Z",
+          "error": null,
+          "summary": "T034의 완료 기준이 요구하는 test/hyper-projects.test.mjs가 없고 허용 변경 범위에도 포함되지 않습니다. 작업 결과에 충돌과 미실행 검사를 기록했습니다. 구현과 검사는 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 206,
+      "at": "2026-12-22T14:13:36.116Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 필수 doctor 테스트를 어느 태스크에 배정할까요?"
+      }
+    },
+    {
+      "sequence": 207,
+      "at": "2026-12-22T14:13:36.123Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "215f8943-f403-4bc2-888c-ee64047f4c02",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:12:39.896Z",
+          "finishedAt": "2026-12-22T14:13:36.123Z",
+          "error": null,
+          "summary": "T038의 필수 검증 파일 test/hyper-doctor.test.mjs가 없고 이 태스크의 touches에도 포함되지 않아 구현을 시작하지 못했습니다. 태스크 결과에 발견 사항을 기록했습니다. Task-tier lint는 통과했으며, 지정된 테스트와 공동 최종 검수는 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 208,
+      "at": "2026-12-22T14:13:49.907Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 209,
+      "at": "2026-12-22T14:14:04.194Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 210,
+      "at": "2026-12-22T14:14:06.550Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b74c175e-7c78-4171-9963-5fbe68a4750c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:14:06.550Z"
+        }
+      }
+    },
+    {
+      "sequence": 211,
+      "at": "2026-12-22T14:14:06.559Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b74c175e-7c78-4171-9963-5fbe68a4750c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:14:06.550Z"
+        }
+      }
+    },
+    {
+      "sequence": 212,
+      "at": "2026-12-22T14:15:33.247Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 213,
+      "at": "2026-12-22T14:15:33.401Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 214,
+      "at": "2026-12-22T14:15:33.422Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 215,
+      "at": "2026-12-22T14:15:33.728Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "538b447bbf75bf4e1171d6f52764200fbd5031e2",
+        "submittedBase": "a4235b638411012997af623db52381a38bdc2c5c",
+        "submissionId": "11cc62fa-89bc-4a69-ac42-912331305c82",
+        "submittedAt": "2026-12-22T14:15:33.728Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: test/hyper-projects.test.mjs",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 155,
+          "files": 2
+        },
+        "steps": [
+          {
+            "taskId": "T034",
+            "commit": "538b447bbf75bf4e1171d6f52764200fbd5031e2",
+            "at": "2026-12-22T14:15:33.676Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:15:33.496Z",
+                "finishedAt": "2026-12-22T14:15:33.593Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T14:15:33.496Z",
+            "finishedAt": "2026-12-22T14:15:33.593Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 216,
+      "at": "2026-12-22T14:15:33.746Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "b74c175e-7c78-4171-9963-5fbe68a4750c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:14:06.550Z",
+          "finishedAt": "2026-12-22T14:15:33.746Z",
+          "error": null,
+          "summary": "프로젝트 추가·목록·제거 기능과 API·CLI 경로를 구현했습니다. 로컬 Git 저장소와 격리된 파일 시스템을 사용하는 테스트 및 lint가 작업 단계 검사에서 통과했습니다. 빌드, 통합 검사와 전체 테스트는 공동 최종 관문으로 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 217,
+      "at": "2026-12-22T14:15:33.864Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "14f666dc-4a62-4c01-8a8d-e39588372186",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "reviewing",
+          "commit": "538b447bbf75bf4e1171d6f52764200fbd5031e2",
+          "baseCommit": "a4235b638411012997af623db52381a38bdc2c5c",
+          "submissionId": "11cc62fa-89bc-4a69-ac42-912331305c82",
+          "createdAt": "2026-12-22T14:15:33.864Z"
+        }
+      }
+    },
+    {
+      "sequence": 218,
+      "at": "2026-12-22T14:15:34.052Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ee1da778-495d-422d-bd18-9ecc471fb7b1",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:15:34.052Z"
+        }
+      }
+    },
+    {
+      "sequence": 219,
+      "at": "2026-12-22T14:15:34.062Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ee1da778-495d-422d-bd18-9ecc471fb7b1",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:15:34.052Z"
+        }
+      }
+    },
+    {
+      "sequence": 220,
+      "at": "2026-12-22T14:15:42.978Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 221,
+      "at": "2026-12-22T14:15:44.273Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "934b1989-6a11-47db-82c2-4a6eba128f0c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:15:44.273Z"
+        }
+      }
+    },
+    {
+      "sequence": 222,
+      "at": "2026-12-22T14:15:44.281Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "934b1989-6a11-47db-82c2-4a6eba128f0c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:15:44.273Z"
+        }
+      }
+    },
+    {
+      "sequence": 223,
+      "at": "2026-12-22T14:17:05.774Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 224,
+      "at": "2026-12-22T14:17:05.941Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 225,
+      "at": "2026-12-22T14:17:05.963Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T038",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 226,
+      "at": "2026-12-22T14:17:06.259Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T039",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T038",
+            "commit": "664862c25b969cc9c8d0f0dc3e77e276aa9bd4ff",
+            "at": "2026-12-22T14:17:06.255Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:17:06.043Z",
+                "finishedAt": "2026-12-22T14:17:06.160Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 227,
+      "at": "2026-12-22T14:17:06.267Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "934b1989-6a11-47db-82c2-4a6eba128f0c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:15:44.273Z",
+          "finishedAt": "2026-12-22T14:17:06.267Z",
+          "error": null,
+          "summary": "T038의 doctor 검사와 영문·한국어 서버 준비 지침을 구현했습니다. 주입된 프로브를 사용하는 단위 테스트 3개와 task-tier lint가 통과했습니다. 빌드, 통합 검사 및 전체 테스트는 공동 최종 관문에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 228,
+      "at": "2026-12-22T14:17:06.488Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7e48c54a-5527-40af-b479-4c7433826c2f",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:17:06.488Z"
+        }
+      }
+    },
+    {
+      "sequence": 229,
+      "at": "2026-12-22T14:17:06.512Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7e48c54a-5527-40af-b479-4c7433826c2f",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:17:06.488Z"
+        }
+      }
+    },
+    {
+      "sequence": 230,
+      "at": "2026-12-22T14:17:20.907Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T034(538b447): 추가·제거·라우트의 기본 흐름은 구현됐지만 P2 세 건이 남아 승인하지 않습니다. SSH clone이 터미널에서 멈출 수 있고, clone 뒤 설치가 실패하면 폴더만 남으며, 일부 기존 설치 저장소에는 선택한 coordinator 스킬이 설치되지 않습니다. 위험 사유의 테스트 파일은 기준 커밋의 touches에 이미 있어 문제로 보지 않았습니다. 테스트는 직접 재실행하지 않았고, 작업자의 task 단계 통과 기록만 확인했습니다. 전체 검사는 호스트의 최종 관문에 남깁니다.",
+        "review": {
+          "id": "14f666dc-4a62-4c01-8a8d-e39588372186",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T034(538b447): 추가·제거·라우트의 기본 흐름은 구현됐지만 P2 세 건이 남아 승인하지 않습니다. SSH clone이 터미널에서 멈출 수 있고, clone 뒤 설치가 실패하면 폴더만 남으며, 일부 기존 설치 저장소에는 선택한 coordinator 스킬이 설치되지 않습니다. 위험 사유의 테스트 파일은 기준 커밋의 touches에 이미 있어 문제로 보지 않았습니다. 테스트는 직접 재실행하지 않았고, 작업자의 task 단계 통과 기록만 확인했습니다. 전체 검사는 호스트의 최종 관문에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T034 · src/hyper-projects.mjs:21-22",
+              "message": "Git 환경에 `GIT_TERMINAL_PROMPT=0`만 설정합니다. 이 값은 ssh의 질문을 막지 못합니다. `execFile`은 자식을 제어 터미널에서 분리하지 않고 `stdio` 옵션도 적용하지 않습니다(`detached:true`를 줘도 자식의 세션 ID가 부모와 같음을 확인).\n- 재현: 터미널의 `gusta hyper serve`에서, known_hosts에 없는 호스트나 암호 있는 키(agent 없음)를 쓰는 SSH URL을 추가합니다.\n- 문제: ssh가 /dev/tty에서 답을 기다릴 수 있습니다. `callLocal`에는 시간 제한이 없어 추가 명령이 끝나지 않습니다. 태스크의 'without a TTY so a missing credential fails instead of waiting'에 어긋납니다.\n- 수정: `src/coord-branch.mjs`의 `remoteEnv`를 재사용하고(`BatchMode=yes`, askpass 차단, 사용자의 `core.sshCommand` 유지), 주입한 git 실행기가 받는 env를 테스트로 확인하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T034 · src/hyper-projects.mjs:72-73",
+              "message": "`installSkills`와 `registerProject`의 실패를 처리하지 않습니다.\n- 재현: lock 없이 자체 `.agents/skills/gusta/SKILL.md`를 커밋했거나 `.claude`가 심볼릭 링크인 저장소를 URL로 추가합니다.\n- 문제: clone한 폴더는 `root/<name>`에 남고 등록은 되지 않습니다. 같은 URL을 다시 추가하면 409 'already exists'가 되고, 폴더 이름으로 추가해도 다시 실패합니다. `SkillPackageError`에는 `statusCode`가 없어 서버 계약상 고정 문구의 500이 되므로, 소유자는 이유를 알 수 없습니다.\n- 수정: 이유를 담은 4xx로 거절하세요. URL 추가는 임시 clone에서 설치한 뒤 rename하거나, 실패 때 이번에 만든 clone만 치우세요. 충돌 저장소로 '폴더·등록 없음'과 오류 메시지를 확인하는 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T034 · src/hyper-projects.mjs:72",
+              "message": "`agents: context.deps?.agents`는 선택한 coordinator와 무관하고, 실행 환경에서 이 값을 정하는 곳이 없습니다. 값이 없으면 `installSkills`는 기존 lock에 있는 레이아웃만 다룹니다.\n- 재현: Claude 전용 설치를 커밋한 저장소를, coordinator가 codex인 서버에 추가합니다.\n- 문제: codex용 스킬이 설치되지 않은 채 추가가 성공합니다(acceptance 1, HYPER-7 → ARCH-7 위반). 동시에 커밋된 Claude 스킬 사본은 번들 버전으로 갱신됩니다. 로컬에서 고친 사본이 있으면, coordinator 스킬이 이미 있어도 충돌로 추가가 실패합니다.\n- 수정: `src/orchestrator.mjs`의 `coordinatorSkill(root, provider)`로 확인하고, 없을 때만 선택한 provider의 레이아웃을 설치하세요(T033과 같은 방식). Claude 전용 lock + codex 사례를 테스트하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · src/hyper-projects.mjs:105",
+              "message": "사용자 이름 없는 scp 형식(`host:owner/repo.git`, ssh config 별칭 등)은 폴더 이름으로 분류되어 'Invalid project folder name'으로 거절됩니다. `:`가 첫 `/`보다 앞에 오는 값도 URL로 분류하고, CLI의 URL·폴더 분류 테스트를 추가하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · src/hyper-projects.mjs:73 (src/project-registry.mjs:46)",
+              "message": "root 아래 폴더가 linked worktree이면 `registerProject`는 `exact:true`여도 main worktree 경로를 등록합니다. 그 경로가 root 밖이면 `add`는 성공을 반환하지만 `list()`에는 없고 `remove`는 404가 됩니다. 이런 폴더는 이유와 함께 거절하는 편이 안전합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · test/hyper-projects.test.mjs:30-40",
+              "message": "다음 경로는 테스트가 없습니다: root 밖을 가리키는 심볼릭 링크 거절(`'../outside'`는 이름 문법 검사에서 먼저 걸림), 같은 이름의 폴더가 있을 때의 409, 스킬이 없는 새 저장소를 이름으로 추가. `history` 단언은 서비스와 무관한 임시 파일만 확인합니다."
+            }
+          ],
+          "commit": "538b447bbf75bf4e1171d6f52764200fbd5031e2",
+          "baseCommit": "a4235b638411012997af623db52381a38bdc2c5c",
+          "submissionId": "11cc62fa-89bc-4a69-ac42-912331305c82",
+          "createdAt": "2026-12-22T14:15:33.864Z",
+          "finishedAt": "2026-12-22T14:17:20.907Z"
+        }
+      }
+    },
+    {
+      "sequence": 231,
+      "at": "2026-12-22T14:17:20.918Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "ee1da778-495d-422d-bd18-9ecc471fb7b1",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:15:34.052Z",
+          "finishedAt": "2026-12-22T14:17:20.918Z",
+          "error": null,
+          "summary": "T034(538b447): 추가·제거·라우트의 기본 흐름은 구현됐지만 P2 세 건이 남아 승인하지 않습니다. SSH clone이 터미널에서 멈출 수 있고, clone 뒤 설치가 실패하면 폴더만 남으며, 일부 기존 설치 저장소에는 선택한 coordinator 스킬이 설치되지 않습니다. 위험 사유의 테스트 파일은 기준 커밋의 touches에 이미 있어 문제로 보지 않았습니다. 테스트는 직접 재실행하지 않았고, 작업자의 task 단계 통과 기록만 확인했습니다. 전체 검사는 호스트의 최종 관문에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 232,
+      "at": "2026-12-22T14:17:25.886Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 233,
+      "at": "2026-12-22T14:17:26.026Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 234,
+      "at": "2026-12-22T14:17:26.041Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 235,
+      "at": "2026-12-22T14:17:26.338Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T036",
+            "commit": "4e3e0fa7c6ee2f9225beb95e89236d1e313b9f68",
+            "at": "2026-12-22T14:13:23.759Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:13:23.525Z",
+                "finishedAt": "2026-12-22T14:13:23.631Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T037",
+            "commit": "25be9f02f28a952df18b5b42a4e74bc88417fb99",
+            "at": "2026-12-22T14:17:26.282Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:17:26.108Z",
+                "finishedAt": "2026-12-22T14:17:26.203Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "25be9f02f28a952df18b5b42a4e74bc88417fb99",
+        "submittedBase": "a4235b638411012997af623db52381a38bdc2c5c",
+        "submissionId": "85aedf79-de3c-4614-a9d2-a1c0b99239de",
+        "submittedAt": "2026-12-22T14:17:26.338Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "511 changed lines (limit 300)",
+            "outside touches: src/embedded-chat.mjs test/hyper-handover.test.mjs test/hyper-lobby.test.mjs test/installer.test.mjs test/orchestrator.test.mjs"
+          ],
+          "lines": 511,
+          "files": 18
+        },
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T14:17:26.108Z",
+            "finishedAt": "2026-12-22T14:17:26.203Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 236,
+      "at": "2026-12-22T14:17:26.344Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "3fb80838-04dd-4b2a-8da2-a8a256a9e883",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:13:23.913Z",
+          "finishedAt": "2026-12-22T14:17:26.344Z",
+          "error": null,
+          "summary": "T037: the lobby now runs as one Chat conversation on the plain root folder, with the `gusta-hyper` skill text as its role (`src/hyper-lobby.mjs`). `gusta hyper rooms` and `gusta hyper handover` are in `src/hyper-handover.mjs`. A refused hand-over exits 1 with one line giving the room's state, its status and \"tell the owner; do not retry\". A coordinator started with `GUSTA_HYPER` gets the preview instruction once, on its first turn.\n\n**Checks:** the final `vibe check --tier task` passed 122 of 122 tests plus `lint`. Earlier runs also passed `editor-chat`, `vscode-chat`, `hyper-cli` and the other chat tests.\n\n**Still failing:** one case in `test/tui.test.mjs`, \"selection and errors remain readable on resize\". It fails the same way on the unmodified base commit, because the new `hyper-*` settings scroll `agents` out of view. It is outside this task and will fail the final gate until someone fixes it.\n\n**T036 correction:** T036 left two hard-coded internal skill counts at 21, in `test/installer.test.mjs` and `test/orchestrator.test.mjs`. I corrected both to 22 here.\n\n**Limits:**\n- `src/embedded-chat.mjs` is outside the task's touches; I changed it to pass the role text through, as the impl notes describe.\n- With `permission-mode=acceptEdits`, only a Claude lobby can run `gusta hyper`; Codex and agy need `bypass`.\n- A changed `orchestrator` setting reaches the lobby only after a server restart.\n- The server, projects and rooms were fakes here; the real ones are joined in T042. The full suite is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 237,
+      "at": "2026-12-22T14:17:26.368Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-4",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "14f666dc-4a62-4c01-8a8d-e39588372186",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T034(538b447): 추가·제거·라우트의 기본 흐름은 구현됐지만 P2 세 건이 남아 승인하지 않습니다. SSH clone이 터미널에서 멈출 수 있고, clone 뒤 설치가 실패하면 폴더만 남으며, 일부 기존 설치 저장소에는 선택한 coordinator 스킬이 설치되지 않습니다. 위험 사유의 테스트 파일은 기준 커밋의 touches에 이미 있어 문제로 보지 않았습니다. 테스트는 직접 재실행하지 않았고, 작업자의 task 단계 통과 기록만 확인했습니다. 전체 검사는 호스트의 최종 관문에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T034 · src/hyper-projects.mjs:21-22",
+                "message": "Git 환경에 `GIT_TERMINAL_PROMPT=0`만 설정합니다. 이 값은 ssh의 질문을 막지 못합니다. `execFile`은 자식을 제어 터미널에서 분리하지 않고 `stdio` 옵션도 적용하지 않습니다(`detached:true`를 줘도 자식의 세션 ID가 부모와 같음을 확인).\n- 재현: 터미널의 `gusta hyper serve`에서, known_hosts에 없는 호스트나 암호 있는 키(agent 없음)를 쓰는 SSH URL을 추가합니다.\n- 문제: ssh가 /dev/tty에서 답을 기다릴 수 있습니다. `callLocal`에는 시간 제한이 없어 추가 명령이 끝나지 않습니다. 태스크의 'without a TTY so a missing credential fails instead of waiting'에 어긋납니다.\n- 수정: `src/coord-branch.mjs`의 `remoteEnv`를 재사용하고(`BatchMode=yes`, askpass 차단, 사용자의 `core.sshCommand` 유지), 주입한 git 실행기가 받는 env를 테스트로 확인하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T034 · src/hyper-projects.mjs:72-73",
+                "message": "`installSkills`와 `registerProject`의 실패를 처리하지 않습니다.\n- 재현: lock 없이 자체 `.agents/skills/gusta/SKILL.md`를 커밋했거나 `.claude`가 심볼릭 링크인 저장소를 URL로 추가합니다.\n- 문제: clone한 폴더는 `root/<name>`에 남고 등록은 되지 않습니다. 같은 URL을 다시 추가하면 409 'already exists'가 되고, 폴더 이름으로 추가해도 다시 실패합니다. `SkillPackageError`에는 `statusCode`가 없어 서버 계약상 고정 문구의 500이 되므로, 소유자는 이유를 알 수 없습니다.\n- 수정: 이유를 담은 4xx로 거절하세요. URL 추가는 임시 clone에서 설치한 뒤 rename하거나, 실패 때 이번에 만든 clone만 치우세요. 충돌 저장소로 '폴더·등록 없음'과 오류 메시지를 확인하는 테스트를 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T034 · src/hyper-projects.mjs:72",
+                "message": "`agents: context.deps?.agents`는 선택한 coordinator와 무관하고, 실행 환경에서 이 값을 정하는 곳이 없습니다. 값이 없으면 `installSkills`는 기존 lock에 있는 레이아웃만 다룹니다.\n- 재현: Claude 전용 설치를 커밋한 저장소를, coordinator가 codex인 서버에 추가합니다.\n- 문제: codex용 스킬이 설치되지 않은 채 추가가 성공합니다(acceptance 1, HYPER-7 → ARCH-7 위반). 동시에 커밋된 Claude 스킬 사본은 번들 버전으로 갱신됩니다. 로컬에서 고친 사본이 있으면, coordinator 스킬이 이미 있어도 충돌로 추가가 실패합니다.\n- 수정: `src/orchestrator.mjs`의 `coordinatorSkill(root, provider)`로 확인하고, 없을 때만 선택한 provider의 레이아웃을 설치하세요(T033과 같은 방식). Claude 전용 lock + codex 사례를 테스트하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T034 · src/hyper-projects.mjs:105",
+                "message": "사용자 이름 없는 scp 형식(`host:owner/repo.git`, ssh config 별칭 등)은 폴더 이름으로 분류되어 'Invalid project folder name'으로 거절됩니다. `:`가 첫 `/`보다 앞에 오는 값도 URL로 분류하고, CLI의 URL·폴더 분류 테스트를 추가하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T034 · src/hyper-projects.mjs:73 (src/project-registry.mjs:46)",
+                "message": "root 아래 폴더가 linked worktree이면 `registerProject`는 `exact:true`여도 main worktree 경로를 등록합니다. 그 경로가 root 밖이면 `add`는 성공을 반환하지만 `list()`에는 없고 `remove`는 404가 됩니다. 이런 폴더는 이유와 함께 거절하는 편이 안전합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T034 · test/hyper-projects.test.mjs:30-40",
+                "message": "다음 경로는 테스트가 없습니다: root 밖을 가리키는 심볼릭 링크 거절(`'../outside'`는 이름 문법 검사에서 먼저 걸림), 같은 이름의 폴더가 있을 때의 409, 스킬이 없는 새 저장소를 이름으로 추가. `history` 단언은 서비스와 무관한 임시 파일만 확인합니다."
+              }
+            ],
+            "commit": "538b447bbf75bf4e1171d6f52764200fbd5031e2",
+            "baseCommit": "a4235b638411012997af623db52381a38bdc2c5c",
+            "submissionId": "11cc62fa-89bc-4a69-ac42-912331305c82",
+            "createdAt": "2026-12-22T14:15:33.864Z",
+            "finishedAt": "2026-12-22T14:17:20.907Z",
+            "invalidatedAt": "2026-12-22T14:17:26.368Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 238,
+      "at": "2026-12-22T14:17:26.468Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "60c611ba-9147-40ab-9e84-669a9cc79369",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:17:26.468Z"
+        }
+      }
+    },
+    {
+      "sequence": 239,
+      "at": "2026-12-22T14:17:26.480Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "60c611ba-9147-40ab-9e84-669a9cc79369",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:17:26.468Z"
+        }
+      }
+    },
+    {
+      "sequence": 240,
+      "at": "2026-12-22T14:17:26.536Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "f6fff42c-69a0-4f3c-8a09-936470bc6211",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "reviewing",
+          "commit": "25be9f02f28a952df18b5b42a4e74bc88417fb99",
+          "baseCommit": "a4235b638411012997af623db52381a38bdc2c5c",
+          "submissionId": "85aedf79-de3c-4614-a9d2-a1c0b99239de",
+          "createdAt": "2026-12-22T14:17:26.536Z"
+        }
+      }
+    },
+    {
+      "sequence": 241,
+      "at": "2026-12-22T14:17:26.879Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9bdf40f2-8586-4b9e-84c7-ebf2d850a888",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:17:26.879Z"
+        }
+      }
+    },
+    {
+      "sequence": 242,
+      "at": "2026-12-22T14:17:26.891Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9bdf40f2-8586-4b9e-84c7-ebf2d850a888",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:17:26.879Z"
+        }
+      }
+    },
+    {
+      "sequence": 243,
+      "at": "2026-12-22T14:17:37.684Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 244,
+      "at": "2026-12-22T14:17:37.737Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T040: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 245,
+      "at": "2026-12-22T14:17:37.747Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "0e0b70c0-a534-4a13-830b-582e705ceb2a",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:12:37.712Z",
+          "finishedAt": "2026-12-22T14:17:37.747Z",
+          "error": "T040: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "T040 웹 셸을 구현했습니다. 이벤트 스트림은 마지막 수신 ID부터 재개합니다. 페어링이 거부되면 남은 시도 횟수를 표시하고, 홈은 로비를 먼저 표시한 뒤 방을 상태별로 정렬합니다. 연결이 끊기면 연결 상태를 표시하고 초안을 보존하며 전송을 막습니다. 태스크 검사에서 spec lint, TypeScript 검사, 집중 테스트 7개가 통과했습니다. 빌드와 전체 검사, 실제 서버의 언어 및 남은 시도 횟수 응답 필드 검증은 공동 최종 관문에 남겼습니다. 브라우저와 E2E 검사는 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 246,
+      "at": "2026-12-22T14:17:45.086Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 시작 준비 대기 시간인 SERVICE.readyMs를 어디에 정의하고 어떤 값으로 지정할까요?"
+      }
+    },
+    {
+      "sequence": 247,
+      "at": "2026-12-22T14:17:45.093Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "7e48c54a-5527-40af-b479-4c7433826c2f",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:17:06.488Z",
+          "finishedAt": "2026-12-22T14:17:45.093Z",
+          "error": null,
+          "summary": "T039가 요구하는 SERVICE.readyMs가 정의되거나 태스크에 배정되어 있지 않아 서비스 구현이 막혔습니다. 태스크 결과에 발견 사항을 기록했습니다. Task-tier lint는 통과했으며 서비스와 TUI 테스트는 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 248,
+      "at": "2026-12-22T14:18:13.213Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 249,
+      "at": "2026-12-22T14:18:13.320Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 250,
+      "at": "2026-12-22T14:18:15.320Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T040",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 251,
+      "at": "2026-12-22T14:18:15.498Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "fa0d41c0-8a26-46b7-85db-d85cb9a90b6e",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:18:15.498Z"
+        }
+      }
+    },
+    {
+      "sequence": 252,
+      "at": "2026-12-22T14:18:15.509Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "fa0d41c0-8a26-46b7-85db-d85cb9a90b6e",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:18:15.498Z"
+        }
+      }
+    },
+    {
+      "sequence": 253,
+      "at": "2026-12-22T14:18:43.143Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 254,
+      "at": "2026-12-22T14:18:43.288Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 255,
+      "at": "2026-12-22T14:18:43.318Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 256,
+      "at": "2026-12-22T14:18:43.607Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
+        "submissionId": "23e2682d-e677-4c3f-a2bb-b4cde8bd7900",
+        "submittedAt": "2026-12-22T14:18:43.607Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: test/hyper-projects.test.mjs",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 225,
+          "files": 2
+        },
+        "steps": [
+          {
+            "taskId": "T034",
+            "commit": "d84973c88a7d72de38be512505121be37166c02e",
+            "at": "2026-12-22T14:18:43.562Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:18:43.386Z",
+                "finishedAt": "2026-12-22T14:18:43.485Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T14:18:43.386Z",
+            "finishedAt": "2026-12-22T14:18:43.485Z"
+          }
+        ],
+        "verifiedCommit": "d84973c88a7d72de38be512505121be37166c02e"
+      }
+    },
+    {
+      "sequence": 257,
+      "at": "2026-12-22T14:18:43.617Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "60c611ba-9147-40ab-9e84-669a9cc79369",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:17:26.468Z",
+          "finishedAt": "2026-12-22T14:18:43.617Z",
+          "error": null,
+          "summary": "리뷰 지적 사항을 수정했습니다. SSH 비대화 설정, 설치 실패 시 임시 clone 정리, 선택한 coordinator의 스킬 설치, SCP 형식 URL과 linked worktree 거절을 반영했습니다. 격리된 로컬 Git 테스트와 lint가 작업 단계 검사에서 통과했습니다. 빌드·통합 검사·전체 테스트는 공동 최종 관문으로 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 258,
+      "at": "2026-12-22T14:18:43.790Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "fa92d031-311c-4e30-bfeb-54e1741f5545",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+          "status": "reviewing",
+          "commit": "d84973c88a7d72de38be512505121be37166c02e",
+          "baseCommit": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
+          "submissionId": "23e2682d-e677-4c3f-a2bb-b4cde8bd7900",
+          "createdAt": "2026-12-22T14:18:43.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 259,
+      "at": "2026-12-22T14:18:43.996Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "be0206db-ba2a-4f8c-a2da-b9eaffc95728",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:18:43.995Z"
+        }
+      }
+    },
+    {
+      "sequence": 260,
+      "at": "2026-12-22T14:18:44.004Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "be0206db-ba2a-4f8c-a2da-b9eaffc95728",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:18:43.995Z"
+        }
+      }
+    },
+    {
+      "sequence": 261,
+      "at": "2026-12-22T14:19:08.369Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 262,
+      "at": "2026-12-22T14:19:08.419Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T043: 태스크 result에 limits 기록이 필요합니다."
+      }
+    },
+    {
+      "sequence": 263,
+      "at": "2026-12-22T14:19:08.433Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T043",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "6959fdd2-ba1b-420c-8331-de74efec58f3",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:13:20.260Z",
+          "finishedAt": "2026-12-22T14:19:08.433Z",
+          "error": "T043: 태스크 result에 limits 기록이 필요합니다.",
+          "summary": "T043: 미리보기 전용 리스너(`src/hyper-preview-server.mjs`)와 등록부 서비스·라우트(`src/hyper-previews.mjs`)를 구현하고, 테스트 파일 2개를 추가했습니다.\n\n**검증**\n- `vibe check --tier task`로 새 테스트 17개와 `gusta lint`가 통과했습니다.\n- `npm run check`는 최종 관문 몫이라 실행하지 않았습니다.\n- T032 제어 서버와 합친 구성, 실제 개발 서버·터널·휴대폰에서는 확인하지 않았습니다.\n\n**남은 한계**\n- 완료기준대로 `/api/`·`/local/` 경로는 등록된 미리보기에서도 404입니다. 자체 `/api/`를 쓰는 앱은 그 부분이 동작하지 않습니다.\n- 공개 주소가 없으면 `<label>.<사설 호스트>`의 이름 해석을 소유자의 네트워크가 제공해야 합니다. 루프백이 아닌 IP만 설정돼 있으면 열기를 409로 거절합니다.\n- 프록시는 이름이 `gusta`로 시작하는 쿠키를 버립니다. T032가 작업 중인 쿠키 이름 `gusta-hyper-device`가 여기에 걸리는 것을 확인했습니다.\n- 미리보기 포트가 이미 쓰이고 있으면 서비스 생성이 실패합니다. 서버를 여러 개 띄우는 테스트는 `hyper-preview-port`를 `0`으로 둬야 합니다.\n- 종료용 pid 없이 등록된 미리보기는 서버가 꺼져도 다음 열기·목록 조회 때까지 등록이 남습니다. 그 사이 다른 프로그램이 같은 포트를 쓰면 외부에 노출됩니다.\n- 한도 초과로 멈춘 사실은 `system` 스트림 이벤트로만 남습니다. 방에 보이려면 웹 클라이언트가 이 이벤트를 표시해야 합니다.\n- WebSocket은 구현 노트의 `net` 대신 `node:http`로 연결하고, 101 응답 뒤에만 소켓을 잇습니다. 거절된 업그레이드로 경로 검사를 우회하지 못하게 하기 위해서입니다."
+        }
+      }
+    },
+    {
+      "sequence": 264,
+      "at": "2026-12-22T14:19:08.733Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7c320aa1-8d18-4e3a-a9d8-8b2d57dc5e7e",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:19:08.733Z"
+        }
+      }
+    },
+    {
+      "sequence": 265,
+      "at": "2026-12-22T14:19:08.749Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7c320aa1-8d18-4e3a-a9d8-8b2d57dc5e7e",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T14:19:08.733Z"
+        }
+      }
+    },
+    {
+      "sequence": 266,
+      "at": "2026-12-22T14:19:30.571Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 267,
+      "at": "2026-12-22T14:19:30.730Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 268,
+      "at": "2026-12-22T14:19:30.746Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 269,
+      "at": "2026-12-22T14:19:31.028Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T038",
+            "commit": "664862c25b969cc9c8d0f0dc3e77e276aa9bd4ff",
+            "at": "2026-12-22T14:17:06.255Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:17:06.043Z",
+                "finishedAt": "2026-12-22T14:17:06.160Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T039",
+            "commit": "187549719bf5c29e08f824173c4fff87829eb9f5",
+            "at": "2026-12-22T14:19:30.979Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:19:30.813Z",
+                "finishedAt": "2026-12-22T14:19:30.907Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "187549719bf5c29e08f824173c4fff87829eb9f5",
+        "submittedBase": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
+        "submissionId": "60a77eec-3c76-4756-a72c-bbddcc4a2ff7",
+        "submittedAt": "2026-12-22T14:19:31.028Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: test/hyper-doctor.test.mjs test/hyper-service.test.mjs test/tui.test.mjs",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 254,
+          "files": 8
+        },
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T14:19:30.813Z",
+            "finishedAt": "2026-12-22T14:19:30.907Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 270,
+      "at": "2026-12-22T14:19:31.034Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "fa0d41c0-8a26-46b7-85db-d85cb9a90b6e",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 6,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:18:15.498Z",
+          "finishedAt": "2026-12-22T14:19:31.034Z",
+          "error": null,
+          "summary": "T039의 systemd 사용자 서비스와 터미널 메뉴 진입점을 구현했습니다. 주입된 의존성을 사용하는 서비스 테스트, 해당 TUI 테스트, task-tier lint가 통과했습니다. 실제 호스트에서 서비스 시작은 관찰하지 않았으며 빌드, 통합 검사 및 전체 테스트는 공동 최종 관문에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 271,
+      "at": "2026-12-22T14:20:25.062Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 중복 프레임과 연속된 서로 다른 턴을 어떻게 구별해야 하나요?"
+      }
+    },
+    {
+      "sequence": 272,
+      "at": "2026-12-22T14:20:25.066Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "7c320aa1-8d18-4e3a-a9d8-8b2d57dc5e7e",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 5,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:19:08.733Z",
+          "finishedAt": "2026-12-22T14:20:25.066Z",
+          "error": null,
+          "summary": "알림 서비스와 격리된 fake-journal 테스트를 추가했고 작업 범위 검사와 lint는 통과했습니다. 다만 프레임에 턴 식별자나 보장된 턴 시작 신호가 없어 현재 중복 제거가 연속된 다음 턴의 알림을 억제할 수 있습니다. 작업 결과에 미검증 범위를 기록했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 273,
+      "at": "2026-12-22T14:20:38.522Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "fa92d031-311c-4e30-bfeb-54e1741f5545",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T034(d84973c)를 승인합니다. 직전 리뷰의 P2 세 건은 코드에서 해결을 확인했습니다.\n- SSH 대기: `remoteEnv`를 재사용해 `BatchMode=yes`와 askpass 차단을 적용합니다.\n- 설치 실패 잔여 폴더: 임시 clone에서 설치한 뒤 rename하고, 실패하면 정리한 뒤 400으로 거절합니다.\n- coordinator 스킬 누락: 선택한 provider에 스킬이 없을 때만 그 레이아웃을 설치합니다.\n\n직전 P3 세 건(scp 형식 URL, linked worktree 거절, 빠진 테스트)도 반영됐습니다.\n\n위험 사유도 확인했습니다. 테스트 파일은 태스크 touches에 적혀 있습니다. 재귀 삭제 helper `discard`는 이번 호출에서 만든 clone만 지우며, 프로젝트 제거 경로에서는 호출되지 않습니다.\n\n테스트는 직접 재실행하지 않았습니다. 작업자가 남긴 task 단계 통과 기록(projects 테스트와 lint)을 근거로 했고, 빌드와 전체 검사는 호스트의 최종 관문에 남깁니다. 아래 P3는 선택 개선입니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T034 · src/hyper-projects.mjs:77, 92",
+              "message": "설치 충돌로 추가가 거절되면 `error.message`만 전달되고 `SkillPackageError.details`의 충돌 파일 목록은 버려집니다. 소유자는 어떤 파일 때문인지 알 수 없고, 메시지가 안내하는 `--force`는 `gusta hyper add`에 없습니다. `details`를 메시지에 붙이면 해결됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · src/hyper-projects.mjs:26-28",
+              "message": "`orchestrator` 기본값은 `off`입니다. URL 추가는 clone이 끝난 뒤에야 'Select a coordinator'로 거절되어, 큰 저장소는 받고 나서 버립니다. 거절 메시지에는 설정 방법도 없습니다. clone 전에 확인하고 `gusta config set --global orchestrator=<tool>` 형태의 안내를 넣는 편이 좋습니다. 명령 문법은 실제 CLI에 맞춰 확인하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T034 · src/hyper-projects.mjs:56",
+              "message": "`list()`는 root 아래 모든 깊이의 등록 프로젝트를 포함합니다. 그래서 `root/app`과 `root/group/app`이 함께 등록되어 있으면 `gusta hyper remove app`은 경로 순서상 먼저인 하나를 조용히 제거합니다. 폴더는 남지만 그 프로젝트의 방과 미리보기가 닫힙니다. 이름이 둘 이상 일치하면 id를 요구하며 거절하는 편이 안전합니다."
+            }
+          ],
+          "commit": "d84973c88a7d72de38be512505121be37166c02e",
+          "baseCommit": "d015339c6af18eccf4c357fc1668fb6a1ec9ab4a",
+          "submissionId": "23e2682d-e677-4c3f-a2bb-b4cde8bd7900",
+          "createdAt": "2026-12-22T14:18:43.790Z",
+          "finishedAt": "2026-12-22T14:20:38.522Z"
+        }
+      }
+    },
+    {
+      "sequence": 274,
+      "at": "2026-12-22T14:20:38.529Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "be0206db-ba2a-4f8c-a2da-b9eaffc95728",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:18:43.995Z",
+          "finishedAt": "2026-12-22T14:20:38.529Z",
+          "error": null,
+          "summary": "T034(d84973c)를 승인합니다. 직전 리뷰의 P2 세 건은 코드에서 해결을 확인했습니다.\n- SSH 대기: `remoteEnv`를 재사용해 `BatchMode=yes`와 askpass 차단을 적용합니다.\n- 설치 실패 잔여 폴더: 임시 clone에서 설치한 뒤 rename하고, 실패하면 정리한 뒤 400으로 거절합니다.\n- coordinator 스킬 누락: 선택한 provider에 스킬이 없을 때만 그 레이아웃을 설치합니다.\n\n직전 P3 세 건(scp 형식 URL, linked worktree 거절, 빠진 테스트)도 반영됐습니다.\n\n위험 사유도 확인했습니다. 테스트 파일은 태스크 touches에 적혀 있습니다. 재귀 삭제 helper `discard`는 이번 호출에서 만든 clone만 지우며, 프로젝트 제거 경로에서는 호출되지 않습니다.\n\n테스트는 직접 재실행하지 않았습니다. 작업자가 남긴 task 단계 통과 기록(projects 테스트와 lint)을 근거로 했고, 빌드와 전체 검사는 호스트의 최종 관문에 남깁니다. 아래 P3는 선택 개선입니다."
+        }
+      }
+    },
+    {
+      "sequence": 275,
+      "at": "2026-12-22T14:20:38.548Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
