@@ -39,7 +39,7 @@ const visible = (value, t) => {
   return text.length <= 12000 ? text : text.slice(0, 12000) + t('\n… (truncated)', '\n… (이후 생략)')
 }
 
-export function createChat({ root, provider, env, coordinator, inlinePreview = true, language = 'en', conversation }) {
+export function createChat({ root, provider, env, coordinator, coordinatorForTurn, currentRoute, inlinePreview = true, language = 'en', conversation }) {
   let pending, last, exchange, cachedTurn, evidence
   const t = translator(language)
   let calls = 0
@@ -48,6 +48,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     return last
   }
   async function ask(request, shared, signal, yammy = false, images = []) {
+    coordinator = coordinatorForTurn ? await coordinatorForTurn() : coordinator
     if (!coordinator) fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
     const prior = await conversation?.context(root)
     const history = prior?.history ?? []
@@ -159,7 +160,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')
     // Every coordinator message is part of the one conversation; local commands and /share are not saved.
     if (conversation && (!input.startsWith('/') || yammy) && answer.trim()) {
-      exchange = { id: randomUUID(), previous: cachedTurn, provider, request: clean(input).trim(), answer: answer.trim() }
+      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: clean(input).trim(), answer: answer.trim() }
       cachedTurn = exchange.id
     }
     return result
@@ -169,6 +170,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     // Sent once with the next message to the coordinator. Local commands leave it waiting.
     carry(value) { evidence = value },
     get carrying() { return evidence !== undefined },
+    get provider() { return currentRoute?.().tool ?? provider },
     get history() { return exchange },
     get pending() { return Boolean(pending) },
     get proposal() {

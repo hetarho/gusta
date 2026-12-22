@@ -18,7 +18,7 @@ import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode } from './settings.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-import { readLimits, usageShare } from './provider-limits.mjs'
+import { readLimits, routingUsage } from './provider-limits.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { e2ePreflight } from './e2e-policy.mjs'
@@ -849,7 +849,7 @@ async function probeRoute(context, options, { policy, catalog, blocked }) {
   const known = await read()
   if (!known) return { route: null }
   const limits = await readLimits(context.runtime), now = Date.now()
-  const usage = Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(limits, tool, now)]))
+  const usage = routingUsage(limits, policy.tools, now)
   // A loop hands in the tools at a usage limit now: the probe runs on one that can answer.
   const routed = routeAgent({ role: 'probe', policy, usage, catalog: known, blocked: blocked ? await blocked() : [] })
   return routed.chosen ? { route: routed.chosen } : { route: null, unusable: routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`) }
@@ -885,7 +885,7 @@ async function probeWorker(context, options, routing = {}) {
       : [...(bypass ? ['exec', '--dangerously-bypass-approvals-and-sandbox'] : ['-a', 'never', 'exec', '--sandbox', 'workspace-write']), '--output-schema', schemaFile, '--output-last-message', resultFile,
           ...(model ? ['--model', model] : []), ...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), '-']
     if (provider === 'claude') args.push(...(model ? ['--model', model] : []), ...(effort ? ['--effort', claudeEffort(effort)] : []))
-    const env = providerEnvironment(provider, options.env ?? process.env, effort)
+    const env = providerEnvironment(provider, options.env ?? process.env, effort, null, route?.account)
     // Same optional flags (MCP isolation included) as the workers it stands in for.
     if (provider === 'claude') args.push(...claudeOptionalFlags(await providerFlags(provider, { env }), { headlessMcp: options.headlessMcp }))
     const output = await new Promise((resolve, reject) => {

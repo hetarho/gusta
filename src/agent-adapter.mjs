@@ -515,6 +515,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
         const error = new SkillPackageError(message, [errorOutput, ...extra].filter(Boolean))
         if (!tooLarge && !timedOut && !interrupted) {
           const failure = classifyFailure({ tool: provider, model, events: [...failing, ...(answer ? [resultEvent(answer)] : []), ...(agyResult ? [agyResult] : [])], text: errorOutput })
+          if (account) failure.account = account
           if (failure.kind !== 'other') error.failure = failure
         }
         return error
@@ -570,7 +571,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     if (observed) {
       try {
         const runtime = await limitsRuntime(job.workspace)
-        if (runtime) await recordUsage(runtime, { tool: provider, ...observed })
+        if (runtime) await recordUsage(runtime, { tool: provider, account, ...observed })
       } catch (error) { log(`usage observation unavailable: ${error.message}\n`) }
     }
     // observe: each session's time and tokens go to the local observation log (vibe observe show).

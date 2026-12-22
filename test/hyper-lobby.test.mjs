@@ -5,6 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { skillBody } from '../src/agent-adapter.mjs'
+import { addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
@@ -149,4 +150,39 @@ test('lobby uses the newest project observation and an unobserved tool stays eli
   t.after(() => service.dispose())
   await service.receive({ type: 'send', text: 'hello' })
   assert.deepEqual(opened, ['codex'])
+})
+
+test('lobby starts a fresh native session with saved history when its account switches', async t => {
+  const { root } = await lobby(t)
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await addAccount('claude', 'backup')
+  let percent = 10
+  let answer
+  const answered = () => new Promise(resolve => { answer = resolve })
+  const service = create({
+    root, env,
+    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) } },
+    services: { projects: { list: async () => [{ root }] } },
+    deps: {
+      limitsRuntime: async () => root,
+      readLimits: async () => ({ entries: [], usage: { 'claude/default': { percent, at: new Date().toISOString() } } }),
+      readSetup: async () => setup,
+      agentCatalog: async () => buildCatalog({
+        claude: { installed: true, loggedIn: true, accounts: [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }] },
+      }),
+    },
+  })
+  t.after(() => service.dispose())
+  for (const text of ['first turn', 'second turn', 'third turn']) {
+    const done = answered()
+    await service.receive({ type: 'send', text })
+    assert.equal((await done).error, false)
+    percent = 95
+  }
+  const [first, second, third] = await calls()
+  assert.ok(!first.args.includes('--resume'))
+  assert.ok(!second.args.includes('--resume'))
+  assert.match(second.prompt, /Prior conversation.*first turn/)
+  assert.ok(third.args.includes('--resume'))
+  assert.equal(third.prompt, 'User: third turn')
 })

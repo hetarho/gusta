@@ -161,6 +161,7 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
   }
   for (const option of ordered) {
     const next = { tool: option.tool, model: pin.model ?? option.model, effort: pin.effort ?? option.effort }
+    if (isBlocked(next)) continue
     if (!candidates.some((entry) => same(entry, next))) candidates.push({ ...next, score: scoreOf(next) })
   }
   if (!candidates.length) return result(null, 'none', [], skipped)

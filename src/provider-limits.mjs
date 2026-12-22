@@ -218,6 +218,15 @@ export function usageShare(state, tool, now = Date.now(), account = DEFAULT_ACCO
   const until = seen.resetAt ? Date.parse(seen.resetAt) : Date.parse(seen.at) + USAGE_TTL_MS
   return until > now ? seen.percent : null
 }
+export function routingUsage(store, tools, now) {
+  const usage = Object.fromEntries(tools.map(tool => [tool, usageShare(store, tool, now)]))
+  for (const key of Object.keys(store?.usage ?? {})) {
+    const [tool, account] = key.split('/')
+    if (tool === 'claude' && account) usage[key] = usageShare(store, tool, now, account)
+  }
+  return usage
+}
+
 export const activeLimits = (store, now) => store.entries.filter((entry) => Date.parse(entry.resetAt) > now)
 // The store after a usage or rate limit: the reset the tool named, else a guess that doubles while the
 // same target keeps hitting its limit (remembered for a day after its reset).

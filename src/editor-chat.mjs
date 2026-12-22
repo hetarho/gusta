@@ -1,3 +1,7 @@
+import { accounts } from './accounts.mjs'
+import { sessionRoute } from './work-providers.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
+import { limitsRuntime } from './provider-limits.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -51,7 +55,7 @@ export async function checkChatFolder(requested, cwd) {
 
 // `instructions`: the coordinator's whole role as text. It replaces the GUSTA entry skill and the project rules, and
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access, instructions, language = 'en', conversation: requested, deps = {} }) {
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, access, instructions, language = 'en', conversation: requested, deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const workspace = instructions ? { targetRoot: await realpath(targetRoot), git: null } : await inspectWorkspace({ targetRoot })
@@ -91,7 +95,11 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
+  const select = selectRoute ?? (provider && !instructions ? async () => {
+    if (!accounts().length && !policyFromSettings((await readSettings({ root })).settings).excludedAccounts?.length) return { tool: provider, account }
+    return sessionRoute({ provider, model, env, targetRoot: root }, 'worker', { root, runtime: await limitsRuntime(root) })
+  } : undefined)
+  const chat = embeddedChat({ root, orchestrator: provider, model, account, selectRoute: select, lobby, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -264,7 +272,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       text = await chat.turn(line, signal, message.expectedDecision, images)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
-        else await conversation.append({ user: line, answer: text, provider, history: chat.history })
+        else await conversation.append({ user: line, answer: text, provider: chat.provider, history: chat.history })
         send({ type: 'history', updated: true, ...await conversation.snapshot() })
       }
       setting = await suggested()

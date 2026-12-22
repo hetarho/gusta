@@ -1,3 +1,4 @@
+import { accounts } from './accounts.mjs'
 import { readFile, writeFile, mkdir, rm, open, access, readdir } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
@@ -32,13 +33,13 @@ import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
+import { announceAccountSwitch, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
 import { LoopMetadata, recoverLoopMetadata } from './loop-metadata.mjs'
 import { timeBreakdown, timeLine, taskCheckLine } from './loop-time.mjs'
 import { phaseGatePlan, runPhaseGate, phaseFailures, removePhaseWorktree } from './loop-phase.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { prepareWorkspace } from './workspace-prepare.mjs'
-import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, usageShare } from './provider-limits.mjs'
+import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, routingUsage } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
@@ -297,7 +298,7 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
         const failure = code !== 0 && !stopped ? parseFailure(output) : null
         // The command adapter only handed the job to the built-in one, which refused before any model ran.
         const wrapped = code !== 0 && options.adapter ? await readFile(wrappedFile, 'utf8').catch(() => null) : null
-        resolve({ dispatch: id, exitCode: code, stopped, error: error ?? wrapped ?? (failure ? `${failure.kind}: ${failure.message}` : null), result, usage, checks, session: session?.trim() ?? null, log: logPath, ...(failure ? { failure } : {}), ...(wrapped ? { wrapped } : {}), ...(sent.paged ? { paged: sent.paged } : {}) })
+        resolve({ dispatch: id, ...(route.account ? { account: route.account } : {}), exitCode: code, stopped, error: error ?? wrapped ?? (failure ? `${failure.kind}: ${failure.message}` : null), result, usage, checks, session: session?.trim() ?? null, log: logPath, ...(failure ? { failure } : {}), ...(wrapped ? { wrapped } : {}), ...(sent.paged ? { paged: sent.paged } : {}) })
       }
       child.stdout.setEncoding('utf8')
       child.stdout.on('data', (chunk) => {
@@ -371,7 +372,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // (--provider, a command adapter) under the default policy runs the task's run: as written instead.
   // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile).
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= (options.provider || options.adapter) && policy.source === 'default' ? Promise.resolve(null) : Promise.resolve(deps.catalog())
+  const loadCatalog = () => catalogRead ??= (options.adapter || options.provider && !accounts().length) && policy.source === 'default' ? Promise.resolve(null) : Promise.resolve(deps.catalog())
   const explicit = { tool: options.provider ?? null, model: options.model ?? null, effort: options.effort ?? null }
   const runOf = (status, id) => (status.remaining ?? []).find((task) => task.id === id)?.run ?? null
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
@@ -380,7 +381,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // One read of limits.json: what holds now and how much of each tool's usage is spent.
   const limitsNow = async () => {
     const store = await deps.readLimits(context.runtime), now = deps.now()
-    return { held: activeLimits(store, now), usage: Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(store, tool, now)])) }
+    return { held: activeLimits(store, now), usage: routingUsage(store, policy.tools, now) }
   }
   const heldLimits = async () => (await limitsNow()).held
   const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id) } = {}) => {
@@ -1690,6 +1691,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         throw new SkillPackageError(`${selected}: 실행할 수 있는 도구가 없습니다.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
       }
       let route = routeRecord(routed)
+      await announceAccountSwitch(dispatches.at(-1)?.route, route, { root, env: { ...process.env, ...options.env }, call: deps.callLocal })
       // Every unit takes its task on the coordination branch first: one compare-and-swap there, with
       // no push target, clean tree, commit or merge here. A recovery keeps the task whatever its row
       // says (blocked, a malformed close). Refused — another live session holds it, or its finished
@@ -1749,12 +1751,12 @@ export async function vibeLoop(options = {}, injected = {}) {
           mergeAttempted = true
           break
         }
-        const failure = !options.adapter && !receipt.stopped && receipt.exitCode !== 0 && LIMIT_KINDS.includes(receipt.failure?.kind) ? { ...receipt.failure, tool: receipt.failure.tool || route.tool } : null
+        const failure = !options.adapter && !receipt.stopped && receipt.exitCode !== 0 && LIMIT_KINDS.includes(receipt.failure?.kind) ? { ...receipt.failure, tool: receipt.failure.tool || route.tool, account: route.account ?? receipt.failure.account } : null
         if (!failure || stopped) break
         let next = route
         if (failure.kind !== 'overloaded' || retried) {
-          if (failure.kind === 'overloaded') overloaded.push({ tool: route.tool, model: route.model, effort: route.effort, reason: 'overloaded' })
-          else if (failure.kind === 'auth') signedOut.push({ tool: failure.tool, reason: 'auth' })
+          if (failure.kind === 'overloaded') overloaded.push({ tool: route.tool, account: route.account, model: route.model, effort: route.effort, reason: 'overloaded' })
+          else if (failure.kind === 'auth') signedOut.push({ tool: failure.tool, account: failure.account ?? route.account, reason: 'auth' })
           else {
             // No reset in the message: the record's guess stands in for it (marked estimated).
             const recorded = await recordLimit(context.runtime, failure, { now: deps.now() }).catch((caught) => { event('limit-record-error', { error: caught.message }); return null })
@@ -1766,7 +1768,7 @@ export async function vibeLoop(options = {}, injected = {}) {
           next = rerouted.chosen ? routeRecord(rerouted) : null
         }
         const leftover = await keepLeftover(selected, failure.kind, `-${failure.kind}${limitHits.length + 1}`)
-        const hit = { unit: count + 1, task: selected, route: runLabel(route), kind: failure.kind, tool: failure.tool, ...(failure.family ? { family: failure.family } : {}), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), ...(failure.estimated ? { estimated: true } : {}), at: new Date(deps.now()).toISOString(), ...(leftover ? { snapshot: leftover.ref } : {}) }
+        const hit = { unit: count + 1, task: selected, route: runLabel(route), kind: failure.kind, tool: failure.tool, ...(failure.account ? { account: failure.account } : {}), ...(failure.family ? { family: failure.family } : {}), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), ...(failure.estimated ? { estimated: true } : {}), at: new Date(deps.now()).toISOString(), ...(leftover ? { snapshot: leftover.ref } : {}) }
         limitHits.push(hit)
         dispatches.push({ ...receipt, unit: count + 1, task: selected, route, limit: failure.kind, at: hit.at, ms: deps.now() - unitStart, ...(leftover ? { leftover: { ref: leftover.ref, files: leftover.fileCount } } : {}) })
         await event('limit-hit', { ...hit, message: failure.message })
@@ -1780,7 +1782,7 @@ export async function vibeLoop(options = {}, injected = {}) {
           if (dispatched.reason !== 'split') leftover.handed = true
           job.recovery = dispatched
         }
-        if (next !== route) limitNotes.set(selected, [...(limitNotes.get(selected) ?? []), { kind: failure.kind, tool: failure.tool, ...(failure.family ? { family: failure.family } : {}), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), ...(failure.estimated ? { estimated: true } : {}) }])
+        if (next !== route) limitNotes.set(selected, [...(limitNotes.get(selected) ?? []), { kind: failure.kind, tool: failure.tool, ...(failure.account ? { account: failure.account } : {}), ...(failure.family ? { family: failure.family } : {}), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), ...(failure.estimated ? { estimated: true } : {}) }])
         // Nothing left to run it on, or no room for a unit before the closing window: the boundary decides.
         if (!next || (repairBy === null && deadline - reserve.ms - deps.now() < MIN_UNIT_MS)) {
           priorityTask = selected
@@ -1794,6 +1796,7 @@ export async function vibeLoop(options = {}, injected = {}) {
           if (stopped) { requeue = true; break }
         } else {
           await event('route-fallback', { unit: count + 1, task: selected, from: runLabel(route), to: runLabel(next), reason: failure.kind, ...(failure.resetAt ? { resetAt: failure.resetAt } : {}) })
+          await announceAccountSwitch(route, next, { root, env: { ...process.env, ...options.env }, call: deps.callLocal })
           route = next; retried = false
         }
         limitMs = repairBy !== null ? Math.min(timeoutMs, Math.max(1, repairBy - deps.now())) : Math.min(unitLimit(selected), Math.max(1, deadline - reserve.ms - deps.now()))
@@ -1959,7 +1962,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const notice = judged.length ? judgmentNotice(count, taskId, judged) : null
       if (notice) notify(() => loopEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, 'needs-judgment', notice))
       // One line a waiting host reports (vibe loop --wait-event unit-finished); it carries the unit's judgment.
-      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ms: entry.ms, ...(entry.parked ? { parked: true } : {}),
+      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ...(route.account ? { account: route.account } : {}), ms: entry.ms, ...(entry.parked ? { parked: true } : {}),
         ...(notice ? { judgment: { count: notice.count, items: notice.items, more: notice.more } } : {}) })
       if (cut) await event('unit-cut', { unit: count, task: taskId, cause: receipt.stopped, ms: entry.ms, snapshot: leftover?.ref ?? null, next: recovery?.taskId === taskId ? recovery.reason : entry.parked ? 'parked' : null })
       else if (receipt.stopped) {

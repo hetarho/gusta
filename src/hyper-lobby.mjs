@@ -1,3 +1,7 @@
+import { accounts } from './accounts.mjs'
+import { agentCatalog } from './agent-catalog.mjs'
+import { routeAgent } from './agent-route.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
 // The lobby: the owner's one conversation with the hyper orchestrator (HYPER-2, HYPER-3).
 import { readFile } from 'node:fs/promises'
 import { skillBody } from './agent-adapter.mjs'
@@ -5,7 +9,7 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
-import { accountKey, limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
+import { accountKey, activeLimits, limitBlocks, limitsRuntime, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage } from './ui-language.mjs'
 
@@ -37,7 +41,7 @@ export async function projectUsage({ services, deps = {} }) {
     const id = key.includes('/') ? key : accountKey(key)
     if (!usage[id] || Date.parse(entry.at) > Date.parse(usage[id].at)) usage[id] = entry
   }
-  return { usage }
+  return { usage, entries: stores.flatMap(store => store?.entries ?? []) }
 }
 
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
@@ -49,18 +53,34 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
   }
-  async function open() {
-    const cleaned = { ...env }
-    for (const key of NOT_INHERITED) delete cleaned[key]
-    const [{ values }, choices, skill, language, limits] = await Promise.all([readSettings({ root }), setup({ root, env: cleaned }),
-      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), projectUsage({ services, deps })])
+  async function select(env) {
+    const [{ values, settings }, choices, limits] = await Promise.all([
+      readSettings({ root }), setup({ root, env }), projectUsage({ services, deps }),
+    ])
     const now = clock()
+    const policy = policyFromSettings(settings)
+    if (accounts().length || policy.excludedAccounts?.length) {
+      const catalog = await (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env })
+      const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
+      const route = routeAgent({ policy: { ...policy, tools }, catalog, usage: routingUsage(limits, tools, now),
+        blocked: limitBlocks(activeLimits(limits, now)) }).chosen
+      if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
+      return { route, values }
+    }
     const tools = choices.tools.map(entry => {
       const percent = usageShare(limits, entry.tool, now)
       return { ...entry, usage: percent === null ? null : { percent } }
     })
+    return { route: { tool: lobbyProvider(values.orchestrator, { ...choices, tools }) }, values }
+  }
+  async function open() {
+    const cleaned = { ...env }
+    for (const key of NOT_INHERITED) delete cleaned[key]
+    const [{ route, values }, skill, language] = await Promise.all([select(cleaned),
+      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: lobbyProvider(values.orchestrator, { ...choices, tools }), access: values['permission-mode'] })
+      provider: route.tool, account: route.account, selectRoute: async () => (await select(cleaned)).route,
+      lobby: true, access: values['permission-mode'] })
     if (disposed) opened.dispose()
     return engine = opened
   }

@@ -91,6 +91,10 @@ test('gusta agents policy: 정책과 해석을 함께 쓰고, 손으로 고치�
   assert.equal(await readFile(file, 'utf8'), project)
   assert.equal((await json()).source, 'list')
   assert.equal((await json('--global')).source, 'route')
+  const excluded = await json('--set', TEXT, '--tools', 'claude,codex', '--exclude-account', 'claude/default', '--exclude-account', 'codex/backup')
+  assert.deepEqual(excluded.interpretation.excludedAccounts, ['claude/default', 'codex/backup'])
+  assert.deepEqual((await json()).excludedAccounts, excluded.interpretation.excludedAccounts)
+  await assert.rejects(run('--set', TEXT, '--tools', 'claude', '--exclude-account', 'claude/../bad'))
 })
 
 test('saved account exclusions round-trip and only apply to the matching interpretation', () => {

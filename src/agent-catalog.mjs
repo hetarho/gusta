@@ -4,7 +4,7 @@ import { accountEnvironment, accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
-import { formatRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
+import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
 import { limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -239,14 +239,14 @@ export async function agentCatalog(options = {}, deps = {}) {
 const fail = (message, details) => { throw new SkillPackageError(message, details) }
 
 // Show the policy with its interpretation or, with `set`, write both settings in one change. The caller commits.
-export async function agentsPolicy({ set, tools, switchAt, ...scope } = {}) {
+export async function agentsPolicy({ set, tools, switchAt, excludedAccounts = [], ...scope } = {}) {
   const read = async (changes) => {
     const result = await vibeSettings({ ...scope, ...(changes ? { set: changes } : {}) })
     if (!result.ok) fail(`${result.file} 값이 잘못됐습니다. /gusta config로 고치세요.`, result.errors)
     return policyFromSettings(result.settings)
   }
   if (set === undefined) {
-    if (tools !== undefined || switchAt !== undefined) fail('--tools와 --switch는 --set과 함께 사용하세요.')
+    if (tools !== undefined || switchAt !== undefined || excludedAccounts.length) fail('--tools, --switch, --exclude-account는 --set과 함께 사용하세요.')
     return { schemaVersion: 1, ...await read() }
   }
   const text = set.trim()
@@ -254,12 +254,14 @@ export async function agentsPolicy({ set, tools, switchAt, ...scope } = {}) {
   let route = '-'
   if (agentList(text)) {
     if (tools !== undefined || switchAt !== undefined) fail('도구 목록은 그대로 해석하므로 --tools와 --switch를 받지 않습니다.')
+    if (excludedAccounts.length) route = formatRoute({ tools: agentList(text), switchAt: null, excludedAccounts }, text)
   } else {
     const list = agentList(tools)
     if (!list) fail(`정책 문장에는 해석이 필요합니다. --tools에 쓸 도구를 우선순위대로 적으세요 (${AGENT_TOOLS.join(',')}).`)
     if (![undefined, '-'].includes(switchAt) && !/^(100|[1-9]\d?)$/.test(switchAt)) fail('--switch는 1~100 또는 -입니다.')
-    route = formatRoute({ tools: list, switchAt: [undefined, '-'].includes(switchAt) ? null : Number(switchAt) }, text)
+    route = formatRoute({ tools: list, switchAt: [undefined, '-'].includes(switchAt) ? null : Number(switchAt), excludedAccounts }, text)
   }
+  if (route !== '-' && !parseRoute(route)) fail('--exclude-account에는 서로 다른 <tool>/<label>을 적으세요.')
   const old = await read()
   const { text: saved, ...interpretation } = await read([`agents=${text}`, `agents-route=${route}`])
   return { schemaVersion: 1, old: old.text, new: saved, interpretation }
@@ -267,15 +269,15 @@ export async function agentsPolicy({ set, tools, switchAt, ...scope } = {}) {
 
 const interpreted = ({ tools, switchAt, source }) => `해석: ${tools.join(',')} · 사용량 전환 ${switchAt === null ? '없음' : `${switchAt}%`} · ${source}`
 
-// gusta agents policy [--set <text> [--tools <list>] [--switch <n|->]] [--global | --target <path>] [--json]
+// gusta agents policy [--set <text> [--tools <list>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global | --target <path>] [--json]
 export async function agentsPolicyCLI(args) {
   let values
   try {
     const text = { type: 'string' }, flag = { type: 'boolean' }
-    values = parseArgs({ args, options: { set: text, tools: text, switch: text, target: text, global: flag, json: flag } }).values
-  } catch (error) { fail('gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->]] [--global | --target <경로>] [--json]', [error.message]) }
-  const { json, target, switch: switchAt, ...options } = values
-  const result = await agentsPolicy({ ...options, switchAt, ...(target === undefined ? {} : { targetRoot: target }) })
+    values = parseArgs({ args, options: { set: text, tools: text, switch: text, 'exclude-account': { ...text, multiple: true }, target: text, global: flag, json: flag } }).values
+  } catch (error) { fail('gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global | --target <경로>] [--json]', [error.message]) }
+  const { json, target, switch: switchAt, 'exclude-account': excludedAccounts, ...options } = values
+  const result = await agentsPolicy({ ...options, switchAt, excludedAccounts, ...(target === undefined ? {} : { targetRoot: target }) })
   if (json) return process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
   process.stdout.write(options.set === undefined ? `${result.text}\n${interpreted(result)}\n`
     : `정책: ${result.old} → ${result.new}\n${interpreted(result.interpretation)}\n`)
