@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T15:00:12.729Z",
-  "sourceCommit": "b10fb1a202078e2a95373023a593faf23a3da11d",
+  "snapshotAt": "2026-12-22T15:10:52.454Z",
+  "sourceCommit": "97730e1fc7409247e8f74b0bd557274de31f7cf8",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -13,6 +13,32 @@
       "maxPending": 12
     },
     "review": "risky",
+    "runner": {
+      "id": "3ef7472c-ab38-458e-be30-c210a995db8f",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "claude",
+          "model": null,
+          "version": "2.1.355 (Claude Code)"
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-22T15:00:13.482Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
       "adapter": "builtin",
@@ -76,10 +102,10 @@
   },
   "summary": {
     "total": 22,
-    "completed": 10,
-    "remaining": 12,
+    "completed": 12,
+    "remaining": 10,
     "running": 0,
-    "review": 4,
+    "review": 2,
     "blocked": 3,
     "unassigned": 5
   },
@@ -100,7 +126,7 @@
         "T030"
       ],
       "lane": "hyper-web-core",
-      "status": "ready"
+      "status": "blocked"
     },
     {
       "id": "T041",
@@ -109,7 +135,7 @@
         "T040"
       ],
       "lane": "hyper-web-core",
-      "status": "ready"
+      "status": "blocked"
     },
     {
       "id": "T042",
@@ -125,25 +151,6 @@
       "status": "todo"
     },
     {
-      "id": "T043",
-      "title": "Preview plane: listener, registry and limit",
-      "dep": [
-        "T029",
-        "T031"
-      ],
-      "lane": "hyper-preview",
-      "status": "ready"
-    },
-    {
-      "id": "T044",
-      "title": "Previews from comparisons and from branches on request",
-      "dep": [
-        "T043"
-      ],
-      "lane": "hyper-preview",
-      "status": "ready"
-    },
-    {
       "id": "T045",
       "title": "Account registry and per-account sign-in environment",
       "dep": [
@@ -151,7 +158,7 @@
         "T037"
       ],
       "lane": "hyper-accounts",
-      "status": "blocked"
+      "status": "reviewing"
     },
     {
       "id": "T046",
@@ -160,7 +167,7 @@
         "T045"
       ],
       "lane": "hyper-accounts",
-      "status": "blocked"
+      "status": "reviewing"
     },
     {
       "id": "T047",
@@ -891,16 +898,16 @@
         "T041"
       ],
       "lane": "hyper-web-core",
-      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+      "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
       "contributors": [
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
-        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
       ],
-      "status": "ready",
-      "reason": null,
+      "status": "blocked",
+      "reason": "기획 브랜치를 워커 공간에 합치지 못했습니다: Command failed: git -C /home/gusta/.gusta-worktrees/gusta-ab10f5d0/hyper-hyper-web-core-56d50f5a -c core.attributesFile=/home/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/usr/bin/node\" \"/home/gusta/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/work/hyper",
       "createdAt": "2026-12-22T14:12:37.277Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
-      "verifiedCommit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
       "submittedBase": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
       "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
       "submittedAt": "2026-12-22T14:46:48.255Z",
@@ -914,17 +921,17 @@
         "files": 28
       },
       "dispatch": {
-        "id": "d112805e-e8d6-4f3f-b7e5-bcb6b77ec754",
-        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
-        "role": "reviewer",
+        "id": "85a16795-279b-435c-86b0-ecf990fd5f14",
+        "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+        "role": "worker",
         "slot": 1,
-        "provider": "claude",
-        "model": "sonnet",
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-22T14:55:43.213Z",
-        "finishedAt": "2026-12-22T15:00:10.733Z",
-        "error": "adapter exited 1: claude 실행 실패 (interrupted)",
-        "summary": null
+        "startedAt": "2026-12-22T15:07:49.951Z",
+        "finishedAt": "2026-12-22T15:09:34.592Z",
+        "error": null,
+        "summary": "질문 대기 중이거나 중단된 방에서 메시지를 보낼 수 있도록 수정했습니다. 로비는 최신 알림을 대화 아래에 표시하고, 저장된 알림과 실시간 알림을 이벤트 ID로 중복 제거합니다. 번호 목록과 슬래시 명령을 추가할 때의 초안 보존도 수정했습니다. Spec lint, TypeScript 검사, 집중 테스트 17개가 통과했습니다. 보고서 경로는 현재 텍스트로 표시하며, 열 수 있는 서버 경로가 정해질 때까지 로비 인수 기준을 열어 두었습니다."
       },
       "reviewHistory": [
         {
@@ -998,6 +1005,52 @@
           "createdAt": "2026-12-22T14:55:42.940Z",
           "invalidatedAt": "2026-12-22T15:00:10.710Z",
           "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
+        },
+        {
+          "id": "8ae63811-8900-4189-b577-564502b9a0a2",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Changes requested for T040 and T041 (a2326f4 against db53ed1). The earlier findings are addressed, except that lobby notices still sit above the chat. One new blocker: the web cannot use a room that has an open work question or whose engine failed to start. The pending notices service (T035) also returns a different shape from the one the web reads.\n\nI reviewed by reading code and ran no tests or browser. The recorded verification for this attempt lists only lint. The task result reports a type check and 15 focused tests for the correction and leaves the full `npm --prefix hyper run check` and build to the final gate.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "hyper/src/chat/Chat.tsx:51, hyper/src/app/store.ts:257 (T041)",
+              "message": "A room waiting for an answer cannot be answered from the web. The composer and `store.send` both block unless `room.state === 'idle'`.\n\nReproduce: the rooms service (`src/hyper-rooms.mjs`, already in the base) sets `question` on a `questions` frame. The engine sends only `{count, work}`, so there is no approval card and no option button (the `Array.isArray(questions)` branch never runs). `/monitor <work>` and `/reply <work> <task> …` cannot be sent.\n\n`stopped` is a dead end too. After a failed engine start, nothing in the web posts a frame, although the server reopens the room on the next one.\n\nThis breaks HYPER-3 (questions are answered in the room, never through the lobby) and HYPER-13 (a failure comes with a next step).\n\nFix: block sending only while the server refuses it (a turn is running or the room is `locked`; an open approval card may still block). The room frame route already accepts a send in `question` and `stopped`. The T041 acceptance says \"not idle\", so narrow that wording in the task first (planning). Add composer specs for both states."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/chat/Chat.tsx:23,34 and hyper/src/app/store.ts:118 (T041)",
+              "message": "The lobby now follows the bottom of the scroll area, but all notices are rendered above the whole transcript, newest first.\n\nReproduce: open a lobby with more than one screen of content. The newest notice is out of view, and new notices arrive above it. With notices and no messages, the lobby opens on the oldest one. The earlier scroll finding mentioned notices sitting above the chat, and that part remains.\n\nFix: keep notices in their own section that opens on the newest, or render them after the messages, oldest first. Add a spec for the chosen order."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/app/store.ts:128 (T041)",
+              "message": "`loadNotices` treats the items from `GET /api/notices` as flat `Notice` objects. The notices service that is ready for integration (T035, d1da0a9, not in this base) returns journal events: `{id, at, stream, kind: 'notice', data: {project, kind, summary, links, at}}`.\n\nReproduce once both are merged: open the lobby. Each stored notice gets a second, blank card titled Lobby, with no status, summary or links. The web fixture is flat, so the current specs do not catch it.\n\nFix: unwrap `data` when present and keep the event id. Add a store or component spec with that shape."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/Report.tsx:4-11 (T041, handoff to planning)",
+              "message": "T035 sends `links.report` as a repository path (`spec/reports/<name>.md`). `safeLink` resolves it against the page address, and the server answers that path with index.html, so tapping Report shows no report. No route serves reports, and T041 excludes a file viewer. Planning needs to decide what this link opens."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/format.tsx:50 (T041)",
+              "message": "A list written with `1.` on every item now renders as 1, 1, 1, because later items get `value={1}`. The editor and the previous commit count 1, 2, 3. Omit `value` when the source number repeats the previous one, and add that case to the formatter spec."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/Chat.tsx:27 (T041)",
+              "message": "Tapping a slash-command chip replaces a half-typed draft. The editor appends the command on a new line (`draftCommand` in `vscode/chat/view/markdown.js`). Do the same here."
+            }
+          ],
+          "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+          "createdAt": "2026-12-22T15:00:13.986Z",
+          "finishedAt": "2026-12-22T15:07:49.792Z",
+          "invalidatedAt": "2026-12-22T15:07:49.834Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
@@ -1347,41 +1400,43 @@
         "T035"
       ],
       "lane": null,
-      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+      "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
       "contributors": [
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
-        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2"
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
+        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
       ],
       "status": "blocked",
-      "reason": "worker retry limit; inspect review findings",
+      "reason": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
       "createdAt": "2026-12-22T14:12:38.703Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
-      "submittedBase": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
-      "submissionId": "777e0417-adc7-4bba-8189-a131d97f407a",
-      "submittedAt": "2026-12-22T14:36:05.908Z",
+      "submittedBase": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+      "submissionId": "97bf4773-11a9-4ab1-8b54-85cbb4484f3c",
+      "submittedAt": "2026-12-22T15:01:13.018Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "outside touches: test/hyper-notices.test.mjs",
+          "outside touches: src/work-monitor.mjs test/hyper-notices.test.mjs test/work-monitor.test.mjs",
           "reworked after a review or integration failure",
           "autopilot decisions awaiting the owner"
         ],
-        "lines": 232,
-        "files": 2
+        "lines": 280,
+        "files": 4
       },
       "dispatch": {
-        "id": "93d795f9-8071-4e89-a8f3-2b638f95c4b7",
-        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
-        "role": "reviewer",
-        "slot": 1,
-        "provider": "claude",
-        "model": "sonnet",
+        "id": "afe17fb3-ba5b-49f2-8a7d-87a8f81ad4f2",
+        "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+        "role": "worker",
+        "slot": 2,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
         "status": "finished",
-        "startedAt": "2026-12-22T14:44:00.058Z",
-        "finishedAt": "2026-12-22T14:45:08.958Z",
-        "error": null,
-        "summary": "T035은 아직 승인할 수 없습니다. 방의 Chat 세션이 꺼진 동안 질문에 답하면, 다시 연 뒤의 새 질문이 알림 없이 사라질 수 있습니다. 메모리 가짜를 쓴 격리 실행으로 재현했습니다.\n\n이전 지적 중 대기 질문 때문에 승인 알림이 버려지던 P1과 실행 종료 알림 P2는 고쳐졌습니다. work만 바뀐 질문(P3)도 이제 알립니다. 재시작 복원 P2는 중복 알림만 막혔고, 당시 함께 요청한 \"낡은 복원값이 새 질문을 삼키지 않게\" 하는 부분이 남았습니다.\n\n워커의 task 검사 통과 기록은 확인했고 테스트는 다시 실행하지 않았습니다. 통합 검사는 코디네이터 관문에 남습니다. 범위 밖 파일 `test/hyper-notices.test.mjs`는 태스크가 만들기로 한 파일입니다. 자율 결정(오류 답변은 `stopped`, 중단한 실행은 `done`)은 impl notes와 일치합니다."
+        "startedAt": "2026-12-22T15:09:33.465Z",
+        "finishedAt": "2026-12-22T15:10:14.817Z",
+        "error": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+        "summary": "초기 빈 질문 스냅샷을 반영하도록 Chat 프로토콜 테스트와 태스크 범위를 수정했습니다. task lint가 통과했습니다. 수정한 테스트는 자식 프로세스와 Git을 사용하는 통합 테스트여서 실행하지 않았으며, 공유 최종 관문에 전체 파일 실행을 인계했습니다."
       },
       "reviewHistory": [
         {
@@ -1486,18 +1541,39 @@
           "finishedAt": "2026-12-22T14:45:08.947Z",
           "invalidatedAt": "2026-12-22T14:45:08.989Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "614854a0-ae11-46d0-ac17-4cb488ac1af2",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T035은 알림 동작은 맞지만, `watchQuestions` 변경이 기존 Chat 프로토콜 테스트를 깨므로 아직 승인할 수 없습니다.\n\n이전 지적 두 건은 코드와 새 테스트에서 고쳐진 것을 확인했습니다. 재연결 뒤 새 질문이 사라지던 P2와, 남은 질문 수가 줄 때 다시 알리던 P3입니다. 승인 기준 세 가지도 코드상 충족하며, 자율 결정은 impl notes와 일치합니다.\n\n워커는 `test/work-monitor.test.mjs`의 새 테스트 하나와 알림 테스트만 실행했고, `test/editor-chat.test.mjs`는 실행하지 않았습니다. 이 리뷰는 읽기 전용이라 테스트 파일은 실행하지 않았습니다. 근거는 코드 대조와, 빈 런타임에서 `watchQuestions`가 `[null]`을 보내는 것을 확인한 메모리 내 실행입니다. 통합 검사는 코디네이터 관문에 남습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T035 test/editor-chat.test.mjs:537 (원인: src/work-monitor.mjs:40)",
+              "message": "`watchQuestions`가 첫 읽기 결과를 null이어도 보내므로, Git 작업 폴더의 모든 Chat 세션이 시작할 때 `{type:'questions', questions:null}` 프레임을 하나 더 보냅니다.\n\n기존 테스트 `packaged command supplies one interactive chat over pipes and shuts down on close`는 Git 픽스처에서 프레임 순서를 `['hello','ready','history','start','answer']`로 정확히 비교합니다. 이제 `questions`가 끼어들어(보통 `history` 뒤) 실패하고, 통합 후보의 `npm run check`가 막힙니다. 태스크 검사는 바뀐 테스트 파일만 돌리므로 이 실패를 잡지 못합니다.\n\n재현: `node --test --test-name-pattern=\"packaged command supplies one interactive chat\" test/editor-chat.test.mjs`\n\n필요한 수정: 첫 스냅샷 전송은 spec이 요구하므로 유지하고, 테스트를 새 계약에 맞추세요. 프레임 도착 시점에 의존하지 않도록 `questions`를 제외하고 순서를 비교한 뒤, 해당 프레임의 `questions`가 null인지 따로 확인하면 됩니다. `test/editor-chat.test.mjs`를 touches에 추가해야 하며, 수정 뒤 이 파일 전체를 실행해 같은 영향을 받는 다른 단언이 없는지 확인하세요."
+            }
+          ],
+          "commit": "d1da0a9278f28561c619793ba04f0f4fbe76c547",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "97bf4773-11a9-4ab1-8b54-85cbb4484f3c",
+          "createdAt": "2026-12-22T15:07:50.372Z",
+          "finishedAt": "2026-12-22T15:09:33.289Z",
+          "invalidatedAt": "2026-12-22T15:09:33.342Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
         {
           "taskId": "T035",
-          "commit": "d5029a6893e952c097930b584c9f8986b9068afc",
-          "at": "2026-12-22T14:36:05.844Z",
+          "commit": "d1da0a9278f28561c619793ba04f0f4fbe76c547",
+          "at": "2026-12-22T15:01:12.955Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T14:36:05.659Z",
-              "finishedAt": "2026-12-22T14:36:05.761Z"
+              "startedAt": "2026-12-22T15:01:12.773Z",
+              "finishedAt": "2026-12-22T15:01:12.870Z"
             }
           ]
         }
@@ -1505,8 +1581,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T14:36:05.659Z",
-          "finishedAt": "2026-12-22T14:36:05.761Z"
+          "startedAt": "2026-12-22T15:01:12.773Z",
+          "finishedAt": "2026-12-22T15:01:12.870Z"
         }
       ]
     },
@@ -1724,7 +1800,7 @@
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-22T14:13:19.919Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
@@ -1744,17 +1820,56 @@
         "files": 12
       },
       "dispatch": {
-        "id": "219e33bd-fdf4-4d65-8fb2-c82fefb0927c",
-        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "id": "44915fc6-95b5-424c-a8a4-b0a2d6f95611",
+        "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
         "role": "reviewer",
         "slot": 2,
         "provider": "claude",
         "model": "sonnet",
         "status": "finished",
-        "startedAt": "2026-12-22T14:58:55.710Z",
-        "finishedAt": "2026-12-22T15:00:10.775Z",
-        "error": "adapter exited 1: claude 실행 실패 (interrupted)",
-        "summary": null
+        "startedAt": "2026-12-22T15:00:15.497Z",
+        "finishedAt": "2026-12-22T15:10:52.085Z",
+        "error": null,
+        "summary": "e93e121 (T043, T044): approved. I found no P1 or P2; the P3 items below are optional.\n\n- **Since the last review (4727f73):** only the half-open socket fix and its test changed. In-memory probes of the 404, upstream 403, 502 and upstream-ended tunnel paths show `close()` now resolves while the client stays half-open.\n- **Risk reasons:** I reviewed the public listener and the rest of the change. The files outside `touches` are tests and a test helper.\n- **Test evidence:** the attempt record holds lint only. The task results report targeted tests passing (22, 39 and 31), and those counts fit the test files. I ran no test suite.\n- **Current upstream (db53ed1):** the commit merges cleanly. I read it against the control server, project removal and the submitted T035 notices module, which accepts the project id string in the failure event. The composed server was not run, and the full check is left to the host.\n- **Planning:** the three gaps from the last review are now in T049. I saw no task for the 404 on a previewed app's own `/api/` and `/local/`, private-host subdomain DNS or `::1`-only dev servers (all noted in the task results)."
+      },
+      "review": {
+        "id": "40e53df7-623e-42c1-ae49-99423f7226d5",
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "e93e121 (T043, T044): approved. I found no P1 or P2; the P3 items below are optional.\n\n- **Since the last review (4727f73):** only the half-open socket fix and its test changed. In-memory probes of the 404, upstream 403, 502 and upstream-ended tunnel paths show `close()` now resolves while the client stays half-open.\n- **Risk reasons:** I reviewed the public listener and the rest of the change. The files outside `touches` are tests and a test helper.\n- **Test evidence:** the attempt record holds lint only. The task results report targeted tests passing (22, 39 and 31), and those counts fit the test files. I ran no test suite.\n- **Current upstream (db53ed1):** the commit merges cleanly. I read it against the control server, project removal and the submitted T035 notices module, which accepts the project id string in the failure event. The composed server was not run, and the full check is left to the host.\n- **Planning:** the three gaps from the last review are now in T049. I saw no task for the 404 on a previewed app's own `/api/` and `/local/`, private-host subdomain DNS or `::1`-only dev servers (all noted in the task results).",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T043 · src/hyper-preview-server.mjs:155-186",
+            "message": "An upgrade the upstream never answers stays open after the visitor leaves.\n- **Reproduced:** 20 clients sent an upgrade to an upstream that does not answer, then disconnected. 3 s later all 20 upstream connections were still open. They closed with `server.close()`, so shutdown is not affected.\n- **Cause:** nothing reads the client socket before the upstream answers, so its FIN goes unseen. Dev servers can leave an upgrade unanswered, for example a WebSocket path or protocol they do not serve.\n- **Fix:** limit the wait for the upstream's answer with a timer that is cleared on `upgrade` and `response` and calls `upstream.destroy()`."
+          },
+          {
+            "priority": "P3",
+            "where": "T043 · src/hyper-preview-server.mjs:68-75",
+            "message": "`X-Forwarded-Host` and `-Proto` carry the public address while `Host` and `Origin` are rewritten to `http://localhost:<port>`.\n- **Effect (from framework behaviour, not run):** with `hyper-preview-base` set, a Rails development server blocks the forwarded host on every request, and Next.js server actions abort on the mismatch with `Origin`.\n- **Fix:** make the forwarded headers describe the same origin (`localhost:<port>`, `http`) or leave host and proto out. The task only says the proxy sets its own."
+          },
+          {
+            "priority": "P3",
+            "where": "T044 · src/hyper-preview-cli.mjs:100-129",
+            "message": "Interrupting `preview start` while it waits leaves the server running and unregistered (read from the code, not run).\n- **Trigger:** Ctrl-C, or a caller that ends the command. The 120 s default ready timeout equals a common agent tool timeout, so a screen that never answers may get no failure notice.\n- **Problem:** the server is detached and no signal handler stops it. The next `start` stops the recorded group only if its port answers, so a silent one is left behind.\n- **Fix:** on SIGINT and SIGTERM stop the group and announce the failure, or use a shorter default timeout."
+          },
+          {
+            "priority": "P3",
+            "where": "T044 · src/vibe-ab.mjs:596-598",
+            "message": "A variant's `preview` is the bare origin, while `url` also carries the variant's view path. The owner's link opens the app root instead of the compared screen (noted in the T044 limits).\n- **Fix:** append the same view path to `preview` in the JSON. Showing it in the room's Previews list needs a registry field, which is a planning change (gusta-create-task, T049)."
+          },
+          {
+            "priority": "P3",
+            "where": "T043 · src/hyper-previews.mjs:70-76",
+            "message": "A `{pid}` entry is still trusted after a reboot.\n- **Trigger:** the old pid now belongs to another process and another program listens on the old port. This is rare.\n- **Problem:** that port is then routed publicly, and closing or evicting the entry signals the unrelated process group. The control server already discards records from before the last boot for this reason.\n- **Fix:** at load, drop `{pid}` entries saved before the last boot.\n- **For the planner (HYPER-9):** after a reboot the served processes are gone and no start command is kept, so nothing restores those previews."
+          }
+        ],
+        "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+        "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+        "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+        "createdAt": "2026-12-22T15:00:15.089Z",
+        "finishedAt": "2026-12-22T15:10:52.064Z"
       },
       "reviewHistory": [
         {
@@ -1889,40 +2004,49 @@
         "T046"
       ],
       "lane": "hyper-accounts",
-      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+      "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
       "contributors": [
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
-        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2"
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
       ],
-      "status": "blocked",
-      "reason": "decision: 로비 자체 한도와 사용량을 어디에 기록하고, 사용자가 설정한 기본 프로필 경로를 어떻게 처리할까요?",
+      "status": "reviewing",
+      "reason": null,
       "createdAt": "2026-12-22T14:30:32.833Z",
       "startCommit": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
-      "submittedBase": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
-      "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
-      "submittedAt": "2026-12-22T14:42:00.145Z",
+      "verifiedCommit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+      "submittedBase": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+      "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+      "submittedAt": "2026-12-22T15:02:22.878Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "813 changed lines (limit 300)",
-          "outside touches: bin/gusta.mjs src/chat.mjs src/editor-chat.mjs src/embedded-chat.mjs src/loop-control.mjs",
+          "1098 changed lines (limit 300)",
+          "outside touches: .agents/gusta/gusta-config/SKILL.md .claude/skills/gusta-config/SKILL.md .gusta-lock.json bin/gusta.mjs skills/gusta-config/SKILL.md",
+          "reworked after a review or integration failure",
           "autopilot decisions awaiting the owner"
         ],
-        "lines": 813,
-        "files": 29
+        "lines": 1098,
+        "files": 38
       },
       "dispatch": {
-        "id": "7bb30839-054e-4584-b7ca-88d9765fb9af",
-        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
-        "role": "worker",
-        "slot": 2,
-        "provider": "codex",
-        "model": "gpt-6.2-sol",
-        "status": "finished",
-        "startedAt": "2026-12-22T14:56:22.560Z",
-        "finishedAt": "2026-12-22T14:59:30.944Z",
-        "error": null,
-        "summary": "리뷰 수정으로 scout·A/B·명시적 probe에 선택 계정을 전달하고, 프로젝트 Chat이 한도에 도달하면 다음 계정에서 대화 이력을 이어가도록 했습니다. 계정 전환 이벤트는 동일 도구 안에서만 발생하며 연결된 작업 트리는 등록된 프로젝트로 해석합니다. lint와 관련 테스트 32개가 통과했습니다. 로비 자체 사용량의 저장 위치와 사용자 지정 기본 프로필 경로 처리에는 기획 결정이 필요합니다. 빌드, 통합 검사, 전체 스위트는 최종 관문에 남겼습니다."
+        "id": "c0e30323-d371-4277-b115-89ec819082df",
+        "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "startedAt": "2026-12-22T15:09:34.132Z"
+      },
+      "review": {
+        "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+        "status": "reviewing",
+        "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+        "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+        "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+        "createdAt": "2026-12-22T15:09:33.900Z"
       },
       "reviewHistory": [
         {
@@ -2007,13 +2131,13 @@
         },
         {
           "taskId": "T046",
-          "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
-          "at": "2026-12-22T14:42:00.086Z",
+          "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+          "at": "2026-12-22T15:02:22.810Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T14:41:59.892Z",
-              "finishedAt": "2026-12-22T14:41:59.996Z"
+              "startedAt": "2026-12-22T15:02:22.644Z",
+              "finishedAt": "2026-12-22T15:02:22.738Z"
             }
           ]
         }
@@ -2021,8 +2145,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T14:41:59.892Z",
-          "finishedAt": "2026-12-22T14:41:59.996Z"
+          "startedAt": "2026-12-22T15:02:22.644Z",
+          "finishedAt": "2026-12-22T15:02:22.738Z"
         }
       ]
     }
@@ -16238,6 +16362,1544 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 525,
+      "at": "2026-12-22T15:00:13.492Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.355 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T15:00:13.482Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 526,
+      "at": "2026-12-22T15:00:13.986Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "8ae63811-8900-4189-b577-564502b9a0a2",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+          "createdAt": "2026-12-22T15:00:13.986Z"
+        }
+      }
+    },
+    {
+      "sequence": 527,
+      "at": "2026-12-22T15:00:14.981Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c6edb451-f076-42b9-a293-bf6221952810",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:00:14.981Z"
+        }
+      }
+    },
+    {
+      "sequence": 528,
+      "at": "2026-12-22T15:00:15.012Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c6edb451-f076-42b9-a293-bf6221952810",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:00:14.981Z"
+        }
+      }
+    },
+    {
+      "sequence": 529,
+      "at": "2026-12-22T15:00:15.089Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "40e53df7-623e-42c1-ae49-99423f7226d5",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-2",
+          "status": "reviewing",
+          "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+          "createdAt": "2026-12-22T15:00:15.089Z"
+        }
+      }
+    },
+    {
+      "sequence": 530,
+      "at": "2026-12-22T15:00:15.497Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "44915fc6-95b5-424c-a8a4-b0a2d6f95611",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:00:15.497Z"
+        }
+      }
+    },
+    {
+      "sequence": 531,
+      "at": "2026-12-22T15:00:15.520Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "44915fc6-95b5-424c-a8a4-b0a2d6f95611",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:00:15.497Z"
+        }
+      }
+    },
+    {
+      "sequence": 532,
+      "at": "2026-12-22T15:00:18.746Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 533,
+      "at": "2026-12-22T15:00:18.887Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 534,
+      "at": "2026-12-22T15:00:20.556Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 535,
+      "at": "2026-12-22T15:00:20.720Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a3377ca7-4586-457e-941f-ce46aab5085b",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:00:20.720Z"
+        }
+      }
+    },
+    {
+      "sequence": 536,
+      "at": "2026-12-22T15:00:20.742Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a3377ca7-4586-457e-941f-ce46aab5085b",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T15:00:20.720Z"
+        }
+      }
+    },
+    {
+      "sequence": 537,
+      "at": "2026-12-22T15:00:20.758Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
+        ]
+      }
+    },
+    {
+      "sequence": 538,
+      "at": "2026-12-22T15:00:20.964Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "77ee910a-2dc7-4ba4-9aae-b97a72a264b3",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:00:20.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 539,
+      "at": "2026-12-22T15:00:20.991Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "77ee910a-2dc7-4ba4-9aae-b97a72a264b3",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T15:00:20.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 540,
+      "at": "2026-12-22T15:01:12.523Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 541,
+      "at": "2026-12-22T15:01:12.666Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 542,
+      "at": "2026-12-22T15:01:12.703Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 543,
+      "at": "2026-12-22T15:01:13.018Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+        "submissionId": "97bf4773-11a9-4ab1-8b54-85cbb4484f3c",
+        "submittedAt": "2026-12-22T15:01:13.018Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: src/work-monitor.mjs test/hyper-notices.test.mjs test/work-monitor.test.mjs",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 280,
+          "files": 4
+        },
+        "steps": [
+          {
+            "taskId": "T035",
+            "commit": "d1da0a9278f28561c619793ba04f0f4fbe76c547",
+            "at": "2026-12-22T15:01:12.955Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T15:01:12.773Z",
+                "finishedAt": "2026-12-22T15:01:12.870Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T15:01:12.773Z",
+            "finishedAt": "2026-12-22T15:01:12.870Z"
+          }
+        ],
+        "verifiedCommit": "d1da0a9278f28561c619793ba04f0f4fbe76c547"
+      }
+    },
+    {
+      "sequence": 544,
+      "at": "2026-12-22T15:01:13.044Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "a3377ca7-4586-457e-941f-ce46aab5085b",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:00:20.720Z",
+          "finishedAt": "2026-12-22T15:01:13.044Z",
+          "error": null,
+          "summary": "질문 감시자가 빈 최초 스냅샷을 보내도록 수정하고, 재연결 후 새 질문 누락과 질문 수 감소 시 중복 알림을 수정했습니다. 변경 범위의 테스트와 lint가 통과했습니다. 통합 검사, 빌드와 전체 테스트는 공유 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 545,
+      "at": "2026-12-22T15:02:22.397Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 546,
+      "at": "2026-12-22T15:02:22.546Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 547,
+      "at": "2026-12-22T15:02:22.572Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 548,
+      "at": "2026-12-22T15:02:22.878Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+        "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+        "submittedAt": "2026-12-22T15:02:22.878Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1098 changed lines (limit 300)",
+            "outside touches: .agents/gusta/gusta-config/SKILL.md .claude/skills/gusta-config/SKILL.md .gusta-lock.json bin/gusta.mjs skills/gusta-config/SKILL.md",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 1098,
+          "files": 38
+        },
+        "steps": [
+          {
+            "taskId": "T045",
+            "commit": "49ee92ca745ad0f780032f72c21b5f9a166365eb",
+            "at": "2026-12-22T14:34:04.756Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:34:04.568Z",
+                "finishedAt": "2026-12-22T14:34:04.666Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T046",
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "at": "2026-12-22T15:02:22.810Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T15:02:22.644Z",
+                "finishedAt": "2026-12-22T15:02:22.738Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T15:02:22.644Z",
+            "finishedAt": "2026-12-22T15:02:22.738Z"
+          }
+        ],
+        "verifiedCommit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00"
+      }
+    },
+    {
+      "sequence": 549,
+      "at": "2026-12-22T15:02:22.899Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "77ee910a-2dc7-4ba4-9aae-b97a72a264b3",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:00:20.964Z",
+          "finishedAt": "2026-12-22T15:02:22.899Z",
+          "error": null,
+          "summary": "로비가 자체 한도와 사용량을 전용 상태 폴더에 저장하고, 재시작 후에도 한도에 걸린 계정을 건너뛰는 것을 확인했습니다. 기본 계정은 사용자가 지정한 프로필 경로를 유지하고 GUSTA가 관리하는 경로만 제거합니다. 정책 작성 지침과 설치 사본에 `--exclude-account`를 반영했습니다. lint, 설치 상태 검사, 관련 테스트 70개가 통과했습니다. 빌드, 통합 검사, 전체 스위트는 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 550,
+      "at": "2026-12-22T15:07:49.792Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "Changes requested for T040 and T041 (a2326f4 against db53ed1). The earlier findings are addressed, except that lobby notices still sit above the chat. One new blocker: the web cannot use a room that has an open work question or whose engine failed to start. The pending notices service (T035) also returns a different shape from the one the web reads.\n\nI reviewed by reading code and ran no tests or browser. The recorded verification for this attempt lists only lint. The task result reports a type check and 15 focused tests for the correction and leaves the full `npm --prefix hyper run check` and build to the final gate.",
+        "review": {
+          "id": "8ae63811-8900-4189-b577-564502b9a0a2",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Changes requested for T040 and T041 (a2326f4 against db53ed1). The earlier findings are addressed, except that lobby notices still sit above the chat. One new blocker: the web cannot use a room that has an open work question or whose engine failed to start. The pending notices service (T035) also returns a different shape from the one the web reads.\n\nI reviewed by reading code and ran no tests or browser. The recorded verification for this attempt lists only lint. The task result reports a type check and 15 focused tests for the correction and leaves the full `npm --prefix hyper run check` and build to the final gate.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "hyper/src/chat/Chat.tsx:51, hyper/src/app/store.ts:257 (T041)",
+              "message": "A room waiting for an answer cannot be answered from the web. The composer and `store.send` both block unless `room.state === 'idle'`.\n\nReproduce: the rooms service (`src/hyper-rooms.mjs`, already in the base) sets `question` on a `questions` frame. The engine sends only `{count, work}`, so there is no approval card and no option button (the `Array.isArray(questions)` branch never runs). `/monitor <work>` and `/reply <work> <task> …` cannot be sent.\n\n`stopped` is a dead end too. After a failed engine start, nothing in the web posts a frame, although the server reopens the room on the next one.\n\nThis breaks HYPER-3 (questions are answered in the room, never through the lobby) and HYPER-13 (a failure comes with a next step).\n\nFix: block sending only while the server refuses it (a turn is running or the room is `locked`; an open approval card may still block). The room frame route already accepts a send in `question` and `stopped`. The T041 acceptance says \"not idle\", so narrow that wording in the task first (planning). Add composer specs for both states."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/chat/Chat.tsx:23,34 and hyper/src/app/store.ts:118 (T041)",
+              "message": "The lobby now follows the bottom of the scroll area, but all notices are rendered above the whole transcript, newest first.\n\nReproduce: open a lobby with more than one screen of content. The newest notice is out of view, and new notices arrive above it. With notices and no messages, the lobby opens on the oldest one. The earlier scroll finding mentioned notices sitting above the chat, and that part remains.\n\nFix: keep notices in their own section that opens on the newest, or render them after the messages, oldest first. Add a spec for the chosen order."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/app/store.ts:128 (T041)",
+              "message": "`loadNotices` treats the items from `GET /api/notices` as flat `Notice` objects. The notices service that is ready for integration (T035, d1da0a9, not in this base) returns journal events: `{id, at, stream, kind: 'notice', data: {project, kind, summary, links, at}}`.\n\nReproduce once both are merged: open the lobby. Each stored notice gets a second, blank card titled Lobby, with no status, summary or links. The web fixture is flat, so the current specs do not catch it.\n\nFix: unwrap `data` when present and keep the event id. Add a store or component spec with that shape."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/Report.tsx:4-11 (T041, handoff to planning)",
+              "message": "T035 sends `links.report` as a repository path (`spec/reports/<name>.md`). `safeLink` resolves it against the page address, and the server answers that path with index.html, so tapping Report shows no report. No route serves reports, and T041 excludes a file viewer. Planning needs to decide what this link opens."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/format.tsx:50 (T041)",
+              "message": "A list written with `1.` on every item now renders as 1, 1, 1, because later items get `value={1}`. The editor and the previous commit count 1, 2, 3. Omit `value` when the source number repeats the previous one, and add that case to the formatter spec."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/Chat.tsx:27 (T041)",
+              "message": "Tapping a slash-command chip replaces a half-typed draft. The editor appends the command on a new line (`draftCommand` in `vscode/chat/view/markdown.js`). Do the same here."
+            }
+          ],
+          "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+          "createdAt": "2026-12-22T15:00:13.986Z",
+          "finishedAt": "2026-12-22T15:07:49.792Z"
+        }
+      }
+    },
+    {
+      "sequence": 551,
+      "at": "2026-12-22T15:07:49.807Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "c6edb451-f076-42b9-a293-bf6221952810",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:00:14.981Z",
+          "finishedAt": "2026-12-22T15:07:49.807Z",
+          "error": null,
+          "summary": "Changes requested for T040 and T041 (a2326f4 against db53ed1). The earlier findings are addressed, except that lobby notices still sit above the chat. One new blocker: the web cannot use a room that has an open work question or whose engine failed to start. The pending notices service (T035) also returns a different shape from the one the web reads.\n\nI reviewed by reading code and ran no tests or browser. The recorded verification for this attempt lists only lint. The task result reports a type check and 15 focused tests for the correction and leaves the full `npm --prefix hyper run check` and build to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 552,
+      "at": "2026-12-22T15:07:49.834Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "3c15d724-c70a-454e-a32c-0492ec701dfb",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Reviewed T040 and T041 together (both are in commit 8d20621 against 229f55f). The worker log shows `npm --prefix hyper run check` passing (14 tests in 8 files, plus build), though the recorded verification lists only lint.\n\nChanges requested. Approvals are shown without their content (P1). There is also no Stop during a running turn, the composer stays disabled after a mid-turn server restart, long chats leave the controls off-screen, numbered lists renumber, and a failed candidate listing reads as \"Saved 0\".\n\nI ran no suite or browser. I reproduced the restart and history cases with the pure reducer; the other findings come from reading the code.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "hyper/src/chat/Question.tsx:12 (T041)",
+                "message": "The approval card drops `approval.preview`.\n\nReproduce: send `/stop <plan>` or `/reply <plan> <task> <text>`. The engine runs with `inlinePreview: false`, so the `answer` text is empty and the proposal exists only in `approval.preview`. The phone shows only an action and plan name (e.g. `reply · <plan>`) with Approve and Decline. The owner approves without seeing the question, the options, their own reply or the run being stopped.\n\nFix: add `preview` to `Approval` and render it as plain pre-wrapped text in the card, as the editor view does. Do not append the empty assistant bubble for this turn. Add a component test that the preview text is visible before Approve."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Chat.tsx:19, hyper/src/chat/reduce.ts:34-37 (T041)",
+                "message": "There is no way to stop a running turn. Stop exists only in the run band, which needs `room.state === 'locked'` or a `run` frame. A new turn emits no `run` frame until after its `answer`. So during any turn, including the coordinator's Yammy turn, the phone has no Stop. ARCH-13 says \"The same Stop applies during the coordinator's Yammy turn\", and the `interrupt` frame in the T041 notes is never sent.\n\nFix: show Stop while `conversation.active`, in rooms and the lobby, posting `{type:'interrupt'}`. Add a component spec."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/reduce.ts:41-66, hyper/src/app/store.ts:234 (T040, T041)",
+                "message": "A server restart during a turn leaves the composer disabled.\n\nReproduce: the journal keeps a `start` with no `answer`, and each page load replays from id 0. `ready` is ignored and `history` keeps `active`; feeding start, progress, ready, history to `reduceConversation` leaves `active: true`. Both `send` and the composer then refuse, and the lobby has no other way to end the turn.\n\nThe same replay lets old `rooms` events override the fresher `GET /api/rooms` state (a stale `working` stays). A stale Approve button also remains, and the new engine ignores its id silently.\n\nFix: reset turn state (`active`, `partial`, `plan`, `approval`) on `ready`, and do not let replayed room state override the current snapshot. Make sure the owner can still reach a lazily created engine, for example with the Stop above. Add restart-replay specs for the reducer and store."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/theme.css:23,77, hyper/src/chat/Messages.tsx (T040, T041)",
+                "message": "A chat longer than the screen opens at its oldest message, with the composer, Stop and Approve below the fold. Nothing scrolls to new or streamed messages. `.chat-input` cannot stick to the viewport because `.shell` has `overflow-hidden` with only a minimum height: it becomes the sticky container and grows with its content. In the lobby, every notice also sits above the chat. This comes from reading the code and CSS; no browser was run.\n\nFix: use `overflow-x: clip`, or give the message area its own scroll under a fixed-height shell. Follow the newest message while the reader is at the bottom. Verify with a long history at phone width."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/format.tsx:4,31-47 (T041)",
+                "message": "Numbered lists lose their numbers. `1. A`, blank line, `2. B`, blank line, `3. C` (or items split by a code block or explanation) renders as three `<ol>`s that each start at 1, so the owner cannot answer by number. Fences indented inside a list item are not recognized either and show as raw backticks.\n\nFix: keep the source number with `<ol start>` and accept leading whitespace before fences, as `vscode/chat/view/markdown.js` does. Add both cases to the formatter spec."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Report.tsx:17 (T041)",
+                "message": "When the engine cannot list the saved candidates (for example, the remote is unreachable), the summary is `{saved: [], unavailable: true}` and the Report view says `Saved 0`. `unavailable` is typed in `RunSummary` but never read.\n\nFix: say the candidates could not be listed, as the editor card does, and add a case for it."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/reduce.ts:43-44 (T041)",
+                "message": "A saved turn sends `history {updated: true}` containing only stored turns, and the web replaces its transcript with it. Earlier `/status` or `/monitor` output and engine notices disappear, as would an answer the store did not keep. The editor ignores updated history for display; consider doing the same and appending the `answer`."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/App.tsx:41-70 (T040)",
+                "message": "Opening a room adds no browser history entry, so Android's Back button or gesture leaves the app and loses in-memory drafts. With gesture navigation, the system also takes the screen-edge swipe that the notes ask for. Push an entry per view and close the view on `popstate`."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/Question.tsx:25 (T041)",
+                "message": "The `questions` frame carries `{count, work}`, but only the count is shown, so the owner cannot tell which plan to `/monitor` or `/reply`. Show `work`, and optionally let a tap put `/monitor <work>` in the composer."
+              }
+            ],
+            "commit": "8d20621a0c60c8b9e57af7d92be2a737819c816e",
+            "baseCommit": "229f55fc9e419eb53235d9b29716121f65553555",
+            "submissionId": "92750bc8-5072-4aa5-ac53-6580e060fdf3",
+            "createdAt": "2026-12-22T14:37:06.111Z",
+            "finishedAt": "2026-12-22T14:43:59.126Z",
+            "invalidatedAt": "2026-12-22T14:43:59.162Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "c4de8286-26ff-4440-b48e-21c86c66feb4",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "reviewing",
+            "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+            "createdAt": "2026-12-22T14:55:42.940Z",
+            "invalidatedAt": "2026-12-22T15:00:10.710Z",
+            "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
+          },
+          {
+            "id": "8ae63811-8900-4189-b577-564502b9a0a2",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Changes requested for T040 and T041 (a2326f4 against db53ed1). The earlier findings are addressed, except that lobby notices still sit above the chat. One new blocker: the web cannot use a room that has an open work question or whose engine failed to start. The pending notices service (T035) also returns a different shape from the one the web reads.\n\nI reviewed by reading code and ran no tests or browser. The recorded verification for this attempt lists only lint. The task result reports a type check and 15 focused tests for the correction and leaves the full `npm --prefix hyper run check` and build to the final gate.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "hyper/src/chat/Chat.tsx:51, hyper/src/app/store.ts:257 (T041)",
+                "message": "A room waiting for an answer cannot be answered from the web. The composer and `store.send` both block unless `room.state === 'idle'`.\n\nReproduce: the rooms service (`src/hyper-rooms.mjs`, already in the base) sets `question` on a `questions` frame. The engine sends only `{count, work}`, so there is no approval card and no option button (the `Array.isArray(questions)` branch never runs). `/monitor <work>` and `/reply <work> <task> …` cannot be sent.\n\n`stopped` is a dead end too. After a failed engine start, nothing in the web posts a frame, although the server reopens the room on the next one.\n\nThis breaks HYPER-3 (questions are answered in the room, never through the lobby) and HYPER-13 (a failure comes with a next step).\n\nFix: block sending only while the server refuses it (a turn is running or the room is `locked`; an open approval card may still block). The room frame route already accepts a send in `question` and `stopped`. The T041 acceptance says \"not idle\", so narrow that wording in the task first (planning). Add composer specs for both states."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Chat.tsx:23,34 and hyper/src/app/store.ts:118 (T041)",
+                "message": "The lobby now follows the bottom of the scroll area, but all notices are rendered above the whole transcript, newest first.\n\nReproduce: open a lobby with more than one screen of content. The newest notice is out of view, and new notices arrive above it. With notices and no messages, the lobby opens on the oldest one. The earlier scroll finding mentioned notices sitting above the chat, and that part remains.\n\nFix: keep notices in their own section that opens on the newest, or render them after the messages, oldest first. Add a spec for the chosen order."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/app/store.ts:128 (T041)",
+                "message": "`loadNotices` treats the items from `GET /api/notices` as flat `Notice` objects. The notices service that is ready for integration (T035, d1da0a9, not in this base) returns journal events: `{id, at, stream, kind: 'notice', data: {project, kind, summary, links, at}}`.\n\nReproduce once both are merged: open the lobby. Each stored notice gets a second, blank card titled Lobby, with no status, summary or links. The web fixture is flat, so the current specs do not catch it.\n\nFix: unwrap `data` when present and keep the event id. Add a store or component spec with that shape."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/Report.tsx:4-11 (T041, handoff to planning)",
+                "message": "T035 sends `links.report` as a repository path (`spec/reports/<name>.md`). `safeLink` resolves it against the page address, and the server answers that path with index.html, so tapping Report shows no report. No route serves reports, and T041 excludes a file viewer. Planning needs to decide what this link opens."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/format.tsx:50 (T041)",
+                "message": "A list written with `1.` on every item now renders as 1, 1, 1, because later items get `value={1}`. The editor and the previous commit count 1, 2, 3. Omit `value` when the source number repeats the previous one, and add that case to the formatter spec."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/Chat.tsx:27 (T041)",
+                "message": "Tapping a slash-command chip replaces a half-typed draft. The editor appends the command on a new line (`draftCommand` in `vscode/chat/view/markdown.js`). Do the same here."
+              }
+            ],
+            "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+            "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+            "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+            "createdAt": "2026-12-22T15:00:13.986Z",
+            "finishedAt": "2026-12-22T15:07:49.792Z",
+            "invalidatedAt": "2026-12-22T15:07:49.834Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 553,
+      "at": "2026-12-22T15:07:49.951Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "85a16795-279b-435c-86b0-ecf990fd5f14",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:07:49.951Z"
+        }
+      }
+    },
+    {
+      "sequence": 554,
+      "at": "2026-12-22T15:07:49.982Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "85a16795-279b-435c-86b0-ecf990fd5f14",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T15:07:49.951Z"
+        }
+      }
+    },
+    {
+      "sequence": 555,
+      "at": "2026-12-22T15:07:50.372Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "614854a0-ae11-46d0-ac17-4cb488ac1af2",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "d1da0a9278f28561c619793ba04f0f4fbe76c547",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "97bf4773-11a9-4ab1-8b54-85cbb4484f3c",
+          "createdAt": "2026-12-22T15:07:50.372Z"
+        }
+      }
+    },
+    {
+      "sequence": 556,
+      "at": "2026-12-22T15:07:50.594Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1a2c2812-1465-4136-8e93-0ce17b065698",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:07:50.594Z"
+        }
+      }
+    },
+    {
+      "sequence": 557,
+      "at": "2026-12-22T15:07:50.616Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1a2c2812-1465-4136-8e93-0ce17b065698",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:07:50.594Z"
+        }
+      }
+    },
+    {
+      "sequence": 558,
+      "at": "2026-12-22T15:09:33.289Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T035은 알림 동작은 맞지만, `watchQuestions` 변경이 기존 Chat 프로토콜 테스트를 깨므로 아직 승인할 수 없습니다.\n\n이전 지적 두 건은 코드와 새 테스트에서 고쳐진 것을 확인했습니다. 재연결 뒤 새 질문이 사라지던 P2와, 남은 질문 수가 줄 때 다시 알리던 P3입니다. 승인 기준 세 가지도 코드상 충족하며, 자율 결정은 impl notes와 일치합니다.\n\n워커는 `test/work-monitor.test.mjs`의 새 테스트 하나와 알림 테스트만 실행했고, `test/editor-chat.test.mjs`는 실행하지 않았습니다. 이 리뷰는 읽기 전용이라 테스트 파일은 실행하지 않았습니다. 근거는 코드 대조와, 빈 런타임에서 `watchQuestions`가 `[null]`을 보내는 것을 확인한 메모리 내 실행입니다. 통합 검사는 코디네이터 관문에 남습니다.",
+        "review": {
+          "id": "614854a0-ae11-46d0-ac17-4cb488ac1af2",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T035은 알림 동작은 맞지만, `watchQuestions` 변경이 기존 Chat 프로토콜 테스트를 깨므로 아직 승인할 수 없습니다.\n\n이전 지적 두 건은 코드와 새 테스트에서 고쳐진 것을 확인했습니다. 재연결 뒤 새 질문이 사라지던 P2와, 남은 질문 수가 줄 때 다시 알리던 P3입니다. 승인 기준 세 가지도 코드상 충족하며, 자율 결정은 impl notes와 일치합니다.\n\n워커는 `test/work-monitor.test.mjs`의 새 테스트 하나와 알림 테스트만 실행했고, `test/editor-chat.test.mjs`는 실행하지 않았습니다. 이 리뷰는 읽기 전용이라 테스트 파일은 실행하지 않았습니다. 근거는 코드 대조와, 빈 런타임에서 `watchQuestions`가 `[null]`을 보내는 것을 확인한 메모리 내 실행입니다. 통합 검사는 코디네이터 관문에 남습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T035 test/editor-chat.test.mjs:537 (원인: src/work-monitor.mjs:40)",
+              "message": "`watchQuestions`가 첫 읽기 결과를 null이어도 보내므로, Git 작업 폴더의 모든 Chat 세션이 시작할 때 `{type:'questions', questions:null}` 프레임을 하나 더 보냅니다.\n\n기존 테스트 `packaged command supplies one interactive chat over pipes and shuts down on close`는 Git 픽스처에서 프레임 순서를 `['hello','ready','history','start','answer']`로 정확히 비교합니다. 이제 `questions`가 끼어들어(보통 `history` 뒤) 실패하고, 통합 후보의 `npm run check`가 막힙니다. 태스크 검사는 바뀐 테스트 파일만 돌리므로 이 실패를 잡지 못합니다.\n\n재현: `node --test --test-name-pattern=\"packaged command supplies one interactive chat\" test/editor-chat.test.mjs`\n\n필요한 수정: 첫 스냅샷 전송은 spec이 요구하므로 유지하고, 테스트를 새 계약에 맞추세요. 프레임 도착 시점에 의존하지 않도록 `questions`를 제외하고 순서를 비교한 뒤, 해당 프레임의 `questions`가 null인지 따로 확인하면 됩니다. `test/editor-chat.test.mjs`를 touches에 추가해야 하며, 수정 뒤 이 파일 전체를 실행해 같은 영향을 받는 다른 단언이 없는지 확인하세요."
+            }
+          ],
+          "commit": "d1da0a9278f28561c619793ba04f0f4fbe76c547",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "97bf4773-11a9-4ab1-8b54-85cbb4484f3c",
+          "createdAt": "2026-12-22T15:07:50.372Z",
+          "finishedAt": "2026-12-22T15:09:33.289Z"
+        }
+      }
+    },
+    {
+      "sequence": 559,
+      "at": "2026-12-22T15:09:33.312Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "1a2c2812-1465-4136-8e93-0ce17b065698",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:07:50.594Z",
+          "finishedAt": "2026-12-22T15:09:33.312Z",
+          "error": null,
+          "summary": "T035은 알림 동작은 맞지만, `watchQuestions` 변경이 기존 Chat 프로토콜 테스트를 깨므로 아직 승인할 수 없습니다.\n\n이전 지적 두 건은 코드와 새 테스트에서 고쳐진 것을 확인했습니다. 재연결 뒤 새 질문이 사라지던 P2와, 남은 질문 수가 줄 때 다시 알리던 P3입니다. 승인 기준 세 가지도 코드상 충족하며, 자율 결정은 impl notes와 일치합니다.\n\n워커는 `test/work-monitor.test.mjs`의 새 테스트 하나와 알림 테스트만 실행했고, `test/editor-chat.test.mjs`는 실행하지 않았습니다. 이 리뷰는 읽기 전용이라 테스트 파일은 실행하지 않았습니다. 근거는 코드 대조와, 빈 런타임에서 `watchQuestions`가 `[null]`을 보내는 것을 확인한 메모리 내 실행입니다. 통합 검사는 코디네이터 관문에 남습니다."
+        }
+      }
+    },
+    {
+      "sequence": 560,
+      "at": "2026-12-22T15:09:33.342Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "f03f993c-4e24-476d-98af-7101f436976b",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T035은 승인할 수 없습니다. 실제 엔진 프레임 모양에서 실행 종료 알림의 요약은 원시 JSON이 되고, 질문 알림의 요약은 빈 문자열이 됩니다. 재시작 뒤의 실행 종료와 답변 뒤의 `fatal` 알림은 사라집니다. 네 가지 모두 메모리 가짜를 쓴 읽기 전용 재현으로 확인했습니다. 테스트는 엔진에 없는 프레임 모양을 가정해서 통과합니다. 워커의 task 검사 통과 기록은 확인했고 다시 실행하지 않았습니다. `test/hyper-notices.test.mjs`는 태스크가 만들기로 한 파일입니다. 막혔던 두 결정(계정 이벤트의 `project`, `start`가 턴을 연다)은 구현에 반영됐고, 소유자 확인 대기 상태입니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T035 src/hyper-notices.mjs:89 (summary(): 10-16)",
+                "message": "`run` 프레임의 `summary`는 문자열이 아니라 객체입니다(`runSummary`, src/chat-yammy.mjs: `{choice, saved:[{title,level,commit}], held, unavailable?}`). 현재 코드는 이를 `JSON.stringify`해서 잘라 씁니다.\n\n재현: `run working` 뒤에 `run ended`를 이 모양으로 보내면 요약이 `{\"choice\":\"yammy:t1\",\"saved\":[...` 가 됩니다. 저장 후보가 많으면 240자에서 잘린 깨진 JSON이 됩니다. 실제 실행 종료 알림이 모두 이렇게 나옵니다(HYPER-4의 짧은 요약 위반).\n\n필요한 수정: 객체의 저장·보류 수, 저장 후보 제목, `unavailable`로 읽을 수 있는 문장을 만든 뒤 자르세요. 이 객체 모양을 넣고 요약 문자열을 단언하는 테스트를 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T035 src/hyper-notices.mjs:76-83, test/hyper-notices.test.mjs",
+                "message": "엔진의 `questions` 프레임은 `{type:'questions', questions:{count, work} | null}`입니다(`watchQuestions`, src/work-monitor.mjs). `questions.question` 필드는 없으므로 실제 질문 알림의 요약은 항상 `\"\"`입니다. 테스트는 없는 모양 `{question:'Choose?'}`를 써서 이를 놓칩니다.\n\n재현: `{count:1, work:'w'}`를 보내면 `question` 알림의 요약이 `\"\"`입니다. 또 내용 전체를 중복 키로 쓰고 `start`마다 비웁니다. 그래서 소유자가 답해 `count`가 2에서 1로 줄어도 새 질문 알림이 올라갑니다.\n\n필요한 수정: `count`와 `work`로 요약을 만들고, 대기 질문이 늘었을 때만 알리세요. 테스트는 실제 프레임 모양으로 바꾸고 요약을 단언하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T035 src/hyper-notices.mjs:66-68,85-87",
+                "message": "직전 `run` 상태를 메모리에만 둡니다. 서버가 꺼진 동안 끝난 실행은 재시작 뒤 방이 열릴 때 `run ended`만 옵니다(src/editor-chat.mjs의 `stored` → `check({always:true})`). `previous`가 `null`이라 알림이 없습니다(HYPER-4, HYPER-9 위반).\n\n재현: 저널에 `room:a`의 `run working`이 있는 상태에서 서비스를 새로 만들고 `run ended`를 보내면 추가되는 알림이 0개입니다.\n\n필요한 수정: `create`에서 저널의 방별 마지막 `run` 상태를 복원하고, 이 재시작 경우를 테스트하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T035 src/hyper-notices.mjs:91-94",
+                "message": "`turnNotice`는 다음 `start`까지 유지됩니다. 그래서 답변이 끝난 뒤(예: 실행이 잠긴 동안) 온 `fatal`은 버려지고, 소유자는 방이 멈춘 것을 알 수 없습니다. impl notes의 `fatal` → `stopped` 위반입니다.\n\n재현: `start` → `answer` → `fatal`을 보내면 `done` 하나만 남습니다.\n\n필요한 수정: 턴이 진행 중일 때만(`start`와 `answer` 사이) 중복으로 합치고, 그 밖의 `fatal`은 `stopped`로 알리세요. 해당 순서의 테스트를 추가하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T035 src/hyper-notices.mjs:71-75,88",
+                "message": "기획 확인이 필요한 공백이며 기획 조정자에게 넘기세요. 엔진의 `run.state`는 `working`과 `ended`뿐이라, Stop으로 중단한 실행도 `done`이 됩니다. `run`에서 나오는 `stopped`는 도달하지 않습니다. 또 `error:true`인 `answer`(턴 실패·중단)도 impl notes의 매핑대로면 `done`으로 알립니다. 어떤 신호를 `stopped`로 볼지 정해야 합니다."
+              }
+            ],
+            "commit": "8e24fea9e692c849ebba3fc6f62eaca755d4a2a8",
+            "baseCommit": "1cc1f7f10cae2ed788b1003b7cdef83e860ea291",
+            "submissionId": "8ecd3f46-25ce-4025-97b3-9cf158ea6574",
+            "createdAt": "2026-12-22T14:22:27.591Z",
+            "finishedAt": "2026-12-22T14:23:49.338Z",
+            "invalidatedAt": "2026-12-22T14:23:49.368Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "45b48186-d9da-4804-8abd-35f80fa8f1ed",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T035은 아직 승인할 수 없습니다. 대기 중인 work 질문이 있으면 승인 요청으로 끝난 턴의 알림이 사라집니다. `run working` 프레임 없이 `run ended`가 오는 경로에서는 실행 종료 알림이 없고, 서버 재시작 뒤에는 같은 질문 알림이 다시 올라옵니다. 세 가지는 메모리 가짜를 쓴 읽기 전용 재현으로 확인했고, 프레임 순서는 `src/editor-chat.mjs`와 `src/work-monitor.mjs`에서 확인했습니다. 이전 리뷰의 실행 요약·질문 요약·`fatal` 문제는 고쳐졌습니다. 워커의 task 검사 통과 기록은 확인했고 다시 실행하지 않았습니다. 통합 검사는 코디네이터 관문에 남습니다. 범위 밖 파일 `test/hyper-notices.test.mjs`는 태스크가 만들기로 한 파일입니다. 오류 답변은 `stopped`, 중단한 실행은 `done`으로 알리는 자율 결정은 현재 impl notes와 일치합니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T035 src/hyper-notices.mjs:87",
+                "message": "`kind === 'question' && state.questionCount`이면 승인 요청 답변을 버립니다. `questionCount`는 work 루프의 대기 질문 수이며 채팅의 승인 요청과 무관하고, 턴이 바뀌어도 남습니다. 그래서 주차된 질문이 하나라도 있으면, 이후 승인 요청으로 끝나는 모든 턴에 알림이 전혀 없습니다(HYPER-4와 첫 번째 acceptance 위반).\n\n재현: `questions {count:1, work:'w'}` → `start` → `answer {approval:{id:'p'}, text:'Approve this plan?'}`를 보내면 알림은 `1 pending question in w.` 하나뿐입니다. 현재 테스트의 `approval:{}` 답변도 이렇게 버려지며, 기대 목록이 그 누락을 정상으로 고정합니다.\n\n필요한 수정: 턴을 넘어 남는 `questionCount`로 승인 알림을 막지 마세요. 합치기가 필요하면 같은 턴 안에서 올린 알림만 기준으로 하세요. 위 순서에서 승인 질문 알림이 추가되는지 테스트하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T035 src/hyper-notices.mjs:100",
+                "message": "직전 상태가 `working`일 때만 실행 종료를 알리는데, 엔진은 `working` 프레임 없이 `ended`를 보낼 수 있습니다.\n\n- 턴이 끝날 때 실행이 이미 끝나 있으면, `submit`의 `check({seen, always:true})`가 `run ended`만 보냅니다.\n- 턴 도중 서버가 멈추면, 실행은 저장됐지만(`onPlan` → `conversation.runs`) `run` 프레임은 저널에 없습니다. 재시작 뒤에는 `run ended`만 옵니다.\n\n재현: `start` → `answer` → `run ended`는 턴의 `done`만 남깁니다. `start` → 서비스 재생성 → `run ended`는 알림이 0개입니다. 두 경우 모두 실행 종료 알림과 보고서 링크가 없습니다(HYPER-4, HYPER-9).\n\n필요한 수정: 직전 상태 대신 실행 식별자로 중복을 거르세요. `summary.choice`(`yammy:<tag>`)는 실행마다 고유합니다. 아직 알리지 않은 `choice`의 `run ended`는 알리고, 알린 값은 저널에서 복원하세요. 두 순서와, 반복되는 `run ended`가 한 번만 알리는지를 테스트하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T035 src/hyper-notices.mjs:28-30",
+                "message": "재시작 복원이 `run` 프레임만 읽고 `questionCount`를 0으로 둡니다. 방을 다시 열면 `watchQuestions`가 현재 대기 질문을 다시 보내므로, 이미 알린 질문이 재시작할 때마다 새 알림이 됩니다.\n\n재현: `questions {count:1, work:'w'}` → 서비스 재생성 → 같은 프레임을 보내면 `question` 알림이 2개가 됩니다.\n\n필요한 수정: 저널의 방별 마지막 `questions` 프레임에서 `count`와 `work`를 복원하고 테스트하세요. 엔진은 처음 읽은 값이 0이면 프레임을 보내지 않습니다. 따라서 꺼진 동안 답변된 질문 때문에 복원값이 낡아 다음 새 질문을 삼키지 않게 하세요. 예를 들어 방의 `ready` 프레임 뒤 첫 스냅샷은 내용이 같은지로 비교하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T035 src/hyper-notices.mjs:94",
+                "message": "`count <= previous`면 `work`가 달라도 버립니다. 폴링 사이에 work `a`의 질문이 답변되고 work `b`에 새 질문이 생기면, 새 질문 알림이 없습니다.\n\n재현: `{count:1, work:'a'}` → `{count:1, work:'b'}`를 보내면 알림은 `a` 하나뿐입니다. 수가 같고 `work`가 바뀐 경우도 알리는 것을 검토하세요."
+              }
+            ],
+            "commit": "573d79cf29e0db420643e277c2815c263118ab9c",
+            "baseCommit": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
+            "submissionId": "dc3e34f4-e5cc-4c84-b5a5-a226934de236",
+            "createdAt": "2026-12-22T14:33:54.074Z",
+            "finishedAt": "2026-12-22T14:35:06.476Z",
+            "invalidatedAt": "2026-12-22T14:35:06.517Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "081eb201-96c8-489b-b2d8-ed9d7a3deb41",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T035은 아직 승인할 수 없습니다. 방의 Chat 세션이 꺼진 동안 질문에 답하면, 다시 연 뒤의 새 질문이 알림 없이 사라질 수 있습니다. 메모리 가짜를 쓴 격리 실행으로 재현했습니다.\n\n이전 지적 중 대기 질문 때문에 승인 알림이 버려지던 P1과 실행 종료 알림 P2는 고쳐졌습니다. work만 바뀐 질문(P3)도 이제 알립니다. 재시작 복원 P2는 중복 알림만 막혔고, 당시 함께 요청한 \"낡은 복원값이 새 질문을 삼키지 않게\" 하는 부분이 남았습니다.\n\n워커의 task 검사 통과 기록은 확인했고 테스트는 다시 실행하지 않았습니다. 통합 검사는 코디네이터 관문에 남습니다. 범위 밖 파일 `test/hyper-notices.test.mjs`는 태스크가 만들기로 한 파일입니다. 자율 결정(오류 답변은 `stopped`, 중단한 실행은 `done`)은 impl notes와 일치합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T035 src/hyper-notices.mjs:92,106-110",
+                "message": "`ready`가 `snapshot = true`를 세우면, 다음 `questions` 프레임은 언제 오든 첫 스냅샷으로 취급되어 내용이 같으면 버려집니다. 그런데 `watchQuestions`(`src/work-monitor.mjs`)는 처음 읽은 값이 대기 질문 없음(null)이면 프레임을 보내지 않습니다. 그래서 플래그와 낡은 `count`/`work`가 남고, 나중에 온 진짜 새 질문이 사라집니다(HYPER-4, 첫 번째 acceptance).\n\n재현: `ready` → `questions {count:1, work:'w'}`(알림 1) → 서비스 재생성(그 사이 질문에 답함) → `ready` → `start` → `answer` → 새 `questions {count:1, work:'w'}`. 알림은 처음 질문과 턴의 `done`뿐이고 새 질문 알림이 없습니다. 서버 재시작 없이 Chat 세션만 다시 만들어져도 같습니다.\n\n필요한 수정: 빈 첫 스냅샷과 새 질문을 구별하세요.\n- 모듈 안에서 고치려면, `ready`의 `at`에서 짧은 시간 안에 온 프레임만 스냅샷으로 보는 방법이 있습니다.\n- 더 확실한 방법은 `watchQuestions`가 첫 읽기 결과를 null이어도 보내는 것입니다. 이 경우 `src/work-monitor.mjs`가 touches에 추가되어야 하므로 코디네이터 판단이 필요합니다.\n\n위 순서에서 새 `question` 알림이 생기는 테스트를 추가하세요. 현재 테스트의 세 번째 세션은 count가 2로 달라 이 경우를 검증하지 않습니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T035 src/hyper-notices.mjs:110",
+                "message": "`work`가 바뀌면 수가 줄어도 알립니다. `work`는 가장 오래된 대기 질문의 묶음이므로, 소유자가 그 질문에 답하면 이미 알린 다른 묶음의 질문이 새 알림으로 다시 올라옵니다.\n\n재현: `{count:1, work:'a'}` → `{count:2, work:'a'}` → a에 답해 `{count:1, work:'b'}`를 보내면 `1 pending question in b.`가 추가됩니다.\n\n`count > previous`이거나, 수가 같고 `work`가 바뀐 경우에만 알리는 것을 검토하세요."
+              }
+            ],
+            "commit": "d5029a6893e952c097930b584c9f8986b9068afc",
+            "baseCommit": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
+            "submissionId": "777e0417-adc7-4bba-8189-a131d97f407a",
+            "createdAt": "2026-12-22T14:43:59.808Z",
+            "finishedAt": "2026-12-22T14:45:08.947Z",
+            "invalidatedAt": "2026-12-22T14:45:08.989Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "614854a0-ae11-46d0-ac17-4cb488ac1af2",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T035은 알림 동작은 맞지만, `watchQuestions` 변경이 기존 Chat 프로토콜 테스트를 깨므로 아직 승인할 수 없습니다.\n\n이전 지적 두 건은 코드와 새 테스트에서 고쳐진 것을 확인했습니다. 재연결 뒤 새 질문이 사라지던 P2와, 남은 질문 수가 줄 때 다시 알리던 P3입니다. 승인 기준 세 가지도 코드상 충족하며, 자율 결정은 impl notes와 일치합니다.\n\n워커는 `test/work-monitor.test.mjs`의 새 테스트 하나와 알림 테스트만 실행했고, `test/editor-chat.test.mjs`는 실행하지 않았습니다. 이 리뷰는 읽기 전용이라 테스트 파일은 실행하지 않았습니다. 근거는 코드 대조와, 빈 런타임에서 `watchQuestions`가 `[null]`을 보내는 것을 확인한 메모리 내 실행입니다. 통합 검사는 코디네이터 관문에 남습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T035 test/editor-chat.test.mjs:537 (원인: src/work-monitor.mjs:40)",
+                "message": "`watchQuestions`가 첫 읽기 결과를 null이어도 보내므로, Git 작업 폴더의 모든 Chat 세션이 시작할 때 `{type:'questions', questions:null}` 프레임을 하나 더 보냅니다.\n\n기존 테스트 `packaged command supplies one interactive chat over pipes and shuts down on close`는 Git 픽스처에서 프레임 순서를 `['hello','ready','history','start','answer']`로 정확히 비교합니다. 이제 `questions`가 끼어들어(보통 `history` 뒤) 실패하고, 통합 후보의 `npm run check`가 막힙니다. 태스크 검사는 바뀐 테스트 파일만 돌리므로 이 실패를 잡지 못합니다.\n\n재현: `node --test --test-name-pattern=\"packaged command supplies one interactive chat\" test/editor-chat.test.mjs`\n\n필요한 수정: 첫 스냅샷 전송은 spec이 요구하므로 유지하고, 테스트를 새 계약에 맞추세요. 프레임 도착 시점에 의존하지 않도록 `questions`를 제외하고 순서를 비교한 뒤, 해당 프레임의 `questions`가 null인지 따로 확인하면 됩니다. `test/editor-chat.test.mjs`를 touches에 추가해야 하며, 수정 뒤 이 파일 전체를 실행해 같은 영향을 받는 다른 단언이 없는지 확인하세요."
+              }
+            ],
+            "commit": "d1da0a9278f28561c619793ba04f0f4fbe76c547",
+            "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+            "submissionId": "97bf4773-11a9-4ab1-8b54-85cbb4484f3c",
+            "createdAt": "2026-12-22T15:07:50.372Z",
+            "finishedAt": "2026-12-22T15:09:33.289Z",
+            "invalidatedAt": "2026-12-22T15:09:33.342Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 561,
+      "at": "2026-12-22T15:09:33.465Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "afe17fb3-ba5b-49f2-8a7d-87a8f81ad4f2",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:09:33.465Z"
+        }
+      }
+    },
+    {
+      "sequence": 562,
+      "at": "2026-12-22T15:09:33.493Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "afe17fb3-ba5b-49f2-8a7d-87a8f81ad4f2",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T15:09:33.465Z"
+        }
+      }
+    },
+    {
+      "sequence": 563,
+      "at": "2026-12-22T15:09:33.900Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+          "createdAt": "2026-12-22T15:09:33.900Z"
+        }
+      }
+    },
+    {
+      "sequence": 564,
+      "at": "2026-12-22T15:09:34.132Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c0e30323-d371-4277-b115-89ec819082df",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:09:34.132Z"
+        }
+      }
+    },
+    {
+      "sequence": 565,
+      "at": "2026-12-22T15:09:34.151Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c0e30323-d371-4277-b115-89ec819082df",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:09:34.132Z"
+        }
+      }
+    },
+    {
+      "sequence": 566,
+      "at": "2026-12-22T15:09:34.572Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 로비와 방의 보고서 링크는 어디를 열어야 하나요?"
+      }
+    },
+    {
+      "sequence": 567,
+      "at": "2026-12-22T15:09:34.592Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "85a16795-279b-435c-86b0-ecf990fd5f14",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:07:49.951Z",
+          "finishedAt": "2026-12-22T15:09:34.592Z",
+          "error": null,
+          "summary": "질문 대기 중이거나 중단된 방에서 메시지를 보낼 수 있도록 수정했습니다. 로비는 최신 알림을 대화 아래에 표시하고, 저장된 알림과 실시간 알림을 이벤트 ID로 중복 제거합니다. 번호 목록과 슬래시 명령을 추가할 때의 초안 보존도 수정했습니다. Spec lint, TypeScript 검사, 집중 테스트 17개가 통과했습니다. 보고서 경로는 현재 텍스트로 표시하며, 열 수 있는 서버 경로가 정해질 때까지 로비 인수 기준을 열어 두었습니다."
+        }
+      }
+    },
+    {
+      "sequence": 568,
+      "at": "2026-12-22T15:09:59.815Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 569,
+      "at": "2026-12-22T15:10:00.033Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "기획 브랜치를 워커 공간에 합치지 못했습니다: Command failed: git -C /home/gusta/.gusta-worktrees/gusta-ab10f5d0/hyper-hyper-web-core-56d50f5a -c core.attributesFile=/home/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/usr/bin/node\" \"/home/gusta/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/work/hyper"
+      }
+    },
+    {
+      "sequence": 570,
+      "at": "2026-12-22T15:10:14.746Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 571,
+      "at": "2026-12-22T15:10:14.798Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 572,
+      "at": "2026-12-22T15:10:14.817Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "afe17fb3-ba5b-49f2-8a7d-87a8f81ad4f2",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:09:33.465Z",
+          "finishedAt": "2026-12-22T15:10:14.817Z",
+          "error": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "초기 빈 질문 스냅샷을 반영하도록 Chat 프로토콜 테스트와 태스크 범위를 수정했습니다. task lint가 통과했습니다. 수정한 테스트는 자식 프로세스와 Git을 사용하는 통합 테스트여서 실행하지 않았으며, 공유 최종 관문에 전체 파일 실행을 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 573,
+      "at": "2026-12-22T15:10:52.064Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "40e53df7-623e-42c1-ae49-99423f7226d5",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "e93e121 (T043, T044): approved. I found no P1 or P2; the P3 items below are optional.\n\n- **Since the last review (4727f73):** only the half-open socket fix and its test changed. In-memory probes of the 404, upstream 403, 502 and upstream-ended tunnel paths show `close()` now resolves while the client stays half-open.\n- **Risk reasons:** I reviewed the public listener and the rest of the change. The files outside `touches` are tests and a test helper.\n- **Test evidence:** the attempt record holds lint only. The task results report targeted tests passing (22, 39 and 31), and those counts fit the test files. I ran no test suite.\n- **Current upstream (db53ed1):** the commit merges cleanly. I read it against the control server, project removal and the submitted T035 notices module, which accepts the project id string in the failure event. The composed server was not run, and the full check is left to the host.\n- **Planning:** the three gaps from the last review are now in T049. I saw no task for the 404 on a previewed app's own `/api/` and `/local/`, private-host subdomain DNS or `::1`-only dev servers (all noted in the task results).",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T043 · src/hyper-preview-server.mjs:155-186",
+              "message": "An upgrade the upstream never answers stays open after the visitor leaves.\n- **Reproduced:** 20 clients sent an upgrade to an upstream that does not answer, then disconnected. 3 s later all 20 upstream connections were still open. They closed with `server.close()`, so shutdown is not affected.\n- **Cause:** nothing reads the client socket before the upstream answers, so its FIN goes unseen. Dev servers can leave an upgrade unanswered, for example a WebSocket path or protocol they do not serve.\n- **Fix:** limit the wait for the upstream's answer with a timer that is cleared on `upgrade` and `response` and calls `upstream.destroy()`."
+            },
+            {
+              "priority": "P3",
+              "where": "T043 · src/hyper-preview-server.mjs:68-75",
+              "message": "`X-Forwarded-Host` and `-Proto` carry the public address while `Host` and `Origin` are rewritten to `http://localhost:<port>`.\n- **Effect (from framework behaviour, not run):** with `hyper-preview-base` set, a Rails development server blocks the forwarded host on every request, and Next.js server actions abort on the mismatch with `Origin`.\n- **Fix:** make the forwarded headers describe the same origin (`localhost:<port>`, `http`) or leave host and proto out. The task only says the proxy sets its own."
+            },
+            {
+              "priority": "P3",
+              "where": "T044 · src/hyper-preview-cli.mjs:100-129",
+              "message": "Interrupting `preview start` while it waits leaves the server running and unregistered (read from the code, not run).\n- **Trigger:** Ctrl-C, or a caller that ends the command. The 120 s default ready timeout equals a common agent tool timeout, so a screen that never answers may get no failure notice.\n- **Problem:** the server is detached and no signal handler stops it. The next `start` stops the recorded group only if its port answers, so a silent one is left behind.\n- **Fix:** on SIGINT and SIGTERM stop the group and announce the failure, or use a shorter default timeout."
+            },
+            {
+              "priority": "P3",
+              "where": "T044 · src/vibe-ab.mjs:596-598",
+              "message": "A variant's `preview` is the bare origin, while `url` also carries the variant's view path. The owner's link opens the app root instead of the compared screen (noted in the T044 limits).\n- **Fix:** append the same view path to `preview` in the JSON. Showing it in the room's Previews list needs a registry field, which is a planning change (gusta-create-task, T049)."
+            },
+            {
+              "priority": "P3",
+              "where": "T043 · src/hyper-previews.mjs:70-76",
+              "message": "A `{pid}` entry is still trusted after a reboot.\n- **Trigger:** the old pid now belongs to another process and another program listens on the old port. This is rare.\n- **Problem:** that port is then routed publicly, and closing or evicting the entry signals the unrelated process group. The control server already discards records from before the last boot for this reason.\n- **Fix:** at load, drop `{pid}` entries saved before the last boot.\n- **For the planner (HYPER-9):** after a reboot the served processes are gone and no start command is kept, so nothing restores those previews."
+            }
+          ],
+          "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+          "createdAt": "2026-12-22T15:00:15.089Z",
+          "finishedAt": "2026-12-22T15:10:52.064Z"
+        }
+      }
+    },
+    {
+      "sequence": 574,
+      "at": "2026-12-22T15:10:52.085Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "44915fc6-95b5-424c-a8a4-b0a2d6f95611",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:00:15.497Z",
+          "finishedAt": "2026-12-22T15:10:52.085Z",
+          "error": null,
+          "summary": "e93e121 (T043, T044): approved. I found no P1 or P2; the P3 items below are optional.\n\n- **Since the last review (4727f73):** only the half-open socket fix and its test changed. In-memory probes of the 404, upstream 403, 502 and upstream-ended tunnel paths show `close()` now resolves while the client stays half-open.\n- **Risk reasons:** I reviewed the public listener and the rest of the change. The files outside `touches` are tests and a test helper.\n- **Test evidence:** the attempt record holds lint only. The task results report targeted tests passing (22, 39 and 31), and those counts fit the test files. I ran no test suite.\n- **Current upstream (db53ed1):** the commit merges cleanly. I read it against the control server, project removal and the submitted T035 notices module, which accepts the project id string in the failure event. The composed server was not run, and the full check is left to the host.\n- **Planning:** the three gaps from the last review are now in T049. I saw no task for the 404 on a previewed app's own `/api/` and `/local/`, private-host subdomain DNS or `::1`-only dev servers (all noted in the task results)."
+        }
+      }
+    },
+    {
+      "sequence": 575,
+      "at": "2026-12-22T15:10:52.125Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { atomicJSON, processAlive, readJSON, controlTransaction } from './loop-control.mjs'
+import { mainRoot, previewFields, withdraw } from './hyper-preview-sources.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { sketchSave, restoreWireframes } from './vibe-sketch-save.mjs'
 
@@ -115,7 +116,7 @@ const DEFAULTS = { inspect: inspectWorkspace, git, alive: processAlive, probe: a
 async function context(options, deps) {
   const workspace = await deps.inspect(options)
   if (!workspace.git) fail('Git checkout 안에서 실행하세요.', workspace.warnings ?? [])
-  return { root: workspace.git.root, records: path.join(runtimeRoot(workspace), 'sketch') }
+  return { root: workspace.git.root, main: mainRoot(workspace), records: path.join(runtimeRoot(workspace), 'sketch') }
 }
 const recordFile = (ctx, slug) => path.join(ctx.records, `${slug}.json`)
 const recorded = async (ctx) => (await readdir(ctx.records).catch(() => []))
@@ -157,7 +158,7 @@ export async function sketchServe(options = {}, injected = {}) {
   // Wireframes another device saved (they came with the planning branch) are drawn on from here.
   const received = await restoreWireframes(ctx.root, slug)
   const file = recordFile(ctx, slug)
-  return locked(ctx, slug, async () => {
+  const result = await locked(ctx, slug, async () => {
     const current = await readJSON(file).catch(() => null)
     if (current && deps.alive(current.pid) && await deps.probe(sketchUrl(current.port), current.pid)) {
       // The runtime is shared by the clone's worktrees: another checkout's sketch of this name stays theirs.
@@ -170,6 +171,8 @@ export async function sketchServe(options = {}, injected = {}) {
     await atomicJSON(file, record)
     return served(record, false, received)
   })
+  // With a hyper orchestrator running, the sketch has a preview address too.
+  return { ...result, ...await previewFields({ root: ctx.main, kind: 'sketch', name: slug, port: result.port, stop: { pid: result.pid } }, { env: options.env }) }
 }
 
 export async function sketchStop(options = {}, injected = {}) {
@@ -188,6 +191,7 @@ export async function sketchStop(options = {}, injected = {}) {
       await rm(path.join(ctx.records, `${slug}.log`), { force: true })
       stopped.push(slug)
     })
+    await withdraw({ root: ctx.main, kind: 'sketch', name: slug }, { env: options.env })
   }
   return { schemaVersion: 1, ok: true, stopped }
 }
@@ -209,6 +213,7 @@ export const SKETCH_STEPS = { serve: sketchServe, save: sketchSave, stop: sketch
 // The line a person reads without --json.
 export function renderSketch(step, result) {
   if (step === 'serve') return `스케치 ${result.slug}: ${result.url}${result.reused ? ' (실행 중인 서버 재사용)' : ''}\n  ${path.join(result.dir, 'index.html')}을 고치고 새로고침하면 바로 보입니다.\n`
+    + (result.preview ? `  미리보기 주소: ${result.preview}\n` : result.previewError ? `  미리보기 주소를 열지 못했습니다: ${result.previewError}\n` : '')
     + (result.restored ? `  spec/ideation/${result.slug}/에 저장된 와이어프레임을 받았습니다: ${[...result.restored, ...result.removed.map((file) => `-${file}`)].join(', ')}\n` : '')
     + (result.conflicts ? `  여기서 고친 초안은 그대로 뒀습니다(저장된 것과 다름): ${result.conflicts.join(', ')}\n` : '')
   if (step === 'save') return result.remote ? `스케치 ${result.slug} 저장: ${result.remote}${result.backup ? '(기획 사본)' : ''}에 올렸습니다${result.commit ? ` (${result.commit.slice(0, 12)})` : ''}.\n`
