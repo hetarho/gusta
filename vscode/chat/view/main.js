@@ -15,27 +15,6 @@ function element(tag, text, className) {
   return node
 }
 
-// Model output is never HTML. Only plain text, inline code, emphasis and
-// fenced code blocks are constructed, without remote images or command links.
-function markdown(parent, text) {
-  const pattern = /```[^\n]*\n([\s\S]*?)```|`([^`\n]+)`|\*\*([^*\n]+)\*\*/g
-  let start = 0
-  for (const match of text.matchAll(pattern)) {
-    parent.append(text.slice(start, match.index))
-    if (match[1] !== undefined) {
-      const code = match[1].replace(/\n$/, '')
-      const copy = element('button', t('Copy code', '코드 복사'), 'copy')
-      copy.onclick = async () => {
-        try { await navigator.clipboard.writeText(code); copy.textContent = t('Copied', '복사했습니다') }
-        catch { copy.textContent = t('Select and copy manually', '직접 선택해 복사하세요') }
-      }
-      parent.append(element('pre', code), copy)
-    } else parent.append(element(match[2] ? 'code' : 'b', match[2] ?? match[3]))
-    start = match.index + match[0].length
-  }
-  parent.append(text.slice(start))
-}
-
 function renderMessages() {
   const thread = $('#thread')
   if (thread.dataset.revision === String(state.revision)) return

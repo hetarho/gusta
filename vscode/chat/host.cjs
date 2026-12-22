@@ -16,8 +16,8 @@ function chatPage(webview, vscode) {
   const resource = file => webview.asWebviewUri(vscode.Uri.file(path.join(directory, file))).toString()
   webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.file(directory)] }
   const mark = readFileSync(path.join(__dirname, '..', 'gusta.svg'), 'utf8')
-  const values = { nonce, mark, source: webview.cspSource, style: resource('style.css'), script: resource('main.js'), board: resource('board.js'), picker: resource('picker.js'), gallery: resource('gallery.js'), localization: resource('localization.js'), menus: resource('menus.js') }
-  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|mark|source|style|script|board|picker|gallery|localization|menus)}}/g, (_, key) => values[key])
+  const values = { nonce, mark, source: webview.cspSource, style: resource('style.css'), script: resource('main.js'), board: resource('board.js'), picker: resource('picker.js'), gallery: resource('gallery.js'), localization: resource('localization.js'), menus: resource('menus.js'), markdown: resource('markdown.js') }
+  return readFileSync(path.join(directory, 'index.html'), 'utf8').replace(/{{(nonce|mark|source|style|script|board|picker|gallery|localization|menus|markdown)}}/g, (_, key) => values[key])
 }
 
 // The extension host owns the conversation. Hiding or rebuilding the webview
