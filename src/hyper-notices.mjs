@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { DEFAULT_ACCOUNT } from './accounts.mjs'
 
 export const NOTICE = { summaryChars: 240, signInCheckMs: 10 * 60_000 }
 
@@ -17,6 +18,7 @@ function runText(value) {
   return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}${value.limit ? ` Usage limit until ${value.limit}.` : ''}`
 }
 
+const signInText = ({ tool, account }) => `${tool}: ${label(account)} — sign in on the server`
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 
@@ -32,8 +34,18 @@ export function create(context) {
     if (event.stream === 'system' && event.kind === 'accounts') {
       const { signIn, signedIn } = event.data ?? {}
       // The owner can have signed in while the server was down, so the next good status counts as a new sign-in.
-      if (signIn) rejected.set(accountOf(signIn), { tool: signIn.tool, account: label(signIn.account), id: event.id, at: event.at, signedOut: true })
-      if (signedIn && rejected.get(accountOf(signedIn))?.id === signedIn.after) rejected.delete(accountOf(signedIn))
+      if (signIn) {
+        rejected.set(accountOf(signIn), { tool: signIn.tool, account: label(signIn.account), id: event.id, at: event.at, signedOut: true, told: rejected.get(accountOf(signIn))?.told })
+      }
+      if (signedIn) {
+        const entry = rejected.get(accountOf(signedIn))
+        if (entry?.id === signedIn.after) rejected.delete(accountOf(signedIn))
+        // A rejection newer than the sign-in needs a notice of its own.
+        else if (entry) entry.told = false
+      }
+    }
+    if (event.kind === 'notice' && event.data?.kind === 'sign-in') {
+      for (const entry of rejected.values()) if (event.data.at === entry.at && event.data.summary === signInText(entry)) entry.told = true
     }
     if (event.stream.startsWith('room:') && event.kind === 'frame') {
       const id = event.stream.slice(5)
@@ -49,6 +61,8 @@ export function create(context) {
       }
     }
   }
+  // The server stopped before it posted the notice.
+  for (const [key, { told }] of rejected) if (!told) rejected.delete(key)
   let queue = Promise.resolve()
   let disposed = false
 
@@ -78,15 +92,19 @@ export function create(context) {
     journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, kind, summary: summary(text), links, at })
   }
 
+  function endRejection({ tool, account, id }) {
+    rejected.delete(accountOf({ tool, account }))
+    journal.append('system', 'accounts', { signedIn: { tool, account, after: id } })
+  }
+
   // A tool can call a rejected sign-in valid, so only a status that was signed out before, or usage reported
-  // since the rejection, shows a new one.
+  // since the rejection, shows a new one. A session that worked since then shows it too: see `worked`.
   async function signedInAgain(entry) {
-    const { tool, account, id, at } = entry
+    const { tool, account, at } = entry
     const { loggedIn, usedAt } = await services.accounts.signInState(tool, account)
     if (loggedIn === false) entry.signedOut = true
     if (!(loggedIn === true && entry.signedOut) && !(usedAt > Date.parse(at))) return false
-    rejected.delete(accountOf(entry))
-    journal.append('system', 'accounts', { signedIn: { tool, account, after: id } })
+    endRejection(entry)
     return true
   }
 
@@ -102,8 +120,9 @@ export function create(context) {
         // Without the accounts service nothing shows a new sign-in, so every rejection is posted.
         if (standing && services.accounts && !await signedInAgain(standing)) return void Object.assign(standing, { id: event.id, at: event.at })
         const entry = { tool, account: label(account), id: event.id, at: event.at, signedOut: false }
+        // Kept only once the notice is out: after a failed post the next rejection posts it.
+        await post(project, 'sign-in', signInText(entry), event.at)
         rejected.set(key, entry)
-        await post(project, 'sign-in', `${tool}: ${label(account)} — sign in on the server`, event.at)
         if (services.accounts) await signedInAgain(entry)
       } else if (event.kind === 'previews' && data.failed) {
         const { project, name, reason } = data.failed
@@ -159,6 +178,13 @@ export function create(context) {
   }, NOTICE.signInCheckMs)
   signInCheck.unref()
   return {
+    // A session worked on this account. One that began before the rejection ran on the old sign-in and shows nothing.
+    worked({ tool, account = DEFAULT_ACCOUNT, startedAt }) {
+      enqueue(() => {
+        const standing = rejected.get(accountOf({ tool, account }))
+        if (standing && startedAt >= Date.parse(standing.at)) endRejection(standing)
+      })
+    },
     async list(after = 0) { await queue; return journal.since(after, ['lobby']).filter(event => event.kind === 'notice') },
     async dispose() { if (!disposed) { disposed = true; clearInterval(signInCheck); unsubscribe(); await queue } },
   }

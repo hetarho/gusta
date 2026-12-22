@@ -60,9 +60,12 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
   const { editorChat: openChat = editorChat, readSetup: setup = readSetup } = deps
   let opening = null, engine = null, working = false, disposed = false
+  // When the turn began and the route it took. A local command takes none.
+  let startedAt, used
 
   function emit(frame) {
-    if (frame.type === 'start') working = true
+    if (frame.type === 'start') { working = true; startedAt = clock(); used = null }
+    if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
     // The lobby belongs to no project.
@@ -111,7 +114,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const [{ route, values }, skill, language] = await Promise.all([select(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: route.tool, account: route.account, selectRoute: async failed => (await select(failed)).route,
+      provider: route.tool, account: route.account, selectRoute: async failed => used = (await select(failed)).route,
       lobby: true, limitsDirectory: lobbyLimitsDirectory(cleaned), access: values['permission-mode'] })
     if (disposed) opened.dispose()
     return engine = opened

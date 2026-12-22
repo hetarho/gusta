@@ -18,13 +18,20 @@ export function create(context) {
     return room ? { id: room.id, name: room.name } : refuse()
   }
   return {
-    async switched({ tool, from, to, project } = {}) {
+    async switched({ tool, from, to, project, pid } = {}) {
       const room = await checked('account switch', { tool, project }, [from, to])
       context.journal.append('system', 'accounts', { switch: { tool, from, to, project: room } })
+      // A room's own engine runs in this process. A loop of the same project does not.
+      if (room && pid === process.pid) context.services.rooms?.routed?.(room.id, to)
     },
     async rejected({ tool, account, project } = {}) {
       const room = await checked('sign-in report', { tool, project }, [account])
       context.journal.append('system', 'accounts', { signIn: { tool, account, project: room } })
+    },
+    async worked({ tool, account, startedAt, project } = {}) {
+      await checked('sign-in report', { tool, project }, [account])
+      if (!Number.isFinite(startedAt)) throw Object.assign(new Error('Invalid sign-in report.'), { statusCode: 400 })
+      context.services.notices?.worked({ tool, account, startedAt })
     },
     // What tells, without a model call, that an account works again: the tool's own status (null = it does
     // not say) and when a session last reported the account's usage (NaN = never).
@@ -44,7 +51,8 @@ export function create(context) {
 
 export const routes = (_context, service) => [
   { ...CONTRACT.routes.accounts, handler: () => service.list() },
-  // Takes {tool, from, to, project} for a switch or {signIn: {tool, account, project}} for a rejected sign-in.
+  // Takes {tool, from, to, project} for a switch or {signIn: {tool, account, project}} for a rejected sign-in
+  // or {signedIn: {tool, account, startedAt, project}} for a session that worked.
   { method: 'POST', path: CONTRACT.localRoutes.accounts, local: true, handler: ({ body }) =>
-    body?.signIn ? service.rejected(body.signIn) : service.switched(body ?? {}) },
+    body?.signIn ? service.rejected(body.signIn) : body?.signedIn ? service.worked(body.signedIn) : service.switched(body ?? {}) },
 ]

@@ -23,12 +23,16 @@ async function announceAccounts(body, { root, env = process.env, lobby = false, 
 export async function announceAccountSwitch(from, to, options) {
   if (!from?.tool || from.tool !== to?.tool || (!from.account && !to.account)) return
   const before = from.account ?? 'default', after = to.account ?? 'default'
-  if (before !== after) await announceAccounts(project => ({ tool: to.tool, from: before, to: after, project }), options)
+  if (before !== after) await announceAccounts(project => ({ tool: to.tool, from: before, to: after, project, pid: process.pid }), options)
 }
 
 // Every rejection is announced. The server decides which of them the owner has not been told about.
 export const announceSignIn = ({ tool, account }, options) =>
   announceAccounts(project => ({ signIn: { tool, account: account ?? 'default', project } }), options)
+
+// A session that ran to its end on an account. `startedAt` (ms) tells the server whether it began after a rejection.
+export const announceSignedIn = ({ tool, account, startedAt }, options) =>
+  announceAccounts(project => ({ signedIn: { tool, account: account ?? 'default', startedAt, project } }), options)
 
 export const processAlive = (pid) => {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false

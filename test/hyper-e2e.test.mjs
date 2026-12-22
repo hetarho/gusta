@@ -17,14 +17,14 @@ import { editorChat } from '../src/editor-chat.mjs'
 import { CLIENT_DIST, CONTRACT, hyperStateDir, projectId, serverFile } from '../src/hyper-contract.mjs'
 import { announce, announceFailure, withdraw } from '../src/hyper-preview-sources.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
-import { announceAccountSwitch } from '../src/loop-control.mjs'
+import { announceAccountSwitch, announceSignedIn } from '../src/loop-control.mjs'
 import { registerProject } from '../src/project-registry.mjs'
 import { recordLimit, recordUsage, resetLabel } from '../src/provider-limits.mjs'
 import { startWork } from '../src/work-groups.mjs'
 import { runWork } from '../src/work-runner.mjs'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { archiveTask, fixture as loopFixture, git } from './helpers/vibe-fixture.mjs'
-import { checks, fixture as workFixture } from './helpers/work-fixture.mjs'
+import { checks, fixture as workFixture, providerStubs } from './helpers/work-fixture.mjs'
 
 const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const INDEX = path.join(CLIENT_DIST, 'index.html')
@@ -411,6 +411,84 @@ test('a rejected sign-in is one notice for its account, wherever it is met, unti
   await room()
   assert.deepEqual(await signIns(), [told, told, told])
   assert.doesNotMatch(JSON.stringify(journal.since(0)), /private detail/)
+})
+
+// Codex reports no usage, and its status calls a rejected sign-in valid. Only a session that works shows a new one.
+test('a session that works after a rejection ends its notice, so the next rejection is told', { timeout: 60000, skip: process.platform === 'win32' }, async t => {
+  machine(t)
+  const loop = await loopFixture(t), work = await workFixture(t)
+  const env = { ...await providerStubs(work, "fs.writeFileSync(args[args.indexOf('--output-last-message')+1],JSON.stringify({outcome:'blocked',summary:'stop here'}));"), GUSTA_HYPER: '1' }
+  writeFileSync(path.join(loop.root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: codex\n- orchestrator: codex\n')
+  await git(loop.root, 'add', '-A'); await git(loop.root, 'commit', '-q', '-m', 'settings')
+  for (const targetRoot of [loop.root, work.root]) await registerProject({ targetRoot, exact: true, mark: false })
+  const id = projectId(loop.root)
+
+  let works = false
+  const editorChat = async ({ emit, selectRoute }) => ({ dispose() {}, async receive({ text }) {
+    const isLocal = text === '/help'
+    emit({ type: 'start', text, speaker: isLocal ? null : 'codex' })
+    if (!isLocal) await selectRoute?.()
+    emit(works || isLocal ? { type: 'answer', text: 'Done.', error: false }
+      : { type: 'answer', text: 'codex could not finish.', error: true, failure: { kind: 'auth', tool: 'codex', account: 'default' } })
+  } })
+  const codex = async () => buildCatalog({ codex: { installed: true, loggedIn: true, models: [], accounts: [{ label: 'default', loggedIn: true }] } }, ['codex'])
+  const readSetup = async () => ({ policy: { tools: ['codex'], switchAt: null }, tools: [{ tool: 'codex', available: true, usage: null }] })
+  const { server, call, pair } = await serve(t, { root: path.dirname(loop.temporary), deps: { editorChat, readSetup, installSkills: async () => {}, agentCatalog: codex, accountSignIn: async () => true } })
+  await pair()
+  const { services, journal } = server.context
+  const signIns = async () => (await services.notices.list()).filter(({ data }) => data.kind === 'sign-in').length
+  const say = async (target, text = 'hello') => {
+    const seen = journal.since(0).at(-1)?.id ?? 0, stream = target === '/api/lobby/frame' ? 'lobby' : `room:${id}`
+    assert.ok((await call('POST', target, { type: 'send', text })).status < 300)
+    while (!journal.since(seen, [stream]).some(({ kind, data }) => kind === 'frame' && data.type === 'answer')) await delay(5)
+  }
+  const room = `/api/rooms/${id}/frame`, lobby = '/api/lobby/frame'
+  const reject = async () => { works = false; await say(room); return signIns() }
+
+  // A notice that could not be posted does not count as told.
+  const { list } = services.previews
+  services.previews.list = async () => { throw new Error('The registry was not saved.') }
+  assert.equal(await reject(), 0)
+  services.previews.list = list
+  assert.equal(await reject(), 1)
+  assert.equal(await reject(), 1)
+
+  // Neither a local command nor a session that began before the rejection ran on a new sign-in.
+  for (const target of [room, lobby]) await say(target, '/help')
+  await announceSignedIn({ tool: 'codex', startedAt: 0 }, { root: loop.root, env })
+  assert.equal(await reject(), 1)
+
+  const sessions = {
+    room: async () => { works = true; await say(room) },
+    lobby: async () => { works = true; await say(lobby) },
+    async loop() {
+      const execute = async (_options, job) => {
+        await archiveTask(loop.root, job.brief.taskId)
+        await git(loop.root, 'add', '-A'); await git(loop.root, 'commit', '-q', '-m', 'done')
+        return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'completed', pushed: false, next: 'implementation' } }
+      }
+      const result = await vibeLoop({ targetRoot: loop.root, tag: 'back', maxUnits: 1, env }, { execute, catalog: codex, preflight: async () => ({ ok: true, checks: [] }), checkpoint: async () => ({}) })
+      assert.equal(result.ok, true, result.error)
+    },
+    async 'work group'() {
+      const group = await startWork({ ...work, name: 'back', workers: 1 })
+      const result = await runWork({ ...work, work: group.id, provider: 'codex', reviewerProvider: 'codex', verify: checks, env })
+      assert.ok(result.failures.length && result.failures.every(({ error }) => error === 'stop here'), JSON.stringify(result.failures))
+    },
+  }
+  let told = 1
+  for (const [name, session] of Object.entries(sessions)) {
+    await session()
+    assert.equal(await reject(), ++told, name)
+    assert.equal(await reject(), told, name)
+  }
+
+  // After the room's own engine moved to another account, its turns say nothing about the rejected one.
+  await addAccount('codex', 'backup')
+  await announceAccountSwitch({ tool: 'codex' }, { tool: 'codex', account: 'backup' }, { root: loop.root, env })
+  works = true
+  await say(room)
+  assert.equal(await reject(), told)
 })
 
 test('the lobby at the limit of every allowed account names the limit and its reset, not a sign-in', { timeout: 20000 }, async t => {

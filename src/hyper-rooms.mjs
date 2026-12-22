@@ -2,6 +2,7 @@
 import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
+import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
@@ -52,7 +53,7 @@ async function readReport(root, name, fs) {
 }
 
 export function create(context) {
-  const { env, journal, deps } = context
+  const { env, journal, deps, clock = Date.now } = context
   const openChat = deps.editorChat ?? editorChat
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
@@ -135,6 +136,8 @@ export function create(context) {
         room.approval = false
         // Open questions wait behind the new turn and count again after it.
         room.seen = true
+        // Only the coordinator speaks for an account. A local command has no speaker.
+        session.asked = frame.speaker ? clock() : null
         session.started?.()
         break
       case 'answer':
@@ -143,7 +146,13 @@ export function create(context) {
         room.seen = false
         // The list shows why the turn failed, with the reset time of a limit.
         if (frame.error) room.status = progressLine(frame.text)
+        if (!frame.error && session.asked) {
+          // Unknown while the tool has several accounts and the engine has named none yet.
+          const account = session.account ?? (accounts(session.provider).length ? null : DEFAULT_ACCOUNT)
+          if (account) context.services.notices?.worked?.({ tool: session.provider, account, startedAt: session.asked })
+        }
         if (frame.failure?.kind === 'auth') {
+          session.account = frame.failure.account
           journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: { id, name } } })
         }
         break
@@ -176,6 +185,7 @@ export function create(context) {
     const { settings, values } = await readSettings({ root })
     // Without an explicit tool the engine opens read-only.
     const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : policyFromSettings(settings).tools[0]
+    session.provider = provider
     if (!(await coordinatorSkill(root, provider)).skill) {
       await install({ targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] })
     }
@@ -246,6 +256,11 @@ export function create(context) {
       // A decision runs a whole turn. Its frames report the result.
       forward(room, await open(room), frame)
       return view(room)
+    },
+    // The room's engine went on with another account of its tool.
+    routed(id, account) {
+      const session = rooms.get(id)?.session
+      if (session) session.account = account
     },
     // A line in the room from the server itself. It opens no engine.
     tell(id, text) { journal.append(`room:${id}`, 'frame', { type: 'notice', text }) },
