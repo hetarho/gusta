@@ -24,7 +24,7 @@ user-invocable: false
 
 ## 3. 갱신과 이관
 - `--agent`를 생략해 잠금 파일에 기록된 도구만 갱신한다. 요청이 있으면 공용 스킬(agy 등)은 `--agent shared`, Claude와 Codex는 `--agent both`, 모두는 `--agent all`로 추가하고 전체를 확인한다.
-- 기존 SETTINGS의 `agents` 순서와 `orchestrator` 선택을 유지한다. 프로젝트에 없는 키는 전역값을 상속하므로 파일에 대신 적지 않는다. `orchestrator`가 양쪽에 없으면 `off`다. 별도 요청 없이 공급자를 활성화하거나 인증을 요구하지 않는다.
+- 기존 SETTINGS의 `agents` 정책·해석(`agents-route`)과 `orchestrator` 선택을 유지한다. 프로젝트에 없는 키는 전역값을 상속하므로 파일에 대신 적지 않는다. `orchestrator`가 양쪽에 없으면 `off`다. 별도 요청 없이 공급자를 활성화하거나 인증을 요구하지 않는다.
 - `gusta install --dry-run`에 충돌이 있으면 목록을 보여 주고 `--force`로 덮어쓸지 묻는다. 그다음 `gusta install`, `gusta agent-block`, `gusta check` 순서로 실행한다.
 - `gusta agent-block`이 broken을 보고하면 그 파일·줄을 보여 주고 고칠 방법을 승인받아 마커만 정리한 뒤 다시 실행한다.
 - `spec/STATE.md`가 없으면 설치 확인까지만 하고 이관과 spec lint를 건너뛰어 4절로 간다.
