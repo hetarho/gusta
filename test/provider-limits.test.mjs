@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS } from '../src/provider-limits.mjs'
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, reportedUsage, recordUsage, usageShare } from '../src/provider-limits.mjs'
 
 // Anonymous fixtures in the shape the tools print; times are local wall clocks built with the Date
 // constructor, so the expectations hold in any machine time zone.
@@ -125,4 +125,34 @@ test('failure 한 줄·힌트·보고서 메모', () => {
   assert.equal(fallbackNote({ kind: 'usage-limit', tool: 'claude', resetAt: iso(at(10, 13, 15, 45)) }, now), 'claude limit, resets 15:45')
   assert.equal(fallbackNote({ kind: 'rate-limit', tool: 'codex', resetAt: iso(at(10, 13, 10, 30)), estimated: true }, now), 'codex rate-limit, resets ~10:30')
   assert.equal(fallbackNote({ kind: 'auth', tool: 'claude' }, now), 'claude auth')
+})
+
+test('Claude의 unifiedWindows utilization(0-1)은 가장 찬 도구 전체 창의 %이고, 다른 도구·필드 없는 이벤트는 관측이 아니다', () => {
+  const now = at(10, 13, 10), reset = Math.floor(now / 1000) + 3600, past = Math.floor(now / 1000) - 1
+  const event = (unifiedWindows) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', ...(unifiedWindows ? { unifiedWindows } : {}) } })
+  assert.deepEqual(reportedUsage('claude', event({ five_hour: { utilization: 0.12, resetsAt: reset + 60 }, seven_day: { utilization: 0.34, resetsAt: reset } }), now), { percent: 34, resetAt: iso(reset * 1000) })
+  // a model family's window is not the tool's; a window past its reset says nothing; over 1 is full.
+  assert.deepEqual(reportedUsage('claude', event({ seven_day_opus: { utilization: 0.99, resetsAt: reset }, seven_day: { utilization: 0.5, resetsAt: past }, five_hour: { utilization: 1.2 } }), now), { percent: 100, resetAt: null })
+  for (const windows of [null, {}, { seven_day: { resetsAt: reset } }]) assert.equal(reportedUsage('claude', event(windows), now), null)
+  assert.equal(reportedUsage('codex', { type: 'turn.completed', usage: { input_tokens: 1 } }, now), null)
+  assert.equal(reportedUsage('agy', { event: 'result', result: { usage: { total_tokens: 1 } } }, now), null)
+})
+
+test('사용량 관측: 도구마다 최신 하나를 한도 기록 옆에 두고, 리셋이 지나거나(모르면 USAGE_TTL_MS 뒤) 모른다', async () => {
+  const now = at(10, 13, 10), files = new Map()
+  const fs = { readFile: async (file) => { if (!files.has(file)) throw new Error('ENOENT'); return files.get(file) }, writeFile: async (file, text) => { files.set(file, text) },
+    rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from) }, mkdir: async () => {}, rm: async (file) => { files.delete(file) } }
+  const runtime = path.join('repo', 'runtime')
+  await recordLimit(runtime, { kind: 'rate-limit', tool: 'codex' }, { fs, now })
+  await recordUsage(runtime, { tool: 'claude', percent: 34, resetAt: iso(now + 3600000), at: iso(now) }, { fs })
+  await recordUsage(runtime, { tool: 'agy', percent: 7, at: iso(now) }, { fs })
+  // an older observation and a value outside 0-100 change nothing; a later limit keeps the usage.
+  assert.equal(await recordUsage(runtime, { tool: 'claude', percent: 90, at: iso(now - 1000) }, { fs }), null)
+  assert.equal(await recordUsage(runtime, { tool: 'claude', percent: 101, at: iso(now + 1000) }, { fs }), null)
+  await recordLimit(runtime, { kind: 'usage-limit', tool: 'claude' }, { fs, now })
+  const store = await readLimits(runtime, { fs })
+  assert.deepEqual(store.entries.map(({ tool }) => tool), ['codex', 'claude'])
+  assert.deepEqual(store.usage.claude, { percent: 34, resetAt: iso(now + 3600000), at: iso(now) })
+  assert.deepEqual([usageShare(store, 'claude', now), usageShare(store, 'claude', now + 3600000), usageShare(store, 'codex', now)], [34, null, null])
+  assert.deepEqual([usageShare(store, 'agy', now + USAGE_TTL_MS - 1), usageShare(store, 'agy', now + USAGE_TTL_MS)], [7, null])
 })

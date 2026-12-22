@@ -2,6 +2,7 @@ import { readFile, writeFile, rename, mkdir, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { TIERS } from './agent-catalog.mjs'
+import { git } from './workspace.mjs'
 
 // Why an AI tool's headless run failed, read from what its adapter kept (no model call, no I/O): a usage
 // limit (the tool, or one model family, is out until a reset), a rate limit, an overload, a sign-in
@@ -22,6 +23,8 @@ const REMEMBER_MS = 24 * 3600000
 export const OVERLOAD_RETRY_MS = 30000
 // Waiting for a reset checks the stop file, configuration requests and the deadline this often.
 export const LIMIT_POLL_MS = 60000
+// A usage observation that names no reset counts this long.
+export const USAGE_TTL_MS = MAX_GUESS_MS
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const USAGE = /hit your (?:[\w-]+ )?(?:usage )?limit|usage limit|usage_limit_reached|quota_exceeded|insufficient_quota|exceeded your (?:current )?quota|credit balance is too low|billing_error|out of (?:credits|extra usage)|wait until quota resets|resource[_ ]exhausted/i
@@ -98,6 +101,22 @@ const familyIn = (tool, word) => word && Object.hasOwn(TIERS[tool] ?? {}, word.t
 // Claude's rate_limit_info.rateLimitType: five_hour (session) and seven_day (weekly) are the whole tool's.
 const CLAUDE_WINDOWS = { seven_day_opus: 'opus', seven_day_sonnet: 'sonnet' }
 
+// The share of its usage windows a session event reports, as { percent 0-100, resetAt }: the fullest
+// whole-tool window. Only Claude's rate_limit_event carries one (unifiedWindows.<name>.utilization,
+// 0-1); Codex exec and agy streams report token counts only, so their usage stays unknown.
+export function reportedUsage(tool, event, now = Date.now()) {
+  if (tool !== 'claude' || event?.type !== 'rate_limit_event') return null
+  let fullest = null
+  for (const [name, window] of Object.entries(event.rate_limit_info?.unifiedWindows ?? {})) {
+    if (Object.hasOwn(CLAUDE_WINDOWS, name) || !Number.isFinite(window?.utilization) || window.utilization < 0) continue
+    const reset = resetValue(window.resetsAt)
+    if (reset !== null && reset <= now) continue
+    const percent = Math.min(100, Math.round(window.utilization * 1000) / 10)
+    if (!fullest || percent > fullest.percent) fullest = { percent, resetAt: reset === null ? null : new Date(reset).toISOString() }
+  }
+  return fullest
+}
+
 // record: { tool, model?, events: parsed provider events the adapter kept, text: its stderr tail }.
 // The answer: { kind, scope (tool|family for a block, tool for auth), tool, family?, model?, resetAt?, message }.
 export function classifyFailure({ tool, model = null, events = [], text = '' } = {}, { now = Date.now(), timeZone = null } = {}) {
@@ -163,17 +182,28 @@ export function parseFailure(output) {
 
 // --- the shared block record -------------------------------------------------------------------
 // <git common dir>/gusta/v1/limits.json: { schemaVersion, entries: [{ tool, family?, reason, resetAt,
-// since, source: reported|estimated, guessMs?, hits, message? }] }. Advisory like timings.json: a lost
-// concurrent write costs one entry, and an entry whose reset has passed no longer blocks anything.
+// since, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>: { percent, resetAt,
+// at } } }. Advisory like timings.json: a lost concurrent write costs one entry or observation, and an
+// entry whose reset has passed no longer blocks anything.
 export const limitsFile = (runtime) => path.join(runtime, 'limits.json')
 const targetOf = (entry) => `${entry.tool}/${entry.family ?? '*'}`
 export const limitTarget = (entry) => entry.family ? `${entry.tool}/${entry.family}` : entry.tool
 const valid = (entry) => entry && typeof entry.tool === 'string' && BLOCKING.includes(entry.reason) && Number.isFinite(Date.parse(entry.resetAt))
+const validUsage = (seen) => Number.isFinite(seen?.percent) && seen.percent >= 0 && seen.percent <= 100 && Number.isFinite(Date.parse(seen.at))
+const storeOf = (entries, usage) => ({ schemaVersion: 1, entries, ...(Object.keys(usage ?? {}).length ? { usage } : {}) })
 export function limitStore(text) {
   try {
     const store = JSON.parse(text)
-    return store?.schemaVersion === 1 && Array.isArray(store.entries) ? { schemaVersion: 1, entries: store.entries.filter(valid) } : { schemaVersion: 1, entries: [] }
-  } catch { return { schemaVersion: 1, entries: [] } }
+    if (store?.schemaVersion !== 1 || !Array.isArray(store.entries)) return storeOf([])
+    return storeOf(store.entries.filter(valid), Object.fromEntries(Object.entries(store.usage ?? {}).filter(([, seen]) => validUsage(seen))))
+  } catch { return storeOf([]) }
+}
+// A tool's last reported percentage, null once its reset passed (or, with no reset, USAGE_TTL_MS after it).
+export function usageShare(state, tool, now = Date.now()) {
+  const seen = state?.usage?.[tool]
+  if (!validUsage(seen)) return null
+  const until = seen.resetAt ? Date.parse(seen.resetAt) : Date.parse(seen.at) + USAGE_TTL_MS
+  return until > now ? seen.percent : null
 }
 export const activeLimits = (store, now) => store.entries.filter((entry) => Date.parse(entry.resetAt) > now)
 // The store after a usage or rate limit: the reset the tool named, else a guess that doubles while the
@@ -187,7 +217,7 @@ export function noteLimit(store, failure, now) {
   const next = { ...entry, reason: failure.kind, resetAt: new Date(said ?? now + guessMs).toISOString(),
     since: previous && Date.parse(previous.resetAt) > now ? previous.since : new Date(now).toISOString(), source: said ? 'reported' : 'estimated',
     ...(guessMs ? { guessMs } : {}), hits: (previous?.hits ?? 0) + 1, ...(failure.message ? { message: String(failure.message).slice(0, 200) } : {}) }
-  return { schemaVersion: 1, entries: [...store.entries.filter((item) => targetOf(item) !== targetOf(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next] }
+  return storeOf([...store.entries.filter((item) => targetOf(item) !== targetOf(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage)
 }
 // What routeAgent must skip while these entries hold.
 export const limitBlocks = (entries) => entries.map((entry) => ({ tool: entry.tool, ...(entry.family ? { family: entry.family } : {}), reason: entry.reason }))
@@ -197,13 +227,30 @@ const io = { readFile, writeFile, rename, mkdir, rm }
 export async function readLimits(runtime, { fs = io } = {}) {
   return limitStore(await fs.readFile(limitsFile(runtime), 'utf8').catch(() => ''))
 }
-// One read-modify-write; returns the entry it recorded.
-export async function recordLimit(runtime, failure, { fs = io, now = Date.now() } = {}) {
-  const store = noteLimit(await readLimits(runtime, { fs }), failure, now)
+// The runtime directory of the clone a checkout belongs to; null outside Git.
+export async function limitsRuntime(cwd) {
+  const common = (await git(cwd, ['rev-parse', '--git-common-dir']).catch(() => ''))?.trim()
+  return common ? path.join(path.resolve(cwd, common), 'gusta', 'v1') : null
+}
+async function writeStore(runtime, store, fs) {
   await fs.mkdir(runtime, { recursive: true })
   const temporary = path.join(runtime, `limits.${randomUUID()}.tmp`)
   await fs.writeFile(temporary, `${JSON.stringify(store, null, 2)}\n`)
   try { await fs.rename(temporary, limitsFile(runtime)) } catch (error) { await fs.rm(temporary, { force: true }).catch(() => {}); throw error }
+}
+// One read-modify-write keeping the latest observation of the tool; returns what it wrote, else null.
+export async function recordUsage(runtime, { tool, percent, resetAt = null, at = new Date().toISOString() }, { fs = io } = {}) {
+  const seen = { percent, resetAt, at }
+  if (!tool || !validUsage(seen)) return null
+  const store = await readLimits(runtime, { fs })
+  if (Date.parse(store.usage?.[tool]?.at) > Date.parse(at)) return null
+  await writeStore(runtime, storeOf(store.entries, { ...store.usage, [tool]: seen }), fs)
+  return seen
+}
+// One read-modify-write; returns the entry it recorded.
+export async function recordLimit(runtime, failure, { fs = io, now = Date.now() } = {}) {
+  const store = noteLimit(await readLimits(runtime, { fs }), failure, now)
+  await writeStore(runtime, store, fs)
   return store.entries.find((entry) => targetOf(entry) === targetOf({ tool: failure.tool, family: failure.family }))
 }
 

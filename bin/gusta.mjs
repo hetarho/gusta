@@ -296,7 +296,7 @@ async function main() {
       if (result.policy.warning) process.stdout.write(`경고: ${result.policy.warning}\n`)
       for (const tool of result.tools) {
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'
-        process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}${tool.error ? `\t${tool.error}` : ''}\n`)
+        process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}\t사용량 ${tool.usage ? `${tool.usage.percent}%` : '모름'}${tool.error ? `\t${tool.error}` : ''}\n`)
       }
       process.stdout.write(`조합 ${result.options.length}개 (허용 ${result.options.filter((option) => option.allowed).length}) — 전체는 --json\n`)
       const FIT = { speed: '속도', balance: '균형', capability: '성능' }

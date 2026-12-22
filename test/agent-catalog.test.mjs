@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint } from '../src/agent-catalog.mjs'
 import { formatRoute } from '../src/agent-policy.mjs'
+import { USAGE_TTL_MS } from '../src/provider-limits.mjs'
 
 const CLAUDE_HELP = `Usage: claude [options] [command] [prompt]
 
@@ -68,11 +69,11 @@ test('점수·비용: 계열 순위와 에포트 순위를 한 척도로, 비용
 
 test('카탈로그: 설치·버전·로그인·모델, 대체된 모델과 숨긴 모델은 제안하지 않고, 칸마다 알려진 모델·카탈로그 우선순위 하나', async () => {
   const call = fakeCall(BOTH)
-  const result = await agentCatalog({}, { call, agents: 'codex,claude' })
+  const result = await agentCatalog({}, { call, agents: 'codex,claude', limits: async () => null })
   assert.deepEqual([result.schemaVersion, result.modelRequests, result.agents, result.policy], [1, 0, ['codex', 'claude'], { text: 'codex,claude', tools: ['codex', 'claude'], switchAt: null, source: 'list' }])
   const [claude, codex] = result.tools
   assert.deepEqual({ ...claude, models: claude.models.map((entry) => [entry.model, entry.tier, entry.known, entry.inHelp]) }, {
-    tool: 'claude', installed: true, version: '9.9.9 (Claude Code)', loggedIn: true, auth: 'claude.ai', allowed: true, status: 'ok',
+    tool: 'claude', installed: true, version: '9.9.9 (Claude Code)', loggedIn: true, auth: 'claude.ai', allowed: true, status: 'ok', usage: null,
     models: [['haiku', 1, true, false], ['sonnet', 2, true, true], ['opus', 3, true, true], ['fable', 4, true, true]] })
   assert.ok(claude.models.every((entry) => entry.context === null && entry.efforts.length === 5))
   assert.deepEqual([codex.loggedIn, codex.version, codex.allowed, codex.models.length], [false, 'codex-cli 1.0.0', true, 6])
@@ -152,4 +153,16 @@ test('buildCatalog: 별칭 표에 없는 claude 별칭은 낮은 순위로 두�
   const { tools, options } = buildCatalog(probes, ['claude'])
   assert.deepEqual(tools[0].models.map((entry) => [entry.model, entry.tier, entry.known]), [['haiku', 1, true], ['pico', 1, false]])
   assert.deepEqual(options.map((option) => option.model), ['haiku'])
+})
+
+test('usage: each tool carries its latest observed percentage, or null when unknown, expired or stale', async () => {
+  const now = Date.parse('2026-01-10T12:00:00.000Z'), before = (ms) => new Date(now - ms).toISOString(), after = (ms) => new Date(now + ms).toISOString()
+  const read = async (usage) => (await agentCatalog({}, { call: fakeCall(BOTH), agents: '?', now: () => now, limits: async () => ({ schemaVersion: 1, entries: [], ...(usage ? { usage } : {}) }) }))
+  const known = await read({ claude: { percent: 34, resetAt: after(3600000), at: before(2 * USAGE_TTL_MS) }, codex: { percent: 12, resetAt: null, at: before(60000) } })
+  assert.deepEqual(known.tools.map((tool) => [tool.tool, tool.usage]), [
+    ['claude', { percent: 34, resetAt: after(3600000), at: before(2 * USAGE_TTL_MS) }], ['codex', { percent: 12, resetAt: null, at: before(60000) }], ['agy', null]])
+  const old = await read({ claude: { percent: 34, resetAt: before(1), at: before(60000) }, codex: { percent: 12, resetAt: null, at: before(USAGE_TTL_MS) } })
+  assert.deepEqual(old.tools.map((tool) => tool.usage), [null, null, null])
+  // the observation changes neither the options nor their scores and order.
+  assert.deepEqual(known.options, (await read(null)).options)
 })

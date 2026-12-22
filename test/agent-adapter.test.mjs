@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdtemp, mkdir, writeFile, rm, readFile, realpath } from 'node:fs/promises'
 import { writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, providerEnvironment, skillBody } from '../src/agent-adapter.mjs'
+import { readLimits } from '../src/provider-limits.mjs'
 import { builtInAdapter, inspectProviders, inspectOrca, providerFlags } from '../src/work-providers.mjs'
 
 async function stub(t, name, body) {
@@ -593,4 +595,34 @@ test('requests, progress and directives appear once, with the relevant assignmen
     assert.equal(prompt.split('unique progress').length, 2)
     assert.match(prompt, /continued/)
   }
+})
+
+// Anonymized samples of one headless run per tool (Claude Code 2.1.355, codex-cli 0.179.0, agy 1.6.2):
+// only Claude names a utilization.
+test('a session records the usage percentage its tool reports, and nothing for a stream without one', async (t) => {
+  const reset = Math.floor(Date.now() / 1000) + 86400
+  const answer = { outcome: 'completed', summary: 'ok', decision: { question: '', options: [], recommendation: '' } }
+  const info = (extra) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', resetsAt: reset, rateLimitType: 'seven_day', overageStatus: 'rejected', isUsingOverage: false, ...extra } })
+  const prints = (events) => `process.stdin.resume();process.stdin.on('end',()=>{for(const event of ${JSON.stringify(events)})console.log(JSON.stringify(event))})`
+  const session = async (provider, body) => {
+    const fixture = await stub(t, provider, body)
+    execFileSync('git', ['init', '-q', fixture.root])
+    const result = await executeAgentAdapter({ provider, job: job(fixture.root), env: fixture.env, log: () => {} }).catch((error) => error)
+    return { result, store: await readLimits(path.join(fixture.root, '.git', 'gusta', 'v1')) }
+  }
+  const done = { type: 'result', subtype: 'success', is_error: false, structured_output: answer }
+  const claude = await session('claude', prints([{ type: 'system', subtype: 'init' }, info({ unifiedWindows: { seven_day: { utilization: 0.34, resetsAt: reset, status: 'allowed' } } }), done]))
+  assert.equal(claude.result.outcome, 'completed')
+  const { at, ...seen } = claude.store.usage.claude
+  assert.deepEqual([seen, claude.store.entries], [{ percent: 34, resetAt: new Date(reset * 1000).toISOString() }, []])
+  assert.ok(Number.isFinite(Date.parse(at)))
+  assert.equal((await session('claude', prints([info({}), done]))).store.usage, undefined)
+  const codex = await session('codex', `const fs=require('fs');process.stdin.resume();process.stdin.on('end',()=>{const args=process.argv;fs.writeFileSync(args[args.indexOf('--output-last-message')+1],${JSON.stringify(JSON.stringify(answer))});for(const event of ${JSON.stringify([{ type: 'thread.started', thread_id: 'thread-1' }, { type: 'turn.started' }, { type: 'turn.completed', usage: { input_tokens: 11443, cached_input_tokens: 0, output_tokens: 206, reasoning_output_tokens: 184 } }])})console.log(JSON.stringify(event))})`)
+  assert.deepEqual([codex.result.outcome, codex.store.usage], ['completed', undefined])
+  const agy = await session('agy', prints([{ event: 'init', conversation_id: 'c-1' }, { event: 'result', result: { status: 'SUCCESS', structured_output: answer, usage: { input_tokens: 16502, output_tokens: 5908, total_tokens: 22410 } } }]))
+  assert.deepEqual([agy.result.outcome, agy.store.usage], ['completed', undefined])
+  // A rejected event stays a limit failure; the windows it carries are still an observation.
+  const rejected = await session('claude', `process.stdin.resume();process.stdin.on('end',()=>{console.log(JSON.stringify(${JSON.stringify(info({ status: 'rejected', unifiedWindows: { seven_day: { utilization: 1, resetsAt: reset } } }))}));console.log(JSON.stringify({type:'result',is_error:true,result:"You've hit your weekly limit"}));process.exitCode=1})`)
+  assert.deepEqual([rejected.result.failure.kind, rejected.result.failure.resetAt], ['usage-limit', new Date(reset * 1000).toISOString()])
+  assert.deepEqual([rejected.store.usage.claude.percent, rejected.store.entries], [100, []])
 })

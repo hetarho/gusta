@@ -13,7 +13,7 @@ import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
 import { OBSERVE_HINT, recordObservation } from './observe.mjs'
 import { secretHint } from './secret-guard.mjs'
-import { classifyFailure } from './provider-limits.mjs'
+import { classifyFailure, reportedUsage, recordUsage, limitsRuntime } from './provider-limits.mjs'
 import { AGENT_CHECK_SCHEMA, validateAgentAcceptance, expandCandidates, salvageAgentChecks } from './agent-acceptance.mjs'
 import { git } from './workspace.mjs'
 
@@ -419,7 +419,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
   const agy = provider === 'agy'
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()
   const collector = usageMeasurement || job.observe ? usageCollector(provider, model) : null
-  let sessionId = job.resume ?? null, returned, succeeded = false, failure
+  let sessionId = job.resume ?? null, returned, succeeded = false, failure, observed = null
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-agent-'))
   const files = { schema: path.join(temporary, 'schema.json'), result: path.join(temporary, 'result.json') }
   try {
@@ -446,6 +446,9 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
         if (!FAILURE_EVENT.test(line)) return
         try {
           const event = JSON.parse(line)
+          // A reported percentage is an observation, never a limit hit: only rejected events are kept below.
+          const seen = reportedUsage(provider, event)
+          if (seen) observed = { ...seen, at: new Date().toISOString() }
           if (!FAILURE_TYPES.has(event?.type) || (event.type === 'rate_limit_event' && event.rate_limit_info?.status !== 'rejected') || (event.type === 'system' && event.subtype !== 'api_retry')) return
           failing.push(event)
           if (failing.length > 8) failing.shift()
@@ -561,6 +564,12 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
   } catch (error) { failure = error; throw error }
   finally {
     const finished = collector?.finish({ ok: succeeded, resumed: Boolean(job.resume) })
+    if (observed) {
+      try {
+        const runtime = await limitsRuntime(job.workspace)
+        if (runtime) await recordUsage(runtime, { tool: provider, ...observed })
+      } catch (error) { log(`usage observation unavailable: ${error.message}\n`) }
+    }
     // observe: each session's time and tokens go to the local observation log (vibe observe show).
     if (job.observe?.file) await recordObservation(job.observe.file, { kind: 'run', role: job.role, ...(job.taskId ? { task: job.taskId } : {}), provider, ms: Date.now() - started, ok: succeeded,
       processedInput: finished.tokens.processedInput, output: finished.tokens.output, requests: finished.requests.observed, firstInput: finished.requests.firstProcessedInput ?? null }).catch((error) => log(`observe unavailable: ${error.message}\n`))

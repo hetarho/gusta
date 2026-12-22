@@ -4,6 +4,7 @@ import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { formatRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
+import { limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
@@ -158,14 +159,19 @@ const PROBES = {
 
 // The catalog from probe results. Options are offered models × known efforts, one per tool·tier·effort
 // (a known model first, then the tool's own picker priority), cheapest first.
-export function buildCatalog(probes, agents = null) {
+export function buildCatalog(probes, agents = null, { limits = null, now = Date.now() } = {}) {
   const order = (tool) => agents?.includes(tool) ? agents.indexOf(tool) : AGENT_TOOLS.length
+  // The last percentage a session saw the tool report; null = unknown.
+  const usage = (tool) => {
+    const percent = usageShare(limits, tool, now)
+    return percent === null ? null : { percent, resetAt: limits.usage[tool].resetAt ?? null, at: limits.usage[tool].at }
+  }
   const tools = AGENT_TOOLS.map((tool) => {
     const probe = probes[tool] ?? { installed: false }
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))
     const status = !probe.installed ? 'not-installed' : probe.error ? 'unknown' : 'ok'
     return { tool, installed: Boolean(probe.installed), version: probe.version ?? null, loggedIn: probe.installed ? probe.loggedIn ?? null : false,
-      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, models, ...(probe.error ? { error: probe.error } : {}) }
+      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), models, ...(probe.error ? { error: probe.error } : {}) }
   })
   const slots = new Map()
   for (const entry of tools.filter((item) => item.status === 'ok')) {
@@ -191,13 +197,15 @@ export function buildCatalog(probes, agents = null) {
   return { tools, options, minContext, contextUnknown, conversation, permission }
 }
 
-// gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS policy text.
+// gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS policy text;
+// deps.limits() the clone's limits.json read.
 export async function agentCatalog(options = {}, deps = {}) {
   const env = options.env ?? process.env, cwd = options.targetRoot ?? process.cwd()
   const call = deps.call ?? ((command, args) => run(command, args, { env: command === 'agy' ? agyEnvironment(env) : env, cwd }))
   const policy = deps.agents !== undefined ? resolvePolicy({ agents: deps.agents, route: deps.route }) : policyFromSettings((await readSettings(options)).settings)
   const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => [tool, await PROBES[tool](call)])))
-  return { schemaVersion: 1, modelRequests: 0, agents: policy.tools, policy, ...buildCatalog(probes, policy.tools) }
+  const readHeld = deps.limits ?? (async () => { const runtime = await limitsRuntime(cwd); return runtime ? readLimits(runtime) : null })
+  return { schemaVersion: 1, modelRequests: 0, agents: policy.tools, policy, ...buildCatalog(probes, policy.tools, { limits: await readHeld(), now: deps.now?.() }) }
 }
 
 const fail = (message, details) => { throw new SkillPackageError(message, details) }
