@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, reportedUsage, recordUsage, usageShare } from '../src/provider-limits.mjs'
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, reportedUsage, recordUsage, usageShare, limitStore } from '../src/provider-limits.mjs'
 
 // Anonymous fixtures in the shape the tools print; times are local wall clocks built with the Date
 // constructor, so the expectations hold in any machine time zone.
@@ -90,7 +90,7 @@ test('리셋을 모르면 30분, 같은 대상이 다시 걸리면 두 배씩 �
   store = noteLimit(store, { kind: 'usage-limit', tool: 'claude', family: 'opus', resetAt: iso(now + 7200000) }, now)
   store = noteLimit(store, { kind: 'rate-limit', tool: 'codex' }, now)
   assert.deepEqual(activeLimits(store, now).map(({ tool, family, reason, source }) => [tool, family, reason, source]), [['claude', 'opus', 'usage-limit', 'reported'], ['codex', undefined, 'rate-limit', 'estimated']])
-  assert.deepEqual(limitBlocks(activeLimits(store, now)), [{ tool: 'claude', family: 'opus', reason: 'usage-limit' }, { tool: 'codex', reason: 'rate-limit' }])
+  assert.deepEqual(limitBlocks(activeLimits(store, now)), [{ tool: 'claude', account: 'default', family: 'opus', reason: 'usage-limit' }, { tool: 'codex', account: 'default', reason: 'rate-limit' }])
   assert.equal(earliestReset(activeLimits(store, now)), now + GUESS_MS)
   // Past every reset nothing blocks; a day later the records are gone; an overload or sign-in is never recorded.
   assert.deepEqual(activeLimits(store, now + 3 * 3600000), [])
@@ -155,4 +155,15 @@ test('사용량 관측: 도구마다 최신 하나를 한도 기록 옆에 두�
   assert.deepEqual(store.usage.claude, { percent: 34, resetAt: iso(now + 3600000), at: iso(now) })
   assert.deepEqual([usageShare(store, 'claude', now), usageShare(store, 'claude', now + 3600000), usageShare(store, 'codex', now)], [34, null, null])
   assert.deepEqual([usageShare(store, 'agy', now + USAGE_TTL_MS - 1), usageShare(store, 'agy', now + USAGE_TTL_MS)], [7, null])
+})
+
+test('old limits become default-account records and new limits stay scoped to the account', () => {
+  const now = at(10, 13, 10)
+  const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [
+    { tool: 'claude', reason: 'usage-limit', resetAt: iso(now + 1000) },
+  ], usage: { claude: { percent: 34, at: iso(now) } } }))
+  assert.equal(store.entries[0].account, 'default')
+  assert.equal(store.usage['claude/default'].percent, 34)
+  const updated = noteLimit(store, { kind: 'usage-limit', tool: 'claude', account: 'backup' }, now)
+  assert.deepEqual(limitBlocks(updated.entries).map(({ account }) => account), ['default', 'backup'])
 })

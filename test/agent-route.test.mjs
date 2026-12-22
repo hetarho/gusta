@@ -181,3 +181,17 @@ test('보고서 표시는 실제로 돌린 조합이고, 추천과 다르면 추
   assert.equal(routeLabel({ tool: 'claude', model: null, effort: null, recommended: null }), 'claude')
   assert.throws(() => routeAgent({ role: 'planner' }), /unknown route role/)
 })
+
+test('a tool stays eligible while one of its signed-in accounts is under the rule', () => {
+  const accounts = [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }]
+  const options = { policy: policy(BOTH), catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts } }) }
+  const chosen = extra => routeAgent({ ...options, ...extra }).chosen
+  assert.equal(chosen().account, 'default')
+  assert.equal(chosen({ usage: { 'claude/default': 90 } }).account, 'backup')
+  assert.equal(chosen({ blocked: [{ tool: 'claude', account: 'default' }] }).account, 'backup')
+  assert.equal(chosen({ usage: { 'claude/default': 90, 'claude/backup': 91 } }).tool, 'codex')
+  assert.equal(chosen({
+    policy: { ...options.policy, excludedAccounts: ['claude/backup'] },
+    blocked: [{ tool: 'claude', account: 'default' }],
+  }).tool, 'codex')
+})

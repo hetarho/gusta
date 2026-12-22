@@ -92,3 +92,15 @@ test('gusta agents policy: 정책과 해석을 함께 쓰고, 손으로 고치�
   assert.equal((await json()).source, 'list')
   assert.equal((await json('--global')).source, 'route')
 })
+
+test('saved account exclusions round-trip and only apply to the matching interpretation', () => {
+  const excludedAccounts = ['claude/default', 'codex/backup']
+  const value = formatRoute({ ...parseRoute(ROUTE), excludedAccounts }, TEXT)
+  assert.equal(value, ROUTE + ' accounts:-claude/default,-codex/backup')
+  assert.deepEqual(parseRoute(value).excludedAccounts, excludedAccounts)
+  assert.deepEqual(resolvePolicy({ agents: TEXT, route: value }).excludedAccounts, excludedAccounts)
+  assert.equal(resolvePolicy({ agents: TEXT + '!', route: value }).excludedAccounts, undefined)
+  assert.equal(parseRoute(value + ',codex/third'), null)
+  assert.equal(parseRoute(value + ',-other/default'), null)
+  assert.equal(parseRoute(value + ',-codex/backup'), null)
+})

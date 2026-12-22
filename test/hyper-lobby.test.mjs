@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -129,4 +129,24 @@ test('the real engine opens on a folder that is not a Git repository, gives the 
   assert.equal(first.args[first.args.indexOf('--permission-mode') + 1], 'bypassPermissions')
   assert.equal(second.prompt, 'User: /gusta-yammy shop')
   assert.ok(second.args.includes('--resume'))
+})
+
+test('lobby uses the newest project observation and an unobserved tool stays eligible', async t => {
+  const now = Date.now(), opened = []
+  const { root } = await lobby(t)
+  const projects = [{ root: path.join(root, 'older') }, { root: path.join(root, 'newer') }]
+  for (const [{ root: project }, percent, at] of [[projects[0], 10, now - 1000], [projects[1], 95, now]]) {
+    await mkdir(project)
+    await writeFile(path.join(project, 'limits.json'), JSON.stringify({
+      schemaVersion: 1, entries: [], usage: { 'claude/default': { percent, at: new Date(at).toISOString() } },
+    }))
+  }
+  const service = create({
+    root, clock: () => now, journal: { append() {} }, services: { projects: { list: async () => projects } },
+    deps: { limitsRuntime: async root => root, readSetup: async () => setup,
+      editorChat: async ({ provider }) => { opened.push(provider); return { async receive() {}, dispose() {} } } },
+  })
+  t.after(() => service.dispose())
+  await service.receive({ type: 'send', text: 'hello' })
+  assert.deepEqual(opened, ['codex'])
 })

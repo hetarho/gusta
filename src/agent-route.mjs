@@ -1,3 +1,5 @@
+import { DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accountKey } from './provider-limits.mjs'
 import { parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily } from './agent-catalog.mjs'
 import { AGENT_TOOLS } from './settings.mjs'
@@ -9,7 +11,7 @@ import { AGENT_TOOLS } from './settings.mjs'
 // the caller hands in the catalog (agentCatalog) or null when it did not read one (then the explicit
 // pin or the task's run: is taken as written).
 export const ROUTE_ROLES = ['worker', 'reviewer', 'probe', 'variant', 'scout']
-export const runLabel = (route) => route?.tool ? `${route.tool}${route.model ? `/${route.model}` : ''}${route.effort ? `@${route.effort}` : ''}` : '-'
+export const runLabel = (route) => route?.tool ? `${route.tool}${route.account ? `[${route.account}]` : ''}${route.model ? `/${route.model}` : ''}${route.effort ? `@${route.effort}` : ''}` : '-'
 // What a report shows: the combination that ran, after the recommendation when they differ.
 export const routeLabel = (route) => route?.recommended && route.recommended !== runLabel(route) ? `${route.recommended} → ${runLabel(route)}` : runLabel(route)
 // A session with no run: runs the first allowed tool at its own setting (the model and effort its user
@@ -26,8 +28,8 @@ const matches = (pattern, option) => pattern.tool === option.tool && (!option.mo
   (!pattern.effort || pattern.effort === option.effort) && (!pattern.family || modelFamily(option.tool, option.model) === pattern.family)))
 // The lower median: the default sits mid-catalog and leans to the cheaper side of a tie.
 const median = (scores) => scores.length ? [...scores].sort((a, b) => a - b)[Math.floor((scores.length - 1) / 2)] : null
-const toolState = (entry) => !entry?.installed ? 'not-installed' : entry.loggedIn === false ? 'not-logged-in' : entry.status !== 'ok' ? 'unknown' : null
-const named = (pattern) => Object.fromEntries(['tool', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
+const toolState = (entry) => !entry?.installed ? 'not-installed' : entry.loggedIn === false && !entry.accounts?.some(account => account.loggedIn !== false) ? 'not-logged-in' : entry.status !== 'ok' ? 'unknown' : null
+const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
 
 // role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout.
 // recommended: the task's run: (string or parsed), recovery: a unit recovering that task (blocked,
@@ -50,7 +52,21 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
   const rec = ['worker', 'reviewer'].includes(role) ? parsed : null
   const label = rec ? runLabel(rec) : null
   const listedTools = policy?.tools ?? agents
-  const over = (tool) => usage?.[tool] >= (policy?.switchAt ?? Infinity)
+  const tools = new Map((catalog?.tools ?? []).map((entry) => [entry.tool, entry]))
+  const exclusions = new Set(policy?.excludedAccounts ?? [])
+  const choices = (tool) => (tools.get(tool)?.accounts ?? [{ label: DEFAULT_ACCOUNT }]).filter(account =>
+    account.loggedIn !== false && !exclusions.has(accountKey(tool, account.label)))
+  const atSwitch = (tool, { label, usage: observed }) => {
+    const share = usage[accountKey(tool, label)] ?? observed?.percent ?? (label === DEFAULT_ACCOUNT ? usage[tool] : null)
+    return typeof share === 'number' && share >= (policy?.switchAt ?? Infinity)
+  }
+  const blockedOn = (option, account) => blocked.find(pattern => (!pattern.account || pattern.account === account.label) && matches(pattern, option))
+  const pick = option => {
+    const eligible = choices(option.tool).filter(account => !blockedOn(option, account))
+    return eligible.find(account => !atSwitch(option.tool, account)) ?? eligible[0]
+  }
+  const over = tool => choices(tool).every(account => atSwitch(tool, account) ||
+    blocked.some(pattern => !pattern.family && !pattern.model && !pattern.effort && pattern.tool === tool && (!pattern.account || pattern.account === account.label)))
   const behind = (a, b) => Number(over(a)) - Number(over(b))
   const demote = (entries) => [...entries].sort((a, b) => behind(a.tool, b.tool))
   const ranked = [...(listedTools ?? [])].sort(behind)
@@ -66,9 +82,15 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
     const ordered = [...candidates.filter(up), ...candidates.filter((option) => !up(option))]
     return [ordered, same(ordered[0], candidates[0]) ? source : 'escalated']
   }
-  const result = (chosen, source, candidates, skipped) => ({ role, chosen, source, recommended: label, score: chosen ? scoreOf(chosen) : null, candidates, skipped })
-  const blockOf = (option) => blocked.find((pattern) => matches(pattern, option))
-  const isBlocked = (option) => Boolean(blockOf(option))
+  const withAccount = option => {
+    const account = pick(option)?.label
+    return account && (account !== DEFAULT_ACCOUNT || (tools.get(option.tool)?.accounts?.length ?? 0) > 1)
+      ? { ...option, account } : option
+  }
+  const result = (chosen, source, candidates, skipped) => ({ role, chosen: chosen ? withAccount(chosen) : null,
+    source, recommended: label, score: chosen ? scoreOf(chosen) : null, candidates: candidates.map(withAccount), skipped })
+  const blockOf = (option) => choices(option.tool).map(account => blockedOn(option, account)).find(Boolean)
+  const isBlocked = (option) => !pick(option)
   const withPin = (tool) => ({ tool, model: pin.model, effort: pin.effort })
   if (!catalog) {
     // Taken as written: the pin or the task's run:, then (unless a tool is pinned) the other allowed
@@ -80,7 +102,7 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
     const outside = own && excluded(own.tool)
     const left = outside && !pin.tool ? [{ option: own, reason: 'not-in-policy' }] : refused
     if (!all.length) return result(null, 'none', [], left.length ? left : [{ option: {}, reason: 'no-tool' }])
-    const skipped = [...left, ...all.filter(isBlocked).map((option) => ({ option, reason: blockOf(option).reason ?? 'blocked' }))]
+    const skipped = [...left, ...all.filter(isBlocked).map((option) => ({ option, reason: blockOf(option)?.reason ?? 'blocked' }))]
     const open = all.filter((option) => !isBlocked(option)).map((option) => ({ ...option, score: scoreOf(option) }))
     if (!open.length) return result(null, 'none', [], skipped)
     const [candidates, source] = escalate(open, pinned ? 'explicit' : !rec ? 'default' : outside ? 'not-in-policy' : same(open[0], head[0]) ? 'task' : 'nearest')
@@ -89,7 +111,6 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
     return result(chosen, source, candidates, skipped)
   }
   const order = (tool) => ranked.includes(tool) ? ranked.indexOf(tool) : AGENT_TOOLS.length
-  const tools = new Map((catalog.tools ?? []).map((entry) => [entry.tool, entry]))
   const listed = (tool, model) => (tools.get(tool)?.models ?? []).find((entry) => entry.model === model && !entry.superseded)
   let scope = pin.tool ? (excluded(pin.tool) ? [] : [pin.tool]) : ranked
   // A model pinned without its tool narrows the scope to the tools that list it.

@@ -5,6 +5,7 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
+import { accountKey, limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage } from './ui-language.mjs'
 
@@ -24,7 +25,22 @@ export function lobbyProvider(configured, { policy, tools }) {
   return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
 }
 
-export function create({ env, root, journal, deps = {} }) {
+export async function projectUsage({ services, deps = {} }) {
+  const { limitsRuntime: runtime = limitsRuntime, readLimits: read = readLimits } = deps
+  const projects = await services?.projects?.list() ?? []
+  const stores = await Promise.all(projects.map(async ({ root }) => {
+    const directory = await runtime(root)
+    return directory ? read(directory) : null
+  }))
+  const usage = Object.create(null)
+  for (const store of stores) for (const [key, entry] of Object.entries(store?.usage ?? {})) {
+    const id = key.includes('/') ? key : accountKey(key)
+    if (!usage[id] || Date.parse(entry.at) > Date.parse(usage[id].at)) usage[id] = entry
+  }
+  return { usage }
+}
+
+export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
   const { editorChat: openChat = editorChat, readSetup: setup = readSetup } = deps
   let opening = null, engine = null, working = false, disposed = false
 
@@ -36,10 +52,15 @@ export function create({ env, root, journal, deps = {} }) {
   async function open() {
     const cleaned = { ...env }
     for (const key of NOT_INHERITED) delete cleaned[key]
-    const [{ values }, choices, skill, language] = await Promise.all([readSettings({ root }), setup({ root, env: cleaned }),
-      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
+    const [{ values }, choices, skill, language, limits] = await Promise.all([readSettings({ root }), setup({ root, env: cleaned }),
+      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), projectUsage({ services, deps })])
+    const now = clock()
+    const tools = choices.tools.map(entry => {
+      const percent = usageShare(limits, entry.tool, now)
+      return { ...entry, usage: percent === null ? null : { percent } }
+    })
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: lobbyProvider(values.orchestrator, choices), access: values['permission-mode'] })
+      provider: lobbyProvider(values.orchestrator, { ...choices, tools }), access: values['permission-mode'] })
     if (disposed) opened.dispose()
     return engine = opened
   }
