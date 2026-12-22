@@ -4,11 +4,12 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
-import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
+import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
-import { readLimits, activeLimits, limitBlocks } from './provider-limits.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
+import { readLimits, activeLimits, limitBlocks, usageShare } from './provider-limits.mjs'
 
 const execute = promisify(execFile)
 const adapter = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
@@ -92,21 +93,25 @@ export async function availableProvider(options = {}, inspect = inspectProviders
   return provider
 }
 
-// The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout). A tool the
-// person names (--provider) runs as given; otherwise routeAgent's default within SETTINGS agents: the
-// first tool at its own setting, past an incompatible CLI or one at a usage limit (limits.json under
-// runtime), so every variant of one comparison gets the same. agents undecided: the auto CLI, as before.
+// The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout): a tool the
+// person names (--provider) within the SETTINGS agents policy, else routeAgent's default in it: the
+// first tool at its own setting, past an incompatible CLI, one at a usage limit or over the policy's
+// switch percentage (limits.json under runtime), so every variant of one comparison gets the same.
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now } = {}) {
-  const requested = options.provider ?? 'auto'
-  const value = (await readSettings({ root })).values.agents
-  const agents = agentList(value)
-  if (requested !== 'auto' || !agents) return { tool: await availableProvider(options, inspect), model: options.model ?? null, effort: options.effort ?? null, source: requested === 'auto' ? 'auto' : 'explicit' }
+  const policy = policyFromSettings((await readSettings({ root })).settings)
+  if ((options.provider ?? 'auto') !== 'auto') {
+    const tool = await availableProvider(options, inspect)
+    if (!policy.tools.includes(tool)) throw new SkillPackageError(`${tool}: SETTINGS agents 정책에서 제외된 도구입니다 (허용: ${policy.tools.join(',')}).`)
+    return { tool, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' }
+  }
   const inspection = await inspect(options)
   const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
-  const held = runtime ? activeLimits(await readLimits(runtime), now()) : []
-  const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }, { agents: value }))
-  const routed = routeAgent({ role, agents, catalog: await read(), explicit: { model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held)] })
+  const limits = runtime ? await readLimits(runtime) : null
+  const held = limits ? activeLimits(limits, now()) : []
+  const usage = Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(limits, tool, now())]))
+  const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }))
+  const routed = routeAgent({ role, policy, usage, catalog: await read(), explicit: { model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held)] })
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   return { ...routed.chosen, source: routed.source }
 }

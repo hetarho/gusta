@@ -3,8 +3,12 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import os from 'node:os'
 import path from 'node:path'
+import { buildCatalog } from '../../src/agent-catalog.mjs'
+import { AGENT_TOOLS } from '../../src/providers.mjs'
 export const execute = promisify(execFile)
 export const git = async (root, ...args) => (await execute('git', ['-C', root, ...args], { encoding: 'utf8' })).stdout.trim()
+// The catalog a one-off session routes on (deps.catalog), so a test never probes the real agent CLIs.
+export const signedIn = () => buildCatalog(Object.fromEntries(AGENT_TOOLS.map((tool) => [tool, { installed: true, loggedIn: true, models: [] }])))
 // What `vibe task done` leaves (gusta-implement-task §5), without committing: acceptance checked, the
 // result filled, done@date in the file archived under tasks/done, the STATE row gone. false: no open file.
 export async function archiveTask(root, id) {

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { fixture, git, signedIn } from './helpers/vibe-fixture.mjs'
 import { abStart, abRun, abBench, abStop } from '../src/vibe-ab.mjs'
 import { persistUsage } from '../src/usage-measurement.mjs'
 
@@ -20,7 +20,7 @@ test('bench runs the same task on every variant in rotating order, measures it a
   const where = Object.fromEntries(started.variants.map((entry) => [entry.variant, entry.path]))
   const approach = path.join(made.temporary, 'b.md')
   await writeFile(approach, 'split the module')
-  await abRun({ targetRoot: root, slug: 'split', variant: 'b', promptFile: approach }, { inspect: providers, flags: noFlags, execute: async ({ job }) => {
+  await abRun({ targetRoot: root, slug: 'split', variant: 'b', promptFile: approach }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: async ({ job }) => {
     await writeFile(path.join(job.workspace, 'small.js'), 'module.exports = 1\n')
     return { outcome: 'completed', summary: 'split', view: '', path: '' }
   } })
@@ -39,7 +39,7 @@ test('bench runs the same task on every variant in rotating order, measures it a
     await persistUsage(job.usageMeasurement, { tokens: tokens(name === 'a' ? 100 : 60), models: ['m'], status: 'complete' }, { provider: 'claude', job })
     return { outcome: 'completed', summary: 'done' }
   }
-  const result = await abBench({ targetRoot: root, slug: 'split', promptFile: task, repeat: 2, command: 'node -e "process.exit(0)"' }, { inspect: providers, flags: noFlags, execute })
+  const result = await abBench({ targetRoot: root, slug: 'split', promptFile: task, repeat: 2, command: 'node -e "process.exit(0)"' }, { inspect: providers, catalog: signedIn, flags: noFlags, execute })
   assert.deepEqual(order, ['a', 'b', 'b', 'a'])
   assert.equal(result.ok, true)
   const [a, b] = result.variants
@@ -55,7 +55,7 @@ test('bench runs the same task on every variant in rotating order, measures it a
   }
   // Uncommitted work in a variant would be lost to the reset: bench refuses before running anything.
   await writeFile(path.join(where.a, 'wip.txt'), 'mine\n')
-  await assert.rejects(abBench({ targetRoot: root, slug: 'split', promptFile: task }, { inspect: providers, flags: noFlags, execute }), /커밋되지 않은 변경/)
+  await assert.rejects(abBench({ targetRoot: root, slug: 'split', promptFile: task }, { inspect: providers, catalog: signedIn, flags: noFlags, execute }), /커밋되지 않은 변경/)
   assert.equal(order.length, 4)
-  await assert.rejects(abBench({ targetRoot: root, slug: 'split', promptFile: task, repeat: 0 }, { inspect: providers, flags: noFlags, execute }), /repeat/)
+  await assert.rejects(abBench({ targetRoot: root, slug: 'split', promptFile: task, repeat: 0 }, { inspect: providers, catalog: signedIn, flags: noFlags, execute }), /repeat/)
 })

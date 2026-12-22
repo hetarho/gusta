@@ -3,7 +3,8 @@ import { capability, costOrder, familyTier, modelFamily } from './agent-catalog.
 import { AGENT_TOOLS } from './settings.mjs'
 
 // Which tool·model·effort a headless session runs on. The CLI decides it from the task's `run:`
-// (planned with `gusta agents`) and SETTINGS `agents`, never the model of the session that starts it.
+// (planned with `gusta agents`) and the SETTINGS `agents` policy, never the model of the session that
+// starts it.
 // Order: explicit --provider/--model/--effort > the task's run: > the default. No model call, no I/O:
 // the caller hands in the catalog (agentCatalog) or null when it did not read one (then the explicit
 // pin or the task's run: is taken as written).
@@ -31,13 +32,16 @@ const named = (pattern) => Object.fromEntries(['tool', 'family', 'model', 'effor
 // role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout.
 // recommended: the task's run: (string or parsed), recovery: a unit recovering that task (blocked,
 // split, continuation, gate or CI repair) never drops below what it would get otherwise.
-// agents: SETTINGS agents in fallback order; catalog: { tools, options } from agentCatalog or null.
+// policy: the resolved SETTINGS agents (agent-policy): its tools, in order, bound pins and run: alike,
+// and a tool at switchAt or above goes behind the others. usage: { tool: percent }, missing = unknown.
+// agents: a caller's plain tool list instead of a policy; a pin may leave it.
+// catalog: { tools, options } from agentCatalog or null.
 // explicit: { tool, model, effort } the user pinned; blocked: [{ tool, family?, model?, effort?, reason? }]
 // options this run must not take (a usage limit, a sign-in failure); worker: the reviewed worker's route.
 // avoid: routes whose units on this task ended it unfinished with nothing to show; unless pinned, an
 // option on another tool at their level or above, or on their tool above it, runs first (source escalated).
 // candidates: every usable option nearest first (chosen first) — the fallback order.
-export function routeAgent({ role = 'worker', recommended = null, recovery = false, agents = null, catalog = null, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
+export function routeAgent({ role = 'worker', recommended = null, recovery = false, policy = null, usage = {}, agents = null, catalog = null, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
   if (!ROUTE_ROLES.includes(role)) throw new Error(`unknown route role: ${role}`)
   const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null }
   const pinned = Boolean(pin.tool || pin.model || pin.effort)
@@ -45,6 +49,13 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
   // A probe, a variant and a scout have no task: one default, so A/B variants stay comparable.
   const rec = ['worker', 'reviewer'].includes(role) ? parsed : null
   const label = rec ? runLabel(rec) : null
+  const listedTools = policy?.tools ?? agents
+  const over = (tool) => usage?.[tool] >= (policy?.switchAt ?? Infinity)
+  const behind = (a, b) => Number(over(a)) - Number(over(b))
+  const demote = (entries) => [...entries].sort((a, b) => behind(a.tool, b.tool))
+  const ranked = [...(listedTools ?? [])].sort(behind)
+  const excluded = (tool) => Boolean(policy) && !policy.tools.includes(tool)
+  const refused = pin.tool && excluded(pin.tool) ? [{ option: { tool: pin.tool }, reason: 'not-in-policy' }] : []
   const escalate = (candidates, source) => {
     if (pinned || !avoid.length || !candidates.length) return [candidates, source]
     const avoided = (option) => avoid.some((route) => same(route, option))
@@ -64,32 +75,35 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
     // tools at their own setting.
     const first = pin.tool ?? rec?.tool ?? null
     const own = rec?.tool === first ? rec : null
-    const head = first ? [{ tool: first, model: pin.model ?? own?.model ?? null, effort: pin.effort ?? own?.effort ?? null }] : []
-    const all = [...head, ...(pin.tool ? [] : (agents ?? []).filter((tool) => tool !== first).map(withPin))]
-    if (!all.length) return result(null, 'none', [], [{ option: {}, reason: 'no-tool' }])
-    const skipped = all.filter(isBlocked).map((option) => ({ option, reason: blockOf(option).reason ?? 'blocked' }))
+    const head = first && !excluded(first) ? [{ tool: first, model: pin.model ?? own?.model ?? null, effort: pin.effort ?? own?.effort ?? null }] : []
+    const all = demote([...head, ...(pin.tool ? [] : ranked.filter((tool) => tool !== first).map(withPin))])
+    const outside = own && excluded(own.tool)
+    const left = outside && !pin.tool ? [{ option: own, reason: 'not-in-policy' }] : refused
+    if (!all.length) return result(null, 'none', [], left.length ? left : [{ option: {}, reason: 'no-tool' }])
+    const skipped = [...left, ...all.filter(isBlocked).map((option) => ({ option, reason: blockOf(option).reason ?? 'blocked' }))]
     const open = all.filter((option) => !isBlocked(option)).map((option) => ({ ...option, score: scoreOf(option) }))
     if (!open.length) return result(null, 'none', [], skipped)
-    const [candidates, source] = escalate(open, pinned ? 'explicit' : own && same(open[0], head[0]) ? 'task' : rec ? 'nearest' : 'default')
+    const [candidates, source] = escalate(open, pinned ? 'explicit' : !rec ? 'default' : outside ? 'not-in-policy' : same(open[0], head[0]) ? 'task' : 'nearest')
     const { score, ...chosen } = candidates[0]
+    if (head.length && own && over(own.tool) && !isBlocked(head[0]) && chosen.tool !== own.tool) skipped.unshift({ option: own, reason: 'over-switch' })
     return result(chosen, source, candidates, skipped)
   }
-  const order = (tool) => agents?.includes(tool) ? agents.indexOf(tool) : AGENT_TOOLS.length
+  const order = (tool) => ranked.includes(tool) ? ranked.indexOf(tool) : AGENT_TOOLS.length
   const tools = new Map((catalog.tools ?? []).map((entry) => [entry.tool, entry]))
   const listed = (tool, model) => (tools.get(tool)?.models ?? []).find((entry) => entry.model === model && !entry.superseded)
-  let scope = pin.tool ? [pin.tool] : [...(agents ?? [])]
+  let scope = pin.tool ? (excluded(pin.tool) ? [] : [pin.tool]) : ranked
   // A model pinned without its tool narrows the scope to the tools that list it.
   if (pin.model && !pin.tool && scope.some((tool) => listed(tool, pin.model))) scope = scope.filter((tool) => listed(tool, pin.model))
-  const skipped = scope.filter((tool) => toolState(tools.get(tool))).map((tool) => ({ option: { tool }, reason: toolState(tools.get(tool)) }))
+  const skipped = [...refused, ...scope.filter((tool) => toolState(tools.get(tool))).map((tool) => ({ option: { tool }, reason: toolState(tools.get(tool)) }))]
   const usable = (catalog.options ?? []).filter((option) => scope.includes(option.tool) && !toolState(tools.get(option.tool)))
   const ready = scope.filter((tool) => !toolState(tools.get(tool)))
   for (const pattern of blocked) if (usable.some((option) => matches(pattern, option)) || ready.some((tool) => matches(pattern, withPin(tool)))) skipped.push({ option: named(pattern), reason: pattern.reason ?? 'blocked' })
   const open = usable.filter((option) => !isBlocked(option))
   // The recommendation runs as written when its tool may run, is signed in and lists that model and effort.
-  let available = null
+  let available = null, why = null
   if (rec) {
     const model = listed(rec.tool, rec.model)
-    const why = pin.tool && rec.tool !== pin.tool ? 'pinned-tool' : !pin.tool && !agents?.includes(rec.tool) ? 'not-in-agents'
+    why = pin.tool && rec.tool !== pin.tool ? 'pinned-tool' : excluded(rec.tool) || (!pin.tool && !listedTools?.includes(rec.tool)) ? 'not-in-policy'
       : toolState(tools.get(rec.tool)) ?? (!model ? 'model-unavailable' : !model.efforts.includes(rec.effort) ? 'effort-unsupported' : isBlocked(rec) ? 'blocked' : null)
     if (why) skipped.unshift({ option: rec, reason: why })
     else available = { ...rec, score: scoreOf(rec) }
@@ -107,9 +121,10 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
   if (recovery && target !== null && !defaulted) floor = Math.max(floor, target)
   const preferRec = workerScore === null
   const meets = (option) => option.score >= floor
+  // The floor first, then usage: a tool past switchAt yields even the other-tool review and the run:.
   const key = (option) => role === 'probe'
     ? [order(option.tool), option.cost, -option.score]
-    : [meets(option) ? 0 : 1, other(option) ? 0 : 1, preferRec && available && same(option, available) ? 0 : 1,
+    : [meets(option) ? 0 : 1, over(option.tool) ? 1 : 0, other(option) ? 0 : 1, preferRec && available && same(option, available) ? 0 : 1,
         meets(option) ? Math.abs(option.score - (target ?? option.score)) : floor - option.score, option.cost, order(option.tool)]
   const compare = (a, b) => {
     const [x, y] = [key(a), key(b)]
@@ -119,7 +134,7 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
   // The recommended model may be one the catalog folded into another of its tier: it still runs as written.
   const pool = available && !open.some((option) => same(option, available)) ? [...open, { ...available, cost: costOf(available) }] : open
   const ordered = [...pool].sort(compare)
-  const candidates = []
+  let candidates = []
   if (defaulted) for (const tool of [...ready].sort((a, b) => (other({ tool: a }) ? 0 : 1) - (other({ tool: b }) ? 0 : 1))) {
     if (!isBlocked(withPin(tool))) candidates.push({ ...withPin(tool), score: scoreOf(withPin(tool)) })
   }
@@ -128,8 +143,11 @@ export function routeAgent({ role = 'worker', recommended = null, recovery = fal
     if (!candidates.some((entry) => same(entry, next))) candidates.push({ ...next, score: scoreOf(next) })
   }
   if (!candidates.length) return result(null, 'none', [], skipped)
-  const [chain, source] = escalate(candidates, pinned ? 'explicit' : !rec ? 'default' : available && same(candidates[0], available) ? 'task' : 'nearest')
+  // Own settings precede the explicit combinations, so usage orders the two groups together.
+  if (defaulted) candidates = demote(candidates)
+  const [chain, source] = escalate(candidates, pinned ? 'explicit' : !rec ? 'default' : why === 'not-in-policy' ? why : available && same(candidates[0], available) ? 'task' : 'nearest')
   const { score, ...chosen } = chain[0]
+  if (available && over(rec.tool) && chosen.tool !== rec.tool) skipped.unshift({ option: rec, reason: 'over-switch' })
   return result(chosen, source, chain, skipped)
 }
 

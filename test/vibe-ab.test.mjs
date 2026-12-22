@@ -6,7 +6,7 @@ import http from 'node:http'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { fixture, git, signedIn } from './helpers/vibe-fixture.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
 import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain, refusesFrame } from '../src/vibe-ab-hub.mjs'
@@ -59,7 +59,7 @@ test('variants get their own branch, worktree, port and host-made commit, then s
   for (const [variant, text, viewAt] of [['a', 'alpha', ''], ['b', 'beta', 'b-screen']]) {
     const promptFile = path.join(temporary, `${variant}.md`); await writeFile(promptFile, `Make it ${text}.`)
     let job
-    const run = await abRun({ targetRoot: root, slug: 'hero', variant, promptFile }, { inspect: providers, execute: async (input) => { job = input.job; return session(text, viewAt)(input) } })
+    const run = await abRun({ targetRoot: root, slug: 'hero', variant, promptFile }, { inspect: providers, catalog: signedIn, execute: async (input) => { job = input.job; return session(text, viewAt)(input) } })
     assert.equal(run.ok, true); assert.equal(run.changed, true); assert.equal(job.role, 'variant'); assert.match(job.prompt, /Make it/)
     assert.equal(await git(root, 'log', '-1', '--format=%s', `ab/hero/${variant}`), `ab hero/${variant}: ${text} variant`)
     // Usage is kept; the transcript lives in a runtime file and the result names only its path.
@@ -132,7 +132,7 @@ test('keep refuses a branch taken here or on the remote and pushes the reference
   const bare = await withRemote(root, temporary)
   const started = await abStart({ targetRoot: root, slug: 'ref', variants: 2, basePort: 5101 })
   const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Make it a.')
-  await abRun({ targetRoot: root, slug: 'ref', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: session('a') })
+  await abRun({ targetRoot: root, slug: 'ref', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: session('a') })
   await git(root, 'branch', 'sketch/ref')
   await assert.rejects(abKeep({ targetRoot: root, slug: 'ref', variant: 'a' }), /브랜치 sketch\/ref가 이미 있습니다\. --branch/)
   await git(root, 'branch', '-D', 'sketch/ref'); await git(root, 'push', '-q', 'origin', 'HEAD:refs/heads/sketch/ref')
@@ -152,7 +152,7 @@ test('a push that fails is reported and does not undo the keep', async (t) => {
   await git(root, 'remote', 'add', 'gone', path.join(temporary, 'missing.git'))
   await abStart({ targetRoot: root, slug: 'offline', variants: 2, basePort: 5111 })
   const promptFile = path.join(temporary, 'b.md'); await writeFile(promptFile, 'Make it b.')
-  await abRun({ targetRoot: root, slug: 'offline', variant: 'b', promptFile }, { inspect: providers, flags: noFlags, execute: session('b') })
+  await abRun({ targetRoot: root, slug: 'offline', variant: 'b', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: session('b') })
   const kept = await abKeep({ targetRoot: root, slug: 'offline', variant: 'b' })
   assert.deepEqual([kept.ok, kept.pushed, kept.remote], [true, false, 'gone']); assert.ok(kept.pushError)
   assert.equal(await git(root, 'rev-parse', 'sketch/offline'), kept.commit); assert.equal(await git(root, 'show', 'sketch/offline:app.js'), 'module.exports = "b"')
@@ -279,7 +279,7 @@ test('run --all runs every variant with a prompt in --prompt-dir at once, saves 
     finished.push(name)
     return result
   }
-  const ran = await abRun({ targetRoot: root, slug: 'all', all: true, promptDir }, { inspect: providers, flags: noFlags, execute })
+  const ran = await abRun({ targetRoot: root, slug: 'all', all: true, promptDir }, { inspect: providers, catalog: signedIn, flags: noFlags, execute })
   assert.deepEqual(finished, ['b', 'a'])
   assert.equal(ran.ok, false); assert.deepEqual(ran.variants.map((entry) => [entry.variant, entry.ok]), [['a', true], ['b', true], ['c', false]])
   assert.equal(ran.variants[2].error, 'provider crashed'); assert.deepEqual(ran.skipped, ['d'])
@@ -293,9 +293,9 @@ test('variant and scaffold sessions get the optional provider flags the installe
   const scaffoldPrompt = path.join(temporary, 'scaffold.md'); await writeFile(scaffoldPrompt, 'Screen: /profile.')
   const seen = []
   const record = (fake) => async (input) => { seen.push([input.job.role, input.flags]); return fake(input) }
-  await abStart({ targetRoot: root, slug: 'flags', variants: 2, basePort: 4801, scaffoldPrompt }, { inspect: providers, flags, execute: record(scaffolding) })
+  await abStart({ targetRoot: root, slug: 'flags', variants: 2, basePort: 4801, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags, execute: record(scaffolding) })
   const promptFile = path.join(temporary, 'flags.md'); await writeFile(promptFile, 'Make it plain.')
-  await abRun({ targetRoot: root, slug: 'flags', variant: 'a', promptFile }, { inspect: providers, flags, execute: record(session('plain')) })
+  await abRun({ targetRoot: root, slug: 'flags', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags, execute: record(session('plain')) })
   assert.deepEqual(seen, [['scaffold', ['--exclude-dynamic-system-prompt-sections']], ['variant', ['--exclude-dynamic-system-prompt-sections']]])
 })
 
@@ -349,7 +349,7 @@ test('serve is ready only when the view answers, keeps a live server unless --re
   await abStart({ targetRoot: root, slug: 'probe', variants: 2, basePort: 4811 })
   for (const [variant, viewAt] of [['a', '/broken'], ['b', '/private']]) {
     const promptFile = path.join(temporary, `${variant}.md`); await writeFile(promptFile, 'Build it.')
-    await abRun({ targetRoot: root, slug: 'probe', variant, promptFile }, { inspect: providers, execute: session(variant, viewAt) })
+    await abRun({ targetRoot: root, slug: 'probe', variant, promptFile }, { inspect: providers, catalog: signedIn, execute: session(variant, viewAt) })
   }
   const served = await abServe({ targetRoot: root, slug: 'probe', command: PROBED, readyTimeoutMs: 20000 })
   const [broken, redirected] = served.variants
@@ -474,7 +474,7 @@ test('a scaffold session is the variants\' base, prompts share one prefix, follo
   const sharedFile = path.join(temporary, 'shared.md'), scaffoldPrompt = path.join(temporary, 'scaffold.md')
   await writeFile(sharedFile, 'Goal: a clearer profile screen. Keep ARCH-1.'); await writeFile(scaffoldPrompt, 'Screen: /profile needs a signed-in user.')
   const jobs = []
-  const started = await abStart({ targetRoot: root, slug: 'mock', variants: 2, basePort: 4831, sharedFile, scaffoldPrompt }, { inspect: providers, flags: noFlags, execute: capture(jobs, scaffolding) })
+  const started = await abStart({ targetRoot: root, slug: 'mock', variants: 2, basePort: 4831, sharedFile, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: capture(jobs, scaffolding) })
   // The shared file is copied into the record: the coordinator's temporary folder may go.
   await rm(sharedFile)
   assert.equal(started.ok, true, JSON.stringify(started))
@@ -490,12 +490,12 @@ test('a scaffold session is the variants\' base, prompts share one prefix, follo
   }
   assert.equal((await git(root, 'worktree', 'list')).includes('ab-mock-base'), false)
   const promptFile = async (name, text) => { const file = path.join(temporary, name); await writeFile(file, text); return file }
-  await assert.rejects(abRun({ targetRoot: root, slug: 'mock', variant: 'b', followUpFile: await promptFile('early.md', 'x') }, { inspect: providers }), /먼저 --prompt-file/)
-  await assert.rejects(abRun({ targetRoot: root, slug: 'mock', variant: 'b', promptFile: await promptFile('both.md', 'x'), followUpFile: await promptFile('both2.md', 'x') }, { inspect: providers }), /하나가 필요/)
+  await assert.rejects(abRun({ targetRoot: root, slug: 'mock', variant: 'b', followUpFile: await promptFile('early.md', 'x') }, { inspect: providers, catalog: signedIn }), /먼저 --prompt-file/)
+  await assert.rejects(abRun({ targetRoot: root, slug: 'mock', variant: 'b', promptFile: await promptFile('both.md', 'x'), followUpFile: await promptFile('both2.md', 'x') }, { inspect: providers, catalog: signedIn }), /하나가 필요/)
   const runs = {}, prompts = {}
   for (const [variant, text] of [['a', 'alpha'], ['b', 'beta']]) {
     const seen = []
-    runs[variant] = await abRun({ targetRoot: root, slug: 'mock', variant, promptFile: await promptFile(`${variant}.md`, `Approach: make it ${text}.`) }, { inspect: providers, flags: noFlags, execute: capture(seen, session(text)) })
+    runs[variant] = await abRun({ targetRoot: root, slug: 'mock', variant, promptFile: await promptFile(`${variant}.md`, `Approach: make it ${text}.`) }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: capture(seen, session(text)) })
     prompts[variant] = seen[0].prompt
     assert.equal(runs[variant].ok, true); assert.equal(runs[variant].scaffoldTouched, undefined)
   }
@@ -514,7 +514,7 @@ test('a scaffold session is the variants\' base, prompts share one prefix, follo
   // A follow-up repeats the first prompt, then adds the last summary, the hub note written since and the request.
   await writeFile(path.join(path.dirname(runs.a.log), 'feedback.json'), JSON.stringify({ notes: { a: { note: 'bigger title', at: new Date(Date.now() + 60000).toISOString() } }, chosen: null }))
   const seen = []
-  const followed = await abRun({ targetRoot: root, slug: 'mock', variant: 'a', followUpFile: await promptFile('follow.md', 'Make the title bigger.') }, { inspect: providers, flags: noFlags, execute: capture(seen, session('alpha2')) })
+  const followed = await abRun({ targetRoot: root, slug: 'mock', variant: 'a', followUpFile: await promptFile('follow.md', 'Make the title bigger.') }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: capture(seen, session('alpha2')) })
   assert.equal(followed.followUp, true); assert.equal(followed.changed, true)
   const next = seen[0].prompt
   assert.ok(next.startsWith(prompts.a), 'follow-up keeps the first run prompt as its prefix')
@@ -541,11 +541,11 @@ test('a scaffold that deletes an existing file or turns it into a directory gets
     await writeFile(path.join(job.workspace, 'session.js', 'index.js'), 'module.exports = { user: "Ada" }\n')
     return { outcome: 'completed', summary: 'no sign-in redirect', view: 'home', path: '' }
   }
-  const started = await abStart({ targetRoot: root, slug: 'gone', variants: 2, basePort: 4931, scaffoldPrompt }, { inspect: providers, flags: noFlags, execute: unguard })
+  const started = await abStart({ targetRoot: root, slug: 'gone', variants: 2, basePort: 4931, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: unguard })
   assert.equal(started.ok, true, JSON.stringify(started))
   assert.deepEqual(started.scaffoldFiles, { added: ['session.js/index.js'], modified: ['middleware.js', 'session.js'] })
   const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Make it kept.')
-  await abRun({ targetRoot: root, slug: 'gone', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: session('kept') })
+  await abRun({ targetRoot: root, slug: 'gone', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: session('kept') })
   const before = await git(root, 'rev-parse', 'HEAD')
   const kept = await abKeep({ targetRoot: root, slug: 'gone', variant: 'a' })
   assert.deepEqual(kept.scaffoldFiles, started.scaffoldFiles)
@@ -576,7 +576,7 @@ test('the scaffold lock is per line: edits with an unchanged line between are ke
   await git(root, 'add', 'index.html', 'util.js'); await git(root, 'commit', '-q', '-m', 'page')
   const origin = await git(root, 'rev-parse', 'HEAD')
   const scaffoldPrompt = path.join(temporary, 'scaffold.md'); await writeFile(scaffoldPrompt, 'Screen: / with items.')
-  const started = await abStart({ targetRoot: root, slug: 'lines', variants: 6, basePort: 5021, scaffoldPrompt }, { inspect: providers, flags: noFlags, execute: register })
+  const started = await abStart({ targetRoot: root, slug: 'lines', variants: 6, basePort: 5021, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: register })
   assert.equal(started.ok, true, JSON.stringify(started))
   assert.deepEqual(started.scaffoldFiles, { added: ['mocks/mock.js'], modified: ['index.html'] }); assert.match(started.scaffoldWarnings[0], /likely UI files: index\.html/)
   const promptDir = path.join(temporary, 'prompts'); await mkdir(promptDir)
@@ -593,7 +593,7 @@ test('the scaffold lock is per line: edits with an unchanged line between are ke
     f: edit({ mock: MOCK }, { 'app.css': '.card {\n  color: red;\n}\n', 'view.js': "import { ready } from '../util.js'\n" }),
   }
   const jobs = []
-  const ran = await abRun({ targetRoot: root, slug: 'lines', all: true, promptDir }, { inspect: providers, flags: noFlags, execute: capture(jobs, (input) => sessions[input.job.workspace.slice(-1)](input)) })
+  const ran = await abRun({ targetRoot: root, slug: 'lines', all: true, promptDir }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: capture(jobs, (input) => sessions[input.job.workspace.slice(-1)](input)) })
   const result = Object.fromEntries(ran.variants.map((entry) => [entry.variant, entry]))
   assert.deepEqual(ran.variants.map((entry) => [entry.variant, entry.ok]), [['a', true], ['b', false], ['c', false], ['d', false], ['e', false], ['f', true]])
   for (const name of 'bcd') assert.deepEqual(result[name].scaffoldTouched, ['index.html'], name)
@@ -628,7 +628,7 @@ test('residue marks the scaffold\'s wiring and paths, not imports of real module
   for (const [file, text] of Object.entries(APP)) { await mkdir(path.dirname(path.join(root, file)), { recursive: true }); await writeFile(path.join(root, file), text) }
   await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'app')
   const scaffoldPrompt = path.join(temporary, 'scaffold.md'); await writeFile(scaffoldPrompt, 'Screen: /profile.')
-  const started = await abStart({ targetRoot: root, slug: 'marks', variants: 4, basePort: 5061, scaffoldPrompt }, { inspect: providers, flags: noFlags, execute: mocking })
+  const started = await abStart({ targetRoot: root, slug: 'marks', variants: 4, basePort: 5061, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: mocking })
   assert.equal(started.ok, true, JSON.stringify(started))
   const promptDir = path.join(temporary, 'prompts'); await mkdir(promptDir)
   for (const name of 'abcd') await writeFile(path.join(promptDir, `${name}.md`), `Approach ${name}.`)
@@ -640,7 +640,7 @@ test('residue marks the scaffold\'s wiring and paths, not imports of real module
     c: writing({ 'src/components/Boot.js': "import '../mocks'\n" }), // the mocks directory, through its index.js
     d: writing({ 'seed.js': "import data from './fixtures'\nexport default data\n" }), // a root fixture without its extension
   }
-  const ran = await abRun({ targetRoot: root, slug: 'marks', all: true, promptDir }, { inspect: providers, flags: noFlags, execute: (input) => sessions[input.job.workspace.slice(-1)](input) })
+  const ran = await abRun({ targetRoot: root, slug: 'marks', all: true, promptDir }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: (input) => sessions[input.job.workspace.slice(-1)](input) })
   const result = Object.fromEntries(ran.variants.map((entry) => [entry.variant, entry]))
   assert.equal(result.a.ok, true, JSON.stringify(result.a.scaffoldResidue)); assert.equal(result.a.scaffoldResidue, undefined)
   assert.deepEqual(result.b.scaffoldResidue, [{ file: 'src/components/List.jsx', line: "import { handlers } from '../mocks/handlers'" }])
@@ -665,7 +665,7 @@ test('keep never refuses for residue: the reference keeps the lines and lists th
   await mockBranch(root)
   await abStart({ targetRoot: root, slug: 'accept', variants: 2, basePort: 5081, scaffold: 'mock-data' }, { inspect: never, execute: never })
   const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Read the fixtures.')
-  const run = await abRun({ targetRoot: root, slug: 'accept', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: writing({ 'app.js': "module.exports = require('./fixtures.json')\n" }) })
+  const run = await abRun({ targetRoot: root, slug: 'accept', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: writing({ 'app.js': "module.exports = require('./fixtures.json')\n" }) })
   const residue = [{ file: 'app.js', line: "module.exports = require('./fixtures.json')" }]
   assert.equal(run.ok, false); assert.deepEqual(run.scaffoldResidue, residue)
   const kept = await abKeep({ targetRoot: root, slug: 'accept', variant: 'a' })
@@ -684,18 +684,18 @@ test('a binary scaffold file comes back byte for byte; renaming a scaffold-modif
     await mkdir(path.join(input.job.workspace, 'mocks')); await writeFile(path.join(input.job.workspace, 'mocks/photo.png'), Buffer.from([0, 1, 0, 2, 255]))
     return register(input)
   }
-  const started = await abStart({ targetRoot: root, slug: 'bin', variants: 2, basePort: 5041, scaffoldPrompt }, { inspect: providers, flags: noFlags, execute: binary })
+  const started = await abStart({ targetRoot: root, slug: 'bin', variants: 2, basePort: 5041, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: binary })
   assert.deepEqual(started.scaffoldFiles, { added: ['mocks/mock.js', 'mocks/photo.png'], modified: ['index.html', 'logo.png'] })
   const promptFile = path.join(temporary, 'p.md'); await writeFile(promptFile, 'Build it.')
   const seen = []
-  assert.equal((await abRun({ targetRoot: root, slug: 'bin', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: capture(seen, session('alpha')) })).ok, true)
+  assert.equal((await abRun({ targetRoot: root, slug: 'bin', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: capture(seen, session('alpha')) })).ok, true)
   // A binary file has no line locations: it is read-only like the added files.
   assert.match(seen[0].prompt, /Read-only: logo\.png, mocks\/mock\.js, mocks\/photo\.png\. You may edit index\.html /)
   const moved = async ({ job }) => {
     await writeFile(path.join(job.workspace, 'main.html'), await readFile(path.join(job.workspace, 'index.html'))); await rm(path.join(job.workspace, 'index.html'))
     return { outcome: 'completed', summary: 'renamed the page', view: 'home', path: '' }
   }
-  assert.deepEqual((await abRun({ targetRoot: root, slug: 'bin', variant: 'b', promptFile }, { inspect: providers, flags: noFlags, execute: moved })).scaffoldTouched, ['index.html'])
+  assert.deepEqual((await abRun({ targetRoot: root, slug: 'bin', variant: 'b', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: moved })).scaffoldTouched, ['index.html'])
   const kept = await abKeep({ targetRoot: root, slug: 'bin', variant: 'a' })
   assert.equal(await git(root, 'rev-parse', `${kept.commit}:logo.png`), await git(root, 'rev-parse', 'HEAD:logo.png'))
   assert.deepEqual(await readFile(path.join(root, 'logo.png')), logo); assert.equal(await git(root, 'show', `${kept.commit}:index.html`), page().trimEnd())
@@ -737,7 +737,7 @@ test('a reused --scaffold skips the session; a scaffold edit is flagged by run, 
   assert.deepEqual(started.scaffoldFiles, { added: ['fixtures.json'], modified: [] })
   assert.equal(await git(root, 'branch', '--list', 'ab/reuse/base'), '')
   const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Change the data.')
-  const run = await abRun({ targetRoot: root, slug: 'reuse', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: tamper('edited') })
+  const run = await abRun({ targetRoot: root, slug: 'reuse', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: tamper('edited') })
   assert.equal(run.outcome, 'completed'); assert.equal(run.ok, false); assert.deepEqual(run.scaffoldTouched, ['fixtures.json'])
   const served = await abServe({ targetRoot: root, slug: 'reuse', command: PLAIN, readyTimeoutMs: 20000 })
   assert.equal(served.ok, true, JSON.stringify(served))
@@ -762,8 +762,8 @@ test('a scaffold edit reverted by a follow-up is kept without the scaffold, what
   await abStart({ targetRoot: root, slug: 'revert', variants: 2, basePort: 4911, scaffold: 'mock-data' }, { inspect: never, execute: never })
   const promptFile = path.join(temporary, 'a.md'), followUpFile = path.join(temporary, 'f.md')
   await writeFile(promptFile, 'Make it first.'); await writeFile(followUpFile, 'Put the fixtures back.')
-  assert.deepEqual((await abRun({ targetRoot: root, slug: 'revert', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: tamper('first') })).scaffoldTouched, ['fixtures.json'])
-  const reverted = await abRun({ targetRoot: root, slug: 'revert', variant: 'a', followUpFile }, { inspect: providers, flags: noFlags, execute: restore })
+  assert.deepEqual((await abRun({ targetRoot: root, slug: 'revert', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: tamper('first') })).scaffoldTouched, ['fixtures.json'])
+  const reverted = await abRun({ targetRoot: root, slug: 'revert', variant: 'a', followUpFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: restore })
   assert.equal(reverted.ok, true); assert.equal(reverted.scaffoldTouched, undefined)
   // The current branch moved on and wrote app.js too: a reference never merges, so neither side changes the other.
   await writeFile(path.join(root, 'app.js'), 'module.exports = "main"\n'); await git(root, 'add', 'app.js'); await git(root, 'commit', '-q', '-m', 'main app')
@@ -779,7 +779,7 @@ test('a scaffold that does not finish creates no variants; stop --remove cleans 
   const { root, temporary } = await project(t, 'stuck', 'thrown')
   const scaffoldPrompt = path.join(temporary, 'scaffold.md'); await writeFile(scaffoldPrompt, 'Screen: /profile.')
   const blocked = async () => ({ outcome: 'blocked', summary: 'needs a real service', view: '', path: '' })
-  const started = await abStart({ targetRoot: root, slug: 'stuck', variants: 2, basePort: 4871, scaffoldPrompt }, { inspect: providers, flags: noFlags, execute: blocked })
+  const started = await abStart({ targetRoot: root, slug: 'stuck', variants: 2, basePort: 4871, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: blocked })
   assert.equal(started.ok, false); assert.equal(started.scaffoldRun.summary, 'needs a real service'); assert.equal(started.variants, undefined)
   assert.equal((await abStatus({ targetRoot: root, slug: 'stuck' })).variants.length, 0)
   const stopped = await abStop({ targetRoot: root, slug: 'stuck', remove: true })
@@ -788,7 +788,7 @@ test('a scaffold that does not finish creates no variants; stop --remove cleans 
   assert.equal((await git(root, 'worktree', 'list')).includes('ab-stuck-base'), false)
   // A session that dies mid-edit leaves its worktree dirty: that mock work is thrown away, not guarded.
   const crash = async ({ job }) => { await writeFile(path.join(job.workspace, 'fixtures.json'), '{}\n'); throw new Error('provider crashed') }
-  await assert.rejects(abStart({ targetRoot: root, slug: 'thrown', variants: 2, basePort: 4871, scaffoldPrompt }, { inspect: providers, flags: noFlags, execute: crash }), /provider crashed/)
+  await assert.rejects(abStart({ targetRoot: root, slug: 'thrown', variants: 2, basePort: 4871, scaffoldPrompt }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: crash }), /provider crashed/)
   const dropped = await abStop({ targetRoot: root, slug: 'thrown', remove: true })
   assert.match(dropped.note, /scaffold/); assert.equal((await git(root, 'worktree', 'list')).includes('ab-thrown-base'), false)
   assert.equal(await git(root, 'branch', '--list', 'ab/thrown/*'), '')
@@ -799,7 +799,7 @@ test('records from before shared prompts keep working: plain prompt, follow-up w
   const started = await abStart({ targetRoot: root, slug: 'old', variants: 2, basePort: 4891 })
   const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Make it plain.')
   const seen = []
-  const run = await abRun({ targetRoot: root, slug: 'old', variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: capture(seen, session('plain')) })
+  const run = await abRun({ targetRoot: root, slug: 'old', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: capture(seen, session('plain')) })
   assert.equal(seen[0].prompt, `Variant a of old. $PORT for this variant: ${started.variants[0].port}.\n\nMake it plain.`)
   const recordFile = path.join(path.dirname(run.log), '..', 'old.json')
   const record = JSON.parse(await readFile(recordFile, 'utf8'))
@@ -808,7 +808,7 @@ test('records from before shared prompts keep working: plain prompt, follow-up w
   // A note older than the last run was already answered by it: the follow-up leaves it out.
   await writeFile(path.join(path.dirname(run.log), 'feedback.json'), JSON.stringify({ notes: { a: { note: 'stale', at: '2000-01-01T00:00:00.000Z' } }, chosen: null }))
   const followUpFile = path.join(temporary, 'f.md'); await writeFile(followUpFile, 'Tighten spacing.')
-  await abRun({ targetRoot: root, slug: 'old', variant: 'a', followUpFile }, { inspect: providers, flags: noFlags, execute: capture(seen, session('plain2')) })
+  await abRun({ targetRoot: root, slug: 'old', variant: 'a', followUpFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: capture(seen, session('plain2')) })
   assert.equal(seen[1].prompt, `Variant a of old. $PORT for this variant: ${started.variants[0].port}.\n\nYour last run's summary: plain variant\n\nYour branch already contains this work; change only what is asked.\n\nFollow-up request:\nTighten spacing.`)
   assert.equal((await abStatus({ targetRoot: root, slug: 'old' })).variants[0].commits, 2)
 })
@@ -825,7 +825,7 @@ test('keep logs the reference on the coordination branch — a log still in STAT
   let line
   for (const slug of ['logged', 'bare']) {
     await abStart({ targetRoot: root, slug, variants: 2, basePort: 4991 })
-    await abRun({ targetRoot: root, slug, variant: 'a', promptFile }, { inspect: providers, flags: noFlags, execute: session(slug) })
+    await abRun({ targetRoot: root, slug, variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: session(slug) })
     if (slug === 'bare') { await git(root, 'rm', '-q', '-r', 'spec'); await git(root, 'commit', '-q', '-m', 'no spec') }
     // An English --approach wins over the stored one and is cut to about 100 characters.
     const kept = await abKeep({ targetRoot: root, slug, variant: 'a', ...(slug === 'logged' ? { approach: `Cards first, ${'very '.repeat(30)}clear` } : {}) })
@@ -864,7 +864,7 @@ test('serve merges its servers into a run saved while it was starting them', asy
   const promptFile = path.join(temporary, 'late.md'); await writeFile(promptFile, 'Build it.')
   let late = true
   const served = await abServe({ targetRoot: root, slug: 'race', command: PLAIN, readyTimeoutMs: 20000 }, { spawnServer: async (command, options) => {
-    if (late) { late = false; await abRun({ targetRoot: root, slug: 'race', variant: 'b', promptFile }, { inspect: providers, execute: session('late', '/late') }) }
+    if (late) { late = false; await abRun({ targetRoot: root, slug: 'race', variant: 'b', promptFile }, { inspect: providers, catalog: signedIn, execute: session('late', '/late') }) }
     return spawn(command, options)
   } })
   assert.equal(served.ok, true, JSON.stringify(served)); assert.match(served.variants[1].url, /\/late$/)

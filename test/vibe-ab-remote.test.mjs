@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile, access, mkdtemp, mkdir, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { machines, git } from './helpers/vibe-fixture.mjs'
+import { machines, git, signedIn } from './helpers/vibe-fixture.mjs'
 import { abStart, abRun, abExec, abStatus, abPublish, abResume, abKeep, abStop } from '../src/vibe-ab.mjs'
 import { hubMain } from '../src/vibe-ab-hub.mjs'
 
@@ -24,7 +24,7 @@ async function devices(t, ...slugs) {
   return made
 }
 const prompt = async (temporary, name, text) => { const file = path.join(temporary, name); await writeFile(file, text); return file }
-const run = (root, slug, variant, files, execute) => abRun({ targetRoot: root, slug, variant, ...files }, { inspect: providers, execute, flags: noFlags })
+const run = (root, slug, variant, files, execute) => abRun({ targetRoot: root, slug, variant, ...files }, { inspect: providers, catalog: signedIn, execute, flags: noFlags })
 
 test('a comparison stopped on one device goes on from another: branches, runs, measurements and notes, until keep ends it everywhere', async (t) => {
   const { a, b, remote, temporary } = await devices(t, 'hero')

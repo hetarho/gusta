@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import { access, mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fixture, machines, git, execute } from './helpers/vibe-fixture.mjs'
+import { fixture, machines, git, execute, signedIn } from './helpers/vibe-fixture.mjs'
 import { abStart, abRun, abKeep, abStatus, abResume } from '../src/vibe-ab.mjs'
 import { effectiveSettings, configEntries, parseSettings } from '../src/settings.mjs'
 
 const host = fn => ({
   inspect: async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] }),
+  catalog: signedIn,
   flags: async () => [],
   execute: async ({ job }) => {
     const name = job.workspace.slice(-1)

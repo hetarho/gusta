@@ -8,6 +8,7 @@ import path from 'node:path'
 import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, providerEnvironment, skillBody } from '../src/agent-adapter.mjs'
 import { readLimits } from '../src/provider-limits.mjs'
 import { builtInAdapter, inspectProviders, inspectOrca, providerFlags } from '../src/work-providers.mjs'
+import { signedIn } from './helpers/vibe-fixture.mjs'
 
 async function stub(t, name, body) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-provider-test-')))
@@ -251,7 +252,7 @@ test('헤드리스 Claude 세션은 MCP 서버를 하나도 싣지 않는다 —
   const promptFile = path.join(fixture.root, 'prompt.md')
   await writeFile(promptFile, 'Assigned area: src/')
   let seen
-  const scout = { inspect: async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] }), flags: async () => [STRICT_MCP],
+  const scout = { inspect: async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] }), catalog: signedIn, flags: async () => [STRICT_MCP],
     execute: async (input) => { seen = input; return { summary: 'none', proposals: [] } } }
   await workScout({ promptFile, targetRoot: fixture.root }, scout)
   assert.equal(seen.job.headlessMcp, 'isolate')
@@ -389,7 +390,7 @@ test('탐색 세션은 timeout에 끝나고 work scout는 실행기 확인·프�
   await writeFile(promptFile, 'Assigned area: test/')
   const providers = [{ provider: 'codex', compatible: true }, { provider: 'claude', compatible: false }]
   let seen
-  const result = await workScout({ promptFile, targetRoot: fixture.root }, { inspect: async () => ({ autoProvider: 'codex', providers }),
+  const result = await workScout({ promptFile, targetRoot: fixture.root }, { inspect: async () => ({ autoProvider: 'codex', providers }), catalog: signedIn,
     execute: async (input) => { seen = input; return { summary: 'none', proposals: [], usage: { input_tokens: 2, cache_read_input_tokens: 9, output_tokens: 3, iterations: [] } } } })
   assert.equal(result.provider, 'codex'); assert.deepEqual(result.proposals, [])
   assert.deepEqual(result.usage, { input: 2, cacheWrite: 0, cacheRead: 9, output: 3 })
@@ -397,7 +398,7 @@ test('탐색 세션은 timeout에 끝나고 work scout는 실행기 확인·프�
   assert.deepEqual(seen.flags, [])
   // The scout asks providerFlags itself and hands the answer to the session.
   const claude = [{ provider: 'claude', compatible: true }]
-  await workScout({ promptFile, targetRoot: fixture.root }, { inspect: async () => ({ autoProvider: 'claude', providers: claude }),
+  await workScout({ promptFile, targetRoot: fixture.root }, { inspect: async () => ({ autoProvider: 'claude', providers: claude }), catalog: signedIn,
     flags: async (provider) => provider === 'claude' ? [SHARED_PROMPT] : [], execute: async (input) => { seen = input; return { summary: 'none', proposals: [] } } })
   assert.deepEqual(seen.flags, [SHARED_PROMPT])
   await assert.rejects(workScout({ promptFile, provider: 'claude' }, { inspect: async () => ({ autoProvider: 'codex', providers }) }), /사용 가능한 claude/)
