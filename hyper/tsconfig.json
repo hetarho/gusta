@@ -20,7 +20,12 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "@contract": [
+        "../src/hyper-contract.json"
+      ]
+    }
   },
   "include": [
     "src",
