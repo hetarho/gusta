@@ -144,5 +144,11 @@
       },
       "ciCommands": []
     }
-  ]
+  ],
+  "lastPlanning": {
+    "land": "main",
+    "base": "f72a579c4c2eb68109c304b5e8a15db9b450a504",
+    "candidate": "ddb2e34945ef39154c7186e8cbfdd02621819f1b",
+    "at": "2026-12-22T07:42:26.964Z"
+  }
 }
