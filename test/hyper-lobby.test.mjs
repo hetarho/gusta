@@ -236,6 +236,27 @@ if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
   assert.equal(await readFile(limitsFile(project), 'utf8'), original)
 })
 
+function accountTurn(t, kind, { root, env, directory }, agentCatalog) {
+  if (kind === 'room') {
+    const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory })
+    return () => chat.turn('Go', new AbortController().signal)
+  }
+  let answer
+  const service = create({
+    root, env,
+    journal: { append(stream, event, data) { if (data.type === 'answer' || data.type === 'fatal') answer(data) } },
+    deps: { readSetup: async () => setup, agentCatalog },
+  })
+  t.after(() => service.dispose())
+  return async () => {
+    const finished = new Promise(resolve => { answer = resolve })
+    await service.receive({ type: 'send', text: 'Go' })
+    const result = await finished
+    if (result.error || result.type === 'fatal') throw new Error(result.text)
+    return result.text
+  }
+}
+
 for (const kind of ['lobby', 'room']) {
   test(`${kind} rechecks sign-in between turns and routes away from authentication failures`, { timeout: 5000 }, async t => {
     const { root } = await lobby(t)
@@ -259,33 +280,12 @@ if (process.argv[2] === 'auth') {
 }
 `, { mode: 0o755 })
 
-    let turn
-    if (kind === 'room') {
-      const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory })
-      turn = () => chat.turn('Go', new AbortController().signal)
-    } else {
-      let answer
-      const service = create({
-        root, env,
-        journal: { append(stream, event, data) { if (data.type === 'answer' || data.type === 'fatal') answer(data) } },
-        deps: {
-          async agentCatalog() {
-            const status = await readFile(state, 'utf8')
-            return buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
-              { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: status !== 'signed-out' },
-            ] } })
-          },
-        },
-      })
-      t.after(() => service.dispose())
-      turn = async () => {
-        const finished = new Promise(resolve => { answer = resolve })
-        await service.receive({ type: 'send', text: 'Go' })
-        const result = await finished
-        if (result.error || result.type === 'fatal') throw new Error(result.text)
-        return result.text
-      }
-    }
+    const turn = accountTurn(t, kind, { root, env, directory }, async () => {
+      const status = await readFile(state, 'utf8')
+      return buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
+        { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: status !== 'signed-out' },
+      ] } })
+    })
 
     await writeFile(state, 'signed-out')
     assert.equal(await turn(), 'default')
@@ -296,8 +296,38 @@ if (process.argv[2] === 'auth') {
     await writeFile(state, 'expired')
     await assert.rejects(turn(), /could not finish/)
     assert.equal(await turn(), 'default')
+    assert.equal(await turn(), 'default')
+    await writeFile(state, 'signed-out')
+    assert.equal(await turn(), 'default')
     await writeFile(state, 'signed-in')
     assert.equal(await turn(), 'backup')
     assert.deepEqual((await readLimits(directory)).entries, [])
+  })
+
+  test(`${kind} leaves a single default CLI usable after authentication failure with unreadable status`, { timeout: 5000 }, async t => {
+    const { root } = await lobby(t)
+    const state = path.join(root, 'status')
+    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const bin = path.join(root, 'bin')
+    await mkdir(bin)
+    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH }
+    await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+if (process.argv[2] === 'auth') console.log('{}')
+else if (fs.readFileSync(${JSON.stringify(state)}, 'utf8') === 'expired') {
+  console.log(JSON.stringify({ type: 'result', subtype: 'error', is_error: true, api_error_status: 401 }))
+  process.exitCode = 1
+} else {
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture', result: 'default' }))
+}
+`, { mode: 0o755 })
+    const turn = accountTurn(t, kind, { root, env, directory }, async () =>
+      buildCatalog({ claude: { installed: true, loggedIn: null, accounts: [{ label: 'default', loggedIn: null }] } }))
+    await writeFile(state, 'expired')
+    await assert.rejects(turn(), /could not finish/)
+    await assert.rejects(turn(), /could not finish/)
+    await writeFile(state, 'signed-in')
+    assert.equal(await turn(), 'default')
+    assert.equal(await turn(), 'default')
   })
 }

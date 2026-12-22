@@ -11,13 +11,13 @@ import { SkillPackageError } from './errors.mjs'
 const execute = promisify(execFile)
 
 // Chat keeps healthy sign-in checks between turns. A provider's authentication
-// error takes precedence over its status command for the next route.
+// error takes precedence until a probe observes a new sign-in.
 export function chatAccountCache(probe) {
   const signedOut = new Map()
   let key, catalog
   return async function choose({ entries, policy, failed }, route) {
     const nextKey = JSON.stringify(entries)
-    if (failed) signedOut.set(accountKey(failed.tool, failed.account), failed)
+    if (failed) signedOut.set(accountKey(failed.tool, failed.account), { block: failed, sawSignOut: false })
     const eligible = ({ tool }, { label }) => policy.tools.includes(tool) &&
       !policy.excludedAccounts?.includes(accountKey(tool, label))
     const profiles = entry => entry.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: entry.loggedIn }]
@@ -28,19 +28,25 @@ export function chatAccountCache(probe) {
       for (const entry of catalog.tools) {
         for (const profile of profiles(entry)) {
           const id = accountKey(entry.tool, profile.label)
-          if (profile.loggedIn === true && signedOut.get(id) !== failed) signedOut.delete(id)
+          const rejected = signedOut.get(id)
+          if (!rejected) continue
+          if (profile.loggedIn === false) rejected.sawSignOut = true
+          if (profile.loggedIn === true && rejected.sawSignOut) signedOut.delete(id)
         }
       }
     }
     const stale = !catalog || key !== nextKey || signedOut.size > 0 || catalog.tools.some(entry =>
       entry.installed && profiles(entry).some(profile => profile.loggedIn === false && eligible(entry, profile)))
     if (stale) await refresh()
-    let chosen = route(catalog, [...signedOut.values()])
+    const preferred = () => route(catalog, [...signedOut.values()].map(({ block }) => block))
+    let chosen = preferred()
     if (!chosen && !stale) {
       await refresh()
-      chosen = route(catalog, [...signedOut.values()])
+      chosen = preferred()
     }
-    return chosen
+    // When authentication blocks every remaining route, let the CLI try again.
+    // The caller still applies policy and usage-limit blocks.
+    return chosen ?? (signedOut.size ? route(catalog, []) : null)
   }
 }
 
