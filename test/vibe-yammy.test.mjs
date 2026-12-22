@@ -313,6 +313,10 @@ test('a Chat turn learns which Yammy run it opened, and nothing is written outsi
   assert.deepEqual(await readdir(turn), [])
 })
 
+const alive = (pid) => {
+  try { process.kill(pid, 0); return true } catch { return false }
+}
+
 test('a detached work run adds its name to the turn that started it', async (t) => {
   const setup = await workFixture(t)
   const turn = path.join(setup.temporary, 'gusta-turn-detach')
@@ -322,9 +326,15 @@ test('a detached work run adds its name to the turn that started it', async (t) 
   const group = await startWork({ ...setup, name: 'sample', tasks: 'T001', workers: 1 })
   const detach = async (env) => {
     const options = { ...setup, work: group.id, adapter, verify: ['node --version'], env }
-    assert.equal((await workRun({ ...options, detach: true })).detached, true)
+    const host = await workRun({ ...options, detach: true })
+    assert.equal(host.detached, true)
     for (let i = 0; (await workRun({ ...setup, work: group.id, status: true })).state !== 'stopped'; i++) {
       assert.ok(i < 400, 'the detached run did not stop')
+      await wait(50)
+    }
+    // The host still publishes after it records the stop; the fixture is removed once it has exited.
+    for (let i = 0; alive(host.pid); i++) {
+      assert.ok(i < 400, 'the detached host did not exit')
       await wait(50)
     }
   }
