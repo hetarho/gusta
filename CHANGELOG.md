@@ -1,5 +1,28 @@
 # Changelog
 
+## VS Code 0.3.20
+
+Released: 2026-12-22.
+
+- One chat is one coordinator session. A `/gusta-yammy` message continues the same session and stays in the chat history, so your next message can refer to what Yammy did. Before this, a Yammy turn ran in a separate session and the next answer had no context. Needs GUSTA 0.24.7 on the project machine.
+- While a Yammy run started from chat is still working, a status band replaces the message box. It shows the deadline, saved and held candidates and the current step. **Stop** ends the run and the work runs it started; saved candidates stay. When the run ends, a summary card opens Choices, and your next message gives the coordinator the result.
+- The settings sheet edits `agents` as a sentence. It shows how that sentence was interpreted, each tool's sign-in state and its usage when the tool reports it. Saving a changed policy sends it to the coordinator of the same chat, which saves the text with its interpretation. The Yammy scope is saved directly. A Yammy request no longer waits for the sheet, because `agents` always has a value.
+- Ask the coordinator to change a setting, for example "set yammy-level to ux", and it makes the change and reports the old and new values. It does not change settings on its own.
+- The extension asks to update a GUSTA CLI older than 0.24.7.
+
+## 0.24.7
+
+Released: 2026-12-22.
+
+- `agents` is a policy written as a sentence. The default: the session that started the conversation is the orchestrator, it starts suitable subagents from the signed-in tools whenever needed, and it mainly uses other tools once a tool's usage passes 90%. A comma list such as `claude,codex` still means only those tools, in that order. `agents` is never unset, so delegation no longer stops on it.
+- `gusta agents policy --set "<text>" --tools <list> --switch <n|->` saves the text with its interpretation (`agents-route`). Add `--global` for all projects. Every session the CLI starts is routed from that interpretation without a model call. If the text was edited by hand and no longer matches, routing uses the default policy and warns.
+- Sessions record the usage percentage a tool reports, and `gusta agents` shows it per tool (`usage`, or unknown). Claude Code reports its seven-day usage; Codex and Antigravity report only token counts, so they switch when they hit a limit. A tool at or above the policy's switch percentage gives way to the other tools. Reviews still go to another tool first, unless every other tool is over the switch percentage.
+- `--provider` refuses a tool the policy excludes (`not-in-policy`).
+- The chat coordinator (`gusta chat`) keeps one native session for plain and `/gusta-yammy` messages and saves both in the history. It changes settings only when you ask for them by key and value, or accept values it just proposed.
+- A chat turn records the Yammy run and the detached work runs it starts. The chat server holds new messages while that run works, stops it on request and gives the next message a summary of the result.
+- Yammy work commands, toolkits, onboarding and the terminal home read the policy. The spec skills, `gusta-init`, `gusta-config` and FORMAT describe it.
+- Installers that give up a turn number wait a short random moment before taking another, so concurrent installs no longer chase each other's numbers.
+
 ## VS Code 0.3.19
 
 Released: 2026-12-22.

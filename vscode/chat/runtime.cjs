@@ -12,7 +12,7 @@ const installAndSetup = installCommand + ' && "$(npm prefix --global)/bin/gusta"
 
 // The oldest CLI whose chat this extension speaks to. An older one, or one that does not say, is
 // offered an update before the conversation opens.
-const minimumCli = '0.24.3'
+const minimumCli = '0.24.7'
 function olderCli(version) {
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) return true
   const [a, b] = [version, minimumCli].map(text => text.split('.').map(Number))
