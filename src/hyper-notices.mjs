@@ -24,10 +24,20 @@ export function create(context) {
   const { journal, services } = context
   const files = context.deps?.fs ?? fs
   const states = new Map()
+  const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, snapshot: false, ended: new Set() })
   for (const event of journal.since(0)) {
-    if (event.stream.startsWith('room:') && event.kind === 'frame' && event.data?.type === 'run') {
+    if (event.stream.startsWith('room:') && event.kind === 'frame') {
       const id = event.stream.slice(5)
-      states.set(id, { run: event.data.state, turnNotice: false, active: false, questionCount: 0 })
+      const state = states.get(id) ?? newState()
+      states.set(id, state)
+      const frame = event.data ?? {}
+      if (frame.type === 'run') {
+        state.run = frame.state
+        if (frame.state === 'ended' && frame.summary?.choice) state.ended.add(frame.summary.choice)
+      } else if (frame.type === 'questions') {
+        state.questionCount = frame.questions?.count ?? 0
+        state.questionWork = frame.questions?.work ?? null
+      }
     }
   }
   let queue = Promise.resolve()
@@ -77,27 +87,36 @@ export function create(context) {
     }
     if (!event.stream.startsWith('room:') || event.kind !== 'frame') return
     const id = event.stream.slice(5), frame = event.data ?? {}
-    const state = states.get(id) ?? { run: null, turnNotice: false, active: false, questionCount: 0 }
+    const state = states.get(id) ?? newState()
     states.set(id, state)
+    if (frame.type === 'ready') { state.snapshot = true; return }
     if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }
     let kind, text, ended = false
     if (frame.type === 'answer') {
       kind = frame.error === true ? 'stopped' : frame.approval && !frame.completed ? 'question' : 'done'
       state.active = false
-      if (state.turnNotice || (kind === 'question' && state.questionCount)) return
+      if (state.turnNotice) return
       state.turnNotice = true
       text = frame.text
     } else if (frame.type === 'questions') {
       const count = frame.questions?.count ?? 0
       const previous = state.questionCount
+      const work = frame.questions?.work ?? null
+      const changedWork = work !== state.questionWork
+      const snapshot = state.snapshot
+      state.snapshot = false
       state.questionCount = count
-      if (count <= previous) return
+      state.questionWork = work
+      if (!count || (!changedWork && (snapshot ? count === previous : count <= previous))) return
       text = `${count} pending question${count === 1 ? '' : 's'}${frame.questions.work ? ` in ${frame.questions.work}` : ''}.`
       kind = 'question'
     } else if (frame.type === 'run') {
       const previous = state.run
       state.run = frame.state
-      if (previous !== 'working' || frame.state === 'working') return
+      if (frame.state !== 'ended') return
+      const choice = frame.summary?.choice
+      if (choice ? state.ended.has(choice) : previous !== 'working') return
+      if (choice) state.ended.add(choice)
       kind = 'done'
       text = runText(frame.summary)
       ended = true
