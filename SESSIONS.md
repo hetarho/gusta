@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chat1222 | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T08:03Z | 2026-12-22T08:10Z | T016 | gusta-session-start-chat1222-e5d64837 | 9926fd7a258e | 05dfc94ecfc9929e10ea8321 |
+| chat1222 | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T08:03Z | 2026-12-22T08:28Z | - | gusta-session-start-chat1222-e5d64837 | 9be5620e0639 | 05dfc94ecfc9929e10ea8321 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -20,8 +20,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T015 | chat1222 | gusta-session-start-chat1222-e5d64837 | 565914e4a5bb | 2026-12-22T08:09Z |
+| T016 | chat1222 | gusta-session-start-chat1222-e5d64837 | 9be5620e0639 | 2026-12-22T08:28Z |
 
 ## log
+- 261222 T016 done
 - 261222 T015 done
 - 261222 plan-push chat-session-agents: ARCH r5 + T015-T026 on origin/main ddb2e34
 - 261222 sketch chat-session-agents done: ARCH r5, T015-T026; plan-push blocked (origin/main behind local main)
