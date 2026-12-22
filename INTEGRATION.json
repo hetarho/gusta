@@ -43,10 +43,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "fix/chat-install-progress",
-      "head": "8e7714f7643227de0c3cff8aa5d03494fb943309",
+      "head": "c012099350fa84844e1cce1a525ab71d1fd341af",
       "land": "main",
       "status": "working",
-      "at": "2026-12-22T00:50:24.128Z",
+      "at": "2026-12-22T00:52:43.422Z",
       "agentChecks": [],
       "verificationCommands": []
     }
