@@ -2,6 +2,11 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { isSendBlocked, type createStore, type State, type View } from '../app/store';
 import type { Room } from '../api/transport';
+import { SettingCard } from '../features/setup/SettingCard';
+import { SettingSheet } from '../features/setup/SettingSheet';
+import type { Speech } from '../features/voice/speech';
+import { useVoice } from '../features/voice/useVoice';
+import { VoiceBar } from '../features/voice/VoiceBar';
 import { t } from '../i18n/strings';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
@@ -12,9 +17,9 @@ import { TurnActivity } from './TurnActivity';
 import { RunBand } from './RunBand';
 import { emptyConversation } from './reduce';
 
-export function Chat({ store, state, view, room, reduceMotion, children }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children }: {
   store: ReturnType<typeof createStore>; state: State;
-  view: View; room?: Room; reduceMotion: boolean; children?: ReactNode;
+  view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode;
 }) {
   const { lang } = state;
   const conversation = state.conversations[view.stream] ?? emptyConversation;
@@ -33,6 +38,19 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
   };
   const fill = (text: string) => store.editDraft(view.stream, text);
   const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
+  const suggestion = !locked && !conversation.active && !conversation.approval && state.connection === 'online'
+    ? conversation.suggestion : undefined;
+  const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
+  const voice = useVoice(secure ? speech : undefined, {
+    lang,
+    // Nothing spoken joins a message being posted or goes behind a run.
+    open: !state.sending && !locked,
+    // The settings sheet lies over the whole conversation.
+    covered: Boolean(sheet),
+    draft: () => store.getState().drafts[view.stream] ?? '',
+    edit: fill,
+    send: () => store.send(view),
+  }, conversation);
   return (
     <>
       {children}
@@ -40,6 +58,8 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
       }}>
         <Messages lang={lang} conversation={conversation} actions={{ copy, fill: draftCommand }} />
+        {suggestion && <SettingCard lang={lang} suggestion={suggestion}
+          keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
         {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} />}
         {!locked && !conversation.active && conversation.showRunSummary && conversation.report && (
           <section className="chat-card run-summary" aria-label={t(lang, 'runEnded')}>
@@ -66,8 +86,16 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
           send={() => void store.send(view)}
           stop={conversation.active
             ? () => void store.postFrame(view, { type: 'interrupt' }) : undefined}
-          stopDisabled={blocked} />}
+          stopDisabled={blocked}
+          images={state.attachments[view.stream] ?? []} preparing={Boolean(state.preparing[view.stream])}
+          issue={state.imageIssues[view.stream]}
+          addImages={(files) => void store.addImages(view.stream, files)}
+          removeImage={(index) => store.removeImage(view.stream, index)} />}
+        <VoiceBar lang={lang} {...voice}
+          unavailable={!secure ? 'voiceNeedsHttps' : speech ? undefined : 'voiceUnsupported'} />
       </motion.div>
+      {sheet && <SettingSheet lang={lang} sheet={sheet} edit={store.editSheet}
+        save={() => void store.saveSheet()} close={store.closeSheet} />}
     </>
   );
 }

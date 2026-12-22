@@ -1,5 +1,5 @@
 import { lobbyStream, roomStream, type Room } from '../api/transport';
-import { orderRooms } from '../app/store';
+import { orderRooms, type View } from '../app/store';
 import { roomStatusLabel, t, type Language } from '../i18n/strings';
 
 export function Home({ lang, rooms, unread, latestNotice, navigate }: {
@@ -7,13 +7,18 @@ export function Home({ lang, rooms, unread, latestNotice, navigate }: {
   rooms: Room[];
   unread: Record<string, boolean>;
   latestNotice: string;
-  navigate: (view: { stream: string; id?: string; title?: string }) => void;
+  navigate: (view: View) => void;
 }) {
   return (
     <section aria-labelledby="rooms-heading">
       <header className="page-heading">
         <p>{t(lang, 'product')}</p>
         <h1 id="rooms-heading">{t(lang, 'home')}</h1>
+        <nav className="home-actions">
+          {(['accounts', 'settings'] as const).map((screen) => (
+            <button key={screen} onClick={() => navigate({ stream: screen, screen })}>{t(lang, screen)}</button>
+          ))}
+        </nav>
       </header>
       <ul className="room-list">
         <li>

@@ -3,42 +3,61 @@ import type { ReactNode } from 'react';
 const TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g;
 const LIST = /^(?:([-*])|(\d+)\.)\s+(.+)$/;
 const FENCE = /^\s*```/;
+// The line under a table header: dashes, optionally aligned, split by pipes.
+const TABLE_RULE = /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?)?\s*$/;
 
 export type ChipActions = { copy?: (text: string) => void; fill?: (text: string) => void };
 
+type Span = { kind: 'text' | 'code' | 'strong' | 'link'; text: string };
+type Block =
+  | { kind: 'code' | 'table' | 'heading' | 'paragraph'; text: string }
+  | { kind: 'list'; items: { number?: number; text: string }[] };
+
+function spans(text: string): Span[] {
+  return text.split(TOKEN).map((part) => {
+    if (part.startsWith('`') && part.endsWith('`')) return { kind: 'code', text: part.slice(1, -1) };
+    if (part.startsWith('**') && part.endsWith('**')) return { kind: 'strong', text: part.slice(2, -2) };
+    const link = /^\[([^\]]+)\]\([^)]+\)$/.exec(part);
+    return link ? { kind: 'link', text: link[1] } : { kind: 'text', text: part };
+  });
+}
+
+/** A line of a block as it reads on screen, without its inline markup. */
+export const plainText = (text: string) => spans(text).map((span) => span.text).join('');
+
 function inline(text: string, actions?: ChipActions): ReactNode[] {
-  return text.split(TOKEN).map((part, key) => {
-    if (part.startsWith('`') && part.endsWith('`')) {
-      const value = part.slice(1, -1);
+  return spans(text).map(({ kind, text: value }, key) => {
+    if (kind === 'code') {
       const action = /^\/\w/.test(value) ? actions?.fill : /^gusta\b/.test(value) ? actions?.copy : undefined;
       return action ? <button type="button" className="code-chip" key={key} onClick={() => action(value)}><code>{value}</code></button>
         : <code className="code-chip" key={key}>{value}</code>;
     }
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={key}>{part.slice(2, -2)}</strong>;
-    const link = /^\[([^\]]+)\]\([^)]+\)$/.exec(part);
-    return link ? <span key={key}>{link[1]}</span> : part;
+    if (kind === 'strong') return <strong key={key}>{value}</strong>;
+    return kind === 'link' ? <span key={key}>{value}</span> : value;
   });
 }
 
-export function formatText(text: string, actions?: ChipActions): ReactNode[] {
+export function parseText(text: string): Block[] {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
-  const blocks: ReactNode[] = [];
+  const startsTable = (at: number) => lines[at].includes('|') && TABLE_RULE.test(lines[at + 1] ?? '');
+  const blocks: Block[] = [];
   for (let index = 0; index < lines.length;) {
     const line = lines[index++];
     if (!line.trim()) continue;
-    const key = index;
     const heading = /^#{1,6}\s+(.+)$/.exec(line);
     const item = LIST.exec(line);
     if (FENCE.test(line)) {
       const code = [];
       while (index < lines.length && !FENCE.test(lines[index])) code.push(lines[index++]);
       if (index < lines.length) index++;
-      blocks.push(<pre key={key}><code>{code.join('\n')}</code></pre>);
+      blocks.push({ kind: 'code', text: code.join('\n') });
+    } else if (startsTable(index - 1)) {
+      const rows = [line];
+      while (index < lines.length && lines[index].includes('|')) rows.push(lines[index++]);
+      blocks.push({ kind: 'table', text: rows.join('\n') });
     } else if (heading) {
-      blocks.push(<h3 key={key}>{inline(heading[1], actions)}</h3>);
+      blocks.push({ kind: 'heading', text: heading[1] });
     } else if (item) {
-      const List = item[1] ? 'ul' : 'ol';
-      const start = item[2] === undefined ? undefined : Number(item[2]);
       const items = [item];
       while (index < lines.length) {
         const next = LIST.exec(lines[index]);
@@ -46,18 +65,30 @@ export function formatText(text: string, actions?: ChipActions): ReactNode[] {
         items.push(next);
         index++;
       }
-      blocks.push(<List key={key} start={start === 1 ? undefined : start}>{items.map((entry, index) => {
-        const number = Number(entry[2]);
-        const previous = Number(items[index - 1]?.[2]);
-        const jump = index > 0 && entry[2] !== undefined && number !== previous && number !== previous + 1;
-        return <li key={index} value={jump ? number : undefined}>{inline(entry[3], actions)}</li>;
-      })}</List>);
+      blocks.push({ kind: 'list', items: items.map((entry) => ({
+        number: entry[2] === undefined ? undefined : Number(entry[2]), text: entry[3],
+      })) });
     } else {
       const paragraph = [line];
       while (index < lines.length && lines[index].trim() && !FENCE.test(lines[index]) && !/^#{1,6}\s/.test(lines[index]) &&
-        !LIST.test(lines[index])) paragraph.push(lines[index++]);
-      blocks.push(<p key={key}>{inline(paragraph.join('\n'), actions)}</p>);
+        !LIST.test(lines[index]) && !startsTable(index)) paragraph.push(lines[index++]);
+      blocks.push({ kind: 'paragraph', text: paragraph.join('\n') });
     }
   }
   return blocks;
+}
+
+export function formatText(text: string, actions?: ChipActions): ReactNode[] {
+  return parseText(text).map((block, key) => {
+    if (block.kind === 'code') return <pre key={key}><code>{block.text}</code></pre>;
+    if (block.kind === 'heading') return <h3 key={key}>{inline(block.text, actions)}</h3>;
+    if (block.kind !== 'list') return <p key={key}>{inline(block.text, actions)}</p>;
+    const start = block.items[0].number;
+    const List = start === undefined ? 'ul' : 'ol';
+    return <List key={key} start={start === 1 ? undefined : start}>{block.items.map(({ number, text }, index) => {
+      const previous = block.items[index - 1]?.number;
+      const jump = index > 0 && number !== undefined && number !== previous && number !== previous! + 1;
+      return <li key={index} value={jump ? number : undefined}>{inline(text, actions)}</li>;
+    })}</List>;
+  });
 }

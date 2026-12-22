@@ -1,0 +1,107 @@
+import { act } from 'react';
+import { afterEach, expect, it } from 'vitest';
+import { mount, roomView } from '../test/harness';
+import { tables } from './strings';
+
+it('has the same keys and placeholders in both tables', () => {
+  expect(Object.keys(tables.ko).sort()).toEqual(Object.keys(tables.en).sort());
+  const placeholders = (text: string) => text.match(/\{\w+\}/g)?.sort() ?? [];
+  for (const [key, english] of Object.entries(tables.en)) {
+    expect(placeholders(tables.ko[key as keyof typeof tables.ko]), key).toEqual(placeholders(english));
+  }
+});
+
+let app: Awaited<ReturnType<typeof mount>> | undefined;
+afterEach(async () => {
+  await app?.unmount();
+  app = undefined;
+});
+
+function memory(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial));
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+}
+
+/** English words left on screen. Names of products, tools and the other language are the same in both. */
+function english(host: HTMLElement) {
+  const found: string[] = [];
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) found.push(node.textContent ?? '');
+  for (const element of host.querySelectorAll('[aria-label], [alt], [title], [placeholder]')) {
+    for (const name of ['aria-label', 'alt', 'title', 'placeholder']) found.push(element.getAttribute(name) ?? '');
+  }
+  return found.join(' ').replace(/GUSTA Hyper|English|Claude|Codex|HTTPS/g, '').match(/[A-Za-z]{2,}/g) ?? [];
+}
+
+const room = { id: 'sample', name: '샘플', state: 'idle', status: '' };
+const answers = {
+  '/api/previews?project=sample': [{ id: 'a', project: 'sample', name: '가', kind: 'branch', url: 'https://example.test/' }],
+  '/api/accounts': [{ tool: 'claude', label: '업무', loggedIn: true, usage: 10 }],
+};
+const view = { ...roomView, name: room.name, title: room.name };
+
+it('switches every visible string and keeps the choice on this device', async () => {
+  const storage = memory();
+  app = await mount({ storage, rooms: [room], answers });
+  await app.click('Settings');
+  expect(app.host.querySelector('h1')!.textContent).toBe('Settings');
+  expect(english(app.host)).toContain('Add');
+  await app.click('한국어');
+  expect(document.documentElement.lang).toBe('ko');
+  expect(app.host.querySelector('h1')!.textContent).toBe('설정');
+  expect(english(app.host)).toEqual([]);
+  await app.open(null);
+  await app.click('계정');
+  expect(app.host.querySelector('h1')!.textContent).toBe('계정');
+  expect(english(app.host)).toEqual([]);
+  await app.open(null);
+  expect(english(app.host)).toEqual([]);
+  await app.open(view);
+  for (const tab of ['대화', '미리보기', '보고서']) {
+    await app.click(tab);
+    expect(english(app.host), tab).toEqual([]);
+  }
+  await app.open({ stream: 'lobby' });
+  expect(english(app.host)).toEqual([]);
+  await app.unmount();
+
+  // The session still says English: the choice made here wins.
+  app = await mount({ storage, rooms: [room] });
+  expect(app.host.querySelector('#rooms-heading')!.textContent).toBe('작업방');
+  await app.click('설정');
+  expect(app.host.querySelector('[aria-pressed="true"]')!.textContent).toBe('한국어');
+});
+
+it('starts in the CLI language and tells each engine the chosen one', async () => {
+  app = await mount({ language: 'ko', rooms: [room] });
+  expect(app.host.querySelector('#rooms-heading')!.textContent).toBe('작업방');
+  await app.open(view);
+  // Nothing tells a room that has no engine yet: that would open one.
+  await app.open(null);
+  await app.click('설정');
+  await app.click('English');
+  expect(app.post).not.toHaveBeenCalled();
+
+  // The first message to it says which language to use.
+  await app.open(view);
+  await act(async () => {
+    app!.store.editDraft(view.stream, 'Check the build');
+    await app!.store.send(view);
+  });
+  expect(app.frames()).toEqual([{ type: 'language', language: 'en' }, { type: 'send', text: 'Check the build' }]);
+
+  // A room that is open hears a switch at once, and a new engine hears it again.
+  app.post.mockClear();
+  await app.frame({ type: 'history', messages: [] });
+  await act(async () => app!.store.setLanguage('ko'));
+  expect(app.post.mock.calls).toEqual([['/api/rooms/sample/frame', { type: 'language', language: 'ko' }]]);
+  app.post.mockClear();
+  await act(async () => app!.store.setLanguage('en'));
+  await app.frame({ type: 'ready' });
+  app.post.mockClear();
+  await act(async () => {
+    app!.store.editDraft(view.stream, 'Again');
+    await app!.store.send(view);
+  });
+  expect(app.frames()).toEqual([{ type: 'language', language: 'en' }, { type: 'send', text: 'Again' }]);
+});

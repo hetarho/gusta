@@ -2,11 +2,19 @@ import {
   HttpError, lobbyStream, roomStream, routes,
   type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
 } from '../api/transport';
+import { readAccounts, type Account } from '../api/accounts';
+import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
-import { emptyConversation, reduceConversation, type Conversation, type InputFrame } from '../chat/reduce';
+import {
+  emptyConversation, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
+} from '../chat/reduce';
+import {
+  DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
+} from '../features/attach/image';
+import { canSave, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import { language, type Language } from '../i18n/strings';
 
-export type View = { stream: string; id?: string; title?: string; report?: string };
+export type View = { stream: string; id?: string; title?: string; report?: string; screen?: 'accounts' | 'settings' };
 export type State = {
   phase: 'loading' | 'unavailable' | 'pair' | 'home';
   lang: Language;
@@ -22,6 +30,15 @@ export type State = {
   sendError: boolean | string;
   conversations: Record<string, Conversation>;
   notices: Notice[];
+  attachments: Record<string, Attachment[]>;
+  /** Images of a stream that are still being fitted. */
+  preparing: Record<string, number>;
+  imageIssues: Record<string, ImageIssue | undefined>;
+  sheet: Sheet | null;
+  previews: Record<string, Preview[]>;
+  previewErrors: Record<string, boolean>;
+  accounts: Account[] | null;
+  accountsError: boolean;
 };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
@@ -33,6 +50,13 @@ export function isSendBlocked(conversation?: Conversation, room?: Room) {
 
 const roomList = (data: Room[] | { rooms: Room[] }) => Array.isArray(data) ? data : data.rooms;
 
+const LANGUAGE_KEY = 'hyper:language';
+// A decision that matches no approval only makes the engine drop the images an unfinished send left staged.
+const DROP_STAGED: InputFrame = { type: 'decision', id: '', approve: false };
+const roomPrefix = roomStream('');
+const framePath = (stream: string) => stream === lobbyStream ? routes.lobbyFrame.path
+  : routes.roomFrame.path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
+
 export function orderRooms(rooms: Room[], unread: State['unread']) {
   const rank = ({ id, state }: Room) => {
     if (state === 'question') return 0;
@@ -42,11 +66,16 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
   return [...rooms].sort((a, b) => rank(a) - rank(b));
 }
 
-export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>) {
+export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>,
+  { prepare = prepareImage, clock = Date.now }: { prepare?: ImagePreparer; clock?: () => number } = {}) {
+  // The language the owner chose on this device wins over the CLI's display language.
+  let chosen = readLanguage();
+  let cliLanguage: Language = 'en';
   let state: State = {
-    phase: 'loading', lang: 'en', connection: 'connecting', rooms: [], view: null,
+    phase: 'loading', lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
-    conversations: {}, notices: [],
+    conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null,
+    previews: {}, previewErrors: {}, accounts: null, accountsError: false,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -56,6 +85,22 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let stopEvents: (() => void) | undefined;
   const statusRequests = new Map<string, symbol>();
   let roomRefresh: { generation: number; pending: boolean; reconnected: boolean } | undefined;
+  // Streams this page opened, and the language each engine was last told (undefined = not sure).
+  const opened = new Set<string>();
+  const told = new Map<string, Language | undefined>();
+  // Streams whose engine may still hold the images of an unfinished send.
+  const staged = new Set<string>();
+  const imageQueues = new Map<string, Promise<void>>();
+  const previewLoads = new Map<string, symbol>();
+  let accountsLoad: symbol | undefined;
+  let lastRequest = 0;
+
+  function readLanguage(): Language | undefined {
+    try {
+      const value = storage?.getItem(LANGUAGE_KEY);
+      return value === 'ko' || value === 'en' ? value : undefined;
+    } catch { return undefined; }
+  }
 
   function set(patch: Partial<State>) {
     state = { ...state, ...patch };
@@ -96,17 +141,26 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     disconnect();
     cursor = 0;
     results.clear();
+    for (const collection of [opened, told, staged, imageQueues, previewLoads]) collection.clear();
+    accountsLoad = undefined;
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
-      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [] });
+      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
+      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
+      accounts: null, accountsError: false });
   }
 
   function onEvent(event: HyperEvent) {
     cursor = event.id;
     if (event.kind === 'rooms') void refreshRooms();
+    if (event.kind === 'previews') onPreviews(event.data);
+    if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
       set({ conversations: { ...state.conversations, [stream]: conversation } });
+      // A new engine speaks the CLI's language again.
+      if (data.type === 'ready') told.delete(stream);
+      if (state.sheet?.stream === stream) onSheetFrame(data, conversation);
     }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
       addNotices([event]);
@@ -198,7 +252,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         if (connection === 'lost') statusRequests.clear();
         const reconnected = connection === 'online' && state.connection === 'lost';
         set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
-        if (reconnected) void refreshRooms(true);
+        if (reconnected) {
+          // The server can have restarted, with new engines.
+          for (const stream of told.keys()) told.set(stream, undefined);
+          void refreshRooms(true);
+        }
       }
     });
     if (current !== generation) disconnect();
@@ -224,7 +282,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     try {
       const session = await transport.get<Session>(routes.session.path);
       if (current !== generation) return;
-      set({ lang: language(session.language) });
+      cliLanguage = language(session.language);
+      set({ lang: chosen ?? cliLanguage });
       if (session.paired) await loadHome(current);
       else unpair();
     } catch (error) {
@@ -250,9 +309,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  const framePath = (view: View) => view.id
-    ? routes.roomFrame.path.replace(':id', encodeURIComponent(view.id)) : routes.lobbyFrame.path;
-
   async function refreshRunStatus() {
     const view = state.view;
     if (!view?.id || state.connection !== 'online' || statusRequests.has(view.stream)) return;
@@ -263,7 +319,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const request = Symbol();
     statusRequests.set(view.stream, request);
     try {
-      await transport.post(framePath(view), { type: 'runStatus' });
+      await transport.post(framePath(view.stream), { type: 'runStatus' });
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -273,13 +329,45 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  async function postFrame(view: View, frame: InputFrame) {
+  // Posts one frame outside the composer: no send lock and no composer error.
+  async function deliver(stream: string, frame: InputFrame) {
+    if (state.phase !== 'home') return false;
+    const current = generation;
+    try {
+      await transport.post(framePath(stream), frame);
+      return current === generation;
+    } catch (error) {
+      if (current === generation && error instanceof HttpError && error.status === 401) unpair();
+      return false;
+    }
+  }
+
+  // Best effort: the engine's own notices and previews follow the chosen language.
+  async function tell(stream: string) {
+    const lang = state.lang;
+    const current = generation;
+    if (await deliver(stream, { type: 'language', language: lang }) && current === generation) told.set(stream, lang);
+  }
+
+  const postFrame = (view: View, frame: InputFrame) => postFrames(view, [frame]);
+
+  async function postFrames(view: View, frames: InputFrame[]) {
     if (state.phase !== 'home' || state.connection !== 'online' || state.sending) return false;
     const current = generation;
+    const { stream } = view;
+    const sends = frames.some(({ type }) => type === 'send');
     set({ sending: true, sendError: false });
     try {
-      await transport.post(framePath(view), frame);
-      return current === generation;
+      if (sends && (told.has(stream) ? told.get(stream) !== state.lang : state.lang !== cliLanguage)) await tell(stream);
+      if (current !== generation) return false;
+      const queue = sends && staged.has(stream) ? [DROP_STAGED, ...frames] : frames;
+      if (queue.some(({ type }) => type === 'attach')) staged.add(stream);
+      for (const frame of queue) {
+        await transport.post(framePath(stream), frame);
+        if (current !== generation) return false;
+      }
+      if (sends) staged.delete(stream);
+      return true;
     } catch (error) {
       if (current !== generation) return false;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -298,22 +386,197 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  /** Resolves to whether the message was posted. */
   async function send(view: View) {
-    const draft = state.drafts[view.stream] ?? '';
-    const conversation = state.conversations[view.stream];
+    const { stream } = view;
+    const draft = state.drafts[stream] ?? '';
+    const images = state.attachments[stream] ?? [];
+    const text = draft.trim();
+    const conversation = state.conversations[stream];
     const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
-    if (!draft.trim() || (view.id && !room) || isSendBlocked(conversation, room)) return;
-    if (await postFrame(view, { type: 'send', text: draft.trim() }) && state.drafts[view.stream] === draft) {
-      editDraft(view.stream, '');
+    if ((!text && !images.length) || state.preparing[stream] || (view.id && !room) || isSendBlocked(conversation, room)) return false;
+    if (images.length && text.startsWith('/')) {
+      setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
+      return false;
     }
+    const frames: InputFrame[] = images.map(({ mediaType, data }, index) => ({ type: 'attach', index, mediaType, data }));
+    frames.push({ type: 'send', text, ...(images.length ? { images: images.length } : {}) });
+    if (!await postFrames(view, frames)) return false;
+    if (state.drafts[stream] === draft) editDraft(stream, '');
+    if (images.length) {
+      set({ attachments: { ...state.attachments, [stream]: (state.attachments[stream] ?? []).filter((image) => !images.includes(image)) } });
+      setImageIssue(stream);
+    }
+    return true;
   }
 
   function editDraft(stream: string, text: string) {
     set({ drafts: { ...state.drafts, [stream]: text } });
   }
 
+  function restoreDraft(stream: string, text: string) {
+    const draft = state.drafts[stream] ?? '';
+    if (!draft.includes(text)) editDraft(stream, draft.trim() ? `${draft}\n${text}` : text);
+  }
+
+  const imageLimit = (stream: string) => state.conversations[stream]?.images ?? DEFAULT_IMAGE_LIMIT;
+
+  function setImageIssue(stream: string, issue?: ImageIssue) {
+    set({ imageIssues: { ...state.imageIssues, [stream]: issue } });
+  }
+
+  function addImages(stream: string, files: readonly Blob[]) {
+    if (!files.length || state.phase !== 'home') return Promise.resolve();
+    const current = generation;
+    set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 0) + files.length } });
+    setImageIssue(stream);
+    // One file at a time, so successive picks cannot pass the count limit together.
+    const run = (imageQueues.get(stream) ?? Promise.resolve()).then(async () => {
+      for (const file of files) {
+        const limit = imageLimit(stream);
+        const full = () => (state.attachments[stream]?.length ?? 0) >= limit.count;
+        const result = full() ? undefined : await prepare(file, limit).catch(() => ({ refused: 'type' as const }));
+        if (current !== generation) return;
+        if (result && 'refused' in result) setImageIssue(stream, { kind: result.refused, limit });
+        else if (!result || full()) setImageIssue(stream, { kind: 'count', limit });
+        else set({ attachments: { ...state.attachments, [stream]: [...state.attachments[stream] ?? [], result.image] } });
+        set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 1) - 1 } });
+      }
+    });
+    imageQueues.set(stream, run);
+    return run;
+  }
+
+  function removeImage(stream: string, index: number) {
+    set({ attachments: { ...state.attachments, [stream]: (state.attachments[stream] ?? []).filter((_, at) => at !== index) } });
+    setImageIssue(stream);
+  }
+
+  function setLanguage(lang: Language) {
+    if (lang === state.lang) return;
+    chosen = lang;
+    try { storage?.setItem(LANGUAGE_KEY, lang); } catch { /* Keep the choice for this page. */ }
+    set({ lang });
+    // Only streams that have an engine: telling another room would open one.
+    for (const stream of new Set([...told.keys(), ...[...opened].filter((stream) => state.conversations[stream])])) void tell(stream);
+  }
+
+  function dismissSuggestion(stream: string) {
+    const conversation = state.conversations[stream];
+    if (conversation?.suggestion) {
+      set({ conversations: { ...state.conversations, [stream]: { ...conversation, suggestion: undefined } } });
+    }
+  }
+
+  const nextRequest = () => lastRequest = Math.max(clock(), lastRequest + 1);
+
+  function failSheet(request: number) {
+    if (state.sheet?.pending === request) set({ sheet: { ...state.sheet, pending: undefined, phase: 'editing', error: 'setupError' } });
+  }
+
+  async function openSetup(view: View, suggestion: SettingSuggestion) {
+    if (state.sheet || state.connection !== 'online') return;
+    const request = nextRequest();
+    set({ sheet: openSheet(view.stream, view.stream === lobbyStream, suggestion, request) });
+    if (!await deliver(view.stream, { type: 'setup', request })) failSheet(request);
+  }
+
+  function editSheet(patch: Partial<Pick<Sheet, 'policy' | 'level' | 'global'>>) {
+    if (state.sheet?.phase === 'editing') set({ sheet: { ...state.sheet, ...patch, error: undefined } });
+  }
+
+  // Cancel returns the request to the composer. A request that already ran again stays where it went.
+  function closeSheet() {
+    const sheet = state.sheet;
+    if (!sheet) return;
+    set({ sheet: null });
+    if (sheet.phase !== 'saved') restoreDraft(sheet.stream, sheet.suggestion.request);
+  }
+
+  async function runAgain(stream: string, message: string) {
+    dismissSuggestion(stream);
+    const view = { stream, ...(stream === lobbyStream ? {} : { id: stream.slice(roomPrefix.length) }) };
+    if (await postFrames(view, [{ type: 'send', text: message }])) return;
+    restoreDraft(stream, message);
+    if (state.sheet?.stream === stream) set({ sheet: { ...state.sheet, error: 'requestReturned' } });
+  }
+
+  async function saveSheet() {
+    const sheet = state.sheet;
+    if (!sheet || !canSave(sheet)) return;
+    const message = followUp(state.lang, sheet);
+    if (message.length > MESSAGE_LENGTH) return set({ sheet: { ...sheet, error: 'tooLong' } });
+    // Only the coordinator changes the policy: one message carries the change and the request.
+    if (!changes(sheet).scope) {
+      set({ sheet: null });
+      return runAgain(sheet.stream, message);
+    }
+    const request = nextRequest();
+    set({ sheet: { ...sheet, message, phase: 'saving', pending: request, error: undefined } });
+    const save = { type: 'saveSetup', request, yammyLevel: sheet.level, global: sheet.global } as const;
+    if (!await deliver(sheet.stream, save)) failSheet(request);
+  }
+
+  function onSheetFrame(frame: ChatFrame, conversation: Conversation) {
+    const sheet = state.sheet;
+    if (!sheet) return;
+    // A turn or a run started elsewhere takes the composer, so the sheet gives the request back.
+    const taken = frame.type === 'start' || (frame.type === 'run' && frame.state === 'working');
+    if (taken && (sheet.phase === 'loading' || sheet.phase === 'editing')) return closeSheet();
+    if (frame.type !== 'setup' || !conversation.setup) return;
+    const next = receiveSetup(sheet, conversation.setup);
+    set({ sheet: next.sheet });
+    if (next.saved) void runAgain(next.sheet.stream, next.sheet.message ?? next.sheet.suggestion.request);
+  }
+
+  async function loadPreviews(project: string) {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = Symbol();
+    previewLoads.set(project, request);
+    const latest = () => current === generation && previewLoads.get(project) === request;
+    try {
+      const data = await transport.get(`${routes.previews.path}?project=${encodeURIComponent(project)}`);
+      if (!latest()) return;
+      const open = readPreviews(data);
+      set({
+        previewErrors: { ...state.previewErrors, [project]: !open },
+        ...(open ? { previews: { ...state.previews, [project]: mergePreviews(state.previews[project] ?? [], open) } } : {}),
+      });
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ previewErrors: { ...state.previewErrors, [project]: true } });
+    }
+  }
+
+  function onPreviews(data: unknown) {
+    const change = readPreviewChange(data);
+    // Only a project whose list was asked for: replayed history would show long-gone previews.
+    if (!change || !previewLoads.has(change.project)) return;
+    const rows = applyPreviewChange(state.previews[change.project] ?? [], change);
+    set({ previews: { ...state.previews, [change.project]: rows } });
+    void loadPreviews(change.project);
+  }
+
+  async function loadAccounts() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = accountsLoad = Symbol();
+    try {
+      const accounts = readAccounts(await transport.get(routes.accounts.path));
+      if (current !== generation || accountsLoad !== request) return;
+      set(accounts ? { accounts, accountsError: false } : { accountsError: true });
+    } catch (error) {
+      if (current !== generation || accountsLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ accountsError: true });
+    }
+  }
+
   return {
-    start, pair, send, editDraft, postFrame, loadReport,
+    start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
+    openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts,
     stop() { generation++; disconnect(); },
     getState: () => state,
     subscribe(listener: () => void) {
@@ -321,7 +584,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       return () => { listeners.delete(listener); };
     },
     navigate(view: View | null) {
-      if (view) markRead(view.stream);
+      if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
+      if (view && !view.screen) {
+        markRead(view.stream);
+        opened.add(view.stream);
+      }
       set({ view, sendError: false });
       updateUnread();
       if (view?.stream === lobbyStream) void loadNotices();
