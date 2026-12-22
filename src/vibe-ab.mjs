@@ -258,7 +258,7 @@ async function sessionOptions(ctx, options, deps) {
   const provider = route.tool
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
   const settings = (await readSettings({ root: ctx.root })).values
-  return { provider, model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
+  return { provider, ...(route.account ? { account: route.account } : {}), model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
     ...(settings['usage-measurement'] ? { measurementRuntime: ctx.runtime } : {}),
     flags: await (deps.flags ?? providerFlags)(provider, { env: options.env ?? process.env }) }
 }
@@ -269,7 +269,7 @@ async function headless(execute, session, { role, tree, prompt, log, subject, pa
   const cwd = tree.path
   const started = Date.now()
   const measurementRun = session.measurementRuntime ? usageRun(true, session.measurementRuntime) : null
-  const job = { schemaVersion: 1, role, workspace: cwd, prompt, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const job = { schemaVersion: 1, role, workspace: cwd, ...(session.account ? { account: session.account } : {}), prompt, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   await mkdir(path.dirname(log), { recursive: true })
   const promptPath = log.replace(/\.log$/, '.prompt.md')
   const { usageMeasurement, ...promptJob } = job
@@ -657,7 +657,7 @@ async function benchRun(ctx, record, name, session, deps, { task, command, round
   const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim(), before = await untracked(cwd)
   const log = fileOf(ctx, record.slug, `${name}-bench-${round + 1}.log`), started = Date.now()
   const measurementRun = usageRun(true, dirOf(ctx, record.slug))
-  const job = { schemaVersion: 1, role: 'bench', workspace: cwd, prompt: task, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, usageMeasurement: measurementRun }
+  const job = { schemaVersion: 1, role: 'bench', workspace: cwd, ...(session.account ? { account: session.account } : {}), prompt: task, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, usageMeasurement: measurementRun }
   const file = await open(log, 'w', 0o600)
   let outcome = 'failed', error, passed = null, measurement = null
   try {

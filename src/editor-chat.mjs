@@ -51,7 +51,7 @@ export async function checkChatFolder(requested, cwd) {
 
 // `instructions`: the coordinator's whole role as text. It replaces the GUSTA entry skill and the project rules, and
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access, instructions, language = 'en', conversation: requested, deps = {} }) {
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, limitsDirectory, access, instructions, language = 'en', conversation: requested, deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const workspace = instructions ? { targetRoot: await realpath(targetRoot), git: null } : await inspectWorkspace({ targetRoot })
@@ -91,7 +91,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
+  const chat = embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby, limitsDirectory, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -264,7 +264,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       text = await chat.turn(line, signal, message.expectedDecision, images)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
-        else await conversation.append({ user: line, answer: text, provider, history: chat.history })
+        else await conversation.append({ user: line, answer: text, provider: chat.provider, history: chat.history })
         send({ type: 'history', updated: true, ...await conversation.snapshot() })
       }
       setting = await suggested()

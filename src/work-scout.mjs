@@ -40,7 +40,7 @@ export async function workScout(options = {}, injected = {}) {
     const route = await sessionRoute({ ...options, provider: name, model: options.models?.[plans.length] ?? options.model }, 'scout', routing)
     const provider = route.tool
     const flags = await deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
-    plans.push({ slot: plans.length + 1, provider, model: route.model ?? null, ...(route.effort ? { effort: route.effort } : {}), flags })
+    plans.push({ slot: plans.length + 1, provider, model: route.model ?? null, ...(route.account ? { account: route.account } : {}), ...(route.effort ? { effort: route.effort } : {}), flags })
   }
   const timeLeft = () => {
     if (options.signal?.aborted) throw new SkillPackageError('탐색이 중단됐습니다.')
@@ -51,7 +51,7 @@ export async function workScout(options = {}, injected = {}) {
   const slots = plans.map(({ flags, ...slot }) => slot)
   const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
   if (options.dryRun) return { ...group, dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
-  const run = ({ slot, provider, model, effort, flags }) => runScout({ provider, model, effort, flags, workspace, prompt: options.prompts?.[slot - 1] ?? prompt, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
+  const run = ({ slot, provider, model, effort, account, flags }) => runScout({ provider, model, effort, account, flags, workspace, prompt: options.prompts?.[slot - 1] ?? prompt, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
   if (!multi) return run(plans[0])
   let next = 0
   async function take() {
@@ -73,11 +73,11 @@ export async function workScout(options = {}, injected = {}) {
   return { ...group, ok: slots.every(slot => slot.ok), ms: deps.now() - started }
 }
 
-async function runScout({ provider, model, effort, flags, workspace, prompt, settings, inspected, env, signal, budget, deps }) {
+async function runScout({ provider, model, effort, account, flags, workspace, prompt, settings, inspected, env, signal, budget, deps }) {
   const started = deps.now()
   const measuredWorkspace = settings['usage-measurement'] ? inspected : null
   const measurementRun = measuredWorkspace ? usageRun(true, measuredWorkspace.git ? runtimeRoot(measuredWorkspace) : path.join(workspace, '.tmp/gusta/v1')) : null
-  const job = { schemaVersion: 1, role: 'scout', workspace, prompt, timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const job = { schemaVersion: 1, role: 'scout', workspace, ...(account ? { account } : {}), prompt, timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   let result, failure
   let measurement
   // Provider progress stays out of the returned JSON; only a short failure tail is kept.

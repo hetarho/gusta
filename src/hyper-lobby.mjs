@@ -1,10 +1,16 @@
+import { accounts } from './accounts.mjs'
+import { agentCatalog, chatAccountCache } from './agent-catalog.mjs'
+import { routeAgent } from './agent-route.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
 // The lobby: the owner's one conversation with the hyper orchestrator (HYPER-2, HYPER-3).
 import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
 import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
-import { CONTRACT } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
+import { accountKey, activeLimits, limitBlocks, limitKey, limitsRuntime, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage } from './ui-language.mjs'
 
@@ -24,7 +30,34 @@ export function lobbyProvider(configured, { policy, tools }) {
   return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
 }
 
-export function create({ env, root, journal, deps = {} }) {
+const lobbyLimitsDirectory = env => path.join(hyperStateDir(env), 'lobby')
+
+export async function accountUsage({ env = process.env, services, deps = {} }) {
+  const { limitsRuntime: runtime = limitsRuntime, readLimits: read = readLimits } = deps
+  const projects = await services?.projects?.list() ?? []
+  const stores = await Promise.all([
+    ...projects.map(async ({ root }) => {
+      const directory = await runtime(root)
+      return directory ? read(directory) : null
+    }),
+    read(lobbyLimitsDirectory(env)),
+  ])
+  const usage = Object.create(null), limits = new Map()
+  const time = entry => Date.parse(entry.at ?? entry.since ?? entry.resetAt)
+  for (const store of stores) {
+    for (const [key, entry] of Object.entries(store?.usage ?? {})) {
+      const id = key.includes('/') ? key : accountKey(key)
+      if (!usage[id] || time(entry) >= time(usage[id])) usage[id] = entry
+    }
+    for (const entry of store?.entries ?? []) {
+      const id = limitKey(entry), previous = limits.get(id)
+      if (!previous || time(entry) >= time(previous)) limits.set(id, entry)
+    }
+  }
+  return { usage, entries: [...limits.values()] }
+}
+
+export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
   const { editorChat: openChat = editorChat, readSetup: setup = readSetup } = deps
   let opening = null, engine = null, working = false, disposed = false
 
@@ -33,13 +66,40 @@ export function create({ env, root, journal, deps = {} }) {
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
   }
+  let setupRead, checkSignIn = false
+  const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))
+  const cleaned = { ...env }
+  for (const key of NOT_INHERITED) delete cleaned[key]
+  async function select(failed) {
+    const env = cleaned
+    const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps })])
+    const now = clock()
+    const policy = policyFromSettings(settings)
+    const entries = accounts()
+    const held = activeLimits(limits, now)
+    if (failed) checkSignIn = true
+    if (entries.length || policy.excludedAccounts?.length || held.length || checkSignIn) {
+      const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
+      const scopedPolicy = { ...policy, tools }
+      const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
+      const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) =>
+        routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...blocked, ...signedOut] }).chosen)
+      if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
+      return { route, values }
+    }
+    const choices = await (setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error }))
+    const tools = choices.tools.map(entry => {
+      const percent = usageShare(limits, entry.tool, now)
+      return { ...entry, usage: percent === null ? null : { percent } }
+    })
+    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) }, values }
+  }
   async function open() {
-    const cleaned = { ...env }
-    for (const key of NOT_INHERITED) delete cleaned[key]
-    const [{ values }, choices, skill, language] = await Promise.all([readSettings({ root }), setup({ root, env: cleaned }),
+    const [{ route, values }, skill, language] = await Promise.all([select(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: lobbyProvider(values.orchestrator, choices), access: values['permission-mode'] })
+      provider: route.tool, account: route.account, selectRoute: async failed => (await select(failed)).route,
+      lobby: true, limitsDirectory: lobbyLimitsDirectory(cleaned), access: values['permission-mode'] })
     if (disposed) opened.dispose()
     return engine = opened
   }

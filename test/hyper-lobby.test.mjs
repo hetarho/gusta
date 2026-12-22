@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { skillBody } from '../src/agent-adapter.mjs'
+import { addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { embeddedChat } from '../src/embedded-chat.mjs'
+import { hyperStateDir } from '../src/hyper-contract.mjs'
+import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
@@ -130,3 +134,232 @@ test('the real engine opens on a folder that is not a Git repository, gives the 
   assert.equal(second.prompt, 'User: /gusta-yammy shop')
   assert.ok(second.args.includes('--resume'))
 })
+
+test('lobby uses the newest project observation and an unobserved tool stays eligible', async t => {
+  const now = Date.now(), opened = []
+  const { root } = await lobby(t)
+  const projects = [{ root: path.join(root, 'older') }, { root: path.join(root, 'newer') }]
+  for (const [{ root: project }, percent, at] of [[projects[0], 10, now - 1000], [projects[1], 95, now]]) {
+    await mkdir(project)
+    await writeFile(path.join(project, 'limits.json'), JSON.stringify({
+      schemaVersion: 1, entries: [], usage: { 'claude/default': { percent, at: new Date(at).toISOString() } },
+    }))
+  }
+  const service = create({
+    root, clock: () => now, journal: { append() {} }, services: { projects: { list: async () => projects } },
+    deps: { limitsRuntime: async root => root, readSetup: async () => setup,
+      editorChat: async ({ provider }) => { opened.push(provider); return { async receive() {}, dispose() {} } } },
+  })
+  t.after(() => service.dispose())
+  await service.receive({ type: 'send', text: 'hello' })
+  assert.deepEqual(opened, ['codex'])
+})
+
+test('lobby starts a fresh native session with saved history when its account switches', async t => {
+  const { root } = await lobby(t)
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await addAccount('claude', 'backup')
+  let percent = 10, catalogs = 0
+  let answer
+  const answered = () => new Promise(resolve => { answer = resolve })
+  const service = create({
+    root, env,
+    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) } },
+    services: { projects: { list: async () => [{ root }] } },
+    deps: {
+      limitsRuntime: async () => root,
+      readLimits: async () => ({ entries: [], usage: { 'claude/default': { percent, at: new Date().toISOString() } } }),
+      readSetup: async () => setup,
+      agentCatalog: async () => { catalogs++; return buildCatalog({
+        claude: { installed: true, loggedIn: true, accounts: [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }] },
+      }) },
+    },
+  })
+  t.after(() => service.dispose())
+  for (const text of ['first turn', 'second turn', 'third turn']) {
+    const done = answered()
+    await service.receive({ type: 'send', text })
+    assert.equal((await done).error, false)
+    percent = 95
+  }
+  assert.equal(catalogs, 1)
+  const [first, second, third] = await calls()
+  assert.ok(!first.args.includes('--resume'))
+  assert.ok(!second.args.includes('--resume'))
+  assert.match(second.prompt, /Prior conversation.*first turn/)
+  assert.ok(third.args.includes('--resume'))
+  assert.equal(third.prompt, 'User: third turn')
+})
+
+test('lobby records a provider limit in its own state and routes around it after restart', { timeout: 5000 }, async t => {
+  const { root } = await lobby(t)
+  const backup = await addAccount('claude', 'backup')
+  const bin = path.join(root, 'bin'), project = path.join(root, 'project')
+  await mkdir(bin)
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+  await recordUsage(project, { tool: 'claude', percent: 15, at: '2020-01-01T00:00:00.000Z' })
+  const original = await readFile(limitsFile(project), 'utf8')
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+fs.readFileSync(0)
+if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
+  console.log(JSON.stringify({ type:'result', subtype:'success', session_id:'fixture', result:'backup answered' }))
+} else {
+  console.log(JSON.stringify({ type:'rate_limit_event', rate_limit_info:{status:'rejected',rateLimitType:'five_hour',unifiedWindows:{five_hour:{utilization:1}}} }))
+  process.exitCode = 1
+}
+`, { mode: 0o755 })
+  let answer
+  const context = {
+    root, env, services: { projects: { list: async () => [{ root: project }] } },
+    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) } },
+    deps: {
+      limitsRuntime: async directory => directory,
+      agentCatalog: async () => buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
+        { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true },
+      ] } }),
+    },
+  }
+  async function turn() {
+    const service = create(context)
+    try {
+      const finished = new Promise(resolve => { answer = resolve })
+      await service.receive({ type: 'send', text: 'Go' })
+      return await finished
+    } finally { service.dispose() }
+  }
+  assert.equal((await turn()).error, true)
+  const stored = await readLimits(path.join(hyperStateDir(env), 'lobby'))
+  assert.deepEqual(stored.entries.map(({ tool, account, reason }) => [tool, account, reason]), [['claude', 'default', 'usage-limit']])
+  assert.equal(stored.usage['claude/default'].percent, 100)
+  assert.equal((await turn()).text, 'backup answered')
+  assert.equal(await readFile(limitsFile(project), 'utf8'), original)
+})
+
+function accountTurn(t, kind, { root, env, directory }, agentCatalog) {
+  if (kind === 'room') {
+    const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory })
+    return () => chat.turn('Go', new AbortController().signal)
+  }
+  let answer
+  const service = create({
+    root, env,
+    journal: { append(stream, event, data) { if (data.type === 'answer' || data.type === 'fatal') answer(data) } },
+    deps: { readSetup: async () => setup, agentCatalog },
+  })
+  t.after(() => service.dispose())
+  return async () => {
+    const finished = new Promise(resolve => { answer = resolve })
+    await service.receive({ type: 'send', text: 'Go' })
+    const result = await finished
+    if (result.error || result.type === 'fatal') throw new Error(result.text)
+    return result.text
+  }
+}
+
+test('fixed room chat applies family limits to the selected model and leaves family-only refusals to the CLI', async t => {
+  const { root } = await lobby(t)
+  const backup = await addAccount('claude', 'backup')
+  const directory = path.join(root, 'limits')
+  const bin = path.join(root, 'bin')
+  await mkdir(bin)
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const args = process.argv.slice(2)
+if (args[0] === 'auth') console.log(JSON.stringify({ loggedIn: true }))
+else {
+  const account = process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)} ? 'backup' : 'default'
+  const model = args.includes('--model') ? args[args.indexOf('--model') + 1] : 'configured'
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture', result: account + '/' + model }))
+}
+`, { mode: 0o755 })
+  const turn = model => embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory, model })
+    .turn('Go', new AbortController().signal)
+  const limit = (account, family) => recordLimit(directory, { kind: 'usage-limit', tool: 'claude', account, family })
+
+  await limit('default', 'opus')
+  assert.equal(await turn('sonnet'), 'default/sonnet')
+  assert.equal(await turn('opus'), 'backup/opus')
+  await limit('backup', 'opus')
+  assert.equal(await turn('opus'), 'default/opus')
+  assert.equal(await turn(), 'default/configured')
+  await limit('default')
+  assert.equal(await turn(), 'backup/configured')
+  await limit('backup')
+  await assert.rejects(turn(), /No account is available/)
+})
+
+for (const kind of ['lobby', 'room']) {
+  test(`${kind} rechecks sign-in between turns and routes away from authentication failures`, { timeout: 5000 }, async t => {
+    const { root } = await lobby(t)
+    const backup = await addAccount('claude', 'backup')
+    const state = path.join(root, 'backup-status')
+    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const bin = path.join(root, 'bin')
+    await mkdir(bin)
+    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+    await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+const backup = process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}
+const status = fs.readFileSync(${JSON.stringify(state)}, 'utf8')
+if (process.argv[2] === 'auth') {
+  console.log(JSON.stringify({ loggedIn: !backup || status !== 'signed-out' }))
+} else if (backup && status !== 'signed-in') {
+  console.log(JSON.stringify({ type: 'result', subtype: 'error', is_error: true, api_error_status: 401 }))
+  process.exitCode = 1
+} else {
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture', result: backup ? 'backup' : 'default' }))
+}
+`, { mode: 0o755 })
+
+    const turn = accountTurn(t, kind, { root, env, directory }, async () => {
+      const status = await readFile(state, 'utf8')
+      return buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
+        { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: status !== 'signed-out' },
+      ] } })
+    })
+
+    await writeFile(state, 'signed-out')
+    assert.equal(await turn(), 'default')
+    await recordUsage(directory, { tool: 'claude', percent: 95 })
+    await writeFile(state, 'signed-in')
+    assert.equal(await turn(), 'backup')
+    // The status command still reports signed-in when the provider rejects the credential.
+    await writeFile(state, 'expired')
+    await assert.rejects(turn(), /could not finish/)
+    assert.equal(await turn(), 'default')
+    assert.equal(await turn(), 'default')
+    await writeFile(state, 'signed-out')
+    assert.equal(await turn(), 'default')
+    await writeFile(state, 'signed-in')
+    assert.equal(await turn(), 'backup')
+    assert.deepEqual((await readLimits(directory)).entries, [])
+  })
+
+  test(`${kind} leaves a single default CLI usable after authentication failure with unreadable status`, { timeout: 5000 }, async t => {
+    const { root } = await lobby(t)
+    const state = path.join(root, 'status')
+    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const bin = path.join(root, 'bin')
+    await mkdir(bin)
+    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH }
+    await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+if (process.argv[2] === 'auth') console.log('{}')
+else if (fs.readFileSync(${JSON.stringify(state)}, 'utf8') === 'expired') {
+  console.log(JSON.stringify({ type: 'result', subtype: 'error', is_error: true, api_error_status: 401 }))
+  process.exitCode = 1
+} else {
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture', result: 'default' }))
+}
+`, { mode: 0o755 })
+    const turn = accountTurn(t, kind, { root, env, directory }, async () =>
+      buildCatalog({ claude: { installed: true, loggedIn: null, accounts: [{ label: 'default', loggedIn: null }] } }))
+    await writeFile(state, 'expired')
+    await assert.rejects(turn(), /could not finish/)
+    await assert.rejects(turn(), /could not finish/)
+    await writeFile(state, 'signed-in')
+    assert.equal(await turn(), 'default')
+    assert.equal(await turn(), 'default')
+  })
+}

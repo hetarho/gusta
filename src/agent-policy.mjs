@@ -27,20 +27,30 @@ export const acceptsPolicy = (value) => typeof value === 'string' && value.lengt
 
 export const policyDigest = (text) => createHash('sha256').update(text.trim()).digest('hex').slice(0, 12)
 
+const accountSuffix = (items = []) => items.length ? ` accounts:${items.map(item => '-' + item).join(',')}` : ''
+const validAccount = (item) => {
+  const [tool, label, extra] = item.split('/')
+  return extra === undefined && AGENT_TOOLS.includes(tool) && /^[a-z0-9-]{1,24}$/.test(label ?? '')
+}
+
 // `codex,claude switch:90 text:3f2a9c1be04d`. switch:- = no switch at a usage percentage.
 export function parseRoute(value) {
-  const match = typeof value === 'string' && value.match(/^([a-z,]+) switch:(-|100|[1-9]\d?) text:([0-9a-f]{12})$/)
+  const match = typeof value === 'string' && value.match(/^([a-z,]+) switch:(-|100|[1-9]\d?) text:([0-9a-f]{12})(?: accounts:(-[a-z0-9/,-]+))?$/)
   const tools = match && agentList(match[1])
-  return tools ? { tools, switchAt: match[2] === '-' ? null : Number(match[2]), digest: match[3] } : null
+  if (!tools) return null
+  const excludedAccounts = match[4]?.split(',').map(item => item.startsWith('-') ? item.slice(1) : '') ?? []
+  if (!excludedAccounts.every(validAccount) || new Set(excludedAccounts).size !== excludedAccounts.length) return null
+  return { tools, switchAt: match[2] === '-' ? null : Number(match[2]), digest: match[3], ...(excludedAccounts.length ? { excludedAccounts } : {}) }
 }
-export const formatRoute = ({ tools, switchAt }, text) => `${tools.join(',')} switch:${switchAt ?? '-'} text:${policyDigest(text)}`
+export const formatRoute = ({ tools, switchAt, excludedAccounts }, text) => `${tools.join(',')} switch:${switchAt ?? '-'} text:${policyDigest(text)}${accountSuffix(excludedAccounts)}`
 
 export function resolvePolicy({ agents, route } = {}) {
   const text = typeof agents === 'string' && !['', '?'].includes(agents.trim()) ? agents.trim() : DEFAULT_AGENTS_POLICY
   const list = agentList(text)
-  if (list) return { text, tools: list, switchAt: null, source: 'list' }
   const saved = parseRoute(route)
-  if (saved?.digest === policyDigest(text)) return { text, tools: saved.tools, switchAt: saved.switchAt, source: 'route' }
+  const exclusions = saved?.digest === policyDigest(text) && saved.excludedAccounts ? { excludedAccounts: saved.excludedAccounts } : {}
+  if (list) return { text, tools: list, switchAt: null, source: 'list', ...exclusions }
+  if (saved?.digest === policyDigest(text)) return { text, tools: saved.tools, switchAt: saved.switchAt, source: 'route', ...exclusions }
   const fallback = { text, tools: [...DEFAULT_ROUTE.tools], switchAt: DEFAULT_ROUTE.switchAt }
   return text === DEFAULT_AGENTS_POLICY ? { ...fallback, source: 'default' } : { ...fallback, source: 'stale', warning: STALE }
 }
@@ -52,4 +62,4 @@ export function policyFromSettings(entries) {
 }
 
 // Changes whenever the policy or what it routes to changes.
-export const policyStamp = ({ source, text, tools, switchAt }) => `${source}:${policyDigest(text)}:${tools.join(',')}:${switchAt ?? '-'}`
+export const policyStamp = ({ source, text, tools, switchAt, excludedAccounts }) => `${source}:${policyDigest(text)}:${tools.join(',')}:${switchAt ?? '-'}${accountSuffix(excludedAccounts)}`
