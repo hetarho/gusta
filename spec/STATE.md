@@ -34,7 +34,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T024 | Show the policy sheet, the Yammy run band and its summary card in Chat | ARCH | T022 T023 | todo |
 | T026 | Update the CLI, autopilot and design notes for the agents policy and the single Chat session | ARCH | T018 T019 T022 | todo |
 
 ## work
@@ -47,6 +46,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T024
 - gusta-implement-task T026
 - inspect work board for remaining tasks
