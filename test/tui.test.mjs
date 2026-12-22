@@ -7,6 +7,8 @@ import test from 'node:test'
 import { createMenu as terminalMenu } from '../src/tui-model.mjs'
 import { handleKey, renderMenu, runTUI, refreshPage } from '../src/tui.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
+import { setupQuestions } from '../src/onboarding.mjs'
+import { DEFAULT_AGENTS_POLICY } from '../src/agent-policy.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
 
@@ -79,6 +81,26 @@ test('menu edits the intended scope, follows inheritance and keeps Codex inside 
   assert.doesNotMatch(ui.page.content, /답변입니다/)
   await ui.page.submit('새 질문')
   assert.equal((await calls())[2].args.includes('resume'), false)
+})
+
+test('onboarding offers the default policy and tool lists, never `?`', async t => {
+  await project(t)
+  const agents = (await setupQuestions(en => en)).find(question => question.key === 'agents')
+  assert.deepEqual(agents.choices, [DEFAULT_AGENTS_POLICY, 'claude', 'codex', 'agy', 'claude,codex', 'codex,claude', 'claude,codex,agy'])
+  assert.equal(agents.labels[DEFAULT_AGENTS_POLICY], 'Default policy')
+  assert.equal((await setupQuestions((en, ko) => ko)).find(question => question.key === 'agents').labels[DEFAULT_AGENTS_POLICY], '기본 정책')
+})
+
+test('the terminal home names the default policy, keeps a tool list and cuts other text', () => {
+  const home = (agents, staleAgents) => renderMenu({ tool: 'codex', location: 'w', page: { kind: 'home', items: [] },
+    summary: { installed: [], recent: [], agents, staleAgents } }, { columns: 200, rows: 32, color: false })
+  for (const agents of ['?', DEFAULT_AGENTS_POLICY]) assert.match(home(agents), /Agents  Default policy/)
+  assert.match(home('claude,codex'), /Agents  claude,codex/)
+  const text = 'Use codex for code and claude for review. ' + 'x'.repeat(60)
+  assert.ok(home(text).includes('Agents  ' + text.slice(0, 59) + '…'))
+  assert.ok(!home(text).includes(text.slice(0, 60)))
+  assert.doesNotMatch(home(text), /stale/)
+  assert.ok(home(text, true).includes('Agents  (stale) ' + text.slice(0, 59) + '…'))
 })
 
 test('the home mark fits the header or wordmark without moving the shortcut bar', () => {

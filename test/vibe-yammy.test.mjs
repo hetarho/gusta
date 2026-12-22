@@ -4,7 +4,8 @@ import { writeFile, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
-import { vibeSettings, parseSettings } from '../src/settings.mjs'
+import { vibeSettings, parseSettings, readSettings } from '../src/settings.mjs'
+import { policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { vibePush, vibeDeploy, vibeStatus, vibeBeat } from '../src/vibe.mjs'
 import { reserveTaskIds, vibePlanPush, vibePlanSync } from '../src/vibe-plan.mjs'
@@ -206,6 +207,24 @@ test('a rejected Yammy publication stays incomplete until the exact saved commit
   assert.equal(await git(origin, 'rev-parse', a.branch), result.saved)
   assert.equal((await run('list')).candidates[0].commit, result.saved)
   assert.equal((await run('close')).incomplete, false)
+})
+
+test('Yammy work scout/run follow the policy stamp of the current settings and refuse pins', async (t) => {
+  const { root } = await project(t, { remote: false })
+  const stamp = async () => policyStamp(policyFromSettings((await readSettings({ root })).settings))
+  const env = { ...process.env, GUSTA_YAMMY_ACCESS: 'acceptEdits', GUSTA_YAMMY_AGENTS: await stamp() }
+  const work = (args) => execute(process.execPath, [cli, 'work', ...args, '--target', root], { env })
+    .then(({ stdout }) => stdout, (error) => error.stderr + error.stdout)
+  const refused = /agents 정책을 확인하고 Yammy를 다시 시작/
+  // Past the guard each command stops on its own missing input.
+  const missing = [['scout'], ['run']]
+  for (const args of missing) assert.doesNotMatch(await work(args), /Yammy/)
+  for (const pin of [['--model', 'x'], ['--provider', 'codex'], ['--providers', 'codex']]) assert.match(await work(['scout', ...pin]), /지정 없이 다시 실행/)
+  assert.match(await work(['run', '--adapter', 'x.json']), /지정 없이 다시 실행/)
+  await vibeSettings({ targetRoot: root, set: ['agents=claude'] })
+  for (const args of missing) assert.match(await work(args), refused)
+  env.GUSTA_YAMMY_AGENTS = await stamp()
+  for (const args of missing) assert.doesNotMatch(await work(args), /Yammy/)
 })
 
 test('a headless scout receives only the remaining wall time, and cannot start after the deadline', async (t) => {

@@ -19,12 +19,12 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work run --work <name> [--provider auto|codex|claude|agy | --providers codex,claude | --adapter <json-file>] --verify <command>
     [--task-verify <command>] [--group-verify <command>]
     [--reviewer-provider codex|claude|agy] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--dry-run]
-                                    auto(기본): dispatch마다 그 태스크의 run:을 SETTINGS agents 안에서 배정(리뷰어는 워커 능력 이상·다른 도구 먼저).
-                                    agents 미정이면 needs-init. --provider/--providers/--reviewer-provider는 그 도구로 고정
+                                    auto(기본): dispatch마다 그 태스크의 run:을 SETTINGS agents 정책이 정한 도구 안에서 배정(리뷰어는 워커 능력 이상·다른 도구 먼저).
+                                    --provider/--providers/--reviewer-provider는 그 도구로 고정
     [--timeout-ms <ms>] [--max-dispatches <n>] [--max-task-runs <n>]
     [--handoff] [--autopilot | --wait-for-decisions] [--decision-wait-ms <ms>] [--limit-wait-ms <ms>] [--checkpoint-ms <ms>] [--permission-mode bypass|acceptEdits] [--detach]
                                     --wait-for-decisions 함께 모드에서 사용자 답변 대기(기본 2시간)
-                                    사용량·속도 한도·과부하·로그인 실패는 max-task-runs에 세지 않고 agents 안 다음 조합으로 다시 띄운다(차단은
+                                    사용량·속도 한도·과부하·로그인 실패는 max-task-runs에 세지 않고 정책의 다음 조합으로 다시 띄운다(차단은
                                     clone 공용 limits.json). 모두 막히면 첫 리셋이 limit-wait-ms(기본 5시간) 안이면 모델 호출 없이 기다리고, 아니면 usage-limit
   work run --work <name> (--status | --stop)   --detach는 분리된 호스트로 시작해 {runId,pid,log}만 반환. --status는 파일만 읽어
                                     호스트 생존·dispatch 로그 경로·종료 결과 요약을, --stop은 호스트에 정상 종료 신호(SIGTERM)를 보낸다
@@ -178,14 +178,15 @@ async function dispatch(args) {
   // project router. A changed or undecided list must not trigger CLI auto-probing.
   const yammyAccess = process.env.GUSTA_YAMMY_ACCESS
   if (['acceptEdits', 'bypass'].includes(yammyAccess) && ['scout', 'run'].includes(action) && !options.status && !options.stop) {
-    const { readSettings, agentList } = await import('./settings.mjs')
-    const { values } = await readSettings(options)
-    if (!agentList(values.agents) || values.agents !== process.env.GUSTA_YAMMY_AGENTS) {
-      throw new SkillPackageError('프로젝트 설정에서 agents를 확인하고 Yammy를 다시 시작하세요.')
+    const { readSettings } = await import('./settings.mjs')
+    const { policyFromSettings, policyStamp } = await import('./agent-policy.mjs')
+    const { values, settings } = await readSettings(options)
+    if (policyStamp(policyFromSettings(settings)) !== process.env.GUSTA_YAMMY_AGENTS) {
+      throw new SkillPackageError('agents 정책이 실행 중에 바뀌었습니다. 프로젝트 설정의 agents 정책을 확인하고 Yammy를 다시 시작하세요.')
     }
     if (options.adapter || options.providers || options.model || options.reviewerModel || options.effort ||
         [options.provider, options.reviewerProvider].some(name => name && name !== 'auto')) {
-      throw new SkillPackageError('Yammy는 프로젝트 agents와 태스크 run:으로 배정합니다. 도구·모델·어댑터 지정 없이 다시 실행하세요.')
+      throw new SkillPackageError('Yammy는 프로젝트 agents 정책과 태스크 run:으로 배정합니다. 도구·모델·어댑터 지정 없이 다시 실행하세요.')
     }
     if (action === 'run' && (yammyAccess === 'acceptEdits' || values['permission-mode'] === 'acceptEdits')) {
       options.permissionMode = 'acceptEdits'

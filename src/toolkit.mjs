@@ -12,7 +12,8 @@ import { vibePlanSync, vibePlanPush } from './vibe-plan.mjs'
 import { vibeTask } from './vibe-task.mjs'
 import { vibeLog } from './vibe-inbox.mjs'
 import { coordView } from './vibe-coord.mjs'
-import { readSettings, agentList } from './settings.mjs'
+import { readSettings } from './settings.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { loadToolkit, renderText, satisfies, compareVersions, ENV_NAME } from './toolkit-manifest.mjs'
@@ -119,9 +120,9 @@ async function install(mode, options, injected) {
   const rewritten = new Set(keys.filter((key) => existing.get(key)?.todo).map((key) => existing.get(key).task))
   const dropped = withoutNeeded([...existing.values()].filter((entry) => !keys.includes(entry.key) && entry.todo), index, rewritten)
   const orphans = [...existing.values()].filter((entry) => !keys.includes(entry.key) && !dropped.includes(entry))
-  const settings = (await readSettings({ root })).values, agents = agentList(settings.agents)
-  const routed = agents && manifest.tasks.some((task) => task.judgment && (!existing.has(task.key) || existing.get(task.key).todo))
-  const catalog = routed ? await Promise.resolve().then(() => (deps.catalog ?? (() => agentCatalog({ targetRoot: root, env: deps.env }, { agents: settings.agents })))()).catch(() => null) : null
+  const agents = policyFromSettings((await readSettings({ root })).settings).tools
+  const routed = manifest.tasks.some((task) => task.judgment && (!existing.has(task.key) || existing.get(task.key).todo))
+  const catalog = routed ? await Promise.resolve().then(() => (deps.catalog ?? (() => agentCatalog({ targetRoot: root, env: deps.env }, { agents: agents.join(',') })))()).catch(() => null) : null
   const ids = options.dryRun ? [] : await allocateIds(root, fresh.length, { reserve: deps.reserve, planDisabled: sync.reason === 'plan-disabled' })
   const idOf = new Map(keys.map((key) => [key, existing.get(key)?.task ?? ids[fresh.indexOf(key)] ?? null]))
   const planned = manifest.tasks.map((task, position) => {

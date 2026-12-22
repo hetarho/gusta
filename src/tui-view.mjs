@@ -2,6 +2,9 @@ import { stripVTControlCharacters } from 'node:util'
 import { translator } from './ui-language.mjs'
 import { shortPath } from './tui-projects.mjs'
 import { toolLabel } from './providers.mjs'
+import { DEFAULT_AGENTS_POLICY, agentList } from './agent-policy.mjs'
+
+const TUI_POLICY_CHARS = 60
 
 export const clean = text => stripVTControlCharacters(String(text)).replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ' ')
 const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff01-\uff60\u{1f000}-\u{3ffff}]/u
@@ -34,7 +37,16 @@ function wrap(text, width, limit = Infinity) {
   return lines
 }
 
-function status({ installed, recent, tasks, project, agents }, t, pending) {
+// The stale marker leads so a narrow sidebar cannot clip it off.
+function policyLabel(agents, stale, t) {
+  if (!agents || agents === '?' || agents === DEFAULT_AGENTS_POLICY) return t('Default policy', '기본 정책')
+  if (agentList(agents)) return agents
+  const chars = [...agents]
+  const text = chars.length > TUI_POLICY_CHARS ? chars.slice(0, TUI_POLICY_CHARS - 1).join('') + '…' : agents
+  return (stale ? t('(stale) ', '(해석 필요) ') : '') + text
+}
+
+function status({ installed, recent, tasks, project, agents, staleAgents }, t, pending) {
   const lines = []
   if (pending) lines.push(pending)
   if (tasks) {
@@ -46,7 +58,7 @@ function status({ installed, recent, tasks, project, agents }, t, pending) {
   } else if (project) lines.push(t('No task board yet.', '작업 보드가 아직 없습니다.'))
   else lines.push(t('Ctrl+O  Open a project', 'Ctrl+O 로 프로젝트를 여세요.'))
   lines.push('', t('Ctrl+G  Assign and track tasks', 'Ctrl+G  작업 배정과 진행 확인'),
-    t('Agents  ', '에이전트  ') + (agents === '?' ? t('Unconfigured', '미설정') : agents),
+    t('Agents  ', '에이전트  ') + policyLabel(agents, staleAgents, t),
     t('Skills  ', '스킬  ') + (installed.join(' · ') || t('Not installed', '미설치')))
   if (recent.length) lines.push('', t('Recent projects', '최근 프로젝트'), ...recent.slice(0, 4).map(shortPath))
   return lines

@@ -33,8 +33,8 @@ test('add installs the kit as tasks, records and payload in one spec-only planni
   // Task documents: the installer's quote line, the template body with every placeholder filled.
   const prepare = await read(root, 'spec/tasks/T003.sample-kit-prepare.md'), build = await read(root, 'spec/tasks/T004.sample-kit-build.md'), tune = await read(root, 'spec/tasks/T005.sample-kit-tune.md')
   assert.equal(prepare.split('\n').find(line => line.startsWith('# ')), '# T003 Prepare sample-kit inputs')
-  assert.equal(quote(prepare), '> st:todo | ssot:- | base:ARCH@1 | dep:- | touches:out/ | explore:- | run:- | kit:sample-kit@1.0.0')
-  assert.equal(quote(build), '> st:todo | ssot:- | base:ARCH@1 | dep:T003 | touches:out/ src/sample/ | explore:- | run:- | kit:sample-kit@1.0.0')
+  assert.equal(quote(prepare), '> st:todo | ssot:- | base:ARCH@1 | dep:- | touches:out/ | explore:- | run:codex/small@low | kit:sample-kit@1.0.0')
+  assert.equal(quote(build), '> st:todo | ssot:- | base:ARCH@1 | dep:T003 | touches:out/ src/sample/ | explore:- | run:claude/top@high | kit:sample-kit@1.0.0')
   assert.equal(quote(tune), '> st:todo | ssot:- | base:ARCH@1 | dep:T004 | touches:out/ src/sample/ | explore:30m | run:- | kit:sample-kit@1.0.0')
   assert.match(prepare, /the label `weekly digest` and the mode `alpha`, following `spec\/kits\/sample-kit\/files\/guide\.md`/)
   assert.match(prepare, /environment variable `SAMPLE_KIT_API_KEY`/)
@@ -187,10 +187,10 @@ test('kitRun picks only what the agents can run now, and `-` when that cannot be
   assert.equal(kitRun('high', ['claude'], { tools: CATALOG.tools, options: [{ tool: 'claude', model: 'bad model', effort: 'high', score: 1, cost: 1 }] }), '-')
 })
 
-test('run stays `-` when agents are undecided or the catalog cannot be read: no model call, no failure', async (t) => {
-  const undecided = await fixture(t, 1)
-  const first = await add(undecided.root, undecided.temporary, {}, { catalog: () => assert.fail('agents are undecided: the catalog is not read') })
-  assert.deepEqual(first.tasks.map((task) => task.run), ['-', '-', '-'])
+test('the default policy picks run from its tools; run stays `-` when the catalog cannot be read', async (t) => {
+  const unset = await fixture(t, 1)
+  const first = await add(unset.root, unset.temporary)
+  assert.deepEqual(first.tasks.map((task) => task.run), ['codex/small@low', 'claude/top@high', '-'])
   const broken = await fixture(t, 1)
   await writeFile(path.join(broken.root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n')
   await git(broken.root, 'add', '-A'); await git(broken.root, 'commit', '-q', '-m', 'agents')
@@ -208,7 +208,7 @@ test('--bind ties the kit to a decision: ssot is that decision, base its domain 
   }
   assert.equal(await git(root, 'status', '--porcelain'), '')
   const result = await add(root, temporary, { bind: 'BM-1' })
-  assert.equal(quote(await read(root, result.tasks[0].file)), '> st:todo | ssot:BM-1 | base:BM@3 | dep:- | touches:out/ | explore:- | run:- | kit:sample-kit@1.0.0')
+  assert.equal(quote(await read(root, result.tasks[0].file)), '> st:todo | ssot:BM-1 | base:BM@3 | dep:- | touches:out/ | explore:- | run:codex/small@low | kit:sample-kit@1.0.0')
   assert.match(await read(root, 'spec/STATE.md'), /\| T002 \| Prepare sample-kit inputs \| BM \| - \| todo \|/)
   assert.equal(parseKit(await read(root, result.record)).ssot, 'BM-1')
   assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])

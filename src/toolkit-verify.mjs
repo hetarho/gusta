@@ -7,7 +7,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { git } from './workspace.mjs'
-import { writeSettings, readSettings, agentList } from './settings.mjs'
+import { writeSettings, readSettings } from './settings.mjs'
 import { vibeLoop } from './vibe-loop.mjs'
 import { loadToolkit } from './toolkit-manifest.mjs'
 import { toolkitAdd } from './toolkit.mjs'
@@ -43,7 +43,6 @@ export async function toolkitVerify(options = {}, injected = {}) {
     await writeSettings(project, { land: 'main', 'land-via': 'merge', plan: 'main', deploy: '-', push: false, 'coord-push': false, 'prune-branches': false, ...(sampled.version === undefined || sampled.version === '?' ? { version: 'off' } : {}), ...(sampled['agent-block'] === undefined || sampled['agent-block'] === '?' ? { 'agent-block': false } : {}) })
     await git(project, ['add', '-A'])
     await git(project, ['commit', '--quiet', '-m', 'toolkit verify sample'])
-    if (!options.adapter && !agentList((await readSettings({ root: project })).values.agents)) fail('표본 프로젝트의 SETTINGS agents가 정해져 있지 않습니다 — 표본에 agents를 정하거나 --adapter <json>을 주세요.')
     const added = await deps.add({ path: kit.root, targetRoot: project, answersValue: manifest.verify?.answers ?? {}, secret: options.secret }, { ...deps.addInjected, env, ask: null })
     const ids = added.tasks.map((task) => task.id)
     // The host reads the kit's secrets from the temporary config home only and hands them to its units;
