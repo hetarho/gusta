@@ -45,8 +45,8 @@
       "branch": "fix/chat-install-progress",
       "head": "c012099350fa84844e1cce1a525ab71d1fd341af",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-22T00:52:43.422Z",
+      "status": "ready",
+      "at": "2026-12-22T00:52:47.846Z",
       "agentChecks": [],
       "verificationCommands": []
     }
