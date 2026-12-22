@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T16:06:33.020Z",
-  "sourceCommit": "458517550e942b804926960eb23a2c6e45f9a303",
+  "snapshotAt": "2026-12-22T16:27:56.790Z",
+  "sourceCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -102,11 +102,11 @@
   },
   "summary": {
     "total": 22,
-    "completed": 14,
-    "remaining": 8,
-    "running": 3,
+    "completed": 16,
+    "remaining": 6,
+    "running": 0,
     "review": 0,
-    "blocked": 0,
+    "blocked": 1,
     "unassigned": 5
   },
   "tasks": [
@@ -116,26 +116,7 @@
       "dep": [
         "T029"
       ],
-      "status": "doing"
-    },
-    {
-      "id": "T040",
-      "title": "Web client shell: transport, pairing and home",
-      "dep": [
-        "T029",
-        "T030"
-      ],
-      "lane": "hyper-web-core",
-      "status": "doing"
-    },
-    {
-      "id": "T041",
-      "title": "Web client lobby and room chat",
-      "dep": [
-        "T040"
-      ],
-      "lane": "hyper-web-core",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T042",
@@ -885,34 +866,70 @@
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
         "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-22T14:12:37.277Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
-      "submittedBase": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
-      "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
-      "submittedAt": "2026-12-22T14:46:48.255Z",
+      "verifiedCommit": "2456236ba4687177dbb6393008bc0bd9560338c6",
+      "submittedBase": "4926751b8e489003414f00221a09ff88f35b36d0",
+      "submissionId": "22ac96d0-3e93-42f9-a003-e348822e6e0c",
+      "submittedAt": "2026-12-22T16:20:27.501Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "1738 changed lines (limit 300)",
-          "reworked after a review or integration failure"
+          "2128 changed lines (limit 300)",
+          "reworked after a review or integration failure",
+          "autopilot decisions awaiting the owner"
         ],
-        "lines": 1738,
-        "files": 28
+        "lines": 2128,
+        "files": 30
       },
       "dispatch": {
-        "id": "85a16795-279b-435c-86b0-ecf990fd5f14",
+        "id": "b10cd186-50c9-4f9b-835d-6174b2867fce",
         "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
-        "provider": "codex",
-        "model": "gpt-6.2-sol",
+        "provider": "claude",
+        "model": "sonnet",
         "status": "finished",
-        "startedAt": "2026-12-22T15:07:49.951Z",
-        "finishedAt": "2026-12-22T15:09:34.592Z",
+        "startedAt": "2026-12-22T16:20:28.301Z",
+        "finishedAt": "2026-12-22T16:27:56.346Z",
         "error": null,
-        "summary": "질문 대기 중이거나 중단된 방에서 메시지를 보낼 수 있도록 수정했습니다. 로비는 최신 알림을 대화 아래에 표시하고, 저장된 알림과 실시간 알림을 이벤트 ID로 중복 제거합니다. 번호 목록과 슬래시 명령을 추가할 때의 초안 보존도 수정했습니다. Spec lint, TypeScript 검사, 집중 테스트 17개가 통과했습니다. 보고서 경로는 현재 텍스트로 표시하며, 열 수 있는 서버 경로가 정해질 때까지 로비 인수 기준을 열어 두었습니다."
+        "summary": "Approved T040 and T041 at 2456236 against base 4926751. All seven findings on 6fde1a6 are addressed in the code, with specs for the main cases:\n\n- Home now refreshes on project add and remove.\n- Replayed room runs and idle-room turns are refreshed without pressing Stop.\n- Lobby notices have their own area.\n- Chat shows the run summary and turn activity.\n\nThe pairing and session fields the client reads also match the server code. I found no P1 or P2 problem. The four P3 notes below are optional.\n\nI reviewed by reading code and ran no tests or browser. After the last correction the worker ran spec lint, TypeScript and 24 focused tests. The Vite build and the full `npm --prefix hyper run check` were not re-run, so the final gate still has to run them."
+      },
+      "review": {
+        "id": "f28c667d-ced5-417d-8eb1-15534af8775e",
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "Approved T040 and T041 at 2456236 against base 4926751. All seven findings on 6fde1a6 are addressed in the code, with specs for the main cases:\n\n- Home now refreshes on project add and remove.\n- Replayed room runs and idle-room turns are refreshed without pressing Stop.\n- Lobby notices have their own area.\n- Chat shows the run summary and turn activity.\n\nThe pairing and session fields the client reads also match the server code. I found no P1 or P2 problem. The four P3 notes below are optional.\n\nI reviewed by reading code and ran no tests or browser. After the last correction the worker ran spec lint, TypeScript and 24 focused tests. The Vite build and the full `npm --prefix hyper run check` were not re-run, so the final gate still has to run them.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "hyper/src/app/store.ts:256-261 (T040, T041)",
+            "message": "Some replayed state still goes stale after a server restart.\n\n1. A lobby turn cut off by the restart stays active. The composer shows Stop and the elapsed time keeps growing until Stop is tapped.\n2. A replayed approval card in an idle room stays visible. Approve or Decline returns 200, but the new engine drops the unknown id (src/editor-chat.mjs:237). The card just disappears and nothing runs.\n\nOptional fix: send `runStatus` for an approval in an idle room, and for an active lobby turn after a load or reconnect."
+          },
+          {
+            "priority": "P3",
+            "where": "hyper/src/app/store.ts:55, hyper/src/chat/reduce.ts (`history` case) (T040, T041)",
+            "message": "Each page load replays the whole journal from `after=0`, up to about 20,000 events. Progress frames can carry 12,000 characters each, so a load could be large on a phone.\n\nConversation history also comes only from that replay. Once older frames are trimmed, a room shows only the turns still in the journal, because the reducer ignores the full list in `history` frames with `updated: true`. This comes from reading the code; I did not measure the volume.\n\nOptional fix: accept an updated history when no earlier history was replayed. Hand compaction of progress frames to planning or T042."
+          },
+          {
+            "priority": "P3",
+            "where": "hyper/src/chat/Chat.tsx:43-49 (T041)",
+            "message": "ARCH-13 puts a Choices link on the run summary card. The web card has none, and HYPER-14 rules out a choose page in the web client. This is a planning gap, so hand it to gusta-update-ssot to say what the web card should point to, for example the Previews view."
+          },
+          {
+            "priority": "P3",
+            "where": "hyper/src/chat/format.tsx:13 (T041)",
+            "message": "The command chip patterns are too loose in one place and too narrow in another.\n\n- `^\\/\\w` turns an inline path such as `/api/rooms` into a slash-command button that drafts it into the composer.\n- `^gusta\\b` turns a skill name such as `gusta-start` into a copy button.\n- `npx @haeram/gusta …` and `node …/gusta.mjs …` commands cannot be copied.\n\nOptional fix: match the editor's two patterns in vscode/chat/view/markdown.js without sharing code (ARCH-17), and add a path case to the formatter spec."
+          }
+        ],
+        "commit": "2456236ba4687177dbb6393008bc0bd9560338c6",
+        "baseCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+        "submissionId": "22ac96d0-3e93-42f9-a003-e348822e6e0c",
+        "createdAt": "2026-12-22T16:20:28.037Z",
+        "finishedAt": "2026-12-22T16:27:56.327Z"
       },
       "reviewHistory": [
         {
@@ -1032,6 +1049,57 @@
           "finishedAt": "2026-12-22T15:07:49.792Z",
           "invalidatedAt": "2026-12-22T15:07:49.834Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "8c97a57a-1b00-434a-b33c-04e2108edf04",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Changes requested for T040 and T041 (6fde1a6 against 4926751). The earlier findings are addressed, but moving the notices below the transcript created a new lobby problem. The report link follows the decided route, which T042 will serve.\n\nFour problems need fixing:\n- Project add and remove never reach Home.\n- After a server restart the run band goes stale, and Stop is the only way to refresh it.\n- The lobby conversation sits above all the notices.\n- Chat shows no summary when a run ends.\n\nI reviewed by reading code and reproduced the store behavior behind the first two in memory. I ran no suite or browser. The recorded verification lists only spec lint. The task result says the last package check passed 25 of 26 tests, with the failed case and the build rerun separately. The full `npm --prefix hyper run check` is left to the final gate.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "hyper/src/app/store.ts:105, :192-199 (T040)",
+              "message": "Home ignores added and removed projects. Project add and remove append `('lobby','rooms')` with no data (`src/hyper-projects.mjs:95,104`), but `onEvent` refreshes only when `event.data` is set. A new project does not appear, and a removed one stays, until a reload, a reconnect or another room changes state.\n\nReproduce: emit `{kind:'rooms', data:null}`. The room list is unchanged and `/api/rooms` is not read again. When a later event does add the room, the stream reopens at `after=<last id>`. That room's earlier frames (`ready`, `history`, `start`) are never delivered, so a handed-over request is missing from it.\n\nFix: refresh on every `rooms` event and allow `null` in its type. Also stop skipping earlier events of newly added streams, for example by subscribing without a `streams` filter. Add a store spec with `data: null`."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/app/store.ts:304, hyper/src/chat/Chat.tsx:26,52 (T041)",
+              "message": "The run band goes stale after a server restart, and the only control stops the run. Replay leaves `conversation.run` set while `GET /api/rooms` says `idle`, because no engine opens until a frame or hand-over reaches the room. The client never posts `runStatus`; it exists only in the `InputFrame` type. The band keeps the old status and no end summary arrives. Tapping Stop opens the engine and closes a run that is still working. This breaks ARCH-13 (reopening Chat shows the band while the run works) and HYPER-9 (running work is shown again after a restart).\n\nReproduce: replay `run working`, keep the room `idle` and open it. Nothing is posted.\n\nFix: when a room opens or reconnects with `conversation.run` set, post `{type:'runStatus'}`. The engine then sends `ready` and the current run state. Do the same for a turn still `active` in an `idle` room, which otherwise blocks the composer until Stop is tapped. Add a spec."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/chat/Chat.tsx:39-40, hyper/src/screens/Lobby.tsx (T041)",
+              "message": "The lobby conversation is buried above the notices. All notices render after the whole transcript, and the view follows the bottom. After a send, the owner's message, the streamed reply, a \"which project?\" question (HYPER-2) and a `fatal` error sit above the full notice history, while the screen stays on the newest notice. Notices accumulate with every finished turn (HYPER-3, HYPER-13).\n\nReproduce: open a lobby with a dozen notices and send a message. This comes from the DOM order and scroll code; no browser was run.\n\nFix: give notices their own area that opens on the newest, or merge them with messages in event order. Update the assertion that notices follow `.message-list` (`Chat.spec.tsx:110`)."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/chat/Chat.tsx:38-46 (T041)",
+              "message": "When a run ends, Chat shows no summary card, which ARCH-13 requires. The reducer keeps the summary in `report`, but only the Report tab renders it. In Chat the band just turns back into the composer, so saved and held candidates are easy to miss.\n\nReproduce: with the Chat tab open, send `run working`, then `run ended` with a summary.\n\nFix: show the saved titles, held count and unavailable note as a card in Chat until the next turn starts, and add a spec. If the Report tab is meant to replace the card, hand that to planning as a change to ARCH-13."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/reduce.ts:53 (T041)",
+              "message": "`progress.activity` is dropped, and a turn shows no elapsed time or age of the last update (ARCH-8). A long tool-only turn can show nothing new except Stop. Show the activity and the time since the last frame while a turn is active."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/screens/Home.tsx:35, hyper/src/App.tsx:84 (T040)",
+              "message": "`room.status || state label` hides the state. The server keeps the last progress line after a turn, so a room that needs an answer or has stopped shows old progress text. Show the state label for `question` and `stopped`."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/screens/Lobby.tsx:34 (T041)",
+              "message": "Preview links open in the same tab, which leaves the app and drops in-memory drafts. Add `target=\"_blank\" rel=\"noopener noreferrer\"`."
+            }
+          ],
+          "commit": "6fde1a6b1ea602118c0f086dcc30fef08585aa0a",
+          "baseCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+          "submissionId": "0e105a16-c860-422e-9eb5-ca7df18d7923",
+          "createdAt": "2026-12-22T16:09:10.859Z",
+          "finishedAt": "2026-12-22T16:16:55.096Z",
+          "invalidatedAt": "2026-12-22T16:16:55.151Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
@@ -1049,13 +1117,13 @@
         },
         {
           "taskId": "T041",
-          "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
-          "at": "2026-12-22T14:46:48.185Z",
+          "commit": "2456236ba4687177dbb6393008bc0bd9560338c6",
+          "at": "2026-12-22T16:20:27.422Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T14:46:47.973Z",
-              "finishedAt": "2026-12-22T14:46:48.068Z"
+              "startedAt": "2026-12-22T16:20:27.234Z",
+              "finishedAt": "2026-12-22T16:20:27.329Z"
             }
           ]
         }
@@ -1063,8 +1131,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T14:46:47.973Z",
-          "finishedAt": "2026-12-22T14:46:48.068Z"
+          "startedAt": "2026-12-22T16:20:27.234Z",
+          "finishedAt": "2026-12-22T16:20:27.329Z"
         }
       ]
     },
@@ -1389,8 +1457,8 @@
         "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
         "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
       ],
-      "status": "doing",
-      "reason": null,
+      "status": "blocked",
+      "reason": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다.",
       "createdAt": "2026-12-22T14:12:38.703Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
       "submittedBase": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
@@ -1407,17 +1475,17 @@
         "files": 4
       },
       "dispatch": {
-        "id": "afe17fb3-ba5b-49f2-8a7d-87a8f81ad4f2",
+        "id": "f2969a28-0888-4d3f-b9ed-58f6fe7cabc8",
         "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
         "role": "worker",
         "slot": 2,
         "provider": "codex",
         "model": "gpt-6.1-terra",
         "status": "finished",
-        "startedAt": "2026-12-22T15:09:33.465Z",
-        "finishedAt": "2026-12-22T15:10:14.817Z",
-        "error": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
-        "summary": "초기 빈 질문 스냅샷을 반영하도록 Chat 프로토콜 테스트와 태스크 범위를 수정했습니다. task lint가 통과했습니다. 수정한 테스트는 자식 프로세스와 Git을 사용하는 통합 테스트여서 실행하지 않았으며, 공유 최종 관문에 전체 파일 실행을 인계했습니다."
+        "startedAt": "2026-12-22T16:07:27.415Z",
+        "finishedAt": "2026-12-22T16:07:54.197Z",
+        "error": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다.",
+        "summary": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다."
       },
       "reviewHistory": [
         {
@@ -2009,6 +2077,8 @@
       "submittedBase": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
       "submissionId": "cdfe711e-9517-43f1-a457-81913c3cd2b2",
       "submittedAt": "2026-12-22T15:57:16.108Z",
+      "integratedCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+      "integratedAt": "2026-12-22T16:07:24.903Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2295,6 +2365,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-22T15:57:15.860Z",
           "finishedAt": "2026-12-22T15:57:15.957Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T16:06:33.270Z",
+          "finishedAt": "2026-12-22T16:07:24.686Z"
         }
       ]
     }
@@ -20065,6 +20142,1062 @@
       "tasks": [
         "T045",
         "T046"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 627,
+      "at": "2026-12-22T16:07:24.757Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T16:06:33.270Z",
+            "finishedAt": "2026-12-22T16:07:24.686Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 628,
+      "at": "2026-12-22T16:07:24.903Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+        "integratedAt": "2026-12-22T16:07:24.903Z"
+      }
+    },
+    {
+      "sequence": 629,
+      "at": "2026-12-22T16:07:27.142Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bc47e55c-2506-4cc1-9bf8-09a0c8a87b2c",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T16:07:27.142Z"
+        }
+      }
+    },
+    {
+      "sequence": 630,
+      "at": "2026-12-22T16:07:27.169Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bc47e55c-2506-4cc1-9bf8-09a0c8a87b2c",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T16:07:27.142Z"
+        }
+      }
+    },
+    {
+      "sequence": 631,
+      "at": "2026-12-22T16:07:27.415Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f2969a28-0888-4d3f-b9ed-58f6fe7cabc8",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T16:07:27.415Z"
+        }
+      }
+    },
+    {
+      "sequence": 632,
+      "at": "2026-12-22T16:07:27.459Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f2969a28-0888-4d3f-b9ed-58f6fe7cabc8",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T16:07:27.415Z"
+        }
+      }
+    },
+    {
+      "sequence": 633,
+      "at": "2026-12-22T16:07:54.172Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다."
+      }
+    },
+    {
+      "sequence": 634,
+      "at": "2026-12-22T16:07:54.197Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "f2969a28-0888-4d3f-b9ed-58f6fe7cabc8",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T16:07:27.415Z",
+          "finishedAt": "2026-12-22T16:07:54.197Z",
+          "error": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다.",
+          "summary": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 635,
+      "at": "2026-12-22T16:09:09.719Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 636,
+      "at": "2026-12-22T16:09:09.924Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 637,
+      "at": "2026-12-22T16:09:09.974Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 638,
+      "at": "2026-12-22T16:09:10.330Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "4926751b8e489003414f00221a09ff88f35b36d0",
+        "submissionId": "0e105a16-c860-422e-9eb5-ca7df18d7923",
+        "submittedAt": "2026-12-22T16:09:10.330Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1907 changed lines (limit 300)",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 1907,
+          "files": 29
+        },
+        "steps": [
+          {
+            "taskId": "T040",
+            "commit": "8d20621a0c60c8b9e57af7d92be2a737819c816e",
+            "at": "2026-12-22T14:27:05.175Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:27:04.980Z",
+                "finishedAt": "2026-12-22T14:27:05.076Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T041",
+            "commit": "6fde1a6b1ea602118c0f086dcc30fef08585aa0a",
+            "at": "2026-12-22T16:09:10.257Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T16:09:10.064Z",
+                "finishedAt": "2026-12-22T16:09:10.161Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T16:09:10.064Z",
+            "finishedAt": "2026-12-22T16:09:10.161Z"
+          }
+        ],
+        "verifiedCommit": "6fde1a6b1ea602118c0f086dcc30fef08585aa0a"
+      }
+    },
+    {
+      "sequence": 639,
+      "at": "2026-12-22T16:09:10.348Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "bc47e55c-2506-4cc1-9bf8-09a0c8a87b2c",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T16:07:27.142Z",
+          "finishedAt": "2026-12-22T16:09:10.348Z",
+          "error": null,
+          "summary": "로비의 보고서 링크는 해당 방의 Report 보기를 바로 열고, 방의 Report 탭은 최신 보고서를 불러옵니다. 보고서는 읽기 전용으로 표시하며, 요청이 실패하면 서버 오류 메시지를 보여 줍니다. Spec lint와 TypeScript 검사가 통과했습니다. 첫 실행에서 전환 중인 로비 카드를 선택한 테스트 하나는 선택 범위를 수정한 뒤 통과했고, Vite 빌드도 성공했습니다. 실제 T042 서버 경로 검증은 공동 최종 관문에 남겼습니다. 브라우저와 E2E 검사는 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 640,
+      "at": "2026-12-22T16:09:10.859Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "8c97a57a-1b00-434a-b33c-04e2108edf04",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "6fde1a6b1ea602118c0f086dcc30fef08585aa0a",
+          "baseCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+          "submissionId": "0e105a16-c860-422e-9eb5-ca7df18d7923",
+          "createdAt": "2026-12-22T16:09:10.859Z"
+        }
+      }
+    },
+    {
+      "sequence": 641,
+      "at": "2026-12-22T16:09:11.113Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5a05e02d-a7f5-4b2b-8804-61ae2ca5d20e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T16:09:11.113Z"
+        }
+      }
+    },
+    {
+      "sequence": 642,
+      "at": "2026-12-22T16:09:11.136Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5a05e02d-a7f5-4b2b-8804-61ae2ca5d20e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T16:09:11.113Z"
+        }
+      }
+    },
+    {
+      "sequence": 643,
+      "at": "2026-12-22T16:16:55.096Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "Changes requested for T040 and T041 (6fde1a6 against 4926751). The earlier findings are addressed, but moving the notices below the transcript created a new lobby problem. The report link follows the decided route, which T042 will serve.\n\nFour problems need fixing:\n- Project add and remove never reach Home.\n- After a server restart the run band goes stale, and Stop is the only way to refresh it.\n- The lobby conversation sits above all the notices.\n- Chat shows no summary when a run ends.\n\nI reviewed by reading code and reproduced the store behavior behind the first two in memory. I ran no suite or browser. The recorded verification lists only spec lint. The task result says the last package check passed 25 of 26 tests, with the failed case and the build rerun separately. The full `npm --prefix hyper run check` is left to the final gate.",
+        "review": {
+          "id": "8c97a57a-1b00-434a-b33c-04e2108edf04",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Changes requested for T040 and T041 (6fde1a6 against 4926751). The earlier findings are addressed, but moving the notices below the transcript created a new lobby problem. The report link follows the decided route, which T042 will serve.\n\nFour problems need fixing:\n- Project add and remove never reach Home.\n- After a server restart the run band goes stale, and Stop is the only way to refresh it.\n- The lobby conversation sits above all the notices.\n- Chat shows no summary when a run ends.\n\nI reviewed by reading code and reproduced the store behavior behind the first two in memory. I ran no suite or browser. The recorded verification lists only spec lint. The task result says the last package check passed 25 of 26 tests, with the failed case and the build rerun separately. The full `npm --prefix hyper run check` is left to the final gate.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "hyper/src/app/store.ts:105, :192-199 (T040)",
+              "message": "Home ignores added and removed projects. Project add and remove append `('lobby','rooms')` with no data (`src/hyper-projects.mjs:95,104`), but `onEvent` refreshes only when `event.data` is set. A new project does not appear, and a removed one stays, until a reload, a reconnect or another room changes state.\n\nReproduce: emit `{kind:'rooms', data:null}`. The room list is unchanged and `/api/rooms` is not read again. When a later event does add the room, the stream reopens at `after=<last id>`. That room's earlier frames (`ready`, `history`, `start`) are never delivered, so a handed-over request is missing from it.\n\nFix: refresh on every `rooms` event and allow `null` in its type. Also stop skipping earlier events of newly added streams, for example by subscribing without a `streams` filter. Add a store spec with `data: null`."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/app/store.ts:304, hyper/src/chat/Chat.tsx:26,52 (T041)",
+              "message": "The run band goes stale after a server restart, and the only control stops the run. Replay leaves `conversation.run` set while `GET /api/rooms` says `idle`, because no engine opens until a frame or hand-over reaches the room. The client never posts `runStatus`; it exists only in the `InputFrame` type. The band keeps the old status and no end summary arrives. Tapping Stop opens the engine and closes a run that is still working. This breaks ARCH-13 (reopening Chat shows the band while the run works) and HYPER-9 (running work is shown again after a restart).\n\nReproduce: replay `run working`, keep the room `idle` and open it. Nothing is posted.\n\nFix: when a room opens or reconnects with `conversation.run` set, post `{type:'runStatus'}`. The engine then sends `ready` and the current run state. Do the same for a turn still `active` in an `idle` room, which otherwise blocks the composer until Stop is tapped. Add a spec."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/chat/Chat.tsx:39-40, hyper/src/screens/Lobby.tsx (T041)",
+              "message": "The lobby conversation is buried above the notices. All notices render after the whole transcript, and the view follows the bottom. After a send, the owner's message, the streamed reply, a \"which project?\" question (HYPER-2) and a `fatal` error sit above the full notice history, while the screen stays on the newest notice. Notices accumulate with every finished turn (HYPER-3, HYPER-13).\n\nReproduce: open a lobby with a dozen notices and send a message. This comes from the DOM order and scroll code; no browser was run.\n\nFix: give notices their own area that opens on the newest, or merge them with messages in event order. Update the assertion that notices follow `.message-list` (`Chat.spec.tsx:110`)."
+            },
+            {
+              "priority": "P2",
+              "where": "hyper/src/chat/Chat.tsx:38-46 (T041)",
+              "message": "When a run ends, Chat shows no summary card, which ARCH-13 requires. The reducer keeps the summary in `report`, but only the Report tab renders it. In Chat the band just turns back into the composer, so saved and held candidates are easy to miss.\n\nReproduce: with the Chat tab open, send `run working`, then `run ended` with a summary.\n\nFix: show the saved titles, held count and unavailable note as a card in Chat until the next turn starts, and add a spec. If the Report tab is meant to replace the card, hand that to planning as a change to ARCH-13."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/reduce.ts:53 (T041)",
+              "message": "`progress.activity` is dropped, and a turn shows no elapsed time or age of the last update (ARCH-8). A long tool-only turn can show nothing new except Stop. Show the activity and the time since the last frame while a turn is active."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/screens/Home.tsx:35, hyper/src/App.tsx:84 (T040)",
+              "message": "`room.status || state label` hides the state. The server keeps the last progress line after a turn, so a room that needs an answer or has stopped shows old progress text. Show the state label for `question` and `stopped`."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/screens/Lobby.tsx:34 (T041)",
+              "message": "Preview links open in the same tab, which leaves the app and drops in-memory drafts. Add `target=\"_blank\" rel=\"noopener noreferrer\"`."
+            }
+          ],
+          "commit": "6fde1a6b1ea602118c0f086dcc30fef08585aa0a",
+          "baseCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+          "submissionId": "0e105a16-c860-422e-9eb5-ca7df18d7923",
+          "createdAt": "2026-12-22T16:09:10.859Z",
+          "finishedAt": "2026-12-22T16:16:55.096Z"
+        }
+      }
+    },
+    {
+      "sequence": 644,
+      "at": "2026-12-22T16:16:55.115Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "5a05e02d-a7f5-4b2b-8804-61ae2ca5d20e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T16:09:11.113Z",
+          "finishedAt": "2026-12-22T16:16:55.115Z",
+          "error": null,
+          "summary": "Changes requested for T040 and T041 (6fde1a6 against 4926751). The earlier findings are addressed, but moving the notices below the transcript created a new lobby problem. The report link follows the decided route, which T042 will serve.\n\nFour problems need fixing:\n- Project add and remove never reach Home.\n- After a server restart the run band goes stale, and Stop is the only way to refresh it.\n- The lobby conversation sits above all the notices.\n- Chat shows no summary when a run ends.\n\nI reviewed by reading code and reproduced the store behavior behind the first two in memory. I ran no suite or browser. The recorded verification lists only spec lint. The task result says the last package check passed 25 of 26 tests, with the failed case and the build rerun separately. The full `npm --prefix hyper run check` is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 645,
+      "at": "2026-12-22T16:16:55.151Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "3c15d724-c70a-454e-a32c-0492ec701dfb",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Reviewed T040 and T041 together (both are in commit 8d20621 against 229f55f). The worker log shows `npm --prefix hyper run check` passing (14 tests in 8 files, plus build), though the recorded verification lists only lint.\n\nChanges requested. Approvals are shown without their content (P1). There is also no Stop during a running turn, the composer stays disabled after a mid-turn server restart, long chats leave the controls off-screen, numbered lists renumber, and a failed candidate listing reads as \"Saved 0\".\n\nI ran no suite or browser. I reproduced the restart and history cases with the pure reducer; the other findings come from reading the code.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "hyper/src/chat/Question.tsx:12 (T041)",
+                "message": "The approval card drops `approval.preview`.\n\nReproduce: send `/stop <plan>` or `/reply <plan> <task> <text>`. The engine runs with `inlinePreview: false`, so the `answer` text is empty and the proposal exists only in `approval.preview`. The phone shows only an action and plan name (e.g. `reply · <plan>`) with Approve and Decline. The owner approves without seeing the question, the options, their own reply or the run being stopped.\n\nFix: add `preview` to `Approval` and render it as plain pre-wrapped text in the card, as the editor view does. Do not append the empty assistant bubble for this turn. Add a component test that the preview text is visible before Approve."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Chat.tsx:19, hyper/src/chat/reduce.ts:34-37 (T041)",
+                "message": "There is no way to stop a running turn. Stop exists only in the run band, which needs `room.state === 'locked'` or a `run` frame. A new turn emits no `run` frame until after its `answer`. So during any turn, including the coordinator's Yammy turn, the phone has no Stop. ARCH-13 says \"The same Stop applies during the coordinator's Yammy turn\", and the `interrupt` frame in the T041 notes is never sent.\n\nFix: show Stop while `conversation.active`, in rooms and the lobby, posting `{type:'interrupt'}`. Add a component spec."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/reduce.ts:41-66, hyper/src/app/store.ts:234 (T040, T041)",
+                "message": "A server restart during a turn leaves the composer disabled.\n\nReproduce: the journal keeps a `start` with no `answer`, and each page load replays from id 0. `ready` is ignored and `history` keeps `active`; feeding start, progress, ready, history to `reduceConversation` leaves `active: true`. Both `send` and the composer then refuse, and the lobby has no other way to end the turn.\n\nThe same replay lets old `rooms` events override the fresher `GET /api/rooms` state (a stale `working` stays). A stale Approve button also remains, and the new engine ignores its id silently.\n\nFix: reset turn state (`active`, `partial`, `plan`, `approval`) on `ready`, and do not let replayed room state override the current snapshot. Make sure the owner can still reach a lazily created engine, for example with the Stop above. Add restart-replay specs for the reducer and store."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/theme.css:23,77, hyper/src/chat/Messages.tsx (T040, T041)",
+                "message": "A chat longer than the screen opens at its oldest message, with the composer, Stop and Approve below the fold. Nothing scrolls to new or streamed messages. `.chat-input` cannot stick to the viewport because `.shell` has `overflow-hidden` with only a minimum height: it becomes the sticky container and grows with its content. In the lobby, every notice also sits above the chat. This comes from reading the code and CSS; no browser was run.\n\nFix: use `overflow-x: clip`, or give the message area its own scroll under a fixed-height shell. Follow the newest message while the reader is at the bottom. Verify with a long history at phone width."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/format.tsx:4,31-47 (T041)",
+                "message": "Numbered lists lose their numbers. `1. A`, blank line, `2. B`, blank line, `3. C` (or items split by a code block or explanation) renders as three `<ol>`s that each start at 1, so the owner cannot answer by number. Fences indented inside a list item are not recognized either and show as raw backticks.\n\nFix: keep the source number with `<ol start>` and accept leading whitespace before fences, as `vscode/chat/view/markdown.js` does. Add both cases to the formatter spec."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Report.tsx:17 (T041)",
+                "message": "When the engine cannot list the saved candidates (for example, the remote is unreachable), the summary is `{saved: [], unavailable: true}` and the Report view says `Saved 0`. `unavailable` is typed in `RunSummary` but never read.\n\nFix: say the candidates could not be listed, as the editor card does, and add a case for it."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/reduce.ts:43-44 (T041)",
+                "message": "A saved turn sends `history {updated: true}` containing only stored turns, and the web replaces its transcript with it. Earlier `/status` or `/monitor` output and engine notices disappear, as would an answer the store did not keep. The editor ignores updated history for display; consider doing the same and appending the `answer`."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/App.tsx:41-70 (T040)",
+                "message": "Opening a room adds no browser history entry, so Android's Back button or gesture leaves the app and loses in-memory drafts. With gesture navigation, the system also takes the screen-edge swipe that the notes ask for. Push an entry per view and close the view on `popstate`."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/Question.tsx:25 (T041)",
+                "message": "The `questions` frame carries `{count, work}`, but only the count is shown, so the owner cannot tell which plan to `/monitor` or `/reply`. Show `work`, and optionally let a tap put `/monitor <work>` in the composer."
+              }
+            ],
+            "commit": "8d20621a0c60c8b9e57af7d92be2a737819c816e",
+            "baseCommit": "229f55fc9e419eb53235d9b29716121f65553555",
+            "submissionId": "92750bc8-5072-4aa5-ac53-6580e060fdf3",
+            "createdAt": "2026-12-22T14:37:06.111Z",
+            "finishedAt": "2026-12-22T14:43:59.126Z",
+            "invalidatedAt": "2026-12-22T14:43:59.162Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "c4de8286-26ff-4440-b48e-21c86c66feb4",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "reviewing",
+            "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+            "createdAt": "2026-12-22T14:55:42.940Z",
+            "invalidatedAt": "2026-12-22T15:00:10.710Z",
+            "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
+          },
+          {
+            "id": "8ae63811-8900-4189-b577-564502b9a0a2",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Changes requested for T040 and T041 (a2326f4 against db53ed1). The earlier findings are addressed, except that lobby notices still sit above the chat. One new blocker: the web cannot use a room that has an open work question or whose engine failed to start. The pending notices service (T035) also returns a different shape from the one the web reads.\n\nI reviewed by reading code and ran no tests or browser. The recorded verification for this attempt lists only lint. The task result reports a type check and 15 focused tests for the correction and leaves the full `npm --prefix hyper run check` and build to the final gate.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "hyper/src/chat/Chat.tsx:51, hyper/src/app/store.ts:257 (T041)",
+                "message": "A room waiting for an answer cannot be answered from the web. The composer and `store.send` both block unless `room.state === 'idle'`.\n\nReproduce: the rooms service (`src/hyper-rooms.mjs`, already in the base) sets `question` on a `questions` frame. The engine sends only `{count, work}`, so there is no approval card and no option button (the `Array.isArray(questions)` branch never runs). `/monitor <work>` and `/reply <work> <task> …` cannot be sent.\n\n`stopped` is a dead end too. After a failed engine start, nothing in the web posts a frame, although the server reopens the room on the next one.\n\nThis breaks HYPER-3 (questions are answered in the room, never through the lobby) and HYPER-13 (a failure comes with a next step).\n\nFix: block sending only while the server refuses it (a turn is running or the room is `locked`; an open approval card may still block). The room frame route already accepts a send in `question` and `stopped`. The T041 acceptance says \"not idle\", so narrow that wording in the task first (planning). Add composer specs for both states."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Chat.tsx:23,34 and hyper/src/app/store.ts:118 (T041)",
+                "message": "The lobby now follows the bottom of the scroll area, but all notices are rendered above the whole transcript, newest first.\n\nReproduce: open a lobby with more than one screen of content. The newest notice is out of view, and new notices arrive above it. With notices and no messages, the lobby opens on the oldest one. The earlier scroll finding mentioned notices sitting above the chat, and that part remains.\n\nFix: keep notices in their own section that opens on the newest, or render them after the messages, oldest first. Add a spec for the chosen order."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/app/store.ts:128 (T041)",
+                "message": "`loadNotices` treats the items from `GET /api/notices` as flat `Notice` objects. The notices service that is ready for integration (T035, d1da0a9, not in this base) returns journal events: `{id, at, stream, kind: 'notice', data: {project, kind, summary, links, at}}`.\n\nReproduce once both are merged: open the lobby. Each stored notice gets a second, blank card titled Lobby, with no status, summary or links. The web fixture is flat, so the current specs do not catch it.\n\nFix: unwrap `data` when present and keep the event id. Add a store or component spec with that shape."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/Report.tsx:4-11 (T041, handoff to planning)",
+                "message": "T035 sends `links.report` as a repository path (`spec/reports/<name>.md`). `safeLink` resolves it against the page address, and the server answers that path with index.html, so tapping Report shows no report. No route serves reports, and T041 excludes a file viewer. Planning needs to decide what this link opens."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/format.tsx:50 (T041)",
+                "message": "A list written with `1.` on every item now renders as 1, 1, 1, because later items get `value={1}`. The editor and the previous commit count 1, 2, 3. Omit `value` when the source number repeats the previous one, and add that case to the formatter spec."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/Chat.tsx:27 (T041)",
+                "message": "Tapping a slash-command chip replaces a half-typed draft. The editor appends the command on a new line (`draftCommand` in `vscode/chat/view/markdown.js`). Do the same here."
+              }
+            ],
+            "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+            "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+            "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+            "createdAt": "2026-12-22T15:00:13.986Z",
+            "finishedAt": "2026-12-22T15:07:49.792Z",
+            "invalidatedAt": "2026-12-22T15:07:49.834Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "8c97a57a-1b00-434a-b33c-04e2108edf04",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Changes requested for T040 and T041 (6fde1a6 against 4926751). The earlier findings are addressed, but moving the notices below the transcript created a new lobby problem. The report link follows the decided route, which T042 will serve.\n\nFour problems need fixing:\n- Project add and remove never reach Home.\n- After a server restart the run band goes stale, and Stop is the only way to refresh it.\n- The lobby conversation sits above all the notices.\n- Chat shows no summary when a run ends.\n\nI reviewed by reading code and reproduced the store behavior behind the first two in memory. I ran no suite or browser. The recorded verification lists only spec lint. The task result says the last package check passed 25 of 26 tests, with the failed case and the build rerun separately. The full `npm --prefix hyper run check` is left to the final gate.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "hyper/src/app/store.ts:105, :192-199 (T040)",
+                "message": "Home ignores added and removed projects. Project add and remove append `('lobby','rooms')` with no data (`src/hyper-projects.mjs:95,104`), but `onEvent` refreshes only when `event.data` is set. A new project does not appear, and a removed one stays, until a reload, a reconnect or another room changes state.\n\nReproduce: emit `{kind:'rooms', data:null}`. The room list is unchanged and `/api/rooms` is not read again. When a later event does add the room, the stream reopens at `after=<last id>`. That room's earlier frames (`ready`, `history`, `start`) are never delivered, so a handed-over request is missing from it.\n\nFix: refresh on every `rooms` event and allow `null` in its type. Also stop skipping earlier events of newly added streams, for example by subscribing without a `streams` filter. Add a store spec with `data: null`."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/app/store.ts:304, hyper/src/chat/Chat.tsx:26,52 (T041)",
+                "message": "The run band goes stale after a server restart, and the only control stops the run. Replay leaves `conversation.run` set while `GET /api/rooms` says `idle`, because no engine opens until a frame or hand-over reaches the room. The client never posts `runStatus`; it exists only in the `InputFrame` type. The band keeps the old status and no end summary arrives. Tapping Stop opens the engine and closes a run that is still working. This breaks ARCH-13 (reopening Chat shows the band while the run works) and HYPER-9 (running work is shown again after a restart).\n\nReproduce: replay `run working`, keep the room `idle` and open it. Nothing is posted.\n\nFix: when a room opens or reconnects with `conversation.run` set, post `{type:'runStatus'}`. The engine then sends `ready` and the current run state. Do the same for a turn still `active` in an `idle` room, which otherwise blocks the composer until Stop is tapped. Add a spec."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Chat.tsx:39-40, hyper/src/screens/Lobby.tsx (T041)",
+                "message": "The lobby conversation is buried above the notices. All notices render after the whole transcript, and the view follows the bottom. After a send, the owner's message, the streamed reply, a \"which project?\" question (HYPER-2) and a `fatal` error sit above the full notice history, while the screen stays on the newest notice. Notices accumulate with every finished turn (HYPER-3, HYPER-13).\n\nReproduce: open a lobby with a dozen notices and send a message. This comes from the DOM order and scroll code; no browser was run.\n\nFix: give notices their own area that opens on the newest, or merge them with messages in event order. Update the assertion that notices follow `.message-list` (`Chat.spec.tsx:110`)."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Chat.tsx:38-46 (T041)",
+                "message": "When a run ends, Chat shows no summary card, which ARCH-13 requires. The reducer keeps the summary in `report`, but only the Report tab renders it. In Chat the band just turns back into the composer, so saved and held candidates are easy to miss.\n\nReproduce: with the Chat tab open, send `run working`, then `run ended` with a summary.\n\nFix: show the saved titles, held count and unavailable note as a card in Chat until the next turn starts, and add a spec. If the Report tab is meant to replace the card, hand that to planning as a change to ARCH-13."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/reduce.ts:53 (T041)",
+                "message": "`progress.activity` is dropped, and a turn shows no elapsed time or age of the last update (ARCH-8). A long tool-only turn can show nothing new except Stop. Show the activity and the time since the last frame while a turn is active."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/screens/Home.tsx:35, hyper/src/App.tsx:84 (T040)",
+                "message": "`room.status || state label` hides the state. The server keeps the last progress line after a turn, so a room that needs an answer or has stopped shows old progress text. Show the state label for `question` and `stopped`."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/screens/Lobby.tsx:34 (T041)",
+                "message": "Preview links open in the same tab, which leaves the app and drops in-memory drafts. Add `target=\"_blank\" rel=\"noopener noreferrer\"`."
+              }
+            ],
+            "commit": "6fde1a6b1ea602118c0f086dcc30fef08585aa0a",
+            "baseCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+            "submissionId": "0e105a16-c860-422e-9eb5-ca7df18d7923",
+            "createdAt": "2026-12-22T16:09:10.859Z",
+            "finishedAt": "2026-12-22T16:16:55.096Z",
+            "invalidatedAt": "2026-12-22T16:16:55.151Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 646,
+      "at": "2026-12-22T16:16:55.287Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "62316e46-5976-4201-b9be-b5450e8cb44d",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T16:16:55.287Z"
+        }
+      }
+    },
+    {
+      "sequence": 647,
+      "at": "2026-12-22T16:16:55.316Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "62316e46-5976-4201-b9be-b5450e8cb44d",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T16:16:55.287Z"
+        }
+      }
+    },
+    {
+      "sequence": 648,
+      "at": "2026-12-22T16:20:26.937Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 649,
+      "at": "2026-12-22T16:20:27.097Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 650,
+      "at": "2026-12-22T16:20:27.142Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 651,
+      "at": "2026-12-22T16:20:27.501Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "22ac96d0-3e93-42f9-a003-e348822e6e0c",
+        "submittedAt": "2026-12-22T16:20:27.501Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "2128 changed lines (limit 300)",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 2128,
+          "files": 30
+        },
+        "steps": [
+          {
+            "taskId": "T040",
+            "commit": "8d20621a0c60c8b9e57af7d92be2a737819c816e",
+            "at": "2026-12-22T14:27:05.175Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:27:04.980Z",
+                "finishedAt": "2026-12-22T14:27:05.076Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T041",
+            "commit": "2456236ba4687177dbb6393008bc0bd9560338c6",
+            "at": "2026-12-22T16:20:27.422Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T16:20:27.234Z",
+                "finishedAt": "2026-12-22T16:20:27.329Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T16:20:27.234Z",
+            "finishedAt": "2026-12-22T16:20:27.329Z"
+          }
+        ],
+        "verifiedCommit": "2456236ba4687177dbb6393008bc0bd9560338c6"
+      }
+    },
+    {
+      "sequence": 652,
+      "at": "2026-12-22T16:20:27.517Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "62316e46-5976-4201-b9be-b5450e8cb44d",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T16:16:55.287Z",
+          "finishedAt": "2026-12-22T16:20:27.517Z",
+          "error": null,
+          "summary": "T040·T041 리뷰 수정 7건을 반영했습니다. Home은 프로젝트 추가·삭제를 즉시 반영하고 새 작업방의 이전 프레임을 보존합니다. 작업방을 열거나 재접속하면 실행 상태를 다시 조회합니다. 로비 알림은 최신순으로 별도 스크롤 영역에 표시되며, 미리보기는 새 탭에서 열립니다. Chat에는 종료된 실행의 요약과 진행 중인 턴의 활동·경과 시간이 표시됩니다. 답변 필요 및 중단 상태는 이전 진행 문구보다 우선합니다. 실행 요약의 Choices 링크는 현재 웹 화면에 연결할 대상이 없어 태스크 결과에 한계로 기록했습니다. 태스크 검사에서 spec lint, TypeScript 검사, 관련 테스트 24개가 통과했습니다. 패키지 전체 검사, 빌드, 실제 서버 통합 검증은 공동 최종 관문에 남겨 두었습니다. 브라우저와 E2E 검사는 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 653,
+      "at": "2026-12-22T16:20:28.037Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "f28c667d-ced5-417d-8eb1-15534af8775e",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "2456236ba4687177dbb6393008bc0bd9560338c6",
+          "baseCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+          "submissionId": "22ac96d0-3e93-42f9-a003-e348822e6e0c",
+          "createdAt": "2026-12-22T16:20:28.037Z"
+        }
+      }
+    },
+    {
+      "sequence": 654,
+      "at": "2026-12-22T16:20:28.301Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b10cd186-50c9-4f9b-835d-6174b2867fce",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T16:20:28.301Z"
+        }
+      }
+    },
+    {
+      "sequence": 655,
+      "at": "2026-12-22T16:20:28.327Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b10cd186-50c9-4f9b-835d-6174b2867fce",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T16:20:28.301Z"
+        }
+      }
+    },
+    {
+      "sequence": 656,
+      "at": "2026-12-22T16:27:56.327Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "f28c667d-ced5-417d-8eb1-15534af8775e",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "Approved T040 and T041 at 2456236 against base 4926751. All seven findings on 6fde1a6 are addressed in the code, with specs for the main cases:\n\n- Home now refreshes on project add and remove.\n- Replayed room runs and idle-room turns are refreshed without pressing Stop.\n- Lobby notices have their own area.\n- Chat shows the run summary and turn activity.\n\nThe pairing and session fields the client reads also match the server code. I found no P1 or P2 problem. The four P3 notes below are optional.\n\nI reviewed by reading code and ran no tests or browser. After the last correction the worker ran spec lint, TypeScript and 24 focused tests. The Vite build and the full `npm --prefix hyper run check` were not re-run, so the final gate still has to run them.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "hyper/src/app/store.ts:256-261 (T040, T041)",
+              "message": "Some replayed state still goes stale after a server restart.\n\n1. A lobby turn cut off by the restart stays active. The composer shows Stop and the elapsed time keeps growing until Stop is tapped.\n2. A replayed approval card in an idle room stays visible. Approve or Decline returns 200, but the new engine drops the unknown id (src/editor-chat.mjs:237). The card just disappears and nothing runs.\n\nOptional fix: send `runStatus` for an approval in an idle room, and for an active lobby turn after a load or reconnect."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/app/store.ts:55, hyper/src/chat/reduce.ts (`history` case) (T040, T041)",
+              "message": "Each page load replays the whole journal from `after=0`, up to about 20,000 events. Progress frames can carry 12,000 characters each, so a load could be large on a phone.\n\nConversation history also comes only from that replay. Once older frames are trimmed, a room shows only the turns still in the journal, because the reducer ignores the full list in `history` frames with `updated: true`. This comes from reading the code; I did not measure the volume.\n\nOptional fix: accept an updated history when no earlier history was replayed. Hand compaction of progress frames to planning or T042."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/Chat.tsx:43-49 (T041)",
+              "message": "ARCH-13 puts a Choices link on the run summary card. The web card has none, and HYPER-14 rules out a choose page in the web client. This is a planning gap, so hand it to gusta-update-ssot to say what the web card should point to, for example the Previews view."
+            },
+            {
+              "priority": "P3",
+              "where": "hyper/src/chat/format.tsx:13 (T041)",
+              "message": "The command chip patterns are too loose in one place and too narrow in another.\n\n- `^\\/\\w` turns an inline path such as `/api/rooms` into a slash-command button that drafts it into the composer.\n- `^gusta\\b` turns a skill name such as `gusta-start` into a copy button.\n- `npx @haeram/gusta …` and `node …/gusta.mjs …` commands cannot be copied.\n\nOptional fix: match the editor's two patterns in vscode/chat/view/markdown.js without sharing code (ARCH-17), and add a path case to the formatter spec."
+            }
+          ],
+          "commit": "2456236ba4687177dbb6393008bc0bd9560338c6",
+          "baseCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
+          "submissionId": "22ac96d0-3e93-42f9-a003-e348822e6e0c",
+          "createdAt": "2026-12-22T16:20:28.037Z",
+          "finishedAt": "2026-12-22T16:27:56.327Z"
+        }
+      }
+    },
+    {
+      "sequence": 657,
+      "at": "2026-12-22T16:27:56.346Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "b10cd186-50c9-4f9b-835d-6174b2867fce",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T16:20:28.301Z",
+          "finishedAt": "2026-12-22T16:27:56.346Z",
+          "error": null,
+          "summary": "Approved T040 and T041 at 2456236 against base 4926751. All seven findings on 6fde1a6 are addressed in the code, with specs for the main cases:\n\n- Home now refreshes on project add and remove.\n- Replayed room runs and idle-room turns are refreshed without pressing Stop.\n- Lobby notices have their own area.\n- Chat shows the run summary and turn activity.\n\nThe pairing and session fields the client reads also match the server code. I found no P1 or P2 problem. The four P3 notes below are optional.\n\nI reviewed by reading code and ran no tests or browser. After the last correction the worker ran spec lint, TypeScript and 24 focused tests. The Vite build and the full `npm --prefix hyper run check` were not re-run, so the final gate still has to run them."
+        }
+      }
+    },
+    {
+      "sequence": 658,
+      "at": "2026-12-22T16:27:56.401Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
       ],
       "previousStatus": "approved",
       "status": "integrating",

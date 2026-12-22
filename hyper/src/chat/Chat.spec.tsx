@@ -1,0 +1,301 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { App } from '../App';
+import { createStore } from '../app/store';
+import { HttpError, type HyperEvent, type RoomState, type Transport } from '../api/transport';
+import type { ChatFrame } from './reduce';
+
+const project = { id: 'sample', name: 'Sample project' };
+
+async function renderApp(test: (app: {
+  host: HTMLDivElement; store: ReturnType<typeof createStore>;
+  emit: (event: HyperEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
+  post: ReturnType<typeof vi.fn>;
+  requestReport: ReturnType<typeof vi.fn>;
+}) => Promise<void>, roomState: RoomState = 'idle') {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let deliver!: (event: HyperEvent) => void;
+  let id = 0;
+  const post = vi.fn(async () => ({}));
+  const requestReport = vi.fn(async () => ({
+    name: 'result.md', text: '## Findings\n\n**Verified** <script> stays text.',
+  }));
+  const storedNotice = {
+    id: 12, at: '2026-12-22T14:00:00Z', stream: 'lobby', kind: 'notice',
+    data: {
+      project, kind: 'done', summary: 'Finished a check', links: {
+        room: '/room/sample', report: 'spec/reports/result.md',
+        previews: ['https://example.test/preview', 'javascript:alert(1)'],
+      },
+    },
+  } as const;
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true }
+      : path === '/api/notices' ? [storedNotice]
+        : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
+          : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T,
+    post: post as Transport['post'],
+    events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
+  });
+  const initialHistory = window.history.state;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<App store={store} />));
+    await test({ host, store, emit: (event) => deliver(event),
+      frame: async (data) => act(async () => deliver({ id: ++id, stream: 'room:sample', kind: 'frame', data })),
+      post, requestReport });
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    window.history.replaceState(initialHistory, '');
+    vi.unstubAllGlobals();
+  }
+}
+
+it('renders history, streamed text, a plan, approval choices and a fatal error', async () => {
+  await renderApp(async ({ host, store, frame, post }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier message' }] });
+    await frame({ type: 'start', text: 'Proceed' });
+    await frame({ type: 'progress', text: 'Live response' });
+    await frame({ type: 'plan', snapshot: { plan: { steps: ['Verify scope'], completed: 0 } } });
+    expect(host.textContent).toContain('Earlier message');
+    expect(host.textContent).toContain('Live response');
+    expect(host.textContent).toContain('Verify scope');
+    await frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Reply to question\nOption A' } });
+    const preview = host.querySelector('.approval-preview')!;
+    expect(preview.textContent).toBe('Reply to question\nOption A');
+    const approve = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Approve')!;
+    await act(async () => approve.click());
+    expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'decision', id: 'proposal', approve: true });
+    await frame({ type: 'fatal', text: 'Could not continue' });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Could not continue');
+  });
+});
+
+it('replaces the composer with the allowed run status fields and posts Stop', async () => {
+  await renderApp(async ({ host, store, frame, post }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    const status = { deadline: '2026-12-22T14:20:00Z', step: 'Compare options', saved: 2, held: 1, command: 'private argument' };
+    await frame({ type: 'run', state: 'working', status });
+    expect(host.querySelector('textarea')).toBeNull();
+    const band = host.querySelector('.run-band')!;
+    expect(band.textContent).toMatch(/Run in progress.*Until.*Compare options.*Saved 2.*Held 1/);
+    expect(band.textContent).not.toContain('private argument');
+    await act(async () => band.querySelector('button')!.click());
+    expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'stopRun' });
+    await frame({ type: 'run', state: 'ended', summary: {
+      saved: [{ title: 'First proposal' }], held: [{ item: 1 }],
+    } });
+    expect(host.querySelector('.run-summary')?.textContent).toMatch(/Run ended.*Saved 1.*First proposal.*Held 1/);
+    expect(host.querySelector('textarea')).not.toBeNull();
+    await frame({ type: 'start', text: 'Next turn' });
+    expect(host.querySelector('.run-summary')).toBeNull();
+    expect(store.getState().conversations['room:sample'].report?.saved).toEqual([{ title: 'First proposal' }]);
+  });
+});
+
+it('displays lobby notice links and opens the notice room', async () => {
+  await renderApp(async ({ host, store, emit }) => {
+    await act(async () => store.navigate({ stream: 'lobby' }));
+    const notices = host.querySelector('.notice-list')!;
+    expect(notices.textContent).toContain('Sample projectDoneFinished a check');
+    expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Preview']);
+    expect(notices.querySelector('a')?.target).toBe('_blank');
+    expect(notices.querySelector('a')?.rel).toBe('noopener noreferrer');
+    expect([...notices.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
+    expect(store.getState().notices[0].id).toBe(12);
+    await act(async () => {
+      emit({ id: 12, stream: 'lobby', kind: 'notice',
+        data: { project, kind: 'done', summary: 'Finished a check', at: '2026-12-22T14:00:00Z' } });
+      emit({ id: 20, stream: 'lobby', kind: 'notice',
+        data: { project: null, kind: 'sign-in', summary: 'Sign in on the server', at: '2026-12-22T14:01:00Z' } });
+    });
+    expect([...notices.querySelectorAll('article')].map((card) => card.querySelector('strong')?.textContent))
+      .toEqual(['Lobby', 'Sample project']);
+    expect(notices.firstElementChild?.textContent).toContain('Sign in on the server');
+    const transcript = host.querySelector('.chat-scroll')!;
+    expect(transcript.contains(notices)).toBe(false);
+    await act(async () => {
+      emit({ id: 21, stream: 'lobby', kind: 'frame', data: { type: 'start', text: 'Open a project' } });
+      emit({ id: 22, stream: 'lobby', kind: 'frame', data: { type: 'fatal', text: 'Which project?' } });
+    });
+    expect(transcript.textContent).toContain('Open a project');
+    expect(transcript.querySelector('[role="alert"]')?.textContent).toBe('Which project?');
+    await act(async () => notices.querySelector('button')!.click());
+    expect(store.getState().view?.id).toBe('sample');
+    expect(window.history.state.hyperView.id).toBe('sample');
+    await act(async () => {
+      store.editDraft('room:sample', 'Keep this draft');
+      window.history.replaceState(null, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(store.getState().view).toBeNull();
+    expect(store.getState().drafts['room:sample']).toBe('Keep this draft');
+  });
+});
+
+it('keeps the draft, shows the 409 status and prevents another send in a busy room', async () => {
+  await renderApp(async ({ host, store, post }) => {
+    const view = { ...project, stream: 'room:sample' };
+    post.mockRejectedValueOnce(new HttpError(409, { state: 'working', status: 'Review in progress' }));
+    await act(async () => {
+      store.navigate(view);
+      store.editDraft(view.stream, 'Keep this');
+      await store.send(view);
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Review in progress');
+    expect(host.querySelector('textarea')?.value).toBe('Keep this');
+    expect(host.querySelector<HTMLButtonElement>('.composer button')?.disabled).toBe(true);
+    await act(async () => store.send(view));
+    expect(post).toHaveBeenCalledOnce();
+  });
+});
+
+it('interrupts active room and lobby turns', async () => {
+  await renderApp(async ({ host, store, emit, post }) => {
+    for (const [index, view] of [{ ...project, stream: 'room:sample' }, { stream: 'lobby' }].entries()) {
+      await act(async () => {
+        store.navigate(view);
+        emit({ id: index + 1, stream: view.stream, kind: 'frame', data: { type: 'start', text: 'Request' } });
+      });
+      const heading = [...host.querySelectorAll('h1')].find(({ textContent }) =>
+        textContent === ('id' in view ? project.name : 'Lobby'))!;
+      const stop = heading.closest('.conversation')!.querySelector<HTMLButtonElement>('.composer button')!;
+      expect(stop.textContent).toBe('Stop');
+      await act(async () => stop.click());
+    }
+    expect(post.mock.calls).toEqual([
+      ['/api/rooms/sample/frame', { type: 'interrupt' }],
+      ['/api/lobby/frame', { type: 'interrupt' }],
+    ]);
+  });
+});
+
+it('follows long transcripts at the bottom without moving a reader who scrolled up', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    host.style.width = '390px';
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    const scroll = host.querySelector<HTMLElement>('.chat-scroll')!;
+    let height = 1600;
+    Object.defineProperties(scroll, {
+      scrollHeight: { get: () => height },
+      clientHeight: { value: 440 },
+    });
+    await frame({ type: 'history', messages: Array.from({ length: 30 }, (_, index) => ({
+      who: 'assistant', text: `Message ${index + 1}`,
+    })) });
+    expect(scroll.scrollTop).toBe(1600);
+    expect(scroll.querySelector('.composer')).toBeNull();
+    expect(host.querySelector('.chat-input .composer')).not.toBeNull();
+    height = 1650;
+    await frame({ type: 'progress', text: 'Live update' });
+    expect(scroll.scrollTop).toBe(1650);
+    scroll.scrollTop = 200;
+    await act(async () => scroll.dispatchEvent(new Event('scroll')));
+    height = 1710;
+    await frame({ type: 'progress', text: 'Another update' });
+    expect(scroll.scrollTop).toBe(200);
+  });
+});
+
+it('shows unavailable candidates and identifies the plan with pending questions', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'questions', questions: { count: 2, work: 'sample-plan' } });
+    expect(host.textContent).toContain('Needs an answer · 2 · sample-plan');
+    await frame({ type: 'run', state: 'ended', summary: { saved: [], unavailable: true } });
+    expect(host.querySelector('.run-summary')?.textContent).toContain('Could not list the saved candidates.');
+    const report = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((button) => button.textContent === 'Report')!;
+    await act(async () => report.click());
+    expect(host.textContent).toContain('Could not list the saved candidates.');
+    expect(host.textContent).not.toContain('Saved 0');
+  });
+});
+
+it.each(['question', 'stopped'] as const)('allows a send in a %s room', async (roomState) => {
+  await renderApp(async ({ host, store, post }) => {
+    const view = { ...project, stream: 'room:sample' };
+    const status = roomState === 'question' ? 'Needs an answer' : 'Stopped';
+    expect(host.querySelector('.room-list li:last-child small')?.textContent).toBe(status);
+    const text = roomState === 'question' ? '/monitor sample-plan' : 'Try again';
+    await act(async () => {
+      store.navigate(view);
+      store.editDraft(view.stream, text);
+    });
+    expect(host.querySelector('.conversation-heading p')?.textContent).toBe(status);
+    const send = host.querySelector<HTMLButtonElement>('.composer button')!;
+    expect(send.disabled).toBe(false);
+    await act(async () => send.click());
+    expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text });
+  }, roomState);
+});
+
+it('appends a slash command to the draft without sending it', async () => {
+  await renderApp(async ({ host, store, frame, post }) => {
+    const view = { ...project, stream: 'room:sample' };
+    await act(async () => {
+      store.navigate(view);
+      store.editDraft(view.stream, 'Unfinished draft');
+    });
+    await frame({ type: 'answer', text: 'Open `/monitor sample-plan`.' });
+    await act(async () => host.querySelector<HTMLButtonElement>('.code-chip')!.click());
+    expect(host.querySelector('textarea')?.value).toBe('Unfinished draft\n/monitor sample-plan');
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+
+it('opens a notice report inside its room and formats the response as read-only text', async () => {
+  await renderApp(async ({ host, store, requestReport }) => {
+    await act(async () => store.navigate({ stream: 'lobby' }));
+    const report = [...host.querySelectorAll<HTMLButtonElement>('.notice-list button')]
+      .find((button) => button.textContent === 'Report')!;
+    await act(async () => report.click());
+    expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
+    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Report');
+    expect(host.querySelector('article h3')?.textContent).toBe('Findings');
+    expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
+    expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
+    expect(host.querySelector('article.message script')).toBeNull();
+    expect(requestReport).toHaveBeenCalledOnce();
+  });
+});
+
+it('shows the server error in the Report view when the latest report cannot be read', async () => {
+  await renderApp(async ({ host, store, requestReport }) => {
+    requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
+    await act(async () => store.navigate({ stream: 'lobby' }));
+    const room = host.querySelector<HTMLButtonElement>('.notice-list button')!;
+    await act(async () => room.click());
+    expect(requestReport).not.toHaveBeenCalled();
+    const tab = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
+      .find((button) => button.textContent === 'Report')!;
+    await act(async () => tab.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
+  });
+});
+
+it('shows turn activity and timing during a quiet tool call', async () => {
+  await renderApp(async ({ host, store, emit, frame }) => {
+    const now = Date.parse('2026-01-01T00:00:12Z');
+    const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      await act(async () => {
+        store.navigate({ ...project, stream: 'room:sample' });
+        emit({ id: 1, at: at(12), stream: 'room:sample', kind: 'frame', data: { type: 'start', text: 'Review' } });
+        emit({ id: 2, at: at(4), stream: 'room:sample', kind: 'frame', data: { type: 'progress', text: '', activity: 'reading' } });
+      });
+    } finally {
+      clock.mockRestore();
+    }
+    const activity = host.querySelector('.chat-scroll [role="status"]');
+    expect(activity?.textContent).toBe('Reading files');
+    expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12 sec.*Time since last output 4 sec/);
+    await frame({ type: 'answer', text: 'Finished' });
+    expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
+  });
+});

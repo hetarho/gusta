@@ -1,1 +1,86 @@
-/* Variant-owned: put @theme tokens, @utility rules and base styles here. */
+@theme {
+  --color-canvas: #101114;
+  --color-panel: #181a1f;
+  --color-edge: #30333c;
+  --color-ink: #f1f2f6;
+  --color-muted: #a8afbe;
+  --color-accent: #a9b8ff;
+  --color-warning: #ffc3ad;
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body { @apply bg-canvas text-ink font-sans antialiased; }
+  button, input, textarea { min-height: 44px; }
+  button:not(:disabled) { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  h1 { @apply text-2xl font-semibold tracking-tight; }
+  input, textarea { @apply rounded-lg border border-edge bg-canvas px-3 py-2; }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto flex h-dvh max-w-[430px] flex-col overflow-hidden bg-panel;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .navigation { @apply relative flex min-h-0 flex-1 flex-col; }
+  .room-index { @apply min-h-0 flex-1 overflow-y-auto; }
+  .page-heading { @apply px-5 pt-7 pb-4; }
+  .page-heading p { @apply mb-1 text-sm text-muted; }
+  .room-list { @apply m-0 list-none space-y-1 px-3 pb-4; }
+  .room-row {
+    @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-edge focus-visible:bg-edge;
+  }
+  .lobby-row { @apply mb-2 border border-edge; }
+  .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-edge text-sm font-semibold text-ink; }
+  .lobby-row .room-mark { @apply text-accent; }
+  .room-text { @apply min-w-0 flex-1; }
+  .room-text strong { @apply block truncate font-semibold; }
+  .room-text small { @apply block truncate text-sm text-muted; }
+  .unread-dot { @apply size-2 shrink-0 rounded-full bg-accent; }
+  .chevron { @apply text-xl text-muted; }
+  .pair-panel { @apply m-auto w-full max-w-sm space-y-3 px-6 py-8; }
+  .pair-panel form { @apply mt-6 flex flex-col gap-2; }
+  .pair-panel > p, .composer label { @apply text-sm text-muted; }
+  .primary { @apply rounded-lg bg-accent px-4 font-semibold text-canvas disabled:opacity-45; }
+  .banner { @apply border-b border-edge px-5 py-2 text-sm text-accent; }
+  .error { @apply text-sm text-warning; }
+  .error span { @apply block; }
+  .conversation { @apply z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
+  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-edge px-3 py-2; }
+  .conversation-heading button { @apply w-11 rounded-lg text-3xl text-accent hover:bg-edge; }
+  .conversation-heading h1 { @apply text-lg; }
+  .conversation-heading p { @apply text-sm text-muted; }
+  .composer { @apply mt-auto space-y-2 border-t border-edge p-3; }
+  .composer > div { @apply flex items-end gap-2; }
+  .composer textarea { @apply min-w-0 flex-1 resize-y; }
+}
+
+@layer components {
+  .room-tabs { @apply flex shrink-0 gap-2 border-b border-edge px-3; }
+  .room-tabs button { @apply flex-1 border-b-2 border-transparent text-sm text-muted; }
+  .room-tabs button[aria-pressed="true"] { @apply border-accent text-accent; }
+  .message-list { @apply space-y-3 px-3 pt-3; }
+  .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-3 py-2; overflow-wrap: anywhere; }
+  .message { @apply space-y-2 bg-canvas; }
+  .owner-message { @apply ml-auto w-fit max-w-[90%] bg-edge; }
+  .message p { white-space: pre-wrap; }
+  .message pre { @apply overflow-x-auto rounded-lg bg-panel p-2; }
+  .message ol, .chat-card ol { @apply list-decimal pl-5; }
+  .message ul, .chat-card ul { @apply list-disc pl-5; }
+  .code-chip { @apply rounded bg-edge px-1 text-accent; }
+  .chat-card { @apply mx-3 mt-3 space-y-1 text-sm; }
+  .chat-card progress { @apply block w-full; }
+  .chat-card [aria-current="step"] { @apply text-accent; }
+  .chat-actions { @apply flex flex-wrap gap-2; }
+  .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-11 items-center rounded-lg px-2; }
+  .chat-actions a, .chat-card > a { @apply text-accent underline; }
+  .lobby-notices { @apply shrink-0 border-b border-edge; }
+  .lobby-notices summary { @apply min-h-11 cursor-pointer px-3 py-3 text-sm; }
+  .notice-list { @apply max-h-[24dvh] overflow-y-auto pb-3; }
+  .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
+  .chat-input { @apply shrink-0 bg-panel; }
+  .approval-preview { white-space: pre-wrap; }
+  .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-sm; }
+  .run-band p { @apply text-muted; }
+}

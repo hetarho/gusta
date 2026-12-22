@@ -36,8 +36,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T035 | Lobby notices without a model call | HYPER ARCH | T029 | todo |
-| T040 | Web client shell: transport, pairing and home | HYPER ARCH | T029 T030 | todo |
-| T041 | Web client lobby and room chat | HYPER ARCH | T040 | todo |
 | T042 | Core path joined end to end | HYPER | T033 T034 T035 T037 T039 T041 | todo |
 | T047 | Web client attachments, setting cards and sheet, previews, accounts, languages and install | HYPER ARCH | T041 | todo |
 | T048 | Web client voice mode | HYPER | T047 | todo |
@@ -52,7 +50,7 @@ gusta-registered: true
 | vsux4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:04:12.028Z | [history](work/vsux4.json) |
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
-| hyper | 6 | 22 | 14 | 8 | 3 | 0 | 0 | 2026-12-22T16:06:33.020Z | [history](work/hyper.json) |
+| hyper | 6 | 22 | 16 | 6 | 0 | 0 | 1 | 2026-12-22T16:27:56.790Z | [history](work/hyper.json) |
 
 ## next
 - inspect work board for remaining tasks

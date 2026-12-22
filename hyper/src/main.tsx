@@ -1,14 +1,22 @@
 import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { createTransport } from './api/transport';
+import { createStore } from './app/store';
 import './tailwind.css';
 
 const MockApp = import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock')
   ? lazy(() => import('./MockApp').then(({ MockApp }) => ({ default: MockApp })))
   : null;
 
+function browserStorage() {
+  try { return window.localStorage; } catch { return undefined; }
+}
+
+const store = MockApp ? null : createStore(createTransport(), browserStorage());
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={null}>{MockApp ? <MockApp /> : <App />}</Suspense>
+    <Suspense fallback={null}>{MockApp ? <MockApp /> : store && <App store={store} />}</Suspense>
   </StrictMode>,
 );
