@@ -38,8 +38,6 @@ gusta-registered: true
 | T032 | Control server, device pairing and event stream | HYPER ARCH | T029 T031 | todo |
 | T033 | Rooms: one Chat conversation per project | HYPER ARCH | T032 | todo |
 | T035 | Lobby notices without a model call | HYPER ARCH | T029 | todo |
-| T036 | Skill for the hyper orchestrator role | HYPER | T029 | todo |
-| T037 | Lobby session and hand-over | HYPER ARCH | T036 | todo |
 | T038 | Preparation check and the published instruction | HYPER ARCH | T029 T031 | todo |
 | T039 | User service, start and stop, and the terminal screen entry | HYPER | T038 | todo |
 | T040 | Web client shell: transport, pairing and home | HYPER ARCH | T029 T030 | todo |
@@ -62,7 +60,7 @@ gusta-registered: true
 | vsux4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:04:12.028Z | [history](work/vsux4.json) |
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
-| hyper | 6 | 22 | 4 | 18 | 2 | 4 | 5 | 2026-12-22T14:20:38.840Z | [history](work/hyper.json) |
+| hyper | 6 | 22 | 6 | 16 | 0 | 9 | 0 | 2026-12-22T14:30:23.483Z | [history](work/hyper.json) |
 
 ## next
 - inspect work board for remaining tasks

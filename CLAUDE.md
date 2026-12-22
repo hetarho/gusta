@@ -19,7 +19,7 @@
 
 프로덕트 엔지니어용 kit GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
 
-스킬 23종 = spec 16 + 진입 2 + 메타 4 + gusta-create-toolkit. `/gusta`는 기획·실행, `/gusta-yammy`는 자율 개선. 후보는 격리하고 고른 것만 반영한다.
+스킬 24종 = spec 16 + 진입 2 + 메타 4 + gusta-create-toolkit + 하이퍼 배정자 gusta-hyper. `/gusta`는 기획·실행, `/gusta-yammy`는 자율 개선. 후보는 격리하고 고른 것만 반영한다.
 
 ## 지도
 - `skills/<name>/`: `SKILL.md`(frontmatter `name`=폴더명·`description`), `references/`(필요할 때만 읽는 상세), `assets/`(템플릿), `agents/openai.yaml`(Codex 전용).
@@ -37,6 +37,7 @@
 ## 스킬 설계 원칙 (수정 시 유지할 것)
 1. **역할 분리**: 스킬마다 역할은 하나다.
    - gusta=길잡이: 고르고 넘기기만 한다.
+   - gusta-hyper=배정자(하이퍼 로비): 프로젝트를 고르고 넘기기만 한다.
    - gusta-start=시작 대화: `vibe loop` 단위에 맡기고(요청 인자는 기획 단위로) 영수증을 판단한다. 구현·기획·수리를 직접 하지 않는다.
    - gusta-sketch=기획 진행자: 대화로 단계별 구체화한다. 제품 코드는 고치지 않는다.
    - 그 밖(`gusta-` 생략): design-mode=말한 대로 코드만 고치는 디자인 진행자, create-ssot·update-ssot=기획자, create-task·implement-task=엔지니어, review-task=제출 커밋 리뷰어, doc-review=의미 보존 편집자, create-narrative=작가, create-toolkit=툴킷 저작자, manage-work=작업 묶음 조정자, self-improve·self-improve-remote=개선 조정자(Yammy / PR).

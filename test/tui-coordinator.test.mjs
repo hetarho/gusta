@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { cliCoordinator } from '../src/tui-coordinator.mjs'
+import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+
+async function conversation(t, options = {}, extra = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  delete env.GUSTA_HYPER
+  const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env: { ...env, ...extra }, ...options })
+  for (const text of ['one', 'two']) await coordinator.ask(text, undefined, new AbortController().signal)
+  return calls()
+}
+
+test('a coordinator under the hyper orchestrator learns the preview command once, on its first turn', async t => {
+  const line = /^This conversation runs under the hyper orchestrator\..*`gusta hyper preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
+  const [first, second] = await conversation(t, {}, { GUSTA_HYPER: '1' })
+  assert.match(first.prompt, line)
+  assert.equal(second.prompt, 'User: two')
+  const [plain] = await conversation(t)
+  assert.equal(first.prompt.replace(line, ''), plain.prompt)
+})
+
+test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {
+  const allowed = ({ args }) => args[args.indexOf('--allowedTools') + 1]
+  const [first] = await conversation(t, { access: 'acceptEdits', instructions: 'Only assign.' })
+  assert.match(first.prompt, /^Only assign\.\n\nRun gusta as node ".*gusta\.mjs"\. .*permission-mode=bypass\.\nUser: one$/)
+  assert.match(allowed(first), /^Read,Glob,Grep,Bash\(gusta hyper:\*\),Bash\(node ".*gusta\.mjs" hyper:\*\)$/)
+  const [plain] = await conversation(t, { access: 'acceptEdits' })
+  assert.equal(allowed(plain), 'Read,Glob,Grep')
+})

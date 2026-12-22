@@ -67,7 +67,7 @@ test('Codex에는 두 진입점만 보이고 두 진입점에서 내부 스킬�
   assert.deepEqual(await list('.claude/skills'), [...skillNames].sort())
   assert.deepEqual(await list('.codex/skills'), entries)
   assert.deepEqual(await list('.codex/gusta'), internal.sort())
-  assert.equal(internal.length, 21)
+  assert.equal(internal.length, 22)
   const router = await read('.codex/skills/gusta/SKILL.md')
   const yammy = await read('.codex/skills/gusta-yammy/SKILL.md')
   assert.ok(router.includes('../gusta-yammy/SKILL.md'))
