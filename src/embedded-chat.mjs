@@ -44,8 +44,14 @@ export function embeddedChat({ root, orchestrator: provider, model, account, sel
     const limits = dir ? await readLimits(dir) : { entries: [] }
     const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
     const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(activeLimits(limits, now))
-    const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) =>
-      routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...held, ...signedOut] }).chosen)
+    const toolLimits = held.filter(limit => !limit.family)
+    const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
+      const route = blocks => routeAgent({ policy: scopedPolicy, catalog, usage, explicit: { model },
+        blocked: [...blocks, ...signedOut] }).chosen
+      // A fixed chat has no alternate model to select. Let the CLI handle a
+      // family limit if it is the only obstacle to an eligible account.
+      return route(held) ?? (toolLimits.length < held.length ? route(toolLimits) : null)
+    })
     if (!picked) throw new SkillPackageError(`No account is available for ${provider}.`)
     return picked
   }

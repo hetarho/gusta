@@ -9,7 +9,7 @@ import { addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
 import { hyperStateDir } from '../src/hyper-contract.mjs'
-import { limitsFile, readLimits, recordUsage } from '../src/provider-limits.mjs'
+import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
@@ -256,6 +256,38 @@ function accountTurn(t, kind, { root, env, directory }, agentCatalog) {
     return result.text
   }
 }
+
+test('fixed room chat applies family limits to the selected model and leaves family-only refusals to the CLI', async t => {
+  const { root } = await lobby(t)
+  const backup = await addAccount('claude', 'backup')
+  const directory = path.join(root, 'limits')
+  const bin = path.join(root, 'bin')
+  await mkdir(bin)
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const args = process.argv.slice(2)
+if (args[0] === 'auth') console.log(JSON.stringify({ loggedIn: true }))
+else {
+  const account = process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)} ? 'backup' : 'default'
+  const model = args.includes('--model') ? args[args.indexOf('--model') + 1] : 'configured'
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture', result: account + '/' + model }))
+}
+`, { mode: 0o755 })
+  const turn = model => embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory, model })
+    .turn('Go', new AbortController().signal)
+  const limit = (account, family) => recordLimit(directory, { kind: 'usage-limit', tool: 'claude', account, family })
+
+  await limit('default', 'opus')
+  assert.equal(await turn('sonnet'), 'default/sonnet')
+  assert.equal(await turn('opus'), 'backup/opus')
+  await limit('backup', 'opus')
+  assert.equal(await turn('opus'), 'default/opus')
+  assert.equal(await turn(), 'default/configured')
+  await limit('default')
+  assert.equal(await turn(), 'backup/configured')
+  await limit('backup')
+  await assert.rejects(turn(), /No account is available/)
+})
 
 for (const kind of ['lobby', 'room']) {
   test(`${kind} rechecks sign-in between turns and routes away from authentication failures`, { timeout: 5000 }, async t => {
