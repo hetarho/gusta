@@ -27,6 +27,7 @@ gusta-kind: sessions
 - 261222 parked ARCH-1: Hyper orchestrator host baseline: run 'cat /etc/os-release' and 'uname -m' on the server, then record the distribution and CPU architecture in ARCH-1 validation-baseline
 
 ## log
+- 261222 sketch hyper-orchestrator done: ARCH r7, HYPER r2, T029-T050; prototype comparison dropped
 - 261222 gusta-create-task ARCH HYPER: T029-T050 (3 foundation, 7 lanes, 3 convergence)
 - 261222 ideation hyper-orchestrator converted
 - 261222 gusta-create-task ARCH HYPER start
@@ -46,4 +47,3 @@ gusta-kind: sessions
 - 261222 T020 done
 - 261222 T019 done
 - 261222 T025 done
-- 261222 T027 done
