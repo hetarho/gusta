@@ -1,0 +1,52 @@
+/* Kit drawn from vscode/chat/view/style.css. VS Code variables use Dark Modern values. */
+:root {
+  --vscode-foreground:#cccccc; --vscode-descriptionForeground:#9d9d9d; --vscode-sideBar-background:#181818;
+  --vscode-editorWidget-background:#202020; --vscode-textCodeBlock-background:#2b2b2b; --vscode-input-background:#313131;
+  --vscode-chat-requestBackground:#2a2b2c; --vscode-errorForeground:#f85149; --vscode-focusBorder:#0078d4;
+  --text:var(--vscode-foreground); --dim:var(--vscode-descriptionForeground); --surface:var(--vscode-sideBar-background);
+  --accent:#e7c68a; --line:color-mix(in srgb,var(--text) 14%,transparent); --inset:color-mix(in srgb,var(--text) 4%,transparent);
+  --tint:color-mix(in srgb,var(--accent) 11%,transparent); --hover:#8882;
+  --mono:12px/1.5 ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+* {box-sizing:border-box}
+body {margin:0;color:var(--text);background:#111;font:13px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;word-break:keep-all}
+p {margin:0;color:var(--dim)}
+svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.tag {position:absolute;top:2px;right:4px;font:10px/1 ui-monospace,monospace;color:#7aa2f7;opacity:.85;pointer-events:none}
+.tag.new {color:#9ece6a}
+/* frame = the Chat sidebar */
+.c-Frame {position:relative;width:380px;height:680px;background:var(--surface);border:1px solid #333;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+.c-Tabs {display:flex;border-bottom:1px solid var(--line);font-size:.95em;color:var(--dim)}
+.c-Tabs span {flex:1;text-align:center;padding:7px 0}
+.c-Tabs span[aria-current] {color:var(--text);background:var(--inset);font-weight:600}
+.c-Messages {position:relative;flex:1;overflow:hidden;padding:10px 14px 6px}
+.c-Article {position:relative;margin:9px 0 18px;white-space:normal}
+.c-Article > strong {font-size:.95em;display:block;margin-bottom:4px}
+.c-Mine {position:relative;background:var(--vscode-chat-requestBackground);padding:8px 12px;margin:8px 0 14px auto;border-radius:12px 12px 2px 12px;max-width:92%;width:fit-content}
+.c-Code {font:var(--mono);background:var(--vscode-textCodeBlock-background);border-radius:4px;padding:1px 3px}
+.c-Composer {position:relative;margin:6px 10px 10px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface) 60%,var(--vscode-input-background));padding:8px}
+.c-Composer .ph {color:var(--dim);min-height:38px}
+.c-Composer .row {display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.c-YammyInfo {position:relative;font-size:.94em;padding:2px 5px 8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.c-YammyInfo strong {color:var(--accent)}
+.c-Button {display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:transparent;border-radius:5px;padding:4px 8px;min-height:27px;color:inherit;font:inherit;white-space:nowrap}
+.c-Primary {display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:#281c0d;padding:7px 12px;border-radius:8px;font-weight:600;border:0;font:inherit;font-weight:600}
+.c-Secondary {display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:transparent;color:inherit;font:inherit}
+.c-Eyebrow {font-size:.87em;font-weight:600;color:var(--accent);letter-spacing:.025em}
+/* sheets = #picker / #confirm */
+.c-Backdrop {position:absolute;inset:0;background:#0006}
+.c-Sheet {position:absolute;left:9px;right:9px;bottom:10px;background:var(--vscode-editorWidget-background);border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 40px #0008;padding:14px;display:grid;gap:10px}
+.c-SheetTop {display:flex;justify-content:space-between;align-items:center}
+.c-SheetTop h2 {font-size:1.1em;margin:0;line-height:1.4}
+.c-ToolButton {position:relative;display:flex;align-items:center;gap:9px;padding:10px 10px;border:1px solid var(--line);background:var(--inset);border-radius:9px;text-align:left}
+.c-ToolButton[aria-pressed=true] {background:var(--tint);border-color:var(--accent)}
+.c-ToolButton[aria-pressed=true] b {color:var(--accent)}
+.c-ToolButton[aria-disabled=true] {opacity:.5}
+.c-Option {display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:.94em}
+.c-Option[aria-pressed=true] {background:var(--tint);border-color:var(--accent);color:var(--accent);font-weight:600}
+.c-ConfirmOptions {list-style:none;margin:0;padding:2px 0;border:1px solid var(--line);border-radius:10px;background:var(--inset)}
+.c-ConfirmOptions li {display:flex;align-items:baseline;gap:8px;padding:6px 10px;font-size:.94em;line-height:1.45}
+.c-ConfirmOptions li+li {border-top:1px solid var(--line)}
+.c-TurnPlan {position:relative;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
+.c-Approval {position:relative;display:flex;flex-direction:column;gap:8px;background:var(--hover);border:1px solid color-mix(in srgb,var(--text) 30%,transparent);margin:5px 10px 4px;border-radius:9px;padding:10px}

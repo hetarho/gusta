@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>A · 한 장 시트 + 강조 칩</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.page {display:flex;gap:18px;padding:16px;align-items:flex-start}
+.cap {font-size:12px;color:#9d9d9d;margin:0 0 6px}
+h3.md {font-size:1.05em;margin:10px 0 4px;color:var(--text)}
+ol.md {margin:4px 0 8px;padding-left:20px} ol.md li {margin:2px 0}
+.chip {font:600 12px/1.5 ui-monospace,Menlo,monospace;color:var(--accent);background:var(--tint);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:6px;padding:1px 6px}
+.cmd {display:inline-flex;align-items:center;gap:6px;font:600 12px/1.5 ui-monospace,Menlo,monospace;color:var(--accent);background:var(--tint);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:7px;padding:3px 4px 3px 8px;margin:3px 0}
+.cmd .gt {opacity:.7}
+.cmd .act {display:inline-flex;align-items:center;gap:3px;font:500 11px system-ui;color:var(--dim);border-left:1px solid var(--line);padding:0 4px 0 6px}
+.cmd svg {width:13px;height:13px}
+.file {display:inline-flex;align-items:center;gap:3px;color:var(--text);text-decoration:underline dotted color-mix(in srgb,var(--text) 40%,transparent);text-underline-offset:3px}
+.file svg {width:13px;height:13px;color:var(--accent)}
+.card {position:relative;margin-top:10px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:var(--tint);border-radius:10px;padding:10px 11px;display:grid;gap:6px}
+.card .row {display:flex;gap:6px;justify-content:flex-end}
+.arrow {color:var(--accent);font-weight:600}
+.num {display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:700 11px system-ui;background:var(--accent);color:#281c0d;flex:none}
+.num.empty {background:transparent;border:1.5px dashed var(--line)}
+.status {margin-left:auto;font-size:.86em;color:#9ece6a}
+.seg {display:flex;flex-wrap:wrap;gap:5px}
+.label {font-size:.9em;font-weight:600;color:var(--text);margin-bottom:-4px}
+.held {font:12px/1.5 ui-monospace,monospace;color:var(--dim);background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.actions {display:flex;justify-content:flex-end;gap:8px}
+.ladder li {align-items:center!important}
+.radio {width:14px;height:14px;border-radius:50%;border:1.5px solid var(--dim);flex:none}
+.radio.on {border:4px solid var(--accent)}
+.badge {margin-left:auto;font-size:.8em;padding:0 6px;border-radius:9px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.badge.hot {border-color:var(--accent);color:var(--accent)}
+.lv b {font-weight:600} .lv small {color:var(--dim);display:block;font-size:.88em}
+</style></head>
+<body><div class="page">
+
+<!-- ① check before sending -->
+<div><p class="cap">① 보내기 전 점검 — agents 미정 (Yammy 요청)</p>
+<div class="c-Frame">
+  <div class="c-Tabs"><span aria-current="true">대화</span><span>작업</span><span>선택</span></div>
+  <div class="c-Messages"><p style="text-align:center;margin-top:120px">GUSTA</p></div>
+  <div class="c-Composer"><span class="tag">c-Composer</span>
+    <div class="c-YammyInfo"><span class="tag">c-YammyInfo</span><strong>Yammy</strong> 선택한 모델이 Yammy를 조정합니다.</div>
+    <div class="ph" style="color:var(--text)">vscode 사용성 개선 ux 측면에서</div>
+    <div class="row"><span class="c-Button">Claude</span><span class="c-Button">✦ Yammy</span><span class="c-Primary">↑</span></div>
+  </div>
+  <div class="c-Backdrop"></div>
+  <div class="c-Sheet"><span class="tag">c-Sheet</span>
+    <div class="c-SheetTop"><div><div class="c-Eyebrow">보내기 전에 한 번만</div><h2>작업을 맡길 도구를 정해 주세요</h2></div><span class="c-Button">✕</span></div>
+    <p>누른 순서대로 먼저 씁니다. 한 도구가 사용 한도에 닿으면 다음 도구로 넘어갑니다.</p>
+    <div style="display:grid;gap:6px">
+      <div class="c-ToolButton" aria-pressed="true"><span class="tag">c-ToolButton</span><span class="num">1</span><b>Claude</b><span class="status">● 사용 가능</span></div>
+      <div class="c-ToolButton" aria-pressed="true"><span class="num">2</span><b>Codex</b><span class="status">● 사용 가능</span></div>
+      <div class="c-ToolButton" aria-pressed="false"><span class="num empty"></span><b>Antigravity (agy)</b><span class="status">● 사용 가능</span></div>
+    </div>
+    <div class="label">Yammy 범위</div>
+    <div class="seg"><span class="c-Option" aria-pressed="true">성능</span><span class="c-Option">품질</span><span class="c-Option">디자인</span><span class="c-Option">사용 흐름</span><span class="c-Option">기획</span></div>
+    <div class="label">저장 위치</div>
+    <div class="seg"><span class="c-Option" aria-pressed="true">이 프로젝트</span><span class="c-Option">모든 프로젝트</span></div>
+    <div class="held">보낼 요청 · /gusta-yammy vscode 사용성 개선 ux 측면에서</div>
+    <div class="actions"><span class="c-Secondary">취소</span><span class="c-Primary">저장하고 보내기</span></div>
+  </div>
+</div></div>
+
+<!-- ② answer formatting and inline card -->
+<div><p class="cap">② 답변 서식 + 답변 아래 설정 제안 카드</p>
+<div class="c-Frame">
+  <div class="c-Tabs"><span aria-current="true">대화</span><span>작업</span><span>선택</span></div>
+  <div class="c-Messages">
+    <div class="c-Mine"><span class="tag">c-Mine</span>/gusta-yammy vscode 사용성 개선 ux 측면에서</div>
+    <div class="c-Article"><span class="tag">c-Article</span><strong>Antigravity (agy)</strong>
+      <h3 class="md">범위 확인</h3>
+      <p style="color:var(--text)">요청하신 UX 개선은 지금 Yammy 범위 <b>performance</b>를 넘습니다. 범위 안에서는 성능 개선 후보만 만들 수 있습니다.</p>
+      <ol class="md">
+        <li>범위를 <span class="chip">ux</span>로 넓히면 사용 흐름 개선 후보까지 만듭니다.</li>
+        <li>지금 범위로 진행하려면 그대로 다시 보내 주세요.</li>
+      </ol>
+      <p style="color:var(--text)">설정은 <span class="file"><svg viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5ZM14 2v6h5"/></svg>SETTINGS.md</span>에 있습니다. 직접 바꾸려면</p>
+      <span class="cmd"><span class="gt">›</span>gusta vibe settings set yammy-level ux<span class="act"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>복사</span></span><br>
+      <span class="cmd"><span class="gt">✦</span>/gusta-yammy vscode 사용성 개선 ux 측면에서<span class="act">↵ 입력창에</span></span>
+      <div class="card"><span class="tag new">new · 설정 제안 카드</span>
+        <div class="c-Eyebrow">✦ 설정 제안 · 조정자</div>
+        <div style="color:var(--text)">Yammy 범위 <span class="chip" style="color:var(--dim);background:none;border-color:var(--line)">performance</span> <span class="arrow">→</span> <span class="chip">ux</span></div>
+        <p>이 요청은 사용 흐름까지 다뤄야 합니다.</p>
+        <div class="row"><span class="c-Secondary">그대로 두기</span><span class="c-Primary">범위 바꾸고 다시 실행</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="c-Composer"><div class="ph">Antigravity (agy)에게 메시지 보내기</div></div>
+</div></div>
+
+<!-- ③ scope sheet -->
+<div><p class="cap">③ 카드에서 연 범위 시트</p>
+<div class="c-Frame">
+  <div class="c-Tabs"><span aria-current="true">대화</span><span>작업</span><span>선택</span></div>
+  <div class="c-Messages"><div class="c-Mine">/gusta-yammy vscode 사용성 개선 ux 측면에서</div></div>
+  <div class="c-Composer"><div class="ph">메시지</div></div>
+  <div class="c-Backdrop"></div>
+  <div class="c-Sheet">
+    <div class="c-SheetTop"><div><div class="c-Eyebrow">Yammy 범위</div><h2>이번 요청에 맞는 범위를 고르세요</h2></div><span class="c-Button">✕</span></div>
+    <ul class="c-ConfirmOptions ladder"><span class="tag">c-ConfirmOptions</span>
+      <li><span class="radio"></span><span class="lv"><b>성능</b> performance<small>동작은 그대로, 더 빠르게</small></span><span class="badge">현재</span></li>
+      <li><span class="radio"></span><span class="lv"><b>품질</b> quality<small>버그·유지보수</small></span></li>
+      <li><span class="radio"></span><span class="lv"><b>디자인</b> design<small>시각 디자인</small></span></li>
+      <li style="background:var(--tint)"><span class="radio on"></span><span class="lv"><b>사용 흐름</b> ux<small>화면 흐름·조작</small></span><span class="badge hot">조정자 제안</span></li>
+      <li><span class="radio"></span><span class="lv"><b>기획</b> product<small>기능·기획</small></span></li>
+    </ul>
+    <p>넓은 범위는 위의 범위를 모두 포함합니다. 어느 범위든 후보는 고른 것만 반영됩니다.</p>
+    <div class="seg"><span class="c-Option" aria-pressed="true">이 프로젝트</span><span class="c-Option">모든 프로젝트</span></div>
+    <div class="actions"><span class="c-Secondary">취소</span><span class="c-Primary">ux로 바꾸고 다시 실행</span></div>
+  </div>
+</div></div>
+
+</div></body></html>
