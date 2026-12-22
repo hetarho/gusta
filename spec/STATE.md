@@ -35,7 +35,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T050 | Document the hyper orchestrator | HYPER ARCH | T049 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -45,7 +44,7 @@ gusta-registered: true
 | vsux4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:04:12.028Z | [history](work/vsux4.json) |
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
-| hyper | 6 | 22 | 21 | 1 | 0 | 0 | 0 | 2026-12-22T17:57:08.498Z | [history](work/hyper.json) |
+| hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
 - inspect work board for remaining tasks

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T17:57:08.498Z",
-  "sourceCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+  "snapshotAt": "2026-12-22T18:11:56.316Z",
+  "sourceCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -98,23 +98,14 @@
   },
   "summary": {
     "total": 22,
-    "completed": 21,
-    "remaining": 1,
+    "completed": 22,
+    "remaining": 0,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 1
+    "unassigned": 0
   },
-  "tasks": [
-    {
-      "id": "T050",
-      "title": "Document the hyper orchestrator",
-      "dep": [
-        "T049"
-      ],
-      "status": "todo"
-    }
-  ],
+  "tasks": [],
   "attempts": [
     {
       "id": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
@@ -2646,6 +2637,8 @@
       "submittedBase": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
       "submissionId": "2e0e2184-eab3-4123-9e75-d78a5402221b",
       "submittedAt": "2026-12-22T17:48:58.718Z",
+      "integratedCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+      "integratedAt": "2026-12-22T17:57:50.230Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2747,6 +2740,166 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-22T17:48:58.443Z",
           "finishedAt": "2026-12-22T17:48:58.539Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T17:57:08.789Z",
+          "finishedAt": "2026-12-22T17:57:49.967Z"
+        }
+      ]
+    },
+    {
+      "id": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "group": "hyper",
+      "taskId": "T050",
+      "tasks": [
+        "T050"
+      ],
+      "lane": null,
+      "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1",
+      "contributors": [
+        "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-22T17:57:52.173Z",
+      "startCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+      "verifiedCommit": "b69d57c3fb9b528b67fb80990b79cb6a7378d12e",
+      "submittedBase": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+      "submissionId": "adc42a4d-8d11-4c3f-84aa-22a48bf217e6",
+      "submittedAt": "2026-12-22T18:07:45.678Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "outside touches: README.ko.md",
+          "no test file changed",
+          "reworked after a review or integration failure"
+        ],
+        "lines": 177,
+        "files": 9
+      },
+      "dispatch": {
+        "id": "b01e776e-986b-42dd-9b83-0ed2a817218b",
+        "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "haiku",
+        "status": "finished",
+        "startedAt": "2026-12-22T18:07:46.463Z",
+        "finishedAt": "2026-12-22T18:11:55.902Z",
+        "error": null,
+        "summary": "T050(b69d57c, 기준 240e6c7)을 승인합니다.\n\n`gusta hyper` 설명과 서버 준비 안내가 README·site 두 언어와 docs에 들어갔습니다. 이전 리뷰의 지적 3건(coordinator 설정 단계, 상단 메뉴 링크, 국문 표현)은 반영됐습니다.\n\n문서의 명령과 설정 키를 `HYPER_COMMANDS`, accounts CLI, 설정 레지스트리와 대조했고 어긋난 것은 없습니다. touches 밖의 README.ko.md 수정은 ARCH-2에 필요해 타당합니다.\n\n이 커밋에서 brand·context-budget 테스트 9건을 다시 돌려 통과했습니다. CLAUDE.md는 13,297B로 상한 16,000B 안이고, lint 통과는 제출 기록으로 확인했습니다. 전체 검사, 브라우저 확인, 새 서버 설치는 하지 않았습니다.\n\n남은 것은 선택 개선 2건입니다.\n\n조정자 인계: `gusta hyper doctor`는 `orchestrator` 미설정을 알리지 않습니다. 이 코드 문제는 T050 범위 밖이며 result의 limits에만 적혀 있습니다. 조정 브랜치 inbox에는 아직 없으니 suggest로 남겨 주세요."
+      },
+      "review": {
+        "id": "c304c194-b16f-41a5-9ea4-6f432fb73ea4",
+        "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T050(b69d57c, 기준 240e6c7)을 승인합니다.\n\n`gusta hyper` 설명과 서버 준비 안내가 README·site 두 언어와 docs에 들어갔습니다. 이전 리뷰의 지적 3건(coordinator 설정 단계, 상단 메뉴 링크, 국문 표현)은 반영됐습니다.\n\n문서의 명령과 설정 키를 `HYPER_COMMANDS`, accounts CLI, 설정 레지스트리와 대조했고 어긋난 것은 없습니다. touches 밖의 README.ko.md 수정은 ARCH-2에 필요해 타당합니다.\n\n이 커밋에서 brand·context-budget 테스트 9건을 다시 돌려 통과했습니다. CLAUDE.md는 13,297B로 상한 16,000B 안이고, lint 통과는 제출 기록으로 확인했습니다. 전체 검사, 브라우저 확인, 새 서버 설치는 하지 않았습니다.\n\n남은 것은 선택 개선 2건입니다.\n\n조정자 인계: `gusta hyper doctor`는 `orchestrator` 미설정을 알리지 않습니다. 이 코드 문제는 T050 범위 밖이며 result의 limits에만 적혀 있습니다. 조정 브랜치 inbox에는 아직 없으니 suggest로 남겨 주세요.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "README.md:113, README.ko.md:113, site/index.html:286, site/ko/index.html:285",
+            "message": "T050: `gusta agents accounts add claude work`만 실행하면 로그인까지 끝나는 것처럼 읽힙니다. 실제 `add`는 프로필을 등록하고 로그인 명령을 출력할 뿐이며(src/accounts-cli.mjs), 소유자가 그 명령을 실행해야 로그인됩니다. docs/hyper-setup.md는 맞게 설명합니다. 네 곳을 '계정을 등록한 뒤 출력된 로그인 명령을 실행한다'는 뜻으로 고치면 됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "docs/hyper-setup.md:3, docs/hyper-setup.md:72",
+            "message": "T050: ARCH-1은 hyper 웹 클라이언트를 Android의 최신 안정 Chrome에서만 지원하고 다른 브라우저는 제외합니다. 문서는 '휴대폰'이라고만 해서, iPhone 사용자가 서버를 다 준비한 뒤에야 지원 대상이 아님을 알 수 있습니다. 준비 안내의 두 언어에 지원 브라우저를 한 줄로 적으면 됩니다."
+          }
+        ],
+        "commit": "b69d57c3fb9b528b67fb80990b79cb6a7378d12e",
+        "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+        "submissionId": "adc42a4d-8d11-4c3f-84aa-22a48bf217e6",
+        "createdAt": "2026-12-22T18:07:46.214Z",
+        "finishedAt": "2026-12-22T18:11:55.877Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "47432907-8856-47cd-b83e-642b11433330",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T050은 README(영문), site 두 언어, 설정 안내, CLAUDE.md 지도, 설계 노트에 `gusta hyper`를 설명했습니다. README와 site에 보이는 명령은 HYPER_COMMANDS·accounts CLI에 모두 있습니다. 다만 한국어 README(README.ko.md)에 설명이 빠져 수정이 필요합니다.\n\n작업 기록의 검증 출력은 lint 통과뿐이고, context-budget 통과는 result 서술로만 남아 있습니다. CLAUDE.md 크기는 직접 확인했습니다(13,297B, 상한 16,000B). 전체 검사와 브라우저 확인은 하지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "README.ko.md:106",
+              "message": "T050: 한국어 README에 hyper 설명이 없습니다.\n\n재현: README.md:106에는 'Command every project from your phone' 절이 생겼습니다. README.ko.md는 '터미널에서 여러 도구에 맡기기' 다음이 바로 '## 이름'이고, hyper와 계정 여러 개 언급이 없습니다. site/ko/index.html은 hyper를 소개합니다.\n\n문제: impl note의 'Korean and English where the page already has both'와 ARCH-2(site와 README 일치)에 어긋납니다. 최근 README.md 변경 커밋 10건은 모두 README.ko.md도 함께 바꿨습니다. 워커는 touches 밖이라 result limits에만 남겼고 inbox suggest도 올리지 않았습니다. T050이 남은 마지막 태스크라 그대로 통합하면 누락이 남습니다.\n\n수정: '## 이름' 앞에 README.md와 같은 내용의 절을 추가하세요. 두 평면, pairing, 미리보기 공개 경고, 계정, docs/hyper-setup.md#한국어 링크가 들어가야 합니다. touches에 README.ko.md가 없는 것은 기획 누락으로 보이므로 limits에 사유를 적으세요. 범위를 넓힐 수 없으면 조정자에게 inbox suggest로 인계하세요.\n\n검증: 새 절의 명령을 HYPER_COMMANDS·accounts CLI와 대조합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/design-notes.md:120-121",
+              "message": "T050: '기본 계정은 부모가 물려준 GUSTA 관리 폴더를 지운다'는 프로필 폴더를 삭제한다는 뜻으로 읽힙니다. 실제 accountEnvironment(src/accounts.mjs)는 관리 폴더를 가리키는 CLAUDE_CONFIG_DIR·CODEX_HOME 변수만 자식 환경에서 빼고, 폴더는 남깁니다. '관리 폴더를 가리키는 환경 변수를 뺀다'로 고치세요.\n\n바로 위 프록시 항목은 이유가 섞여 있습니다. 코드에서 요청마다 새 연결을 여는 것은 방문자끼리 요청이 섞이지 않게 하려는 것입니다. gusta 쿠키 제거는 미리보기 서버에 기기 토큰이 넘어가지 않게 하려는 것입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:21, docs/hyper-setup.md:87",
+              "message": "T050: 설정을 바꾼 뒤 `gusta hyper stop`·`start`를 하라는 안내에 루트 폴더 조건이 없습니다.\n\n재현: 서비스를 멈춘 뒤 한 프로젝트 폴더 안에서 `gusta hyper start`를 실행합니다. serviceCLI가 현재 폴더를 새 WorkingDirectory로 쓰므로 루트가 바뀝니다. 프로젝트 목록은 루트 안의 것만 보여 주므로 기존 방이 사라집니다.\n\n수정: 영문과 국문 문장에 '루트 폴더에서'를 덧붙이세요."
+            }
+          ],
+          "commit": "79910b724c62628f7922244cdf06d796b283cc16",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "2680b67b-69cb-477a-8502-0367297ddaaa",
+          "createdAt": "2026-12-22T17:59:28.142Z",
+          "finishedAt": "2026-12-22T18:03:20.758Z",
+          "invalidatedAt": "2026-12-22T18:03:20.819Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "8c260344-f221-42f2-8682-044baa8d0cdc",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "이전 리뷰의 지적 3건(README.ko.md 누락, 설계 노트 표현, 재시작할 때의 루트 폴더 조건)은 반영됐습니다. README와 site에 보이는 명령은 `HYPER_COMMANDS`와 accounts CLI에 모두 있습니다. touches 밖인 README.ko.md 수정은 ARCH-2와 impl note에 필요해 타당합니다.\n\n다만 설정 안내에 coordinator를 정하는 단계가 없습니다. 안내대로 하면 `gusta hyper add`가 거절되므로 수정이 필요합니다.\n\ncontext-budget·brand 테스트 9건은 다시 돌려 통과했습니다. 전체 검사, 브라우저 확인, 실제 새 서버 설치는 하지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "docs/hyper-setup.md:13-43 (영문 2~4절), docs/hyper-setup.md:79-97 (국문 2~4절)",
+              "message": "T050: 안내대로 준비한 새 서버에는 프로젝트를 추가할 수 없습니다.\n\n재현: `orchestrator` 설정의 기본값은 `off`입니다. 이때 `src/hyper-projects.mjs`의 `prepare()`는 URL 추가와 폴더 추가를 모두 'Select a coordinator before adding a project'로 거절합니다. 웹 클라이언트의 추가도 같은 경로입니다. 기본 설정값에 가짜 git·fs를 주입해 400 거절을 확인했습니다.\n\n문제: 준비 지시와 소유자 단계 어디에도 이 설정이 없고 `gusta hyper doctor`도 확인하지 않습니다. 그래서 `start`와 `pair`는 되고 4절의 `add`에서 막힙니다. acceptance 3(설정 안내가 만들어진 명령과 일치)을 충족하지 못합니다.\n\n수정: 영문과 국문 모두 `gusta hyper start` 앞에 `gusta config set --global orchestrator claude`(설치하고 로그인한 도구) 단계를 추가하세요. 서버는 시작할 때 전역 설정을 한 번 읽으므로 반드시 `start`보다 앞에 두어야 합니다.\n\n인계: doctor가 이 항목을 알리지 않는 것은 T050 touches 밖의 코드 문제입니다. 여기서 고치지 말고 조정자에게 inbox suggest로 넘기세요.\n\n검증: 빈 전역 설정을 기준으로 안내를 순서대로 따라갈 때 `add` 전에 coordinator가 정해지는지 대조합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "site/index.html:40-46, site/ko/index.html 상단 `.nav .sections`",
+              "message": "T050: 새 `#hyper` 전시실이 상단 메뉴에 없습니다. `site/assets/main.js`는 메뉴에 있는 방만 관찰합니다. 그래서 Hyper를 읽는 동안에도 'Start'(시작)가 현재 위치로 표시되고, 메뉴에서 바로 갈 수도 없습니다. 두 언어 메뉴에 `#hyper` 링크를 추가하면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:85",
+              "message": "T050: 국문의 '기본 호스트 이름이 없으면'은 영문 'Without a preview base'를 옮긴 것인데, '기본값 호스트 이름'으로 읽힙니다. 같은 문단의 '기본값인 루프백'과도 헷갈립니다. '`hyper-preview-base`를 설정하지 않으면'으로 고치세요."
+            }
+          ],
+          "commit": "5e64a91924d5baaf1da067d0be54636e3943a2f6",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "002903b5-5cdf-4e4f-96de-78643abdfbb4",
+          "createdAt": "2026-12-22T18:03:44.967Z",
+          "finishedAt": "2026-12-22T18:07:28.019Z",
+          "invalidatedAt": "2026-12-22T18:07:28.076Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T050",
+          "commit": "b69d57c3fb9b528b67fb80990b79cb6a7378d12e",
+          "at": "2026-12-22T18:07:45.614Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T18:07:45.444Z",
+              "finishedAt": "2026-12-22T18:07:45.537Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T18:07:45.444Z",
+          "finishedAt": "2026-12-22T18:07:45.537Z"
         }
       ]
     }
@@ -24701,6 +24854,1082 @@
       "group": "hyper",
       "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
       "taskId": "T049",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 787,
+      "at": "2026-12-22T17:57:50.078Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T17:57:08.789Z",
+            "finishedAt": "2026-12-22T17:57:49.967Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 788,
+      "at": "2026-12-22T17:57:50.230Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+        "integratedAt": "2026-12-22T17:57:50.230Z"
+      }
+    },
+    {
+      "sequence": 789,
+      "at": "2026-12-22T17:57:52.173Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "db59c476-ba8a-4552-8b2f-bb90106db918",
+        "group": "hyper",
+        "taskId": "T050",
+        "tasks": [
+          "T050"
+        ],
+        "lane": null,
+        "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1",
+        "contributors": [
+          "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T17:57:52.173Z",
+        "startCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708"
+      }
+    },
+    {
+      "sequence": 790,
+      "at": "2026-12-22T17:57:52.444Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 791,
+      "at": "2026-12-22T17:57:52.613Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3caca6bb-c694-48ea-a8a8-891fe193d62f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:57:52.613Z"
+        }
+      }
+    },
+    {
+      "sequence": 792,
+      "at": "2026-12-22T17:57:52.647Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3caca6bb-c694-48ea-a8a8-891fe193d62f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T17:57:52.613Z"
+        }
+      }
+    },
+    {
+      "sequence": 793,
+      "at": "2026-12-22T17:59:27.139Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 794,
+      "at": "2026-12-22T17:59:27.295Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 795,
+      "at": "2026-12-22T17:59:27.337Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 796,
+      "at": "2026-12-22T17:59:27.639Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "79910b724c62628f7922244cdf06d796b283cc16",
+        "submittedBase": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+        "submissionId": "2680b67b-69cb-477a-8502-0367297ddaaa",
+        "submittedAt": "2026-12-22T17:59:27.639Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "no test file changed"
+          ],
+          "lines": 151,
+          "files": 8
+        },
+        "steps": [
+          {
+            "taskId": "T050",
+            "commit": "79910b724c62628f7922244cdf06d796b283cc16",
+            "at": "2026-12-22T17:59:27.575Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T17:59:27.409Z",
+                "finishedAt": "2026-12-22T17:59:27.502Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T17:59:27.409Z",
+            "finishedAt": "2026-12-22T17:59:27.502Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 797,
+      "at": "2026-12-22T17:59:27.671Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "3caca6bb-c694-48ea-a8a8-891fe193d62f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:57:52.613Z",
+          "finishedAt": "2026-12-22T17:59:27.671Z",
+          "error": null,
+          "summary": "T050 문서를 작성했고, 세 완료기준을 체크했습니다. 커밋과 제출은 호스트 실행기가 합니다.\n\n- **바꾼 곳:** `README.md`, `site/index.html`, `site/ko/index.html`, `docs/hyper-setup.md`(영어·한국어), `CLAUDE.md` 지도, `docs/design-notes.md`, `docs/workflow.md`, `CHANGELOG.md`(0.25.0, 미출시, 버전은 올리지 않음).\n- **설치 안내 보강:** 사설 네트워크와 미리보기 주소를 어느 포트로 넘기는지, 기본 호스트 이름이 없을 때 미리보기가 어디서 열리는지 적었습니다. 프로젝트 추가와 계정 추가 방법도 넣었습니다.\n- **검사:** `vibe check --tier task`로 spec lint와 컨텍스트 예산 테스트(6건)를 돌려 통과했습니다. 명령은 `src/hyper-contract.mjs`, `gusta hyper --help`, 계정 CLI 사용법과 대조했습니다.\n- **남은 것:** `README.ko.md`는 태스크 수정 범위(touches) 밖이라 하이퍼 절을 넣지 않았습니다. 후속으로 추가해야 `README.md`와 맞습니다.\n- **확인하지 않은 것:** 사이트 페이지는 브라우저로 보지 않았고, 새 서버에서 설치 절차를 실행하지도 않았습니다. 전체 테스트와 빌드는 공동 최종 관문의 몫입니다."
+        }
+      }
+    },
+    {
+      "sequence": 798,
+      "at": "2026-12-22T17:59:28.142Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "47432907-8856-47cd-b83e-642b11433330",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "reviewing",
+          "commit": "79910b724c62628f7922244cdf06d796b283cc16",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "2680b67b-69cb-477a-8502-0367297ddaaa",
+          "createdAt": "2026-12-22T17:59:28.142Z"
+        }
+      }
+    },
+    {
+      "sequence": 799,
+      "at": "2026-12-22T17:59:28.390Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5fbad0ff-d26b-4a6f-b93f-fcbf4fea5644",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:59:28.390Z"
+        }
+      }
+    },
+    {
+      "sequence": 800,
+      "at": "2026-12-22T17:59:28.424Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5fbad0ff-d26b-4a6f-b93f-fcbf4fea5644",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "running",
+          "startedAt": "2026-12-22T17:59:28.390Z"
+        }
+      }
+    },
+    {
+      "sequence": 801,
+      "at": "2026-12-22T18:03:20.758Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T050은 README(영문), site 두 언어, 설정 안내, CLAUDE.md 지도, 설계 노트에 `gusta hyper`를 설명했습니다. README와 site에 보이는 명령은 HYPER_COMMANDS·accounts CLI에 모두 있습니다. 다만 한국어 README(README.ko.md)에 설명이 빠져 수정이 필요합니다.\n\n작업 기록의 검증 출력은 lint 통과뿐이고, context-budget 통과는 result 서술로만 남아 있습니다. CLAUDE.md 크기는 직접 확인했습니다(13,297B, 상한 16,000B). 전체 검사와 브라우저 확인은 하지 않았습니다.",
+        "review": {
+          "id": "47432907-8856-47cd-b83e-642b11433330",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T050은 README(영문), site 두 언어, 설정 안내, CLAUDE.md 지도, 설계 노트에 `gusta hyper`를 설명했습니다. README와 site에 보이는 명령은 HYPER_COMMANDS·accounts CLI에 모두 있습니다. 다만 한국어 README(README.ko.md)에 설명이 빠져 수정이 필요합니다.\n\n작업 기록의 검증 출력은 lint 통과뿐이고, context-budget 통과는 result 서술로만 남아 있습니다. CLAUDE.md 크기는 직접 확인했습니다(13,297B, 상한 16,000B). 전체 검사와 브라우저 확인은 하지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "README.ko.md:106",
+              "message": "T050: 한국어 README에 hyper 설명이 없습니다.\n\n재현: README.md:106에는 'Command every project from your phone' 절이 생겼습니다. README.ko.md는 '터미널에서 여러 도구에 맡기기' 다음이 바로 '## 이름'이고, hyper와 계정 여러 개 언급이 없습니다. site/ko/index.html은 hyper를 소개합니다.\n\n문제: impl note의 'Korean and English where the page already has both'와 ARCH-2(site와 README 일치)에 어긋납니다. 최근 README.md 변경 커밋 10건은 모두 README.ko.md도 함께 바꿨습니다. 워커는 touches 밖이라 result limits에만 남겼고 inbox suggest도 올리지 않았습니다. T050이 남은 마지막 태스크라 그대로 통합하면 누락이 남습니다.\n\n수정: '## 이름' 앞에 README.md와 같은 내용의 절을 추가하세요. 두 평면, pairing, 미리보기 공개 경고, 계정, docs/hyper-setup.md#한국어 링크가 들어가야 합니다. touches에 README.ko.md가 없는 것은 기획 누락으로 보이므로 limits에 사유를 적으세요. 범위를 넓힐 수 없으면 조정자에게 inbox suggest로 인계하세요.\n\n검증: 새 절의 명령을 HYPER_COMMANDS·accounts CLI와 대조합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/design-notes.md:120-121",
+              "message": "T050: '기본 계정은 부모가 물려준 GUSTA 관리 폴더를 지운다'는 프로필 폴더를 삭제한다는 뜻으로 읽힙니다. 실제 accountEnvironment(src/accounts.mjs)는 관리 폴더를 가리키는 CLAUDE_CONFIG_DIR·CODEX_HOME 변수만 자식 환경에서 빼고, 폴더는 남깁니다. '관리 폴더를 가리키는 환경 변수를 뺀다'로 고치세요.\n\n바로 위 프록시 항목은 이유가 섞여 있습니다. 코드에서 요청마다 새 연결을 여는 것은 방문자끼리 요청이 섞이지 않게 하려는 것입니다. gusta 쿠키 제거는 미리보기 서버에 기기 토큰이 넘어가지 않게 하려는 것입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:21, docs/hyper-setup.md:87",
+              "message": "T050: 설정을 바꾼 뒤 `gusta hyper stop`·`start`를 하라는 안내에 루트 폴더 조건이 없습니다.\n\n재현: 서비스를 멈춘 뒤 한 프로젝트 폴더 안에서 `gusta hyper start`를 실행합니다. serviceCLI가 현재 폴더를 새 WorkingDirectory로 쓰므로 루트가 바뀝니다. 프로젝트 목록은 루트 안의 것만 보여 주므로 기존 방이 사라집니다.\n\n수정: 영문과 국문 문장에 '루트 폴더에서'를 덧붙이세요."
+            }
+          ],
+          "commit": "79910b724c62628f7922244cdf06d796b283cc16",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "2680b67b-69cb-477a-8502-0367297ddaaa",
+          "createdAt": "2026-12-22T17:59:28.142Z",
+          "finishedAt": "2026-12-22T18:03:20.758Z"
+        }
+      }
+    },
+    {
+      "sequence": 802,
+      "at": "2026-12-22T18:03:20.778Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "5fbad0ff-d26b-4a6f-b93f-fcbf4fea5644",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:59:28.390Z",
+          "finishedAt": "2026-12-22T18:03:20.778Z",
+          "error": null,
+          "summary": "T050은 README(영문), site 두 언어, 설정 안내, CLAUDE.md 지도, 설계 노트에 `gusta hyper`를 설명했습니다. README와 site에 보이는 명령은 HYPER_COMMANDS·accounts CLI에 모두 있습니다. 다만 한국어 README(README.ko.md)에 설명이 빠져 수정이 필요합니다.\n\n작업 기록의 검증 출력은 lint 통과뿐이고, context-budget 통과는 result 서술로만 남아 있습니다. CLAUDE.md 크기는 직접 확인했습니다(13,297B, 상한 16,000B). 전체 검사와 브라우저 확인은 하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 803,
+      "at": "2026-12-22T18:03:20.819Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "47432907-8856-47cd-b83e-642b11433330",
+            "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T050은 README(영문), site 두 언어, 설정 안내, CLAUDE.md 지도, 설계 노트에 `gusta hyper`를 설명했습니다. README와 site에 보이는 명령은 HYPER_COMMANDS·accounts CLI에 모두 있습니다. 다만 한국어 README(README.ko.md)에 설명이 빠져 수정이 필요합니다.\n\n작업 기록의 검증 출력은 lint 통과뿐이고, context-budget 통과는 result 서술로만 남아 있습니다. CLAUDE.md 크기는 직접 확인했습니다(13,297B, 상한 16,000B). 전체 검사와 브라우저 확인은 하지 않았습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "README.ko.md:106",
+                "message": "T050: 한국어 README에 hyper 설명이 없습니다.\n\n재현: README.md:106에는 'Command every project from your phone' 절이 생겼습니다. README.ko.md는 '터미널에서 여러 도구에 맡기기' 다음이 바로 '## 이름'이고, hyper와 계정 여러 개 언급이 없습니다. site/ko/index.html은 hyper를 소개합니다.\n\n문제: impl note의 'Korean and English where the page already has both'와 ARCH-2(site와 README 일치)에 어긋납니다. 최근 README.md 변경 커밋 10건은 모두 README.ko.md도 함께 바꿨습니다. 워커는 touches 밖이라 result limits에만 남겼고 inbox suggest도 올리지 않았습니다. T050이 남은 마지막 태스크라 그대로 통합하면 누락이 남습니다.\n\n수정: '## 이름' 앞에 README.md와 같은 내용의 절을 추가하세요. 두 평면, pairing, 미리보기 공개 경고, 계정, docs/hyper-setup.md#한국어 링크가 들어가야 합니다. touches에 README.ko.md가 없는 것은 기획 누락으로 보이므로 limits에 사유를 적으세요. 범위를 넓힐 수 없으면 조정자에게 inbox suggest로 인계하세요.\n\n검증: 새 절의 명령을 HYPER_COMMANDS·accounts CLI와 대조합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/design-notes.md:120-121",
+                "message": "T050: '기본 계정은 부모가 물려준 GUSTA 관리 폴더를 지운다'는 프로필 폴더를 삭제한다는 뜻으로 읽힙니다. 실제 accountEnvironment(src/accounts.mjs)는 관리 폴더를 가리키는 CLAUDE_CONFIG_DIR·CODEX_HOME 변수만 자식 환경에서 빼고, 폴더는 남깁니다. '관리 폴더를 가리키는 환경 변수를 뺀다'로 고치세요.\n\n바로 위 프록시 항목은 이유가 섞여 있습니다. 코드에서 요청마다 새 연결을 여는 것은 방문자끼리 요청이 섞이지 않게 하려는 것입니다. gusta 쿠키 제거는 미리보기 서버에 기기 토큰이 넘어가지 않게 하려는 것입니다."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/hyper-setup.md:21, docs/hyper-setup.md:87",
+                "message": "T050: 설정을 바꾼 뒤 `gusta hyper stop`·`start`를 하라는 안내에 루트 폴더 조건이 없습니다.\n\n재현: 서비스를 멈춘 뒤 한 프로젝트 폴더 안에서 `gusta hyper start`를 실행합니다. serviceCLI가 현재 폴더를 새 WorkingDirectory로 쓰므로 루트가 바뀝니다. 프로젝트 목록은 루트 안의 것만 보여 주므로 기존 방이 사라집니다.\n\n수정: 영문과 국문 문장에 '루트 폴더에서'를 덧붙이세요."
+              }
+            ],
+            "commit": "79910b724c62628f7922244cdf06d796b283cc16",
+            "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+            "submissionId": "2680b67b-69cb-477a-8502-0367297ddaaa",
+            "createdAt": "2026-12-22T17:59:28.142Z",
+            "finishedAt": "2026-12-22T18:03:20.758Z",
+            "invalidatedAt": "2026-12-22T18:03:20.819Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 804,
+      "at": "2026-12-22T18:03:20.959Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c3816646-2155-4404-8ebf-45967f5c6942",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T18:03:20.959Z"
+        }
+      }
+    },
+    {
+      "sequence": 805,
+      "at": "2026-12-22T18:03:20.990Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c3816646-2155-4404-8ebf-45967f5c6942",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T18:03:20.959Z"
+        }
+      }
+    },
+    {
+      "sequence": 806,
+      "at": "2026-12-22T18:03:43.820Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 807,
+      "at": "2026-12-22T18:03:44.008Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 808,
+      "at": "2026-12-22T18:03:44.063Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 809,
+      "at": "2026-12-22T18:03:44.414Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "002903b5-5cdf-4e4f-96de-78643abdfbb4",
+        "submittedAt": "2026-12-22T18:03:44.414Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: README.ko.md",
+            "no test file changed",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 162,
+          "files": 9
+        },
+        "steps": [
+          {
+            "taskId": "T050",
+            "commit": "5e64a91924d5baaf1da067d0be54636e3943a2f6",
+            "at": "2026-12-22T18:03:44.339Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T18:03:44.147Z",
+                "finishedAt": "2026-12-22T18:03:44.243Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T18:03:44.147Z",
+            "finishedAt": "2026-12-22T18:03:44.243Z"
+          }
+        ],
+        "verifiedCommit": "5e64a91924d5baaf1da067d0be54636e3943a2f6"
+      }
+    },
+    {
+      "sequence": 810,
+      "at": "2026-12-22T18:03:44.433Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c3816646-2155-4404-8ebf-45967f5c6942",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T18:03:20.959Z",
+          "finishedAt": "2026-12-22T18:03:44.433Z",
+          "error": null,
+          "summary": "리뷰 지적 3건을 모두 고쳤습니다. 커밋과 제출은 호스트 실행기가 합니다.\n\n- **P2:** `README.ko.md`에 영문 README와 같은 내용의 hyper 절을 추가했습니다. 이 파일은 태스크의 `touches`에 빠져 있어 범위 밖 수정이며, 사유를 result limits에 적었습니다.\n- **P3, 설계 노트:** 기본 계정은 폴더를 지우는 것이 아니라 관리 폴더를 가리키는 환경 변수만 뺀다고 고쳤습니다. 프록시의 쿠키 제거, `Domain` 제거, 새 연결은 이유를 각각 나눠 적었습니다.\n- **P3, 설치 안내:** 영문과 국문 모두 `gusta hyper start`를 루트 폴더에서 실행하라고 적었습니다.\n\n`vibe check --tier task`로 spec lint와 컨텍스트 예산 테스트(6건)를 다시 돌려 통과했습니다. 사이트 브라우저 확인, 새 서버 설치, 전체 테스트와 빌드는 하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 811,
+      "at": "2026-12-22T18:03:44.967Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "8c260344-f221-42f2-8682-044baa8d0cdc",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "reviewing",
+          "commit": "5e64a91924d5baaf1da067d0be54636e3943a2f6",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "002903b5-5cdf-4e4f-96de-78643abdfbb4",
+          "createdAt": "2026-12-22T18:03:44.967Z"
+        }
+      }
+    },
+    {
+      "sequence": 812,
+      "at": "2026-12-22T18:03:45.237Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3fd9b7fd-50fe-4ad8-b588-3944c47ec65f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "starting",
+          "startedAt": "2026-12-22T18:03:45.237Z"
+        }
+      }
+    },
+    {
+      "sequence": 813,
+      "at": "2026-12-22T18:03:45.266Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3fd9b7fd-50fe-4ad8-b588-3944c47ec65f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "running",
+          "startedAt": "2026-12-22T18:03:45.237Z"
+        }
+      }
+    },
+    {
+      "sequence": 814,
+      "at": "2026-12-22T18:07:28.019Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "이전 리뷰의 지적 3건(README.ko.md 누락, 설계 노트 표현, 재시작할 때의 루트 폴더 조건)은 반영됐습니다. README와 site에 보이는 명령은 `HYPER_COMMANDS`와 accounts CLI에 모두 있습니다. touches 밖인 README.ko.md 수정은 ARCH-2와 impl note에 필요해 타당합니다.\n\n다만 설정 안내에 coordinator를 정하는 단계가 없습니다. 안내대로 하면 `gusta hyper add`가 거절되므로 수정이 필요합니다.\n\ncontext-budget·brand 테스트 9건은 다시 돌려 통과했습니다. 전체 검사, 브라우저 확인, 실제 새 서버 설치는 하지 않았습니다.",
+        "review": {
+          "id": "8c260344-f221-42f2-8682-044baa8d0cdc",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "이전 리뷰의 지적 3건(README.ko.md 누락, 설계 노트 표현, 재시작할 때의 루트 폴더 조건)은 반영됐습니다. README와 site에 보이는 명령은 `HYPER_COMMANDS`와 accounts CLI에 모두 있습니다. touches 밖인 README.ko.md 수정은 ARCH-2와 impl note에 필요해 타당합니다.\n\n다만 설정 안내에 coordinator를 정하는 단계가 없습니다. 안내대로 하면 `gusta hyper add`가 거절되므로 수정이 필요합니다.\n\ncontext-budget·brand 테스트 9건은 다시 돌려 통과했습니다. 전체 검사, 브라우저 확인, 실제 새 서버 설치는 하지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "docs/hyper-setup.md:13-43 (영문 2~4절), docs/hyper-setup.md:79-97 (국문 2~4절)",
+              "message": "T050: 안내대로 준비한 새 서버에는 프로젝트를 추가할 수 없습니다.\n\n재현: `orchestrator` 설정의 기본값은 `off`입니다. 이때 `src/hyper-projects.mjs`의 `prepare()`는 URL 추가와 폴더 추가를 모두 'Select a coordinator before adding a project'로 거절합니다. 웹 클라이언트의 추가도 같은 경로입니다. 기본 설정값에 가짜 git·fs를 주입해 400 거절을 확인했습니다.\n\n문제: 준비 지시와 소유자 단계 어디에도 이 설정이 없고 `gusta hyper doctor`도 확인하지 않습니다. 그래서 `start`와 `pair`는 되고 4절의 `add`에서 막힙니다. acceptance 3(설정 안내가 만들어진 명령과 일치)을 충족하지 못합니다.\n\n수정: 영문과 국문 모두 `gusta hyper start` 앞에 `gusta config set --global orchestrator claude`(설치하고 로그인한 도구) 단계를 추가하세요. 서버는 시작할 때 전역 설정을 한 번 읽으므로 반드시 `start`보다 앞에 두어야 합니다.\n\n인계: doctor가 이 항목을 알리지 않는 것은 T050 touches 밖의 코드 문제입니다. 여기서 고치지 말고 조정자에게 inbox suggest로 넘기세요.\n\n검증: 빈 전역 설정을 기준으로 안내를 순서대로 따라갈 때 `add` 전에 coordinator가 정해지는지 대조합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "site/index.html:40-46, site/ko/index.html 상단 `.nav .sections`",
+              "message": "T050: 새 `#hyper` 전시실이 상단 메뉴에 없습니다. `site/assets/main.js`는 메뉴에 있는 방만 관찰합니다. 그래서 Hyper를 읽는 동안에도 'Start'(시작)가 현재 위치로 표시되고, 메뉴에서 바로 갈 수도 없습니다. 두 언어 메뉴에 `#hyper` 링크를 추가하면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:85",
+              "message": "T050: 국문의 '기본 호스트 이름이 없으면'은 영문 'Without a preview base'를 옮긴 것인데, '기본값 호스트 이름'으로 읽힙니다. 같은 문단의 '기본값인 루프백'과도 헷갈립니다. '`hyper-preview-base`를 설정하지 않으면'으로 고치세요."
+            }
+          ],
+          "commit": "5e64a91924d5baaf1da067d0be54636e3943a2f6",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "002903b5-5cdf-4e4f-96de-78643abdfbb4",
+          "createdAt": "2026-12-22T18:03:44.967Z",
+          "finishedAt": "2026-12-22T18:07:28.019Z"
+        }
+      }
+    },
+    {
+      "sequence": 815,
+      "at": "2026-12-22T18:07:28.042Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "3fd9b7fd-50fe-4ad8-b588-3944c47ec65f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "finished",
+          "startedAt": "2026-12-22T18:03:45.237Z",
+          "finishedAt": "2026-12-22T18:07:28.042Z",
+          "error": null,
+          "summary": "이전 리뷰의 지적 3건(README.ko.md 누락, 설계 노트 표현, 재시작할 때의 루트 폴더 조건)은 반영됐습니다. README와 site에 보이는 명령은 `HYPER_COMMANDS`와 accounts CLI에 모두 있습니다. touches 밖인 README.ko.md 수정은 ARCH-2와 impl note에 필요해 타당합니다.\n\n다만 설정 안내에 coordinator를 정하는 단계가 없습니다. 안내대로 하면 `gusta hyper add`가 거절되므로 수정이 필요합니다.\n\ncontext-budget·brand 테스트 9건은 다시 돌려 통과했습니다. 전체 검사, 브라우저 확인, 실제 새 서버 설치는 하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 816,
+      "at": "2026-12-22T18:07:28.076Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "47432907-8856-47cd-b83e-642b11433330",
+            "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T050은 README(영문), site 두 언어, 설정 안내, CLAUDE.md 지도, 설계 노트에 `gusta hyper`를 설명했습니다. README와 site에 보이는 명령은 HYPER_COMMANDS·accounts CLI에 모두 있습니다. 다만 한국어 README(README.ko.md)에 설명이 빠져 수정이 필요합니다.\n\n작업 기록의 검증 출력은 lint 통과뿐이고, context-budget 통과는 result 서술로만 남아 있습니다. CLAUDE.md 크기는 직접 확인했습니다(13,297B, 상한 16,000B). 전체 검사와 브라우저 확인은 하지 않았습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "README.ko.md:106",
+                "message": "T050: 한국어 README에 hyper 설명이 없습니다.\n\n재현: README.md:106에는 'Command every project from your phone' 절이 생겼습니다. README.ko.md는 '터미널에서 여러 도구에 맡기기' 다음이 바로 '## 이름'이고, hyper와 계정 여러 개 언급이 없습니다. site/ko/index.html은 hyper를 소개합니다.\n\n문제: impl note의 'Korean and English where the page already has both'와 ARCH-2(site와 README 일치)에 어긋납니다. 최근 README.md 변경 커밋 10건은 모두 README.ko.md도 함께 바꿨습니다. 워커는 touches 밖이라 result limits에만 남겼고 inbox suggest도 올리지 않았습니다. T050이 남은 마지막 태스크라 그대로 통합하면 누락이 남습니다.\n\n수정: '## 이름' 앞에 README.md와 같은 내용의 절을 추가하세요. 두 평면, pairing, 미리보기 공개 경고, 계정, docs/hyper-setup.md#한국어 링크가 들어가야 합니다. touches에 README.ko.md가 없는 것은 기획 누락으로 보이므로 limits에 사유를 적으세요. 범위를 넓힐 수 없으면 조정자에게 inbox suggest로 인계하세요.\n\n검증: 새 절의 명령을 HYPER_COMMANDS·accounts CLI와 대조합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/design-notes.md:120-121",
+                "message": "T050: '기본 계정은 부모가 물려준 GUSTA 관리 폴더를 지운다'는 프로필 폴더를 삭제한다는 뜻으로 읽힙니다. 실제 accountEnvironment(src/accounts.mjs)는 관리 폴더를 가리키는 CLAUDE_CONFIG_DIR·CODEX_HOME 변수만 자식 환경에서 빼고, 폴더는 남깁니다. '관리 폴더를 가리키는 환경 변수를 뺀다'로 고치세요.\n\n바로 위 프록시 항목은 이유가 섞여 있습니다. 코드에서 요청마다 새 연결을 여는 것은 방문자끼리 요청이 섞이지 않게 하려는 것입니다. gusta 쿠키 제거는 미리보기 서버에 기기 토큰이 넘어가지 않게 하려는 것입니다."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/hyper-setup.md:21, docs/hyper-setup.md:87",
+                "message": "T050: 설정을 바꾼 뒤 `gusta hyper stop`·`start`를 하라는 안내에 루트 폴더 조건이 없습니다.\n\n재현: 서비스를 멈춘 뒤 한 프로젝트 폴더 안에서 `gusta hyper start`를 실행합니다. serviceCLI가 현재 폴더를 새 WorkingDirectory로 쓰므로 루트가 바뀝니다. 프로젝트 목록은 루트 안의 것만 보여 주므로 기존 방이 사라집니다.\n\n수정: 영문과 국문 문장에 '루트 폴더에서'를 덧붙이세요."
+              }
+            ],
+            "commit": "79910b724c62628f7922244cdf06d796b283cc16",
+            "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+            "submissionId": "2680b67b-69cb-477a-8502-0367297ddaaa",
+            "createdAt": "2026-12-22T17:59:28.142Z",
+            "finishedAt": "2026-12-22T18:03:20.758Z",
+            "invalidatedAt": "2026-12-22T18:03:20.819Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "8c260344-f221-42f2-8682-044baa8d0cdc",
+            "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "이전 리뷰의 지적 3건(README.ko.md 누락, 설계 노트 표현, 재시작할 때의 루트 폴더 조건)은 반영됐습니다. README와 site에 보이는 명령은 `HYPER_COMMANDS`와 accounts CLI에 모두 있습니다. touches 밖인 README.ko.md 수정은 ARCH-2와 impl note에 필요해 타당합니다.\n\n다만 설정 안내에 coordinator를 정하는 단계가 없습니다. 안내대로 하면 `gusta hyper add`가 거절되므로 수정이 필요합니다.\n\ncontext-budget·brand 테스트 9건은 다시 돌려 통과했습니다. 전체 검사, 브라우저 확인, 실제 새 서버 설치는 하지 않았습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "docs/hyper-setup.md:13-43 (영문 2~4절), docs/hyper-setup.md:79-97 (국문 2~4절)",
+                "message": "T050: 안내대로 준비한 새 서버에는 프로젝트를 추가할 수 없습니다.\n\n재현: `orchestrator` 설정의 기본값은 `off`입니다. 이때 `src/hyper-projects.mjs`의 `prepare()`는 URL 추가와 폴더 추가를 모두 'Select a coordinator before adding a project'로 거절합니다. 웹 클라이언트의 추가도 같은 경로입니다. 기본 설정값에 가짜 git·fs를 주입해 400 거절을 확인했습니다.\n\n문제: 준비 지시와 소유자 단계 어디에도 이 설정이 없고 `gusta hyper doctor`도 확인하지 않습니다. 그래서 `start`와 `pair`는 되고 4절의 `add`에서 막힙니다. acceptance 3(설정 안내가 만들어진 명령과 일치)을 충족하지 못합니다.\n\n수정: 영문과 국문 모두 `gusta hyper start` 앞에 `gusta config set --global orchestrator claude`(설치하고 로그인한 도구) 단계를 추가하세요. 서버는 시작할 때 전역 설정을 한 번 읽으므로 반드시 `start`보다 앞에 두어야 합니다.\n\n인계: doctor가 이 항목을 알리지 않는 것은 T050 touches 밖의 코드 문제입니다. 여기서 고치지 말고 조정자에게 inbox suggest로 넘기세요.\n\n검증: 빈 전역 설정을 기준으로 안내를 순서대로 따라갈 때 `add` 전에 coordinator가 정해지는지 대조합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "site/index.html:40-46, site/ko/index.html 상단 `.nav .sections`",
+                "message": "T050: 새 `#hyper` 전시실이 상단 메뉴에 없습니다. `site/assets/main.js`는 메뉴에 있는 방만 관찰합니다. 그래서 Hyper를 읽는 동안에도 'Start'(시작)가 현재 위치로 표시되고, 메뉴에서 바로 갈 수도 없습니다. 두 언어 메뉴에 `#hyper` 링크를 추가하면 됩니다."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/hyper-setup.md:85",
+                "message": "T050: 국문의 '기본 호스트 이름이 없으면'은 영문 'Without a preview base'를 옮긴 것인데, '기본값 호스트 이름'으로 읽힙니다. 같은 문단의 '기본값인 루프백'과도 헷갈립니다. '`hyper-preview-base`를 설정하지 않으면'으로 고치세요."
+              }
+            ],
+            "commit": "5e64a91924d5baaf1da067d0be54636e3943a2f6",
+            "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+            "submissionId": "002903b5-5cdf-4e4f-96de-78643abdfbb4",
+            "createdAt": "2026-12-22T18:03:44.967Z",
+            "finishedAt": "2026-12-22T18:07:28.019Z",
+            "invalidatedAt": "2026-12-22T18:07:28.076Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 817,
+      "at": "2026-12-22T18:07:28.223Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "78c84d74-3a0a-4d4c-995e-ae2e039445a0",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T18:07:28.223Z"
+        }
+      }
+    },
+    {
+      "sequence": 818,
+      "at": "2026-12-22T18:07:28.257Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "78c84d74-3a0a-4d4c-995e-ae2e039445a0",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T18:07:28.223Z"
+        }
+      }
+    },
+    {
+      "sequence": 819,
+      "at": "2026-12-22T18:07:45.169Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 820,
+      "at": "2026-12-22T18:07:45.332Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 821,
+      "at": "2026-12-22T18:07:45.366Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 822,
+      "at": "2026-12-22T18:07:45.678Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "adc42a4d-8d11-4c3f-84aa-22a48bf217e6",
+        "submittedAt": "2026-12-22T18:07:45.678Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: README.ko.md",
+            "no test file changed",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 177,
+          "files": 9
+        },
+        "steps": [
+          {
+            "taskId": "T050",
+            "commit": "b69d57c3fb9b528b67fb80990b79cb6a7378d12e",
+            "at": "2026-12-22T18:07:45.614Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T18:07:45.444Z",
+                "finishedAt": "2026-12-22T18:07:45.537Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T18:07:45.444Z",
+            "finishedAt": "2026-12-22T18:07:45.537Z"
+          }
+        ],
+        "verifiedCommit": "b69d57c3fb9b528b67fb80990b79cb6a7378d12e"
+      }
+    },
+    {
+      "sequence": 823,
+      "at": "2026-12-22T18:07:45.701Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "78c84d74-3a0a-4d4c-995e-ae2e039445a0",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T18:07:28.223Z",
+          "finishedAt": "2026-12-22T18:07:45.701Z",
+          "error": null,
+          "summary": "리뷰 지적 3건을 모두 고쳤습니다. 커밋과 제출은 호스트 실행기가 합니다.\n\n- **P2:** 설치 안내의 영문·국문 3절에 `gusta hyper start`보다 앞서 `gusta config set --global orchestrator claude`를 실행하는 단계를 넣었습니다. 이 설정이 없으면 `gusta hyper add`가 거절됩니다.\n- **P3, 사이트 메뉴:** 두 언어 상단 메뉴에 `#hyper` 링크를 추가했습니다.\n- **P3, 국문 표현:** \"기본 호스트 이름이 없으면\"을 \"`hyper-preview-base`를 설정하지 않으면\"으로 고쳤습니다.\n\n`vibe check --tier task`로 spec lint와 컨텍스트 예산 테스트(6건)를 돌려 통과했습니다. 메뉴의 실제 화면은 브라우저로 보지 않았고, 새 서버 설치, 전체 테스트와 빌드도 하지 않았습니다.\n\n**조정자 인계(inbox suggest):** `gusta hyper doctor`는 `orchestrator` 미설정을 알리지 않아 `start`와 `pair`는 되고 `add`에서 막힙니다. T050 범위 밖의 코드 문제라 고치지 않았고 result limits에 적었습니다."
+        }
+      }
+    },
+    {
+      "sequence": 824,
+      "at": "2026-12-22T18:07:46.214Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "c304c194-b16f-41a5-9ea4-6f432fb73ea4",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "reviewing",
+          "commit": "b69d57c3fb9b528b67fb80990b79cb6a7378d12e",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "adc42a4d-8d11-4c3f-84aa-22a48bf217e6",
+          "createdAt": "2026-12-22T18:07:46.214Z"
+        }
+      }
+    },
+    {
+      "sequence": 825,
+      "at": "2026-12-22T18:07:46.463Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b01e776e-986b-42dd-9b83-0ed2a817218b",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "starting",
+          "startedAt": "2026-12-22T18:07:46.463Z"
+        }
+      }
+    },
+    {
+      "sequence": 826,
+      "at": "2026-12-22T18:07:46.490Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b01e776e-986b-42dd-9b83-0ed2a817218b",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "running",
+          "startedAt": "2026-12-22T18:07:46.463Z"
+        }
+      }
+    },
+    {
+      "sequence": 827,
+      "at": "2026-12-22T18:11:55.877Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "c304c194-b16f-41a5-9ea4-6f432fb73ea4",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T050(b69d57c, 기준 240e6c7)을 승인합니다.\n\n`gusta hyper` 설명과 서버 준비 안내가 README·site 두 언어와 docs에 들어갔습니다. 이전 리뷰의 지적 3건(coordinator 설정 단계, 상단 메뉴 링크, 국문 표현)은 반영됐습니다.\n\n문서의 명령과 설정 키를 `HYPER_COMMANDS`, accounts CLI, 설정 레지스트리와 대조했고 어긋난 것은 없습니다. touches 밖의 README.ko.md 수정은 ARCH-2에 필요해 타당합니다.\n\n이 커밋에서 brand·context-budget 테스트 9건을 다시 돌려 통과했습니다. CLAUDE.md는 13,297B로 상한 16,000B 안이고, lint 통과는 제출 기록으로 확인했습니다. 전체 검사, 브라우저 확인, 새 서버 설치는 하지 않았습니다.\n\n남은 것은 선택 개선 2건입니다.\n\n조정자 인계: `gusta hyper doctor`는 `orchestrator` 미설정을 알리지 않습니다. 이 코드 문제는 T050 범위 밖이며 result의 limits에만 적혀 있습니다. 조정 브랜치 inbox에는 아직 없으니 suggest로 남겨 주세요.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "README.md:113, README.ko.md:113, site/index.html:286, site/ko/index.html:285",
+              "message": "T050: `gusta agents accounts add claude work`만 실행하면 로그인까지 끝나는 것처럼 읽힙니다. 실제 `add`는 프로필을 등록하고 로그인 명령을 출력할 뿐이며(src/accounts-cli.mjs), 소유자가 그 명령을 실행해야 로그인됩니다. docs/hyper-setup.md는 맞게 설명합니다. 네 곳을 '계정을 등록한 뒤 출력된 로그인 명령을 실행한다'는 뜻으로 고치면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:3, docs/hyper-setup.md:72",
+              "message": "T050: ARCH-1은 hyper 웹 클라이언트를 Android의 최신 안정 Chrome에서만 지원하고 다른 브라우저는 제외합니다. 문서는 '휴대폰'이라고만 해서, iPhone 사용자가 서버를 다 준비한 뒤에야 지원 대상이 아님을 알 수 있습니다. 준비 안내의 두 언어에 지원 브라우저를 한 줄로 적으면 됩니다."
+            }
+          ],
+          "commit": "b69d57c3fb9b528b67fb80990b79cb6a7378d12e",
+          "baseCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+          "submissionId": "adc42a4d-8d11-4c3f-84aa-22a48bf217e6",
+          "createdAt": "2026-12-22T18:07:46.214Z",
+          "finishedAt": "2026-12-22T18:11:55.877Z"
+        }
+      }
+    },
+    {
+      "sequence": 828,
+      "at": "2026-12-22T18:11:55.902Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "b01e776e-986b-42dd-9b83-0ed2a817218b",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "finished",
+          "startedAt": "2026-12-22T18:07:46.463Z",
+          "finishedAt": "2026-12-22T18:11:55.902Z",
+          "error": null,
+          "summary": "T050(b69d57c, 기준 240e6c7)을 승인합니다.\n\n`gusta hyper` 설명과 서버 준비 안내가 README·site 두 언어와 docs에 들어갔습니다. 이전 리뷰의 지적 3건(coordinator 설정 단계, 상단 메뉴 링크, 국문 표현)은 반영됐습니다.\n\n문서의 명령과 설정 키를 `HYPER_COMMANDS`, accounts CLI, 설정 레지스트리와 대조했고 어긋난 것은 없습니다. touches 밖의 README.ko.md 수정은 ARCH-2에 필요해 타당합니다.\n\n이 커밋에서 brand·context-budget 테스트 9건을 다시 돌려 통과했습니다. CLAUDE.md는 13,297B로 상한 16,000B 안이고, lint 통과는 제출 기록으로 확인했습니다. 전체 검사, 브라우저 확인, 새 서버 설치는 하지 않았습니다.\n\n남은 것은 선택 개선 2건입니다.\n\n조정자 인계: `gusta hyper doctor`는 `orchestrator` 미설정을 알리지 않습니다. 이 코드 문제는 T050 범위 밖이며 result의 limits에만 적혀 있습니다. 조정 브랜치 inbox에는 아직 없으니 suggest로 남겨 주세요."
+        }
+      }
+    },
+    {
+      "sequence": 829,
+      "at": "2026-12-22T18:11:55.958Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
