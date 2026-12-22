@@ -51,7 +51,50 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e6dd409f-f0f6-4aa2-9557-11be3e59204c",
+    "owner": "chatfix",
+    "ownerId": "2e51d8c20d4da41e868b9629",
+    "agentExpiry": "exclude",
+    "via": "merge",
+    "executor": {
+      "host": "hq-dev1-pve2-vm2",
+      "pid": 3382090
+    },
+    "phase": "preparing",
+    "land": "main",
+    "base": "39164e3f0a7021d6a6409ab60765a8818bd62a62",
+    "cohort": [
+      {
+        "id": "2e51d8c20d4da41e868b9629",
+        "tag": "chatfix",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-chatfix-9ce82376",
+        "head": "c012099350fa84844e1cce1a525ab71d1fd341af",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "466d0d81536ce36b71979499",
+        "tag": "cf",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "fix/chat-install-progress",
+        "head": "c012099350fa84844e1cce1a525ab71d1fd341af",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "at": "2026-12-22T00:53:02.025Z",
+    "deadline": "2026-12-22T01:52:52.128Z",
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "49364c0f-cdac-48e6-ad53-521c1df6aca1",
