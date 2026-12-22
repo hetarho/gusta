@@ -130,8 +130,9 @@ export async function binding(root, state, bind) {
   return { ssot: bind ?? '-', domain, base: `${domain}@${rev}` }
 }
 
-// judgment → run: `high` the most capable combination the project's agents can run now, `low` the
-// cheapest. `-` (the loop routes by default) when agents are undecided or the catalog is unreadable.
+// judgment → run: `high` the most capable combination the policy's tools can run now, `low` the
+// cheapest; ties follow policy order. `-` (the loop routes by default) without a judgment or a
+// readable catalog. `agents`: the resolved policy's tools.
 export function kitRun(judgment, agents, catalog) {
   if (!judgment || !agents?.length || !catalog) return '-'
   const ready = new Set((catalog.tools ?? []).filter((tool) => tool.installed && tool.loggedIn !== false && tool.status === 'ok').map((tool) => tool.tool))

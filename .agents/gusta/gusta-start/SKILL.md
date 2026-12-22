@@ -15,7 +15,7 @@ description: >-
 - 예외는 2절의 경량 경로와 [조정자 절차](references/coordinator.md)뿐이다.
 
 ## 공통 규칙 (모든 spec 스킬)
-1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다.
+1. 배정된 brief나 지정된 status를 먼저 본다. 없으면 `vibe status --section summary`만 본다. spec/이 없으면 /gusta sketch를 안내하고 멈춘다. `settings.unset`은 대화형이면 gusta-init으로 정한다. 맡김은 미정 설정을 그대로 둔다.
 2. 쓰기·구현 전 문서 상태는 STATE에, 세션 기록은 `vibe beat|claim|inbox|log`로만 남긴다. 구현은 배정된 하위 브랜치·작업 공간에서 한다(land·deploy·plan 제외). `vibe status`에 `design`이 있으면 커밋·push 전에 디자인이 끝났는지 묻고, 끝났으면 gusta-design-mode 마감부터 한다.
 3. 산출 문서는 FORMAT 표기·언어를 쓴다. `vibe format --section <절>`로 필요한 절만 본다.
 4. 맡김(gusta-start·단위 세션)은 묻지 않는다. 추천안으로 진행해 `vibe inbox add`로 남기고, 되돌리기 어렵거나 프로젝트 밖에 영향을 주거나 권한 창이 뜰 만한 일은 주차한다. 대화형은 묻는다(선택지형 도구 우선). 질문·보고는 cfg.lang·cfg.level대로 한다.
@@ -26,12 +26,11 @@ CLI는 `gusta` 뒤에 붙인다.
 ## 1. 시작 — 보여 주고 바로 실행
 - 자동 진행은 VISION·요청·SSOT를 지키고 열린 선택에만 확정 취향(프로젝트 → 전역)을 적용한다. 사용자 선택을 대신 기록하거나 가설을 승격하지 않는다.
 인자가 없으면 STATE·태스크대로 실행한다. 남은 작업·이어서 구현도 같다.
-1. 첫 status는 `vibe status --tag <tag> --compact --json` 한 번이다. 기획 브랜치가 앞서면(`planAhead`) 4번의 전용 공간에서 `vibe plan-sync` 뒤 status를 갱신한다. 디자인이 열려 있거나 agents 미정이면 동기화 전에 3번으로 간다.
+1. 첫 status는 `vibe status --tag <tag> --compact --json` 한 번이다. 기획 브랜치가 앞서면(`planAhead`) 4번의 전용 공간에서 `vibe plan-sync` 뒤 status를 갱신한다. 디자인이 열려 있으면 동기화 전에 3번으로 간다.
 2. SETTINGS `usage-measurement`가 true인 시작 대화는 분기 전에 [사용량 기준선](references/usage.md)을 시작하고, 아래 조기 종료에도 5절의 Markdown 보고·채팅 요약/링크를 붙인다.
 3. 멈추는 경우 — 이미 연 전용 공간은 `vibe integration close --tag <tag>`로 닫고 한 줄로 끝낸다:
    - 남은 작업 실행인데 태스크가 없으면(route `sketch-first`) 미반영 작업·남은 기획·`attention`과 함께 알린다. 여기서 기획하거나 태스크를 만들지 않는다.
    - route `design`: "디자인이 열려 있습니다 — /gusta design-mode로 마감한 뒤 다시 실행하세요".
-   - `settings.unset`에 `agents`: "쓸 AI 도구가 미정입니다 — /gusta init으로 정하세요". 직접 구현하지 않는다.
 4. 쓰기 전에 아직 열지 않았으면 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다. 열기가 거절되면 [세션 절차](references/session.md)를 읽는다.
 5. 규칙·동작을 바로 바꾸는 요청이면 [요청 실행](references/request.md)을 읽고 아래 dry-run에 `--request-file`을 넣는다.
 6. loop 실행만 `vibe loop --tag <tag> --dry-run --compact --json`으로 한 번 예고한다:

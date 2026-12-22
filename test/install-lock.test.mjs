@@ -58,9 +58,17 @@ test('installers that meet abandoned turns together still run one at a time', as
   for (let round = 0; round < 40; round++) {
     await turn(dir, 1, gone)
     await turn(dir, 3, gone)
-    const { seen, install } = installers(dir)
+    // Installers that keep giving up their numbers for each other's climb far past the few they need.
+    let highest = 0
+    const list = async folder => {
+      const names = await readdir(folder)
+      highest = Math.max(highest, ...names.map(Number))
+      return names
+    }
+    const { seen, install } = installers(dir, { list })
     await within(5000, Promise.all(Array.from({ length: 6 }, () => install(1))))
     assert.equal(seen.most, 1, 'round ' + round)
+    assert.ok(highest < 100, 'round ' + round + ' reached turn ' + highest)
     assert.deepEqual(await readdir(dir), [], 'round ' + round)
   }
 })

@@ -45,7 +45,9 @@ export async function grepRepo(root, text) {
   for (const entry of await readdir(root, { withFileTypes: true, recursive: true })) {
     if (!entry.isFile()) continue
     const file = path.join(entry.parentPath ?? entry.path, entry.name)
-    if ((await readFile(file, 'latin1')).includes(text)) hits.push(path.relative(root, file))
+    // Git's background maintenance removes its lock files between the listing and the read.
+    const content = await readFile(file, 'latin1').catch((error) => { if (error.code === 'ENOENT') return ''; throw error })
+    if (content.includes(text)) hits.push(path.relative(root, file))
   }
   return hits
 }

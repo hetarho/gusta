@@ -10,6 +10,7 @@ import { choiceBrowser } from './tui-choices.mjs'
 import { chatSession } from './tui-conversations.mjs'
 import { readUiLanguage, setUiLanguage, translator } from './ui-language.mjs'
 import { newProject, projectQuestions, validateAnswer, visionReview } from './new-project.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
 import { needsSetup, saveSetup, setupQuestions } from './onboarding.mjs'
 import { registerProject, registeredProjects } from './project-registry.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -166,14 +167,14 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
       const question = questions[index]
       const back = index ? () => ask(index - 1) : cancel
       if (!question) {
-        const hint = Object.entries(answers).map(([key, value]) => key + ' = ' + value).join(' · ')
+        const hint = Object.entries(answers).map(([key, value]) => key + ' = ' + (questions[0].labels[value] ?? value)).join(' · ')
         return confirm(t('Save global settings?', '전역 설정을 저장할까요?'), hint, async () => {
           await saveSetup(answers)
           return done()
         }, cancel)
       }
-      const { key, title, choices, current } = question
-      const rows = choices.map(value => row(({ en: 'English', ko: '한국어' })[value] ?? value,
+      const { key, title, choices, current, labels } = question
+      const rows = choices.map(value => row(({ en: 'English', ko: '한국어' })[value] ?? labels[value] ?? value,
         t('Global settings · Esc to go back', '전역 설정 · Esc로 돌아가기'), () => {
           answers[key] = value
           if (key === 'language') ui.language = value
@@ -206,7 +207,8 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
     const tool = ui.tool
     const configured = settings.ok && tool !== 'off'
     const agents = settings.settings.find(entry => entry.key === 'agents').value
-    ui.summary = { installed, recent, tasks, project, agents }
+    const staleAgents = policyFromSettings(settings.settings).source === 'stale'
+    ui.summary = { installed, recent, tasks, project, agents, staleAgents }
     function start(request, team = false) {
       if (!settings.ok) return config(!project)
       return session.start(request, team)

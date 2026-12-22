@@ -15,6 +15,7 @@ import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
 import { openConversation } from './conversations.mjs'
+import { runState, stopRun, runSummary, RUN_POLL_MS } from './chat-yammy.mjs'
 
 export const editorProviders = AGENT_TOOLS
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
@@ -46,7 +47,7 @@ export async function checkChatFolder(requested, cwd) {
   }
 }
 
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access, language = 'en', conversation: requested }) {
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, access, language = 'en', conversation: requested, deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const workspace = await inspectWorkspace({ targetRoot })
@@ -71,16 +72,66 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(root, requested)
-  const onPlan = snapshot => {
+  // The Yammy run this chat started. While it works, Chat takes no message (ARCH-13).
+  const yammy = { runState, stopRun, runSummary, pollMs: RUN_POLL_MS, ...deps }
+  let run = null, reported = null, interrupted = false, timer, runQueue = Promise.resolve()
+  const locked = () => run?.state === 'working'
+  const inOrder = task => runQueue = runQueue.then(task).catch(() => {})
+  const onPlan = ({ yammy: started, ...snapshot }) => {
     if (!active || active.signal.aborted) return
+    // Keep the run as soon as it is known: Chat may close before the turn ends.
+    if (started && JSON.stringify(started) !== JSON.stringify(reported)) {
+      reported = started
+      inOrder(() => conversation.runs(conversation.id, started))
+    }
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, projectRootInstall: true, images: IMAGE_LIMIT,
+  const stored = await conversation.runs(conversation.id)
+  if (stored) run = { ...stored, state: 'working' }
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
+  function runEvent() {
+    if (run) send({ type: 'run', state: run.state, ...(locked() ? { status: run.status ?? null } : { summary: run.summary }) })
+  }
+  // Reads a working run once and says whether it changed. `seen`: the coordinator finished its
+  // turn knowing the run had ended, so the result is not carried to it again.
+  async function look(seen) {
+    const current = run
+    if (current?.state !== 'working') return false
+    const { tag, works } = current
+    const { working, ...status } = await yammy.runState({ root, tag, works })
+    if (run !== current) return false
+    if (working) {
+      const changed = JSON.stringify(status) !== JSON.stringify(current.status)
+      current.status = status
+      return changed
+    }
+    const summary = await yammy.runSummary({ root, tag, env })
+    if (run !== current) return false
+    run = { tag, works, state: 'ended', summary }
+    if (seen) await conversation.runs(conversation.id, null)
+    else chat.carry(summary)
+    return true
+  }
+  async function check({ seen = false, always = false } = {}) {
+    try { if (await look(seen) || always) runEvent() }
+    catch { if (always) runEvent() /* Stay locked and read it again. */ }
+    clearTimeout(timer)
+    if (!disposed && locked()) timer = setTimeout(() => inOrder(() => check()), yammy.pollMs)
+  }
+  async function stopYammy({ tag, works }) {
+    try { await yammy.stopRun({ root, tag, works }) }
+    catch { send({ type: 'notice', text: t('Could not stop the Yammy run. Try Stop again.', 'Yammy 실행을 중단하지 못했습니다. 다시 중단하세요.') }) }
+  }
+  function interrupt() {
+    if (!active) return
+    interrupted = true
+    active.abort()
+  }
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
   let browsing = false
   const discovery = new AbortController()
@@ -182,6 +233,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const images = message.type === 'send' ? staged : []
     staged = []
     if (disposed || active) return
+    if (locked()) {
+      if (message.type === 'send' || message.type === 'decision') runEvent()
+      return
+    }
     if (checking) {
       send({ type: 'notice', text: t('Checking settings. Try again shortly.', '설정을 확인하는 중입니다. 잠시 후 다시 시도하세요.') })
       return
@@ -214,6 +269,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     painted = 0
     shown = undefined
     suggestion = null
+    reported = null
+    interrupted = false
     const { signal } = active
     send({ type: 'start', text: line, speaker })
     let text, setting, error = false
@@ -231,11 +288,27 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     } finally {
       active = null
     }
+    // Lock before anything else can arrive. Without a new run, a message moves past an ended one
+    // unless its result still waits for the coordinator.
+    const started = reported
+    const passed = !started && run && !chat.carrying
+    if (started) run = { ...started, state: 'working' }
+    else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
     send({ type: 'answer', text, error, approval, canShare: chat.canShare, ...(setting ? { setting } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
+    if (passed) await inOrder(() => conversation.runs(conversation.id, null))
+    if (!started) return
+    const stop = interrupted
+    await inOrder(async () => {
+      await conversation.runs(conversation.id, started)
+      if (stop) await stopYammy(started)
+      if (!disposed) await check({ seen: !error && !stop, always: true })
+    })
   }
+  // A closed Chat leaves the run working: reopening it finds the lock again.
+  if (stored) inOrder(() => check({ always: true }))
   return {
     async receive(message) {
       if (disposed) return
@@ -244,13 +317,23 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
         return
       }
       if (message.type === 'choices') return browse(message)
-      if (message.type === 'interrupt') return active?.abort()
+      if (message.type === 'interrupt') return interrupt()
+      // The same Stop applies during the Yammy turn and after it.
+      if (message.type === 'stopRun') {
+        if (active) return reported ? interrupt() : undefined
+        return inOrder(async () => {
+          if (!locked()) return
+          await stopYammy(run)
+          await check({ always: true })
+        })
+      }
+      if (message.type === 'runStatus') return inOrder(() => locked() ? check({ always: true }) : runEvent())
       if (message.type === 'models') return models(message.provider)
       if (message.type === 'monitor') return monitor(message)
       if (message.type === 'setup' || message.type === 'saveSetup') return setup(message)
       if (message.type === 'attach') return attach(message)
       return submit(message)
     },
-    dispose() { disposed = true; unwatch(); active?.abort(); discovery.abort() },
+    dispose() { disposed = true; clearTimeout(timer); unwatch(); active?.abort(); discovery.abort() },
   }
 }

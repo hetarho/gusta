@@ -18,6 +18,7 @@ import { publishSessionBranch, runRemote } from './session-publish.mjs'
 import { publishRun, fetchRun, dropRun, remoteRun, remoteRuns, recordTree, syncJournal } from './vibe-yammy-remote.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { readRuntime } from './work-runtime.mjs'
+import { reportYammy } from './chat-progress.mjs'
 import { validateAgentAcceptance } from './agent-acceptance.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -316,7 +317,7 @@ async function journal(context, options) {
   return receipt({ ok: published.pushed || localOnly(published) || published.reason === 'no-journal', journal: file, published })
 }
 
-export async function vibeYammy(options = {}, { now = Date.now } = {}) {
+export async function vibeYammy(options = {}, { now = Date.now, env = process.env } = {}) {
   const { step, tag } = options
   if (!(['list', 'journal'].includes(step) && tag === undefined) && !SESSION_TAG.test(tag ?? '')) fail('vibe yammy에는 영숫자 2~8자의 --tag가 필요합니다.')
   if (options.hours !== undefined && (step !== 'open' || !SETTINGS['yammy-hours'].accepts(options.hours))) fail('open --hours에 양수 시간을 지정하세요.')
@@ -331,7 +332,7 @@ export async function vibeYammy(options = {}, { now = Date.now } = {}) {
   if (await designOf(context.workspace)) fail('이 checkout의 디자인을 마친 뒤 실행하세요.')
   if (step === 'pick') return pick(context, options, await yammyCatalog(context, tag))
   const file = runFile(context, tag)
-  return controlTransaction(file, async () => {
+  const result = await controlTransaction(file, async () => {
     // Every step that changes the run or stops at it ends with the run as the file has it on the remote.
     const sent = async (result) => ({ ...result, ...await publish(context, await readJSON(file), file) })
     const run = await readJSON(file)
@@ -379,4 +380,7 @@ export async function vibeYammy(options = {}, { now = Date.now } = {}) {
     })
     return sent({ ...started, ...(uncommitted ? { uncommitted } : {}) })
   })
+  // The Chat turn that opened a run locks its composer while the run works.
+  if (step === 'open' && !result.closed) await reportYammy(tag, env)
+  return result
 }

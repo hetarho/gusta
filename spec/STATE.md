@@ -34,13 +34,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T019 | Read the policy in Yammy work commands, toolkits, onboarding and the terminal home | ARCH | T015 | todo |
-| T020 | Keep one coordinator session per Chat and let it change settings the user asks for | ARCH | T015 | todo |
-| T021 | Report the Yammy runs and detached work runs a Chat turn starts | ARCH | T018 T019 T020 | todo |
-| T022 | Hold Chat while its Yammy run keeps working and stop it on request | ARCH | T021 | todo |
 | T023 | Serve the agents policy, tool usage and Yammy scope to the Chat sheet | ARCH | T016 T022 | todo |
 | T024 | Show the policy sheet, the Yammy run band and its summary card in Chat | ARCH | T022 T023 | todo |
-| T025 | Update the skills and FORMAT for the agents policy and user-requested settings | ARCH | T015 | todo |
 | T026 | Update the CLI, autopilot and design notes for the agents policy and the single Chat session | ARCH | T018 T019 T022 | todo |
 
 ## work
@@ -53,6 +48,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T025
-- gusta-implement-task T019 T020
+- gusta-implement-task T023 T026
 - inspect work board for remaining tasks

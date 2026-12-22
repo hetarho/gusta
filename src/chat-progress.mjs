@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { constants, closeSync, ftruncateSync, openSync, unlinkSync, writeSync } from 'node:fs'
-import { lstat, mkdtemp, open, readdir, rm } from 'node:fs/promises'
+import { lstat, mkdtemp, open, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { settingSuggestion, turnProgress } from './chat-frames.mjs'
 import { agentGuard } from './secret-guard.mjs'
+import { SESSION_TAG } from './spec-format.mjs'
 
 export const planInstruction = 'For each multi-step request, publish a short user-facing plan before work and update it after each step and before long checks. Overwrite $GUSTA_CHAT_PROGRESS/plan.json with JSON {"steps":["first step","next step"],"completed":0}. Use 2–12 concise titles in the user’s language and the count of finished steps in order. No secrets, logs or commands. The folder changes each turn. Skip if unavailable or denied. Never request more access for progress.'
-export const settingInstruction = 'If a GUSTA skill stops because this request needs `agents` set or a wider `yammy-level`, overwrite $GUSTA_CHAT_PROGRESS/setting.json with JSON {"key":"agents"|"yammy-level","value":"<value>","why":"<one short line in the user\'s language>"} and say in one line that Chat shows a card to change it. Never change settings yourself. Skip if unavailable.'
+export const settingInstruction = 'If a GUSTA skill stops because this request needs a different `agents` policy or a wider `yammy-level`, overwrite $GUSTA_CHAT_PROGRESS/setting.json with JSON {"key":"agents"|"yammy-level","value":"<policy text or level>","why":"<one short line in the user\'s language>"} and say in one line that Chat shows a card to change it. Change a setting only when the user asks. Skip if unavailable.'
 
 // One bounded read. A writer may be halfway through replacing the contents.
 const limit = 8192
@@ -24,8 +25,15 @@ async function read(file) {
   finally { await handle?.close().catch(() => {}) }
 }
 
-// A turn has its own private directory on the project machine. Only the
-// coordinator writes plan.json and setting.json. Simultaneous checks each own one other file.
+// What a turn started: its Yammy run (yammy.json) and detached work runs (runs.json).
+const workLimit = 20
+const validTag = tag => typeof tag === 'string' && SESSION_TAG.test(tag)
+const validWork = name => typeof name === 'string' && name.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)
+const worksOf = value => Array.isArray(value?.works) && value.works.length <= workLimit && value.works.every(validWork)
+  ? [...new Set(value.works)] : undefined
+
+// A turn has its own private directory on the project machine. The coordinator writes plan.json
+// and setting.json, its CLI commands yammy.json and runs.json. Simultaneous checks each own one other file.
 export async function watchTurn({ root, env, signal, notify, interval = 1000 }) {
   const guard = await agentGuard(root, env)
   const directory = await mkdtemp(path.join(tmpdir(), 'gusta-turn-'))
@@ -33,6 +41,18 @@ export async function watchTurn({ root, env, signal, notify, interval = 1000 }) 
   async function poll() {
     const entries = await readdir(directory)
     const next = { plan: last.plan }
+    let yammy = last.yammy
+    if (entries.includes('yammy.json')) {
+      const tag = (await read(path.join(directory, 'yammy.json')))?.tag
+      if (validTag(tag)) {
+        const works = (entries.includes('runs.json') ? worksOf(await read(path.join(directory, 'runs.json'))) : undefined) ??
+          (yammy?.tag === tag ? yammy.works : [])
+        try {
+          guard([tag, ...works].join('\n'))
+          yammy = { tag, works }
+        } catch { /* Never forward a held secret. */ }
+      }
+    }
     if (entries.includes('plan.json')) {
       const plan = turnProgress({ plan: await read(path.join(directory, 'plan.json')) }).plan
       if (plan) {
@@ -50,7 +70,7 @@ export async function watchTurn({ root, env, signal, notify, interval = 1000 }) 
       const item = turnProgress({ [kind]: await read(path.join(directory, name)) })[kind]
       if (item && (!next[kind] || item.elapsed > next[kind].elapsed)) next[kind] = item
     }
-    const snapshot = turnProgress(next)
+    const snapshot = { ...turnProgress(next), ...(yammy ? { yammy } : {}) }
     if (closed || signal.aborted || JSON.stringify(snapshot) === JSON.stringify(last)) return
     last = snapshot
     notify(snapshot)
@@ -69,11 +89,16 @@ export async function watchTurn({ root, env, signal, notify, interval = 1000 }) 
   }
 }
 
+function turnDirectory(env) {
+  const directory = env.GUSTA_CHAT_PROGRESS
+  if (directory && path.isAbsolute(directory) && /^gusta-turn-[\w-]+$/.test(path.basename(directory))) return directory
+}
+
 // A reporter cannot create a directory or follow a file supplied by a project.
 // Use its original descriptor throughout. Progress failures never fail the job.
 export function turnReporter(kind, env = process.env) {
-  const directory = env.GUSTA_CHAT_PROGRESS
-  if (!directory || !path.isAbsolute(directory) || !/^gusta-turn-[\w-]+$/.test(path.basename(directory))) return
+  const directory = turnDirectory(env)
+  if (!directory) return
   const file = path.join(directory, kind + '-' + randomUUID() + '.json')
   let fd
   try { fd = openSync(file, 'wx', 0o600) } catch { return }
@@ -90,6 +115,28 @@ export function turnReporter(kind, env = process.env) {
       try { unlinkSync(file) } catch {}
     },
   }
+}
+
+// These files outlive the command that writes them. The rename replaces the name and never follows it.
+async function keep(directory, name, value) {
+  const draft = path.join(directory, randomUUID() + '.tmp')
+  try {
+    await writeFile(draft, JSON.stringify(value), { flag: 'wx', mode: 0o600 })
+    await rename(draft, path.join(directory, name))
+  } catch { await rm(draft, { force: true }).catch(() => {}) }
+}
+
+export async function reportYammy(tag, env = process.env) {
+  const directory = turnDirectory(env)
+  if (directory && validTag(tag)) await keep(directory, 'yammy.json', { tag })
+}
+
+// The newest names stay when a turn detaches more runs than the file holds.
+export async function reportWorkRun(name, env = process.env) {
+  const directory = turnDirectory(env)
+  if (!directory || !validWork(name)) return
+  const works = worksOf(await read(path.join(directory, 'runs.json'))) ?? []
+  await keep(directory, 'runs.json', { works: [...works.filter(work => work !== name), name].slice(-workLimit) })
 }
 
 export function checkProgress(env, index = 1, total = 1) {

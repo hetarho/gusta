@@ -162,7 +162,7 @@ test('gusta-design-mode: 시작은 늘 vibe design start로 받고, 사용자를
 test('공통 규칙 1번은 미정 설정(settings.unset)을 gusta-init으로 정하게 하고 맡김은 묻지 않는다', async () => {
   for (const [name, entry] of await commonRules()) {
     assert.match(entry['1'], /`settings.unset`은 대화형이면 gusta-init으로 정한다/, name)
-    assert.match(entry['1'], /맡김은 `agents` 미정이면 멈추고 다른 미정 설정은 그대로 둔다/, name)
+    assert.match(entry['1'], /맡김은 미정 설정을 그대로 둔다/, name)
     const bootstrap = { 'gusta-create-architecture': '0단계 부트스트랩', 'gusta-sketch': 'gusta-create-architecture' }
     assert.ok(entry['1'].includes('spec/이 없으면 ' + (bootstrap[name] ?? '/gusta sketch를 안내하고 멈춘다')), name)
   }
@@ -257,21 +257,23 @@ test('시작 대화는 단위 세션에 맡기고 종료 영수증으로만 잇�
   const role = start.slice(0, start.indexOf('## 1.'))
   for (const phrase of ['시작 대화는 구현·기획·수리를 하지 않는다', '제품 소스·태스크 본문·전체 brief·기획 스킬을 열지 않는다', '새 단위 세션', '경량 경로', '조정자 절차',
     '`continuation`만 따른다', '`command`가 있으면 그대로 실행해 기다리고', '없으면 `next`를 사용자에게 보고한다']) assert.ok(role.includes(phrase), phrase)
-  for (const phrase of ['/gusta init', '여기서 기획하거나 태스크를 만들지 않는다', '`launch.command`를 `launch.wait`대로 실행한다', '`objectiveComplete`']) assert.ok(start.includes(phrase), phrase)
+  for (const phrase of ['여기서 기획하거나 태스크를 만들지 않는다', '`launch.command`를 `launch.wait`대로 실행한다', '`objectiveComplete`']) assert.ok(start.includes(phrase), phrase)
   const unit = await readFile(new URL('gusta-start/references/unit.md', skillsRoot), 'utf8')
   assert.match(unit, /병합 단위면 지시받은 병합만 한다/)
   const coordinator = await readFile(new URL('gusta-start/references/coordinator.md', skillsRoot), 'utf8')
   assert.match(coordinator, /`main-session`[^\n]*`vibe loop --tasks`/)
 })
 
-test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가장 싼 충분한 조합을 정하고, init이 쓸 도구를 정한다', async () => {
+test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가장 싼 충분한 조합을 정하고, config가 agents 정책을 해석과 함께 저장한다', async () => {
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
   const create = await read('gusta-create-task/SKILL.md')
   assert.doesNotMatch(create, /분해 중인 모델 자신/)
   for (const pattern of [/관심사 하나·모듈 경계 하나/, /테스트를 뺀 touches 5개 이하/, /단위 상한\(기본 60분\)/, /`vibe brief T### --summary --limit 1`의 `size\.budget\.over`/, /도메인·모듈별로 쪼갠다/, /`minContext`/,
-    /`gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합/, /먼저 쪼갤 수 있는지/, /score 9 이상이면 impl notes에 이유 한 줄/, /`agents`가 미정이면 `run:-`으로 두고 inbox `suggest`로 gusta-init/]) assert.match(create, pattern)
+    /`gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합/, /먼저 쪼갤 수 있는지/, /score 9 이상이면 impl notes에 이유 한 줄/]) assert.match(create, pattern)
+  const config = await read('gusta-config/SKILL.md')
+  for (const pattern of [/`gusta agents policy --set "<글>"`/, /--tools <목록> --switch <n\|->/, /`--global`을 붙인다/, /이전 글·새 글과 해석을 보고한다/]) assert.match(config, pattern)
   const init = await read('gusta-init/SKILL.md')
-  for (const pattern of [/`gusta agents --json`의 `tools`/, /이 목록 안에서만 다음 도구로/, /로그인 안 된 도구는 고를 수 없다/, /`agents=claude,codex`/, /agents 미정이면 태스크 `run:`을 비워 둔다/]) assert.match(init, pattern)
+  assert.match(init, /`gusta agents --json`의 `conversation`·`permission`/)
   // FORMAT task skeleton, the task template and lint name the same quote fields (CLAUDE.md principle 4).
   const format = await read('gusta-create-architecture/assets/FORMAT.md')
   const fields = (quote) => quote.split('|').map((part) => part.trim().split(':')[0])

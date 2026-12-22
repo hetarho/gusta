@@ -138,8 +138,10 @@ test('verify takes --sample over the manifest, and refuses what it cannot run', 
   let remotes = null, branch = null
   const seen = await toolkitVerify({ path: bare, ...options, sample }, { ...deps, loop: stubLoop(async (loop) => { remotes = await git(loop.targetRoot, 'remote'); branch = await git(loop.targetRoot, 'branch', '--show-current'); await finishAll()(loop) }) })
   assert.equal(seen.ok, true); assert.equal(remotes, ''); assert.equal(branch, 'main')
-  // Without an adapter the sample must say which AI tools run it.
-  await assert.rejects(toolkitVerify({ path: KIT, secret: options.secret }, deps), /SETTINGS agents가 정해져 있지 않습니다/)
+  // Without an adapter the sample needs no agents: the default policy runs it, with the tools probed.
+  let asked = null
+  const bySetting = await toolkitVerify({ path: KIT, secret: options.secret }, { ...deps, loop: stubLoop(async (loop) => { asked = loop; await finishAll()(loop) }) })
+  assert.equal(bySetting.ok, true); assert.equal(asked.adapter, undefined); assert.equal(asked.probe, undefined)
   await assert.rejects(toolkitVerify({ path: KIT, ...options, maxHours: '0' }, deps), /--max-hours/)
   // A required secret that was not given refuses before the loop, like add.
   await assert.rejects(toolkitVerify({ path: KIT, adapter: options.adapter }, { ...deps, loop: () => assert.fail('never reached') }), (error) => { assert.deepEqual(error.details, ['secret api (env SAMPLE_KIT_API_KEY)']); return true })

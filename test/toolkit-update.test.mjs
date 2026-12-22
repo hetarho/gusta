@@ -165,7 +165,7 @@ test('update drops a removed key only when its task was not started and nothing 
   assert.equal(await present(path.join(root, 'spec/tasks/T004.sample-kit-tune.md')), false)
   assert.doesNotMatch(await read(root, 'spec/STATE.md'), /\| T004 \|/)
   assert.deepEqual(parseKit(await read(root, 'spec/kits/sample-kit/KIT.md')).tasks.map(({ key, task }) => `${key} ${task}`), ['prepare T002', 'build T003'])
-  assert.equal(await read(root, 'spec/tasks/T003.sample-kit-build.md').then(quote), '> st:doing@261210.ab | ssot:- | base:ARCH@1 | dep:T002 | touches:out/ src/sample/ | explore:- | run:- | kit:sample-kit@1.0.0')
+  assert.equal(await read(root, 'spec/tasks/T003.sample-kit-build.md').then(quote), '> st:doing@261210.ab | ssot:- | base:ARCH@1 | dep:T002 | touches:out/ src/sample/ | explore:- | run:claude/top@high | kit:sample-kit@1.0.0')
   assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])
 })
 

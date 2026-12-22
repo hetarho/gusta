@@ -1,13 +1,13 @@
 ---
 name: gusta-init
 description: >-
-  정해지지 않은 설정(브랜치 전략·버전·안내 블록·쓸 AI 도구)만 물어 spec/SETTINGS.md에 쓴다. 정한 값을 바꾸는 일은 gusta-config.
+  정해지지 않은 설정(브랜치 전략·버전·안내 블록)만 물어 spec/SETTINGS.md에 쓴다. 정한 값을 바꾸는 일은 gusta-config.
 user-invocable: false
 ---
 
 # gusta-init — 정해지지 않은 설정 정하기
 
-**역할: 설정 인터뷰.** 미정(`?`) 설정만 묻고 `vibe settings --set`으로 쓴다(값 변경은 gusta-config). 맡김·실행기 세션에서는 실행하지 않고 묻지 않는다 — land 미정이면 현재 브랜치에 커밋만 하고 "브랜치 전략 미정"을 inbox parked에 남기며, agent-block 미정이면 지침 파일을 쓰지 않고, version 미정이면 버전을 올리지 않고 미정으로 둔다. agents 미정이면 태스크 `run:`을 비워 둔다.
+**역할: 설정 인터뷰.** 미정(`?`) 설정만 묻고 `vibe settings --set`으로 쓴다(값 변경은 gusta-config). 맡김·실행기 세션에서는 실행하지 않고 묻지 않는다 — land 미정이면 현재 브랜치에 커밋만 하고 "브랜치 전략 미정"을 inbox parked에 남기며, agent-block 미정이면 지침 파일을 쓰지 않고, version 미정이면 버전을 올리지 않고 미정으로 둔다.
 
 ## 1. 확인
 - `source: global`로 이미 정한 값은 다시 묻거나 프로젝트에 복사하지 않는다.
@@ -27,8 +27,7 @@ user-invocable: false
 - **plan**: land가 current일 때만 묻는다.
 - **version**: 반영 때 CLI가 버전을 올릴지(auto/off). major는 사람이 직접 올린다는 점, 버전 변경으로 배포하는 CI가 있으면 반영이 곧 릴리스라는 점을 알린다. 루트 `package.json`에 `version`이 없거나 land-via가 pr이면 적용되지 않는다고 알리고 `off`로 쓴다.
 - **agent-block**(true/false): `gusta agent-block --check --json`의 `files`·`block`을 보여 주고, 그 블록을 두고 업데이트 때 갱신해도 되는지 묻는다.
-- **agents**: `gusta agents --json`의 `tools`를 도구·버전·로그인 여부·모델 수(`superseded` 없는 models)로 보여 주고 쓸 도구와 순서를 묻는다 — 사용 한도에 닿으면 이 목록 안에서만 다음 도구로 넘어간다. 로그인 안 된 도구는 고를 수 없다고 알린다. → `agents=claude,codex`처럼 쉼표로.
-  - 같은 출력의 `conversation`·`permission`도 한 줄씩 알린다.
+- `gusta agents --json`의 `conversation`·`permission`을 한 줄씩 알린다.
 
 ## 3. 쓰기
 - land 브랜치가 로컬에 없으면 알린 뒤 `git branch <land> <기본>`으로 만든다.

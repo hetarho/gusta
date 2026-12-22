@@ -174,7 +174,7 @@ test('CLI: add prints what is ready and never the secret; a missing answer exits
   const done = await cli(['add', KIT, '--target', root, '--answers', answers, '--secret', `SAMPLE_KIT_API_KEY=${SECRET}`], { env })
   assert.equal(done.code, 0, done.stderr)
   assert.match(done.stdout, /^설치: sample-kit@1\.0\.0 — Sample kit\n라이선스: MIT · TERMS\.md\ncommerce vendor: alpha-vendor\n/)
-  assert.match(done.stdout, /  T002 prepare \[new\]\n  T003 build \[new\] dep:T002\n  T004 tune \[new\] dep:T003\n/)
+  assert.match(done.stdout, /  T002 prepare \[new\][^\n]*\n  T003 build \[new\] dep:T002[^\n]*\n  T004 tune \[new\] dep:T003\n/)
   assert.match(done.stdout, /  SAMPLE_KIT_API_KEY: provided \(필수\)\n/)
   assert.match(done.stdout, /기록: spec\/kits\/sample-kit\/KIT\.md · 답: spec\/kits\/sample-kit\/INTAKE\.md · 파일 2개: spec\/kits\/sample-kit\/files\n/)
   assert.match(done.stdout, /다음: \/gusta start\n$/)
