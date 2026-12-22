@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r2 | Development and verification rules for the GUSTA kit.
+> r3 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -34,7 +34,13 @@ gusta-first: [1, 3, 5]
   - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
   - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
 - ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
+- ARCH-7 [o] Install Chat skills for the selected coordinator in the same project root used by the conversation.
+  - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
+- ARCH-8 [o] Show the current turn's plan in Chat from files on the project machine.
+  - Derive percentages from completed steps and a known total. Keep task integration and verification separate. Report elapsed time and the age of the last update when a tool is quiet.
+  - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 
 ## chg
+- r3 261222 ARCH-7+ ARCH-8+ Match Chat installs to the coordinator and show file-based turn progress.
 - r2 261221 ARCH-2+ ARCH-5✎ Install local copies in each new worktree → verify the committed copies.
 - r1 261221 Capture the existing kit architecture and configure fresh worktrees.
