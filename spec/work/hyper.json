@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T18:11:56.316Z",
-  "sourceCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
+  "snapshotAt": "2026-12-22T18:29:32.785Z",
+  "sourceCommit": "847da107df2be0c15694c96649f65404a7f00179",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -12,8 +12,27 @@
       "reviewers": 2,
       "maxPending": 12
     },
+    "ready": {
+      "commit": "847da107df2be0c15694c96649f65404a7f00179",
+      "at": "2026-12-22T18:29:30.595Z",
+      "verified": false,
+      "owner": {
+        "tag": "c1441b04",
+        "branch": "work/hyper"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "integration-failed",
+      "candidate": "847da107df2be0c15694c96649f65404a7f00179",
+      "verified": false,
+      "scope": null
+    },
     "review": "risky",
-    "runner": {
+    "lastRun": {
       "id": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
       "adapter": "builtin",
       "providers": {
@@ -36,62 +55,10 @@
         }
       ],
       "startedAt": "2026-12-22T17:21:28.521Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "3ef7472c-ab38-458e-be30-c210a995db8f",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "claude",
-          "model": null,
-          "version": "2.1.355 (Claude Code)"
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-22T15:00:13.482Z",
-      "stoppedAt": "2026-12-22T17:20:36.625Z",
-      "dispatched": 27,
-      "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
-          "role": "worker",
-          "error": "기획 브랜치를 워커 공간에 합치지 못했습니다: Command failed: git -C /home/gusta/.gusta-worktrees/gusta-ab10f5d0/hyper-hyper-web-core-56d50f5a -c core.attributesFile=/home/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/usr/bin/node\" \"/home/gusta/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/work/hyper"
-        },
-        {
-          "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
-          "role": "worker",
-          "error": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
-        },
-        {
-          "attempt": "1581c4b2-6619-4594-8d25-18432f3ee79a",
-          "role": "reviewer",
-          "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
-        },
-        {
-          "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
-          "role": "worker",
-          "error": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다."
-        },
-        {
-          "attempt": "2a789f47-f3df-4757-8a46-e28040e06766",
-          "role": "worker",
-          "error": "T042: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
-        }
-      ],
+      "stoppedAt": "2026-12-22T18:29:32.564Z",
+      "dispatched": 14,
+      "outcome": "completed",
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -2516,6 +2483,7 @@
       "submittedAt": "2026-12-22T17:23:57.569Z",
       "integratedCommit": "443a277142ef44089c460a36f972e1f6b961c4fd",
       "integratedAt": "2026-12-22T17:25:00.059Z",
+      "cleanedAt": "2026-12-22T18:29:31.497Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2639,6 +2607,7 @@
       "submittedAt": "2026-12-22T17:48:58.718Z",
       "integratedCommit": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
       "integratedAt": "2026-12-22T17:57:50.230Z",
+      "cleanedAt": "2026-12-22T18:29:32.159Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2770,6 +2739,9 @@
       "submittedBase": "240e6c7dc8bc3b5de57d73bfa59f4cb9edbdc708",
       "submissionId": "adc42a4d-8d11-4c3f-84aa-22a48bf217e6",
       "submittedAt": "2026-12-22T18:07:45.678Z",
+      "integratedCommit": "847da107df2be0c15694c96649f65404a7f00179",
+      "integratedAt": "2026-12-22T18:11:57.115Z",
+      "cleanedAt": "2026-12-22T18:29:32.537Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2900,6 +2872,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-22T18:07:45.444Z",
           "finishedAt": "2026-12-22T18:07:45.537Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T18:11:56.624Z",
+          "finishedAt": "2026-12-22T18:11:56.859Z"
         }
       ]
     }
@@ -25934,6 +25913,217 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 830,
+      "at": "2026-12-22T18:11:56.964Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T18:11:56.624Z",
+            "finishedAt": "2026-12-22T18:11:56.859Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 831,
+      "at": "2026-12-22T18:11:57.115Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "847da107df2be0c15694c96649f65404a7f00179",
+        "integratedAt": "2026-12-22T18:11:57.115Z"
+      }
+    },
+    {
+      "sequence": 832,
+      "at": "2026-12-22T18:29:30.609Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "847da107df2be0c15694c96649f65404a7f00179",
+          "at": "2026-12-22T18:29:30.595Z",
+          "verified": false,
+          "owner": {
+            "tag": "c1441b04",
+            "branch": "work/hyper"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "integration-failed",
+          "candidate": "847da107df2be0c15694c96649f65404a7f00179",
+          "verified": false,
+          "scope": null
+        }
+      }
+    },
+    {
+      "sequence": 833,
+      "at": "2026-12-22T18:29:30.752Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 834,
+      "at": "2026-12-22T18:29:30.850Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released"
+      }
+    },
+    {
+      "sequence": 835,
+      "at": "2026-12-22T18:29:30.893Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 836,
+      "at": "2026-12-22T18:29:31.497Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T18:29:31.497Z"
+      }
+    },
+    {
+      "sequence": 837,
+      "at": "2026-12-22T18:29:31.557Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 838,
+      "at": "2026-12-22T18:29:32.159Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T18:29:32.159Z"
+      }
+    },
+    {
+      "sequence": 839,
+      "at": "2026-12-22T18:29:32.207Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 840,
+      "at": "2026-12-22T18:29:32.537Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "db59c476-ba8a-4552-8b2f-bb90106db918",
+      "taskId": "T050",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T18:29:32.537Z"
+      }
+    },
+    {
+      "sequence": 841,
+      "at": "2026-12-22T18:29:32.564Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.355 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T17:21:28.521Z",
+          "stoppedAt": "2026-12-22T18:29:32.564Z",
+          "dispatched": 14,
+          "outcome": "completed",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
