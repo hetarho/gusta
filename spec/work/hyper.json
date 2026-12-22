@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T13:56:58.737Z",
-  "sourceCommit": "a5e994f49a9b1462a50625c6c2e92bfeaf65afd4",
+  "snapshotAt": "2026-12-22T14:00:14.160Z",
+  "sourceCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -14,7 +14,7 @@
     },
     "review": "risky",
     "lastRun": {
-      "id": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+      "id": "e8593999-6f9b-4f8e-9a26-650581f6964e",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -35,19 +35,25 @@
           "version": null
         }
       ],
-      "startedAt": "2026-12-22T13:53:57.336Z",
-      "stoppedAt": "2026-12-22T13:56:58.598Z",
+      "startedAt": "2026-12-22T13:57:45.826Z",
+      "stoppedAt": "2026-12-22T14:00:13.997Z",
       "dispatched": 4,
-      "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "f15378c5-59df-4be9-86ae-ace59d8dd306",
-          "role": "worker",
-          "error": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
-        }
-      ],
+      "outcome": "interrupted",
+      "failures": [],
       "autopilot": true,
-      "decisionWaitMs": 900000
+      "decisionWaitMs": 900000,
+      "decisionWait": {
+        "startedAt": "2026-12-22T13:59:55.176Z",
+        "deadlineAt": "2026-12-22T14:14:54.910Z",
+        "attempts": [
+          {
+            "attempt": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+            "taskId": "T029",
+            "question": "리뷰어의 sandbox가 이 호스트에서 시작되지 않습니다. T029 커밋 2ff8d70의 리뷰를 어떻게 진행할까요?",
+            "requestedAt": "2026-12-22T13:59:54.931Z"
+          }
+        ]
+      }
     }
   },
   "summary": {
@@ -623,27 +629,107 @@
         "T029"
       ],
       "lane": null,
-      "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1",
+      "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1",
       "contributors": [
-        "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1"
+        "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1",
+        "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1"
       ],
       "status": "blocked",
-      "reason": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+      "reason": "decision: 리뷰어의 sandbox가 이 호스트에서 시작되지 않습니다. T029 커밋 2ff8d70의 리뷰를 어떻게 진행할까요?",
       "createdAt": "2026-12-22T13:53:57.395Z",
       "startCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+      "submittedBase": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+      "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
+      "submittedAt": "2026-12-22T13:58:54.192Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "734 changed lines (limit 300)",
+          "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+          "review paths: src/hyper-contract.json",
+          "reworked after a review or integration failure"
+        ],
+        "lines": 734,
+        "files": 7
+      },
       "dispatch": {
-        "id": "a56647b4-e36d-490c-bb60-bdab04a972f9",
-        "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+        "id": "ab5585cf-8d3c-4724-82ed-79250c5d885b",
+        "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
         "role": "worker",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
         "status": "finished",
-        "startedAt": "2026-12-22T13:53:58.401Z",
-        "finishedAt": "2026-12-22T13:56:01.386Z",
-        "error": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
-        "summary": "T029의 hyper 계약, 이벤트 저널, `callLocal`, `gusta hyper`와 `gusta agents accounts` 진입점을 구현했습니다. acceptance 6개 중 5개를 충족했고, 도움말 항목 하나는 미체크로 남겼습니다.\n\n- **구현**: 이전 시도(da4f684)를 바탕으로 했습니다. `callLocal`에서 dns 조회를 없애고, 서버 파일에 기록된 IP 리터럴과 포트에만 토큰을 보냅니다. 저널은 새 파일을 임시 이름으로 쓴 뒤 rename하고, append는 줄바꿈으로 확정합니다. 그래서 정리까지 실패해도 실패한 이벤트가 재생되지 않습니다.\n- **검증**: `vibe check --tier task`가 통과했습니다. 내용은 spec lint, hyper 테스트 30개, orchestrator 도움말 테스트 1개입니다. `gusta --help`가 두 언어에서 `hyper`를 보여 주는 것도 CLI 테스트로 확인했습니다.\n- **미확인**: native 도움말 일치 테스트는 통과가 아니라 건너뜀입니다. 이 환경에 native 바이너리와 cargo가 없습니다. 최종 관문이나 CI에서 `npm run test:native`로 확인해야 합니다.\n- **미실행**: 전체 검사 `npm run check`는 최종 관문에 맡겼습니다.\n- **범위 밖**: README와 `site/`에는 `gusta hyper` 언급이 아직 없습니다."
-      }
+        "startedAt": "2026-12-22T13:59:41.944Z",
+        "finishedAt": "2026-12-22T13:59:54.934Z",
+        "error": null,
+        "summary": "T029 구현은 끝나 있지만 리뷰 환경이 막혀 진행할 수 없습니다. 같은 sandbox 오류로 리뷰가 두 번 연속 시작되지 못했고, 두 번 모두 코드 결함 지적은 없었습니다. 제가 다시 제출해도 같은 실패가 반복될 가능성이 큽니다.\n\n- **현재 상태**: 이번에는 아무 파일도 바꾸지 않았고, 작업물은 모두 커밋 2ff8d70에 있습니다. acceptance 6개는 모두 충족한 상태입니다.\n- **기존 검증**: 커밋 5fe7f2e에서 `vibe check --tier task`가 통과했습니다(spec lint, hyper 테스트 30개, native를 포함한 도움말 테스트 2개). 그 뒤 바뀐 것은 태스크 result 문구뿐이라 다시 돌리지 않았습니다.\n- **추정 원인**: 이 호스트는 `kernel.apparmor_restrict_unprivileged_userns = 1`이라 권한 없는 user namespace를 제한합니다. 리뷰어의 `bwrap: loopback: Failed RTM_NEWADDR` 오류와 맞는 설정입니다. PATH에 `bwrap`이 없어 직접 재현하지는 못했습니다. 보안 설정이므로 바꾸지 않았습니다.\n- **미실행**: 전체 검사 `npm run check`와 나머지 native 테스트는 최종 관문에 남아 있습니다."
+      },
+      "reviewHistory": [
+        {
+          "id": "37234066-1483-404b-a3a2-46bacf89c43b",
+          "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 could not be reviewed: the read-only sandbox failed to start, and the escalation request for a read-only Git diff failed.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T029, commit 314f23367c8b323f620c49f4b1d88ea6863d322d",
+              "message": "The sandbox could not configure loopback, so the acceptance, SSOT, flagged contract and test changes, and worker test evidence could not be inspected. Provide a working read-only review environment and complete that review before approval; defer the final gate to the coordinator host."
+            }
+          ],
+          "commit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+          "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+          "submissionId": "acab93b3-84ab-40be-b18e-0fd2cd72c331",
+          "createdAt": "2026-12-22T13:57:46.108Z",
+          "finishedAt": "2026-12-22T13:58:36.829Z",
+          "invalidatedAt": "2026-12-22T13:58:36.846Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "d9bedeb5-5034-4684-be22-4eba37a0324c",
+          "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 could not be reviewed, so approval is withheld. The request to run a read-only Git diff outside the sandbox was rejected because the approval request failed.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T029, commit 2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+              "message": "The sandbox failed to initialize with `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`. The flagged contract and test changes, full diff, acceptance, SSOT, and worker test evidence could not be inspected. Provide a working read-only review environment and complete those checks before approval; defer the final gate to the coordinator host."
+            }
+          ],
+          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+          "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+          "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
+          "createdAt": "2026-12-22T13:58:54.464Z",
+          "finishedAt": "2026-12-22T13:59:41.829Z",
+          "invalidatedAt": "2026-12-22T13:59:41.848Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T029",
+          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+          "at": "2026-12-22T13:58:54.146Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T13:58:53.963Z",
+              "finishedAt": "2026-12-22T13:58:54.062Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T13:58:53.963Z",
+          "finishedAt": "2026-12-22T13:58:54.062Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -3328,6 +3414,834 @@
           ],
           "autopilot": true,
           "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 111,
+      "at": "2026-12-22T13:57:42.803Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 112,
+      "at": "2026-12-22T13:57:42.929Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 113,
+      "at": "2026-12-22T13:57:43.220Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+        "submittedBase": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+        "submissionId": "acab93b3-84ab-40be-b18e-0fd2cd72c331",
+        "submittedAt": "2026-12-22T13:57:43.220Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "734 changed lines (limit 300)",
+            "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+            "review paths: src/hyper-contract.json"
+          ],
+          "lines": 734,
+          "files": 7
+        },
+        "steps": [
+          {
+            "taskId": "T029",
+            "commit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+            "at": "2026-12-22T13:57:43.172Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:57:43.000Z",
+                "finishedAt": "2026-12-22T13:57:43.098Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:57:43.000Z",
+            "finishedAt": "2026-12-22T13:57:43.098Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 114,
+      "at": "2026-12-22T13:57:45.829Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T13:57:45.826Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 115,
+      "at": "2026-12-22T13:57:46.108Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "37234066-1483-404b-a3a2-46bacf89c43b",
+          "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+          "status": "reviewing",
+          "commit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+          "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+          "submissionId": "acab93b3-84ab-40be-b18e-0fd2cd72c331",
+          "createdAt": "2026-12-22T13:57:46.108Z"
+        }
+      }
+    },
+    {
+      "sequence": 116,
+      "at": "2026-12-22T13:57:46.944Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "aaaefc58-4bb1-49c1-987f-d3c99364aa0f",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:57:46.944Z"
+        }
+      }
+    },
+    {
+      "sequence": 117,
+      "at": "2026-12-22T13:57:46.952Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "aaaefc58-4bb1-49c1-987f-d3c99364aa0f",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T13:57:46.944Z"
+        }
+      }
+    },
+    {
+      "sequence": 118,
+      "at": "2026-12-22T13:58:36.829Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T029 could not be reviewed: the read-only sandbox failed to start, and the escalation request for a read-only Git diff failed.",
+        "review": {
+          "id": "37234066-1483-404b-a3a2-46bacf89c43b",
+          "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 could not be reviewed: the read-only sandbox failed to start, and the escalation request for a read-only Git diff failed.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T029, commit 314f23367c8b323f620c49f4b1d88ea6863d322d",
+              "message": "The sandbox could not configure loopback, so the acceptance, SSOT, flagged contract and test changes, and worker test evidence could not be inspected. Provide a working read-only review environment and complete that review before approval; defer the final gate to the coordinator host."
+            }
+          ],
+          "commit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+          "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+          "submissionId": "acab93b3-84ab-40be-b18e-0fd2cd72c331",
+          "createdAt": "2026-12-22T13:57:46.108Z",
+          "finishedAt": "2026-12-22T13:58:36.829Z"
+        }
+      }
+    },
+    {
+      "sequence": 119,
+      "at": "2026-12-22T13:58:36.834Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "aaaefc58-4bb1-49c1-987f-d3c99364aa0f",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:57:46.944Z",
+          "finishedAt": "2026-12-22T13:58:36.834Z",
+          "error": null,
+          "summary": "T029 could not be reviewed: the read-only sandbox failed to start, and the escalation request for a read-only Git diff failed."
+        }
+      }
+    },
+    {
+      "sequence": 120,
+      "at": "2026-12-22T13:58:36.846Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1",
+        "contributors": [
+          "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1",
+          "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "37234066-1483-404b-a3a2-46bacf89c43b",
+            "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T029 could not be reviewed: the read-only sandbox failed to start, and the escalation request for a read-only Git diff failed.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T029, commit 314f23367c8b323f620c49f4b1d88ea6863d322d",
+                "message": "The sandbox could not configure loopback, so the acceptance, SSOT, flagged contract and test changes, and worker test evidence could not be inspected. Provide a working read-only review environment and complete that review before approval; defer the final gate to the coordinator host."
+              }
+            ],
+            "commit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+            "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+            "submissionId": "acab93b3-84ab-40be-b18e-0fd2cd72c331",
+            "createdAt": "2026-12-22T13:57:46.108Z",
+            "finishedAt": "2026-12-22T13:58:36.829Z",
+            "invalidatedAt": "2026-12-22T13:58:36.846Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 121,
+      "at": "2026-12-22T13:58:36.970Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3b828cc1-7b1d-4291-8b48-df126d944a9f",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:58:36.970Z"
+        }
+      }
+    },
+    {
+      "sequence": 122,
+      "at": "2026-12-22T13:58:36.981Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3b828cc1-7b1d-4291-8b48-df126d944a9f",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T13:58:36.970Z"
+        }
+      }
+    },
+    {
+      "sequence": 123,
+      "at": "2026-12-22T13:58:53.730Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 124,
+      "at": "2026-12-22T13:58:53.879Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 125,
+      "at": "2026-12-22T13:58:53.893Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 126,
+      "at": "2026-12-22T13:58:54.192Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
+        "submittedAt": "2026-12-22T13:58:54.192Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "734 changed lines (limit 300)",
+            "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+            "review paths: src/hyper-contract.json",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 734,
+          "files": 7
+        },
+        "steps": [
+          {
+            "taskId": "T029",
+            "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+            "at": "2026-12-22T13:58:54.146Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:58:53.963Z",
+                "finishedAt": "2026-12-22T13:58:54.062Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:58:53.963Z",
+            "finishedAt": "2026-12-22T13:58:54.062Z"
+          }
+        ],
+        "verifiedCommit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047"
+      }
+    },
+    {
+      "sequence": 127,
+      "at": "2026-12-22T13:58:54.196Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "3b828cc1-7b1d-4291-8b48-df126d944a9f",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:58:36.970Z",
+          "finishedAt": "2026-12-22T13:58:54.196Z",
+          "error": null,
+          "summary": "T029의 acceptance 6개를 모두 충족했습니다. 이번 수정에서 코드는 바꾸지 않았고, 태스크 result의 검증 기록만 새로 고쳤습니다.\n\n- **리뷰 지적(P2)**: 리뷰어의 읽기 전용 sandbox가 시작되지 않아 리뷰를 하지 못했다는 내용이며, 코드 결함 지적은 없습니다. 이 세션에서 고칠 수 있는 문제가 아니므로, 호스트가 작동하는 리뷰 환경에서 T029 리뷰를 다시 돌려야 합니다.\n- **native 도움말 일치**: 지난번에 건너뛴 테스트를 조정자가 빌드해 둔 native 바이너리로 직접 실행했고, 건너뜀 없이 통과했습니다.\n- **검증**: 병합된 커밋 5fe7f2e에서 `vibe check --tier task`가 통과했습니다. 내용은 spec lint, hyper 테스트 30개, 도움말 테스트 2개입니다.\n- **미실행**: 전체 검사 `npm run check`와 나머지 native 테스트는 최종 관문에 맡겼습니다.\n- **범위 밖**: README와 `site/`에는 `gusta hyper` 언급이 아직 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 128,
+      "at": "2026-12-22T13:58:54.464Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "d9bedeb5-5034-4684-be22-4eba37a0324c",
+          "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+          "status": "reviewing",
+          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+          "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+          "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
+          "createdAt": "2026-12-22T13:58:54.464Z"
+        }
+      }
+    },
+    {
+      "sequence": 129,
+      "at": "2026-12-22T13:58:54.669Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8c261410-d5e8-41b3-93eb-ee4f8b9d6504",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:58:54.669Z"
+        }
+      }
+    },
+    {
+      "sequence": 130,
+      "at": "2026-12-22T13:58:54.677Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8c261410-d5e8-41b3-93eb-ee4f8b9d6504",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T13:58:54.669Z"
+        }
+      }
+    },
+    {
+      "sequence": 131,
+      "at": "2026-12-22T13:59:41.829Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T029 could not be reviewed, so approval is withheld. The request to run a read-only Git diff outside the sandbox was rejected because the approval request failed.",
+        "review": {
+          "id": "d9bedeb5-5034-4684-be22-4eba37a0324c",
+          "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 could not be reviewed, so approval is withheld. The request to run a read-only Git diff outside the sandbox was rejected because the approval request failed.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T029, commit 2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+              "message": "The sandbox failed to initialize with `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`. The flagged contract and test changes, full diff, acceptance, SSOT, and worker test evidence could not be inspected. Provide a working read-only review environment and complete those checks before approval; defer the final gate to the coordinator host."
+            }
+          ],
+          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+          "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+          "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
+          "createdAt": "2026-12-22T13:58:54.464Z",
+          "finishedAt": "2026-12-22T13:59:41.829Z"
+        }
+      }
+    },
+    {
+      "sequence": 132,
+      "at": "2026-12-22T13:59:41.834Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "8c261410-d5e8-41b3-93eb-ee4f8b9d6504",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:58:54.669Z",
+          "finishedAt": "2026-12-22T13:59:41.834Z",
+          "error": null,
+          "summary": "T029 could not be reviewed, so approval is withheld. The request to run a read-only Git diff outside the sandbox was rejected because the approval request failed."
+        }
+      }
+    },
+    {
+      "sequence": 133,
+      "at": "2026-12-22T13:59:41.848Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "37234066-1483-404b-a3a2-46bacf89c43b",
+            "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T029 could not be reviewed: the read-only sandbox failed to start, and the escalation request for a read-only Git diff failed.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T029, commit 314f23367c8b323f620c49f4b1d88ea6863d322d",
+                "message": "The sandbox could not configure loopback, so the acceptance, SSOT, flagged contract and test changes, and worker test evidence could not be inspected. Provide a working read-only review environment and complete that review before approval; defer the final gate to the coordinator host."
+              }
+            ],
+            "commit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+            "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+            "submissionId": "acab93b3-84ab-40be-b18e-0fd2cd72c331",
+            "createdAt": "2026-12-22T13:57:46.108Z",
+            "finishedAt": "2026-12-22T13:58:36.829Z",
+            "invalidatedAt": "2026-12-22T13:58:36.846Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "d9bedeb5-5034-4684-be22-4eba37a0324c",
+            "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T029 could not be reviewed, so approval is withheld. The request to run a read-only Git diff outside the sandbox was rejected because the approval request failed.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T029, commit 2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+                "message": "The sandbox failed to initialize with `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`. The flagged contract and test changes, full diff, acceptance, SSOT, and worker test evidence could not be inspected. Provide a working read-only review environment and complete those checks before approval; defer the final gate to the coordinator host."
+              }
+            ],
+            "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+            "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+            "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
+            "createdAt": "2026-12-22T13:58:54.464Z",
+            "finishedAt": "2026-12-22T13:59:41.829Z",
+            "invalidatedAt": "2026-12-22T13:59:41.848Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 134,
+      "at": "2026-12-22T13:59:41.944Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ab5585cf-8d3c-4724-82ed-79250c5d885b",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:59:41.944Z"
+        }
+      }
+    },
+    {
+      "sequence": 135,
+      "at": "2026-12-22T13:59:41.953Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ab5585cf-8d3c-4724-82ed-79250c5d885b",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T13:59:41.944Z"
+        }
+      }
+    },
+    {
+      "sequence": 136,
+      "at": "2026-12-22T13:59:54.931Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 리뷰어의 sandbox가 이 호스트에서 시작되지 않습니다. T029 커밋 2ff8d70의 리뷰를 어떻게 진행할까요?"
+      }
+    },
+    {
+      "sequence": 137,
+      "at": "2026-12-22T13:59:54.934Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "ab5585cf-8d3c-4724-82ed-79250c5d885b",
+          "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:59:41.944Z",
+          "finishedAt": "2026-12-22T13:59:54.934Z",
+          "error": null,
+          "summary": "T029 구현은 끝나 있지만 리뷰 환경이 막혀 진행할 수 없습니다. 같은 sandbox 오류로 리뷰가 두 번 연속 시작되지 못했고, 두 번 모두 코드 결함 지적은 없었습니다. 제가 다시 제출해도 같은 실패가 반복될 가능성이 큽니다.\n\n- **현재 상태**: 이번에는 아무 파일도 바꾸지 않았고, 작업물은 모두 커밋 2ff8d70에 있습니다. acceptance 6개는 모두 충족한 상태입니다.\n- **기존 검증**: 커밋 5fe7f2e에서 `vibe check --tier task`가 통과했습니다(spec lint, hyper 테스트 30개, native를 포함한 도움말 테스트 2개). 그 뒤 바뀐 것은 태스크 result 문구뿐이라 다시 돌리지 않았습니다.\n- **추정 원인**: 이 호스트는 `kernel.apparmor_restrict_unprivileged_userns = 1`이라 권한 없는 user namespace를 제한합니다. 리뷰어의 `bwrap: loopback: Failed RTM_NEWADDR` 오류와 맞는 설정입니다. PATH에 `bwrap`이 없어 직접 재현하지는 못했습니다. 보안 설정이므로 바꾸지 않았습니다.\n- **미실행**: 전체 검사 `npm run check`와 나머지 native 테스트는 최종 관문에 남아 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 138,
+      "at": "2026-12-22T13:59:55.178Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T13:57:45.826Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000,
+          "decisionWait": {
+            "startedAt": "2026-12-22T13:59:55.176Z",
+            "deadlineAt": "2026-12-22T14:14:54.910Z",
+            "attempts": [
+              {
+                "attempt": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+                "taskId": "T029",
+                "question": "리뷰어의 sandbox가 이 호스트에서 시작되지 않습니다. T029 커밋 2ff8d70의 리뷰를 어떻게 진행할까요?",
+                "requestedAt": "2026-12-22T13:59:54.931Z"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "sequence": 139,
+      "at": "2026-12-22T14:00:13.929Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 140,
+      "at": "2026-12-22T14:00:13.992Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released"
+      }
+    },
+    {
+      "sequence": 141,
+      "at": "2026-12-22T14:00:13.997Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "e8593999-6f9b-4f8e-9a26-650581f6964e",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T13:57:45.826Z",
+          "stoppedAt": "2026-12-22T14:00:13.997Z",
+          "dispatched": 4,
+          "outcome": "interrupted",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000,
+          "decisionWait": {
+            "startedAt": "2026-12-22T13:59:55.176Z",
+            "deadlineAt": "2026-12-22T14:14:54.910Z",
+            "attempts": [
+              {
+                "attempt": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+                "taskId": "T029",
+                "question": "리뷰어의 sandbox가 이 호스트에서 시작되지 않습니다. T029 커밋 2ff8d70의 리뷰를 어떻게 진행할까요?",
+                "requestedAt": "2026-12-22T13:59:54.931Z"
+              }
+            ]
+          }
         }
       }
     }
