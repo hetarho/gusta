@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { promisify, parseArgs } from 'node:util'
 import { agentCatalog } from './agent-catalog.mjs'
 import { CLIENT_DIST } from './hyper-contract.mjs'
-import { readSettings } from './settings.mjs'
+import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const exec = promisify(execFile)
@@ -22,7 +22,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const root = deps.root ?? process.cwd(), platform = deps.platform ?? process.platform
   const call = deps.call ?? ((command, args) => run(command, args, { env, cwd: root }))
   const catalog = deps.catalog ?? agentCatalog
-  const settings = deps.settings ?? (await readSettings({ root })).values
+  const settings = deps.settings ?? Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
   const language = deps.language ?? await readUiLanguage(), t = translator(language)
   const rows = []
   const row = (id, status, en, ko) => rows.push({ id, status, next: t(en, ko) })
@@ -49,7 +49,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const writable = await available(root, constants.W_OK)
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
   row('git-auth', 'owner-only', 'Owner: sign in with gh auth login or configure an SSH key for the Git host.', '소유자: gh auth login으로 로그인하거나 Git 호스트의 SSH 키를 설정하세요.')
-  for (const [key, en, ko] of [ ['hyper-hosts', 'join the private network and set hyper-hosts to its HTTPS host name', '사설 네트워크에 연결하고 hyper-hosts에 HTTPS 호스트 이름을 설정하세요'], ['hyper-preview-base', 'point a wildcard name to the preview port and set hyper-preview-base', '와일드카드 이름을 미리보기 포트로 연결하고 hyper-preview-base를 설정하세요'] ]) {
+  for (const [key, en, ko] of [ ['hyper-hosts', 'join the private network and run gusta config set --global hyper-hosts <name> with its HTTPS host name', '사설 네트워크에 연결하고 gusta config set --global hyper-hosts <name>으로 HTTPS 호스트 이름을 설정하세요'], ['hyper-preview-base', 'point a wildcard name to the preview port and run gusta config set --global hyper-preview-base <name>', '와일드카드 이름을 미리보기 포트로 연결하고 gusta config set --global hyper-preview-base <name>을 실행하세요'] ]) {
     const configured = settings[key] && settings[key] !== '-'
     row(key, configured ? 'ready' : 'owner-only', configured ? `${key} is configured.` : `Owner: ${en}.`, configured ? `${key} 설정됨.` : `소유자: ${ko}.`)
   }

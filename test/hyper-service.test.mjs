@@ -9,7 +9,7 @@ function fixture() {
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
     call: async (cmd, args) => { calls.push([cmd, ...args]); if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
     fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
-    callLocal: async route => { if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
+    callLocal: async route => { assert.equal(route, '/local/devices'); if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
   return { deps, calls, output: () => output, file: () => file }
 }
 
@@ -51,7 +51,7 @@ test('missing prerequisites refuse start and readiness has a deadline', async ()
 test('foreground server prevents unit creation and newline root is rejected', async () => {
   const f = fixture(), before = process.exitCode
   try {
-    await serviceCLI('start', [], { ...f.deps, callLocal: async () => ({}) })
+    await serviceCLI('start', [], { ...f.deps, callLocal: async route => { assert.equal(route, '/local/devices'); return {} } })
     assert.match(f.output(), /Already running in the foreground/)
     assert.equal(f.calls.some(call => call.includes('--now')), false)
     await serviceCLI('start', [], { ...f.deps, root: '/bad\npath' })

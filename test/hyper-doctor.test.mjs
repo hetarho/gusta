@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { inspect } from '../src/hyper-doctor.mjs'
 
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
@@ -43,4 +46,26 @@ test('catalog retains its default runner unless a probe runner is injected', asy
   assert.equal(Object.hasOwn(options, 'call'), false)
   await inspect({ deps: { ...deps, catalog } })
   assert.equal(options.call, deps.call)
+})
+
+
+test('server settings ignore project values and use global values', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'doctor-settings-'))
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(dir, 'config')
+  try {
+    await mkdir(path.join(dir, 'project', 'spec'), { recursive: true })
+    await mkdir(path.join(dir, 'config', 'gusta'), { recursive: true })
+    await writeFile(path.join(dir, 'project', 'spec', 'SETTINGS.md'), '- hyper-hosts: local.example.test\n- hyper-preview-base: local.example.test\n')
+    const options = { ...deps, root: path.join(dir, 'project'), settings: undefined }
+    let rows = await inspect({ deps: options })
+    for (const id of ['hyper-hosts', 'hyper-preview-base']) assert.equal(rows.find(row => row.id === id).status, 'owner-only')
+    await writeFile(path.join(dir, 'config', 'gusta', 'SETTINGS.md'), '- hyper-hosts: global.example.test\n- hyper-preview-base: global.example.test\n')
+    rows = await inspect({ deps: options })
+    for (const id of ['hyper-hosts', 'hyper-preview-base']) assert.equal(rows.find(row => row.id === id).status, 'ready')
+  } finally {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+    await rm(dir, { recursive: true, force: true })
+  }
 })

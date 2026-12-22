@@ -36,7 +36,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
     const existing = await readServer()
     if (address(existing)) {
       try {
-        await (deps.callLocal ?? callLocal)('/local/status', undefined, { env, signal: AbortSignal.timeout(1000) })
+        await (deps.callLocal ?? callLocal)('/local/devices', undefined, { env, signal: AbortSignal.timeout(1000) })
         output(`Already running in the foreground: ${address(existing)}\nPair a device: gusta hyper pair\n`)
         return
       } catch { /* stale server file */ }
@@ -60,7 +60,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
       const server = await readServer()
       if (address(server)) {
         try {
-          await (deps.callLocal ?? callLocal)('/local/status', undefined, { env, signal: AbortSignal.timeout(Math.max(1, deadline - now())) })
+          await (deps.callLocal ?? callLocal)('/local/devices', undefined, { env, signal: AbortSignal.timeout(Math.max(1, deadline - now())) })
           output(`Control: ${address(server)}\nPair a device: gusta hyper pair\n`); return
         } catch { /* wait for the current server */ }
       }

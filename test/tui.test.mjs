@@ -138,7 +138,7 @@ test('selection and errors remain readable on resize, and control sequences are 
   ui.page.message = 'error \x1b[2J from file'
   const output = renderMenu(ui, { columns: 54, rows: 15, color: false })
   assert.ok(output.split('\n').length <= 15)
-  assert.match(output, /› agents/)
+  assert.ok(output.includes(`› ${ui.page.items.at(-1).label}`))
   assert.match(output, /error .*from file/)
   assert.doesNotMatch(output, /\x1b\[2J/)
   await keys(ui, 'escape')
