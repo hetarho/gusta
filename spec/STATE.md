@@ -20,7 +20,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 4 | 3 | ARCH-9+ ARCH-10+ ARCH-11+ | 0 |
+| ARCH | 4 | 4 | - | 0 |
 
 ## review
 | id | st |
@@ -34,6 +34,10 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T011 | Format Chat answers with headings, lists and command chips | ARCH | - | todo |
+| T012 | Read setting suggestions from the turn's private files | ARCH | - | todo |
+| T013 | Hold Yammy requests on unset agents and save setup choices from Chat | ARCH | T012 | todo |
+| T014 | Show the setup sheet and the setting suggestion card in Chat | ARCH | T011 T013 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -45,5 +49,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-create-task ARCH
+- gusta-implement-task T011
 - inspect work board for remaining tasks

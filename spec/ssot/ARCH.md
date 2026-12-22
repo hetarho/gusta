@@ -39,13 +39,13 @@ gusta-first: [1, 3, 5]
 - ARCH-8 [o] Show the current turn's plan in Chat from files on the project machine.
   - Derive percentages from completed steps and a known total. Keep task integration and verification separate. Report elapsed time and the age of the last update when a tool is quiet.
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
-- ARCH-9 [o] Settle `agents` in a Chat sheet before sending a request that starts a GUSTA skill. ← a coordinator turn spent only to report an unset setting is wasted
-  - Yammy mode, `/gusta` and `/gusta-*` requests check `agents` first. When it is unset, Chat holds the request, opens the setup sheet and sends the same request after Save. Other messages are sent unchanged.
+- ARCH-9 [o] Settle `agents` in a Chat sheet before sending a Yammy request. ← a coordinator turn spent only to report an unset setting is wasted
+  - Yammy mode and `/gusta-yammy` requests check `agents` first. When it is unset, Chat holds the request, opens the setup sheet and sends the same request after Save. Other messages are sent unchanged.
   - The sheet lists the tools `gusta agents` reports. Clicks set the fallback order. A Yammy request also shows the five cumulative Yammy scopes with the current one selected.
   - Save writes the project SETTINGS, or global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the tool list decides which paid tools run
   - The sheet changes only `agents` and `yammy-level`. Values must pass the settings registry.
 - ARCH-10 [o] Show a skill's setting suggestion as a card under its answer.
-  - A skill that stops because the request needs a different setting records the key, the suggested value and a one-line reason through the CLI in the turn's private files. Turn files follow →=ARCH-8.
+  - A Chat coordinator that stops because the request needs a different setting records the key, the suggested value and a one-line reason in the turn's private files. Turn files follow →=ARCH-8.
   - The card shows the current and suggested values. It opens the →!ARCH-9 sheet with the suggestion selected. Save runs the original request again.
   - Suggestions cover `agents` and `yammy-level` only. Chat ignores keys or values the registry rejects. A suggestion never changes a setting without Save.
 - ARCH-11 [o] Format answers from text alone. Model output is never HTML.
