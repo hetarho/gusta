@@ -82,7 +82,7 @@ export function create(context) {
     if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }
     let kind, text, ended = false
     if (frame.type === 'answer') {
-      kind = frame.approval && !frame.completed ? 'question' : 'done'
+      kind = frame.error === true ? 'stopped' : frame.approval && !frame.completed ? 'question' : 'done'
       state.active = false
       if (state.turnNotice || (kind === 'question' && state.questionCount)) return
       state.turnNotice = true
@@ -98,7 +98,7 @@ export function create(context) {
       const previous = state.run
       state.run = frame.state
       if (previous !== 'working' || frame.state === 'working') return
-      kind = frame.state === 'ended' ? 'done' : 'stopped'
+      kind = 'done'
       text = runText(frame.summary)
       ended = true
     } else if (frame.type === 'fatal') {
