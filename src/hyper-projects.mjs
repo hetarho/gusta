@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto'
 import * as fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { remoteEnv } from './coord-branch.mjs'
+import { coordinatorSkill } from './orchestrator.mjs'
+import { SHARED_CLIENTS, PROVIDERS } from './providers.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { projectId } from './hyper-contract.mjs'
 import { installSkills } from './installer.mjs'
@@ -18,8 +21,16 @@ export function create(context) {
   const io = context.deps?.fs ?? fs
   const run = context.deps?.git ?? git
   const rootPath = () => io.realpath(context.root)
-  const env = { ...process.env, ...context.env, GIT_TERMINAL_PROMPT: '0' }
-  const runGit = (args, cwd) => run(args, { cwd, env, windowsHide: true, stdio: 'pipe' })
+  const baseEnv = { ...process.env, ...context.env }
+  const runGit = (args, cwd, env = baseEnv) => run(args, { cwd, env, windowsHide: true })
+  async function prepare(target) {
+    const provider = context.settings?.orchestrator
+    if (!provider || provider === 'off') throw refuse('Select a coordinator before adding a project')
+    if (!(await coordinatorSkill(target, provider)).skill) {
+      const layout = SHARED_CLIENTS[provider] || PROVIDERS[provider]?.layout === 'shared' ? 'shared' : provider
+      await installSkills({ targetRoot: target, agents: [layout] })
+    }
+  }
   async function discard(folder) {
     let entries
     try { entries = await io.readdir(folder, { withFileTypes: true }) }
@@ -54,8 +65,12 @@ export function create(context) {
       if (await io.lstat(target).then(() => true, e => { if (e.code === 'ENOENT') return false; throw e })) throw refuse('Project folder already exists', 409)
       const temporary = path.join(root, `.${name}-${randomUUID()}`)
       try {
-        await runGit(['clone', '--', url, temporary], root)
+        const ssh = await runGit(['config', '--get', 'core.sshCommand'], root).then(r => r.stdout.trim(), () => null)
+        await runGit(['clone', '--', url, temporary], root, remoteEnv(baseEnv, ssh))
+        await prepare(temporary)
         await io.rename(temporary, target)
+        try { await registerProject({ targetRoot: target, exact: true, mark: false }) }
+        catch (error) { await discard(target); throw error }
       } catch (error) {
         // Only the newly-created temporary clone may be discarded.
         await discard(temporary)
@@ -68,9 +83,14 @@ export function create(context) {
       if (!inside(root, target) || path.dirname(target) !== root) throw refuse('Project folder is outside the root')
       const result = await runGit(['rev-parse', '--show-toplevel'], target).catch(() => { throw refuse('Project folder is not a Git repository') })
       if (await io.realpath(result.stdout.trim()) !== target) throw refuse('Project folder is not a Git repository root')
+      const gitDir = await runGit(['rev-parse', '--absolute-git-dir'], target)
+      const common = await runGit(['rev-parse', '--git-common-dir'], target)
+      if (await io.realpath(gitDir.stdout.trim()) !== await io.realpath(path.resolve(target, common.stdout.trim()))) throw refuse('Linked worktrees cannot be added')
+      try {
+        await prepare(target)
+        await registerProject({ targetRoot: target, exact: true, mark: false })
+      } catch (error) { throw refuse(error.message) }
     }
-    await installSkills({ targetRoot: target, agents: context.deps?.agents })
-    await registerProject({ targetRoot: target, exact: true, mark: false })
     const project = { id: projectId(target), name, root: target }
     context.journal.append('lobby', 'rooms')
     return project
@@ -102,7 +122,7 @@ export async function projectsCLI(command, args, deps = {}) {
   if (command === 'projects' && (args.length === 0 || (args.length === 1 && args[0] === '--json'))) result = await call('/local/projects', undefined, deps)
   else if (command === 'add' && args.length === 1) {
     const value = args[0]
-    const url = /^(?:[a-z][a-z0-9+.-]*:\/\/|[^/]+@[^:]+:)/i.test(value) || path.isAbsolute(value)
+    const url = /^(?:[a-z][a-z0-9+.-]*:\/\/|[^/:]+:)/i.test(value) || path.isAbsolute(value)
     result = await call('/local/projects', { action: 'add', source: url ? { url: value } : { name: value } }, deps)
   } else if (command === 'remove' && args.length === 1) result = await call('/local/projects', { action: 'remove', id: args[0] }, deps)
   else throw refuse('Invalid project command')
