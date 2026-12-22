@@ -5,10 +5,44 @@ import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
-import { limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
+import { accountKey, limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
+
+// Chat keeps healthy sign-in checks between turns. A provider's authentication
+// error takes precedence over its status command for the next route.
+export function chatAccountCache(probe) {
+  const signedOut = new Map()
+  let key, catalog
+  return async function choose({ entries, policy, failed }, route) {
+    const nextKey = JSON.stringify(entries)
+    if (failed) signedOut.set(accountKey(failed.tool, failed.account), failed)
+    const eligible = ({ tool }, { label }) => policy.tools.includes(tool) &&
+      !policy.excludedAccounts?.includes(accountKey(tool, label))
+    const profiles = entry => entry.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: entry.loggedIn }]
+    async function refresh() {
+      catalog = null
+      catalog = await probe(entries)
+      key = nextKey
+      for (const entry of catalog.tools) {
+        for (const profile of profiles(entry)) {
+          const id = accountKey(entry.tool, profile.label)
+          if (profile.loggedIn === true && signedOut.get(id) !== failed) signedOut.delete(id)
+        }
+      }
+    }
+    const stale = !catalog || key !== nextKey || signedOut.size > 0 || catalog.tools.some(entry =>
+      entry.installed && profiles(entry).some(profile => profile.loggedIn === false && eligible(entry, profile)))
+    if (stale) await refresh()
+    let chosen = route(catalog, [...signedOut.values()])
+    if (!chosen && !stale) {
+      await refresh()
+      chosen = route(catalog, [...signedOut.values()])
+    }
+    return chosen
+  }
+}
 
 // What each installed AI tool can run, read without a model call: login state, models, efforts.
 // Planning (gusta-create-task) picks the cheapest sufficient option into a task's `run:`; runners

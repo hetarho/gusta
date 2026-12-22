@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { skillBody } from '../src/agent-adapter.mjs'
 import { addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { embeddedChat } from '../src/embedded-chat.mjs'
 import { hyperStateDir } from '../src/hyper-contract.mjs'
 import { limitsFile, readLimits, recordUsage } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
@@ -234,3 +235,69 @@ if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
   assert.equal((await turn()).text, 'backup answered')
   assert.equal(await readFile(limitsFile(project), 'utf8'), original)
 })
+
+for (const kind of ['lobby', 'room']) {
+  test(`${kind} rechecks sign-in between turns and routes away from authentication failures`, { timeout: 5000 }, async t => {
+    const { root } = await lobby(t)
+    const backup = await addAccount('claude', 'backup')
+    const state = path.join(root, 'backup-status')
+    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const bin = path.join(root, 'bin')
+    await mkdir(bin)
+    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+    await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+const backup = process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}
+const status = fs.readFileSync(${JSON.stringify(state)}, 'utf8')
+if (process.argv[2] === 'auth') {
+  console.log(JSON.stringify({ loggedIn: !backup || status !== 'signed-out' }))
+} else if (backup && status !== 'signed-in') {
+  console.log(JSON.stringify({ type: 'result', subtype: 'error', is_error: true, api_error_status: 401 }))
+  process.exitCode = 1
+} else {
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture', result: backup ? 'backup' : 'default' }))
+}
+`, { mode: 0o755 })
+
+    let turn
+    if (kind === 'room') {
+      const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory })
+      turn = () => chat.turn('Go', new AbortController().signal)
+    } else {
+      let answer
+      const service = create({
+        root, env,
+        journal: { append(stream, event, data) { if (data.type === 'answer' || data.type === 'fatal') answer(data) } },
+        deps: {
+          async agentCatalog() {
+            const status = await readFile(state, 'utf8')
+            return buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
+              { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: status !== 'signed-out' },
+            ] } })
+          },
+        },
+      })
+      t.after(() => service.dispose())
+      turn = async () => {
+        const finished = new Promise(resolve => { answer = resolve })
+        await service.receive({ type: 'send', text: 'Go' })
+        const result = await finished
+        if (result.error || result.type === 'fatal') throw new Error(result.text)
+        return result.text
+      }
+    }
+
+    await writeFile(state, 'signed-out')
+    assert.equal(await turn(), 'default')
+    await recordUsage(directory, { tool: 'claude', percent: 95 })
+    await writeFile(state, 'signed-in')
+    assert.equal(await turn(), 'backup')
+    // The status command still reports signed-in when the provider rejects the credential.
+    await writeFile(state, 'expired')
+    await assert.rejects(turn(), /could not finish/)
+    assert.equal(await turn(), 'default')
+    await writeFile(state, 'signed-in')
+    assert.equal(await turn(), 'backup')
+    assert.deepEqual((await readLimits(directory)).entries, [])
+  })
+}

@@ -1,5 +1,5 @@
 import { accounts } from './accounts.mjs'
-import { agentCatalog } from './agent-catalog.mjs'
+import { agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 // The lobby: the owner's one conversation with the hyper orchestrator (HYPER-2, HYPER-3).
@@ -66,23 +66,24 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
   }
-  let checkedKey, checked, setupRead
-  async function select(env) {
+  let setupRead, checkSignIn = false
+  const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))
+  const cleaned = { ...env }
+  for (const key of NOT_INHERITED) delete cleaned[key]
+  async function select(failed) {
+    const env = cleaned
     const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps })])
     const now = clock()
     const policy = policyFromSettings(settings)
     const entries = accounts()
     const held = activeLimits(limits, now)
-    if (entries.length || policy.excludedAccounts?.length || held.length) {
-      const key = JSON.stringify(entries)
-      if (key !== checkedKey || !checked) {
-        checkedKey = key
-        checked = (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env }).catch(error => { checked = null; throw error })
-      }
-      const catalog = await checked
+    if (failed) checkSignIn = true
+    if (entries.length || policy.excludedAccounts?.length || held.length || checkSignIn) {
       const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
-      const route = routeAgent({ policy: { ...policy, tools }, catalog, usage: routingUsage(limits, tools, now),
-        blocked: limitBlocks(held) }).chosen
+      const scopedPolicy = { ...policy, tools }
+      const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
+      const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) =>
+        routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...blocked, ...signedOut] }).chosen)
       if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
       return { route, values }
     }
@@ -94,12 +95,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) }, values }
   }
   async function open() {
-    const cleaned = { ...env }
-    for (const key of NOT_INHERITED) delete cleaned[key]
-    const [{ route, values }, skill, language] = await Promise.all([select(cleaned),
+    const [{ route, values }, skill, language] = await Promise.all([select(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: route.tool, account: route.account, selectRoute: async () => (await select(cleaned)).route,
+      provider: route.tool, account: route.account, selectRoute: async failed => (await select(failed)).route,
       lobby: true, limitsDirectory: lobbyLimitsDirectory(cleaned), access: values['permission-mode'] })
     if (disposed) opened.dispose()
     return engine = opened

@@ -554,7 +554,7 @@ async function runGroup(options, deps, taken) {
     counts.set(job.key, Math.max(0, (counts.get(job.key) ?? 1) - 1))
     if (failure.kind === 'overloaded') {
       const state = overloads.get(job.key) ?? { retried: false, blocks: [] }
-      if (state.retried) state.blocks.push({ tool: job.route?.tool ?? job.provider, account: job.route?.account, model: job.route?.model ?? null, effort: job.route?.effort ?? null, reason: 'overloaded' })
+      if (state.retried) state.blocks.push({ tool: job.route?.tool ?? job.provider, model: job.route?.model ?? null, effort: job.route?.effort ?? null, reason: 'overloaded' })
       else paused.set(job.attempt, Date.now() + OVERLOAD_RETRY_MS)
       state.retried = true
       overloads.set(job.key, state)

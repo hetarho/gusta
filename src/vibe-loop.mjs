@@ -1755,7 +1755,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (!failure || stopped) break
         let next = route
         if (failure.kind !== 'overloaded' || retried) {
-          if (failure.kind === 'overloaded') overloaded.push({ tool: route.tool, account: route.account, model: route.model, effort: route.effort, reason: 'overloaded' })
+          if (failure.kind === 'overloaded') overloaded.push({ tool: route.tool, model: route.model, effort: route.effort, reason: 'overloaded' })
           else if (failure.kind === 'auth') signedOut.push({ tool: failure.tool, account: failure.account ?? route.account, reason: 'auth' })
           else {
             // No reset in the message: the record's guess stands in for it (marked estimated).

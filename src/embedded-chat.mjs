@@ -2,7 +2,7 @@ import { createChat } from './chat.mjs'
 import { cliCoordinator } from './tui-coordinator.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
-import { accountSignIn } from './agent-catalog.mjs'
+import { accountSignIn, chatAccountCache } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { activeLimits, limitBlocks, limitsRuntime, readLimits, recordLimit, recordUsage, routingUsage } from './provider-limits.mjs'
@@ -15,32 +15,37 @@ import { announceAccountSwitch } from './loop-control.mjs'
 export function embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby = false, limitsDirectory, access, skill, instructions, env, progress = () => {}, onPlan, inlinePreview, language, conversation }) {
   const options = { root, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   let current = { tool: provider, account }
-  let directory, checked, checkedKey
+  let directory, failed, checkSignIn = false
+  const chooseAccount = chatAccountCache(async entries => {
+    const profiles = await Promise.all([DEFAULT_ACCOUNT, ...entries.map(entry => entry.label)].map(async label => ({
+      label, loggedIn: await accountSignIn(provider, label, { env, cwd: root, entries }),
+    })))
+    return { tools: [{ tool: provider, installed: true, status: 'ok', accounts: profiles }], options: [] }
+  })
   const runtime = () => limitsDirectory ?? (lobby ? null : (directory ??= limitsRuntime(root)))
   async function observe(route, usage, failure) {
+    if (failure?.kind === 'auth') {
+      failed = { tool: route.tool, account: route.account ?? DEFAULT_ACCOUNT, reason: 'auth' }
+      checkSignIn = true
+      if (!usage) return
+    }
     const dir = await runtime()
     if (!dir) return
     if (usage) await recordUsage(dir, { tool: route.tool, account: route.account, ...usage })
-    if (failure) await recordLimit(dir, { ...failure, account: route.account })
+    if (failure && failure.kind !== 'auth') await recordLimit(dir, { ...failure, account: route.account })
   }
-  async function fixedTool() {
+  async function fixedTool(failed) {
     const entries = accounts(provider)
     const { settings } = await readSettings({ root })
     const policy = policyFromSettings(settings)
     const exclusions = policy.excludedAccounts?.filter(id => id.startsWith(provider + '/'))
-    if (!entries.length && !exclusions?.length) return { tool: provider, account }
-    const key = JSON.stringify(entries)
-    if (key !== checkedKey || !checked) {
-      checkedKey = key
-      checked = Promise.all([DEFAULT_ACCOUNT, ...entries.map(entry => entry.label)].map(async label => ({
-        label, loggedIn: await accountSignIn(provider, label, { env, cwd: root }),
-      }))).catch(error => { checked = null; throw error })
-    }
+    if (!entries.length && !exclusions?.length && !checkSignIn) return { tool: provider, account }
     const dir = await runtime(), now = Date.now()
-    const [profiles, limits] = await Promise.all([checked, dir ? readLimits(dir) : { entries: [] }])
-    const picked = routeAgent({ policy: { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions },
-      catalog: { tools: [{ tool: provider, installed: true, status: 'ok', accounts: profiles }], options: [] },
-      usage: routingUsage(limits, [provider], now), blocked: limitBlocks(activeLimits(limits, now)) }).chosen
+    const limits = dir ? await readLimits(dir) : { entries: [] }
+    const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
+    const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(activeLimits(limits, now))
+    const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) =>
+      routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...held, ...signedOut] }).chosen)
     if (!picked) throw new SkillPackageError(`No account is available for ${provider}.`)
     return picked
   }
@@ -52,7 +57,9 @@ export function embeddedChat({ root, orchestrator: provider, model, account, sel
   let started = false
   async function coordinatorForTurn() {
     if (!pick) return native
-    const next = await pick()
+    const lastFailure = failed
+    failed = undefined
+    const next = await pick(lastFailure)
     if (!native || current.tool !== next.tool || (current.account ?? DEFAULT_ACCOUNT) !== (next.account ?? DEFAULT_ACCOUNT)) {
       if (started) await announceAccountSwitch(current, next, { root, env, lobby })
       native = open(next)

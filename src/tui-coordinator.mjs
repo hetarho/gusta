@@ -214,8 +214,8 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       if (failure?.code === 'ENOENT') throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
       if (observe) {
         const limit = code !== 0 || !complete ? classifyFailure({ tool: provider, model, events: [...terminal.values()], text: stderr }) : null
-        const blocked = BLOCKING.includes(limit?.kind) ? { ...limit, message: undefined } : null
-        if (usage || blocked) await observe(usage, blocked).catch(() => {})
+        const observed = limit?.kind === 'auth' || BLOCKING.includes(limit?.kind) ? { ...limit, message: undefined } : null
+        if (usage || observed) await observe(usage, observed).catch(() => {})
       }
       // agy ends the turn at a denied command without an answer: continue that conversation once.
       if (agy && denied && !denial && id && !(typeof answer === 'string' && answer.trim())) {
