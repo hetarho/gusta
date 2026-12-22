@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "participants": {
+    "a5bf18d1972f24ceafa56115": {
+      "id": "a5bf18d1972f24ceafa56115",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "chatset",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-chatset-43f4ad45",
+      "head": "8e2fdb9db6943097e573a827037fd302142f263a",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-22T06:01:18.605Z",
+      "agentChecks": [],
+      "verificationCommands": []
+    }
+  },
+  "gate": null,
+  "history": []
+}
