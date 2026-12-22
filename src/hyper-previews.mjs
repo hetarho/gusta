@@ -4,18 +4,24 @@
 //   {close: {id} | {project, kind?, name?}}
 //   {failed: {project, name, reason}}
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
-// {closed: {id, project, kind, name, reason}} with reason `closed`, `limit` or `gone`.
+// {closed: {id, project, kind, name, reason}} with reason `closed`, `limit` or `gone`. A branch preview whose
+// branch is gone or landed is `closed`. A preview the limit stops is told in its room too.
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { readdir, rm } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { createPreviewServer, previewAddress } from './hyper-preview-server.mjs'
-import { atomicJSON, readJSON } from './loop-control.mjs'
+import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
+import { branchPlan, readSettings } from './settings.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
+import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
+import { git, inspectWorkspace } from './workspace.mjs'
 
-export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, commandMs: 30_000, maxLabel: 63 }
+export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, commandMs: 30_000, branchCheckMs: 60_000, maxLabel: 63 }
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const isText = value => typeof value === 'string' && value.trim() !== '' && value.length <= 300
@@ -28,7 +34,39 @@ const connects = port => new Promise(resolve => {
   socket.once('connect', () => done(true)).once('error', () => done(false)).setTimeout(PREVIEW.connectMs, () => done(true))
 })
 
-const DEFAULTS = { connects, kill: (pid, signal) => process.kill(pid, signal), run: promisify(exec) }
+// {gone} or {landed}: whether the project's land branch, here or on a remote, holds the branch's tip.
+async function branchState(root, name) {
+  const { land } = branchPlan((await readSettings({ root })).values)
+  const refsOf = async (branch, ...options) => (await git(root, ['for-each-ref', '--format=%(objectname) %(refname)', ...options, `refs/heads/${branch}`, `refs/remotes/*/${branch}`]))
+    .split('\n').map(line => line.split(' ')).filter(([, ref]) => ref === `refs/heads/${branch}` || ref?.startsWith('refs/remotes/') && ref.split('/').slice(3).join('/') === branch)
+  const [tip] = await refsOf(name)
+  if (!tip) return { gone: true }
+  return { landed: Boolean(land) && land !== name && (await refsOf(land, `--contains=${tip[0]}`)).length > 0 }
+}
+
+// Removes the worktree `gusta hyper preview start` made for this preview, found by the record it keeps there.
+async function removeTree(root, { name, port }) {
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  const records = path.join(runtimeRoot(workspace), 'previews')
+  const files = await readdir(records).catch(error => { if (error.code === 'ENOENT') return []; throw error })
+  for (const file of files.filter(file => file.endsWith('.json')).map(file => path.join(records, file))) {
+    const own = async () => { const record = await readJSON(file); return record?.branch === name && record.port === port ? record : null }
+    if (!(await own())) continue
+    // A start holds this lock. The one that comes first replaces the record, and the worktree is its own then.
+    await controlTransaction(`${file}.lock`, async () => {
+      const record = await own()
+      if (!record) return
+      const { path: tree } = record
+      const isOurs = path.dirname(tree) === worktreeHome(workspace) && path.basename(tree).startsWith('preview-')
+      // Forced, as its checkout is: installers and dev servers write there, and nobody else works in it.
+      if (isOurs && workspace.git.worktrees.some(other => other.path === tree)) await git(root, ['worktree', 'remove', '--force', tree])
+      await rm(file, { force: true })
+      await rm(file.replace(/json$/, 'log'), { force: true })
+    })
+  }
+}
+
+const DEFAULTS = { branchState, removeTree, connects, kill: (pid, signal) => process.kill(pid, signal), run: promisify(exec) }
 
 function labelFor(name, project, taken) {
   const full = `${name}--${project}`
@@ -103,12 +141,48 @@ export async function create({ env, root, settings, journal, services, clock, de
     signal('SIGKILL')
   }
 
+  // null when it is no branch preview or Git cannot tell: such a preview stays open.
+  async function branchOf({ kind, project, name }) {
+    const root = kind === 'branch' && (await services.projects?.find(project))?.root
+    return root ? deps.branchState(root, name).catch(() => null) : null
+  }
+
+  // Not awaited by callers: a start that is opening its preview holds the lock this waits for.
+  const ending = new Set()
+  function endBranch(entry) {
+    remove(entry, 'closed')
+    const done = stopProcess(entry)
+      .then(async () => deps.removeTree((await services.projects.find(entry.project)).root, entry))
+      .catch(error => process.emitWarning(`The worktree of preview ${entry.label} was not removed (${error.code ?? error.message}).`))
+      .finally(() => ending.delete(done))
+    ending.add(done)
+  }
+
   async function prune(keep = () => false) {
-    const checked = await Promise.all([...entries.values()].filter(entry => !keep(entry)).map(async entry => ({ entry, ok: usable(entry) && await deps.connects(entry.port) })))
-    // An entry opened again during the check is a new object.
-    const gone = checked.filter(({ entry, ok }) => !ok && entries.get(entry.id) === entry)
-    for (const { entry } of gone) remove(entry, 'gone')
-    if (gone.length) await save()
+    const checked = await Promise.all([...entries.values()].filter(entry => !keep(entry)).map(async entry => {
+      const [ok, branch] = await Promise.all([usable(entry) && deps.connects(entry.port), branchOf(entry)])
+      return { entry, ok, branch }
+    }))
+    let changed = false
+    for (const { entry, ok, branch } of checked) {
+      // An entry opened again during the check is a new object.
+      if (entries.get(entry.id) !== entry) continue
+      if (branch?.gone || (branch?.landed && entry.ahead)) endBranch(entry)
+      else if (!ok) remove(entry, 'gone')
+      else if (branch?.landed === false && !entry.ahead) entry.ahead = true
+      else continue
+      changed = true
+    }
+    if (changed) await save()
+  }
+
+  async function tellStopped(stopped) {
+    if (!stopped.length) return
+    const t = translator(await readUiLanguage())
+    for (const { project, name } of stopped) {
+      services.rooms?.tell?.(project, t(`The preview ${name} was stopped. The server keeps at most ${limit} open and this one was idle the longest.`,
+        `미리보기 ${name}을(를) 중지했습니다. 서버는 최대 ${limit}개를 열어 두며, 이 미리보기가 가장 오래 쓰이지 않았습니다.`))
+    }
   }
 
   const service = {
@@ -123,6 +197,8 @@ export async function create({ env, root, settings, journal, services, clock, de
       if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)
       // A restarted server leaves its entry behind. Keeping it keeps the address.
       const isSame = entry => entry.project === project.id && entry.kind === preview.kind && entry.name === preview.name
+      const branch = await branchOf({ ...preview, project: project.id })
+      if (branch?.gone) throw refusal(409, `The project has no branch ${preview.name}.`)
       await prune(isSame)
 
       // No await until the new entry is set, so calls at the same time cannot pass the limit together.
@@ -141,11 +217,13 @@ export async function create({ env, root, settings, journal, services, clock, de
         label: known?.label ?? labelFor(slug(preview.name) || preview.kind, slug(project.name) || project.id, new Set(others.map(other => other.label))),
         openedAt: known?.openedAt ?? now(),
         lastSeenAt: now(),
+        // Seen with commits that are not landed. Without it a new branch would count as landed at once.
+        ahead: branch?.landed === false,
       }
       entries.set(entry.id, entry)
       if (known && known.port !== entry.port) server.drop(entry.id)
       journal.append('system', 'previews', { opened: view(entry) })
-      await Promise.all([save(), ...evicted.map(stopProcess)])
+      await Promise.all([save(), tellStopped(evicted), ...evicted.map(stopProcess)])
       return view(entry)
     },
 
@@ -191,13 +269,19 @@ export async function create({ env, root, settings, journal, services, clock, de
 
     // Preview processes keep running: their addresses come back with the next start.
     async dispose() {
+      clearInterval(branchCheck)
       await server.close()
+      await Promise.all(ending)
       await saving
     },
   }
 
   const server = createPreviewServer({ previews: service, settings, deps })
   listenPort = await server.listen()
+  const branchCheck = setInterval(() => {
+    prune(entry => entry.kind !== 'branch').catch(error => process.emitWarning(`The branch previews were not checked (${error.code ?? error.name}).`))
+  }, PREVIEW.branchCheckMs)
+  branchCheck.unref()
   return service
 }
 

@@ -247,6 +247,8 @@ export function create(context) {
       forward(room, await open(room), frame)
       return view(room)
     },
+    // A line in the room from the server itself. It opens no engine.
+    tell(id, text) { journal.append(`room:${id}`, 'frame', { type: 'notice', text }) },
     async report(id, name) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
       return { name, text: await readReport((await projectOf(id)).root, name, fs.promises) }

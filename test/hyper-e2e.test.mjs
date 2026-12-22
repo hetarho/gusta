@@ -2,17 +2,29 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { addAccount } from '../src/accounts.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
 import { callLocal, hyperCLI } from '../src/hyper-cli.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
-import { CLIENT_DIST, serverFile } from '../src/hyper-contract.mjs'
+import { CLIENT_DIST, CONTRACT, hyperStateDir, projectId, serverFile } from '../src/hyper-contract.mjs'
+import { announce, announceFailure, withdraw } from '../src/hyper-preview-sources.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
+import { announceAccountSwitch } from '../src/loop-control.mjs'
+import { registerProject } from '../src/project-registry.mjs'
+import { recordLimit, recordUsage, resetLabel } from '../src/provider-limits.mjs'
+import { startWork } from '../src/work-groups.mjs'
+import { runWork } from '../src/work-runner.mjs'
+import { vibeLoop } from './helpers/unit-policy.mjs'
+import { archiveTask, fixture as loopFixture, git } from './helpers/vibe-fixture.mjs'
+import { checks, fixture as workFixture } from './helpers/work-fixture.mjs'
 
 const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const INDEX = path.join(CLIENT_DIST, 'index.html')
@@ -256,4 +268,165 @@ test('gusta hyper serve serves the built client and the session', { timeout: 200
   child.kill('SIGTERM')
   assert.equal(await ended, 0, output)
   assert.equal(existsSync(serverFile()), false)
+})
+
+// GET with a Host header of its own, which fetch does not send.
+const get = (port, target, host) => new Promise((resolve, reject) => {
+  http.get({ host: '127.0.0.1', port, path: target, headers: { host }, agent: false }, async res => resolve({ status: res.statusCode, text: String(Buffer.concat(await res.toArray())) })).on('error', reject)
+})
+// Two signed-in accounts of one tool, without probing the CLIs of this machine.
+const twoAccounts = async () => buildCatalog({
+  claude: { installed: true, loggedIn: true, models: [], accounts: [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }] },
+  codex: { installed: false, accounts: [{ label: 'default', loggedIn: false }] },
+  agy: { installed: true, loggedIn: null, models: [], accounts: [{ label: 'default', loggedIn: null }] },
+})
+
+const FIXTURE = fileURLToPath(new URL('../hyper/src/api/__fixtures__/server.json', import.meta.url))
+// The client's spec reads what the server answered here. Ids, ports and times differ on every run.
+function capture(answers, replacements) {
+  let text = JSON.stringify(answers, null, 2) + '\n'
+  for (const [value, stable] of replacements) text = text.replaceAll(value, stable)
+  text = text.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '2030-01-01T00:00:00.000Z')
+  const before = existsSync(FIXTURE) ? readFileSync(FIXTURE, 'utf8') : ''
+  if (text === before) return
+  mkdirSync(path.dirname(FIXTURE), { recursive: true })
+  writeFileSync(FIXTURE, text)
+  assert.equal(before, text, 'The server answers changed. The client fixture is rewritten: check the client against it and run again.')
+}
+
+test('previews and an account switch cross the local routes to the client, and the two listeners stay apart', { timeout: 20000 }, async t => {
+  const { root } = machine(t)
+  const app = path.join(root, 'app')
+  const { server, call, pair, follow } = await serve(t, { root, deps: { editorChat: fakeEngine().editorChat, agentCatalog: twoAccounts } })
+  await pair()
+  const { body: { id } } = await call('POST', '/api/projects', { name: 'app' })
+  await recordUsage(path.join(hyperStateDir(), 'lobby'), { tool: 'claude', account: 'backup', percent: 41.6 })
+  const { until } = await follow(0)
+  const screen = http.createServer((req, res) => res.end('the screen'))
+  await new Promise(resolve => screen.listen(0, '127.0.0.1', resolve))
+  t.after(() => { screen.closeAllConnections(); screen.close() })
+  const { port } = screen.address(), previewPort = server.context.services.previews.port, controlPort = server.control.port
+
+  const opened = await announce({ root: app, kind: 'variant', name: 'cart-a', port })
+  const previews = (await call('GET', `/api/previews?project=${id}`)).body
+  assert.deepEqual(previews, [opened])
+  assert.deepEqual((await call('GET', '/api/previews')).body, previews)
+  const { hostname, host } = new URL(opened.url)
+  assert.equal(opened.url, `http://cart-a--app.localhost:${previewPort}`)
+  assert.deepEqual(await get(previewPort, '/', host), { status: 200, text: 'the screen' })
+  // No label resolves on the control port, and no control path is served on the preview port.
+  for (const target of ['/', '/api/session']) assert.equal((await get(controlPort, target, `${hostname}:${controlPort}`)).status, 403)
+  const control = [...Object.values(CONTRACT.routes), ...Object.values(CONTRACT.localRoutes).map(path => ({ path }))].map(route => route.path.replace(/:\w+/g, id))
+  for (const target of control) {
+    for (const name of [host, `127.0.0.1:${previewPort}`, `localhost:${previewPort}`]) assert.equal((await get(previewPort, target, name)).status, 404, `${name}${target}`)
+  }
+  assert.equal((await get(previewPort, '/', `127.0.0.1:${controlPort}`)).status, 404)
+
+  await announceFailure({ root: app, name: 'cart-b', reason: 'The server exited.' })
+  const { data: failure } = await until(notice('preview-failed', 'cart-b: The server exited.'))
+  assert.deepEqual([failure.project, failure.links], [{ id, name: 'app' }, { room: `/rooms/${id}` }])
+
+  await announceAccountSwitch({ tool: 'claude' }, { tool: 'claude', account: 'backup' }, { root: app, env: { ...process.env, GUSTA_HYPER: '1' } })
+  const { data: switched } = await until(notice('account-switch', 'claude: default → backup'))
+  assert.deepEqual(switched.project, { id, name: 'app' })
+  const accounts = (await call('GET', '/api/accounts')).body
+  assert.deepEqual(accounts.filter(({ tool }) => tool === 'claude'), [
+    { tool: 'claude', label: 'default', loggedIn: true, usage: null }, { tool: 'claude', label: 'backup', loggedIn: true, usage: 41.6 },
+  ])
+
+  await withdraw({ root: app, id: opened.id })
+  assert.equal((await get(previewPort, '/', host)).status, 404)
+  const events = kind => server.context.journal.since(0, ['system']).filter(event => event.kind === kind).map(event => event.data)
+  capture({ project: id, previews, previewEvents: events('previews'), accounts, accountEvents: events('accounts') },
+    [[id, '0123456789ab'], [opened.id, 'ba9876543210'], [`:${previewPort}`, ':4601'], [`"port": ${port}`, '"port": 5173']])
+})
+
+// Every place a sign-in can be rejected, against one server. The engine, the unit and the worker fail as their
+// adapters report it. `signedIn` is what the tool's status command would say.
+test('a rejected sign-in is one notice for its account, wherever it is met, until the account signs in again', { timeout: 60000, skip: process.platform === 'win32' }, async t => {
+  machine(t)
+  const env = { ...process.env, GUSTA_HYPER: '1' }
+  const loop = await loopFixture(t), work = await workFixture(t)
+  const root = path.dirname(loop.temporary)
+  assert.equal(path.dirname(work.temporary), root)
+  mkdirSync(path.join(loop.root, '.claude/skills/gusta'), { recursive: true })
+  writeFileSync(path.join(loop.root, '.claude/skills/gusta/SKILL.md'), '')
+  writeFileSync(path.join(loop.root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n- orchestrator: claude\n')
+  await git(loop.root, 'add', '-A'); await git(loop.root, 'commit', '-q', '-m', 'settings')
+  for (const targetRoot of [loop.root, work.root]) await registerProject({ targetRoot, exact: true, mark: false })
+  const id = projectId(loop.root)
+
+  let signedIn = true
+  const editorChat = async ({ emit }) => ({ dispose() {}, async receive({ text }) {
+    emit({ type: 'start', text })
+    emit({ type: 'answer', text: 'claude could not finish.', error: true, failure: { kind: 'auth', tool: 'claude', account: 'default' } })
+  } })
+  const readSetup = async () => ({ policy: { tools: ['claude'], switchAt: null }, tools: [{ tool: 'claude', available: true, usage: null }] })
+  const { server, call, pair } = await serve(t, { root, deps: { editorChat, readSetup, agentCatalog: twoAccounts, accountSignIn: async () => signedIn } })
+  await pair()
+  const { journal, services } = server.context
+  const rejections = () => journal.since(0, ['system']).filter(({ kind, data }) => kind === 'accounts' && data.signIn).length
+  const signIns = async () => (await services.notices.list()).filter(({ data }) => data.kind === 'sign-in').map(({ data }) => [data.project?.id ?? null, data.summary])
+  const room = () => call('POST', `/api/rooms/${id}/frame`, { type: 'send', text: 'hello' })
+  const told = [id, 'claude: default — sign in on the server']
+
+  assert.equal((await room()).status, 200)
+  assert.equal((await call('POST', '/api/lobby/frame', { type: 'send', text: 'hello' })).status, 204)
+  assert.equal(rejections(), 2)
+
+  const execute = async (_options, job) => {
+    if (job.route.account === 'default') return { exitCode: 75, stopped: null, error: 'auth', result: null, failure: { kind: 'auth', tool: 'claude', scope: 'tool', message: 'private detail' } }
+    await archiveTask(loop.root, job.brief.taskId)
+    await git(loop.root, 'add', '-A'); await git(loop.root, 'commit', '-q', '-m', 'done')
+    return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'completed', pushed: false, next: 'implementation' } }
+  }
+  const looped = await vibeLoop({ targetRoot: loop.root, tag: 'sign', maxUnits: 1, env }, {
+    execute, catalog: twoAccounts, preflight: async () => ({ ok: true, checks: [] }), checkpoint: async () => ({}),
+  })
+  assert.equal(looped.ok, true, looped.error)
+  assert.equal(rejections(), 3)
+  // The loop went on with the tool's other account.
+  assert.deepEqual((await services.notices.list()).filter(({ data }) => data.kind === 'account-switch').map(({ data }) => [data.project.id, data.summary]), [[id, 'claude: default → backup']])
+  assert.deepEqual((await call('GET', '/api/accounts')).body.filter(({ tool }) => tool === 'claude').map(({ label }) => label), ['default', 'backup'])
+
+  const group = await startWork({ ...work, name: 'sign', workers: 1 })
+  const adapter = path.join(work.temporary, 'adapter.json')
+  const line = JSON.stringify({ failure: { kind: 'auth', tool: 'claude', message: 'private detail' } })
+  writeFileSync(adapter, JSON.stringify({ command: process.execPath, args: ['-e', `process.stdin.resume().on('end', () => { console.log(${JSON.stringify(line)}); process.exitCode = 75 })`], maxDispatches: 1 }))
+  await runWork({ ...work, work: group.id, adapter, verify: checks, env })
+  assert.equal(rejections(), 4)
+  // The status command called the account signed in all along, so nothing shows a new sign-in.
+  assert.deepEqual(await signIns(), [told])
+
+  signedIn = false
+  await room()
+  assert.deepEqual(await signIns(), [told])
+  signedIn = true
+  await room()
+  assert.deepEqual(await signIns(), [told, told])
+  // Usage that a session reported since then shows it too.
+  await delay(5)
+  await recordUsage(path.join(hyperStateDir(), 'lobby'), { tool: 'claude', percent: 10 })
+  await delay(5)
+  await room()
+  assert.deepEqual(await signIns(), [told, told, told])
+  assert.doesNotMatch(JSON.stringify(journal.since(0)), /private detail/)
+})
+
+test('the lobby at the limit of every allowed account names the limit and its reset, not a sign-in', { timeout: 20000 }, async t => {
+  const { root } = machine(t)
+  await addAccount('claude', 'backup')
+  mkdirSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta'), { recursive: true })
+  writeFileSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta/SETTINGS.md'), '# SETTINGS\n\n- agents: claude\n')
+  const engine = fakeEngine()
+  const { call, pair } = await serve(t, { root, deps: { editorChat: engine.editorChat, agentCatalog: twoAccounts } })
+  await pair()
+  const at = hours => new Date(Date.now() + hours * 3600000).toISOString()
+  const [first, second] = [at(1), at(2)], limits = path.join(hyperStateDir(), 'lobby')
+  await recordLimit(limits, { kind: 'usage-limit', tool: 'claude', account: 'backup', resetAt: first })
+  await recordLimit(limits, { kind: 'usage-limit', tool: 'claude', account: 'default', resetAt: second })
+  const { status, body } = await call('POST', '/api/lobby/frame', { type: 'send', text: 'hello' })
+  assert.equal(status, 409)
+  assert.deepEqual(body, { resetAt: first, error: `Every allowed account is at its usage limit until claude/backup ${resetLabel(first)}·claude ${resetLabel(second)}.` })
+  assert.equal(engine.opened.length, 0)
 })

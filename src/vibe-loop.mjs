@@ -33,7 +33,7 @@ import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { announceAccountSwitch, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
+import { announceAccountSwitch, announceSignIn, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
 import { LoopMetadata, recoverLoopMetadata } from './loop-metadata.mjs'
 import { timeBreakdown, timeLine, taskCheckLine } from './loop-time.mjs'
 import { phaseGatePlan, runPhaseGate, phaseFailures, removePhaseWorktree } from './loop-phase.mjs'
@@ -378,6 +378,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
   // loop sees them; a passed reset frees them) and the tools that failed sign-in in this run.
   const signedOut = []
+  const tellSignIn = (failure, route) => announceSignIn({ tool: failure.tool || route?.tool, account: route?.account ?? failure.account },
+    { root, env: { ...process.env, ...options.env }, call: deps.callLocal })
   // One read of limits.json: what holds now and how much of each tool's usage is spent.
   const limitsNow = async () => {
     const store = await deps.readLimits(context.runtime), now = deps.now()
@@ -969,6 +971,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       baseCommit, commit, ...(reasons.length ? { risk: { reasons } } : {}), brief, route: reviewRoute, cliCommand: [process.execPath, cli], permissionMode: 'acceptEdits', headlessMcp: mcp, hostManaged: true }
     const started = deps.now()
     const receipt = await deps.execute({ ...options, ...appliedConfig }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: Math.min(timeoutMs, Math.max(1, deadline - deps.now())) })
+    if (receipt.failure?.kind === 'auth') await tellSignIn(receipt.failure, reviewRoute)
     // A reviewer is read-only: anything it left in the tree is kept aside, not reviewed work.
     await keepLeftover(taskId, 'review', '-review')
     const route = reviewRoute ? runLabel(reviewRoute) : 'adapter'
@@ -1747,6 +1750,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         await event('unit-route', { unit: count + 1, task: selected, route })
         unitStart = deps.now()
         receipt = await deps.execute({ ...options, ...appliedConfig, ...(secretGuard?.names.length ? { env: { ...options.env, ...secretGuard.env } } : {}) }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: limitMs })
+        if (receipt.failure?.kind === 'auth') await tellSignIn(receipt.failure, route)
         if (merging) {
           mergeAttempted = true
           break

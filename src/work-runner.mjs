@@ -10,7 +10,7 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, runLabel } from './agent-route.mjs'
 import { quoteLine, quoteFields, runValue, EFFORTS } from './spec-format.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
-import { announceAccountSwitch, loopHint } from './loop-control.mjs'
+import { announceAccountSwitch, announceSignIn, loopHint } from './loop-control.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { inspectWork, claimNextWork, commitWorkerWork, submitWork, integrateWork, finishWork, workBoard, syncWork, workInternals } from './work-groups.mjs'
@@ -558,8 +558,11 @@ async function runGroup(options, deps, taken) {
       else paused.set(job.attempt, Date.now() + OVERLOAD_RETRY_MS)
       state.retried = true
       overloads.set(job.key, state)
-    } else if (failure.kind === 'auth') signedOut.push({ tool: failure.tool, account: failure.account ?? job.route?.account, reason: 'auth' })
-    else {
+    } else if (failure.kind === 'auth') {
+      const account = failure.account ?? job.route?.account
+      signedOut.push({ tool: failure.tool, account, reason: 'auth' })
+      await announceSignIn({ tool: failure.tool, account }, { root: context.cwd, env: options.env ?? process.env })
+    } else {
       const recorded = await recordLimit(context.root, { ...failure, account: failure.account ?? job.route?.account }).catch(() => null)
       if (!failure.resetAt && recorded?.resetAt) Object.assign(failure, { resetAt: recorded.resetAt, estimated: true })
     }

@@ -10,9 +10,9 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
-import { accountKey, activeLimits, limitBlocks, limitKey, limitsRuntime, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
+import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
-import { readUiLanguage } from './ui-language.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 
 const STREAM = 'lobby'
 // A nested session refuses to open. GUSTA_HYPER marks a project's room, which the lobby is not.
@@ -84,8 +84,19 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
       const scopedPolicy = { ...policy, tools }
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
-      const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) =>
-        routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...blocked, ...signedOut] }).chosen)
+      let limited = false
+      const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
+        const pick = blocks => routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...blocks, ...signedOut] }).chosen
+        const chosen = pick(blocked)
+        limited = !chosen && Boolean(pick([]))
+        return chosen
+      })
+      if (!route && limited) {
+        const allowed = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
+        const until = limitTimes(allowed, now), t = translator(await readUiLanguage())
+        refuse(409, t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
+          { resetAt: new Date(earliestReset(allowed)).toISOString() })
+      }
       if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
       return { route, values }
     }

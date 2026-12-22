@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-export const NOTICE = { summaryChars: 240 }
+export const NOTICE = { summaryChars: 240, signInCheckMs: 10 * 60_000 }
 
 function summary(value) {
   const text = (typeof value === 'string' ? value : value == null ? '' : JSON.stringify(value)).trim()
@@ -24,8 +24,17 @@ export function create(context) {
   const { journal, services } = context
   const files = context.deps?.fs ?? fs
   const states = new Map()
+  // Accounts whose sign-in notice still stands, by tool and label. `id` and `at` are those of the last rejection.
+  const rejected = new Map()
+  const accountOf = ({ tool, account }) => `${tool}/${label(account)}`
   const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, ended: new Set() })
   for (const event of journal.since(0)) {
+    if (event.stream === 'system' && event.kind === 'accounts') {
+      const { signIn, signedIn } = event.data ?? {}
+      // The owner can have signed in while the server was down, so the next good status counts as a new sign-in.
+      if (signIn) rejected.set(accountOf(signIn), { tool: signIn.tool, account: label(signIn.account), id: event.id, at: event.at, signedOut: true })
+      if (signedIn && rejected.get(accountOf(signedIn))?.id === signedIn.after) rejected.delete(accountOf(signedIn))
+    }
     if (event.stream.startsWith('room:') && event.kind === 'frame') {
       const id = event.stream.slice(5)
       const state = states.get(id) ?? newState()
@@ -69,6 +78,18 @@ export function create(context) {
     journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, kind, summary: summary(text), links, at })
   }
 
+  // A tool can call a rejected sign-in valid, so only a status that was signed out before, or usage reported
+  // since the rejection, shows a new one.
+  async function signedInAgain(entry) {
+    const { tool, account, id, at } = entry
+    const { loggedIn, usedAt } = await services.accounts.signInState(tool, account)
+    if (loggedIn === false) entry.signedOut = true
+    if (!(loggedIn === true && entry.signedOut) && !(usedAt > Date.parse(at))) return false
+    rejected.delete(accountOf(entry))
+    journal.append('system', 'accounts', { signedIn: { tool, account, after: id } })
+    return true
+  }
+
   async function handle(event) {
     if (event.stream === 'system') {
       const data = event.data ?? {}
@@ -77,7 +98,13 @@ export function create(context) {
         await post(project, 'account-switch', `${tool}: ${label(from)} → ${label(to)}`, event.at)
       } else if (event.kind === 'accounts' && data.signIn) {
         const { project, tool, account } = data.signIn
+        const key = accountOf(data.signIn), standing = rejected.get(key)
+        // Without the accounts service nothing shows a new sign-in, so every rejection is posted.
+        if (standing && services.accounts && !await signedInAgain(standing)) return void Object.assign(standing, { id: event.id, at: event.at })
+        const entry = { tool, account: label(account), id: event.id, at: event.at, signedOut: false }
+        rejected.set(key, entry)
         await post(project, 'sign-in', `${tool}: ${label(account)} — sign in on the server`, event.at)
+        if (services.accounts) await signedInAgain(entry)
       } else if (event.kind === 'previews' && data.failed) {
         const { project, name, reason } = data.failed
         const resolved = typeof project === 'string' ? await services.projects?.find(project) : project
@@ -125,12 +152,15 @@ export function create(context) {
     const project = await services.projects?.find(id)
     if (project) await post(project, kind, text, event.at, { ended })
   }
-  const unsubscribe = journal.subscribe(event => {
-    queue = queue.then(() => handle(event)).catch(error => { process.emitWarning(`Notice processing failed: ${error.message}`) })
-  })
+  const enqueue = task => { queue = queue.then(task).catch(error => { process.emitWarning(`Notice processing failed: ${error.message}`) }) }
+  const unsubscribe = journal.subscribe(event => enqueue(() => handle(event)))
+  const signInCheck = setInterval(() => {
+    if (services.accounts && rejected.size) enqueue(async () => { for (const entry of [...rejected.values()]) await signedInAgain(entry) })
+  }, NOTICE.signInCheckMs)
+  signInCheck.unref()
   return {
     async list(after = 0) { await queue; return journal.since(after, ['lobby']).filter(event => event.kind === 'notice') },
-    async dispose() { if (!disposed) { disposed = true; unsubscribe(); await queue } },
+    async dispose() { if (!disposed) { disposed = true; clearInterval(signInCheck); unsubscribe(); await queue } },
   }
 }
 
