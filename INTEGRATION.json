@@ -18,6 +18,38 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "49364c0f-cdac-48e6-ad53-521c1df6aca1",
+    "owner": "bb54fa4b",
+    "ownerId": "a615891b4fd785ff7c10a180",
+    "agentExpiry": "exclude",
+    "via": "merge",
+    "executor": {
+      "host": "hq-dev1-pve2-vm2",
+      "pid": 2166395
+    },
+    "phase": "preparing",
+    "land": "main",
+    "base": "749d61db1a5cf1bc450c0c51dfd05791aec5a7b0",
+    "cohort": [
+      {
+        "id": "a615891b4fd785ff7c10a180",
+        "tag": "bb54fa4b",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-bb54fa4b-1c28bf68",
+        "head": "93a384314918610a4a300065ea1fb7b37efa981d",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "at": "2026-12-22T00:02:20.278Z",
+    "deadline": "2026-12-22T01:02:10.514Z",
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": []
 }
