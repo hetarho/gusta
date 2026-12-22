@@ -11,6 +11,12 @@ function summary(value) {
   return (end > 0 ? cut.slice(0, end) : cut).trim()
 }
 
+function runText(value) {
+  if (!value || typeof value !== 'object') return value
+  const saved = value.saved ?? [], held = value.held ?? []
+  return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}`
+}
+
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 
@@ -18,6 +24,12 @@ export function create(context) {
   const { journal, services } = context
   const files = context.deps?.fs ?? fs
   const states = new Map()
+  for (const event of journal.since(0)) {
+    if (event.stream.startsWith('room:') && event.kind === 'frame' && event.data?.type === 'run') {
+      const id = event.stream.slice(5)
+      states.set(id, { run: event.data.state, turnNotice: false, active: false, questionCount: 0 })
+    }
+  }
   let queue = Promise.resolve()
   let disposed = false
 
@@ -65,32 +77,33 @@ export function create(context) {
     }
     if (!event.stream.startsWith('room:') || event.kind !== 'frame') return
     const id = event.stream.slice(5), frame = event.data ?? {}
-    const state = states.get(id) ?? { run: null, turnNotice: false, questions: new Set() }
+    const state = states.get(id) ?? { run: null, turnNotice: false, active: false, questionCount: 0 }
     states.set(id, state)
-    if (frame.type === 'start') { state.turnNotice = false; state.questions.clear(); return }
+    if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }
     let kind, text, ended = false
     if (frame.type === 'answer') {
       kind = frame.approval && !frame.completed ? 'question' : 'done'
-      if (state.turnNotice || (kind === 'question' && state.questions.size)) return
+      state.active = false
+      if (state.turnNotice || (kind === 'question' && state.questionCount)) return
       state.turnNotice = true
       text = frame.text
     } else if (frame.type === 'questions') {
-      if (!frame.questions || !frame.questions.count && !frame.questions.question) return
-      const key = JSON.stringify(frame.questions)
-      if (state.questions.has(key)) return
-      state.questions.add(key)
-      text = frame.questions.question ?? ''
+      const count = frame.questions?.count ?? 0
+      const previous = state.questionCount
+      state.questionCount = count
+      if (count <= previous) return
+      text = `${count} pending question${count === 1 ? '' : 's'}${frame.questions.work ? ` in ${frame.questions.work}` : ''}.`
       kind = 'question'
     } else if (frame.type === 'run') {
       const previous = state.run
       state.run = frame.state
       if (previous !== 'working' || frame.state === 'working') return
       kind = frame.state === 'ended' ? 'done' : 'stopped'
-      text = frame.summary
+      text = runText(frame.summary)
       ended = true
     } else if (frame.type === 'fatal') {
-      if (state.turnNotice) return
-      state.turnNotice = true
+      if (state.active && state.turnNotice) return
+      if (state.active) state.turnNotice = true
       kind = 'stopped'; text = frame.text
     } else return
     const project = await services.projects?.find(id)
