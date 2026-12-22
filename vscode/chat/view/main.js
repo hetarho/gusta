@@ -5,6 +5,7 @@ const $$ = selector => [...document.querySelectorAll(selector)]
 const names = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }
 const input = $('#input')
 const historyBox = $('#messages')
+const yammyEntry = /^[$/]gusta-yammy(?=\s|$)/
 let state = {}, mode = 'chat', pending = false
 const send = (type, data = {}) => vscode.postMessage({ type, generation: state.generation, ...data })
 
@@ -279,11 +280,19 @@ function recall(step) {
   return true
 }
 
-const picker = agentPicker(), gallery = choiceGallery(), panel = workPanel(), menus = chatMenus()
+const picker = agentPicker(), gallery = choiceGallery(), panel = workPanel(), menus = chatMenus(), setup = setupSheet()
 
 function setComposerMode(next) {
   mode = next
   hint('')
+  updateComposer()
+  input.focus()
+}
+
+// Give back a request that was never sent, ahead of anything typed since.
+function restoreDraft(text) {
+  mode = yammyEntry.test(text) ? 'yammy' : 'chat'
+  input.value = [text.replace(yammyEntry, '').trim(), input.value].filter(Boolean).join('\n')
   updateComposer()
   input.focus()
 }
@@ -297,8 +306,9 @@ function render(next) {
   }
   const stick = reset || nearEnd() || !state.active && next.active
   const done = state.active && !next.active
+  const keep = !reset || state.trusted && next.trusted && next.draftFrom === state.generation
   if (reset) {
-    if (!state.trusted || !next.trusted || next.draftFrom !== state.generation) {
+    if (!keep) {
       input.value = ''
       mode = 'chat'
       clearImages()
@@ -323,6 +333,7 @@ function render(next) {
   menus.sync({ gate, reset, changed })
   panel.sync({ gate, reset, changed })
   gallery.sync({ gate, reset, changed })
+  setup.sync({ gate, reset, changed, keep })
   if (gate) {
     trackWaiting(false)
     $('#startup p').textContent = !state.trusted ? t('Trust this folder to use GUSTA.', '이 폴더를 신뢰하면 GUSTA를 사용할 수 있습니다.') : !state.folder ? t('Open a project folder to get started.', '대화할 프로젝트를 열어 주세요.') : t('Connecting to GUSTA…', 'GUSTA에 연결하는 중…')
@@ -366,13 +377,12 @@ function submit(text, fromInput = false, expectedDecision) {
   if (fromInput && imageQueue) return
   const images = fromInput ? attached.map(({ mediaType, data }) => ({ mediaType, data })) : []
   if (fromInput) {
-    const entry = /^[$/]gusta-yammy(?=\s|$)/
-    const yammy = mode === 'yammy' || entry.test(text)
+    const yammy = mode === 'yammy' || yammyEntry.test(text)
     if (images.length && (yammy || text.startsWith('/'))) return hint(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
     if (yammy) {
-      if (text.startsWith('/') && !entry.test(text)) return hint(t('Turn off Yammy to use other commands.', '다른 명령을 쓰려면 Yammy를 끄세요.'))
+      if (text.startsWith('/') && !yammyEntry.test(text)) return hint(t('Turn off Yammy to use other commands.', '다른 명령을 쓰려면 Yammy를 끄세요.'))
       if (!canRunYammy()) return $('#provider').click()
-      text = ('/gusta-yammy ' + text.replace(entry, '').trim()).trimEnd()
+      text = ('/gusta-yammy ' + text.replace(yammyEntry, '').trim()).trimEnd()
     }
   }
   if (!text && !images.length) return
@@ -412,6 +422,7 @@ window.addEventListener('message', event => {
   if (message.type === 'focus') panel.chat()
   if (message.generation === state.generation) {
     if (message.type === 'models') picker.receive(message.models)
+    if (message.type === 'setup') setup.receive(message)
     if (message.type === 'choices') gallery.receive(message)
     if (message.type === 'monitor') panel.receive(message)
     if (message.type === 'questions') panel.questions(message.count)
