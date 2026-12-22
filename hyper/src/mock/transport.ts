@@ -1,0 +1,67 @@
+import { HttpError, lobbyStream, routes, systemStream, type HyperEvent, type Room, type Transport } from '../api/transport';
+import { roomStatus, type MockEngine } from './engine';
+import type { MockState, RoomStatus } from './types';
+
+const statuses = {
+  idle: 'idle', working: 'working', question: 'question', running: 'locked', ended: 'idle',
+} satisfies Record<RoomStatus, Room['state']>;
+
+function rooms({ projects, rooms }: MockState): Room[] {
+  return projects.flatMap(({ id, name }) => {
+    const room = rooms[id];
+    return room ? [{ id, name, state: statuses[roomStatus(room)], status: '' }] : [];
+  });
+}
+
+export function createMockTransport(engine: MockEngine): Transport {
+  let cursor = 0;
+  const published = new Set<string>();
+  return {
+    async get<T>(path: string) {
+      if (path === routes.session.path) return { paired: true, language: 'en' } as T;
+      if (path === routes.rooms.path) return { rooms: rooms(engine.getState()) } as T;
+      throw new HttpError(404, null);
+    },
+    async post<T>(path: string, body: unknown) {
+      if (engine.getState().connection.state !== 'online') throw new HttpError(503, null);
+      const { text } = body as { text: string };
+      const roomId = /^\/api\/rooms\/([^/]+)\/frame$/.exec(path)?.[1];
+      if (path === routes.lobbyFrame.path) engine.sendLobby(text);
+      else if (roomId) engine.sendRoom(decodeURIComponent(roomId), text);
+      else throw new HttpError(404, null);
+      return {} as T;
+    },
+    events(streams, afterId, onEvent, onState) {
+      let previousRooms = '';
+      let previousConnection = '';
+      cursor = Math.max(cursor, afterId);
+      const publish = (event: Omit<Extract<HyperEvent, { kind: 'rooms' }>, 'id'> |
+        Omit<Extract<HyperEvent, { kind: 'notice' }>, 'id'>) => {
+        if (streams.includes(event.stream)) onEvent({ ...event, id: ++cursor });
+      };
+      const update = () => {
+        const state = engine.getState();
+        const connection = state.connection.state;
+        if (connection !== previousConnection) {
+          previousConnection = connection;
+          onState(connection === 'reconnecting' ? 'lost' : connection);
+        }
+        const list = rooms(state);
+        const serialized = JSON.stringify(list);
+        if (serialized !== previousRooms) {
+          previousRooms = serialized;
+          publish({ stream: systemStream, kind: 'rooms', data: list });
+        }
+        for (const notice of [...state.lobby.notices].reverse()) {
+          const project = state.projects.find(({ id }) => id === notice.projectId);
+          if (!project || published.has(notice.id)) continue;
+          published.add(notice.id);
+          publish({ stream: lobbyStream, kind: 'notice', data: { project, summary: notice.summary } });
+        }
+      };
+      const unsubscribe = engine.subscribe(update);
+      update();
+      return unsubscribe;
+    },
+  };
+}

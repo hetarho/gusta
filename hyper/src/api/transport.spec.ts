@@ -1,0 +1,62 @@
+// @vitest-environment node
+import { afterEach, expect, it, vi } from 'vitest';
+import { createTransport, type Connection, type HyperEvent } from './transport';
+
+class FakeSource {
+  static opened: FakeSource[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((message: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  close = vi.fn();
+  constructor(readonly url: string) { FakeSource.opened.push(this); }
+}
+
+afterEach(() => {
+  FakeSource.opened = [];
+  vi.useRealTimers();
+});
+
+it('reopens after the last received id and reports loss and recovery', async () => {
+  vi.useFakeTimers();
+  const request = vi.fn(async () => Response.json({ paired: true }));
+  const transport = createTransport({ request, EventStream: FakeSource as unknown as typeof EventSource, retryMs: 10 });
+  const events: HyperEvent[] = [];
+  const states: (Connection | 'unpaired')[] = [];
+  const stop = transport.events(['system', 'room:sample'], 7, (event) => events.push(event), (state) => states.push(state));
+  const [first] = FakeSource.opened;
+  expect(new URLSearchParams(first.url.split('?')[1]).get('after')).toBe('7');
+  first.onopen?.();
+  first.onmessage?.({ data: JSON.stringify({ id: 9, stream: 'system', kind: 'connection', data: null }) });
+  first.onerror?.();
+  expect(first.close).toHaveBeenCalledOnce();
+  expect(states).toEqual(['connecting', 'online', 'lost']);
+
+  await vi.advanceTimersByTimeAsync(10);
+  const [, second] = FakeSource.opened;
+  expect(request).toHaveBeenCalledWith('/api/session', expect.objectContaining({ credentials: 'same-origin' }));
+  expect(new URLSearchParams(second.url.split('?')[1]).get('after')).toBe('9');
+  second.onopen?.();
+  for (const id of [9, 11]) {
+    second.onmessage?.({ data: JSON.stringify({ id, stream: 'system', kind: 'connection', data: null }) });
+  }
+  expect(events.map(({ id }) => id)).toEqual([9, 11]);
+  expect(states).toEqual(['connecting', 'online', 'lost', 'online']);
+  stop();
+  expect(second.close).toHaveBeenCalledOnce();
+});
+
+it('reports revocation when the session probe after a stream error is unpaired', async () => {
+  vi.useFakeTimers();
+  const transport = createTransport({
+    request: async () => Response.json({ paired: false }),
+    EventStream: FakeSource as unknown as typeof EventSource,
+    retryMs: 10,
+  });
+  const onState = vi.fn();
+  const stop = transport.events(['system'], 0, () => {}, onState);
+  FakeSource.opened[0].onerror?.();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(onState).toHaveBeenLastCalledWith('unpaired');
+  expect(FakeSource.opened).toHaveLength(1);
+  stop();
+});
