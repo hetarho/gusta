@@ -30,24 +30,6 @@ gusta-kind: sessions
 - 261222 suggest ARCH-5: move task check `node --test test/chat-yammy.test.mjs test/conversations.test.mjs test/chat.test.mjs test/chat-progress.test.mjs test/editor-chat.test.mjs && node ./bin/gusta.mjs lint` to the final gate (ARCH batch): it averaged 108s over 2 runs
 - 261222 suggest T028: 최종 관문 수리 태스크(T027·T028)가 둘 다 Failed tests: [] 로 만들어졌다 — 로그에는 Node 테스트 러너의 '✖ <이름>' 줄이 있었지만 src/vibe-check.mjs의 실패 줄 인식이 FAIL·✕·×·not ok만 보고 ✖(U+2716)를 보지 않는다. 추천안: ✖ 줄을 실패 이름으로 인식하고 회귀 테스트를 더한다(수리 단위가 로그를 다시 뒤지지 않고, timeout 재실행도 이름을 받는다). 대안: npm test 리포터를 TAP으로 바꾼다. T028 범위 밖이라 고치지 않았다.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T015 | chat1222 | gusta-session-start-chat1222-e5d64837 | 565914e4a5bb | 2026-12-22T08:09Z |
-| T016 | chat1222 | gusta-session-start-chat1222-e5d64837 | 9be5620e0639 | 2026-12-22T08:28Z |
-| T017 | chat1222 | gusta-session-start-chat1222-e5d64837 | 6ffe56c72031 | 2026-12-22T08:46Z |
-| T018 | chat1222 | gusta-session-start-chat1222-e5d64837 | 58848777c8c9 | 2026-12-22T09:02Z |
-| T027 | chat1222 | gusta-session-start-chat1222-e5d64837 | 622b4ab66c58 | 2026-12-22T09:12Z |
-| T025 | chat1222 | gusta-session-start-chat1222-e5d64837 | 493b3d162f7e | 2026-12-22T09:21Z |
-| T019 | chat1222 | gusta-session-start-chat1222-e5d64837 | 1459f33def72 | 2026-12-22T09:29Z |
-| T020 | chat1222 | gusta-session-start-chat1222-e5d64837 | 75e1528e4766 | 2026-12-22T09:38Z |
-| T021 | chat1222 | gusta-session-start-chat1222-e5d64837 | a39e4204d4bd | 2026-12-22T09:43Z |
-| T022 | chat1222 | gusta-session-start-chat1222-e5d64837 | 91f936ce7d35 | 2026-12-22T10:05Z |
-| T023 | chat1222 | gusta-session-start-chat1222-e5d64837 | de4af76a111d | 2026-12-22T10:14Z |
-| T024 | chat1222 | gusta-session-start-chat1222-e5d64837 | 807346e4f8f7 | 2026-12-22T10:21Z |
-| T026 | chat1222 | gusta-session-start-chat1222-e5d64837 | ce7da04a8dc3 | 2026-12-22T10:23Z |
-| T028 | chat1222 | gusta-session-start-chat1222-e5d64837 | 9be3d5e07fb5 | 2026-12-22T10:48Z |
-
 ## log
 - 261222 T028 done
 - 261222 T026 done
