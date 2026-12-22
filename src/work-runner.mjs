@@ -17,6 +17,7 @@ import { claimReview, finishReview, releaseReview, resumeWork } from './work-rev
 import { launchKey } from './work-launch.mjs'
 import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
+import { turnReporter } from './chat-progress.mjs'
 import { workLimits, activeAttempt } from './work-policy.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { git } from './workspace.mjs'
@@ -481,7 +482,7 @@ async function runGroup(options, deps, taken) {
     file.on('error', () => {})
     const wrapped = log.replace(/\.log$/, '.wrapped')
     const child = spawn(command, args, { cwd: job.workspace, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...(options.env ?? process.env), GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id, [COMMAND_ADAPTER_ENV]: config.kind === 'custom' ? wrapped : undefined } })
+      env: { ...(options.env ?? process.env), GUSTA_CHAT_PROGRESS: undefined, GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id, [COMMAND_ADAPTER_ENV]: config.kind === 'custom' ? wrapped : undefined } })
     job.child = child
     let output = '', overflow = false, pending = '', reason = null
     // Provider events arrive as JSON lines; the adapter's own message (its error) is plain text.
@@ -655,6 +656,7 @@ async function runGroup(options, deps, taken) {
     }
   }
 
+  const progress = turnReporter('work', options.env)
   try {
     while (!stopping) {
       for (const job of [...jobs.values()]) if (job.settled) await settle(job)
@@ -723,6 +725,11 @@ async function runGroup(options, deps, taken) {
           await launch('reviewer', attemptOf(state, review.attempt), slot, review)
         }
       }
+      // Project this group's board at scheduling boundaries, never on a chat poll.
+      if (progress) {
+        const board = await workBoard(options).catch(() => null)
+        if (board?.ok) progress.update(board.summary)
+      }
       if (!jobs.size) {
         state = await readRuntime(context.root)
         if (limitStopped) break
@@ -786,6 +793,7 @@ async function runGroup(options, deps, taken) {
     try {
       await finishRun()
     } finally {
+      progress?.close()
       clearTimeout(budgetTimer)
       clearInterval(timer)
       await heartbeat
@@ -807,6 +815,7 @@ async function runGroup(options, deps, taken) {
     for (const job of [...jobs.values()]) { job.error ??= 'runner stopped before accepting result'; await settle(job) }
     // A stop still reaches the group gate (abort kills its command) and ends the run interrupted.
     let finalBoard = await workBoard(options).catch(() => null)
+    if (finalBoard?.ok) progress?.update(finalBoard.summary)
     if (groupVerify.length && !interrupted && !heartbeatError && finalBoard && !finalBoard.tasks.some((task) => !task.st?.startsWith('blocked@') && !task.mainSession) &&
         !finalBoard.attempts.some(activeAttempt)) {
       try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready } catch (error) {

@@ -7,6 +7,7 @@ import { inspectWorkspace, git } from './workspace.mjs'
 import { runtimeRoot, readRuntime } from './work-runtime.mjs'
 import { workingTree, commitTree, checkKey, cachedPass, recordPass, withHeavyLock, recordTiming, timingKey } from './check-cache.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { checkProgress } from './chat-progress.mjs'
 import { sections, tableRows, SESSION_TAG } from './spec-format.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { delegatedCheckout } from './work-policy.mjs'
@@ -89,7 +90,8 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   const refused = verdicts.find((verdict) => verdict?.action === 'refuse')
   if (refused) throw new E2ePolicyError(refused)
   const nothingRuns = checks.every((_, index) => unrun(index))
-  const env = { ...process.env, ...options.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, value])) }
+  // Keep the transient turn directory out of check scripts and their cache keys.
+  const { GUSTA_CHAT_PROGRESS, ...env } = { ...process.env, ...options.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, value])) }
   const final = ['batch', 'group'].includes(scope.TIER)
   const tag = final ? sessionTag(options) : undefined
   if (final && !options.allowFinal) {
@@ -161,7 +163,9 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
       }
       const attempt = async (timeoutMs, extra = {}) => {
         const log = path.join(directory, `check-${randomUUID()}.log`), stepStart = Date.now()
-        const ran = await executeCheck({ command: check.command, root, env: { ...env, ...extra }, timeout: timeoutMs, signal: options.signal, log })
+        const progress = checkProgress({ GUSTA_CHAT_PROGRESS, GUSTA_TIER: scope.TIER }, results.length + 1, checks.length)
+        const ran = await executeCheck({ command: check.command, root, env: { ...env, ...extra }, timeout: timeoutMs, signal: options.signal, log, progress })
+          .finally(() => progress?.close())
         const ms = Date.now() - stepStart
         const stepCancelled = ran.cancelled || Boolean(options.signal?.aborted), inspect = !stepCancelled && !ran.timedOut
         const sameTree = inspect && await workingTree(root) === tree && (!final || (await git(root, ['rev-parse', 'HEAD'])).trim() === commit)
@@ -249,11 +253,12 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
 
 // The shell and every child it leaves in the owned group share one lifecycle. A shell's exit
 // does not prove its background children exited; clean the group on success and failure too.
-async function executeCheck({ command, root, env, timeout, signal, log }) {
+async function executeCheck({ command, root, env, timeout, signal, log, progress }) {
   const file = await open(log, 'w', 0o600)
   let tail = '', partial = '', failedTests = new Set()
   const evidence = { timeouts: 0, others: 0 }
   const collect = (chunk) => {
+    progress?.output(chunk.length)
     writeSync(file.fd, chunk)
     const text = chunk.toString().replace(/\x1b\[[0-9;]*m/g, '')
     tail = (tail + text).slice(-4000)

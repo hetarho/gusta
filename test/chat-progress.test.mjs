@@ -8,6 +8,10 @@ import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { watchTurn, turnReporter } from '../src/chat-progress.mjs'
 import { turnProgress } from '../src/chat-frames.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
+import { runVibeCheck } from '../src/vibe-check.mjs'
+import { runCheckCommand } from '../src/workspace-prepare.mjs'
+import { startWork } from '../src/work-groups.mjs'
+import { runWork } from '../src/work-runner.mjs'
 
 async function watch(t, root) {
   const events = [], controller = new AbortController()
@@ -96,4 +100,55 @@ else {
   await readOnly.receive({ type: 'send', text: 'test' })
   assert.equal(events.at(-1).text, 'read-only')
   assert.doesNotMatch((await calls()).at(-1).prompt, /GUSTA_CHAT_PROGRESS/)
+})
+
+async function until(tracker, predicate) {
+  for (let i = 0; i < 250; i++) {
+    await tracker.refresh()
+    const snapshot = tracker.events.at(-1)
+    if (snapshot && predicate(snapshot)) return snapshot
+    await wait(30)
+  }
+  assert.fail('Missing progress. Last snapshot ' + JSON.stringify(tracker.events.at(-1)))
+}
+
+test('both verification paths report live output size without forwarding command text or changing the result', async t => {
+  const { root, temporary } = await fixture(t)
+  const tracker = await watch(t, root)
+  const release = path.join(temporary, 'finish')
+  const env = { ...process.env, ...tracker.env, GUSTA_TIER: 'unit', RELEASE: release }
+  const command = `node -e "if(process.env.GUSTA_CHAT_PROGRESS)process.exit(3);process.stdout.write('private');const timer=setInterval(()=>{if(require('fs').existsSync(process.env.RELEASE))clearInterval(timer)},30);setTimeout(()=>process.exit(1),12000).unref()"`
+  for (const batch of [true, false]) {
+    const running = batch ? runVibeCheck({ targetRoot: root, tier: 'task', env, noCache: true }, command)
+      : runCheckCommand(command, { cwd: root, env, index: 2, total: 3 })
+    const { check } = await until(tracker, s => s.check?.bytes === 7)
+    assert.equal(check.tier, batch ? 'task' : 'unit')
+    assert.equal(check.index, batch ? 1 : 2)
+    assert.equal(check.total, batch ? 1 : 3)
+    assert.doesNotMatch(JSON.stringify(tracker.events), /private|RELEASE|node -e/)
+    await writeFile(release, '')
+    const result = await running
+    assert.ok(batch ? result.ok : result.stdout === 'private')
+    await tracker.refresh()
+    assert.equal(tracker.events.at(-1).check, null)
+    await unlink(release)
+  }
+  await tracker.close()
+  assert.equal((await runCheckCommand('node -e "process.stdout.write(\'ok\')"', { cwd: root, env })).stdout, 'ok')
+})
+
+test('a running work group reports only its selected task counts and clears them on stop', async t => {
+  const setup = await fixture(t)
+  const tracker = await watch(t, setup.root)
+  const adapter = path.join(setup.temporary, 'adapter.json')
+  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: ['-e', 'if(process.env.GUSTA_CHAT_PROGRESS)process.exit(1);setInterval(()=>{},1000)'], timeoutMs: 12000, maxDispatches: 1 }))
+  const group = await startWork({ ...setup, name: 'sample', tasks: 'T001', workers: 1 })
+  const stop = new AbortController()
+  const running = runWork({ ...setup, work: group.id, adapter, verify: ['node --version'], env: { ...process.env, ...tracker.env }, stopSignal: stop.signal })
+  try {
+    const { work } = await until(tracker, s => s.work?.running === 1)
+    assert.deepEqual(work, { total: 1, completed: 0, running: 1, review: 0, blocked: 0 })
+  } finally { stop.abort(); await running }
+  await tracker.refresh()
+  assert.equal(tracker.events.at(-1).work, null)
 })

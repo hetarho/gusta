@@ -352,7 +352,8 @@ async function verify(root, checks, commit, signal, timeout = 60 * 60 * 1000, sc
       // The group gate's real duration is the same measurement a timed vibe loop reserves for.
       const measure = () => runtime && scope.TIER === 'group' && !signal?.aborted ? recordTiming(runtime, timingKey('final', command), Date.now() - began) : null
       try {
-        const { stdout, stderr } = await (injected.check ?? runCheckCommand)(command, { cwd: root, timeout, signal, env })
+        const { stdout, stderr } = await (injected.check ?? runCheckCommand)(command, { cwd: root, timeout, signal, env,
+          index: results.length + 1, total: checks.length })
         results.push({ command, startedAt, finishedAt: now(), stdout: stdout.slice(-16000), stderr: stderr.slice(-16000), ...warnings })
       } catch (error) {
         await measure()

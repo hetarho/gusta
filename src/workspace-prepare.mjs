@@ -2,16 +2,25 @@
 // generated code: the ARCH verification decision's `prepare` commands, run once in that worktree.
 // A failure is the environment's (or the prepare command's), never the implementation's.
 import { spawn } from 'node:child_process'
+import { checkProgress } from './chat-progress.mjs'
 
 // A check runs as its own process group, so a stop or timeout ends everything it started
 // (`npm test` → node workers), not only the shell: exec signals /bin/sh alone, and a shell that
 // forks its command (dash does) leaves that command running. Settles once every output holder
 // has exited; only bounded tails stay in memory.
-export function runCheckCommand(command, { cwd, env, timeout = 0, signal } = {}) {
+export function runCheckCommand(command, { cwd, env = process.env, timeout = 0, signal, index, total } = {}) {
+  const progress = checkProgress(env, index, total)
+  if (env.GUSTA_CHAT_PROGRESS) {
+    env = { ...env }
+    delete env.GUSTA_CHAT_PROGRESS
+  }
   return new Promise((resolve, reject) => {
     const child = spawn(command, { cwd, env, shell: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
     const out = { stdout: '', stderr: '' }
-    const keep = (name) => (chunk) => { out[name] = (out[name] + chunk).slice(-16000) }
+    const keep = (name) => (chunk) => {
+      progress?.output(Buffer.byteLength(chunk))
+      out[name] = (out[name] + chunk).slice(-16000)
+    }
     child.stdout.setEncoding('utf8').on('data', keep('stdout'))
     child.stderr.setEncoding('utf8').on('data', keep('stderr'))
     let reason = null, forced = null, settled = false
@@ -34,7 +43,7 @@ export function runCheckCommand(command, { cwd, env, timeout = 0, signal } = {})
     child.on('exit', clean)
     child.on('error', (error) => settle(null, error))
     child.on('close', (code) => settle(code))
-  })
+  }).finally(() => progress?.close())
 }
 
 const PREPARE_MS = 20 * 60 * 1000
@@ -57,7 +66,8 @@ export async function prepareWorkspace(root, commands, { timeoutMs = PREPARE_MS,
       return { ok: false, root, steps }
     }
     try {
-      await (injected.run ?? runCheckCommand)(command, { cwd: root, env: { ...env, GUSTA_TIER: 'prepare' }, timeout: remaining, signal })
+      await (injected.run ?? runCheckCommand)(command, { cwd: root, env: { ...env, GUSTA_TIER: 'prepare' }, timeout: remaining, signal,
+        index: steps.length + 1, total: commands.length })
       steps.push({ command, ok: true, ms: now() - started })
     } catch (error) {
       steps.push({ command, ok: false, ms: now() - started, ...(error.timedOut ? { timedOut: true } : {}), ...(error.cancelled ? { cancelled: true } : {}),
