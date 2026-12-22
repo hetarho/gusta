@@ -1,5 +1,7 @@
-import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
+import { YAMMY_LEVELS } from './providers.mjs'
+import { acceptsPolicy, agentList } from './agent-policy.mjs'
 export { validChatModel } from './providers.mjs'
+export { MAX_POLICY_LENGTH } from './agent-policy.mjs'
 
 // A remote VS Code terminal carries terminal escapes, partial lines and CRs.
 // Each complete line contains one data frame. The alphabet excludes shell
@@ -43,9 +45,9 @@ export function settingSuggestion(value) {
   if (!reason || reason.length > 160) return null
   if (key === 'yammy-level') return YAMMY_LEVELS.includes(suggested) ? { key, value: suggested, why: reason } : null
   if (key !== 'agents') return null
-  const tools = suggested.split(',').map(tool => tool.trim())
-  if (!tools.every(tool => AGENT_TOOLS.includes(tool)) || new Set(tools).size !== tools.length) return null
-  return { key, value: tools.join(','), why: reason }
+  // Policy text under the settings registry's rule, printable. A tool list is written one way.
+  if (suggested === '?' || unprintable.test(suggested) || !acceptsPolicy(suggested)) return null
+  return { key, value: agentList(suggested)?.join(',') ?? suggested, why: reason }
 }
 
 // Re-project at both boundaries. The plan is display-only text. Commands, logs,

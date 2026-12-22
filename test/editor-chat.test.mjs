@@ -12,6 +12,7 @@ import { globalSettingsFile, readSettings, vibeSettings } from '../src/settings.
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
 import { agentsPolicy } from '../src/agent-catalog.mjs'
 import { installSkills } from '../src/installer.mjs'
+import { limitsRuntime, recordUsage } from '../src/provider-limits.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
@@ -661,7 +662,7 @@ test('a pasted image reaches each coordinator for that turn only and never with 
   session.dispose()
 })
 
-test('a Yammy request waits for agents, starts no turn and proceeds unchanged once they are set', async t => {
+test('setup serves the policy, signed-in tools with usage and Yammy scopes, and no Yammy request waits for agents', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
   const { env, calls } = await fakeCoordinator(root, 'claude')
@@ -670,42 +671,42 @@ test('a Yammy request waits for agents, starts no turn and proceeds unchanged on
   await fakeCoordinator(root, 'agy')
   await writeFile(path.join(root, 'bin/codex'), `#!${process.execPath}\nconsole.log('old private build')`, { mode: 0o755 })
   await installSkills({ targetRoot: root })
-  // The default is a policy. Only a SETTINGS line that still reads `?` holds a request.
+  const seen = { percent: 34, resetAt: null, at: new Date().toISOString() }
+  await recordUsage(await limitsRuntime(root), { tool: 'claude', ...seen })
   await vibeSettings({ root, set: ['agents=?'] })
   const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits' })
   t.after(() => session.dispose())
-  const send = text => session.receive({ type: 'send', text })
   assert.equal(events[0].setup, true)
-  const before = events.length
-  const holding = send('/gusta-yammy 10분')
-  await send('too soon')
-  assert.equal(events.at(-1).type, 'notice')
-  await holding
-  const held = events.at(-1)
-  assert.deepEqual({ ...held, result: { ...held.result, tools: Object.fromEntries(held.result.tools.map(({ tool, available }) => [tool, available])) } }, {
-    type: 'setup', held: '/gusta-yammy 10분', reason: 'agents',
-    result: { agents: '?', yammyLevel: 'performance', tools: { claude: true, codex: false, agy: true },
-      levels: ['performance', 'quality', 'design', 'ux', 'product'] },
+  const read = async () => {
+    await session.receive({ type: 'setup', request: 1 })
+    assert.equal(events.at(-1).error, undefined, events.at(-1).error)
+    const { tools, ...result } = events.at(-1).result
+    return { ...result, tools: Object.fromEntries(tools.map(({ tool, ...state }) => [tool, state])) }
+  }
+  const signedIn = { claude: { available: true, usage: seen }, codex: { available: false, usage: null }, agy: { available: true, usage: null } }
+  assert.deepEqual(await read(), {
+    policy: { text: DEFAULT_AGENTS_POLICY, tools: ['claude', 'codex', 'agy'], switchAt: 90, source: 'default', warning: null },
+    yammyLevel: 'performance', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
   })
-  assert.ok(!events.slice(before).some(event => event.type === 'start'))
-  assert.doesNotMatch(JSON.stringify(held), /private/)
-  await send('plain')
-  assert.equal(events.at(-1).type, 'answer')
-  assert.equal((await calls()).length, 1)
-  await session.receive({ type: 'saveSetup', request: 4, agents: 'claude, codex', global: false })
-  assert.equal(events.at(-1).saved, true, events.at(-1).error)
-  assert.equal(events.at(-1).request, 4)
-  assert.equal(events.at(-1).result.agents, 'claude,codex')
-  await send('/gusta-yammy 10분')
-  assert.equal(events.findLast(event => event.type === 'start').text, '/gusta-yammy 10분')
+  assert.doesNotMatch(JSON.stringify(events), /private/)
+  await vibeSettings({ root, set: ['agents=Prefer codex, then claude.'] })
+  const { policy } = await read()
+  assert.deepEqual([policy.text, policy.source], ['Prefer codex, then claude.', 'stale'])
+  assert.ok(policy.warning)
+
+  const before = events.length
+  await session.receive({ type: 'send', text: '/gusta-yammy 10분' })
+  assert.ok(!events.slice(before).some(event => event.type === 'setup'))
+  assert.equal(events.slice(before).find(event => event.type === 'start').text, '/gusta-yammy 10분')
   assert.equal(events.at(-1).error, false, events.at(-1).text)
   assert.ok((await calls()).at(-1).prompt.endsWith('User: /gusta-yammy 10분'))
 })
 
-test('setup saves only its two settings, to the chosen place, and never during a turn', async t => {
+test('setup saves only the Yammy scope, to the chosen place, and never during a turn', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
   const { env, calls } = await fakeCoordinator(root, 'claude')
+  env.PATH = path.join(root, 'bin') + path.delimiter + path.dirname(process.execPath)
   const session = await editorChat({ ...setup, env, provider: 'claude' })
   t.after(() => session.dispose())
   const file = path.join(root, 'spec/SETTINGS.md')
@@ -714,21 +715,22 @@ test('setup saves only its two settings, to the chosen place, and never during a
     await session.receive({ type: 'saveSetup', request: 1, global: false, ...fields })
     return events.at(-1)
   }
-  for (const fields of [{}, { push: 'true' }, { agents: 'claude', push: 'true' }, { agents: 'x'.repeat(MAX_POLICY_LENGTH + 1) }, { agents: 'claude\ncodex' }, { agents: ['claude'] },
-    { agents: 'claude', yammyLevel: 'everything' }, { yammyLevel: ['ux'] }, { agents: 'claude', global: 'yes' }]) {
+  for (const fields of [{}, { push: 'true' }, { agents: 'claude' }, { agents: 'claude', yammyLevel: 'ux' }, { yammyLevel: 'ux', push: 'true' },
+    { yammyLevel: 'everything' }, { yammyLevel: ['ux'] }, { yammyLevel: 'ux', global: 'yes' }]) {
     const reply = await save(fields)
     assert.ok(reply.type === 'setup' && reply.error && !reply.saved, JSON.stringify(fields))
   }
   assert.equal(await readFile(file, 'utf8'), before)
   await assert.rejects(readFile(globalSettingsFile()), { code: 'ENOENT' })
 
-  assert.equal((await save({ agents: 'codex', global: true })).result.agents, 'codex')
+  assert.equal((await save({ yammyLevel: 'design', global: true })).result.yammyLevel, 'design')
   assert.equal(await readFile(file, 'utf8'), before)
   assert.ok(globalSettingsFile().startsWith(setup.temporary))
   const shared = await readFile(globalSettingsFile(), 'utf8')
-  assert.deepEqual(shared.match(/^- [\w-]+: \S+/gm), ['- agents: codex'])
+  assert.deepEqual(shared.match(/^- [\w-]+: \S+/gm), ['- yammy-level: design'])
 
-  assert.equal((await save({ yammyLevel: 'ux' })).result.yammyLevel, 'ux')
+  const reply = await save({ yammyLevel: 'ux' })
+  assert.deepEqual([reply.saved, reply.result.yammyLevel], [true, 'ux'])
   const after = await readFile(file, 'utf8')
   assert.deepEqual(after.split('\n').filter(line => !before.includes(line)).map(line => line.split('  #')[0]), ['- yammy-level: ux'])
   assert.equal(await readFile(globalSettingsFile(), 'utf8'), shared)
@@ -754,7 +756,7 @@ test('an answer carries the setting its own turn suggested, only while it differ
   const tool = path.join(root, 'bin/claude')
   const source = await readFile(tool, 'utf8')
   await writeFile(tool, source.replace("console.error('private log')", `
-const wanted = prompt.match(/suggest (\\S+) (\\S+)$/)
+const wanted = prompt.match(/suggest (\\S+) ([^\\n]+)$/)
 if (wanted) fs.writeFileSync(process.env.GUSTA_CHAT_PROGRESS + '/setting.json', JSON.stringify({ key: wanted[1], value: wanted[2], why: 'unique reason' }))
 $&`))
   const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits' })
@@ -770,6 +772,9 @@ $&`))
   assert.equal(await answer('suggest yammy-level performance'), undefined)
   assert.equal(await answer('suggest land main'), undefined)
   assert.equal((await answer('suggest agents claude')).current, DEFAULT_AGENTS_POLICY)
+  const text = 'Prefer codex for reviews and claude otherwise.'
+  assert.deepEqual(await answer('suggest agents ' + text), { key: 'agents', value: text, why: 'unique reason', current: DEFAULT_AGENTS_POLICY })
+  assert.equal(await answer('suggest agents ' + 'x'.repeat(MAX_POLICY_LENGTH + 1)), undefined)
   await vibeSettings({ root, set: ['agents=claude, codex'] })
   assert.equal(await answer('suggest agents claude,codex'), undefined)
   assert.doesNotMatch(JSON.stringify(events.filter(event => event.type === 'history')), /unique reason/)

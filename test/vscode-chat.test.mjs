@@ -747,7 +747,7 @@ test('trusted empty windows can use only fixed global Actions without starting a
   c.chat.dispose()
 })
 
-test('setup replies pass through without becoming state, and only bounded saves leave an idle view', async () => {
+test('setup replies keep only the sheet fields, and only a bounded scope save leaves an idle view', async () => {
   const c = controller()
   await c.send('ready')
   await c.send('setup', { request: 1 })
@@ -755,22 +755,38 @@ test('setup replies pass through without becoming state, and only bounded saves 
   c.handlers[0]({ type: 'ready', provider: 'claude', setup: true })
   assert.equal(c.current().setup, true)
   await c.send('setup', { request: 1, root: '/' })
-  await c.send('saveSetup', { request: 2, agents: 'claude,codex', yammyLevel: 'ux', global: false, push: 'true' })
+  await c.send('saveSetup', { request: 2, agents: 'claude,codex', yammyLevel: 'ux', global: false, push: 'true', path: '/other' })
   await c.send('saveSetup', { request: 3, yammyLevel: 'ux', global: true })
-  const valid = [{ type: 'setup', request: 1 }, { type: 'saveSetup', request: 2, agents: 'claude,codex', yammyLevel: 'ux', global: false },
+  const valid = [{ type: 'setup', request: 1 }, { type: 'saveSetup', request: 2, yammyLevel: 'ux', global: false },
     { type: 'saveSetup', request: 3, yammyLevel: 'ux', global: true }]
   assert.deepEqual(c.sent.map(([, message]) => message), valid)
-  for (const change of [{ request: 1.5 }, { request: '1' }, { agents: 'a'.repeat(201) }, { agents: ['claude'] }, { global: 'yes' }, { global: undefined }, { agents: undefined }]) {
-    await c.send('saveSetup', { request: 4, agents: 'claude', global: false, ...change })
+  for (const change of [{ request: 1.5 }, { request: '1' }, { yammyLevel: 'a'.repeat(41) }, { yammyLevel: ['ux'] }, { global: 'yes' },
+    { global: undefined }, { yammyLevel: undefined, agents: 'claude' }]) {
+    await c.send('saveSetup', { request: 4, yammyLevel: 'ux', global: false, ...change })
   }
-  const result = { agents: '?', yammyLevel: 'performance', tools: [], levels: [] }
-  c.handlers[0]({ type: 'setup', held: '/gusta-yammy', reason: 'agents', result, private: 'x' })
-  const { generation, ...relayed } = c.current()
-  assert.deepEqual(relayed, { type: 'setup', request: undefined, held: '/gusta-yammy', reason: 'agents', result, error: undefined, saved: false })
+  const policy = { text: 'x'.repeat(protocol.MAX_POLICY_LENGTH), tools: ['codex', 'claude'], switchAt: 90, source: 'route', warning: null }
+  const usage = { percent: 34.5, resetAt: null, at: '2026-01-02T03:04:05.000Z' }
+  const result = { policy, yammyLevel: 'performance', tools: [{ tool: 'claude', available: true, usage }, { tool: 'codex', available: false, usage: null }],
+    levels: ['performance', 'ux'] }
+  const relay = event => {
+    c.handlers[0]({ type: 'setup', request: 1, private: 'x', ...event })
+    const { generation, ...relayed } = c.current()
+    return relayed
+  }
+  const dirty = { ...result, path: '/private', land: 'main', policy: { ...policy, route: '/private' },
+    tools: [{ ...result.tools[0], version: '/private', usage: { ...usage, log: '/private' } }, result.tools[1], { tool: '/private', available: true }] }
+  assert.deepEqual(relay({ result: dirty, saved: true }), { type: 'setup', request: 1, result, saved: true, error: undefined })
+  for (const change of [{ policy: undefined }, { policy: { ...policy, text: policy.text + 'x' } }, { policy: { ...policy, tools: ['/private'] } },
+    { policy: { ...policy, source: '/private' } }, { policy: { ...policy, switchAt: '/private' } }, { yammyLevel: ['ux'] }, { tools: 'claude' }, { levels: [{}] }]) {
+    const refused = relay({ result: { ...result, ...change } })
+    assert.equal(refused.result, undefined, JSON.stringify(change))
+    assert.match(refused.error, /Update GUSTA/)
+    assert.doesNotMatch(JSON.stringify(refused), /private/)
+  }
+  assert.deepEqual(relay({ error: 'cannot write' }), { type: 'setup', request: 1, result: undefined, saved: false, error: 'cannot write' })
   c.handlers[0]({ type: 'start', text: 'hello', speaker: 'claude' })
-  assert.ok(!JSON.stringify(c.current()).includes('gusta-yammy'))
   await c.send('setup', { request: 5 })
-  await c.send('saveSetup', { request: 6, agents: 'claude', global: false })
+  await c.send('saveSetup', { request: 6, yammyLevel: 'ux', global: false })
   assert.equal(c.sent.length, valid.length)
   c.chat.dispose()
 })
@@ -790,9 +806,12 @@ test('a setting suggestion is checked again, belongs to its request and goes awa
   await c.send('ready')
   assert.deepEqual(c.current().suggestion, shown)
   assert.equal(turn('next', undefined), null)
-  for (const change of [{ key: 'push' }, { value: 'everything' }, { why: '' }, { current: undefined }, { current: 'a'.repeat(201) }]) {
+  for (const change of [{ key: 'push' }, { value: 'everything' }, { why: '' }, { current: undefined }, { current: 'a'.repeat(protocol.MAX_POLICY_LENGTH + 1) }]) {
     assert.equal(turn('again', { ...setting, ...change }), null)
   }
+  const policy = { key: 'agents', value: 'Use codex for reviews and claude for the rest.', why: 'Cost', current: 'a'.repeat(protocol.MAX_POLICY_LENGTH) }
+  assert.deepEqual(turn('plan it', policy), { ...policy, request: 'plan it' })
+  for (const value of ['one\ntwo', 'a\u202eb', '?', 'x'.repeat(protocol.MAX_POLICY_LENGTH + 1)]) assert.equal(turn('again', { ...policy, value }), null, value)
   assert.equal(turn('/board', setting, null), null)
   assert.ok(turn('again', setting))
   c.handlers[0]({ type: 'start', text: '/clear', speaker: null })

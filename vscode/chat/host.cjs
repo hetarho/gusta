@@ -9,6 +9,27 @@ const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-
 const tools = ['claude', 'codex', 'agy']
 // What the coordinator is doing, as src/chat-activity.mjs names it. Anything else shows as waiting.
 const activities = ['thinking', 'answering', 'reading', 'searching', 'editing', 'running', 'web', 'agent', 'tool']
+const policySources = ['default', 'list', 'route', 'stale']
+
+// Only the policy sheet's fields pass, never a path or another setting. null = not this shape.
+function setupInfo(value, policyLength) {
+  const { policy, yammyLevel, tools: found, levels } = value ?? {}
+  const short = (text, limit = 40) => typeof text === 'string' && text.length <= limit
+  const percent = number => Number.isFinite(number) && number >= 0 && number <= 100
+  if (!short(policy?.text, policyLength) || !Array.isArray(policy.tools) || !policy.tools.every(tool => tools.includes(tool)) ||
+      !(policy.switchAt === null || Number.isSafeInteger(policy.switchAt) && percent(policy.switchAt)) ||
+      !policySources.includes(policy.source) || !(policy.warning === null || short(policy.warning, 300)) || !short(yammyLevel) ||
+      !Array.isArray(found) || !Array.isArray(levels) || levels.length > 10 || !levels.every(level => short(level))) return null
+  const { text, switchAt, source, warning } = policy
+  return {
+    policy: { text, tools: [...policy.tools], switchAt, source, warning },
+    yammyLevel,
+    tools: found.filter(entry => tools.includes(entry?.tool)).map(({ tool, available, usage }) => ({ tool, available: available === true,
+      usage: percent(usage?.percent) ? { percent: usage.percent, resetAt: short(usage.resetAt) ? usage.resetAt : null,
+        at: short(usage.at) ? usage.at : null } : null })),
+    levels: [...levels],
+  }
+}
 
 function chatPage(webview, vscode) {
   const directory = path.join(__dirname, 'view')
@@ -104,10 +125,14 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         }
         break
       }
-      case 'setup':
-        if (state.setup) post({ type: 'setup', generation, request: event.request, held: event.held, reason: event.reason,
-          result: event.result, error: event.error, saved: event.saved === true })
+      case 'setup': {
+        if (!state.setup) return
+        const result = event.result === undefined ? undefined : setupInfo(event.result, protocol.MAX_POLICY_LENGTH)
+        post({ type: 'setup', generation, request: event.request, result: result ?? undefined, saved: event.saved === true,
+          error: result === null ? t('Update GUSTA on the project machine to open the settings.',
+            '설정을 열려면 프로젝트가 있는 기기의 GUSTA를 업데이트하세요.') : event.error })
         return
+      }
       case 'models':
         post({ type: 'models', generation, models: event.models })
         return
@@ -181,7 +206,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   function suggestion(setting) {
     const valid = protocol.settingSuggestion(setting)
     const current = setting?.current
-    return valid && asked && typeof current === 'string' && current.length <= 200 ? { ...valid, current, request: asked } : null
+    return valid && asked && typeof current === 'string' && current.length <= protocol.MAX_POLICY_LENGTH ? { ...valid, current, request: asked } : null
   }
 
   function close() {
@@ -293,12 +318,11 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
     if (state.active) return
     if (['setup', 'saveSetup'].includes(message.type)) {
-      const { type, request, agents, yammyLevel, global } = message
+      const { type, request, yammyLevel, global } = message
       if (!state.setup || !Number.isSafeInteger(request)) return
       if (type === 'setup') return channel.send({ type, request })
-      const values = Object.entries({ agents, yammyLevel }).filter(([, value]) => value !== undefined)
-      if (!values.length || typeof global !== 'boolean' || values.some(([, value]) => typeof value !== 'string' || value.length > 200)) return
-      return channel.send({ type, request, ...Object.fromEntries(values), global })
+      if (typeof yammyLevel !== 'string' || yammyLevel.length > 40 || typeof global !== 'boolean') return
+      return channel.send({ type, request, yammyLevel, global })
     }
     if (message.type === 'submit' && typeof message.text === 'string' && message.text.length <= 24000) {
       const key = message.expectedDecision

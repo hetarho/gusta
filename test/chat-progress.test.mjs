@@ -73,7 +73,8 @@ test('a setting suggestion reaches the snapshot only when its key, value and rea
   assert.deepEqual(await show(JSON.stringify({ key: 'agents', value: 'claude, codex', why: ' No tools are set ', log: 'private' })),
     { key: 'agents', value: 'claude,codex', why: 'No tools are set' })
   const invalid = [{ key: 'land' }, { key: 'constructor' }, { value: 'everything' }, { value: ['ux'] }, { key: 'agents', value: '?' },
-    { key: 'agents', value: '' }, { key: 'agents', value: 'claude,claude' }, { key: 'agents', value: 'claude,other' }, { why: ' ' },
+    { key: 'agents', value: '' }, { key: 'agents', value: 'one\ntwo' }, { key: 'agents', value: 'x'.repeat(601) },
+    { key: 'agents', value: 'Use test-private-credential-123' }, { why: ' ' },
     { why: 'a'.repeat(161) }, { why: 'two\nlines' }, { why: 'bad\u202e' }, { why: undefined }, { why: 'test-private-credential-123' }]
     .map(change => JSON.stringify({ ...level, ...change }))
   for (const text of [...invalid, '{"key":', 'null', ' '.repeat(8193) + JSON.stringify(level)]) {

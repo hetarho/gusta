@@ -61,7 +61,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   // frame enables writing. Earlier clients and legacy conversations stay read-only.
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider ? await coordinatorSkill(root, provider) : {}
-  let active, approval, checking = false, suggestion = null, disposed = false
+  let active, approval, suggestion = null, disposed = false
   let painted = 0, shown
   const send = event => { if (!disposed) emit(event) }
   // A new activity is sent at once. Text alone waits out the throttle.
@@ -185,7 +185,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       }
     } finally { reading = false }
   }
-  // The setup sheet reads and saves its two settings outside the turn queue and model history.
+  // The policy sheet reads and saves outside the turn queue and model history.
   const setupError = error => plain(error instanceof SkillPackageError ? error.message : t('Could not open the settings.', '설정을 열지 못했습니다.')).slice(0, 800)
   async function setup({ type, request, ...fields }) {
     if (!Number.isSafeInteger(request) || request < 0) return
@@ -197,19 +197,6 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       }
       send({ type: 'setup', request, result: await readSetup({ root, env }), ...(saving ? { saved: true } : {}) })
     } catch (error) { send({ type: 'setup', request, error: setupError(error) }) }
-  }
-  // A Yammy turn without agents could only report the unset setting. Hold it
-  // before it starts. Invalid settings go on to the turn, which explains them.
-  async function holdYammy(line) {
-    checking = true
-    try {
-      const settings = await readSettings({ root }).catch(() => null)
-      if (settings?.values.agents !== '?') return false
-      const held = { type: 'setup', held: line, reason: 'agents' }
-      try { send({ ...held, result: await readSetup({ root, env }) }) }
-      catch (error) { send({ ...held, error: setupError(error) }) }
-      return true
-    } finally { checking = false }
   }
   // Compare with the value at answer time: the turn or another client may have changed it.
   async function suggested() {
@@ -237,10 +224,6 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (message.type === 'send' || message.type === 'decision') runEvent()
       return
     }
-    if (checking) {
-      send({ type: 'notice', text: t('Checking settings. Try again shortly.', '설정을 확인하는 중입니다. 잠시 후 다시 시도하세요.') })
-      return
-    }
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
       return
@@ -261,7 +244,6 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }
-    if (yammyCommand.test(line) && !images.length && await holdYammy(line) || disposed) return
     const approved = line === '/approve' ? approval : null
     const fromCoordinator = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line)
     const speaker = fromCoordinator ? provider : null

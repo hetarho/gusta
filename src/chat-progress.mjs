@@ -62,7 +62,7 @@ export async function watchTurn({ root, env, signal, notify, interval = 1000 }) 
     if (entries.includes('setting.json')) {
       const setting = settingSuggestion(await read(path.join(directory, 'setting.json')))
       if (setting) {
-        try { guard(setting.why); next.setting = setting } catch { /* Never forward a held secret. */ }
+        try { guard(setting.value + '\n' + setting.why); next.setting = setting } catch { /* Never forward a held secret. */ }
       }
     }
     for (const name of entries.filter(n => /^(work|check)-[a-f0-9-]{36}\.json$/.test(n)).slice(0, 32)) {
