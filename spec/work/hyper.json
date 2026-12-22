@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T13:22:56.561Z",
-  "sourceCommit": "a761ec563840dc57632a82072219810d21477b63",
+  "snapshotAt": "2026-12-22T13:30:43.347Z",
+  "sourceCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -13,7 +13,7 @@
       "maxPending": 12
     },
     "review": "risky",
-    "runner": {
+    "lastRun": {
       "id": "d3d6849c-db07-403a-8b18-59c81925f74c",
       "adapter": "builtin",
       "providers": {
@@ -36,6 +36,20 @@
         }
       ],
       "startedAt": "2026-12-22T13:17:56.597Z",
+      "stoppedAt": "2026-12-22T13:30:43.128Z",
+      "dispatched": 9,
+      "outcome": "needs-attention",
+      "failures": [
+        {
+          "attempt": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+          "role": "worker",
+          "error": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
+        },
+        {
+          "attempt": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+          "error": "worker retry limit"
+        }
+      ],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -45,8 +59,8 @@
     "completed": 1,
     "remaining": 21,
     "running": 0,
-    "review": 1,
-    "blocked": 1,
+    "review": 0,
+    "blocked": 2,
     "unassigned": 19
   },
   "tasks": [
@@ -54,7 +68,7 @@
       "id": "T029",
       "title": "Hyper orchestrator contract, event journal and CLI entry",
       "dep": [],
-      "status": "reviewing"
+      "status": "blocked"
     },
     {
       "id": "T030",
@@ -255,53 +269,147 @@
       "contributors": [
         "d3d6849c-db07-403a-8b18-59c81925f74c/worker-1"
       ],
-      "status": "reviewing",
-      "reason": null,
+      "status": "blocked",
+      "reason": "worker retry limit; inspect review findings",
       "createdAt": "2026-12-22T13:17:56.687Z",
       "startCommit": "a761ec563840dc57632a82072219810d21477b63",
-      "verifiedCommit": "cb99b2319857e6c16107dd0bd0f419973122949b",
-      "submittedBase": "a761ec563840dc57632a82072219810d21477b63",
-      "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
-      "submittedAt": "2026-12-22T13:20:56.487Z",
+      "submittedBase": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+      "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
+      "submittedAt": "2026-12-22T13:28:20.466Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "520 changed lines (limit 300)",
+          "726 changed lines (limit 300)",
           "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
-          "review paths: src/hyper-contract.json"
+          "review paths: src/hyper-contract.json",
+          "reworked after a review or integration failure"
         ],
-        "lines": 520,
+        "lines": 726,
         "files": 7
       },
       "dispatch": {
-        "id": "3a389380-4140-4336-a929-aa11a3ae528e",
+        "id": "2377618e-17b8-4ba1-a0d8-8b0f0e9bbb7c",
         "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
         "role": "reviewer",
-        "slot": 2,
+        "slot": 1,
         "provider": "codex",
         "model": "gpt-6.1-terra",
-        "status": "running",
-        "startedAt": "2026-12-22T13:20:57.235Z"
+        "status": "finished",
+        "startedAt": "2026-12-22T13:28:21.162Z",
+        "finishedAt": "2026-12-22T13:30:42.264Z",
+        "error": null,
+        "summary": "T029 커밋 da4f6841786162c5350f941416f43c2c2e277d28은 토큰 노출과 저널 복구 결함 때문에 수정이 필요합니다. 작업자가 기록한 집중 테스트 17개는 통과했습니다. 새 네이티브 빌드의 일치 검사와 최종 관문은 조정자에게 남습니다."
       },
-      "review": {
-        "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
-        "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
-        "status": "reviewing",
-        "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
-        "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
-        "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
-        "createdAt": "2026-12-22T13:20:56.926Z"
-      },
+      "reviewHistory": [
+        {
+          "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-cli.mjs:84",
+              "message": "T029: When T032 binds the control server to a non-loopback address, as the settings permit, this call still sends the live local token to 127.0.0.1. Commands fail, or disclose the token to another process listening on that port; T032’s specified local routes accept that token. Have the planning coordinator reconcile the T029/T032 local-endpoint contract, then verify non-loopback binding and an occupied loopback port without exposing the token."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:48",
+              "message": "T029: If creating a rotated journal file fails before the file exists, such as on ENOSPC, its name remains in the in-memory file list. A subsequent replay from an earlier id then fails with ENOENT even though the earlier events are intact. Roll back the new file entry on failure and verify replay remains available after a failed rotation."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:81",
+              "message": "T029: If deleting an old file during retention fails, append has already written the new event and advanced its id, but it removes the old file from the in-memory list and throws before notifying subscribers. Live clients miss the written event, and replay differs after reopening. Preserve consistent file tracking and delivery when deletion fails; verify that failure path."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:70",
+              "message": "T029: A subscriber that throws a non-Error value such as null makes process.emitWarning throw. The delivery flag then stays set, so that event and every later event are persisted without reaching the remaining subscribers. Safely handle arbitrary thrown values and reset delivery state; verify that later events still arrive in order."
+            }
+          ],
+          "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+          "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+          "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+          "createdAt": "2026-12-22T13:20:56.926Z",
+          "finishedAt": "2026-12-22T13:23:12.529Z",
+          "invalidatedAt": "2026-12-22T13:23:12.549Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "e52f2449-2ebb-4ffd-aa77-91f89e75fb9c",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 f25428e608c1ff9fe4dad91e82a66f61d967f556은 수정이 필요합니다. 작업자의 집중 테스트 14개는 통과했지만 인증 토큰 경로와 저널 복구 등에 결함이 남아 있습니다. 새 네이티브 빌드의 일치 검사와 최종 게이트는 조정자가 수행해야 합니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-cli.mjs:94",
+              "message": "T029: Node의 --use-env-proxy가 켜져 있고 HTTP_PROXY가 제어 주소에 적용되면, fetch가 로컬 요청을 프록시로 보내므로 평문 x-gusta-local 토큰이 프록시에 노출될 수 있습니다. 격리 검사에서도 127.0.0.1:4600 대신 프록시 포트로 연결이 시도됐습니다. 프록시가 제어 리스너에도 접근할 수 있다면 토큰으로 페어링 없이 로컬 경로를 호출할 수 있습니다. 프록시 설정을 우회하는 직접 연결로 수정하고, 프록시가 켜져도 토큰이 전달되지 않는지 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:118",
+              "message": "T029: append가 JSON 객체 전체를 쓴 뒤 마지막 개행을 쓰지 못하고, 손상된 끝을 truncate하는 작업도 실패하면 since가 개행 없는 레코드를 성공한 이벤트로 반환합니다. 격리 재현에서 실패한 이벤트와 다음 재시도의 서로 다른 데이터가 모두 id 2로 관찰됐습니다. 미완성 마지막 줄을 재생하지 않도록 수정하고, 쓰기와 truncate가 함께 실패한 뒤 재시도하는 경우를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-cli.mjs:94",
+              "message": "T029: T031이 허용하는 hyper-port=6000, 6667 또는 10080에서는 Node fetch가 요청을 보내기 전에 bad port 오류를 내므로 status, pair 등의 로컬 명령을 사용할 수 없습니다. 허용된 1024–65535 범위의 포트에서 로컬 호출이 동작하도록 수정하고 해당 경계를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-cli.mjs:70",
+              "message": "T029: 태스크는 loopback 제어 포트를 요구하지만 구현은 실제 바인딩 IP로 전환하고 serverFile.control.host에 IP 리터럴을 요구합니다. T031은 hyper-bind=localhost도 허용하며 T032 명세에는 확인된 IP를 파일에 기록해야 한다는 요구가 없어, T032가 유효한 hostname을 기록하면 로컬 명령이 모두 거절됩니다. 기획 조정자가 T029와 T032의 주소·파일 계약을 정본에서 조정하고 hostname과 비루프백 바인딩을 검증하도록 인계하세요."
+            }
+          ],
+          "commit": "f25428e608c1ff9fe4dad91e82a66f61d967f556",
+          "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+          "submissionId": "ec6a7ac4-fbd5-46a6-ab30-737e1c18812b",
+          "createdAt": "2026-12-22T13:24:26.442Z",
+          "finishedAt": "2026-12-22T13:27:08.541Z",
+          "invalidatedAt": "2026-12-22T13:27:08.562Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "2b9b1d2c-6b74-47ca-9da1-eac0e50548f1",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 커밋 da4f6841786162c5350f941416f43c2c2e277d28은 토큰 노출과 저널 복구 결함 때문에 수정이 필요합니다. 작업자가 기록한 집중 테스트 17개는 통과했습니다. 새 네이티브 빌드의 일치 검사와 최종 관문은 조정자에게 남습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-cli.mjs:73",
+              "message": "T029: 서버 파일에 호스트 이름이 기록되고 서버 기동 후 DNS 결과나 localhost의 IPv4·IPv6 우선순위가 바뀌면, 재조회한 주소가 실제 리스너와 달라도 평문 로컬 토큰을 전송합니다. 격리된 가짜 조회와 전송으로 다른 주소에 토큰이 전달되는 것을 확인했습니다. 토큰을 받은 프로세스가 제어 서버에도 접근할 수 있으면 페어링 없이 로컬 경로를 호출할 수 있습니다. 기획 조정자가 T029와 T032의 주소·파일 계약을 확정하고 실제 바인딩된 주소에만 토큰을 보내도록 보장하며, 주소가 바뀐 경우를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:52",
+              "message": "T029: 저널 파일을 회전할 때 writeFileSync가 완전한 이벤트와 개행을 쓴 뒤 파일 닫기 오류를 내면, 현재 인스턴스는 실패한 이벤트를 감추지만 파일은 남습니다. 재열면 복구가 이를 성공한 이벤트로 재생합니다. 메모리 파일 시스템 재현에서 실패한 id 2가 재생됐고 재시도는 id 3을 받았습니다. 실패한 회전 파일을 안전하게 정리하거나 커밋 여부를 기록하고, 완전한 줄을 쓴 후 실패한 경우의 재열기를 검증하세요."
+            }
+          ],
+          "commit": "da4f6841786162c5350f941416f43c2c2e277d28",
+          "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+          "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
+          "createdAt": "2026-12-22T13:28:20.861Z",
+          "finishedAt": "2026-12-22T13:30:42.260Z",
+          "invalidatedAt": "2026-12-22T13:30:42.281Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T029",
-          "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
-          "at": "2026-12-22T13:20:56.399Z",
+          "commit": "da4f6841786162c5350f941416f43c2c2e277d28",
+          "at": "2026-12-22T13:28:20.385Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T13:20:56.187Z",
-              "finishedAt": "2026-12-22T13:20:56.264Z"
+              "startedAt": "2026-12-22T13:28:20.183Z",
+              "finishedAt": "2026-12-22T13:28:20.258Z"
             }
           ]
         }
@@ -309,8 +417,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T13:20:56.187Z",
-          "finishedAt": "2026-12-22T13:20:56.264Z"
+          "startedAt": "2026-12-22T13:28:20.183Z",
+          "finishedAt": "2026-12-22T13:28:20.258Z"
         }
       ]
     },
@@ -334,6 +442,9 @@
       "submittedBase": "a761ec563840dc57632a82072219810d21477b63",
       "submissionId": "2ecb819d-8b74-4e48-843e-a109f54d3c02",
       "submittedAt": "2026-12-22T13:19:21.235Z",
+      "integratedCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+      "integratedAt": "2026-12-22T13:23:00.474Z",
+      "cleanedAt": "2026-12-22T13:30:43.124Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -387,6 +498,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-22T13:19:20.961Z",
           "finishedAt": "2026-12-22T13:19:21.034Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T13:22:56.869Z",
+          "finishedAt": "2026-12-22T13:23:00.107Z"
         }
       ]
     },
@@ -1208,6 +1326,1045 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 126,
+      "at": "2026-12-22T13:23:00.270Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T13:22:56.869Z",
+            "finishedAt": "2026-12-22T13:23:00.107Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 127,
+      "at": "2026-12-22T13:23:00.474Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+        "integratedAt": "2026-12-22T13:23:00.474Z"
+      }
+    },
+    {
+      "sequence": 128,
+      "at": "2026-12-22T13:23:12.529Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator.",
+        "review": {
+          "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-cli.mjs:84",
+              "message": "T029: When T032 binds the control server to a non-loopback address, as the settings permit, this call still sends the live local token to 127.0.0.1. Commands fail, or disclose the token to another process listening on that port; T032’s specified local routes accept that token. Have the planning coordinator reconcile the T029/T032 local-endpoint contract, then verify non-loopback binding and an occupied loopback port without exposing the token."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:48",
+              "message": "T029: If creating a rotated journal file fails before the file exists, such as on ENOSPC, its name remains in the in-memory file list. A subsequent replay from an earlier id then fails with ENOENT even though the earlier events are intact. Roll back the new file entry on failure and verify replay remains available after a failed rotation."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:81",
+              "message": "T029: If deleting an old file during retention fails, append has already written the new event and advanced its id, but it removes the old file from the in-memory list and throws before notifying subscribers. Live clients miss the written event, and replay differs after reopening. Preserve consistent file tracking and delivery when deletion fails; verify that failure path."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:70",
+              "message": "T029: A subscriber that throws a non-Error value such as null makes process.emitWarning throw. The delivery flag then stays set, so that event and every later event are persisted without reaching the remaining subscribers. Safely handle arbitrary thrown values and reset delivery state; verify that later events still arrive in order."
+            }
+          ],
+          "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+          "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+          "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+          "createdAt": "2026-12-22T13:20:56.926Z",
+          "finishedAt": "2026-12-22T13:23:12.529Z"
+        }
+      }
+    },
+    {
+      "sequence": 129,
+      "at": "2026-12-22T13:23:12.532Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "3a389380-4140-4336-a929-aa11a3ae528e",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:20:57.235Z",
+          "finishedAt": "2026-12-22T13:23:12.532Z",
+          "error": null,
+          "summary": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator."
+        }
+      }
+    },
+    {
+      "sequence": 130,
+      "at": "2026-12-22T13:23:12.549Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
+            "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-cli.mjs:84",
+                "message": "T029: When T032 binds the control server to a non-loopback address, as the settings permit, this call still sends the live local token to 127.0.0.1. Commands fail, or disclose the token to another process listening on that port; T032’s specified local routes accept that token. Have the planning coordinator reconcile the T029/T032 local-endpoint contract, then verify non-loopback binding and an occupied loopback port without exposing the token."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:48",
+                "message": "T029: If creating a rotated journal file fails before the file exists, such as on ENOSPC, its name remains in the in-memory file list. A subsequent replay from an earlier id then fails with ENOENT even though the earlier events are intact. Roll back the new file entry on failure and verify replay remains available after a failed rotation."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:81",
+                "message": "T029: If deleting an old file during retention fails, append has already written the new event and advanced its id, but it removes the old file from the in-memory list and throws before notifying subscribers. Live clients miss the written event, and replay differs after reopening. Preserve consistent file tracking and delivery when deletion fails; verify that failure path."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:70",
+                "message": "T029: A subscriber that throws a non-Error value such as null makes process.emitWarning throw. The delivery flag then stays set, so that event and every later event are persisted without reaching the remaining subscribers. Safely handle arbitrary thrown values and reset delivery state; verify that later events still arrive in order."
+              }
+            ],
+            "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+            "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+            "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+            "createdAt": "2026-12-22T13:20:56.926Z",
+            "finishedAt": "2026-12-22T13:23:12.529Z",
+            "invalidatedAt": "2026-12-22T13:23:12.549Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 131,
+      "at": "2026-12-22T13:23:12.708Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8bf9877a-bdf3-4339-9f66-a9853a1f29b5",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:23:12.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 132,
+      "at": "2026-12-22T13:23:12.712Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8bf9877a-bdf3-4339-9f66-a9853a1f29b5",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T13:23:12.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 133,
+      "at": "2026-12-22T13:24:25.396Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 134,
+      "at": "2026-12-22T13:24:25.637Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 135,
+      "at": "2026-12-22T13:24:25.656Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 136,
+      "at": "2026-12-22T13:24:26.049Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+        "submissionId": "ec6a7ac4-fbd5-46a6-ab30-737e1c18812b",
+        "submittedAt": "2026-12-22T13:24:26.049Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "641 changed lines (limit 300)",
+            "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+            "review paths: src/hyper-contract.json",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 641,
+          "files": 7
+        },
+        "steps": [
+          {
+            "taskId": "T029",
+            "commit": "f25428e608c1ff9fe4dad91e82a66f61d967f556",
+            "at": "2026-12-22T13:24:25.972Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:24:25.772Z",
+                "finishedAt": "2026-12-22T13:24:25.847Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:24:25.772Z",
+            "finishedAt": "2026-12-22T13:24:25.847Z"
+          }
+        ],
+        "verifiedCommit": "f25428e608c1ff9fe4dad91e82a66f61d967f556"
+      }
+    },
+    {
+      "sequence": 137,
+      "at": "2026-12-22T13:24:26.051Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "8bf9877a-bdf3-4339-9f66-a9853a1f29b5",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:23:12.708Z",
+          "finishedAt": "2026-12-22T13:24:26.051Z",
+          "error": null,
+          "summary": "T029 리뷰 지적 4건을 고치고 실패 경로마다 테스트를 더했습니다. lint와 해당 테스트 14개가 통과했습니다.\n\n- P1 토큰 노출: `callLocal`은 이제 서버 파일의 `control`에 적힌 실제 바인딩 주소로만 토큰을 보냅니다. 호스트 이름이나 와일드카드 주소면 요청을 보내지 않고 거절합니다. 바인딩 주소가 loopback이 아니고 같은 포트를 loopback의 다른 프로세스가 쓰는 경우를 가짜 fetch로 확인했습니다.\n- P2 회전 실패: 새 저널 파일은 첫 이벤트를 쓴 뒤에만 목록에 넣습니다. 쓰기가 실패해도 이전 이벤트를 다시 읽을 수 있고, 남은 반쪽 줄은 다음 쓰기 전에 지웁니다.\n- P2 삭제 실패: 오래된 파일을 지우지 못하면 경고만 하고 파일을 목록에 남겨 다음 추가 때 다시 시도합니다. 구독자 전달은 계속됩니다.\n- P2 구독자 예외: null이나 Symbol 등 어떤 값을 던져도 이후 이벤트가 순서대로 전달됩니다.\n\nT032에서 맞출 계약:\n- T029 구현 메모에는 \"loopback control port\"라고 적혀 있지만, T031의 `hyper-bind`는 다른 주소도 허용하므로 서버 파일의 주소를 따르게 했습니다.\n- T032는 `hyper-bind` 문자열이 아니라 `server.address()`의 IP와 포트를 `control`에 기록하고, 그 주소를 `Host`로 받아야 합니다. 이 내용은 `src/hyper-contract.mjs` 주석과 태스크 result에 적었습니다.\n\n남은 한계:\n- 실제 비-loopback 리스너와 서버 쪽 토큰 거절은 T032에서 확인해야 합니다.\n- 새로 빌드한 엔진으로 `test/native.test.mjs`의 일치 사례를 돌리는 일과 `npm run check`는 하지 않았고 최종 관문에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 138,
+      "at": "2026-12-22T13:24:26.442Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "e52f2449-2ebb-4ffd-aa77-91f89e75fb9c",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "reviewing",
+          "commit": "f25428e608c1ff9fe4dad91e82a66f61d967f556",
+          "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+          "submissionId": "ec6a7ac4-fbd5-46a6-ab30-737e1c18812b",
+          "createdAt": "2026-12-22T13:24:26.442Z"
+        }
+      }
+    },
+    {
+      "sequence": 139,
+      "at": "2026-12-22T13:24:26.742Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "626b4490-c566-4944-8c42-2024a84e0d54",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:24:26.742Z"
+        }
+      }
+    },
+    {
+      "sequence": 140,
+      "at": "2026-12-22T13:24:26.746Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "626b4490-c566-4944-8c42-2024a84e0d54",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T13:24:26.742Z"
+        }
+      }
+    },
+    {
+      "sequence": 141,
+      "at": "2026-12-22T13:27:08.541Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "커밋 f25428e608c1ff9fe4dad91e82a66f61d967f556은 수정이 필요합니다. 작업자의 집중 테스트 14개는 통과했지만 인증 토큰 경로와 저널 복구 등에 결함이 남아 있습니다. 새 네이티브 빌드의 일치 검사와 최종 게이트는 조정자가 수행해야 합니다.",
+        "review": {
+          "id": "e52f2449-2ebb-4ffd-aa77-91f89e75fb9c",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 f25428e608c1ff9fe4dad91e82a66f61d967f556은 수정이 필요합니다. 작업자의 집중 테스트 14개는 통과했지만 인증 토큰 경로와 저널 복구 등에 결함이 남아 있습니다. 새 네이티브 빌드의 일치 검사와 최종 게이트는 조정자가 수행해야 합니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-cli.mjs:94",
+              "message": "T029: Node의 --use-env-proxy가 켜져 있고 HTTP_PROXY가 제어 주소에 적용되면, fetch가 로컬 요청을 프록시로 보내므로 평문 x-gusta-local 토큰이 프록시에 노출될 수 있습니다. 격리 검사에서도 127.0.0.1:4600 대신 프록시 포트로 연결이 시도됐습니다. 프록시가 제어 리스너에도 접근할 수 있다면 토큰으로 페어링 없이 로컬 경로를 호출할 수 있습니다. 프록시 설정을 우회하는 직접 연결로 수정하고, 프록시가 켜져도 토큰이 전달되지 않는지 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:118",
+              "message": "T029: append가 JSON 객체 전체를 쓴 뒤 마지막 개행을 쓰지 못하고, 손상된 끝을 truncate하는 작업도 실패하면 since가 개행 없는 레코드를 성공한 이벤트로 반환합니다. 격리 재현에서 실패한 이벤트와 다음 재시도의 서로 다른 데이터가 모두 id 2로 관찰됐습니다. 미완성 마지막 줄을 재생하지 않도록 수정하고, 쓰기와 truncate가 함께 실패한 뒤 재시도하는 경우를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-cli.mjs:94",
+              "message": "T029: T031이 허용하는 hyper-port=6000, 6667 또는 10080에서는 Node fetch가 요청을 보내기 전에 bad port 오류를 내므로 status, pair 등의 로컬 명령을 사용할 수 없습니다. 허용된 1024–65535 범위의 포트에서 로컬 호출이 동작하도록 수정하고 해당 경계를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-cli.mjs:70",
+              "message": "T029: 태스크는 loopback 제어 포트를 요구하지만 구현은 실제 바인딩 IP로 전환하고 serverFile.control.host에 IP 리터럴을 요구합니다. T031은 hyper-bind=localhost도 허용하며 T032 명세에는 확인된 IP를 파일에 기록해야 한다는 요구가 없어, T032가 유효한 hostname을 기록하면 로컬 명령이 모두 거절됩니다. 기획 조정자가 T029와 T032의 주소·파일 계약을 정본에서 조정하고 hostname과 비루프백 바인딩을 검증하도록 인계하세요."
+            }
+          ],
+          "commit": "f25428e608c1ff9fe4dad91e82a66f61d967f556",
+          "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+          "submissionId": "ec6a7ac4-fbd5-46a6-ab30-737e1c18812b",
+          "createdAt": "2026-12-22T13:24:26.442Z",
+          "finishedAt": "2026-12-22T13:27:08.541Z"
+        }
+      }
+    },
+    {
+      "sequence": 142,
+      "at": "2026-12-22T13:27:08.544Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "626b4490-c566-4944-8c42-2024a84e0d54",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:24:26.742Z",
+          "finishedAt": "2026-12-22T13:27:08.544Z",
+          "error": null,
+          "summary": "커밋 f25428e608c1ff9fe4dad91e82a66f61d967f556은 수정이 필요합니다. 작업자의 집중 테스트 14개는 통과했지만 인증 토큰 경로와 저널 복구 등에 결함이 남아 있습니다. 새 네이티브 빌드의 일치 검사와 최종 게이트는 조정자가 수행해야 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 143,
+      "at": "2026-12-22T13:27:08.562Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
+            "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-cli.mjs:84",
+                "message": "T029: When T032 binds the control server to a non-loopback address, as the settings permit, this call still sends the live local token to 127.0.0.1. Commands fail, or disclose the token to another process listening on that port; T032’s specified local routes accept that token. Have the planning coordinator reconcile the T029/T032 local-endpoint contract, then verify non-loopback binding and an occupied loopback port without exposing the token."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:48",
+                "message": "T029: If creating a rotated journal file fails before the file exists, such as on ENOSPC, its name remains in the in-memory file list. A subsequent replay from an earlier id then fails with ENOENT even though the earlier events are intact. Roll back the new file entry on failure and verify replay remains available after a failed rotation."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:81",
+                "message": "T029: If deleting an old file during retention fails, append has already written the new event and advanced its id, but it removes the old file from the in-memory list and throws before notifying subscribers. Live clients miss the written event, and replay differs after reopening. Preserve consistent file tracking and delivery when deletion fails; verify that failure path."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:70",
+                "message": "T029: A subscriber that throws a non-Error value such as null makes process.emitWarning throw. The delivery flag then stays set, so that event and every later event are persisted without reaching the remaining subscribers. Safely handle arbitrary thrown values and reset delivery state; verify that later events still arrive in order."
+              }
+            ],
+            "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+            "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+            "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+            "createdAt": "2026-12-22T13:20:56.926Z",
+            "finishedAt": "2026-12-22T13:23:12.529Z",
+            "invalidatedAt": "2026-12-22T13:23:12.549Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "e52f2449-2ebb-4ffd-aa77-91f89e75fb9c",
+            "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 f25428e608c1ff9fe4dad91e82a66f61d967f556은 수정이 필요합니다. 작업자의 집중 테스트 14개는 통과했지만 인증 토큰 경로와 저널 복구 등에 결함이 남아 있습니다. 새 네이티브 빌드의 일치 검사와 최종 게이트는 조정자가 수행해야 합니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-cli.mjs:94",
+                "message": "T029: Node의 --use-env-proxy가 켜져 있고 HTTP_PROXY가 제어 주소에 적용되면, fetch가 로컬 요청을 프록시로 보내므로 평문 x-gusta-local 토큰이 프록시에 노출될 수 있습니다. 격리 검사에서도 127.0.0.1:4600 대신 프록시 포트로 연결이 시도됐습니다. 프록시가 제어 리스너에도 접근할 수 있다면 토큰으로 페어링 없이 로컬 경로를 호출할 수 있습니다. 프록시 설정을 우회하는 직접 연결로 수정하고, 프록시가 켜져도 토큰이 전달되지 않는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:118",
+                "message": "T029: append가 JSON 객체 전체를 쓴 뒤 마지막 개행을 쓰지 못하고, 손상된 끝을 truncate하는 작업도 실패하면 since가 개행 없는 레코드를 성공한 이벤트로 반환합니다. 격리 재현에서 실패한 이벤트와 다음 재시도의 서로 다른 데이터가 모두 id 2로 관찰됐습니다. 미완성 마지막 줄을 재생하지 않도록 수정하고, 쓰기와 truncate가 함께 실패한 뒤 재시도하는 경우를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-cli.mjs:94",
+                "message": "T029: T031이 허용하는 hyper-port=6000, 6667 또는 10080에서는 Node fetch가 요청을 보내기 전에 bad port 오류를 내므로 status, pair 등의 로컬 명령을 사용할 수 없습니다. 허용된 1024–65535 범위의 포트에서 로컬 호출이 동작하도록 수정하고 해당 경계를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-cli.mjs:70",
+                "message": "T029: 태스크는 loopback 제어 포트를 요구하지만 구현은 실제 바인딩 IP로 전환하고 serverFile.control.host에 IP 리터럴을 요구합니다. T031은 hyper-bind=localhost도 허용하며 T032 명세에는 확인된 IP를 파일에 기록해야 한다는 요구가 없어, T032가 유효한 hostname을 기록하면 로컬 명령이 모두 거절됩니다. 기획 조정자가 T029와 T032의 주소·파일 계약을 정본에서 조정하고 hostname과 비루프백 바인딩을 검증하도록 인계하세요."
+              }
+            ],
+            "commit": "f25428e608c1ff9fe4dad91e82a66f61d967f556",
+            "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+            "submissionId": "ec6a7ac4-fbd5-46a6-ab30-737e1c18812b",
+            "createdAt": "2026-12-22T13:24:26.442Z",
+            "finishedAt": "2026-12-22T13:27:08.541Z",
+            "invalidatedAt": "2026-12-22T13:27:08.562Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 144,
+      "at": "2026-12-22T13:27:08.731Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9e29abac-f48b-4997-8e1c-0e46b01de202",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:27:08.731Z"
+        }
+      }
+    },
+    {
+      "sequence": 145,
+      "at": "2026-12-22T13:27:08.736Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9e29abac-f48b-4997-8e1c-0e46b01de202",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T13:27:08.731Z"
+        }
+      }
+    },
+    {
+      "sequence": 146,
+      "at": "2026-12-22T13:28:19.765Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 147,
+      "at": "2026-12-22T13:28:20.001Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 148,
+      "at": "2026-12-22T13:28:20.018Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 149,
+      "at": "2026-12-22T13:28:20.466Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
+        "submittedAt": "2026-12-22T13:28:20.466Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "726 changed lines (limit 300)",
+            "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+            "review paths: src/hyper-contract.json",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 726,
+          "files": 7
+        },
+        "steps": [
+          {
+            "taskId": "T029",
+            "commit": "da4f6841786162c5350f941416f43c2c2e277d28",
+            "at": "2026-12-22T13:28:20.385Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:28:20.183Z",
+                "finishedAt": "2026-12-22T13:28:20.258Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:28:20.183Z",
+            "finishedAt": "2026-12-22T13:28:20.258Z"
+          }
+        ],
+        "verifiedCommit": "da4f6841786162c5350f941416f43c2c2e277d28"
+      }
+    },
+    {
+      "sequence": 150,
+      "at": "2026-12-22T13:28:20.470Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "9e29abac-f48b-4997-8e1c-0e46b01de202",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:27:08.731Z",
+          "finishedAt": "2026-12-22T13:28:20.470Z",
+          "error": null,
+          "summary": "T029 2차 리뷰 지적 4건 중 코드 결함 3건을 고쳤습니다. 주소 계약 건은 코드가 두 기록 방식을 모두 받게 했고, 정본 문구 조정은 기획 조정자에게 넘깁니다. `vibe check --tier task`에서 lint와 해당 테스트 17개가 통과했습니다.\n\n- P1 프록시 토큰 노출: `callLocal`이 전역 fetch 대신 `node:http`로 제어 주소에 직접 연결합니다. 프록시 환경변수를 켠 별도 프로세스에서 실제 리스너로 확인했고, 프록시에는 요청이 가지 않았습니다. 같은 환경에서 전역 fetch는 프록시로 가는 것도 확인했습니다.\n- P2 실패한 이벤트 재생: `since`는 저장에 성공한 범위까지만 읽습니다. 개행 쓰기와 truncate가 함께 실패한 뒤 재시도해도 id 2는 재시도한 이벤트 하나뿐입니다.\n- P2 막힌 포트: 전역 fetch가 거절하는 포트(6000, 6667, 10080)도 호출할 수 있습니다. 세 포트 중 비어 있는 첫 포트에 실제 리스너를 띄워 확인했습니다.\n- P2 주소 계약: 서버 파일의 `control.host`가 IP든 호스트 이름이든 동작합니다. 이름은 서버가 바인딩할 때처럼 첫 번째로 조회된 주소만 씁니다. `localhost`는 실제 리스너로, 비루프백 주소는 가짜 전송으로만 확인했습니다.\n\n기획 조정자에게 인계:\n- T029 구현 메모의 \"loopback control port\" 문구는 T031이 허용하는 `hyper-bind` 값과 맞지 않습니다. 워커는 태스크 계약을 고칠 수 없어 result에 적어 두었습니다.\n- T032는 `server.address()`의 IP를 기록하는 편이 가장 정확하지만, `hyper-bind` 이름을 기록해도 로컬 명령은 동작합니다.\n\n남은 한계:\n- 실제 비루프백 리스너와 서버 쪽 토큰 거절은 T032에서 확인해야 합니다.\n- 새로 빌드한 엔진으로 `test/native.test.mjs`의 일치 사례를 돌리는 일과 `npm run check`는 하지 않았고 최종 관문에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 151,
+      "at": "2026-12-22T13:28:20.861Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "2b9b1d2c-6b74-47ca-9da1-eac0e50548f1",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "reviewing",
+          "commit": "da4f6841786162c5350f941416f43c2c2e277d28",
+          "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+          "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
+          "createdAt": "2026-12-22T13:28:20.861Z"
+        }
+      }
+    },
+    {
+      "sequence": 152,
+      "at": "2026-12-22T13:28:21.162Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2377618e-17b8-4ba1-a0d8-8b0f0e9bbb7c",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:28:21.162Z"
+        }
+      }
+    },
+    {
+      "sequence": 153,
+      "at": "2026-12-22T13:28:21.165Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2377618e-17b8-4ba1-a0d8-8b0f0e9bbb7c",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T13:28:21.162Z"
+        }
+      }
+    },
+    {
+      "sequence": 154,
+      "at": "2026-12-22T13:30:42.260Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T029 커밋 da4f6841786162c5350f941416f43c2c2e277d28은 토큰 노출과 저널 복구 결함 때문에 수정이 필요합니다. 작업자가 기록한 집중 테스트 17개는 통과했습니다. 새 네이티브 빌드의 일치 검사와 최종 관문은 조정자에게 남습니다.",
+        "review": {
+          "id": "2b9b1d2c-6b74-47ca-9da1-eac0e50548f1",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 커밋 da4f6841786162c5350f941416f43c2c2e277d28은 토큰 노출과 저널 복구 결함 때문에 수정이 필요합니다. 작업자가 기록한 집중 테스트 17개는 통과했습니다. 새 네이티브 빌드의 일치 검사와 최종 관문은 조정자에게 남습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-cli.mjs:73",
+              "message": "T029: 서버 파일에 호스트 이름이 기록되고 서버 기동 후 DNS 결과나 localhost의 IPv4·IPv6 우선순위가 바뀌면, 재조회한 주소가 실제 리스너와 달라도 평문 로컬 토큰을 전송합니다. 격리된 가짜 조회와 전송으로 다른 주소에 토큰이 전달되는 것을 확인했습니다. 토큰을 받은 프로세스가 제어 서버에도 접근할 수 있으면 페어링 없이 로컬 경로를 호출할 수 있습니다. 기획 조정자가 T029와 T032의 주소·파일 계약을 확정하고 실제 바인딩된 주소에만 토큰을 보내도록 보장하며, 주소가 바뀐 경우를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-journal.mjs:52",
+              "message": "T029: 저널 파일을 회전할 때 writeFileSync가 완전한 이벤트와 개행을 쓴 뒤 파일 닫기 오류를 내면, 현재 인스턴스는 실패한 이벤트를 감추지만 파일은 남습니다. 재열면 복구가 이를 성공한 이벤트로 재생합니다. 메모리 파일 시스템 재현에서 실패한 id 2가 재생됐고 재시도는 id 3을 받았습니다. 실패한 회전 파일을 안전하게 정리하거나 커밋 여부를 기록하고, 완전한 줄을 쓴 후 실패한 경우의 재열기를 검증하세요."
+            }
+          ],
+          "commit": "da4f6841786162c5350f941416f43c2c2e277d28",
+          "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+          "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
+          "createdAt": "2026-12-22T13:28:20.861Z",
+          "finishedAt": "2026-12-22T13:30:42.260Z"
+        }
+      }
+    },
+    {
+      "sequence": 155,
+      "at": "2026-12-22T13:30:42.264Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "2377618e-17b8-4ba1-a0d8-8b0f0e9bbb7c",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:28:21.162Z",
+          "finishedAt": "2026-12-22T13:30:42.264Z",
+          "error": null,
+          "summary": "T029 커밋 da4f6841786162c5350f941416f43c2c2e277d28은 토큰 노출과 저널 복구 결함 때문에 수정이 필요합니다. 작업자가 기록한 집중 테스트 17개는 통과했습니다. 새 네이티브 빌드의 일치 검사와 최종 관문은 조정자에게 남습니다."
+        }
+      }
+    },
+    {
+      "sequence": 156,
+      "at": "2026-12-22T13:30:42.281Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
+            "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-cli.mjs:84",
+                "message": "T029: When T032 binds the control server to a non-loopback address, as the settings permit, this call still sends the live local token to 127.0.0.1. Commands fail, or disclose the token to another process listening on that port; T032’s specified local routes accept that token. Have the planning coordinator reconcile the T029/T032 local-endpoint contract, then verify non-loopback binding and an occupied loopback port without exposing the token."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:48",
+                "message": "T029: If creating a rotated journal file fails before the file exists, such as on ENOSPC, its name remains in the in-memory file list. A subsequent replay from an earlier id then fails with ENOENT even though the earlier events are intact. Roll back the new file entry on failure and verify replay remains available after a failed rotation."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:81",
+                "message": "T029: If deleting an old file during retention fails, append has already written the new event and advanced its id, but it removes the old file from the in-memory list and throws before notifying subscribers. Live clients miss the written event, and replay differs after reopening. Preserve consistent file tracking and delivery when deletion fails; verify that failure path."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:70",
+                "message": "T029: A subscriber that throws a non-Error value such as null makes process.emitWarning throw. The delivery flag then stays set, so that event and every later event are persisted without reaching the remaining subscribers. Safely handle arbitrary thrown values and reset delivery state; verify that later events still arrive in order."
+              }
+            ],
+            "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+            "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+            "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+            "createdAt": "2026-12-22T13:20:56.926Z",
+            "finishedAt": "2026-12-22T13:23:12.529Z",
+            "invalidatedAt": "2026-12-22T13:23:12.549Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "e52f2449-2ebb-4ffd-aa77-91f89e75fb9c",
+            "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 f25428e608c1ff9fe4dad91e82a66f61d967f556은 수정이 필요합니다. 작업자의 집중 테스트 14개는 통과했지만 인증 토큰 경로와 저널 복구 등에 결함이 남아 있습니다. 새 네이티브 빌드의 일치 검사와 최종 게이트는 조정자가 수행해야 합니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-cli.mjs:94",
+                "message": "T029: Node의 --use-env-proxy가 켜져 있고 HTTP_PROXY가 제어 주소에 적용되면, fetch가 로컬 요청을 프록시로 보내므로 평문 x-gusta-local 토큰이 프록시에 노출될 수 있습니다. 격리 검사에서도 127.0.0.1:4600 대신 프록시 포트로 연결이 시도됐습니다. 프록시가 제어 리스너에도 접근할 수 있다면 토큰으로 페어링 없이 로컬 경로를 호출할 수 있습니다. 프록시 설정을 우회하는 직접 연결로 수정하고, 프록시가 켜져도 토큰이 전달되지 않는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:118",
+                "message": "T029: append가 JSON 객체 전체를 쓴 뒤 마지막 개행을 쓰지 못하고, 손상된 끝을 truncate하는 작업도 실패하면 since가 개행 없는 레코드를 성공한 이벤트로 반환합니다. 격리 재현에서 실패한 이벤트와 다음 재시도의 서로 다른 데이터가 모두 id 2로 관찰됐습니다. 미완성 마지막 줄을 재생하지 않도록 수정하고, 쓰기와 truncate가 함께 실패한 뒤 재시도하는 경우를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-cli.mjs:94",
+                "message": "T029: T031이 허용하는 hyper-port=6000, 6667 또는 10080에서는 Node fetch가 요청을 보내기 전에 bad port 오류를 내므로 status, pair 등의 로컬 명령을 사용할 수 없습니다. 허용된 1024–65535 범위의 포트에서 로컬 호출이 동작하도록 수정하고 해당 경계를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-cli.mjs:70",
+                "message": "T029: 태스크는 loopback 제어 포트를 요구하지만 구현은 실제 바인딩 IP로 전환하고 serverFile.control.host에 IP 리터럴을 요구합니다. T031은 hyper-bind=localhost도 허용하며 T032 명세에는 확인된 IP를 파일에 기록해야 한다는 요구가 없어, T032가 유효한 hostname을 기록하면 로컬 명령이 모두 거절됩니다. 기획 조정자가 T029와 T032의 주소·파일 계약을 정본에서 조정하고 hostname과 비루프백 바인딩을 검증하도록 인계하세요."
+              }
+            ],
+            "commit": "f25428e608c1ff9fe4dad91e82a66f61d967f556",
+            "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+            "submissionId": "ec6a7ac4-fbd5-46a6-ab30-737e1c18812b",
+            "createdAt": "2026-12-22T13:24:26.442Z",
+            "finishedAt": "2026-12-22T13:27:08.541Z",
+            "invalidatedAt": "2026-12-22T13:27:08.562Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "2b9b1d2c-6b74-47ca-9da1-eac0e50548f1",
+            "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T029 커밋 da4f6841786162c5350f941416f43c2c2e277d28은 토큰 노출과 저널 복구 결함 때문에 수정이 필요합니다. 작업자가 기록한 집중 테스트 17개는 통과했습니다. 새 네이티브 빌드의 일치 검사와 최종 관문은 조정자에게 남습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-cli.mjs:73",
+                "message": "T029: 서버 파일에 호스트 이름이 기록되고 서버 기동 후 DNS 결과나 localhost의 IPv4·IPv6 우선순위가 바뀌면, 재조회한 주소가 실제 리스너와 달라도 평문 로컬 토큰을 전송합니다. 격리된 가짜 조회와 전송으로 다른 주소에 토큰이 전달되는 것을 확인했습니다. 토큰을 받은 프로세스가 제어 서버에도 접근할 수 있으면 페어링 없이 로컬 경로를 호출할 수 있습니다. 기획 조정자가 T029와 T032의 주소·파일 계약을 확정하고 실제 바인딩된 주소에만 토큰을 보내도록 보장하며, 주소가 바뀐 경우를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-journal.mjs:52",
+                "message": "T029: 저널 파일을 회전할 때 writeFileSync가 완전한 이벤트와 개행을 쓴 뒤 파일 닫기 오류를 내면, 현재 인스턴스는 실패한 이벤트를 감추지만 파일은 남습니다. 재열면 복구가 이를 성공한 이벤트로 재생합니다. 메모리 파일 시스템 재현에서 실패한 id 2가 재생됐고 재시도는 id 3을 받았습니다. 실패한 회전 파일을 안전하게 정리하거나 커밋 여부를 기록하고, 완전한 줄을 쓴 후 실패한 경우의 재열기를 검증하세요."
+              }
+            ],
+            "commit": "da4f6841786162c5350f941416f43c2c2e277d28",
+            "baseCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+            "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
+            "createdAt": "2026-12-22T13:28:20.861Z",
+            "finishedAt": "2026-12-22T13:30:42.260Z",
+            "invalidatedAt": "2026-12-22T13:30:42.281Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 157,
+      "at": "2026-12-22T13:30:42.284Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "worker retry limit; inspect review findings"
+      }
+    },
+    {
+      "sequence": 158,
+      "at": "2026-12-22T13:30:42.757Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 159,
+      "at": "2026-12-22T13:30:43.124Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T13:30:43.124Z"
+      }
+    },
+    {
+      "sequence": 160,
+      "at": "2026-12-22T13:30:43.128Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T13:17:56.597Z",
+          "stoppedAt": "2026-12-22T13:30:43.128Z",
+          "dispatched": 9,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+              "role": "worker",
+              "error": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
+            },
+            {
+              "attempt": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+              "error": "worker retry limit"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
