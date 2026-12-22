@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chat1222 | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T08:03Z | 2026-12-22T10:21Z | T026 | gusta-session-start-chat1222-e5d64837 | ce7da04a8dc3 | 05dfc94ecfc9929e10ea8321 |
+| chat1222 | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T08:03Z | 2026-12-22T10:23Z | - | gusta-session-start-chat1222-e5d64837 | ce7da04a8dc3 | 05dfc94ecfc9929e10ea8321 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -43,8 +43,10 @@ gusta-kind: sessions
 | T022 | chat1222 | gusta-session-start-chat1222-e5d64837 | 91f936ce7d35 | 2026-12-22T10:05Z |
 | T023 | chat1222 | gusta-session-start-chat1222-e5d64837 | de4af76a111d | 2026-12-22T10:14Z |
 | T024 | chat1222 | gusta-session-start-chat1222-e5d64837 | 807346e4f8f7 | 2026-12-22T10:21Z |
+| T026 | chat1222 | gusta-session-start-chat1222-e5d64837 | ce7da04a8dc3 | 2026-12-22T10:23Z |
 
 ## log
+- 261222 T026 done
 - 261222 T024 done
 - 261222 T023 done
 - 261222 T022 done
@@ -64,4 +66,3 @@ gusta-kind: sessions
 - 261222 ideation chat-session-agents converted
 - 261222 gusta-update-ssot ARCH start
 - 261222 T014 done
-- 261222 T013 done
