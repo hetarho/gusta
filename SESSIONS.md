@@ -52,8 +52,11 @@ gusta-kind: sessions
 | T044 | work | work/hyper | e791969a8cf3 | 2026-12-22T15:11Z |
 | T045 | work | work/hyper | 4926751b8e48 | 2026-12-22T16:07Z |
 | T046 | work | work/hyper | 4926751b8e48 | 2026-12-22T16:07Z |
+| T040 | work | work/hyper | def7b6089c4b | 2026-12-22T16:28Z |
+| T041 | work | work/hyper | def7b6089c4b | 2026-12-22T16:28Z |
 
 ## log
+- 261222 T040 T041 integrated
 - 261222 T045 T046 integrated
 - 261222 T043 T044 integrated
 - 261222 T032 T033 integrated
@@ -73,4 +76,3 @@ gusta-kind: sessions
 - 261222 gusta-create-ssot HYPER r1: 14 decisions, 0 open
 - 261222 gusta-create-ssot HYPER start
 - 261222 gusta-update-ssot ARCH r7: ARCH-2✎ ARCH-5✎ ARCH-17✎ separate web client
-- 261222 gusta-update-ssot ARCH r6: ARCH-1✎ ARCH-15✎ ARCH-16+ ARCH-17+
