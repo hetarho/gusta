@@ -111,7 +111,7 @@ test('shared skill hosts use their own interactive CLI and never replace a skill
   await run(['preference', '--set', 'orchestrator=codex'])
   assert.equal(JSON.parse((await run(['run', '--dry-run'])).stdout).skill, path.join('.agents', 'skills', 'gusta', 'SKILL.md'))
   await run(['preference', '--set', 'agents=agy'])
-  await assert.rejects(run(['preference', '--set', 'agents=google']))
+  await assert.rejects(run(['preference', '--set', 'agents=codex  # cut']))
   await run(['preference', '--set', 'agent-block=true'])
   const result = JSON.parse((await run(['agent-block', '--json'])).stdout)
   assert.deepEqual(result.files.map(file => file.path), ['AGENTS.md'])

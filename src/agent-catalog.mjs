@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { parseArgs, promisify } from 'node:util'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
-import { readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
+import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
+import { formatRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
+import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
 
@@ -189,12 +191,57 @@ export function buildCatalog(probes, agents = null) {
   return { tools, options, minContext, contextUnknown, conversation, permission }
 }
 
-// gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS list.
+// gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS policy text.
 export async function agentCatalog(options = {}, deps = {}) {
   const env = options.env ?? process.env, cwd = options.targetRoot ?? process.cwd()
   const call = deps.call ?? ((command, args) => run(command, args, { env: command === 'agy' ? agyEnvironment(env) : env, cwd }))
-  const value = deps.agents !== undefined ? deps.agents : (await readSettings(options)).values.agents
-  const agents = agentList(value)
+  const policy = deps.agents !== undefined ? resolvePolicy({ agents: deps.agents, route: deps.route }) : policyFromSettings((await readSettings(options)).settings)
   const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => [tool, await PROBES[tool](call)])))
-  return { schemaVersion: 1, modelRequests: 0, agents, unset: value === '?', ...buildCatalog(probes, agents) }
+  return { schemaVersion: 1, modelRequests: 0, agents: policy.tools, policy, ...buildCatalog(probes, policy.tools) }
+}
+
+const fail = (message, details) => { throw new SkillPackageError(message, details) }
+
+// Show the policy with its interpretation or, with `set`, write both settings in one change. The caller commits.
+export async function agentsPolicy({ set, tools, switchAt, ...scope } = {}) {
+  const read = async (changes) => {
+    const result = await vibeSettings({ ...scope, ...(changes ? { set: changes } : {}) })
+    if (!result.ok) fail(`${result.file} 값이 잘못됐습니다. /gusta config로 고치세요.`, result.errors)
+    return policyFromSettings(result.settings)
+  }
+  if (set === undefined) {
+    if (tools !== undefined || switchAt !== undefined) fail('--tools와 --switch는 --set과 함께 사용하세요.')
+    return { schemaVersion: 1, ...await read() }
+  }
+  const text = set.trim()
+  if (['', '?'].includes(text)) fail('정책 문장이나 도구 목록을 적으세요.')
+  let route = '-'
+  if (agentList(text)) {
+    if (tools !== undefined || switchAt !== undefined) fail('도구 목록은 그대로 해석하므로 --tools와 --switch를 받지 않습니다.')
+  } else {
+    const list = agentList(tools)
+    if (!list) fail(`정책 문장에는 해석이 필요합니다. --tools에 쓸 도구를 우선순위대로 적으세요 (${AGENT_TOOLS.join(',')}).`)
+    if (![undefined, '-'].includes(switchAt) && !/^(100|[1-9]\d?)$/.test(switchAt)) fail('--switch는 1~100 또는 -입니다.')
+    route = formatRoute({ tools: list, switchAt: [undefined, '-'].includes(switchAt) ? null : Number(switchAt) }, text)
+  }
+  const old = await read()
+  const { text: saved, ...interpretation } = await read([`agents=${text}`, `agents-route=${route}`])
+  return { schemaVersion: 1, old: old.text, new: saved, interpretation }
+}
+
+const interpreted = ({ tools, switchAt, source }) => `해석: ${tools.join(',')} · 사용량 전환 ${switchAt === null ? '없음' : `${switchAt}%`} · ${source}`
+
+// gusta agents policy [--set <text> [--tools <list>] [--switch <n|->]] [--global | --target <path>] [--json]
+export async function agentsPolicyCLI(args) {
+  let values
+  try {
+    const text = { type: 'string' }, flag = { type: 'boolean' }
+    values = parseArgs({ args, options: { set: text, tools: text, switch: text, target: text, global: flag, json: flag } }).values
+  } catch (error) { fail('gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->]] [--global | --target <경로>] [--json]', [error.message]) }
+  const { json, target, switch: switchAt, ...options } = values
+  const result = await agentsPolicy({ ...options, switchAt, ...(target === undefined ? {} : { targetRoot: target }) })
+  if (json) return process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+  process.stdout.write(options.set === undefined ? `${result.text}\n${interpreted(result)}\n`
+    : `정책: ${result.old} → ${result.new}\n${interpreted(result.interpretation)}\n`)
+  if (result.warning) process.stderr.write(`경고: ${result.warning}\n`)
 }

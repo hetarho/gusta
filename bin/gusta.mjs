@@ -37,6 +37,9 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta agents [--target <path>] [--json]
                                  설치된 AI 도구별 로그인·모델·에포트와 조합별 능력 점수·비용 순서, SETTINGS agents 허용 여부,
                                  gusta를 여는 대화에 맞는 모델 특성(속도·균형·성능)과 권한 모드 (모델 호출 없음)
+  gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->]] [--global | --target <path>] [--json]
+                                 agents 정책과 저장된 해석을 표시하거나 함께 저장. 도구 목록이 아닌 문장은 --tools 필요,
+                                 --switch를 빼면 사용량 전환 없음
   gusta lint [--target <path>] [--hints]
   gusta outdated [--target <path>]   설치 버전(lock)·실행 버전·npm 최신 버전 (JSON)
   gusta upgrade-context [--target <path>] [--offset <n>] [--limit <n> | --all] [--snapshot <sha256>] [--out <file>]
@@ -83,6 +86,8 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
                                           Start a session (${COORDINATORS.join(', ')})
   gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
   gusta agents [--json]                   Check installed tools and available models
+  gusta agents policy [--set <text> [--tools <list>] [--switch <n|->]] [--global] [--json]
+                                          Show the agents policy or save it with its interpretation
   gusta board [--json]                    Show tasks and dependencies
   gusta work --help                       Delegate tasks, review and integrate changes
   gusta list | validate [--allow-empty]   List or validate bundled skills
@@ -218,6 +223,7 @@ async function main() {
     return (await import('../src/config-cli.mjs')).runConfigCLI(command === 'help' ? ['--help'] : rawArgs, command !== 'preference')
   }
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
+  if (command === 'agents' && rawArgs[0] === 'policy') return (await import('../src/agent-catalog.mjs')).agentsPolicyCLI(rawArgs.slice(1))
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
   const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
   const t = translator(await readUiLanguage())
@@ -286,7 +292,8 @@ async function main() {
     if (options.json) printJSON(result)
     else {
       process.stdout.write(`터미널 조정자 선택 (orchestrator): ${result.coordinators.join(', ')}\n`)
-      process.stdout.write(`SETTINGS agents: ${result.agents?.join(',') ?? (result.unset ? '미정 (/gusta init)' : '-')}\n`)
+      process.stdout.write(`SETTINGS agents: ${result.policy.text}\n해석 (${result.policy.source}): ${result.agents.join(',')}\n`)
+      if (result.policy.warning) process.stdout.write(`경고: ${result.policy.warning}\n`)
       for (const tool of result.tools) {
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'
         process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}${tool.error ? `\t${tool.error}` : ''}\n`)

@@ -329,11 +329,11 @@ test('CLI: agent-block은 적용·--check·--remove·--json을, check는 설정�
 
 test('맡김: agent-block 미정은 status의 unset에만 나오고 preflight·반영을 막거나 파일을 쓰지 않는다', async (t) => {
   const { root } = await fixture(t, 1)
-  assert.deepEqual((await vibeStatus({ targetRoot: root })).settings.unset, ['land', 'version', 'agent-block', 'agents'])
+  assert.deepEqual((await vibeStatus({ targetRoot: root })).settings.unset, ['land', 'version', 'agent-block'])
   await vibeSettings({ root, set: ['land=current'] })
   await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'settings')
   const status = await vibeStatus({ targetRoot: root })
-  assert.deepEqual([status.settings.unset, status.route], [['version', 'agent-block', 'agents'], 'implementation'])
+  assert.deepEqual([status.settings.unset, status.route], [['version', 'agent-block'], 'implementation'])
   // Undecided agents stops autopilot (needs-init); a run that names its tool passes.
   const undecided = await vibePreflight({ targetRoot: root })
   assert.deepEqual([undecided.ok, undecided.reason, undecided.needsUser.map((check) => check.name)], [false, 'needs-init', ['agents']])

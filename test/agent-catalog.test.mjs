@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint } from '../src/agent-catalog.mjs'
+import { formatRoute } from '../src/agent-policy.mjs'
 
 const CLAUDE_HELP = `Usage: claude [options] [command] [prompt]
 
@@ -68,7 +69,7 @@ test('점수·비용: 계열 순위와 에포트 순위를 한 척도로, 비용
 test('카탈로그: 설치·버전·로그인·모델, 대체된 모델과 숨긴 모델은 제안하지 않고, 칸마다 알려진 모델·카탈로그 우선순위 하나', async () => {
   const call = fakeCall(BOTH)
   const result = await agentCatalog({}, { call, agents: 'codex,claude' })
-  assert.deepEqual([result.schemaVersion, result.modelRequests, result.agents, result.unset], [1, 0, ['codex', 'claude'], false])
+  assert.deepEqual([result.schemaVersion, result.modelRequests, result.agents, result.policy], [1, 0, ['codex', 'claude'], { text: 'codex,claude', tools: ['codex', 'claude'], switchAt: null, source: 'list' }])
   const [claude, codex] = result.tools
   assert.deepEqual({ ...claude, models: claude.models.map((entry) => [entry.model, entry.tier, entry.known, entry.inHelp]) }, {
     tool: 'claude', installed: true, version: '9.9.9 (Claude Code)', loggedIn: true, auth: 'claude.ai', allowed: true, status: 'ok',
@@ -123,10 +124,16 @@ test('대화 권한 추천은 설치된 도구마다 auto·bypass로 여는 말�
   assert.equal(sandboxHint(null), null)
 })
 
-test('카탈로그: agents 미정·목록 밖 도구는 allowed가 아니고, 미설치·출력을 못 읽은 도구는 추측 없이 표시한다', async () => {
-  const unset = await agentCatalog({}, { call: fakeCall(BOTH), agents: '?' })
-  assert.deepEqual([unset.agents, unset.unset, unset.minContext, unset.contextUnknown], [null, true, null, []])
-  assert.ok(unset.tools.every((tool) => tool.allowed === false) && unset.options.every((option) => option.allowed === false))
+test('카탈로그: allowed는 정책이 고른 도구를 따르고, 미설치·출력을 못 읽은 도구는 추측 없이 표시한다', async () => {
+  const byDefault = await agentCatalog({}, { call: fakeCall(BOTH), agents: '?' })
+  assert.deepEqual([byDefault.agents, byDefault.policy.source, 'unset' in byDefault], [['claude', 'codex', 'agy'], 'default', false])
+  assert.ok(byDefault.tools.every((tool) => tool.allowed) && byDefault.options.every((option) => option.allowed))
+  const text = 'Only codex writes code.'
+  const routed = await agentCatalog({}, { call: fakeCall(BOTH), agents: text, route: formatRoute({ tools: ['codex'], switchAt: 90 }, text) })
+  assert.deepEqual([routed.policy.source, routed.tools.filter((tool) => tool.allowed).map((tool) => tool.tool)], ['route', ['codex']])
+  const stale = await agentCatalog({}, { call: fakeCall(BOTH), agents: text })
+  assert.deepEqual([stale.policy.source, stale.agents], ['stale', ['claude', 'codex', 'agy']])
+  assert.match(stale.policy.warning, /기본 정책/)
   const claudeOnly = await agentCatalog({}, { call: fakeCall(BOTH), agents: 'claude' })
   assert.deepEqual([claudeOnly.minContext, claudeOnly.contextUnknown], [null, ['claude']])
   assert.deepEqual([...new Set(claudeOnly.options.filter((option) => option.allowed).map((option) => option.tool))], ['claude'])

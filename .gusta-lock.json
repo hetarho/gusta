@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
   "packageVersion": "0.24.6",
-  "installedAt": "2026-12-22T06:35:29.977Z",
+  "installedAt": "2026-12-22T08:06:00.447Z",
   "agents": [
     "claude",
     "shared"
@@ -22,7 +22,7 @@
       "sha256": "0e4499fbed6e5f9c2e440560a132cf9e0f63c506a5f5dbe005ae6e4e567bdaa2"
     },
     ".agents/gusta/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "a0b3d4458a9392cd68f39ee544e30d343c2ca9a6029416dae98aa6a23786738d"
+      "sha256": "626e090cdb6c175824b637d2e9360b536f89a454441af372757293ad6572f6ba"
     },
     ".agents/gusta/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"
@@ -328,7 +328,7 @@
       "sha256": "3d09e2a9687a17c52f4c64e2d590495450a50598c9b8816d1fceaadd0dab027e"
     },
     ".claude/skills/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "a0b3d4458a9392cd68f39ee544e30d343c2ca9a6029416dae98aa6a23786738d"
+      "sha256": "626e090cdb6c175824b637d2e9360b536f89a454441af372757293ad6572f6ba"
     },
     ".claude/skills/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"

@@ -1,0 +1,55 @@
+import { createHash } from 'node:crypto'
+import { AGENT_TOOLS } from './providers.mjs'
+
+// SETTINGS `agents` is the owner's policy text. `agents-route` is the interpretation the session
+// that saved the text wrote, so routing never needs a model call. Pure: callers pass the values in.
+export const DEFAULT_AGENTS_POLICY = "The session that started the conversation is the orchestrator. It starts suitable subagents from the signed-in tools whenever needed and mainly uses other tools once a tool's usage passes 90%."
+export const DEFAULT_ROUTE = Object.freeze({ tools: Object.freeze([...AGENT_TOOLS]), switchAt: 90 })
+export const MAX_POLICY_LENGTH = 600
+const STALE = 'agents 정책이 해석 없이 바뀌었습니다. 세션이 gusta agents policy --set으로 해석을 저장할 때까지 기본 정책으로 배정합니다.'
+
+// `claude,codex` = those tools only, in that order. null = not a comma list of known tools.
+export function agentList(value) {
+  if (typeof value !== 'string' || value === '?') return null
+  const list = value.split(',').map((item) => item.trim())
+  return list.length && list.every((item) => AGENT_TOOLS.includes(item)) && new Set(list).size === list.length ? list : null
+}
+
+// The policy in the rest of a SETTINGS line. Its note starts at two spaces and `#`, so the text may
+// hold a `#`. A tool list, `?` or nothing keeps the rule of the other keys: any `#` starts the note.
+export function policyValue(rest) {
+  const plain = rest.split('#')[0].trim()
+  return !plain || plain === '?' || agentList(plain) ? plain : rest.split(/\s{2,}#/)[0].trim()
+}
+// Only text that reads back unchanged from its SETTINGS line is accepted.
+export const acceptsPolicy = (value) => typeof value === 'string' && value.length > 0 && value.length <= MAX_POLICY_LENGTH &&
+  !/[\r\n]/.test(value) && policyValue(value) === value
+
+export const policyDigest = (text) => createHash('sha256').update(text.trim()).digest('hex').slice(0, 12)
+
+// `codex,claude switch:90 text:3f2a9c1be04d`. switch:- = no switch at a usage percentage.
+export function parseRoute(value) {
+  const match = typeof value === 'string' && value.match(/^([a-z,]+) switch:(-|100|[1-9]\d?) text:([0-9a-f]{12})$/)
+  const tools = match && agentList(match[1])
+  return tools ? { tools, switchAt: match[2] === '-' ? null : Number(match[2]), digest: match[3] } : null
+}
+export const formatRoute = ({ tools, switchAt }, text) => `${tools.join(',')} switch:${switchAt ?? '-'} text:${policyDigest(text)}`
+
+export function resolvePolicy({ agents, route } = {}) {
+  const text = typeof agents === 'string' && !['', '?'].includes(agents.trim()) ? agents.trim() : DEFAULT_AGENTS_POLICY
+  const list = agentList(text)
+  if (list) return { text, tools: list, switchAt: null, source: 'list' }
+  const saved = parseRoute(route)
+  if (saved?.digest === policyDigest(text)) return { text, tools: saved.tools, switchAt: saved.switchAt, source: 'route' }
+  const fallback = { text, tools: [...DEFAULT_ROUTE.tools], switchAt: DEFAULT_ROUTE.switchAt }
+  return text === DEFAULT_AGENTS_POLICY ? { ...fallback, source: 'default' } : { ...fallback, source: 'stale', warning: STALE }
+}
+
+// entries: readSettings().settings. A route saved in another place interprets another text.
+export function policyFromSettings(entries) {
+  const [agents, route] = ['agents', 'agents-route'].map((key) => entries.find((entry) => entry.key === key))
+  return resolvePolicy({ agents: agents?.value, route: route?.source === agents?.source ? route?.value : null })
+}
+
+// Changes whenever the policy or what it routes to changes.
+export const policyStamp = ({ source, text, tools, switchAt }) => `${source}:${policyDigest(text)}:${tools.join(',')}:${switchAt ?? '-'}`

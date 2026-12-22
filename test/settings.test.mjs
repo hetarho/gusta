@@ -4,6 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { SETTINGS, parseSettings, effectiveSettings, applySettings, readSetting, vibeSettings, branchPlan, permissionMode, agentList } from '../src/settings.mjs'
+import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
@@ -11,13 +12,13 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['agent-check-expiry', 'exclude', 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', '?', 'default'], ['orchestrator', 'off', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['agent-check-expiry', 'exclude', 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['orchestrator', 'off', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
   for (const value of ['?', '-', 'false', 'bad..name', 'HEAD']) assert.match(parseSettings(`# SETTINGS\n- coord: ${value}\n`).errors[0], /coord: .* \(<branch>\)/, value)
   assert.match(parseSettings('# SETTINGS\n- coord-push: off\n').errors[0], /coord-push: off \(true\|false\)/)
-  assert.deepEqual(effectiveSettings(null).unset, ['land', 'version', 'agent-block', 'agents'])
+  assert.deepEqual(effectiveSettings(null).unset, ['land', 'version', 'agent-block'])
   assert.deepEqual(effectiveSettings('# SETTINGS\n- land: current\n- agent-block: false\n- agents: claude\n').unset, ['version'])
   assert.deepEqual(effectiveSettings('# SETTINGS\n- land: current\n- version: off\n- agent-block: false\n- agents: codex,claude\n').unset, [])
   assert.deepEqual([SETTINGS.version.default, SETTINGS.version.required, SETTINGS.version.values], ['?', true, '?|off|auto'])
@@ -34,13 +35,21 @@ test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남
   assert.ok((await lintSpec({ targetRoot: root })).errors.some((error) => /SETTINGS.md: prune-branches: no/.test(error)))
 })
 
-test('agents: 미정이면 gusta-init이 묻고, claude·codex·agy의 중복 없는 쉼표 목록(순서=폴백 순서)만 받는다', async (t) => {
-  assert.deepEqual([SETTINGS.agents.default, SETTINGS.agents.required], ['?', true])
+test('agents: 기본 정책이 있어 미정이 되지 않고, 한 줄 정책이나 도구 목록을 받으며 줄에서 잘릴 글은 거절한다', async (t) => {
+  assert.deepEqual([SETTINGS.agents.default, SETTINGS.agents.required], [DEFAULT_AGENTS_POLICY, undefined])
+  assert.ok(!effectiveSettings('# SETTINGS\n- agents: ?\n').unset.includes('agents'))
   assert.deepEqual(['claude,codex', 'codex', ' codex , claude ', 'agy,claude', '?', 'gemini', 'google', 'claude,claude', 'claude,', ''].map(agentList), [['claude', 'codex'], ['codex'], ['codex', 'claude'], ['agy', 'claude'], null, null, null, null, null, null])
   assert.deepEqual(parseSettings('# SETTINGS\n- agents: codex,claude\n').values, { agents: 'codex,claude' })
-  for (const value of ['gemini', 'claude,claude', 'claude;codex']) assert.match(parseSettings(`# SETTINGS\n- agents: ${value}\n`).errors[0], /^agents: .* \(\?\|<claude,codex,agy in fallback order>\)$/, value)
+  // The note starts at two spaces and `#`; a tool list also ends at a single-space note.
+  assert.deepEqual(parseSettings('# SETTINGS\n- agents: Use codex #1, claude = 2  # note\n').values, { agents: 'Use codex #1, claude = 2' })
+  assert.deepEqual(parseSettings('# SETTINGS\n- agents: codex # note\n').values, { agents: 'codex' })
+  assert.match(parseSettings('# SETTINGS\n- agents:   # note\n').errors[0], /^agents: \(empty\)/)
+  for (const value of ['codex', 'codex switch:0 text:0123456789ab']) assert.match(parseSettings(`# SETTINGS\n- agents-route: ${value}\n`).errors[0], /^agents-route: /)
   const { root } = await fixture(t, 0)
-  await assert.rejects(vibeSettings({ targetRoot: root, set: ['agents=claude,gemini'] }), /agents 값은/)
+  for (const text of ['use codex\nthen claude', 'use codex  # first', 'x'.repeat(MAX_POLICY_LENGTH + 1)]) await assert.rejects(vibeSettings({ targetRoot: root, set: [`agents=${text}`] }), /agents 값은/)
+  const longest = 'x'.repeat(MAX_POLICY_LENGTH)
+  await vibeSettings({ targetRoot: root, set: [`agents=${longest}`] })
+  assert.equal(await readSetting({ targetRoot: root }, 'agents'), longest)
   const result = await vibeSettings({ targetRoot: root, set: ['agents=codex,claude'] })
   assert.deepEqual([result.changed, result.unset.includes('agents')], [['agents'], false])
   assert.match(await readFile(path.join(root, 'spec/SETTINGS.md'), 'utf8'), /^- agents: codex,claude {2}# /m)
@@ -104,7 +113,7 @@ test('브랜치 전략: SETTINGS가 우선이고, 없는 키만 예전 STATE cfg
   const legacy = effectiveSettings(null, state)
   assert.deepEqual(legacy.settings.filter((entry) => ['land', 'push', 'plan'].includes(entry.key)).map(({ key, value, source }) => [key, value, source]),
     [['land', 'next', 'legacy-cfg'], ['push', true, 'legacy-cfg'], ['plan', 'trunk', 'legacy-cfg']])
-  assert.deepEqual(legacy.unset, ['version', 'agent-block', 'agents']); assert.deepEqual(legacy.legacy, ['push', 'plan'])
+  assert.deepEqual(legacy.unset, ['version', 'agent-block']); assert.deepEqual(legacy.legacy, ['push', 'plan'])
   const chosen = effectiveSettings('# SETTINGS\n- land: current\n- push: false\n', state)
   assert.deepEqual(chosen.settings.filter((entry) => ['land', 'push'].includes(entry.key)).map(({ value, source }) => [value, source]), [['current', 'file'], [false, 'file']])
   const values = (text) => Object.fromEntries(effectiveSettings(text).settings.map((entry) => [entry.key, entry.value]))
@@ -238,7 +247,7 @@ test('전역 설정은 없는 키만 채운다. 명시한 false, ?, off와 이�
   const setting = key => report.settings.find(entry => entry.key === key)
   assert.deepEqual(['push', 'agents', 'orchestrator', 'plan', 'session-push', 'observe', 'auto-call'].map(key => [setting(key).value, setting(key).source]),
     [[false, 'file'], ['?', 'file'], ['off', 'file'], ['previous', 'legacy-cfg'], [false, 'global'], [true, 'global'], [true, 'default']])
-  assert.ok(report.unset.includes('agents'))
+  assert.ok(!report.unset.includes('agents'))
   assert.deepEqual(effectiveSettings(local, null, '# SETTINGS\n- push: broken\n').errors, [])
   const invalid = effectiveSettings('# SETTINGS\n- push: broken\n', null, inherited)
   assert.notEqual(invalid.settings.find(s => s.key === 'push').source, 'global')
@@ -287,7 +296,7 @@ test('gusta preference --global works outside projects, --unset restores inherit
   await global('--unset', 'agents', '--unset', 'orchestrator')
   assert.equal(read(await project(), 'orchestrator').source, 'default')
   assert.equal(read(await project(), 'orchestrator').value, 'off')
-  assert.ok((await project()).unset.includes('agents'))
+  assert.equal(read(await project(), 'agents').value, DEFAULT_AGENTS_POLICY)
 })
 
 test('each session resolves settings from its own STATE and respects the latest default branch', async t => {

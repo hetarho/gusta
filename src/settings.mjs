@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, isBranch } from './spec-format.mjs'
 import { AGENT_TOOLS, COORDINATORS, YAMMY_LEVELS } from './providers.mjs'
+import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, acceptsPolicy, agentList, parseRoute, policyValue } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
@@ -12,13 +13,7 @@ import { SkillPackageError } from './errors.mjs'
 // `?` marks a choice nobody made yet: gusta-init asks for it before work starts.
 const oneOf = (...values) => ({ values: values.join('|'), accepts: (value) => values.includes(value) })
 const branchOr = (...special) => ({ values: `${special.join('|')}|<branch>`, accepts: (value) => special.includes(value) || (isBranch(value) && !['true', 'false'].includes(value)) })
-// The AI tools gusta may run, in fallback order: `claude,codex`. null = undecided or invalid.
-export { AGENT_TOOLS, YAMMY_LEVELS }
-export function agentList(value) {
-  if (typeof value !== 'string' || value === '?') return null
-  const list = value.split(',').map((item) => item.trim())
-  return list.length && list.every((item) => AGENT_TOOLS.includes(item)) && new Set(list).size === list.length ? list : null
-}
+export { AGENT_TOOLS, YAMMY_LEVELS, agentList }
 
 export const SETTINGS = {
   'prune-branches': { default: true, ...oneOf(true, false),
@@ -61,8 +56,10 @@ export const SETTINGS = {
     note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only' },
   'yammy-level': { default: 'performance', ...oneOf(...YAMMY_LEVELS),
     note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. Every candidate still needs a user selection' },
-  agents: { default: '?', required: true, values: `?|<${AGENT_TOOLS.join(',')} in fallback order>`, accepts: (value) => value === '?' || agentList(value) !== null,
-    note: 'AI tools gusta runs and recommends for tasks (gusta agents lists their models), comma-separated in fallback order; a tool at its usage limit falls back only within this list' },
+  agents: { default: DEFAULT_AGENTS_POLICY, values: `<one-line policy, 1-${MAX_POLICY_LENGTH} characters without "  #", or ${AGENT_TOOLS.join(',')} in order>`, accepts: acceptsPolicy,
+    note: 'natural-language policy for the tools and models of every session gusta starts, saved with its interpretation by gusta agents policy; a comma list means only those tools, in that order' },
+  'agents-route': { default: '-', values: '-|<tools> switch:<1-100 or -> text:<digest>', accepts: (value) => value === '-' || parseRoute(value) !== null,
+    note: 'interpretation of agents, written by the CLI (gusta agents policy --set); it routes only while its digest matches agents' },
   orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
 }
@@ -80,7 +77,7 @@ export function parseSettings(text, ignored = new Set()) {
   for (const line of lines) {
     const match = line.match(LINE)
     if (!match) continue
-    const [, key, raw] = match
+    const key = match[1]
     if (ignored.has(key)) continue
     if (!Object.hasOwn(SETTINGS, key)) { unknown.push(key); continue }
     if (seen.has(key)) {
@@ -89,6 +86,7 @@ export function parseSettings(text, ignored = new Set()) {
       continue
     }
     seen.add(key)
+    const raw = key === 'agents' ? policyValue(line.slice(line.indexOf(':') + 1)) : match[2]
     const value = coerce(raw)
     // A value an earlier version wrote reads as its current name until migrate rewrites the line.
     const to = Object.hasOwn(SETTINGS[key].renamed ?? {}, value) ? SETTINGS[key].renamed[value] : undefined
@@ -188,7 +186,7 @@ export async function settingsRoot(options) {
 }
 
 // Both interactive clients offer the same choices. Branch names, durations and
-// agent lists use free input and still go through the registry's validators.
+// the agents policy use free input and still go through the registry's validators.
 export function configEntries(result, global, t = english => english) {
   return result.settings.map(entry => ({
     ...entry,

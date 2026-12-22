@@ -34,7 +34,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T015 | Store agents as a natural-language policy with a saved interpretation | ARCH | - | todo |
+| T015 | Store agents as a natural-language policy with a saved interpretation | ARCH | - | doing@261222.chat1222 |
 | T016 | Record the usage percentage each tool reports | ARCH | T015 | todo |
 | T017 | Route every CLI-started session from the policy interpretation | ARCH | T015 T016 | todo |
 | T018 | Run loops, work runs and preflight without an unset-agents stop | ARCH | T017 | todo |
