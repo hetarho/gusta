@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - task T011: completed · claude (25ce89eb8f6b)
+- task T012: completed · claude (9ecfb91b6450)
 
 ## decided
 
