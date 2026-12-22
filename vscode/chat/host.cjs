@@ -28,9 +28,11 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
-    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, cli: null })
+    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, suggestion: null, cli: null })
   let state = blank()
   let updatedAt = 0
+  // The last request a coordinator received: a suggestion belongs to it.
+  let asked = ''
 
   function render() {
     if (disposed) return
@@ -81,6 +83,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true
+        state.setup = event.setup === true
         // An older CLI cannot take images: the composer then says to update it.
         state.images = Number.isSafeInteger(event.images?.count) && event.images.count > 0 && event.images.count <= 8 &&
           Number.isSafeInteger(event.images.bytes) && event.images.bytes > 0 && event.images.bytes <= 600 * 1024
@@ -101,6 +104,10 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         }
         break
       }
+      case 'setup':
+        if (state.setup) post({ type: 'setup', generation, request: event.request, held: event.held, reason: event.reason,
+          result: event.result, error: event.error, saved: event.saved === true })
+        return
       case 'models':
         post({ type: 'models', generation, models: event.models })
         return
@@ -111,6 +118,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.partial = ''
         state.activity = ''
         state.snapshot = null
+        state.suggestion = null
+        asked = event.speaker ? event.text : ''
         state.startedAt = updatedAt = Date.now()
         if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
           append('GUSTA', state.approval.preview)
@@ -141,6 +150,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.activity = ''
         state.approval = event.approval
         state.canShare = event.canShare
+        state.suggestion = suggestion(event.setting)
         append(state.speaker, event.text, event.error)
         if (event.completed) {
           refresh()
@@ -166,6 +176,12 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       default: return
     }
     render()
+  }
+
+  function suggestion(setting) {
+    const valid = protocol.settingSuggestion(setting)
+    const current = setting?.current
+    return valid && asked && typeof current === 'string' && current.length <= 200 ? { ...valid, current, request: asked } : null
   }
 
   function close() {
@@ -276,6 +292,14 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     }
     if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
     if (state.active) return
+    if (['setup', 'saveSetup'].includes(message.type)) {
+      const { type, request, agents, yammyLevel, global } = message
+      if (!state.setup || !Number.isSafeInteger(request)) return
+      if (type === 'setup') return channel.send({ type, request })
+      const values = Object.entries({ agents, yammyLevel }).filter(([, value]) => value !== undefined)
+      if (!values.length || typeof global !== 'boolean' || values.some(([, value]) => typeof value !== 'string' || value.length > 200)) return
+      return channel.send({ type, request, ...Object.fromEntries(values), global })
+    }
     if (message.type === 'submit' && typeof message.text === 'string' && message.text.length <= 24000) {
       const key = message.expectedDecision
       if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))) return

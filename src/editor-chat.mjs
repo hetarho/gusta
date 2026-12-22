@@ -9,7 +9,8 @@ import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from '.
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
-import { readSettings } from './settings.mjs'
+import { agentList, readSettings } from './settings.mjs'
+import { readSetup, saveSetup } from './chat-setup.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
@@ -59,7 +60,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   // frame enables writing. Earlier clients and legacy conversations stay read-only.
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider ? await coordinatorSkill(root, provider) : {}
-  let active, approval, disposed = false
+  let active, approval, checking = false, suggestion = null, disposed = false
   let painted = 0, shown
   const send = event => { if (!disposed) emit(event) }
   // A new activity is sent at once. Text alone waits out the throttle.
@@ -71,11 +72,13 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   }
   const conversation = await openConversation(root, requested)
   const onPlan = snapshot => {
-    if (active && !active.signal.aborted) send({ type: 'plan', snapshot })
+    if (!active || active.signal.aborted) return
+    suggestion = snapshot.setting ?? null
+    send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
-  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, projectRootInstall: true, images: IMAGE_LIMIT,
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -131,6 +134,41 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       }
     } finally { reading = false }
   }
+  // The setup sheet reads and saves its two settings outside the turn queue and model history.
+  const setupError = error => plain(error instanceof SkillPackageError ? error.message : t('Could not open the settings.', '설정을 열지 못했습니다.')).slice(0, 800)
+  async function setup({ type, request, ...fields }) {
+    if (!Number.isSafeInteger(request) || request < 0) return
+    const saving = type === 'saveSetup'
+    try {
+      if (saving) {
+        if (active) fail(t('Stop the current response first.', '진행 중인 응답을 먼저 중단하세요.'))
+        await saveSetup({ ...fields, root })
+      }
+      send({ type: 'setup', request, result: await readSetup({ root, env }), ...(saving ? { saved: true } : {}) })
+    } catch (error) { send({ type: 'setup', request, error: setupError(error) }) }
+  }
+  // A Yammy turn without agents could only report the unset setting. Hold it
+  // before it starts. Invalid settings go on to the turn, which explains them.
+  async function holdYammy(line) {
+    checking = true
+    try {
+      const settings = await readSettings({ root }).catch(() => null)
+      if (settings?.values.agents !== '?') return false
+      const held = { type: 'setup', held: line, reason: 'agents' }
+      try { send({ ...held, result: await readSetup({ root, env }) }) }
+      catch (error) { send({ ...held, error: setupError(error) }) }
+      return true
+    } finally { checking = false }
+  }
+  // Compare with the value at answer time: the turn or another client may have changed it.
+  async function suggested() {
+    if (!suggestion) return
+    const settings = await readSettings({ root }).catch(() => null)
+    if (!settings) return
+    const current = String(settings.values[suggestion.key])
+    const comparable = agentList(current)?.join(',') ?? current
+    return comparable === suggestion.value ? undefined : { ...suggestion, current }
+  }
   let staged = []
   function attach(message) {
     const image = !active && staged.length < IMAGE_LIMIT.count && message.index === staged.length && readImage(message)
@@ -144,6 +182,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const images = message.type === 'send' ? staged : []
     staged = []
     if (disposed || active) return
+    if (checking) {
+      send({ type: 'notice', text: t('Checking settings. Try again shortly.', '설정을 확인하는 중입니다. 잠시 후 다시 시도하세요.') })
+      return
+    }
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
       return
@@ -164,15 +206,17 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }
+    if (yammyCommand.test(line) && !images.length && await holdYammy(line) || disposed) return
     const approved = line === '/approve' ? approval : null
     const fromCoordinator = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line)
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
     shown = undefined
+    suggestion = null
     const { signal } = active
     send({ type: 'start', text: line, speaker })
-    let text, error = false
+    let text, setting, error = false
     try {
       text = await chat.turn(line, signal, message.expectedDecision, images)
       if (line === '/clear' || chat.history) {
@@ -180,6 +224,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
         else await conversation.append({ user: line, answer: text, provider, history: chat.history })
         send({ type: 'history', updated: true, ...await conversation.snapshot() })
       }
+      setting = await suggested()
     } catch (reason) {
       error = true
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
@@ -188,7 +233,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     }
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', text, error, approval, canShare: chat.canShare,
+    send({ type: 'answer', text, error, approval, canShare: chat.canShare, ...(setting ? { setting } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
   }
   return {
@@ -202,6 +247,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (message.type === 'interrupt') return active?.abort()
       if (message.type === 'models') return models(message.provider)
       if (message.type === 'monitor') return monitor(message)
+      if (message.type === 'setup' || message.type === 'saveSetup') return setup(message)
       if (message.type === 'attach') return attach(message)
       return submit(message)
     },

@@ -39,7 +39,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T013 | Hold Yammy requests on unset agents and save setup choices from Chat | ARCH | T012 | todo |
+| T013 | Hold Yammy requests on unset agents and save setup choices from Chat | ARCH | T012 | doing@261222.chatset |
 | T014 | Show the setup sheet and the setting suggestion card in Chat | ARCH | T011 T013 | todo |
 
 ## work
