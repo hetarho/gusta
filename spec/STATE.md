@@ -16,17 +16,12 @@ gusta-registered: true
 - brief: cited  # task brief scope: domain = whole cited domains, cited = cited decisions and what they require (both carry referrers, always, flow·constraints)
 - always: ARCH-1 ARCH-3 ARCH-5
 
-## ideation
-| id | st |
-|---|---|
-| hyper-orchestrator | ready@261222 |
-
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 7 | 5 | ARCH-1✎ ARCH-2✎ ARCH-5✎ ARCH-15✎ ARCH-16+ ARCH-17+ | 0 |
-| HYPER | 1 | 0 | all | 0 |
+| ARCH | 7 | 7 | - | 0 |
+| HYPER | 2 | 2 | - | 0 |
 
 ## review
 | id | st |
@@ -40,6 +35,28 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T029 | Hyper orchestrator contract, event journal and CLI entry | HYPER ARCH | - | todo |
+| T030 | Web client package, its build in the npm package and check wiring | ARCH | - | todo |
+| T031 | Hyper orchestrator settings | HYPER ARCH | - | todo |
+| T032 | Control server, device pairing and event stream | HYPER ARCH | T029 T031 | todo |
+| T033 | Rooms: one Chat conversation per project | HYPER ARCH | T032 | todo |
+| T034 | Add, list and remove projects | HYPER ARCH | T029 | todo |
+| T035 | Lobby notices without a model call | HYPER ARCH | T029 | todo |
+| T036 | Skill for the hyper orchestrator role | HYPER | T029 | todo |
+| T037 | Lobby session and hand-over | HYPER ARCH | T036 | todo |
+| T038 | Preparation check and the published instruction | HYPER ARCH | T029 T031 | todo |
+| T039 | User service, start and stop, and the terminal screen entry | HYPER | T038 | todo |
+| T040 | Web client shell: transport, pairing and home | HYPER ARCH | T029 T030 | todo |
+| T041 | Web client lobby and room chat | HYPER ARCH | T040 | todo |
+| T042 | Core path joined end to end | HYPER | T033 T034 T035 T037 T039 T041 | todo |
+| T043 | Preview plane: listener, registry and limit | HYPER | T029 T031 | todo |
+| T044 | Previews from comparisons and from branches on request | HYPER | T043 | todo |
+| T045 | Account registry and per-account sign-in environment | ARCH | T029 T037 | todo |
+| T046 | Route and record limits per tool and account | ARCH HYPER | T045 | todo |
+| T047 | Web client attachments, setting cards and sheet, previews, accounts, languages and install | HYPER ARCH | T041 | todo |
+| T048 | Web client voice mode | HYPER | T047 | todo |
+| T049 | Previews and accounts joined to the server and the client | HYPER ARCH | T042 T044 T046 T048 | todo |
+| T050 | Document the hyper orchestrator | HYPER ARCH | T049 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -51,6 +68,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-create-task ARCH
-- gusta-create-task HYPER
+- gusta-implement-task T029
 - inspect work board for remaining tasks

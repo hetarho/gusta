@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r1 | One always-on server commands every project from the owner's phone.
+> r2 | One always-on server commands every project from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -25,13 +25,13 @@ gusta-first: [1, 2, 5]
   - A notice carries the project, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the room, the report and the previews.
   - The hyper orchestrator's model is called only for an owner message in the lobby. ← no quota is spent while waiting
 - HYPER-5 [o] The server has two planes, control and preview, and nothing crosses between them.
-  - The control plane carries the web client, the lobby, rooms, reports, comparison pages and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone.
+  - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
   - A device controls the server only after pairing. The first visit from a device is refused until the owner enters a one-time code shown in the server's terminal. A code works once and expires after 10 minutes. The owner can list and revoke paired devices.
   - The preview plane is a separate listener that serves previews only. No route on it reaches the control plane, a project's files or a port that is not a registered preview.
   - Servers GUSTA binds to loopback stay loopback-only. The two listeners are the only entries in front of them.
 - HYPER-6 [o] A preview is a public address, one per project branch or comparison variant.
   - Anyone with the address opens a preview without signing in.
-  - A comparison (prototype variants, sketch wireframes, Yammy candidates with a screen) gets its addresses when it is served: three variants open three addresses.
+  - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room's Previews view lists them together and the owner states the choice in the room.
   - A branch preview starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no branch preview and the room says so.
   - An address stays the same for its project and branch or variant while the preview is open.
   - A preview stays open until its branch or comparison is closed or the owner closes it. Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
@@ -60,19 +60,19 @@ gusta-first: [1, 2, 5]
   - A message can carry photos and screenshots from the phone.
   - Setting suggestion cards →=ARCH-10 and the `agents` sheet →=ARCH-9 work in a room as in the editor's Chat.
   - The interface is Korean or English. It starts in the CLI's display language and the owner can switch it.
-  - The client installs to the phone's home screen and opens full-screen. It has no offline mode.
+  - The client installs to the phone's home screen and opens full-screen. It has no offline mode. Install needs HTTPS in front of the control plane.
 - HYPER-12 [o] Voice mode is a mic toggle in the lobby and in rooms, off by default.
   - On: the owner's speech becomes the message, shown as it is recognized and sent after a pause during which the owner can cancel it. The reply is read aloud and the owner can interrupt it.
   - Reading aloud skips code blocks and tables and says that they were skipped.
-  - Speech is recognized and synthesized on the phone by the browser. The server never receives or stores audio.
+  - Speech is recognized and synthesized by the phone's browser, whose speech service may process audio off the device. The server never receives or stores audio.
   - Listening is always visibly indicated and ends when the page leaves the foreground.
-  - A browser without speech recognition shows the toggle disabled with the reason.
+  - A browser without speech recognition, or a page not served over HTTPS, shows the toggle disabled with the reason.
 - HYPER-13 [o] A failure is shown where the owner is, with the next step.
   - Connection lost: the client says so, keeps the draft and resumes from the last event after reconnecting.
   - Every allowed account and tool at its limit →=ARCH-16: the room shows the reset time from the run's receipt and nothing is retried by a model call.
   - Sign-in expired: a notice names the tool and the account label. The owner signs in on the server.
   - Preview failed to start: the notice gives the reason and shows no address.
-- HYPER-14 [o] No push notifications, no code editor or diff viewer in the web client and no limit on concurrently working rooms.
+- HYPER-14 [o] No push notifications, no code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms.
 
 ## flow
 - prepare: owner installs an agent CLI → agent(check → install missing) → report(owner-only steps) → owner(signs in | joins the private network | points the preview address)
@@ -87,4 +87,5 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r2 261222 HYPER-5✎ HYPER-6✎ HYPER-11✎ HYPER-12✎ HYPER-14✎ Comparison pages on the control plane → variants listed in the room's Previews view with the choice stated in the room. Yammy candidates published when served → opened on request as branch previews. The control plane gains the host-name list and HTTPS from the private network; install and voice need HTTPS.
 - r1 261222 initial
