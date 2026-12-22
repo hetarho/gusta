@@ -62,6 +62,16 @@ article.error,#notice {color:var(--vscode-errorForeground)}
 pre,code {font:var(--vscode-editor-font-size,12px)/1.5 var(--vscode-editor-font-family,monospace);background:var(--vscode-textCodeBlock-background,var(--hover));border-radius:4px}
 pre {padding:9px;overflow:auto;margin:8px 0}
 code {padding:1px 3px}
+/* Formatted answers. The article keeps line breaks, so blocks carry their own spacing. */
+h1.md,h2.md,h3.md {font-size:1.05em;font-weight:600;line-height:1.5;letter-spacing:normal;margin:12px 0 4px}
+ol.md,ul.md {margin:4px 0 8px;padding-left:20px}
+li>.md {margin:2px 0}
+.link {color:var(--vscode-textLink-foreground,var(--accent))}
+.chip {display:inline;padding:1px 5px;font:600 var(--vscode-editor-font-size,12px)/1.5 var(--vscode-editor-font-family,monospace);color:var(--accent);background:var(--tint);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:6px}
+button.chip {display:inline-block;max-width:100%;min-height:0;white-space:normal;text-align:left;vertical-align:baseline}
+button.chip:not(:disabled):hover {color:var(--accent);background:var(--hover);border-color:var(--accent)}
+.chipMark {margin-right:5px}
+.chip small {margin-left:7px;color:var(--dim);font:.82em var(--vscode-font-family,sans-serif)}
 .copy {margin-left:auto;color:var(--dim);font-size:.91em}
 #waiting small,.hint {color:var(--dim);font-size:.88em}
 #waiting small:before {content:"";width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;background:var(--accent);animation:pulse 1.4s ease-in-out infinite alternate}
@@ -160,8 +170,8 @@ code {padding:1px 3px}
 #provider:has(small) span {display:none}
 #provider small {color:var(--text);font-size:1em}
 h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
-#picker,#confirm {position:fixed;inset:auto 0 10px;margin:0 auto;width:min(360px,100% - 18px);max-width:none;max-height:calc(100% - 20px);padding:0;color:var(--text);background:var(--vscode-editorWidget-background,var(--surface));border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 40px #0004}
-#picker::backdrop,#confirm::backdrop {background:#0004}
+#picker,#confirm,#setup {position:fixed;inset:auto 0 10px;margin:0 auto;width:min(360px,100% - 18px);max-width:none;max-height:calc(100% - 20px);padding:0;color:var(--text);background:var(--vscode-editorWidget-background,var(--surface));border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 40px #0004}
+#picker::backdrop,#confirm::backdrop,#setup::backdrop {background:#0004}
 /* A popover opens at the control that opened it: `place` sets its edges. */
 #picker.anchored::backdrop,#menu.anchored::backdrop {background:#0002}
 #picker form {padding:13px;display:grid;grid-template-columns:minmax(0,1fr)}
@@ -214,6 +224,26 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #confirmAccept.danger {background:var(--vscode-errorForeground);color:var(--surface)}
 #confirmAccept.danger:not(:disabled):hover {background:color-mix(in srgb,var(--vscode-errorForeground) 85%,var(--text));color:var(--surface)}
 @media(max-width:260px){.confirmActions button {flex:1 0 100%}}
+/* Settle a setting in the panel, then send the request that needed it. */
+#setup form {padding:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+#setup h2 {font-size:1.1em;line-height:1.4;margin:-4px 0 0}
+#setup h3 {margin:0 0 5px}
+#setup p {font-size:.93em;line-height:1.5}
+#setupTools {display:grid;gap:6px}
+#setupTools button {justify-content:start;gap:9px;padding:9px 10px;border-color:var(--line);background:var(--inset);border-radius:9px;text-align:left;white-space:normal}
+#setupTools small,.setupRow small {margin-left:6px;color:var(--dim);font-size:.88em;font-weight:400}
+#setupTools .badge {flex:none;width:20px;height:20px;margin-left:auto;border-radius:50%;background:var(--accent);color:var(--surface);font-size:.85em;line-height:20px;text-align:center}
+.setupRow {display:flex;flex-wrap:wrap;gap:5px}
+.setupRow button {flex:1 0 auto;border-color:var(--line);border-radius:7px;padding:5px 8px;font-size:.94em}
+#setup button[aria-pressed=true] {background:var(--tint);border-color:var(--accent);color:var(--accent);font-weight:600}
+#setupRequest {margin:0;max-height:min(18vh,110px);white-space:pre-wrap;overflow-wrap:anywhere}
+#setupHint:empty {display:none}
+#setupHint.warn {color:var(--vscode-errorForeground)}
+#setupCancel {border-color:var(--line);border-radius:8px;padding:7px 12px}
+#suggestion {display:grid;gap:6px;margin:-10px 0 20px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:10px;background:var(--tint)}
+#suggestion p:nth-child(2) {color:var(--text)}
+#suggestion .row {justify-content:flex-end;flex-wrap:wrap}
+#suggestion .row button {white-space:normal}
 #picker:has([aria-invalid=true]) #pickHint {color:var(--vscode-errorForeground)}
 #board .planReports {padding:1px 10px 9px;border:1px solid var(--line);border-radius:10px;margin:8px 0 12px}
 #board summary {cursor:pointer;padding:8px 0 0;font-weight:600}

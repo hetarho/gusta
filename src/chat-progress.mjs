@@ -3,10 +3,11 @@ import { constants, closeSync, ftruncateSync, openSync, unlinkSync, writeSync } 
 import { lstat, mkdtemp, open, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { turnProgress } from './chat-frames.mjs'
+import { settingSuggestion, turnProgress } from './chat-frames.mjs'
 import { agentGuard } from './secret-guard.mjs'
 
 export const planInstruction = 'For each multi-step request, publish a short user-facing plan before work and update it after each step and before long checks. Overwrite $GUSTA_CHAT_PROGRESS/plan.json with JSON {"steps":["first step","next step"],"completed":0}. Use 2–12 concise titles in the user’s language and the count of finished steps in order. No secrets, logs or commands. The folder changes each turn. Skip if unavailable or denied. Never request more access for progress.'
+export const settingInstruction = 'If a GUSTA skill stops because this request needs `agents` set or a wider `yammy-level`, overwrite $GUSTA_CHAT_PROGRESS/setting.json with JSON {"key":"agents"|"yammy-level","value":"<value>","why":"<one short line in the user\'s language>"} and say in one line that Chat shows a card to change it. Never change settings yourself. Skip if unavailable.'
 
 // One bounded read. A writer may be halfway through replacing the contents.
 const limit = 8192
@@ -24,7 +25,7 @@ async function read(file) {
 }
 
 // A turn has its own private directory on the project machine. Only the
-// coordinator writes plan.json. Simultaneous checks each own one other file.
+// coordinator writes plan.json and setting.json. Simultaneous checks each own one other file.
 export async function watchTurn({ root, env, signal, notify, interval = 1000 }) {
   const guard = await agentGuard(root, env)
   const directory = await mkdtemp(path.join(tmpdir(), 'gusta-turn-'))
@@ -36,6 +37,12 @@ export async function watchTurn({ root, env, signal, notify, interval = 1000 }) 
       const plan = turnProgress({ plan: await read(path.join(directory, 'plan.json')) }).plan
       if (plan) {
         try { guard(plan.steps.join('\n')); next.plan = plan } catch { /* Never forward a held secret. */ }
+      }
+    }
+    if (entries.includes('setting.json')) {
+      const setting = settingSuggestion(await read(path.join(directory, 'setting.json')))
+      if (setting) {
+        try { guard(setting.why); next.setting = setting } catch { /* Never forward a held secret. */ }
       }
     }
     for (const name of entries.filter(n => /^(work|check)-[a-f0-9-]{36}\.json$/.test(n)).slice(0, 32)) {

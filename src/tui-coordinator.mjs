@@ -9,7 +9,7 @@ import { providerEnvironment } from './agent-adapter.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
 import { chatActivity } from './chat-activity.mjs'
-import { planInstruction, watchTurn } from './chat-progress.mjs'
+import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { readSettings } from './settings.mjs'
 import { translator } from './ui-language.mjs'
@@ -98,7 +98,7 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
   async function run(prompt, signal, yammy, denial, attached) {
     const tracker = writes && onPlan ? await watchTurn({ root, env, signal, notify: onPlan }).catch(() => null) : null
     try {
-      const instructions = tracker && (!session || yammy) ? planInstruction + '\n' : ''
+      const instructions = tracker && (!session || yammy) ? planInstruction + '\n' + settingInstruction + '\n' : ''
       const result = await execute(instructions + prompt, signal, yammy, denial, attached, tracker)
       await tracker?.refresh()
       return result

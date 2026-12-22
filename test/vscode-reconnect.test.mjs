@@ -43,7 +43,7 @@ async function session(t, reconnectImages = imageLimits, language = 'en') {
     window: { addEventListener: (_, listener) => { view = listener } },
     acquireVsCodeApi: () => ({ postMessage: message => requests.push(message) }),
     agentPicker: () => ({ reset() {}, open(current, save) { choose = save } }),
-    choiceGallery: panel, chatMenus: panel, workPanel: panel, showAgent() {}, modeName() {},
+    choiceGallery: panel, chatMenus: panel, workPanel: panel, setupSheet: panel, showAgent() {}, modeName() {},
     localTool: () => true, t: (en, ko) => language === 'ko' ? ko : en, localize() {}, icon() {},
     setInterval: () => 1, clearInterval() {},
     createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),

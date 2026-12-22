@@ -746,3 +746,60 @@ test('trusted empty windows can use only fixed global Actions without starting a
   assert.equal(c.openings.length, 0)
   c.chat.dispose()
 })
+
+test('setup replies pass through without becoming state, and only bounded saves leave an idle view', async () => {
+  const c = controller()
+  await c.send('ready')
+  await c.send('setup', { request: 1 })
+  assert.equal(c.sent.length, 0)
+  c.handlers[0]({ type: 'ready', provider: 'claude', setup: true })
+  assert.equal(c.current().setup, true)
+  await c.send('setup', { request: 1, root: '/' })
+  await c.send('saveSetup', { request: 2, agents: 'claude,codex', yammyLevel: 'ux', global: false, push: 'true' })
+  await c.send('saveSetup', { request: 3, yammyLevel: 'ux', global: true })
+  const valid = [{ type: 'setup', request: 1 }, { type: 'saveSetup', request: 2, agents: 'claude,codex', yammyLevel: 'ux', global: false },
+    { type: 'saveSetup', request: 3, yammyLevel: 'ux', global: true }]
+  assert.deepEqual(c.sent.map(([, message]) => message), valid)
+  for (const change of [{ request: 1.5 }, { request: '1' }, { agents: 'a'.repeat(201) }, { agents: ['claude'] }, { global: 'yes' }, { global: undefined }, { agents: undefined }]) {
+    await c.send('saveSetup', { request: 4, agents: 'claude', global: false, ...change })
+  }
+  const result = { agents: '?', yammyLevel: 'performance', tools: [], levels: [] }
+  c.handlers[0]({ type: 'setup', held: '/gusta-yammy', reason: 'agents', result, private: 'x' })
+  const { generation, ...relayed } = c.current()
+  assert.deepEqual(relayed, { type: 'setup', request: undefined, held: '/gusta-yammy', reason: 'agents', result, error: undefined, saved: false })
+  c.handlers[0]({ type: 'start', text: 'hello', speaker: 'claude' })
+  assert.ok(!JSON.stringify(c.current()).includes('gusta-yammy'))
+  await c.send('setup', { request: 5 })
+  await c.send('saveSetup', { request: 6, agents: 'claude', global: false })
+  assert.equal(c.sent.length, valid.length)
+  c.chat.dispose()
+})
+
+test('a setting suggestion is checked again, belongs to its request and goes away on the next start or new chat', async () => {
+  const c = controller()
+  await c.send('ready')
+  const setting = { key: 'yammy-level', value: 'ux', why: 'This changes a flow', current: 'performance' }
+  const turn = (text, value, speaker = 'claude') => {
+    c.handlers.at(-1)({ type: 'start', text, speaker })
+    assert.equal(c.current().suggestion, null)
+    c.handlers.at(-1)({ type: 'answer', text: 'answer', setting: value })
+    return c.current().suggestion
+  }
+  const shown = { ...setting, request: '/gusta-yammy flows' }
+  assert.deepEqual(turn('/gusta-yammy flows', { ...setting, command: 'private' }), shown)
+  await c.send('ready')
+  assert.deepEqual(c.current().suggestion, shown)
+  assert.equal(turn('next', undefined), null)
+  for (const change of [{ key: 'push' }, { value: 'everything' }, { why: '' }, { current: undefined }, { current: 'a'.repeat(201) }]) {
+    assert.equal(turn('again', { ...setting, ...change }), null)
+  }
+  assert.equal(turn('/board', setting, null), null)
+  assert.ok(turn('again', setting))
+  c.handlers[0]({ type: 'start', text: '/clear', speaker: null })
+  assert.equal(c.current().suggestion, null)
+  c.handlers[0]({ type: 'answer', text: 'cleared' })
+  assert.ok(turn('again', setting))
+  await c.send('new')
+  assert.equal(c.current().suggestion, null)
+  c.chat.dispose()
+})

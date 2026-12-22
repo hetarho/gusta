@@ -41,6 +41,9 @@ export const PROVIDERS = {
 // Every provider is a local agent CLI: discovery, routing and the fallback order treat them alike.
 export const AGENT_TOOLS = Object.freeze(Object.keys(PROVIDERS))
 
+// Cumulative Yammy scopes, narrowest first.
+export const YAMMY_LEVELS = Object.freeze(['performance', 'quality', 'design', 'ux', 'product'])
+
 export const COORDINATORS = Object.freeze([...AGENT_TOOLS, ...Object.keys(SHARED_CLIENTS)])
 export const toolLabel = (tool) => PROVIDERS[tool]?.label ?? tool
 

@@ -32,7 +32,7 @@ function composer() {
     window: { addEventListener: (_, listener) => { receive = listener } },
     acquireVsCodeApi: () => ({ postMessage: message => sent.push(structuredClone(message)) }),
     agentPicker: () => ({ reset() {}, open(state, save) { save({ provider: 'claude', access: state.access }) } }),
-    choiceGallery: panel, chatMenus: panel, workPanel: panel,
+    choiceGallery: panel, chatMenus: panel, workPanel: panel, setupSheet: panel,
     icon() {}, showAgent() {}, modeName() {}, localTool: () => true,
     setInterval: () => 1, clearInterval() {},
     async createImageBitmap(file) {
