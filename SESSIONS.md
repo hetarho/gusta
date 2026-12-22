@@ -39,8 +39,11 @@ gusta-kind: sessions
 | T030 | work | work/hyper | a5e994f49a9b | 2026-12-22T13:56Z |
 | T029 | work | work/hyper | a51999d518f5 | 2026-12-22T14:12Z |
 | T034 | work | work/hyper | 215ba0fdcdaa | 2026-12-22T14:20Z |
+| T036 | work | work/hyper | f987a7c323ea | 2026-12-22T14:30Z |
+| T037 | work | work/hyper | f987a7c323ea | 2026-12-22T14:30Z |
 
 ## log
+- 261222 T036 T037 integrated
 - 261222 T034 integrated
 - 261222 T029 integrated
 - 261222 hyper: reviewers pinned to claude; codex read-only sandbox (bwrap) is blocked by AppArmor userns restriction on this host
@@ -60,4 +63,3 @@ gusta-kind: sessions
 - 261222 sketch hyper-orchestrator start
 - 261222 chat1222 done: T015-T028 landed; released CLI 0.24.7 + VS Code 0.3.20 (main 952adf1, VSIX bundle fix)
 - 261222 T028 done
-- 261222 T026 done
