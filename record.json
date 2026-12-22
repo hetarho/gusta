@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "tag": "chatset",
+  "branch": "gusta-session-start-chatset-43f4ad45",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261222-chatset.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": null,
+  "requiredVerificationTiers": true
+}
