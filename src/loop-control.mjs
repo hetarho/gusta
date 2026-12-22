@@ -8,22 +8,31 @@ import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
 import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 
-// Emit only for account-aware routes. The server resolves the registered project identity.
-export async function announceAccountSwitch(from, to, { root, env = process.env, lobby = false, call } = {}) {
-  if ((!lobby && !env.GUSTA_HYPER) || !from?.tool || from.tool !== to?.tool || (!from.account && !to.account)) return
-  const before = from.account ?? 'default', after = to.account ?? 'default'
-  if (before === after) return
+// `body(project)` is what the hyper server's accounts route takes. The server resolves the registered project identity.
+async function announceAccounts(body, { root, env = process.env, lobby = false, call } = {}) {
+  if (!lobby && !env.GUSTA_HYPER) return
   try {
     const send = call ?? (await import('./hyper-cli.mjs')).callLocal
-    let project = null
-    if (!lobby) {
-      const { projectPaths } = await import('./project-registry.mjs')
-      const { projectId } = await import('./hyper-contract.mjs')
-      project = projectId((await projectPaths(root)).root)
-    }
-    await send('/local/accounts', { tool: to.tool, from: before, to: after, project }, { env, signal: AbortSignal.timeout(1000) })
+    const { CONTRACT, projectId } = await import('./hyper-contract.mjs')
+    const project = lobby ? null : projectId((await (await import('./project-registry.mjs')).projectPaths(root)).root)
+    await send(CONTRACT.localRoutes.accounts, body(project), { env, signal: AbortSignal.timeout(1000) })
   } catch { /* A stopped or unreachable hyper server cannot interrupt the session. */ }
 }
+
+// Emit only for account-aware routes.
+export async function announceAccountSwitch(from, to, options) {
+  if (!from?.tool || from.tool !== to?.tool || (!from.account && !to.account)) return
+  const before = from.account ?? 'default', after = to.account ?? 'default'
+  if (before !== after) await announceAccounts(project => ({ tool: to.tool, from: before, to: after, project, pid: process.pid }), options)
+}
+
+// Every rejection is announced. The server decides which of them the owner has not been told about.
+export const announceSignIn = ({ tool, account }, options) =>
+  announceAccounts(project => ({ signIn: { tool, account: account ?? 'default', project } }), options)
+
+// A session that ran to its end on an account. `startedAt` (ms) tells the server whether it began after a rejection.
+export const announceSignedIn = ({ tool, account, startedAt }, options) =>
+  announceAccounts(project => ({ signedIn: { tool, account: account ?? 'default', startedAt, project } }), options)
 
 export const processAlive = (pid) => {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false

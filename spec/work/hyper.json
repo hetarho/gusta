@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T17:24:44.008Z",
-  "sourceCommit": "62cb09be3e756b407b81298de037bf313bf20f68",
+  "snapshotAt": "2026-12-22T17:57:08.498Z",
+  "sourceCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -98,25 +98,14 @@
   },
   "summary": {
     "total": 22,
-    "completed": 20,
-    "remaining": 2,
+    "completed": 21,
+    "remaining": 1,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 2
+    "unassigned": 1
   },
   "tasks": [
-    {
-      "id": "T049",
-      "title": "Previews and accounts joined to the server and the client",
-      "dep": [
-        "T042",
-        "T044",
-        "T046",
-        "T048"
-      ],
-      "status": "todo"
-    },
     {
       "id": "T050",
       "title": "Document the hyper orchestrator",
@@ -2534,6 +2523,8 @@
       "submittedBase": "62cb09be3e756b407b81298de037bf313bf20f68",
       "submissionId": "b2420689-77e8-457e-b9f8-6fc2b97ecd8b",
       "submittedAt": "2026-12-22T17:23:57.569Z",
+      "integratedCommit": "443a277142ef44089c460a36f972e1f6b961c4fd",
+      "integratedAt": "2026-12-22T17:25:00.059Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2625,6 +2616,137 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-22T17:23:57.340Z",
           "finishedAt": "2026-12-22T17:23:57.433Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T17:24:44.247Z",
+          "finishedAt": "2026-12-22T17:24:59.867Z"
+        }
+      ]
+    },
+    {
+      "id": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "group": "hyper",
+      "taskId": "T049",
+      "tasks": [
+        "T049"
+      ],
+      "lane": null,
+      "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1",
+      "contributors": [
+        "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-22T17:25:02.001Z",
+      "startCommit": "443a277142ef44089c460a36f972e1f6b961c4fd",
+      "verifiedCommit": "40a4d421975e2041c60144d268c0b47920a76098",
+      "submittedBase": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+      "submissionId": "2e0e2184-eab3-4123-9e75-d78a5402221b",
+      "submittedAt": "2026-12-22T17:48:58.718Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "842 changed lines (limit 300)",
+          "outside touches: src/vibe-ab.mjs test/vibe-ab.test.mjs",
+          "review paths: src/hyper-contract.json",
+          "reworked after a review or integration failure",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 842,
+        "files": 15
+      },
+      "dispatch": {
+        "id": "bb1374e5-9cd3-4df3-885a-02ba4ae8bfaf",
+        "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-22T17:48:59.540Z",
+        "finishedAt": "2026-12-22T17:57:08.073Z",
+        "error": null,
+        "summary": "T049 @40a4d42를 승인합니다. P1·P2는 없고 P3 세 건이 남습니다.\n\n지난 리뷰의 두 항목은 고쳐졌습니다.\n- P2(재로그인 뒤 만료 알림 누락): 로그인 알림은 이제 방·lobby·loop·작업 묶음의 성공 세션으로도 풀립니다.\n- P3(post 실패를 '알림 완료'로 처리): post가 성공한 뒤에만 기록합니다. 회귀 테스트도 있습니다.\n\nacceptance는 diff와 테스트 근거로 확인했습니다. 6번(sign-in 알림)은 기본 흐름에서 충족하며, 서버 재시작과 다중 계정 방의 경계 조건이 아래에 남습니다. 도메인·HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐입니다. vibe-ab 두 파일은 baseCommit의 touches에 있습니다.\n\n검증: 작업자 로그의 결과를 확인했습니다(수정 후 task 검사 75 pass, 이어서 loop·lane runner 파일 통과, 그전 hyper check 77 pass). 통합·E2E·전체 검사는 실행하지 않았고 최종 관문은 host에 남깁니다. 직접 실행한 것은 가짜 journal·store를 쓴 메모리 재현 두 건(재시작 뒤 알림, lobby 혼합 사례)입니다. 방의 다중 계정 경로는 코드를 읽어 확인했습니다."
+      },
+      "review": {
+        "id": "3f6416df-4ee9-4e20-bbb2-fc176cc1d5ca",
+        "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T049 @40a4d42를 승인합니다. P1·P2는 없고 P3 세 건이 남습니다.\n\n지난 리뷰의 두 항목은 고쳐졌습니다.\n- P2(재로그인 뒤 만료 알림 누락): 로그인 알림은 이제 방·lobby·loop·작업 묶음의 성공 세션으로도 풀립니다.\n- P3(post 실패를 '알림 완료'로 처리): post가 성공한 뒤에만 기록합니다. 회귀 테스트도 있습니다.\n\nacceptance는 diff와 테스트 근거로 확인했습니다. 6번(sign-in 알림)은 기본 흐름에서 충족하며, 서버 재시작과 다중 계정 방의 경계 조건이 아래에 남습니다. 도메인·HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐입니다. vibe-ab 두 파일은 baseCommit의 touches에 있습니다.\n\n검증: 작업자 로그의 결과를 확인했습니다(수정 후 task 검사 75 pass, 이어서 loop·lane runner 파일 통과, 그전 hyper check 77 pass). 통합·E2E·전체 검사는 실행하지 않았고 최종 관문은 host에 남깁니다. 직접 실행한 것은 가짜 journal·store를 쓴 메모리 재현 두 건(재시작 뒤 알림, lobby 혼합 사례)입니다. 방의 다중 계정 경로는 코드를 읽어 확인했습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/hyper-notices.mjs:38 (T049)",
+            "message": "재현 조건: 거절된 로그인도 '로그인됨'으로 읽는 계정(모듈 주석이 전제하는 경우)이 다시 로그인하지 않은 상태에서 서버가 재시작됩니다.\n\n문제: 재생이 남아 있는 거절을 모두 signedOut: true로 만듭니다. 그래서 다음 거절이나 10분 주기 확인이 이를 새 로그인으로 처리하고, 실제로 없던 signedIn 이벤트를 남깁니다. 메모리 재현에서는 재시작 한 번 뒤 알림이 2건, 네 번의 시작에서 거절 네 번에 4건이었습니다.\n\n영향: 'once until that account signs in again'에 어긋납니다. 다만 재시작당 한 건이 더 올라가는 쪽이며 알림이 빠지지는 않습니다. result의 limits에는 적혀 있지 않습니다.\n\n수정 제안: 서버가 꺼진 동안의 재로그인은 이제 다음 성공 세션(worked)이 잡습니다. 상태가 '로그아웃'으로 관측된 경우만 journal에 남겨 signedOut: true로 재생하고 재시작 테스트를 추가하세요. 지금 동작을 유지하면 limits에 적으세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-rooms.mjs:151 (T049)",
+            "message": "재현 조건: codex처럼 사용량을 보고하지 않는 도구에 계정이 둘 이상 등록돼 있습니다. 한 계정이 거절된 뒤 owner가 다시 로그인했고, 그 뒤 그 계정의 성공이 계정이 아직 정해지지 않은 방 세션에서만 있었습니다(loop·작업 묶음·lobby 성공 없음).\n\n문제: 이 성공은 worked로 보고되지 않아, 다음 만료의 sign-in 알림이 빠집니다. 방의 실패 응답과 이후 account-switch 알림은 남습니다.\n\n판단: result의 limits에 적힌 범위이고 설정과 순서가 좁아 P3로 둡니다. 고치려면 방 엔진의 answer 프레임이 사용한 계정을 알려야 합니다. src/editor-chat.mjs는 touches 밖이므로 후속 태스크 여부는 조정자·기획이 정하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-lobby.mjs:97 (T049)",
+            "message": "재현 조건: 허용 계정 중 하나는 사용량 한도이고 다른 하나는 로그아웃 상태입니다(메모리 재현: default 한도, backup loggedIn:false).\n\n문제: 'Every allowed account is at its usage limit until …'로 거절합니다. resetAt은 맞지만 사실과 다르고, 로그아웃 계정에 로그인하면 바로 쓸 수 있다는 다음 조치(HYPER-13)가 빠집니다.\n\n수정 제안: 로그아웃 계정이 섞여 있으면 그 라벨과 로그인 안내를 함께 말하고, lobby 사례를 test/hyper-e2e.test.mjs에 하나 추가하세요."
+          }
+        ],
+        "commit": "40a4d421975e2041c60144d268c0b47920a76098",
+        "baseCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+        "submissionId": "2e0e2184-eab3-4123-9e75-d78a5402221b",
+        "createdAt": "2026-12-22T17:48:59.288Z",
+        "finishedAt": "2026-12-22T17:57:08.038Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "ba820b2b-d220-4fdc-81f4-2eb49b6dcbe7",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T049 @91a9cb7의 변경 요청입니다. 로그인 알림이 사용량을 보고하지 않는 도구에서는 다시 로그인한 뒤의 만료를 알리지 못해, acceptance 6과 HYPER-4·HYPER-13에 어긋납니다. 나머지 acceptance(미리보기, 계정 전환, 클라이언트 fixture, 한도·브랜치 종료, variant 실패, lobby 한도 거절)에서는 막는 결함을 찾지 못했습니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐이고, vibe-ab 두 파일은 baseCommit의 touches에 들어 있습니다.\n\n검증: worker의 테스트 증거를 확인했고, 통합·E2E·전체 검사는 실행하지 않았습니다(최종 관문은 host). 직접 실행한 것은 가짜 journal·서비스를 쓴 hyper-notices 메모리 재현 두 건입니다. 미리보기와 lobby 경로는 코드를 읽어 확인했습니다. 외부 주소와 HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/hyper-notices.mjs:87 (T049)",
+              "message": "재현 조건: 상태 명령이 거절된 로그인도 '로그인됨'으로 읽는 codex·agy 계정(코드 주석이 전제하는 경우)입니다. 첫 거절에 알림이 1건 올라가고, owner가 서버에서 다시 로그인한 뒤 나중에 다시 만료되면 두 번째 거절은 알리지 않습니다. 서버를 재시작하기 전까지 계속 그렇습니다(메모리 재현: 알림 총 1건).\n\n원인: signedInAgain은 '로그아웃→로그인' 관측이나 거절 뒤의 사용량 보고만 새 로그인으로 인정합니다. 그런데 사용량은 Claude만 기록합니다(src/provider-limits.mjs:109 reportedUsage).\n\n영향: acceptance 6의 'once until that account signs in again'과 HYPER-4·HYPER-13(만료되면 알림)에 어긋납니다. result의 limits에 적혀 있어도 이 항목은 충족이 아닙니다.\n\n수정: 거절 뒤 그 계정의 세션이 성공하면 새 로그인으로 처리하세요(loop·작업 묶음·방·lobby는 route의 계정을 알 수 있습니다). 사용량을 보고하지 않는 도구로 '다시 로그인 → 다음 거절에 새 알림'을 확인하는 회귀 테스트를 test/hyper-e2e.test.mjs에 추가하세요. 그런 신호를 쓰지 않으려면 기획 판단이 필요하므로, 기획 쪽에 넘겨 acceptance를 먼저 좁혀야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-notices.mjs:105 (T049)",
+              "message": "rejected.set이 await post()보다 먼저 실행됩니다. post가 실패하면(예: 그 안의 previews.list에서 레지스트리 저장 실패) 알림은 사라지는데 계정은 '이미 알림'으로 남아 이후 거절까지 억제됩니다. 메모리 재현에서는 첫 post를 실패시키자 두 번째 거절 뒤에도 알림이 0건이었습니다. post가 성공한 뒤에 기록하거나 실패하면 지우고, test/hyper-notices.test.mjs에 이 경우를 추가하세요."
+            }
+          ],
+          "commit": "91a9cb79f091a8f184d8bb74aca19d6522c40dcc",
+          "baseCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+          "submissionId": "4f3fde20-a22e-4e9e-9632-08e5805af82b",
+          "createdAt": "2026-12-22T17:35:34.128Z",
+          "finishedAt": "2026-12-22T17:45:07.339Z",
+          "invalidatedAt": "2026-12-22T17:45:07.394Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T049",
+          "commit": "40a4d421975e2041c60144d268c0b47920a76098",
+          "at": "2026-12-22T17:48:58.628Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T17:48:58.443Z",
+              "finishedAt": "2026-12-22T17:48:58.539Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T17:48:58.443Z",
+          "finishedAt": "2026-12-22T17:48:58.539Z"
         }
       ]
     }
@@ -23692,6 +23814,893 @@
       "group": "hyper",
       "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
       "taskId": "T042",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 750,
+      "at": "2026-12-22T17:24:59.935Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T17:24:44.247Z",
+            "finishedAt": "2026-12-22T17:24:59.867Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 751,
+      "at": "2026-12-22T17:25:00.059Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "443a277142ef44089c460a36f972e1f6b961c4fd",
+        "integratedAt": "2026-12-22T17:25:00.059Z"
+      }
+    },
+    {
+      "sequence": 752,
+      "at": "2026-12-22T17:25:02.001Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+        "group": "hyper",
+        "taskId": "T049",
+        "tasks": [
+          "T049"
+        ],
+        "lane": null,
+        "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1",
+        "contributors": [
+          "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T17:25:02.001Z",
+        "startCommit": "443a277142ef44089c460a36f972e1f6b961c4fd"
+      }
+    },
+    {
+      "sequence": 753,
+      "at": "2026-12-22T17:25:02.263Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 754,
+      "at": "2026-12-22T17:25:02.417Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e7a9ae72-0ebd-473a-a1e5-6f59462789ca",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:25:02.416Z"
+        }
+      }
+    },
+    {
+      "sequence": 755,
+      "at": "2026-12-22T17:25:02.454Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e7a9ae72-0ebd-473a-a1e5-6f59462789ca",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T17:25:02.416Z"
+        }
+      }
+    },
+    {
+      "sequence": 756,
+      "at": "2026-12-22T17:34:13.980Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: May T049 also edit src/vibe-ab.mjs, so that a comparison variant whose server never becomes ready posts a preview-failed notice?"
+      }
+    },
+    {
+      "sequence": 757,
+      "at": "2026-12-22T17:34:14.026Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "e7a9ae72-0ebd-473a-a1e5-6f59462789ca",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:25:02.416Z",
+          "finishedAt": "2026-12-22T17:34:14.026Z",
+          "error": null,
+          "summary": "T049 is done except for one part of the fifth criterion. A comparison variant whose server never becomes ready still posts no `preview-failed` notice. That call belongs in `abServe` in `src/vibe-ab.mjs`, which is not in this task's touches, so I left the file alone and the criterion unchecked.\n\nDone:\n- **Previews:** a preview the limit stops now tells its room. A branch preview closes when its branch is gone or landed, and only the worktree its own preview record names is removed.\n- **Accounts:** a rejected sign-in in a room, the lobby, a loop or a work group becomes one notice per tool and label, until the account is seen working again.\n- **Lobby:** when every allowed account is at its limit, it refuses with that cause and the reset time.\n- **Client:** the preview and account stores are tested against responses captured from the real server.\n\nChecks:\n- The task check passed: lint, 88 Node tests with 1 skipped, and the `hyper/` type check, 77 tests and build. The skipped test needed the client build and passed when I ran it afterwards.\n- Neighbouring loop, work-group and server suites also passed (48 tests).\n\nNot run:\n- `npm run check`, which is left to the final gate.\n- Public reachability through the owner's domain and the private network's HTTPS, which the owner observes after deployment.\n\nKnown limits, also in the task result:\n- If a tool reports no usage and keeps calling a rejected sign-in valid, a second rejection stays silent until the server restarts.\n- Squash landings are not recognised as landed.\n- If a branch preview was closed before its branch ended, its worktree stays."
+        }
+      }
+    },
+    {
+      "sequence": 758,
+      "at": "2026-12-22T17:34:14.765Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.355 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T17:21:28.521Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000,
+          "decisionWait": {
+            "startedAt": "2026-12-22T17:34:14.756Z",
+            "deadlineAt": "2026-12-22T17:49:13.866Z",
+            "attempts": [
+              {
+                "attempt": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+                "taskId": "T049",
+                "question": "May T049 also edit src/vibe-ab.mjs, so that a comparison variant whose server never becomes ready posts a preview-failed notice?",
+                "requestedAt": "2026-12-22T17:34:13.980Z"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "sequence": 759,
+      "at": "2026-12-22T17:34:31.727Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 760,
+      "at": "2026-12-22T17:34:34.870Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.355 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T17:21:28.521Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 761,
+      "at": "2026-12-22T17:34:35.072Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e91ab687-a8bb-4d6a-b06d-746b5f2934fb",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:34:35.072Z"
+        }
+      }
+    },
+    {
+      "sequence": 762,
+      "at": "2026-12-22T17:34:35.112Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e91ab687-a8bb-4d6a-b06d-746b5f2934fb",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T17:34:35.072Z"
+        }
+      }
+    },
+    {
+      "sequence": 763,
+      "at": "2026-12-22T17:35:32.939Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 764,
+      "at": "2026-12-22T17:35:33.125Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 765,
+      "at": "2026-12-22T17:35:33.167Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 766,
+      "at": "2026-12-22T17:35:33.508Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "91a9cb79f091a8f184d8bb74aca19d6522c40dcc",
+        "submittedBase": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+        "submissionId": "4f3fde20-a22e-4e9e-9632-08e5805af82b",
+        "submittedAt": "2026-12-22T17:35:33.508Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "693 changed lines (limit 300)",
+            "outside touches: src/vibe-ab.mjs test/vibe-ab.test.mjs",
+            "review paths: src/hyper-contract.json",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 693,
+          "files": 15
+        },
+        "steps": [
+          {
+            "taskId": "T049",
+            "commit": "91a9cb79f091a8f184d8bb74aca19d6522c40dcc",
+            "at": "2026-12-22T17:35:33.429Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T17:35:33.245Z",
+                "finishedAt": "2026-12-22T17:35:33.338Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T17:35:33.245Z",
+            "finishedAt": "2026-12-22T17:35:33.338Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 767,
+      "at": "2026-12-22T17:35:33.527Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "e91ab687-a8bb-4d6a-b06d-746b5f2934fb",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:34:35.072Z",
+          "finishedAt": "2026-12-22T17:35:33.527Z",
+          "error": null,
+          "summary": "T049 is complete: all seven acceptance criteria are checked, with their wording unchanged.\n\n**Added in this session:** in `src/vibe-ab.mjs`, a comparison variant whose server never becomes ready now reports why. The reason is that the server ended, answered with an error status, or did not answer in time. The log tail is left out, and a failed report does not fail the command. One new case in `test/vibe-ab.test.mjs` covers the report. The existing in-process case in `test/hyper-e2e.test.mjs` covers turning a reported failure into a `preview-failed` notice without an address.\n\n**Checks:**\n- The task check passed after this change: lint, plus the A/B, in-process server and preview test files (53 pass, 0 skipped).\n- The other affected Node tests and the `hyper/` client check passed earlier in this task. The code they cover has not changed since.\n\n**Not run:**\n- `npm run check`, which is left to the final gate.\n- Public reachability through the owner's domain and the private network's HTTPS, which the owner observes after deployment.\n\n**Known limits, also in the task result:**\n- If a tool reports no usage and keeps calling a rejected sign-in valid, a second rejection stays silent until the server restarts.\n- Squash landings and landings not yet fetched are not recognised.\n- If a branch preview was closed before its branch ended, its worktree stays.\n- Scout, A/B variant and probe sessions do not announce a rejected sign-in."
+        }
+      }
+    },
+    {
+      "sequence": 768,
+      "at": "2026-12-22T17:35:34.128Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "ba820b2b-d220-4fdc-81f4-2eb49b6dcbe7",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "reviewing",
+          "commit": "91a9cb79f091a8f184d8bb74aca19d6522c40dcc",
+          "baseCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+          "submissionId": "4f3fde20-a22e-4e9e-9632-08e5805af82b",
+          "createdAt": "2026-12-22T17:35:34.128Z"
+        }
+      }
+    },
+    {
+      "sequence": 769,
+      "at": "2026-12-22T17:35:34.411Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "55cf411e-5b1c-44dd-9198-435048f0e010",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:35:34.411Z"
+        }
+      }
+    },
+    {
+      "sequence": 770,
+      "at": "2026-12-22T17:35:34.445Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "55cf411e-5b1c-44dd-9198-435048f0e010",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T17:35:34.411Z"
+        }
+      }
+    },
+    {
+      "sequence": 771,
+      "at": "2026-12-22T17:45:07.339Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T049 @91a9cb7의 변경 요청입니다. 로그인 알림이 사용량을 보고하지 않는 도구에서는 다시 로그인한 뒤의 만료를 알리지 못해, acceptance 6과 HYPER-4·HYPER-13에 어긋납니다. 나머지 acceptance(미리보기, 계정 전환, 클라이언트 fixture, 한도·브랜치 종료, variant 실패, lobby 한도 거절)에서는 막는 결함을 찾지 못했습니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐이고, vibe-ab 두 파일은 baseCommit의 touches에 들어 있습니다.\n\n검증: worker의 테스트 증거를 확인했고, 통합·E2E·전체 검사는 실행하지 않았습니다(최종 관문은 host). 직접 실행한 것은 가짜 journal·서비스를 쓴 hyper-notices 메모리 재현 두 건입니다. 미리보기와 lobby 경로는 코드를 읽어 확인했습니다. 외부 주소와 HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.",
+        "review": {
+          "id": "ba820b2b-d220-4fdc-81f4-2eb49b6dcbe7",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T049 @91a9cb7의 변경 요청입니다. 로그인 알림이 사용량을 보고하지 않는 도구에서는 다시 로그인한 뒤의 만료를 알리지 못해, acceptance 6과 HYPER-4·HYPER-13에 어긋납니다. 나머지 acceptance(미리보기, 계정 전환, 클라이언트 fixture, 한도·브랜치 종료, variant 실패, lobby 한도 거절)에서는 막는 결함을 찾지 못했습니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐이고, vibe-ab 두 파일은 baseCommit의 touches에 들어 있습니다.\n\n검증: worker의 테스트 증거를 확인했고, 통합·E2E·전체 검사는 실행하지 않았습니다(최종 관문은 host). 직접 실행한 것은 가짜 journal·서비스를 쓴 hyper-notices 메모리 재현 두 건입니다. 미리보기와 lobby 경로는 코드를 읽어 확인했습니다. 외부 주소와 HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/hyper-notices.mjs:87 (T049)",
+              "message": "재현 조건: 상태 명령이 거절된 로그인도 '로그인됨'으로 읽는 codex·agy 계정(코드 주석이 전제하는 경우)입니다. 첫 거절에 알림이 1건 올라가고, owner가 서버에서 다시 로그인한 뒤 나중에 다시 만료되면 두 번째 거절은 알리지 않습니다. 서버를 재시작하기 전까지 계속 그렇습니다(메모리 재현: 알림 총 1건).\n\n원인: signedInAgain은 '로그아웃→로그인' 관측이나 거절 뒤의 사용량 보고만 새 로그인으로 인정합니다. 그런데 사용량은 Claude만 기록합니다(src/provider-limits.mjs:109 reportedUsage).\n\n영향: acceptance 6의 'once until that account signs in again'과 HYPER-4·HYPER-13(만료되면 알림)에 어긋납니다. result의 limits에 적혀 있어도 이 항목은 충족이 아닙니다.\n\n수정: 거절 뒤 그 계정의 세션이 성공하면 새 로그인으로 처리하세요(loop·작업 묶음·방·lobby는 route의 계정을 알 수 있습니다). 사용량을 보고하지 않는 도구로 '다시 로그인 → 다음 거절에 새 알림'을 확인하는 회귀 테스트를 test/hyper-e2e.test.mjs에 추가하세요. 그런 신호를 쓰지 않으려면 기획 판단이 필요하므로, 기획 쪽에 넘겨 acceptance를 먼저 좁혀야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-notices.mjs:105 (T049)",
+              "message": "rejected.set이 await post()보다 먼저 실행됩니다. post가 실패하면(예: 그 안의 previews.list에서 레지스트리 저장 실패) 알림은 사라지는데 계정은 '이미 알림'으로 남아 이후 거절까지 억제됩니다. 메모리 재현에서는 첫 post를 실패시키자 두 번째 거절 뒤에도 알림이 0건이었습니다. post가 성공한 뒤에 기록하거나 실패하면 지우고, test/hyper-notices.test.mjs에 이 경우를 추가하세요."
+            }
+          ],
+          "commit": "91a9cb79f091a8f184d8bb74aca19d6522c40dcc",
+          "baseCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+          "submissionId": "4f3fde20-a22e-4e9e-9632-08e5805af82b",
+          "createdAt": "2026-12-22T17:35:34.128Z",
+          "finishedAt": "2026-12-22T17:45:07.339Z"
+        }
+      }
+    },
+    {
+      "sequence": 772,
+      "at": "2026-12-22T17:45:07.361Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "55cf411e-5b1c-44dd-9198-435048f0e010",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:35:34.411Z",
+          "finishedAt": "2026-12-22T17:45:07.361Z",
+          "error": null,
+          "summary": "T049 @91a9cb7의 변경 요청입니다. 로그인 알림이 사용량을 보고하지 않는 도구에서는 다시 로그인한 뒤의 만료를 알리지 못해, acceptance 6과 HYPER-4·HYPER-13에 어긋납니다. 나머지 acceptance(미리보기, 계정 전환, 클라이언트 fixture, 한도·브랜치 종료, variant 실패, lobby 한도 거절)에서는 막는 결함을 찾지 못했습니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐이고, vibe-ab 두 파일은 baseCommit의 touches에 들어 있습니다.\n\n검증: worker의 테스트 증거를 확인했고, 통합·E2E·전체 검사는 실행하지 않았습니다(최종 관문은 host). 직접 실행한 것은 가짜 journal·서비스를 쓴 hyper-notices 메모리 재현 두 건입니다. 미리보기와 lobby 경로는 코드를 읽어 확인했습니다. 외부 주소와 HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다."
+        }
+      }
+    },
+    {
+      "sequence": 773,
+      "at": "2026-12-22T17:45:07.394Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "ba820b2b-d220-4fdc-81f4-2eb49b6dcbe7",
+            "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T049 @91a9cb7의 변경 요청입니다. 로그인 알림이 사용량을 보고하지 않는 도구에서는 다시 로그인한 뒤의 만료를 알리지 못해, acceptance 6과 HYPER-4·HYPER-13에 어긋납니다. 나머지 acceptance(미리보기, 계정 전환, 클라이언트 fixture, 한도·브랜치 종료, variant 실패, lobby 한도 거절)에서는 막는 결함을 찾지 못했습니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐이고, vibe-ab 두 파일은 baseCommit의 touches에 들어 있습니다.\n\n검증: worker의 테스트 증거를 확인했고, 통합·E2E·전체 검사는 실행하지 않았습니다(최종 관문은 host). 직접 실행한 것은 가짜 journal·서비스를 쓴 hyper-notices 메모리 재현 두 건입니다. 미리보기와 lobby 경로는 코드를 읽어 확인했습니다. 외부 주소와 HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/hyper-notices.mjs:87 (T049)",
+                "message": "재현 조건: 상태 명령이 거절된 로그인도 '로그인됨'으로 읽는 codex·agy 계정(코드 주석이 전제하는 경우)입니다. 첫 거절에 알림이 1건 올라가고, owner가 서버에서 다시 로그인한 뒤 나중에 다시 만료되면 두 번째 거절은 알리지 않습니다. 서버를 재시작하기 전까지 계속 그렇습니다(메모리 재현: 알림 총 1건).\n\n원인: signedInAgain은 '로그아웃→로그인' 관측이나 거절 뒤의 사용량 보고만 새 로그인으로 인정합니다. 그런데 사용량은 Claude만 기록합니다(src/provider-limits.mjs:109 reportedUsage).\n\n영향: acceptance 6의 'once until that account signs in again'과 HYPER-4·HYPER-13(만료되면 알림)에 어긋납니다. result의 limits에 적혀 있어도 이 항목은 충족이 아닙니다.\n\n수정: 거절 뒤 그 계정의 세션이 성공하면 새 로그인으로 처리하세요(loop·작업 묶음·방·lobby는 route의 계정을 알 수 있습니다). 사용량을 보고하지 않는 도구로 '다시 로그인 → 다음 거절에 새 알림'을 확인하는 회귀 테스트를 test/hyper-e2e.test.mjs에 추가하세요. 그런 신호를 쓰지 않으려면 기획 판단이 필요하므로, 기획 쪽에 넘겨 acceptance를 먼저 좁혀야 합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-notices.mjs:105 (T049)",
+                "message": "rejected.set이 await post()보다 먼저 실행됩니다. post가 실패하면(예: 그 안의 previews.list에서 레지스트리 저장 실패) 알림은 사라지는데 계정은 '이미 알림'으로 남아 이후 거절까지 억제됩니다. 메모리 재현에서는 첫 post를 실패시키자 두 번째 거절 뒤에도 알림이 0건이었습니다. post가 성공한 뒤에 기록하거나 실패하면 지우고, test/hyper-notices.test.mjs에 이 경우를 추가하세요."
+              }
+            ],
+            "commit": "91a9cb79f091a8f184d8bb74aca19d6522c40dcc",
+            "baseCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+            "submissionId": "4f3fde20-a22e-4e9e-9632-08e5805af82b",
+            "createdAt": "2026-12-22T17:35:34.128Z",
+            "finishedAt": "2026-12-22T17:45:07.339Z",
+            "invalidatedAt": "2026-12-22T17:45:07.394Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 774,
+      "at": "2026-12-22T17:45:07.526Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "851cbdba-128c-4092-8f35-e806018dcb4f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:45:07.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 775,
+      "at": "2026-12-22T17:45:07.558Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "851cbdba-128c-4092-8f35-e806018dcb4f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T17:45:07.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 776,
+      "at": "2026-12-22T17:48:58.136Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 777,
+      "at": "2026-12-22T17:48:58.307Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 778,
+      "at": "2026-12-22T17:48:58.359Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 779,
+      "at": "2026-12-22T17:48:58.718Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "2e0e2184-eab3-4123-9e75-d78a5402221b",
+        "submittedAt": "2026-12-22T17:48:58.718Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "842 changed lines (limit 300)",
+            "outside touches: src/vibe-ab.mjs test/vibe-ab.test.mjs",
+            "review paths: src/hyper-contract.json",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 842,
+          "files": 15
+        },
+        "steps": [
+          {
+            "taskId": "T049",
+            "commit": "40a4d421975e2041c60144d268c0b47920a76098",
+            "at": "2026-12-22T17:48:58.628Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T17:48:58.443Z",
+                "finishedAt": "2026-12-22T17:48:58.539Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T17:48:58.443Z",
+            "finishedAt": "2026-12-22T17:48:58.539Z"
+          }
+        ],
+        "verifiedCommit": "40a4d421975e2041c60144d268c0b47920a76098"
+      }
+    },
+    {
+      "sequence": 780,
+      "at": "2026-12-22T17:48:58.749Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "851cbdba-128c-4092-8f35-e806018dcb4f",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:45:07.526Z",
+          "finishedAt": "2026-12-22T17:48:58.749Z",
+          "error": null,
+          "summary": "Both review findings on T049 are fixed, and all seven acceptance criteria stay checked with their wording unchanged.\n\n**P2, a new expiry after signing in again was never told:**\n- A session that succeeds on the rejected account now ends the standing notice, so the next rejection posts a new one. This works for rooms, the lobby, loop units and reviewers, and work groups.\n- Only a session that began after the rejection counts. Local commands such as `/help` do not.\n- Loops and work groups report this through `POST /local/accounts` as `{signedIn: {tool, account, startedAt, project}}`.\n- The new regression case in `test/hyper-e2e.test.mjs` uses Codex, which reports no usage, with a status command that always says signed in. It checks \"works again, then a new notice\" for all four places.\n\n**P3, a failed post silenced later rejections:**\n- An account now counts as told only once its notice is posted, and the same holds when the server restores its state after a restart.\n- The failed-post case is in `test/hyper-e2e.test.mjs`, not `test/hyper-notices.test.mjs` as the review asked, because that file is outside this task's touches. The restart part has no test of its own.\n\n**Checks:**\n- The task check passed: lint and 9 affected Node test files (75 pass, 0 skipped).\n- The loop recovery, route and landing files and the work-group lane runner file also passed (33 tests).\n- The A/B tests and the `hyper/` client check were not rerun, because the A/B and client code has not changed since they passed.\n\n**Not run:**\n- `npm run check`, which is left to the final gate.\n- Public reachability through the owner's domain and the private network's HTTPS, which the owner observes after deployment.\n\n**Known limits, also in the task result:**\n- When a tool has several registered accounts, a room's success counts only after a rejection or an account switch has shown which account it uses.\n- Sessions run through a custom command adapter do not count, because the adapter does not say which account it used."
+        }
+      }
+    },
+    {
+      "sequence": 781,
+      "at": "2026-12-22T17:48:59.288Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "3f6416df-4ee9-4e20-bbb2-fc176cc1d5ca",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "reviewing",
+          "commit": "40a4d421975e2041c60144d268c0b47920a76098",
+          "baseCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+          "submissionId": "2e0e2184-eab3-4123-9e75-d78a5402221b",
+          "createdAt": "2026-12-22T17:48:59.288Z"
+        }
+      }
+    },
+    {
+      "sequence": 782,
+      "at": "2026-12-22T17:48:59.540Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bb1374e5-9cd3-4df3-885a-02ba4ae8bfaf",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:48:59.540Z"
+        }
+      }
+    },
+    {
+      "sequence": 783,
+      "at": "2026-12-22T17:48:59.568Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bb1374e5-9cd3-4df3-885a-02ba4ae8bfaf",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T17:48:59.540Z"
+        }
+      }
+    },
+    {
+      "sequence": 784,
+      "at": "2026-12-22T17:57:08.038Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "3f6416df-4ee9-4e20-bbb2-fc176cc1d5ca",
+          "owner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T049 @40a4d42를 승인합니다. P1·P2는 없고 P3 세 건이 남습니다.\n\n지난 리뷰의 두 항목은 고쳐졌습니다.\n- P2(재로그인 뒤 만료 알림 누락): 로그인 알림은 이제 방·lobby·loop·작업 묶음의 성공 세션으로도 풀립니다.\n- P3(post 실패를 '알림 완료'로 처리): post가 성공한 뒤에만 기록합니다. 회귀 테스트도 있습니다.\n\nacceptance는 diff와 테스트 근거로 확인했습니다. 6번(sign-in 알림)은 기본 흐름에서 충족하며, 서버 재시작과 다중 계정 방의 경계 조건이 아래에 남습니다. 도메인·HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐입니다. vibe-ab 두 파일은 baseCommit의 touches에 있습니다.\n\n검증: 작업자 로그의 결과를 확인했습니다(수정 후 task 검사 75 pass, 이어서 loop·lane runner 파일 통과, 그전 hyper check 77 pass). 통합·E2E·전체 검사는 실행하지 않았고 최종 관문은 host에 남깁니다. 직접 실행한 것은 가짜 journal·store를 쓴 메모리 재현 두 건(재시작 뒤 알림, lobby 혼합 사례)입니다. 방의 다중 계정 경로는 코드를 읽어 확인했습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/hyper-notices.mjs:38 (T049)",
+              "message": "재현 조건: 거절된 로그인도 '로그인됨'으로 읽는 계정(모듈 주석이 전제하는 경우)이 다시 로그인하지 않은 상태에서 서버가 재시작됩니다.\n\n문제: 재생이 남아 있는 거절을 모두 signedOut: true로 만듭니다. 그래서 다음 거절이나 10분 주기 확인이 이를 새 로그인으로 처리하고, 실제로 없던 signedIn 이벤트를 남깁니다. 메모리 재현에서는 재시작 한 번 뒤 알림이 2건, 네 번의 시작에서 거절 네 번에 4건이었습니다.\n\n영향: 'once until that account signs in again'에 어긋납니다. 다만 재시작당 한 건이 더 올라가는 쪽이며 알림이 빠지지는 않습니다. result의 limits에는 적혀 있지 않습니다.\n\n수정 제안: 서버가 꺼진 동안의 재로그인은 이제 다음 성공 세션(worked)이 잡습니다. 상태가 '로그아웃'으로 관측된 경우만 journal에 남겨 signedOut: true로 재생하고 재시작 테스트를 추가하세요. 지금 동작을 유지하면 limits에 적으세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-rooms.mjs:151 (T049)",
+              "message": "재현 조건: codex처럼 사용량을 보고하지 않는 도구에 계정이 둘 이상 등록돼 있습니다. 한 계정이 거절된 뒤 owner가 다시 로그인했고, 그 뒤 그 계정의 성공이 계정이 아직 정해지지 않은 방 세션에서만 있었습니다(loop·작업 묶음·lobby 성공 없음).\n\n문제: 이 성공은 worked로 보고되지 않아, 다음 만료의 sign-in 알림이 빠집니다. 방의 실패 응답과 이후 account-switch 알림은 남습니다.\n\n판단: result의 limits에 적힌 범위이고 설정과 순서가 좁아 P3로 둡니다. 고치려면 방 엔진의 answer 프레임이 사용한 계정을 알려야 합니다. src/editor-chat.mjs는 touches 밖이므로 후속 태스크 여부는 조정자·기획이 정하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:97 (T049)",
+              "message": "재현 조건: 허용 계정 중 하나는 사용량 한도이고 다른 하나는 로그아웃 상태입니다(메모리 재현: default 한도, backup loggedIn:false).\n\n문제: 'Every allowed account is at its usage limit until …'로 거절합니다. resetAt은 맞지만 사실과 다르고, 로그아웃 계정에 로그인하면 바로 쓸 수 있다는 다음 조치(HYPER-13)가 빠집니다.\n\n수정 제안: 로그아웃 계정이 섞여 있으면 그 라벨과 로그인 안내를 함께 말하고, lobby 사례를 test/hyper-e2e.test.mjs에 하나 추가하세요."
+            }
+          ],
+          "commit": "40a4d421975e2041c60144d268c0b47920a76098",
+          "baseCommit": "35eaeae153e192ad0d166d70a8d6cd71e500eb9d",
+          "submissionId": "2e0e2184-eab3-4123-9e75-d78a5402221b",
+          "createdAt": "2026-12-22T17:48:59.288Z",
+          "finishedAt": "2026-12-22T17:57:08.038Z"
+        }
+      }
+    },
+    {
+      "sequence": 785,
+      "at": "2026-12-22T17:57:08.073Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "bb1374e5-9cd3-4df3-885a-02ba4ae8bfaf",
+          "runner": "4d76f23e-76d9-412d-9e69-ad4a5d2d4e55",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:48:59.540Z",
+          "finishedAt": "2026-12-22T17:57:08.073Z",
+          "error": null,
+          "summary": "T049 @40a4d42를 승인합니다. P1·P2는 없고 P3 세 건이 남습니다.\n\n지난 리뷰의 두 항목은 고쳐졌습니다.\n- P2(재로그인 뒤 만료 알림 누락): 로그인 알림은 이제 방·lobby·loop·작업 묶음의 성공 세션으로도 풀립니다.\n- P3(post 실패를 '알림 완료'로 처리): post가 성공한 뒤에만 기록합니다. 회귀 테스트도 있습니다.\n\nacceptance는 diff와 테스트 근거로 확인했습니다. 6번(sign-in 알림)은 기본 흐름에서 충족하며, 서버 재시작과 다중 계정 방의 경계 조건이 아래에 남습니다. 도메인·HTTPS 도달은 not-run이며 배포 후 owner가 확인합니다.\n\nrisk 항목: src/hyper-contract.json 변경은 localRoutes.accounts 추가뿐입니다. vibe-ab 두 파일은 baseCommit의 touches에 있습니다.\n\n검증: 작업자 로그의 결과를 확인했습니다(수정 후 task 검사 75 pass, 이어서 loop·lane runner 파일 통과, 그전 hyper check 77 pass). 통합·E2E·전체 검사는 실행하지 않았고 최종 관문은 host에 남깁니다. 직접 실행한 것은 가짜 journal·store를 쓴 메모리 재현 두 건(재시작 뒤 알림, lobby 혼합 사례)입니다. 방의 다중 계정 경로는 코드를 읽어 확인했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 786,
+      "at": "2026-12-22T17:57:08.132Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "bff21b45-7161-48c2-b776-ebe07ced7c4e",
+      "taskId": "T049",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

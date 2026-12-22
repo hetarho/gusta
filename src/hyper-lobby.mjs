@@ -10,9 +10,9 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
-import { accountKey, activeLimits, limitBlocks, limitKey, limitsRuntime, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
+import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
-import { readUiLanguage } from './ui-language.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 
 const STREAM = 'lobby'
 // A nested session refuses to open. GUSTA_HYPER marks a project's room, which the lobby is not.
@@ -60,9 +60,12 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
   const { editorChat: openChat = editorChat, readSetup: setup = readSetup } = deps
   let opening = null, engine = null, working = false, disposed = false
+  // When the turn began and the route it took. A local command takes none.
+  let startedAt, used
 
   function emit(frame) {
-    if (frame.type === 'start') working = true
+    if (frame.type === 'start') { working = true; startedAt = clock(); used = null }
+    if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
     // The lobby belongs to no project.
@@ -84,8 +87,19 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
       const scopedPolicy = { ...policy, tools }
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
-      const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) =>
-        routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...blocked, ...signedOut] }).chosen)
+      let limited = false
+      const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
+        const pick = blocks => routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...blocks, ...signedOut] }).chosen
+        const chosen = pick(blocked)
+        limited = !chosen && Boolean(pick([]))
+        return chosen
+      })
+      if (!route && limited) {
+        const allowed = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
+        const until = limitTimes(allowed, now), t = translator(await readUiLanguage())
+        refuse(409, t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
+          { resetAt: new Date(earliestReset(allowed)).toISOString() })
+      }
       if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
       return { route, values }
     }
@@ -100,7 +114,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const [{ route, values }, skill, language] = await Promise.all([select(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: route.tool, account: route.account, selectRoute: async failed => (await select(failed)).route,
+      provider: route.tool, account: route.account, selectRoute: async failed => used = (await select(failed)).route,
       lobby: true, limitsDirectory: lobbyLimitsDirectory(cleaned), access: values['permission-mode'] })
     if (disposed) opened.dispose()
     return engine = opened

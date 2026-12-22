@@ -1,0 +1,84 @@
+{
+  "project": "0123456789ab",
+  "previews": [
+    {
+      "id": "ba9876543210",
+      "project": "0123456789ab",
+      "kind": "variant",
+      "name": "cart-a",
+      "url": "http://cart-a--app.localhost:4601",
+      "port": 5173,
+      "openedAt": "2030-01-01T00:00:00.000Z",
+      "lastSeenAt": "2030-01-01T00:00:00.000Z"
+    }
+  ],
+  "previewEvents": [
+    {
+      "opened": {
+        "id": "ba9876543210",
+        "project": "0123456789ab",
+        "kind": "variant",
+        "name": "cart-a",
+        "url": "http://cart-a--app.localhost:4601",
+        "port": 5173,
+        "openedAt": "2030-01-01T00:00:00.000Z",
+        "lastSeenAt": "2030-01-01T00:00:00.000Z"
+      }
+    },
+    {
+      "failed": {
+        "project": "0123456789ab",
+        "name": "cart-b",
+        "reason": "The server exited."
+      }
+    },
+    {
+      "closed": {
+        "id": "ba9876543210",
+        "project": "0123456789ab",
+        "kind": "variant",
+        "name": "cart-a",
+        "reason": "closed"
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "tool": "claude",
+      "label": "default",
+      "loggedIn": true,
+      "usage": null
+    },
+    {
+      "tool": "claude",
+      "label": "backup",
+      "loggedIn": true,
+      "usage": 41.6
+    },
+    {
+      "tool": "codex",
+      "label": "default",
+      "loggedIn": false,
+      "usage": null
+    },
+    {
+      "tool": "agy",
+      "label": "default",
+      "loggedIn": null,
+      "usage": null
+    }
+  ],
+  "accountEvents": [
+    {
+      "switch": {
+        "tool": "claude",
+        "from": "default",
+        "to": "backup",
+        "project": {
+          "id": "0123456789ab",
+          "name": "app"
+        }
+      }
+    }
+  ]
+}

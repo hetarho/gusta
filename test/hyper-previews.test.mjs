@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { create, PREVIEW, routes } from '../src/hyper-previews.mjs'
+import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
 
 const PROJECTS = [{ id: 'aaa', name: 'Shop', root: '/srv/shop' }, { id: 'bbb', name: 'notes', root: '/srv/notes' }]
 
@@ -190,4 +194,88 @@ test('without a public base the address opens through the private listener', asy
     http.get({ host: '127.0.0.1', port: service.port, headers: { host: new URL(url).host }, agent: false }, async res => resolve(String(Buffer.concat(await res.toArray())))).on('error', reject)
   })
   assert.equal(text, 'screen')
+})
+
+test('a preview the limit stops is told in its room, and only there', async t => {
+  const { context, start } = machine(t)
+  const told = []
+  context.services.rooms = { tell: (id, text) => told.push([id, text]) }
+  const { service } = await start()
+  await service.open({ ...branch('old', 5001), project: 'bbb' })
+  await service.close((await service.open(branch('closed', 5002))).id)
+  await service.open(branch('two', 5002))
+  assert.deepEqual(told, [])
+  await service.open(branch('three', 5003))
+  assert.deepEqual(told.map(([id]) => id), ['bbb'])
+  assert.match(told[0][1], /^The preview old was stopped\. .*at most 2/)
+})
+
+// A repository whose land branch is `trunk`. `serve` does what `gusta hyper preview start` leaves behind.
+async function repository(t) {
+  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-branches-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const root = path.join(base, 'shop')
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
+  // The message keeps commits made in the same second apart.
+  const commit = message => git('commit', '-q', '--allow-empty', '-m', message)
+  mkdirSync(path.join(root, 'spec'), { recursive: true })
+  execFileSync('git', ['init', '-q', '-b', 'trunk', root])
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n')
+  commit('start')
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  const records = path.join(runtimeRoot(workspace), 'previews')
+  mkdirSync(records, { recursive: true })
+  const serve = (name, port) => {
+    const tree = path.join(worktreeHome(workspace), `preview-${name}`), record = path.join(records, `${name}.json`)
+    git('worktree', 'add', '-q', '--detach', tree, name)
+    writeFileSync(path.join(tree, 'installed.txt'), '')
+    writeFileSync(record, JSON.stringify({ branch: name, path: tree, port, pid: 1 }))
+    return { tree, record }
+  }
+  return { base, root, git, commit, serve }
+}
+const settled = async check => { for (let n = 0; !check(); n++) { assert.ok(n < 200, 'it did not happen'); await delay(20) } }
+
+test('a branch preview closes when its branch lands or is gone, and only its own worktree goes', async t => {
+  const { base, root, git, commit, serve } = await repository(t)
+  const { world, context, start } = machine(t, { 'hyper-preview-limit': '6' })
+  context.services.projects.find = async key => ['aaa', 'Shop'].includes(key) ? { id: 'aaa', name: 'Shop', root } : undefined
+  for (const name of ['landing', 'dropped', 'staying']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  git('checkout', '-q', 'trunk')
+  git('branch', 'fresh')
+  const other = path.join(base, 'other')
+  git('worktree', 'add', '-q', other, 'landing')
+  const landing = serve('landing', 5001), dropped = serve('dropped', 5002), staying = serve('staying', 5003)
+  world.pids.add(71)
+  const { service } = await start()
+  await service.open(branch('landing', 5001, { stop: { pid: 71 } }))
+  await service.open(branch('dropped', 5002))
+  await service.open(branch('staying', 5003))
+  await service.open(branch('fresh', 5004))
+  await assert.rejects(service.open(branch('missing', 5004)), { statusCode: 409 })
+  // A branch without commits of its own is not landed.
+  assert.deepEqual(await names(service), ['landing', 'dropped', 'staying', 'fresh'])
+
+  git('merge', '-q', '--no-ff', '-m', 'land', 'landing')
+  git('branch', '-q', '-D', 'dropped')
+  assert.deepEqual(await names(service), ['staying', 'fresh'])
+  assert.deepEqual(closed(world), [['aaa', 'landing', 'closed'], ['aaa', 'dropped', 'closed']])
+  await settled(() => ![landing, dropped].some(({ tree, record }) => existsSync(tree) || existsSync(record)))
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+  assert.deepEqual([existsSync(other), existsSync(staying.tree), existsSync(staying.record)], [true, true, true])
+  assert.match(git('branch', '--list', 'landing'), /landing/)
+})
+
+test('the timer closes an ended branch preview without a visit', async t => {
+  const { git, commit, root } = await repository(t)
+  const { world, context, start } = machine(t)
+  context.services.projects.find = async () => ({ id: 'aaa', name: 'Shop', root })
+  git('checkout', '-q', '-b', 'dropped'); commit('dropped'); git('checkout', '-q', 'trunk')
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const { service } = await start()
+  await service.open(branch('dropped', 5001))
+  git('branch', '-q', '-D', 'dropped')
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await settled(() => closed(world).length)
+  assert.deepEqual(closed(world), [['aaa', 'dropped', 'closed']])
 })

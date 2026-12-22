@@ -27,6 +27,7 @@
     "devices": "/local/devices",
     "handover": "/local/handover",
     "projects": "/local/projects",
-    "preview": "/local/preview"
+    "preview": "/local/preview",
+    "accounts": "/local/accounts"
   }
 }
