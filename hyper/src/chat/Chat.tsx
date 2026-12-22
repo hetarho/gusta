@@ -43,8 +43,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
   const voice = useVoice(secure ? speech : undefined, {
     lang,
-    // Nothing spoken joins a message being posted, or one behind a run or the settings sheet.
-    open: !state.sending && !locked && !sheet,
+    // Nothing spoken joins a message being posted or goes behind a run.
+    open: !state.sending && !locked,
+    // The settings sheet lies over the whole conversation.
+    covered: Boolean(sheet),
     draft: () => store.getState().drafts[view.stream] ?? '',
     edit: fill,
     send: () => store.send(view),

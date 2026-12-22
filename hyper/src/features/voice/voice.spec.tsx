@@ -120,13 +120,30 @@ it('keeps the words in the composer while a turn blocks sending', async () => {
   expect(fake.hearing()).toBe(1);
 });
 
-it('does not send behind the settings sheet', async () => {
+it('ends voice mode when the settings sheet covers the indicator', async () => {
   const fake = await open();
+  await app!.click('Voice mode');
   await app!.frame({ type: 'start', text: 'Look further', speaker: 'claude' });
-  await app!.frame({ type: 'answer', text: '', setting: { key: 'yammy-level', value: 'design', why: 'More', current: 'quality' } });
+  await app!.frame({ type: 'answer', text: 'This needs a wider scope.',
+    setting: { key: 'yammy-level', value: 'design', why: 'More', current: 'quality' } });
+  expect(fake.readings[0].live).toBe(true);
+
+  await app!.click('Change and run again');
+  expect(app!.host.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(fake.hearing()).toBe(0);
+  expect(fake.readings[0].live).toBe(false);
+  expect(indicated()).toBe(false);
+  // Closing the sheet does not turn the mic back on.
+  await app!.click('Cancel');
+  expect(fake.hearing()).toBe(0);
+  expect(pressed()).toBe('false');
+
+  // A message waiting out its pause is not sent either, and its words stay.
+  await app!.type('#draft', '');
   await app!.click('Voice mode');
   await fake.hear('and the icons');
   await app!.click('Change and run again');
+  expect(fake.hearing()).toBe(0);
   await wait(VOICE.pauseMs);
   expect(app!.frames()).not.toContainEqual(expect.objectContaining({ type: 'send' }));
   expect(draft()).toBe('and the icons');

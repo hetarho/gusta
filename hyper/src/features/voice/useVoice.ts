@@ -13,6 +13,8 @@ type VoiceHost = {
   lang: Language;
   /** Whether the composer can take spoken words now. */
   open: boolean;
+  /** Whether something lies over the voice bar, hiding the indicator. */
+  covered: boolean;
   draft: () => string;
   edit: (text: string) => void;
   send: () => Promise<boolean>;
@@ -115,9 +117,8 @@ function createVoice(speech: Speech, host: () => VoiceHost, show: (phase: Phase,
     hush();
     forget();
     move('sending');
-    // Held, busy, offline or refused: the words stay in the composer.
-    const sent = host().open && await host().send();
-    if (!sent && phase === 'sending') resume();
+    // Busy, offline or refused: the words stay in the composer.
+    if (!await host().send() && phase === 'sending') resume();
   }
 
   function read(text: string) {
@@ -182,6 +183,10 @@ export function useVoice(speech: Speech | undefined, host: VoiceHost, conversati
   const finished = conversation.finished ?? 0;
   const { reply } = conversation;
 
+  // Listening is always visibly indicated: what hides the indicator ends voice mode, before it is painted.
+  useLayoutEffect(() => {
+    if (host.covered && status.phase !== 'off') voice?.off();
+  }, [voice, host.covered, status.phase]);
   useEffect(() => { voice?.drafted(draft); }, [voice, draft]);
   useEffect(() => { voice?.turned(finished, reply); }, [voice, finished, reply]);
   useEffect(() => {
