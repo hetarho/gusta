@@ -26,7 +26,7 @@ export function watchQuestions(workspace, notify, { watch = watchFile, unwatch =
   if (!workspace.git) return () => {}
   const root = runtimeRoot(workspace)
   const file = path.join(root, 'state.json')
-  let current = null, revision = 0, disposed = false
+  let current = null, revision = 0, disposed = false, initialized = false
   async function read() {
     const version = ++revision
     let next = null
@@ -37,8 +37,9 @@ export function watchQuestions(workspace, notify, { watch = watchFile, unwatch =
         .sort((a, b) => String(a.decision.at).localeCompare(String(b.decision.at)))
       if (waiting.length) next = { count: waiting.length, work: waiting[0].group }
     } catch { /* The full board reports corrupt state. Clear stale counts. */ }
-    if (disposed || revision !== version || (next?.count === current?.count && next?.work === current?.work)) return
+    if (disposed || revision !== version || (initialized && next?.count === current?.count && next?.work === current?.work)) return
     current = next
+    initialized = true
     notify(next)
   }
   watch(file, { interval: 5000, persistent: false }, read)

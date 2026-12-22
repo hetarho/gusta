@@ -242,3 +242,20 @@ test('task evidence stays within the group and switches from submitted to integr
   const chat = createChat({ language: 'ko', root: setup.root })
   assert.match(await chat.turn('/monitor ' + options.work + ' T001'), /검토.*approved[\s\S]*one.txt/)
 })
+
+
+test('question watcher sends an empty first snapshot only once', async t => {
+  const setup = await fixture(t)
+  const workspace = await inspectWorkspace(setup)
+  let poll, resolveFirst
+  const values = []
+  const first = new Promise(resolve => { resolveFirst = resolve })
+  const dispose = watchQuestions(workspace, value => { values.push(value); resolveFirst() }, {
+    watch(file, options, listener) { poll = listener },
+    unwatch() {},
+  })
+  await first
+  await poll()
+  assert.deepEqual(values, [null])
+  dispose()
+})

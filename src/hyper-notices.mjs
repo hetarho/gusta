@@ -24,7 +24,7 @@ export function create(context) {
   const { journal, services } = context
   const files = context.deps?.fs ?? fs
   const states = new Map()
-  const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, snapshot: false, ended: new Set() })
+  const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, ended: new Set() })
   for (const event of journal.since(0)) {
     if (event.stream.startsWith('room:') && event.kind === 'frame') {
       const id = event.stream.slice(5)
@@ -89,7 +89,6 @@ export function create(context) {
     const id = event.stream.slice(5), frame = event.data ?? {}
     const state = states.get(id) ?? newState()
     states.set(id, state)
-    if (frame.type === 'ready') { state.snapshot = true; return }
     if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }
     let kind, text, ended = false
     if (frame.type === 'answer') {
@@ -103,11 +102,9 @@ export function create(context) {
       const previous = state.questionCount
       const work = frame.questions?.work ?? null
       const changedWork = work !== state.questionWork
-      const snapshot = state.snapshot
-      state.snapshot = false
       state.questionCount = count
       state.questionWork = work
-      if (!count || (!changedWork && (snapshot ? count === previous : count <= previous))) return
+      if (!count || count < previous || (count === previous && !changedWork)) return
       text = `${count} pending question${count === 1 ? '' : 's'}${frame.questions.work ? ` in ${frame.questions.work}` : ''}.`
       kind = 'question'
     } else if (frame.type === 'run') {

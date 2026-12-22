@@ -88,3 +88,32 @@ test('restores question snapshots and deduplicates run endings by choice', async
   assert.equal(notices.at(-1).data.summary, '2 pending questions in b.')
   await service.dispose()
 })
+
+
+test('empty reconnect snapshot clears stale questions and falling counts do not notify', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: 'now', stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const context = { journal, services: { projects: { find: async () => ({ id: 'a', name: 'A' }) } } }
+  const frame = data => journal.append('room:a', 'frame', data)
+  let service = create(context)
+  frame({ type: 'ready' })
+  frame({ type: 'questions', questions: { count: 1, work: 'a' } })
+  await service.dispose()
+  service = create(context)
+  frame({ type: 'ready' })
+  frame({ type: 'questions', questions: null })
+  frame({ type: 'start' })
+  frame({ type: 'answer', text: 'Done.' })
+  frame({ type: 'questions', questions: { count: 1, work: 'a' } })
+  frame({ type: 'questions', questions: { count: 2, work: 'a' } })
+  frame({ type: 'questions', questions: { count: 1, work: 'b' } })
+  frame({ type: 'questions', questions: { count: 1, work: 'c' } })
+  assert.deepEqual((await service.list()).map(e => e.data.summary), [
+    '1 pending question in a.', 'Done.', '1 pending question in a.', '2 pending questions in a.', '1 pending question in c.',
+  ])
+  await service.dispose()
+})
