@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T13:56:52.018Z",
-  "sourceCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+  "snapshotAt": "2026-12-22T13:56:58.737Z",
+  "sourceCommit": "a5e994f49a9b1462a50625c6c2e92bfeaf65afd4",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -13,7 +13,7 @@
       "maxPending": 12
     },
     "review": "risky",
-    "runner": {
+    "lastRun": {
       "id": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
       "adapter": "builtin",
       "providers": {
@@ -36,44 +36,14 @@
         }
       ],
       "startedAt": "2026-12-22T13:53:57.336Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "d3d6849c-db07-403a-8b18-59c81925f74c",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-22T13:17:56.597Z",
-      "stoppedAt": "2026-12-22T13:30:43.128Z",
-      "dispatched": 9,
+      "stoppedAt": "2026-12-22T13:56:58.598Z",
+      "dispatched": 4,
       "outcome": "needs-attention",
       "failures": [
         {
-          "attempt": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+          "attempt": "f15378c5-59df-4be9-86ae-ace59d8dd306",
           "role": "worker",
-          "error": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
-        },
-        {
-          "attempt": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
-          "error": "worker retry limit"
+          "error": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
         }
       ],
       "autopilot": true,
@@ -290,7 +260,7 @@
         "d3d6849c-db07-403a-8b18-59c81925f74c/worker-1"
       ],
       "status": "released",
-      "reason": "local endpoint contract fixed in planning; new attempt",
+      "reason": "상위 브랜치에 포함되지 않은 커밋이 있습니다. 작업 공간을 보존합니다.",
       "createdAt": "2026-12-22T13:17:56.687Z",
       "startCommit": "a761ec563840dc57632a82072219810d21477b63",
       "submittedBase": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
@@ -550,6 +520,9 @@
       "submittedBase": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
       "submissionId": "e07d8051-4f7c-4ed2-8673-efaee3f35ecb",
       "submittedAt": "2026-12-22T13:56:05.270Z",
+      "integratedCommit": "a5e994f49a9b1462a50625c6c2e92bfeaf65afd4",
+      "integratedAt": "2026-12-22T13:56:56.016Z",
+      "cleanedAt": "2026-12-22T13:56:58.593Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -632,6 +605,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-22T13:56:05.058Z",
           "finishedAt": "2026-12-22T13:56:05.155Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T13:56:52.245Z",
+          "finishedAt": "2026-12-22T13:56:55.898Z"
         }
       ]
     },
@@ -3214,6 +3194,141 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 104,
+      "at": "2026-12-22T13:56:55.942Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T13:56:52.245Z",
+            "finishedAt": "2026-12-22T13:56:55.898Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 105,
+      "at": "2026-12-22T13:56:56.016Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a5e994f49a9b1462a50625c6c2e92bfeaf65afd4",
+        "integratedAt": "2026-12-22T13:56:56.016Z"
+      }
+    },
+    {
+      "sequence": 106,
+      "at": "2026-12-22T13:56:58.037Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 107,
+      "at": "2026-12-22T13:56:58.106Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released",
+        "reason": "상위 브랜치에 포함되지 않은 커밋이 있습니다. 작업 공간을 보존합니다."
+      }
+    },
+    {
+      "sequence": 108,
+      "at": "2026-12-22T13:56:58.122Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 109,
+      "at": "2026-12-22T13:56:58.593Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T13:56:58.593Z"
+      }
+    },
+    {
+      "sequence": 110,
+      "at": "2026-12-22T13:56:58.598Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T13:53:57.336Z",
+          "stoppedAt": "2026-12-22T13:56:58.598Z",
+          "dispatched": 4,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+              "role": "worker",
+              "error": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
