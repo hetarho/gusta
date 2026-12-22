@@ -26,9 +26,9 @@
     "via": "merge",
     "executor": {
       "host": "hq-dev1-pve2-vm2",
-      "pid": 2166395
+      "pid": 3015362
     },
-    "phase": "failed",
+    "phase": "checking",
     "land": "main",
     "base": "749d61db1a5cf1bc450c0c51dfd05791aec5a7b0",
     "cohort": [
@@ -46,7 +46,7 @@
     ],
     "at": "2026-12-22T00:02:20.278Z",
     "deadline": "2026-12-22T01:02:10.514Z",
-    "candidate": "93a384314918610a4a300065ea1fb7b37efa981d",
+    "candidate": "39164e3f0a7021d6a6409ab60765a8818bd62a62",
     "checks": [
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
