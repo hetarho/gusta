@@ -1,0 +1,31 @@
+{
+  "streams": ["lobby", "room:<projectId>", "system"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection"],
+  "roomStates": ["idle", "working", "question", "locked", "stopped"],
+  "noticeKinds": ["done", "question", "stopped", "account-switch", "sign-in", "preview-failed"],
+  "previewKinds": ["branch", "variant", "sketch"],
+  "routes": {
+    "events": { "method": "GET", "path": "/api/events" },
+    "session": { "method": "GET", "path": "/api/session" },
+    "pair": { "method": "POST", "path": "/api/pair" },
+    "rooms": { "method": "GET", "path": "/api/rooms" },
+    "roomFrame": { "method": "POST", "path": "/api/rooms/:id/frame" },
+    "lobbyFrame": { "method": "POST", "path": "/api/lobby/frame" },
+    "notices": { "method": "GET", "path": "/api/notices" },
+    "projects": { "method": "GET", "path": "/api/projects" },
+    "addProject": { "method": "POST", "path": "/api/projects" },
+    "removeProject": { "method": "DELETE", "path": "/api/projects/:id" },
+    "previews": { "method": "GET", "path": "/api/previews" },
+    "openPreview": { "method": "POST", "path": "/api/previews" },
+    "closePreview": { "method": "DELETE", "path": "/api/previews/:id" },
+    "accounts": { "method": "GET", "path": "/api/accounts" }
+  },
+  "localRoutes": {
+    "status": "/local/status",
+    "pairCode": "/local/pair-code",
+    "devices": "/local/devices",
+    "handover": "/local/handover",
+    "projects": "/local/projects",
+    "preview": "/local/preview"
+  }
+}

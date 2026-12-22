@@ -19,6 +19,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta taste [show|init]           제품 가치·취향·최근 선택
   gusta new                         현재 폴더 아래에 새 프로젝트 만들기
   gusta projects [list|register|remove|update] [--json]  기기별 프로젝트 관리
+  gusta hyper <command>             늘 켜 두고 휴대폰으로 쓰는 서버 (gusta hyper --help)
   gusta outline [--json]            문서 목록과 SSOT 계층
   gusta language [en|ko]            화면 언어 선택
   gusta choices [list|serve|stop]   스케치·쇼케이스·Yammy 후보 비교와 선택
@@ -78,6 +79,7 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
   gusta taste [show|init]                 Product purpose, preferences and recent choices
   gusta new                               Start a project in a new child folder
   gusta projects [list|register|remove|update] [--json]  Manage projects on this machine
+  gusta hyper <command>                   Always-on server for your phone (gusta hyper --help)
   gusta outline [--json]                  List documents and the SSOT hierarchy
   gusta language [en|ko]                  Choose English or 한국어
   gusta choices [list|serve|stop]          Compare sketches, prototypes and Yammy improvements
@@ -211,6 +213,7 @@ async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
   if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
+  if (command === 'hyper') return (await import('../src/hyper-cli.mjs')).hyperCLI(rawArgs)
   if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)
   if (command === 'taste') return (await import('../src/taste-cli.mjs')).tasteCLI(rawArgs)
   if (command === 'choices') return (await import('../src/choice-cli.mjs')).choiceCLI(rawArgs)
@@ -224,6 +227,9 @@ async function main() {
   }
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
   if (command === 'agents' && rawArgs[0] === 'policy') return (await import('../src/agent-catalog.mjs')).agentsPolicyCLI(rawArgs.slice(1))
+  if (command === 'agents' && rawArgs[0] === 'accounts') {
+    return (await import('../src/hyper-cli.mjs')).runModule('gusta agents accounts', { module: './accounts-cli.mjs', run: 'accountsCLI' }, [rawArgs.slice(1)])
+  }
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
   const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
   const t = translator(await readUiLanguage())
