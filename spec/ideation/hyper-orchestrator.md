@@ -16,14 +16,21 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - [o] Per-branch prototype builds are viewable remotely ← owner's stated flow
 - [o] Preparation: the owner installs one agent CLI on the server and tells it to prepare the mode; the agent installs the runtime and the other agent CLIs, then reports completion ← owner's stated flow
 - [o] Start: run `gusta` in the folder that holds the clones and choose the mode ← owner's stated flow
-- [?] Name: command `gusta hyper`, concept "hyper orchestrator" (recommended ← the owner's word; `orchestrator` already names the per-project coordinator tool)
-- [?] The hyper orchestrator never edits a project itself (recommended ← one role per skill)
-- [?] Reports reach the owner without a model call: turn end, run status and the loop receipt are shown as they are (recommended ← no model calls while waiting)
-- [?] Existing loopback-only servers stay loopback-only and the hyper server is the single entry in front of them (recommended ← keeps the current exposure stance)
-- [?] The server keeps running after the terminal closes, as a user service (recommended ← SSH sessions end)
-- [?] Branch previews start on request and stop when idle (recommended ← server memory is limited; alt: always running | sketch and A/B servers only)
-- [?] Sign-ins stay with the owner; the preparation report lists the sign-ins still missing (recommended ← a sign-in needs a person)
-- [?] The hyper orchestrator clones a project from its Git URL and registers it (recommended ← reuses the per-machine project registry)
+- [o] Name: command `gusta hyper`, concept "hyper orchestrator" ← the owner's word; `orchestrator` already names the per-project coordinator tool
+- [o] The hyper orchestrator never edits a project itself ← one role per skill
+- [o] Conversation structure: a lobby with the hyper orchestrator plus one room per project; the lobby picks the project and puts the request into its room, questions and choices are exchanged directly in the room, completion and waiting-question notices gather in the lobby ← owner's choice; relaying every message doubles tokens and loses content
+- [x] Every message relayed through the hyper orchestrator ← doubles tokens and shortens the project's questions
+- [x] Project rooms only with no model in the hyper orchestrator ← no natural-language assignment, no request across projects
+- [o] Two planes: the control plane (chat, reports, project management) opens on a private network only; dev servers and prototype previews are exposed to the outside through a dedicated channel separate from the control plane ← owner's choice
+- [x] gusta serves the control plane on public HTTPS with its own sign-in ← largest scope and attack surface; the server holds signed-in agent accounts and repository write access
+- [o] On a usage limit, continue on the next account or tool inside the agents policy automatically and record the account used in the report ← owner's choice; work does not stop
+- [x] Switch tools only, never accounts / wait for the reset ← owner chose automatic switching
+- [o] Reports reach the owner without a model call: turn end, run status and the loop receipt are shown as they are ← no model calls while waiting
+- [o] Existing loopback-only servers stay loopback-only and the hyper server is the single entry in front of them ← keeps the current exposure stance
+- [o] The server keeps running after the terminal closes, as a user service ← SSH sessions end
+- [o] Sign-ins stay with the owner; the preparation report lists the sign-ins still missing ← a sign-in needs a person
+- [o] The hyper orchestrator clones a project from its Git URL and registers it ← reuses the per-machine project registry
+- [?] Public previews: who may open them and how long they stay open (recommended: unguessable link opened on request, closed when idle or expired)
 
 ## shape
 - flow: prepare(agent installs | owner signs in) → start(`gusta` → hyper) → phone opens web UI → request → hyper picks project → project coordinator(plan | delegate) → report(done | question | stopped) → owner(reads | answers | opens preview)
@@ -40,6 +47,4 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - [?] ARCH: always-on Linux server use in the support scope (ARCH-1) · accounts per tool in routing and limits (ARCH-15) · one chat per project under the hyper orchestrator and the run lock on web chat (ARCH-12, ARCH-13)
 
 ## open
-- Conversation structure: lobby plus one room per project (recommended) | every message relayed through the hyper orchestrator | project rooms only with no model in the hyper orchestrator
-- How the phone reaches the server: private network only (recommended) | external tunnel with access control | public HTTPS with gusta's own sign-in
-- On a usage limit: switch to the next account or tool inside the policy automatically (recommended) | switch tools only, never accounts | wait for the reset
+- Public previews: anyone with an unguessable link, opened on request and expiring (recommended) | owner only behind the channel's access control | fixed address per project and branch, always open
