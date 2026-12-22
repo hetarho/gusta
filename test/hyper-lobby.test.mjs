@@ -7,6 +7,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { skillBody } from '../src/agent-adapter.mjs'
 import { addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { hyperStateDir } from '../src/hyper-contract.mjs'
+import { limitsFile, readLimits, recordUsage } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
@@ -186,4 +188,49 @@ test('lobby starts a fresh native session with saved history when its account sw
   assert.match(second.prompt, /Prior conversation.*first turn/)
   assert.ok(third.args.includes('--resume'))
   assert.equal(third.prompt, 'User: third turn')
+})
+
+test('lobby records a provider limit in its own state and routes around it after restart', { timeout: 5000 }, async t => {
+  const { root } = await lobby(t)
+  const backup = await addAccount('claude', 'backup')
+  const bin = path.join(root, 'bin'), project = path.join(root, 'project')
+  await mkdir(bin)
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+  await recordUsage(project, { tool: 'claude', percent: 15, at: '2020-01-01T00:00:00.000Z' })
+  const original = await readFile(limitsFile(project), 'utf8')
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+fs.readFileSync(0)
+if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
+  console.log(JSON.stringify({ type:'result', subtype:'success', session_id:'fixture', result:'backup answered' }))
+} else {
+  console.log(JSON.stringify({ type:'rate_limit_event', rate_limit_info:{status:'rejected',rateLimitType:'five_hour',unifiedWindows:{five_hour:{utilization:1}}} }))
+  process.exitCode = 1
+}
+`, { mode: 0o755 })
+  let answer
+  const context = {
+    root, env, services: { projects: { list: async () => [{ root: project }] } },
+    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) } },
+    deps: {
+      limitsRuntime: async directory => directory,
+      agentCatalog: async () => buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
+        { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true },
+      ] } }),
+    },
+  }
+  async function turn() {
+    const service = create(context)
+    try {
+      const finished = new Promise(resolve => { answer = resolve })
+      await service.receive({ type: 'send', text: 'Go' })
+      return await finished
+    } finally { service.dispose() }
+  }
+  assert.equal((await turn()).error, true)
+  const stored = await readLimits(path.join(hyperStateDir(env), 'lobby'))
+  assert.deepEqual(stored.entries.map(({ tool, account, reason }) => [tool, account, reason]), [['claude', 'default', 'usage-limit']])
+  assert.equal(stored.usage['claude/default'].percent, 100)
+  assert.equal((await turn()).text, 'backup answered')
+  assert.equal(await readFile(limitsFile(project), 'utf8'), original)
 })

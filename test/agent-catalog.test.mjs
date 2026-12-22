@@ -180,7 +180,7 @@ test('catalog probes sign-in under each profile and reports labels without profi
     agents: 'codex', call, limits: async () => null,
     accounts: () => [{ tool: 'codex', label: 'team', dir: '/profile/team' }, { tool: 'codex', label: 'backup', dir: '/profile/backup' }],
   })
-  assert.deepEqual(statuses, [[null, null], ['/profile/team', null], ['/profile/backup', null]])
+  assert.deepEqual(statuses, [['/inherited/codex', '/inherited/claude'], ['/profile/team', null], ['/profile/backup', null]])
   assert.deepEqual(catalog.tools.find(entry => entry.tool === 'codex').accounts, [
     { label: 'default', loggedIn: false }, { label: 'team', loggedIn: true }, { label: 'backup', loggedIn: false },
   ])

@@ -183,12 +183,12 @@ export function parseFailure(output) {
 
 // --- the shared block record -------------------------------------------------------------------
 // <git common dir>/gusta/v1/limits.json: { schemaVersion, entries: [{ tool, account, family?, reason, resetAt,
-// since, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>/<account>: { percent, resetAt,
+// since, at, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>/<account>: { percent, resetAt,
 // at } } }. Advisory like timings.json: a lost concurrent write costs one entry or observation, and an
 // entry whose reset has passed no longer blocks anything.
 export const limitsFile = (runtime) => path.join(runtime, 'limits.json')
 export const accountKey = (tool, account = DEFAULT_ACCOUNT) => `${tool}/${account}`
-const targetOf = (entry) => `${accountKey(entry.tool, entry.account)}/${entry.family ?? '*'}`
+export const limitKey = (entry) => `${accountKey(entry.tool, entry.account)}/${entry.family ?? '*'}`
 export const limitTarget = (entry) => [entry.tool, entry.account !== DEFAULT_ACCOUNT && entry.account, entry.family].filter(Boolean).join('/')
 const valid = (entry) => entry && typeof entry.tool === 'string' && BLOCKING.includes(entry.reason) && Number.isFinite(Date.parse(entry.resetAt))
 const validUsage = (seen) => Number.isFinite(seen?.percent) && seen.percent >= 0 && seen.percent <= 100 && Number.isFinite(Date.parse(seen.at))
@@ -233,13 +233,13 @@ export const activeLimits = (store, now) => store.entries.filter((entry) => Date
 export function noteLimit(store, failure, now) {
   if (!BLOCKING.includes(failure?.kind)) return store
   const entry = { tool: failure.tool, account: failure.account ?? DEFAULT_ACCOUNT, ...(failure.family ? { family: failure.family } : {}) }
-  const previous = store.entries.find((item) => targetOf(item) === targetOf(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now)
+  const previous = store.entries.find((item) => limitKey(item) === limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now)
   const said = failure.resetAt && Date.parse(failure.resetAt) > now ? Date.parse(failure.resetAt) : null
   const guessMs = said ? null : previous?.guessMs ? Math.min(previous.guessMs * 2, MAX_GUESS_MS) : GUESS_MS
-  const next = { ...entry, reason: failure.kind, resetAt: new Date(said ?? now + guessMs).toISOString(),
+  const next = { ...entry, reason: failure.kind, at: new Date(now).toISOString(), resetAt: new Date(said ?? now + guessMs).toISOString(),
     since: previous && Date.parse(previous.resetAt) > now ? previous.since : new Date(now).toISOString(), source: said ? 'reported' : 'estimated',
     ...(guessMs ? { guessMs } : {}), hits: (previous?.hits ?? 0) + 1, ...(failure.message ? { message: String(failure.message).slice(0, 200) } : {}) }
-  return storeOf([...store.entries.filter((item) => targetOf(item) !== targetOf(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage)
+  return storeOf([...store.entries.filter((item) => limitKey(item) !== limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage)
 }
 // What routeAgent must skip while these entries hold.
 export const limitBlocks = (entries) => entries.map((entry) => ({ tool: entry.tool, account: entry.account ?? DEFAULT_ACCOUNT, ...(entry.family ? { family: entry.family } : {}), reason: entry.reason }))
@@ -279,7 +279,7 @@ export async function recordUsage(runtime, { tool, account = DEFAULT_ACCOUNT, pe
 export async function recordLimit(runtime, failure, { fs = io, now = Date.now() } = {}) {
   const store = noteLimit(await readLimits(runtime, { fs }), failure, now)
   await writeStore(runtime, store, fs)
-  return store.entries.find((entry) => targetOf(entry) === targetOf(failure))
+  return store.entries.find((entry) => limitKey(entry) === limitKey(failure))
 }
 
 // --- what people read --------------------------------------------------------------------------

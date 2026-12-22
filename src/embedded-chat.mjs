@@ -12,11 +12,11 @@ import { announceAccountSwitch } from './loop-control.mjs'
 
 // A new provider or account owns a fresh native session. Chat supplies the saved
 // history to its first turn, as it does when another client has moved the conversation on.
-export function embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby = false, access, skill, instructions, env, progress = () => {}, onPlan, inlinePreview, language, conversation }) {
+export function embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby = false, limitsDirectory, access, skill, instructions, env, progress = () => {}, onPlan, inlinePreview, language, conversation }) {
   const options = { root, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   let current = { tool: provider, account }
   let directory, checked, checkedKey
-  const runtime = () => directory ??= limitsRuntime(root)
+  const runtime = () => limitsDirectory ?? (lobby ? null : (directory ??= limitsRuntime(root)))
   async function observe(route, usage, failure) {
     const dir = await runtime()
     if (!dir) return
@@ -47,7 +47,7 @@ export function embeddedChat({ root, orchestrator: provider, model, account, sel
   const pick = selectRoute ?? (provider && !lobby ? fixedTool : null)
   const open = route => cliCoordinator({ ...options, provider: route.tool, account: route.account,
     model: route.tool === provider ? model : undefined, env: { ...options.env, GUSTA_ORCHESTRATOR: route.tool },
-    access, skill, instructions, progress, onPlan, observe: lobby ? undefined : (usage, failure) => observe(route, usage, failure) })
+    access, skill, instructions, progress, onPlan, observe: (usage, failure) => observe(route, usage, failure) })
   let native = AGENT_TOOLS.includes(provider) ? open(current) : undefined
   let started = false
   async function coordinatorForTurn() {

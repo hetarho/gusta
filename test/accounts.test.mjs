@@ -60,3 +60,14 @@ test('the default account preserves the inherited environment on an unconfigured
   assert.deepEqual(child, env)
   assert.notEqual(child, env)
 })
+
+test('the default account keeps owner profile paths and drops even removed managed profiles', async t => {
+  await isolate(t)
+  await accountsCLI(['add', 'claude', 'team'], { write() {} })
+  const [profile] = accounts('claude')
+  const env = { CLAUDE_CONFIG_DIR: '/owner/claude', CODEX_HOME: '/owner/codex' }
+  assert.deepEqual(accountEnvironment('claude', 'default', env), env)
+  assert.deepEqual(accountEnvironment('codex', 'default', env), env)
+  await accountsCLI(['remove', 'claude', 'team'], { write() {} })
+  assert.deepEqual(accountEnvironment('codex', 'default', { ...env, CLAUDE_CONFIG_DIR: profile.dir }), { CODEX_HOME: env.CODEX_HOME })
+})

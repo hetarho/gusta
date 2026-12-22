@@ -58,8 +58,14 @@ export async function removeAccount(tool, label) {
 export function accountEnvironment(tool, label = DEFAULT_ACCOUNT, env = process.env, entries = accounts()) {
   const child = { ...env }
   for (const variable of PROFILE_VARIABLES.values()) {
-    // Preserve standalone installations and strip inherited managed paths even after removal.
-    if (entries.length || (child[variable] && path.dirname(child[variable]) === profileRoot())) delete child[variable]
+    const value = child[variable]
+    if (label !== DEFAULT_ACCOUNT) {
+      delete child[variable]
+    } else if (value) {
+      // Managed folders remain isolated after unregistering.
+      const relative = path.relative(profileRoot(), value)
+      if (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep)) delete child[variable]
+    }
   }
   if (label !== DEFAULT_ACCOUNT) {
     const entry = entries.find(item => item.tool === tool && item.label === label)

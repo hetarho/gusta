@@ -1,7 +1,7 @@
 import { agentCatalog } from './agent-catalog.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
-import { projectUsage } from './hyper-lobby.mjs'
+import { accountUsage } from './hyper-lobby.mjs'
 import { usageShare } from './provider-limits.mjs'
 
 export function create(context) {
@@ -18,7 +18,7 @@ export function create(context) {
       context.journal.append('system', 'accounts', { switch: { tool, from, to, project: room ? { id: room.id, name: room.name } : null } })
     },
     async list() {
-      const [{ tools }, limits] = await Promise.all([catalog({ targetRoot: root, env }), projectUsage(context)])
+      const [{ tools }, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
       const now = clock()
       return tools.flatMap(({ tool, accounts }) => accounts.map(({ label, loggedIn }) => ({
         tool, label, loggedIn, usage: tool === 'claude' ? usageShare(limits, tool, now, label) : null,
