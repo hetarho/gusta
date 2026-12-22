@@ -39,7 +39,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T014 | Show the setup sheet and the setting suggestion card in Chat | ARCH | T011 T013 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -51,5 +50,4 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T014
 - inspect work board for remaining tasks
