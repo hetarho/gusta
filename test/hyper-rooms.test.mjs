@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -23,7 +23,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } 
   const log = [], received = [], engines = []
   const context = {
     root: base, journal, settings: {}, clock: Date.now,
-    env: { KEEP: 'yes', GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
+    env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
     services: { projects: { list: async () => [{ id, name: 'app', root }] } },
     deps: {
       installSkills: async options => { log.push(['install', options]) },
@@ -68,7 +68,7 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
 
   assert.equal(log.length, 1)
   const { targetRoot, provider, access, env } = log[0][1]
-  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', GUSTA_HYPER: '1' } })
+  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1' } })
 })
 
 test('unknown rooms and frames the client may not send are refused', async t => {
@@ -122,6 +122,31 @@ test('a message to a room that is not idle is refused with its state and reaches
   emit({ type: 'fatal', text: 'x' })
   await refused('stopped', '')
   assert.equal(received.length, 1)
+})
+
+test('an approval still waits after the questions beside it are answered', async t => {
+  const { id, rooms, received, emit } = setup(t)
+  await rooms.receive(id, { type: 'models' })
+  emit({ type: 'start' })
+  emit({ type: 'answer', approval: { id: 'a' } })
+  emit({ type: 'questions', questions: { count: 1 } })
+  emit({ type: 'questions', questions: null })
+  assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'question', status: '' })
+  assert.equal(received.length, 1)
+})
+
+test('a restarted server opens the conversation the room had', async t => {
+  const { id, rooms, context, log } = setup(t)
+  await rooms.receive(id, { type: 'models' })
+  rooms.dispose()
+  const again = create(context)
+  t.after(() => again.dispose())
+  await again.receive(id, { type: 'runStatus' })
+  assert.deepEqual(log.map(([, options]) => options.conversation), [undefined, 'c1'])
+  const file = path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rooms.json')
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  writeFileSync(file, '{')
+  create(context).dispose()
 })
 
 test('a message the engine does not take is reported as refused', async t => {

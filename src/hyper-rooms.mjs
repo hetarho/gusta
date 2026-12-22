@@ -1,9 +1,10 @@
 // One room per project: the Chat engine of the project, its frames in the journal and the state they imply.
+import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { policyFromSettings } from './agent-policy.mjs'
 import { editorChat } from './editor-chat.mjs'
-import { CONTRACT, projectId } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, projectId } from './hyper-contract.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
@@ -31,7 +32,30 @@ export function create(context) {
   const { env, journal, deps } = context
   const openChat = deps.editorChat ?? editorChat
   const install = deps.installSkills ?? installSkills
+  const fs = deps.fs ?? nodeFs
   const rooms = new Map()
+  // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
+  // choice after a restart, the newest one, can be another client's.
+  const file = path.join(hyperStateDir(env), 'rooms.json')
+  const conversations = new Map(Object.entries(load()))
+
+  // A missing or damaged file only loses the choice of conversation.
+  function load() {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')) ?? {} } catch (error) {
+      if (error.code === 'ENOENT' || error instanceof SyntaxError) return {}
+      throw error
+    }
+  }
+
+  function remember(id, conversation) {
+    if (!conversation || conversations.get(id) === conversation) return
+    conversations.set(id, conversation)
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+      fs.writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(conversations)) + '\n', { mode: 0o600 })
+      fs.renameSync(`${file}.tmp`, file)
+    } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
+  }
 
   async function projects() {
     if (context.services.projects) return context.services.projects.list()
@@ -49,12 +73,12 @@ export function create(context) {
     // Another request can have made the room during the lookup.
     if (rooms.has(id)) return rooms.get(id)
     if (!project) throw refuse(404, 'There is no such room.')
-    const room = { project, state: 'idle', status: '', turn: false, locked: false, asking: false, questions: false, session: null }
+    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, session: null }
     rooms.set(id, room)
     return room
   }
 
-  function settle(room, state = room.locked ? 'locked' : room.asking ? 'question' : room.turn ? 'working' : 'idle') {
+  function settle(room, state = room.locked ? 'locked' : (room.approval || room.questions) && !room.seen ? 'question' : room.turn ? 'working' : 'idle') {
     if (state === room.state) return
     room.state = state
     const { id, name } = room.project
@@ -64,7 +88,7 @@ export function create(context) {
   function drop(room) {
     const { session } = room
     room.session = null
-    Object.assign(room, { turn: false, locked: false, asking: false, questions: false })
+    Object.assign(room, { turn: false, locked: false, approval: false, questions: false, seen: false })
     session?.engine?.dispose()
   }
 
@@ -73,21 +97,24 @@ export function create(context) {
     journal.append(`room:${room.project.id}`, 'frame', frame)
     switch (frame.type) {
       case 'ready':
-        room.conversation = frame.conversation
+        remember(room.project.id, frame.conversation)
         break
       case 'start':
         room.turn = true
-        room.asking = false
+        room.approval = false
+        // Open questions wait behind the new turn and count again after it.
+        room.seen = true
         session.started?.()
         break
       case 'answer':
         room.turn = false
-        room.asking = Boolean(frame.approval) || room.questions
+        room.approval = Boolean(frame.approval)
+        room.seen = false
         break
       case 'questions':
         // null: the questions that were open are answered.
         room.questions = Boolean(frame.questions)
-        room.asking = room.questions
+        room.seen = false
         break
       case 'run':
         room.locked = frame.state === 'working'
@@ -119,7 +146,7 @@ export function create(context) {
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     session.engine = await openChat({
       targetRoot: root, env: { ...rest, GUSTA_HYPER: '1' }, provider, access: values['permission-mode'],
-      language: await readUiLanguage(), conversation: room.conversation, emit: frame => onFrame(room, session, frame),
+      language: await readUiLanguage(), conversation: conversations.get(room.project.id), emit: frame => onFrame(room, session, frame),
     })
     // The room was closed meanwhile.
     if (room.session !== session) session.engine.dispose()
@@ -168,7 +195,7 @@ export function create(context) {
     async send(id, text) {
       const room = await roomOf(id)
       if (room.state === 'idle') await open(room)
-      // Opening can show a run that still works or a question that waits.
+      // Opening can stop the room or show a question. A run that still works shows when the engine refuses.
       if (room.state !== 'idle') return { ok: false, ...view(room) }
       return deliver(room, { type: 'send', text })
     },
