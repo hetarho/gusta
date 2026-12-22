@@ -157,3 +157,19 @@ test('a task left unfinished with no commit or newly checked acceptance runs its
   const pinned = (await import('../src/agent-route.mjs')).routeAgent({ recommended: 'codex/terra@high', recovery: true, agents: ['claude', 'codex'], catalog: catalog(['claude', 'codex'])(), explicit: { tool: 'codex' }, avoid: [{ tool: 'codex', model: 'terra', effort: 'high' }] })
   assert.deepEqual([pinned.chosen.tool, pinned.source], ['codex', 'explicit'])
 })
+
+test('named account routes reach the unit receipt and report', async t => {
+  const { root } = await fixture(t, 1)
+  await plan(root, {}, 'claude')
+  const seen = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'route8', maxUnits: 1 }, {
+    catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false,
+      accounts: [{ label: 'default', loggedIn: false }, { label: 'backup', loggedIn: true }] } }, ['claude']),
+    preflight: passed, execute: complete(root, seen),
+  })
+  assert.equal(result.ok, true, result.error)
+  assert.equal(seen[0].route.account, 'backup')
+  const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
+  assert.equal(manifest.dispatches[0].route.account, 'backup')
+  assert.match(await readFile(path.join(root, result.report), 'utf8'), /claude\[backup\]/)
+})

@@ -73,7 +73,7 @@ test('카탈로그: 설치·버전·로그인·모델, 대체된 모델과 숨�
   assert.deepEqual([result.schemaVersion, result.modelRequests, result.agents, result.policy], [1, 0, ['codex', 'claude'], { text: 'codex,claude', tools: ['codex', 'claude'], switchAt: null, source: 'list' }])
   const [claude, codex] = result.tools
   assert.deepEqual({ ...claude, models: claude.models.map((entry) => [entry.model, entry.tier, entry.known, entry.inHelp]) }, {
-    tool: 'claude', installed: true, version: '9.9.9 (Claude Code)', loggedIn: true, auth: 'claude.ai', allowed: true, status: 'ok', usage: null,
+    tool: 'claude', installed: true, version: '9.9.9 (Claude Code)', loggedIn: true, auth: 'claude.ai', allowed: true, status: 'ok', usage: null, accounts: [{ label: 'default', loggedIn: true }],
     models: [['haiku', 1, true, false], ['sonnet', 2, true, true], ['opus', 3, true, true], ['fable', 4, true, true]] })
   assert.ok(claude.models.every((entry) => entry.context === null && entry.efforts.length === 5))
   assert.deepEqual([codex.loggedIn, codex.version, codex.allowed, codex.models.length], [false, 'codex-cli 1.0.0', true, 6])
@@ -165,4 +165,24 @@ test('usage: each tool carries its latest observed percentage, or null when unkn
   assert.deepEqual(old.tools.map((tool) => tool.usage), [null, null, null])
   // the observation changes neither the options nor their scores and order.
   assert.deepEqual(known.options, (await read(null)).options)
+})
+
+test('catalog probes sign-in under each profile and reports labels without profile paths', async () => {
+  const statuses = []
+  const call = async (tool, args, { env }) => {
+    if (tool === 'codex' && args.join(' ') === 'login status') {
+      statuses.push([env.CODEX_HOME ?? null, env.CLAUDE_CONFIG_DIR ?? null])
+      if (env.CODEX_HOME === '/profile/team') return ok('Logged in using ChatGPT\n')
+    }
+    return fakeCall(BOTH)(tool, args)
+  }
+  const catalog = await agentCatalog({ env: { CODEX_HOME: '/inherited/codex', CLAUDE_CONFIG_DIR: '/inherited/claude' } }, {
+    agents: 'codex', call, limits: async () => null,
+    accounts: () => [{ tool: 'codex', label: 'team', dir: '/profile/team' }, { tool: 'codex', label: 'backup', dir: '/profile/backup' }],
+  })
+  assert.deepEqual(statuses, [['/inherited/codex', '/inherited/claude'], ['/profile/team', null], ['/profile/backup', null]])
+  assert.deepEqual(catalog.tools.find(entry => entry.tool === 'codex').accounts, [
+    { label: 'default', loggedIn: false }, { label: 'team', loggedIn: true }, { label: 'backup', loggedIn: false },
+  ])
+  assert.doesNotMatch(JSON.stringify(catalog), /\/profile\/|someone@example\.com/)
 })

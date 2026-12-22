@@ -38,7 +38,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta agents [--target <path>] [--json]
                                  설치된 AI 도구별 로그인·모델·에포트와 조합별 능력 점수·비용 순서, SETTINGS agents 허용 여부,
                                  gusta를 여는 대화에 맞는 모델 특성(속도·균형·성능)과 권한 모드 (모델 호출 없음)
-  gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->]] [--global | --target <path>] [--json]
+  gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global | --target <path>] [--json]
                                  agents 정책과 저장된 해석을 표시하거나 함께 저장. 도구 목록이 아닌 문장은 --tools 필요,
                                  --switch를 빼면 사용량 전환 없음
   gusta lint [--target <path>] [--hints]
@@ -88,7 +88,7 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
                                           Start a session (${COORDINATORS.join(', ')})
   gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
   gusta agents [--json]                   Check installed tools and available models
-  gusta agents policy [--set <text> [--tools <list>] [--switch <n|->]] [--global] [--json]
+  gusta agents policy [--set <text> [--tools <list>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global] [--json]
                                           Show the agents policy or save it with its interpretation
   gusta board [--json]                    Show tasks and dependencies
   gusta work --help                       Delegate tasks, review and integrate changes

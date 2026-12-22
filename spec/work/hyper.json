@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T15:10:52.454Z",
-  "sourceCommit": "97730e1fc7409247e8f74b0bd557274de31f7cf8",
+  "snapshotAt": "2026-12-22T16:06:33.020Z",
+  "sourceCommit": "458517550e942b804926960eb23a2c6e45f9a303",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -102,11 +102,11 @@
   },
   "summary": {
     "total": 22,
-    "completed": 12,
-    "remaining": 10,
-    "running": 0,
-    "review": 2,
-    "blocked": 3,
+    "completed": 14,
+    "remaining": 8,
+    "running": 3,
+    "review": 0,
+    "blocked": 0,
     "unassigned": 5
   },
   "tasks": [
@@ -116,7 +116,7 @@
       "dep": [
         "T029"
       ],
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T040",
@@ -126,7 +126,7 @@
         "T030"
       ],
       "lane": "hyper-web-core",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T041",
@@ -135,7 +135,7 @@
         "T040"
       ],
       "lane": "hyper-web-core",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T042",
@@ -149,25 +149,6 @@
         "T041"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T045",
-      "title": "Account registry and per-account sign-in environment",
-      "dep": [
-        "T029",
-        "T037"
-      ],
-      "lane": "hyper-accounts",
-      "status": "reviewing"
-    },
-    {
-      "id": "T046",
-      "title": "Route and record limits per tool and account",
-      "dep": [
-        "T045"
-      ],
-      "lane": "hyper-accounts",
-      "status": "reviewing"
     },
     {
       "id": "T047",
@@ -904,8 +885,8 @@
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
         "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
       ],
-      "status": "blocked",
-      "reason": "기획 브랜치를 워커 공간에 합치지 못했습니다: Command failed: git -C /home/gusta/.gusta-worktrees/gusta-ab10f5d0/hyper-hyper-web-core-56d50f5a -c core.attributesFile=/home/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/usr/bin/node\" \"/home/gusta/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/work/hyper",
+      "status": "doing",
+      "reason": null,
       "createdAt": "2026-12-22T14:12:37.277Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
       "submittedBase": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
@@ -1408,8 +1389,8 @@
         "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
         "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
       ],
-      "status": "blocked",
-      "reason": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+      "status": "doing",
+      "reason": null,
       "createdAt": "2026-12-22T14:12:38.703Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
       "submittedBase": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
@@ -1808,6 +1789,8 @@
       "submittedBase": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
       "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
       "submittedAt": "2026-12-22T14:58:54.910Z",
+      "integratedCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+      "integratedAt": "2026-12-22T15:11:20.414Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1993,6 +1976,13 @@
           "startedAt": "2026-12-22T14:58:54.622Z",
           "finishedAt": "2026-12-22T14:58:54.716Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T15:10:52.757Z",
+          "finishedAt": "2026-12-22T15:11:20.169Z"
+        }
       ]
     },
     {
@@ -2004,49 +1994,73 @@
         "T046"
       ],
       "lane": "hyper-accounts",
-      "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
+      "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
       "contributors": [
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
-        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
+        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
+        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-22T14:30:32.833Z",
       "startCommit": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
-      "verifiedCommit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
-      "submittedBase": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
-      "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
-      "submittedAt": "2026-12-22T15:02:22.878Z",
+      "verifiedCommit": "2df45cc4ae050654dd3fea0ce83cc9306222f2e0",
+      "submittedBase": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+      "submissionId": "cdfe711e-9517-43f1-a457-81913c3cd2b2",
+      "submittedAt": "2026-12-22T15:57:16.108Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "1098 changed lines (limit 300)",
+          "1281 changed lines (limit 300)",
           "outside touches: .agents/gusta/gusta-config/SKILL.md .claude/skills/gusta-config/SKILL.md .gusta-lock.json bin/gusta.mjs skills/gusta-config/SKILL.md",
           "reworked after a review or integration failure",
           "autopilot decisions awaiting the owner"
         ],
-        "lines": 1098,
+        "lines": 1281,
         "files": 38
       },
       "dispatch": {
-        "id": "c0e30323-d371-4277-b115-89ec819082df",
+        "id": "f87590ea-8269-45d8-86f3-38d0d18ed5ad",
         "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
         "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-22T15:09:34.132Z"
+        "status": "finished",
+        "startedAt": "2026-12-22T15:57:16.801Z",
+        "finishedAt": "2026-12-22T16:06:32.576Z",
+        "error": null,
+        "summary": "2df45cc(base e791969, T045·T046)를 승인합니다. 직전 P2(모델 계열 한도만으로 room·VS Code·TUI 채팅이 거절되던 문제)는 해결됐고 P1/P2는 찾지 못했습니다. 남은 것은 선택 개선 P3 3건입니다.\n\nrisk 사유를 먼저 확인했습니다. 작업 지시의 touches 밖 파일(도움말·gusta-config 스킬·설치 사본·lock)은 T046 impl notes가 요구한 변경입니다. 재작업 사유인 직전 P2는 `explicit: { model }` 전달, 계열 한도만 남았을 때의 완화, 새 테스트로 반영됐습니다. 직전 리뷰 이후 바뀐 것은 `src/embedded-chat.mjs`, `test/hyper-lobby.test.mjs`, T046 result뿐입니다.\n\n확인한 근거:\n- 메모리에서 채팅 라우팅 식을 재현했습니다. 두 계정 모두 계열 한도, 다른 계정 미로그인·제외, 도구 전체 한도가 섞인 경우가 의도대로 동작했습니다.\n- `test/context-budget.test.mjs`와 `test/skill-rules.test.mjs` 28건이 통과했습니다.\n- 새 테스트를 포함한 다른 테스트 파일은 실행하지 않고 코드와 대조만 했습니다.\n- attempt에 기록된 검증은 lint뿐이고, 32건 통과는 작업자 result의 보고입니다. 변경 테스트와 전체 `npm run check`는 coordinator host에 남습니다.\n\n이전 P3 가운데 T046 result limits에 적힌 선택 개선(기본 계정 라벨 출력, probe 빈도, reviewer·scout 세션의 한도 기록 등)은 승인에 영향을 주지 않습니다."
       },
       "review": {
-        "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+        "id": "0af091d2-5059-4527-b9f9-de40b2d4dfbc",
         "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
-        "status": "reviewing",
-        "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
-        "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
-        "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
-        "createdAt": "2026-12-22T15:09:33.900Z"
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "2df45cc(base e791969, T045·T046)를 승인합니다. 직전 P2(모델 계열 한도만으로 room·VS Code·TUI 채팅이 거절되던 문제)는 해결됐고 P1/P2는 찾지 못했습니다. 남은 것은 선택 개선 P3 3건입니다.\n\nrisk 사유를 먼저 확인했습니다. 작업 지시의 touches 밖 파일(도움말·gusta-config 스킬·설치 사본·lock)은 T046 impl notes가 요구한 변경입니다. 재작업 사유인 직전 P2는 `explicit: { model }` 전달, 계열 한도만 남았을 때의 완화, 새 테스트로 반영됐습니다. 직전 리뷰 이후 바뀐 것은 `src/embedded-chat.mjs`, `test/hyper-lobby.test.mjs`, T046 result뿐입니다.\n\n확인한 근거:\n- 메모리에서 채팅 라우팅 식을 재현했습니다. 두 계정 모두 계열 한도, 다른 계정 미로그인·제외, 도구 전체 한도가 섞인 경우가 의도대로 동작했습니다.\n- `test/context-budget.test.mjs`와 `test/skill-rules.test.mjs` 28건이 통과했습니다.\n- 새 테스트를 포함한 다른 테스트 파일은 실행하지 않고 코드와 대조만 했습니다.\n- attempt에 기록된 검증은 lint뿐이고, 32건 통과는 작업자 result의 보고입니다. 변경 테스트와 전체 `npm run check`는 coordinator host에 남습니다.\n\n이전 P3 가운데 T046 result limits에 적힌 선택 개선(기본 계정 라벨 출력, probe 빈도, reviewer·scout 세션의 한도 기록 등)은 승인에 영향을 주지 않습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/embedded-chat.mjs:47-54, src/agent-catalog.mjs:45-52",
+            "message": "[T046] 이번 수정으로 생긴 좁은 경우입니다. 계열 한도 완화가 `chatAccountCache`의 인증 재시도보다 먼저 적용됩니다.\n\n재현(메모리): default에 opus 계열 한도를 두고, backup이 auth로 거절됐지만 status는 계속 signed-in이며, 채팅 model이 opus인 상태입니다. 443c2e3은 backup을 다시 시도했지만, 2df45cc는 다음 turn에도 default를 고릅니다. model 미지정이고 CLI 설정이 opus인 경우도 코드상 같습니다.\n\n그래서 소유자가 backup에 다시 로그인해도 signed-out이 관측되지 않으면, 채팅을 다시 열거나 model을 바꾸거나 opus가 reset될 때까지 한도 안내만 받습니다. result의 'authentication block leaves no route → CLI가 로그인 처리'도 이 경우에는 적용되지 않습니다.\n\n권장: 계열 한도 완화를 인증 재시도(`route(catalog, [])`) 뒤의 마지막 단계로 옮기고, 이 조합의 테스트를 추가하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-lobby.mjs:87,101, src/agent-route.mjs:27-28,159-169",
+            "message": "[T046] 로비는 model 없이 라우팅하므로 계열 한도 하나가 도구의 기본 후보를 막습니다.\n\n재현(메모리): 정책이 claude,codex이고 단일 claude 계정에 opus 한도만 있으면 codex가 선택됩니다. CLI 기본 model이 opus가 아니어도 같습니다. claude만 허용하면 sonnet 후보를 고르지만 `openChat`에 model을 넘기지 않아, CLI 기본 model이 opus이면 같은 한도를 다시 만납니다(model 누락은 result limits의 'fallback models'에 있음).\n\n권장: 계열 한도만 있을 때는 도구를 유지하고, 다른 계열을 골랐다면 그 model을 채팅에 전달하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "spec/tasks/T035.hyper-notices.md, src/settings.mjs:68, src/hyper-contract.json",
+            "message": "[T046] 기획 인계(gusta-create-task)이며 직전 리뷰에서 남긴 항목입니다. 이번 태스크의 수정 요구는 아닙니다.\n- `system` 스트림의 `accounts.signIn`을 보내는 태스크가 없어, 로그인 만료 알림(HYPER-4, HYPER-13)이 발생하지 않습니다.\n- `agents-route`의 `accounts:` 접미사가 settings 레지스트리의 `values`에 없습니다.\n- `/local/accounts`가 `CONTRACT.localRoutes`에 없습니다."
+          }
+        ],
+        "commit": "2df45cc4ae050654dd3fea0ce83cc9306222f2e0",
+        "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+        "submissionId": "cdfe711e-9517-43f1-a457-81913c3cd2b2",
+        "createdAt": "2026-12-22T15:57:16.558Z",
+        "finishedAt": "2026-12-22T16:06:32.558Z"
       },
       "reviewHistory": [
         {
@@ -2114,6 +2128,140 @@
           "finishedAt": "2026-12-22T14:56:22.396Z",
           "invalidatedAt": "2026-12-22T14:56:22.440Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+          "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+          "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+          "createdAt": "2026-12-22T15:09:33.900Z",
+          "invalidatedAt": "2026-12-22T15:23:29.614Z",
+          "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+        },
+        {
+          "id": "10a89830-abf4-4d3c-9d3c-42fe14b68dca",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "36c8a14(base e791969, T045·T046) 리뷰 결과는 changes_requested입니다. 직전 리뷰의 지적은 코드에서 처리됐습니다. 남은 P2는 lobby와 room 채팅이 계정 로그인 상태를 캐시하고 계정 목록이 바뀔 때만 다시 확인하는 문제입니다. 나중에 로그인한 계정은 쓰이지 않고, 채팅은 로그인이 만료돼도 그 계정을 제외하지 않습니다. 나머지는 선택 개선(P3)과 기획 인계입니다. 확인한 것은 diff·코드 대조, 설치 스킬 check(통과), 메모리 안 재현뿐입니다. 테스트 스위트와 e2e는 실행하지 않았고, 최종 관문은 coordinator host에 남깁니다. 작업자 증거는 lint와 영향 케이스 70개 통과입니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/hyper-lobby.mjs:76-82, src/embedded-chat.mjs:32-38, src/tui-coordinator.mjs:215-218",
+              "message": "[T046] 로그인 상태 캐시는 계정 registry가 바뀌거나 probe가 오류를 낼 때만 버려집니다.\n재현 1: `gusta agents accounts add` 직후, 로그인하기 전에 메시지가 한 번 처리되면 로그인한 뒤에도 그 계정은 계속 제외됩니다. 기본 계정이 한도에 걸리면 quota가 남은 계정이 있어도 거절합니다(ARCH-16 위반). lobby는 활성 한도만 있어도 이 경로를 타서, 다른 도구에 나중에 로그인해도 보지 못합니다. 가짜 catalog 재현에서 로그인 전후 모두 409였고 probe는 1번이었습니다.\n재현 2: 채팅은 auth 실패를 기록하지도 캐시를 버리지도 않습니다(BLOCKING만 observe). 첫 계정의 로그인이 만료되면 다른 계정이 로그인돼 있어도 매 turn 만료된 계정을 다시 고릅니다.\n필요한 수정: 캐시는 유지하되, 쓸 계정이 없거나 로그아웃 계정이 있으면 다시 확인하세요. auth 실패는 loop의 signedOut처럼 그 계정을 다음 선택에서 빼고, 다시 로그인하면 돌아오게 하세요.\n검증: lobby와 room 각각에 '첫 turn 뒤 로그인한 계정이 다음 turn에 선택됨', 그리고 'auth 실패 뒤 다른 계정 선택' 케이스를 추가하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/vibe-loop.mjs:1758, src/work-runner.mjs:557",
+              "message": "[T046] overload 차단에 account가 들어갔습니다. 과부하는 계정 문제가 아닌데도 같은 모델을 계정마다 다시 시도하고, `route-fallback`과 계정 전환 알림이 생깁니다. 메모리 재현: `claude[default]/opus@high`가 overload면 다음 route가 `claude[backup]/opus@high`입니다. overload 차단에서는 account를 빼는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:86, src/embedded-chat.mjs:44",
+              "message": "[T046] 계정이 모두 한도에 걸려도 'No signed-in account…' 또는 'No account is available…'만 보입니다. 원인과 reset 시각이 없어 다음 행동을 알 수 없습니다(HYPER-13). 계정이 하나인 기기의 lobby도 전에는 CLI의 한도 안내가 보였는데, 이제는 로그인 문제처럼 거절합니다. 한도 때문이면 그 사실과 가장 이른 resetAt을 알려 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/embedded-chat.mjs:49",
+              "message": "[T046] router가 고른 `route.model`을 lobby와 room이 버립니다. 예를 들어 opus 가족 한도만 걸리면 router는 `claude/sonnet@high`를 고르지만, CLI는 기본 모델로 실행돼 같은 한도를 다시 만날 수 있습니다. 한도를 피하려고 고른 모델은 coordinator에 넘기는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/accounts.mjs:62-63",
+              "message": "[T046, 기획 인계] 기본이 아닌 계정으로 연 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다. 메모리 재현: claude/backup 세션은 사용자의 `CODEX_HOME`을 잃고, 그 안에서 시작한 기본 codex 세션은 `~/.codex`를 씁니다. 태스크 노트는 default 계정의 경우만 정합니다. 중첩 세션에서도 보존할지는 기획(gusta-create-task)에서 정해야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "spec/tasks/T035.hyper-notices.md:19",
+              "message": "[T046/T035, 기획 인계] T035와 HYPER-13은 로그인 만료 알림용 `accounts`의 `signIn` 이벤트를 기대합니다. T046은 `switch`만 보내며, 확인한 범위에서는 `signIn`을 내는 코드나 태스크가 없습니다. 어느 태스크가 보낼지 정해야 합니다(gusta-create-task)."
+            },
+            {
+              "priority": "P3",
+              "where": "src/vibe-loop.mjs:975-978",
+              "message": "[T046, 기존 동작] loop의 `reviewUnit`은 reviewer가 한도로 끝나도 기록하지 않아, 다음 리뷰도 같은 계정으로 갑니다. scout·A/B·probe 세션도 기록하지 않습니다. usage를 알 수 없는 codex 계정은 한도 기록이 있어야 전환되므로, ARCH-16의 '한도를 만나면 다음 계정'을 이 경로까지 적용할지 확인하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/settings.mjs:68, src/hyper-accounts-view.mjs:32",
+              "message": "[T046] 정본 두 곳이 새 형식을 반영하지 않았습니다. `agents-route`의 ` accounts:-<tool>/<label>` 접미사가 registry의 `values`와 FORMAT.md:154에 없습니다. `/local/accounts`는 `CONTRACT.localRoutes`에 없고 `src/loop-control.mjs:24`와 문자열을 중복합니다. 둘 다 T046 touches 밖인 파일이 있으니 문서 태스크나 후속 태스크에 넘기세요(T050은 FORMAT을 다루지 않습니다)."
+            }
+          ],
+          "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+          "createdAt": "2026-12-22T15:23:30.124Z",
+          "finishedAt": "2026-12-22T15:35:34.417Z",
+          "invalidatedAt": "2026-12-22T15:35:34.468Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "71d5fb51-3bf5-452b-a9cf-1401e40cf678",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "45a32eb(base e791969, T045·T046)는 변경이 필요합니다. 나중에 로그인한 계정을 보지 못하던 문제와 overload P3는 고쳐졌지만, 인증 실패 뒤의 계정 선택에 P2 2건이 남았습니다.\n\n확인한 것: diff·코드 대조와 가짜 probe를 쓴 메모리 재현, 설치 스킬 check 통과, base의 preview lane과 시험 병합 충돌 없음(`git merge-tree`, refs·작업 트리 변경 없음). touches 밖의 .agents·.claude·lock 파일은 impl note가 요구한 설치 사본입니다. 로비 기록 위치, 기본 계정 경로, `--exclude-account`에 관한 결정은 구현에 반영돼 있습니다.\n\n테스트와 e2e는 직접 실행하지 않았습니다. 작업자 보고는 lint와 영향 케이스 34개 통과이며, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/agent-catalog.mjs:31, test/hyper-lobby.test.mjs:296-300",
+              "message": "[T046] 인증이 거절된 계정이 한 turn 걸러 다시 선택됩니다. 다음 호출에 새 `failed`가 없고 status가 loggedIn:true이면 제외가 풀립니다. 만료된 자격증명도 status는 signed-in으로 답할 수 있어(새 테스트도 같은 전제), 재로그인 없이 돌아옵니다.\n재현(메모리): default·backup 중 backup 만료 → backup(401), default, backup(401), default, backup(401), default. 다른 계정에 quota가 있어도 메시지가 두 번에 한 번 실패하므로, 직전 P2의 재현 2가 남아 있습니다.\n필요한 수정: status가 signed-in이라는 것만으로는 되돌리지 마세요. loop의 signedOut처럼 계속 빼고, signed-out→signed-in 전환이나 충분한 대기 같은 새 근거가 있을 때만 되돌리세요. 후보가 그 계정뿐인 경우는 다음 항목을 따르세요.\n검증: lobby·room에서 상태를 'expired'로 둔 채, 실패 뒤 두 turn 이상이 다른 계정에 머무는지 확인하세요. 지금 테스트는 한 turn만 보고 상태를 signed-in으로 바꿉니다."
+            },
+            {
+              "priority": "P2",
+              "where": "src/agent-catalog.mjs:38-43, src/embedded-chat.mjs:42-49, src/hyper-lobby.mjs:80-87",
+              "message": "[T046] 인증 실패 뒤 남는 후보가 없으면 CLI를 실행하지 않고 거절합니다.\n재현(메모리): 계정 하나, turn 1에서 401, 바로 재로그인 → turn 2 거절 → turn 3에야 실행. room은 'No account is available for claude.'를 내고, claude만 있는 lobby는 409가 됩니다.\nstatus를 읽지 못해 loggedIn:null이면 `=== true`가 오지 않아 제외가 풀리지 않습니다. 재현에서는 이후 4 turn이 모두 거절됐고, 대화를 새로 만들기 전까지 잠깁니다.\n등록 계정이 없는 기기도 `checkSignIn` 때문에 이 경로를 탑니다. 전에는 CLI를 그대로 실행했으므로 ARCH-16의 'behaves as before'와 T046 impl notes에 어긋납니다.\n필요한 수정: auth 제외를 적용해 후보가 없어지면 그 계정을 그대로 실행해 CLI가 자기 오류를 내게 하세요.\n검증: 등록 계정이 없는 lobby·room에서 401 다음 turn이 실행되는지, loggedIn:null에서도 잠기지 않는지 케이스를 추가하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:87, src/embedded-chat.mjs:49, src/accounts.mjs:62-63, src/settings.mjs:68, spec/tasks/T035.hyper-notices.md",
+              "message": "[T046] 선택 개선과 기획 인계입니다.\n직전 P3 중 남은 것: 전 계정이 한도일 때 reset 시각 없는 거절 문구, lobby·room이 router가 고른 model을 버림, reviewer·scout·variant·probe 세션의 한도 미기록, 비기본 계정 세션이 다른 도구의 사용자 지정 profile 경로를 지움.\n새로 본 것: 계정 선택 경로를 타는 lobby는 허용 도구 하나가 설치만 되고 로그아웃이면 메시지마다 전체 도구 probe를 다시 실행합니다.\n기획 인계(gusta-create-task): HYPER-4·13의 sign-in 만료 알림(T035가 받는 `signIn`)을 보낼 태스크가 없습니다. `agents-route`의 `accounts:` 접미사(settings.mjs:68, FORMAT.md:154)와 `/local/accounts`(CONTRACT.localRoutes)도 정본에 없습니다."
+            }
+          ],
+          "commit": "45a32eb61b761d7921b5a73589b91631b1194ad8",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "152cc0d8-3239-4c66-a19d-7f144906996e",
+          "createdAt": "2026-12-22T15:38:42.110Z",
+          "finishedAt": "2026-12-22T15:45:36.996Z",
+          "invalidatedAt": "2026-12-22T15:45:37.053Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "db67df81-612b-4233-a354-60c25eb11f6e",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "443c2e3 (base e791969, T045·T046)은 수정이 필요합니다. 직전 P2 2건(거절된 계정의 재선택, 후보가 없을 때 CLI 미실행)은 코드와 새 테스트에서 해결된 것을 확인했습니다. 다만 모델 계열(family) 한도만 걸려도 채팅이 거절되는 P2 1건이 새로 발견됐습니다.\n\nrisk 사유도 확인했습니다. touches 밖 파일은 impl notes가 요구한 도움말·스킬·설치 사본이고, 설치 사본은 lock 해시와 일치합니다. 결정 사항(로비 기록 위치, 기본 계정의 profile 경로, `--exclude-account`)은 구현에 반영됐습니다.\n\n테스트 파일은 직접 실행하지 않았고, 코드 대조와 파일을 쓰지 않는 메모리 재현으로 확인했습니다. 작업자는 lint와 영향 케이스 28개 통과를 보고했지만, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/embedded-chat.mjs:47-49, src/agent-route.mjs:27-28",
+              "message": "[T046] 모델 계열(family) 한도만 있어도 room·VS Code·TUI 채팅이 CLI를 실행하지 않고 거절할 수 있습니다. `fixedTool`의 catalog는 `options: []`라 후보가 '모델 없는 도구 기본값' 하나뿐이고, 이 후보는 모든 family 차단에 걸립니다. 채팅에서 고른 model도 routing에 넘기지 않습니다.\n\n재현(메모리): claude default·backup 두 계정에 `seven_day_opus` 한도를 기록하면 route가 null입니다. 코드상 이어서 'No account is available for claude.'를 내며, reset까지(재현값 6일 뒤) 계속됩니다. 선택한 model이 sonnet이어도 같고, 같은 clone의 loop가 남긴 기록만으로도 생깁니다. `sonnet` 한도만 있어도 거절됩니다. 다른 계정이 미로그인·제외 상태라면 계정 하나의 family 한도로도 생깁니다.\n\n전에는 채팅이 그대로 실행됐으므로 회귀입니다. family 한도는 도구 전체 한도도 아닙니다.\n\n필요한 수정: 채팅의 model을 `explicit: { model }`로 routing에 넘겨 family가 맞는 차단만 적용하세요. family 차단 때문에만 후보가 없으면, 제외·로그아웃이 아닌 계정을 그대로 실행해 CLI가 자기 한도 안내를 내게 하세요.\n\n검증: 두 계정에 family 한도를 둔 상태에서 채팅 turn이 실행되는 케이스를 추가하세요(model 지정과 미지정)."
+            },
+            {
+              "priority": "P3",
+              "where": "src/agent-catalog.mjs:31-34, 183",
+              "message": "[T046] 선택 개선입니다(result limits에 일부 밝힌 제한). 거절된 계정은 probe가 signed-out을 한 번 본 뒤에만 복귀합니다. 만료 후 다시 로그인해도 status가 계속 signed-in이면, 다른 후보가 있는 동안 돌아오지 않습니다. 메모리 재현에서는 다른 계정이 전환 기준을 넘은 95%여도 그 계정을 계속 골랐습니다.\n\n코드상 로비는 서버를 재시작할 때까지 설정한 `orchestrator`를 피할 수 있습니다. 계정이 하나면 성공한 turn 뒤에도 거절 기록이 남아 매 turn 재확인합니다(로비는 전체 도구 probe).\n\n그 계정의 turn이 성공하면 기록을 지우고, 일정 시간 뒤 한 번 다시 시도하는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/agent-route.mjs:32, src/vibe-loop.mjs:375,879, src/work-providers.mjs:105, src/work-runner.mjs:198",
+              "message": "[T046] 등록 계정이 없는 기기의 출력이 달라졌습니다. 건너뛴 이유가 `codex: usage-limit` 대신 `codex[default]: usage-limit`으로 나오고(메모리 재현), limit-wait·stop 기록에도 `account:'default'`가 붙습니다. impl notes의 'report exactly as before'에 맞게 `named()`와 `limitView`에서 default를 빼세요.\n\n또 표시한 loop·work의 세 곳은 `accounts()` 전체를 봅니다. 그래서 다른 도구의 계정만 등록해도 고정 도구 실행이 catalog 판정을 거칩니다. `accounts(tool)`로 좁히는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:87, src/embedded-chat.mjs:54, src/editor-chat.mjs:253, src/accounts.mjs:62-63, src/settings.mjs:68, spec/tasks/T035.hyper-notices.md",
+              "message": "[T046] 남은 선택 개선과 기획 인계입니다.\n- 허용 도구가 모두 한도면 로비가 'No signed-in account…'로 거절합니다. 처음 열 때면 설정 frame도 받지 못합니다. 원인과 reset 시각을 알려 주세요(HYPER-13).\n- lobby·room이 router가 고른 model을 버려 같은 family 한도를 다시 만날 수 있습니다.\n- 로비가 도구를 바꿔도 `start.speaker`는 처음 도구입니다(T041 화면에 영향).\n- reviewer·scout·variant·probe 세션은 한도를 기록하지 않습니다.\n- 비기본 계정 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다.\n- 기획 인계(gusta-create-task): `signIn` 알림을 보낼 태스크가 없습니다. `accounts:` 접미사와 `/local/accounts`는 정본(settings의 `values`, FORMAT, `CONTRACT.localRoutes`)에 없습니다."
+            }
+          ],
+          "commit": "443c2e3d2322b242e26c8eef9990cea2780f7874",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "f14722f2-30ec-4722-b5ea-587577243657",
+          "createdAt": "2026-12-22T15:47:06.070Z",
+          "finishedAt": "2026-12-22T15:56:09.470Z",
+          "invalidatedAt": "2026-12-22T15:56:09.516Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
@@ -2131,13 +2279,13 @@
         },
         {
           "taskId": "T046",
-          "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
-          "at": "2026-12-22T15:02:22.810Z",
+          "commit": "2df45cc4ae050654dd3fea0ce83cc9306222f2e0",
+          "at": "2026-12-22T15:57:16.037Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T15:02:22.644Z",
-              "finishedAt": "2026-12-22T15:02:22.738Z"
+              "startedAt": "2026-12-22T15:57:15.860Z",
+              "finishedAt": "2026-12-22T15:57:15.957Z"
             }
           ]
         }
@@ -2145,8 +2293,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T15:02:22.644Z",
-          "finishedAt": "2026-12-22T15:02:22.738Z"
+          "startedAt": "2026-12-22T15:57:15.860Z",
+          "finishedAt": "2026-12-22T15:57:15.957Z"
         }
       ]
     }
@@ -17895,6 +18043,2028 @@
       "tasks": [
         "T043",
         "T044"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 576,
+      "at": "2026-12-22T15:11:20.279Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T15:10:52.757Z",
+            "finishedAt": "2026-12-22T15:11:20.169Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 577,
+      "at": "2026-12-22T15:11:20.414Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+        "integratedAt": "2026-12-22T15:11:20.414Z"
+      }
+    },
+    {
+      "sequence": 578,
+      "at": "2026-12-22T15:23:29.614Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다.",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-scout.mjs:42, src/vibe-ab.mjs:255",
+                "message": "T046/T045: `sessionRoute` returns `account`, but both launchers drop it. `executeAgentAdapter` then finds no `job.route.account` or `job.account` and runs on `default`.\n\n**Reproduce:** exclude `claude/default` (or let it hit its limit), register `claude/backup`, then run `work scout` or `vibe ab`. The route picks backup, but the session runs on default.\n\n**Impact:** an account the owner excluded is still used, and a limited one is retried. This breaks T046 AC3, ARCH-16 and T045's per-spawn environment criterion. The result names only vibe-ab; scout is not mentioned.\n\n**Fix:** carry `route.account` into each job for variant, scaffold and scout, and add a test for each. Widen the touches through planning if needed.\n\n**Related:** the explicit `--provider` probe (`src/vibe.mjs:846`) and the terminal chat (`src/tui-chat.mjs:18`) never route an account, so they also use an excluded default. Fix these or hand them to planning."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:18 (callers src/vibe-loop.mjs:1694,1799; src/work-runner.mjs:440)",
+                "message": "T046 AC4: the event's `project` is `projectId(root)`, and in a loop `root` is the session's linked worktree. The registry only holds the primary checkout, so `switched()` in `src/hyper-accounts-view.mjs` answers 400 and the caller swallows it.\n\n**Reproduced:** this worktree hashes to `c65601b53f91` and the main checkout to `aa75d4f4316d`.\n\n**Impact:** a loop started from a room runs in a dedicated worktree, so its switches produce no `accounts` event.\n\n**Fix:** resolve the primary checkout before hashing, as `projectPaths` in `src/project-registry.mjs` does. Add a case that announces from a linked worktree and resolves against the registered project."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:13-19",
+                "message": "T046: a change of tool is reported as an account switch, with `from` taken from the other tool's account.\n\n**Reproduced:** `claude[work]` followed by `codex` sends `{tool:'codex', from:'work', to:'default'}`.\n\n**Impact:** in a loop whose task `run:` lines alternate tools, the owner gets `account-switch` notices for switches that never happened.\n\n**Fix:** emit only when the same tool changes label, or define with planning how a cross-tool fallback is reported. Add that case."
+              },
+              {
+                "priority": "P2",
+                "where": "src/tui-coordinator.mjs:208-209, src/embedded-chat.mjs:17",
+                "message": "T046 AC1 / ARCH-16: chat turns never call `recordLimit` or `recordUsage`. A usage limit only throws 'could not finish'.\n\n**Reproduce:** with two Claude accounts, hit account A's limit in a project chat and send again. `selectRoute` has no new record, picks A again and fails again, although B has quota. This lasts until some loop or worker happens to record the limit.\n\n**Fix:** in the chat path, classify the failure (`classifyFailure`) and record it with the account, and record `rate_limit_event` usage. Test that the next turn moves to B.\n\n**Planning gap:** the lobby folder has no clone, and the T046 notes say it never writes project limit files. Planning has to decide where lobby limits are kept."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:98-101, src/work-providers.mjs:104-117",
+                "message": "T046 regression: once any account is registered (even for another tool), each editor or room chat turn goes through `sessionRoute` with the user's chosen tool. That now enforces the `agents` tool list and the catalog status on the coordinator.\n\n**Reproduce:** set `agents=claude`, open a Codex chat and register a second Claude account. Every message fails with 'no tool can run', where it worked before.\n\n**Fix:** within the chosen tool, pick only the account (exclusions, limits, switch rule) and do not reject the tool. Add an editor-chat case with a coordinator outside the tool list."
+              },
+              {
+                "priority": "P3",
+                "where": "src/agent-route.mjs:16",
+                "message": "T046: once accounts exist, `routeLabel` compares `codex/m@high` with `codex[default]/m@high`. Every unit that followed its recommendation is then reported as moved (`codex/m@high → codex[default]/m@high`, reproduced). Compare without the account."
+              },
+              {
+                "priority": "P3",
+                "where": "src/editor-chat.mjs:100, src/hyper-lobby.mjs:57-65",
+                "message": "T046: every chat message now re-probes the CLIs. Editor chat runs `inspectProviders` plus the full per-account catalog. The lobby runs `readSetup` even with no accounts, plus a second catalog when accounts exist. Cache the catalog per conversation and re-read only limits and usage each turn."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:61-63",
+                "message": "T045: once any account is registered, the owner's own `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is removed from `default` sessions and probes, even for the other tool. A regular sign-in stored there then looks signed out. This follows the impl note but conflicts with 'behaves as before'. Ask planning whether to strip only managed profile folders, which the code already detects."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:879,1777; src/work-runner.mjs:402",
+                "message": "T046 / ARCH-16: limit-wait and limit-stop records drop `account`. The login inbox line names only the tool and is added once per tool. The owner cannot tell which account is limited or needs sign-in. Include the label and key `loginParked` by tool and account."
+              },
+              {
+                "priority": "P3",
+                "where": "skills/gusta-config/SKILL.md:26, src/tui-coordinator.mjs:23",
+                "message": "T046: the instructions sessions follow to save a policy never mention `--exclude-account`. A request to stop using an account is likely to be saved without the exclusion. These are outside the T046 scope, and T050 does not cover skills, so hand this to planning."
+              }
+            ],
+            "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+            "createdAt": "2026-12-22T14:50:23.931Z",
+            "finishedAt": "2026-12-22T14:56:22.396Z",
+            "invalidatedAt": "2026-12-22T14:56:22.440Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "reviewing",
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+            "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+            "createdAt": "2026-12-22T15:09:33.900Z",
+            "invalidatedAt": "2026-12-22T15:23:29.614Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 579,
+      "at": "2026-12-22T15:23:29.663Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c0e30323-d371-4277-b115-89ec819082df",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:09:34.132Z",
+          "finishedAt": "2026-12-22T15:23:29.663Z",
+          "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다.",
+          "summary": "36c8a14(T045·T046)는 직전 리뷰의 10개 항목을 모두 반영했습니다. 다만 계정 라우팅에 고쳐야 할 P2가 2건 남았습니다. 로비·룸·편집기 채팅이 '로그아웃' 답까지 캐시하고, 채팅이 모델을 라우팅에 반영하지 않습니다.\n\n확인 근거는 diff와 코드, 메모리상 재현, 직접 실행한 context-budget·skill-rules 테스트(28/28 통과), 작업자의 T046 태스크 검사(70/70 통과, check-307b69ee)입니다. 그 밖의 테스트와 E2E는 실행하지 않았고, 전체 검수는 호스트의 최종 관문에 남깁니다.\n\nrisk.reasons: touches 밖으로 표시된 파일 중 설치 사본과 lock은 CLAUDE.md가 함께 커밋하라고 요구하는 것이고, bin·skills는 지금 T046 touches에 있습니다. autopilot 결정(로비 limit 저장 위치, default 프로필 경로)은 결정대로 구현됐습니다."
+        }
+      }
+    },
+    {
+      "sequence": 580,
+      "at": "2026-12-22T15:23:30.124Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "10a89830-abf4-4d3c-9d3c-42fe14b68dca",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+          "createdAt": "2026-12-22T15:23:30.124Z"
+        }
+      }
+    },
+    {
+      "sequence": 581,
+      "at": "2026-12-22T15:23:30.363Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0cf25235-1682-4ff6-8e8e-a49ce4981450",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:23:30.363Z"
+        }
+      }
+    },
+    {
+      "sequence": 582,
+      "at": "2026-12-22T15:23:30.384Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0cf25235-1682-4ff6-8e8e-a49ce4981450",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:23:30.363Z"
+        }
+      }
+    },
+    {
+      "sequence": 583,
+      "at": "2026-12-22T15:35:34.417Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "36c8a14(base e791969, T045·T046) 리뷰 결과는 changes_requested입니다. 직전 리뷰의 지적은 코드에서 처리됐습니다. 남은 P2는 lobby와 room 채팅이 계정 로그인 상태를 캐시하고 계정 목록이 바뀔 때만 다시 확인하는 문제입니다. 나중에 로그인한 계정은 쓰이지 않고, 채팅은 로그인이 만료돼도 그 계정을 제외하지 않습니다. 나머지는 선택 개선(P3)과 기획 인계입니다. 확인한 것은 diff·코드 대조, 설치 스킬 check(통과), 메모리 안 재현뿐입니다. 테스트 스위트와 e2e는 실행하지 않았고, 최종 관문은 coordinator host에 남깁니다. 작업자 증거는 lint와 영향 케이스 70개 통과입니다.",
+        "review": {
+          "id": "10a89830-abf4-4d3c-9d3c-42fe14b68dca",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "36c8a14(base e791969, T045·T046) 리뷰 결과는 changes_requested입니다. 직전 리뷰의 지적은 코드에서 처리됐습니다. 남은 P2는 lobby와 room 채팅이 계정 로그인 상태를 캐시하고 계정 목록이 바뀔 때만 다시 확인하는 문제입니다. 나중에 로그인한 계정은 쓰이지 않고, 채팅은 로그인이 만료돼도 그 계정을 제외하지 않습니다. 나머지는 선택 개선(P3)과 기획 인계입니다. 확인한 것은 diff·코드 대조, 설치 스킬 check(통과), 메모리 안 재현뿐입니다. 테스트 스위트와 e2e는 실행하지 않았고, 최종 관문은 coordinator host에 남깁니다. 작업자 증거는 lint와 영향 케이스 70개 통과입니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/hyper-lobby.mjs:76-82, src/embedded-chat.mjs:32-38, src/tui-coordinator.mjs:215-218",
+              "message": "[T046] 로그인 상태 캐시는 계정 registry가 바뀌거나 probe가 오류를 낼 때만 버려집니다.\n재현 1: `gusta agents accounts add` 직후, 로그인하기 전에 메시지가 한 번 처리되면 로그인한 뒤에도 그 계정은 계속 제외됩니다. 기본 계정이 한도에 걸리면 quota가 남은 계정이 있어도 거절합니다(ARCH-16 위반). lobby는 활성 한도만 있어도 이 경로를 타서, 다른 도구에 나중에 로그인해도 보지 못합니다. 가짜 catalog 재현에서 로그인 전후 모두 409였고 probe는 1번이었습니다.\n재현 2: 채팅은 auth 실패를 기록하지도 캐시를 버리지도 않습니다(BLOCKING만 observe). 첫 계정의 로그인이 만료되면 다른 계정이 로그인돼 있어도 매 turn 만료된 계정을 다시 고릅니다.\n필요한 수정: 캐시는 유지하되, 쓸 계정이 없거나 로그아웃 계정이 있으면 다시 확인하세요. auth 실패는 loop의 signedOut처럼 그 계정을 다음 선택에서 빼고, 다시 로그인하면 돌아오게 하세요.\n검증: lobby와 room 각각에 '첫 turn 뒤 로그인한 계정이 다음 turn에 선택됨', 그리고 'auth 실패 뒤 다른 계정 선택' 케이스를 추가하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/vibe-loop.mjs:1758, src/work-runner.mjs:557",
+              "message": "[T046] overload 차단에 account가 들어갔습니다. 과부하는 계정 문제가 아닌데도 같은 모델을 계정마다 다시 시도하고, `route-fallback`과 계정 전환 알림이 생깁니다. 메모리 재현: `claude[default]/opus@high`가 overload면 다음 route가 `claude[backup]/opus@high`입니다. overload 차단에서는 account를 빼는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:86, src/embedded-chat.mjs:44",
+              "message": "[T046] 계정이 모두 한도에 걸려도 'No signed-in account…' 또는 'No account is available…'만 보입니다. 원인과 reset 시각이 없어 다음 행동을 알 수 없습니다(HYPER-13). 계정이 하나인 기기의 lobby도 전에는 CLI의 한도 안내가 보였는데, 이제는 로그인 문제처럼 거절합니다. 한도 때문이면 그 사실과 가장 이른 resetAt을 알려 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/embedded-chat.mjs:49",
+              "message": "[T046] router가 고른 `route.model`을 lobby와 room이 버립니다. 예를 들어 opus 가족 한도만 걸리면 router는 `claude/sonnet@high`를 고르지만, CLI는 기본 모델로 실행돼 같은 한도를 다시 만날 수 있습니다. 한도를 피하려고 고른 모델은 coordinator에 넘기는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/accounts.mjs:62-63",
+              "message": "[T046, 기획 인계] 기본이 아닌 계정으로 연 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다. 메모리 재현: claude/backup 세션은 사용자의 `CODEX_HOME`을 잃고, 그 안에서 시작한 기본 codex 세션은 `~/.codex`를 씁니다. 태스크 노트는 default 계정의 경우만 정합니다. 중첩 세션에서도 보존할지는 기획(gusta-create-task)에서 정해야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "spec/tasks/T035.hyper-notices.md:19",
+              "message": "[T046/T035, 기획 인계] T035와 HYPER-13은 로그인 만료 알림용 `accounts`의 `signIn` 이벤트를 기대합니다. T046은 `switch`만 보내며, 확인한 범위에서는 `signIn`을 내는 코드나 태스크가 없습니다. 어느 태스크가 보낼지 정해야 합니다(gusta-create-task)."
+            },
+            {
+              "priority": "P3",
+              "where": "src/vibe-loop.mjs:975-978",
+              "message": "[T046, 기존 동작] loop의 `reviewUnit`은 reviewer가 한도로 끝나도 기록하지 않아, 다음 리뷰도 같은 계정으로 갑니다. scout·A/B·probe 세션도 기록하지 않습니다. usage를 알 수 없는 codex 계정은 한도 기록이 있어야 전환되므로, ARCH-16의 '한도를 만나면 다음 계정'을 이 경로까지 적용할지 확인하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/settings.mjs:68, src/hyper-accounts-view.mjs:32",
+              "message": "[T046] 정본 두 곳이 새 형식을 반영하지 않았습니다. `agents-route`의 ` accounts:-<tool>/<label>` 접미사가 registry의 `values`와 FORMAT.md:154에 없습니다. `/local/accounts`는 `CONTRACT.localRoutes`에 없고 `src/loop-control.mjs:24`와 문자열을 중복합니다. 둘 다 T046 touches 밖인 파일이 있으니 문서 태스크나 후속 태스크에 넘기세요(T050은 FORMAT을 다루지 않습니다)."
+            }
+          ],
+          "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+          "createdAt": "2026-12-22T15:23:30.124Z",
+          "finishedAt": "2026-12-22T15:35:34.417Z"
+        }
+      }
+    },
+    {
+      "sequence": 584,
+      "at": "2026-12-22T15:35:34.433Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "0cf25235-1682-4ff6-8e8e-a49ce4981450",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:23:30.363Z",
+          "finishedAt": "2026-12-22T15:35:34.433Z",
+          "error": null,
+          "summary": "36c8a14(base e791969, T045·T046) 리뷰 결과는 changes_requested입니다. 직전 리뷰의 지적은 코드에서 처리됐습니다. 남은 P2는 lobby와 room 채팅이 계정 로그인 상태를 캐시하고 계정 목록이 바뀔 때만 다시 확인하는 문제입니다. 나중에 로그인한 계정은 쓰이지 않고, 채팅은 로그인이 만료돼도 그 계정을 제외하지 않습니다. 나머지는 선택 개선(P3)과 기획 인계입니다. 확인한 것은 diff·코드 대조, 설치 스킬 check(통과), 메모리 안 재현뿐입니다. 테스트 스위트와 e2e는 실행하지 않았고, 최종 관문은 coordinator host에 남깁니다. 작업자 증거는 lint와 영향 케이스 70개 통과입니다."
+        }
+      }
+    },
+    {
+      "sequence": 585,
+      "at": "2026-12-22T15:35:34.468Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-scout.mjs:42, src/vibe-ab.mjs:255",
+                "message": "T046/T045: `sessionRoute` returns `account`, but both launchers drop it. `executeAgentAdapter` then finds no `job.route.account` or `job.account` and runs on `default`.\n\n**Reproduce:** exclude `claude/default` (or let it hit its limit), register `claude/backup`, then run `work scout` or `vibe ab`. The route picks backup, but the session runs on default.\n\n**Impact:** an account the owner excluded is still used, and a limited one is retried. This breaks T046 AC3, ARCH-16 and T045's per-spawn environment criterion. The result names only vibe-ab; scout is not mentioned.\n\n**Fix:** carry `route.account` into each job for variant, scaffold and scout, and add a test for each. Widen the touches through planning if needed.\n\n**Related:** the explicit `--provider` probe (`src/vibe.mjs:846`) and the terminal chat (`src/tui-chat.mjs:18`) never route an account, so they also use an excluded default. Fix these or hand them to planning."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:18 (callers src/vibe-loop.mjs:1694,1799; src/work-runner.mjs:440)",
+                "message": "T046 AC4: the event's `project` is `projectId(root)`, and in a loop `root` is the session's linked worktree. The registry only holds the primary checkout, so `switched()` in `src/hyper-accounts-view.mjs` answers 400 and the caller swallows it.\n\n**Reproduced:** this worktree hashes to `c65601b53f91` and the main checkout to `aa75d4f4316d`.\n\n**Impact:** a loop started from a room runs in a dedicated worktree, so its switches produce no `accounts` event.\n\n**Fix:** resolve the primary checkout before hashing, as `projectPaths` in `src/project-registry.mjs` does. Add a case that announces from a linked worktree and resolves against the registered project."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:13-19",
+                "message": "T046: a change of tool is reported as an account switch, with `from` taken from the other tool's account.\n\n**Reproduced:** `claude[work]` followed by `codex` sends `{tool:'codex', from:'work', to:'default'}`.\n\n**Impact:** in a loop whose task `run:` lines alternate tools, the owner gets `account-switch` notices for switches that never happened.\n\n**Fix:** emit only when the same tool changes label, or define with planning how a cross-tool fallback is reported. Add that case."
+              },
+              {
+                "priority": "P2",
+                "where": "src/tui-coordinator.mjs:208-209, src/embedded-chat.mjs:17",
+                "message": "T046 AC1 / ARCH-16: chat turns never call `recordLimit` or `recordUsage`. A usage limit only throws 'could not finish'.\n\n**Reproduce:** with two Claude accounts, hit account A's limit in a project chat and send again. `selectRoute` has no new record, picks A again and fails again, although B has quota. This lasts until some loop or worker happens to record the limit.\n\n**Fix:** in the chat path, classify the failure (`classifyFailure`) and record it with the account, and record `rate_limit_event` usage. Test that the next turn moves to B.\n\n**Planning gap:** the lobby folder has no clone, and the T046 notes say it never writes project limit files. Planning has to decide where lobby limits are kept."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:98-101, src/work-providers.mjs:104-117",
+                "message": "T046 regression: once any account is registered (even for another tool), each editor or room chat turn goes through `sessionRoute` with the user's chosen tool. That now enforces the `agents` tool list and the catalog status on the coordinator.\n\n**Reproduce:** set `agents=claude`, open a Codex chat and register a second Claude account. Every message fails with 'no tool can run', where it worked before.\n\n**Fix:** within the chosen tool, pick only the account (exclusions, limits, switch rule) and do not reject the tool. Add an editor-chat case with a coordinator outside the tool list."
+              },
+              {
+                "priority": "P3",
+                "where": "src/agent-route.mjs:16",
+                "message": "T046: once accounts exist, `routeLabel` compares `codex/m@high` with `codex[default]/m@high`. Every unit that followed its recommendation is then reported as moved (`codex/m@high → codex[default]/m@high`, reproduced). Compare without the account."
+              },
+              {
+                "priority": "P3",
+                "where": "src/editor-chat.mjs:100, src/hyper-lobby.mjs:57-65",
+                "message": "T046: every chat message now re-probes the CLIs. Editor chat runs `inspectProviders` plus the full per-account catalog. The lobby runs `readSetup` even with no accounts, plus a second catalog when accounts exist. Cache the catalog per conversation and re-read only limits and usage each turn."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:61-63",
+                "message": "T045: once any account is registered, the owner's own `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is removed from `default` sessions and probes, even for the other tool. A regular sign-in stored there then looks signed out. This follows the impl note but conflicts with 'behaves as before'. Ask planning whether to strip only managed profile folders, which the code already detects."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:879,1777; src/work-runner.mjs:402",
+                "message": "T046 / ARCH-16: limit-wait and limit-stop records drop `account`. The login inbox line names only the tool and is added once per tool. The owner cannot tell which account is limited or needs sign-in. Include the label and key `loginParked` by tool and account."
+              },
+              {
+                "priority": "P3",
+                "where": "skills/gusta-config/SKILL.md:26, src/tui-coordinator.mjs:23",
+                "message": "T046: the instructions sessions follow to save a policy never mention `--exclude-account`. A request to stop using an account is likely to be saved without the exclusion. These are outside the T046 scope, and T050 does not cover skills, so hand this to planning."
+              }
+            ],
+            "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+            "createdAt": "2026-12-22T14:50:23.931Z",
+            "finishedAt": "2026-12-22T14:56:22.396Z",
+            "invalidatedAt": "2026-12-22T14:56:22.440Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "reviewing",
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+            "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+            "createdAt": "2026-12-22T15:09:33.900Z",
+            "invalidatedAt": "2026-12-22T15:23:29.614Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          },
+          {
+            "id": "10a89830-abf4-4d3c-9d3c-42fe14b68dca",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "36c8a14(base e791969, T045·T046) 리뷰 결과는 changes_requested입니다. 직전 리뷰의 지적은 코드에서 처리됐습니다. 남은 P2는 lobby와 room 채팅이 계정 로그인 상태를 캐시하고 계정 목록이 바뀔 때만 다시 확인하는 문제입니다. 나중에 로그인한 계정은 쓰이지 않고, 채팅은 로그인이 만료돼도 그 계정을 제외하지 않습니다. 나머지는 선택 개선(P3)과 기획 인계입니다. 확인한 것은 diff·코드 대조, 설치 스킬 check(통과), 메모리 안 재현뿐입니다. 테스트 스위트와 e2e는 실행하지 않았고, 최종 관문은 coordinator host에 남깁니다. 작업자 증거는 lint와 영향 케이스 70개 통과입니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/hyper-lobby.mjs:76-82, src/embedded-chat.mjs:32-38, src/tui-coordinator.mjs:215-218",
+                "message": "[T046] 로그인 상태 캐시는 계정 registry가 바뀌거나 probe가 오류를 낼 때만 버려집니다.\n재현 1: `gusta agents accounts add` 직후, 로그인하기 전에 메시지가 한 번 처리되면 로그인한 뒤에도 그 계정은 계속 제외됩니다. 기본 계정이 한도에 걸리면 quota가 남은 계정이 있어도 거절합니다(ARCH-16 위반). lobby는 활성 한도만 있어도 이 경로를 타서, 다른 도구에 나중에 로그인해도 보지 못합니다. 가짜 catalog 재현에서 로그인 전후 모두 409였고 probe는 1번이었습니다.\n재현 2: 채팅은 auth 실패를 기록하지도 캐시를 버리지도 않습니다(BLOCKING만 observe). 첫 계정의 로그인이 만료되면 다른 계정이 로그인돼 있어도 매 turn 만료된 계정을 다시 고릅니다.\n필요한 수정: 캐시는 유지하되, 쓸 계정이 없거나 로그아웃 계정이 있으면 다시 확인하세요. auth 실패는 loop의 signedOut처럼 그 계정을 다음 선택에서 빼고, 다시 로그인하면 돌아오게 하세요.\n검증: lobby와 room 각각에 '첫 turn 뒤 로그인한 계정이 다음 turn에 선택됨', 그리고 'auth 실패 뒤 다른 계정 선택' 케이스를 추가하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:1758, src/work-runner.mjs:557",
+                "message": "[T046] overload 차단에 account가 들어갔습니다. 과부하는 계정 문제가 아닌데도 같은 모델을 계정마다 다시 시도하고, `route-fallback`과 계정 전환 알림이 생깁니다. 메모리 재현: `claude[default]/opus@high`가 overload면 다음 route가 `claude[backup]/opus@high`입니다. overload 차단에서는 account를 빼는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-lobby.mjs:86, src/embedded-chat.mjs:44",
+                "message": "[T046] 계정이 모두 한도에 걸려도 'No signed-in account…' 또는 'No account is available…'만 보입니다. 원인과 reset 시각이 없어 다음 행동을 알 수 없습니다(HYPER-13). 계정이 하나인 기기의 lobby도 전에는 CLI의 한도 안내가 보였는데, 이제는 로그인 문제처럼 거절합니다. 한도 때문이면 그 사실과 가장 이른 resetAt을 알려 주세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/embedded-chat.mjs:49",
+                "message": "[T046] router가 고른 `route.model`을 lobby와 room이 버립니다. 예를 들어 opus 가족 한도만 걸리면 router는 `claude/sonnet@high`를 고르지만, CLI는 기본 모델로 실행돼 같은 한도를 다시 만날 수 있습니다. 한도를 피하려고 고른 모델은 coordinator에 넘기는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:62-63",
+                "message": "[T046, 기획 인계] 기본이 아닌 계정으로 연 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다. 메모리 재현: claude/backup 세션은 사용자의 `CODEX_HOME`을 잃고, 그 안에서 시작한 기본 codex 세션은 `~/.codex`를 씁니다. 태스크 노트는 default 계정의 경우만 정합니다. 중첩 세션에서도 보존할지는 기획(gusta-create-task)에서 정해야 합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "spec/tasks/T035.hyper-notices.md:19",
+                "message": "[T046/T035, 기획 인계] T035와 HYPER-13은 로그인 만료 알림용 `accounts`의 `signIn` 이벤트를 기대합니다. T046은 `switch`만 보내며, 확인한 범위에서는 `signIn`을 내는 코드나 태스크가 없습니다. 어느 태스크가 보낼지 정해야 합니다(gusta-create-task)."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:975-978",
+                "message": "[T046, 기존 동작] loop의 `reviewUnit`은 reviewer가 한도로 끝나도 기록하지 않아, 다음 리뷰도 같은 계정으로 갑니다. scout·A/B·probe 세션도 기록하지 않습니다. usage를 알 수 없는 codex 계정은 한도 기록이 있어야 전환되므로, ARCH-16의 '한도를 만나면 다음 계정'을 이 경로까지 적용할지 확인하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/settings.mjs:68, src/hyper-accounts-view.mjs:32",
+                "message": "[T046] 정본 두 곳이 새 형식을 반영하지 않았습니다. `agents-route`의 ` accounts:-<tool>/<label>` 접미사가 registry의 `values`와 FORMAT.md:154에 없습니다. `/local/accounts`는 `CONTRACT.localRoutes`에 없고 `src/loop-control.mjs:24`와 문자열을 중복합니다. 둘 다 T046 touches 밖인 파일이 있으니 문서 태스크나 후속 태스크에 넘기세요(T050은 FORMAT을 다루지 않습니다)."
+              }
+            ],
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+            "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+            "createdAt": "2026-12-22T15:23:30.124Z",
+            "finishedAt": "2026-12-22T15:35:34.417Z",
+            "invalidatedAt": "2026-12-22T15:35:34.468Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 586,
+      "at": "2026-12-22T15:35:34.593Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e4be2749-d1e7-4b66-806d-6c1acce9d3c2",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:35:34.593Z"
+        }
+      }
+    },
+    {
+      "sequence": 587,
+      "at": "2026-12-22T15:35:34.613Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e4be2749-d1e7-4b66-806d-6c1acce9d3c2",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T15:35:34.593Z"
+        }
+      }
+    },
+    {
+      "sequence": 588,
+      "at": "2026-12-22T15:38:41.091Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 589,
+      "at": "2026-12-22T15:38:41.252Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 590,
+      "at": "2026-12-22T15:38:41.280Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 591,
+      "at": "2026-12-22T15:38:41.611Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+        "submissionId": "152cc0d8-3239-4c66-a19d-7f144906996e",
+        "submittedAt": "2026-12-22T15:38:41.611Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1207 changed lines (limit 300)",
+            "outside touches: .agents/gusta/gusta-config/SKILL.md .claude/skills/gusta-config/SKILL.md .gusta-lock.json bin/gusta.mjs skills/gusta-config/SKILL.md",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 1207,
+          "files": 38
+        },
+        "steps": [
+          {
+            "taskId": "T045",
+            "commit": "49ee92ca745ad0f780032f72c21b5f9a166365eb",
+            "at": "2026-12-22T14:34:04.756Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:34:04.568Z",
+                "finishedAt": "2026-12-22T14:34:04.666Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T046",
+            "commit": "45a32eb61b761d7921b5a73589b91631b1194ad8",
+            "at": "2026-12-22T15:38:41.537Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T15:38:41.358Z",
+                "finishedAt": "2026-12-22T15:38:41.461Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T15:38:41.358Z",
+            "finishedAt": "2026-12-22T15:38:41.461Z"
+          }
+        ],
+        "verifiedCommit": "45a32eb61b761d7921b5a73589b91631b1194ad8"
+      }
+    },
+    {
+      "sequence": 592,
+      "at": "2026-12-22T15:38:41.640Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "e4be2749-d1e7-4b66-806d-6c1acce9d3c2",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:35:34.593Z",
+          "finishedAt": "2026-12-22T15:38:41.640Z",
+          "error": null,
+          "summary": "로비와 룸 채팅이 로그인 상태를 다시 확인하도록 수정했습니다. 인증에 실패한 계정은 다음 턴 선택에서 제외되며, 이후 로그인 확인에 성공하면 다시 후보가 됩니다. 같은 도구·모델·노력 수준의 과부하 차단은 모든 계정에 적용됩니다. `vibe check --tier task`에서 lint와 영향 범위 테스트 34개가 통과했습니다. 실제 공급자 로그인과 모델 호출은 로컬 테스트용 CLI로 대체했습니다. 나머지 선택 개선 사항은 태스크 결과에 기록했으며, 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 593,
+      "at": "2026-12-22T15:38:42.110Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "71d5fb51-3bf5-452b-a9cf-1401e40cf678",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "45a32eb61b761d7921b5a73589b91631b1194ad8",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "152cc0d8-3239-4c66-a19d-7f144906996e",
+          "createdAt": "2026-12-22T15:38:42.110Z"
+        }
+      }
+    },
+    {
+      "sequence": 594,
+      "at": "2026-12-22T15:38:42.356Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "39402638-27eb-4a44-a275-9c3993d7699e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:38:42.356Z"
+        }
+      }
+    },
+    {
+      "sequence": 595,
+      "at": "2026-12-22T15:38:42.378Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "39402638-27eb-4a44-a275-9c3993d7699e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:38:42.356Z"
+        }
+      }
+    },
+    {
+      "sequence": 596,
+      "at": "2026-12-22T15:45:36.996Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "45a32eb(base e791969, T045·T046)는 변경이 필요합니다. 나중에 로그인한 계정을 보지 못하던 문제와 overload P3는 고쳐졌지만, 인증 실패 뒤의 계정 선택에 P2 2건이 남았습니다.\n\n확인한 것: diff·코드 대조와 가짜 probe를 쓴 메모리 재현, 설치 스킬 check 통과, base의 preview lane과 시험 병합 충돌 없음(`git merge-tree`, refs·작업 트리 변경 없음). touches 밖의 .agents·.claude·lock 파일은 impl note가 요구한 설치 사본입니다. 로비 기록 위치, 기본 계정 경로, `--exclude-account`에 관한 결정은 구현에 반영돼 있습니다.\n\n테스트와 e2e는 직접 실행하지 않았습니다. 작업자 보고는 lint와 영향 케이스 34개 통과이며, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+        "review": {
+          "id": "71d5fb51-3bf5-452b-a9cf-1401e40cf678",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "45a32eb(base e791969, T045·T046)는 변경이 필요합니다. 나중에 로그인한 계정을 보지 못하던 문제와 overload P3는 고쳐졌지만, 인증 실패 뒤의 계정 선택에 P2 2건이 남았습니다.\n\n확인한 것: diff·코드 대조와 가짜 probe를 쓴 메모리 재현, 설치 스킬 check 통과, base의 preview lane과 시험 병합 충돌 없음(`git merge-tree`, refs·작업 트리 변경 없음). touches 밖의 .agents·.claude·lock 파일은 impl note가 요구한 설치 사본입니다. 로비 기록 위치, 기본 계정 경로, `--exclude-account`에 관한 결정은 구현에 반영돼 있습니다.\n\n테스트와 e2e는 직접 실행하지 않았습니다. 작업자 보고는 lint와 영향 케이스 34개 통과이며, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/agent-catalog.mjs:31, test/hyper-lobby.test.mjs:296-300",
+              "message": "[T046] 인증이 거절된 계정이 한 turn 걸러 다시 선택됩니다. 다음 호출에 새 `failed`가 없고 status가 loggedIn:true이면 제외가 풀립니다. 만료된 자격증명도 status는 signed-in으로 답할 수 있어(새 테스트도 같은 전제), 재로그인 없이 돌아옵니다.\n재현(메모리): default·backup 중 backup 만료 → backup(401), default, backup(401), default, backup(401), default. 다른 계정에 quota가 있어도 메시지가 두 번에 한 번 실패하므로, 직전 P2의 재현 2가 남아 있습니다.\n필요한 수정: status가 signed-in이라는 것만으로는 되돌리지 마세요. loop의 signedOut처럼 계속 빼고, signed-out→signed-in 전환이나 충분한 대기 같은 새 근거가 있을 때만 되돌리세요. 후보가 그 계정뿐인 경우는 다음 항목을 따르세요.\n검증: lobby·room에서 상태를 'expired'로 둔 채, 실패 뒤 두 turn 이상이 다른 계정에 머무는지 확인하세요. 지금 테스트는 한 turn만 보고 상태를 signed-in으로 바꿉니다."
+            },
+            {
+              "priority": "P2",
+              "where": "src/agent-catalog.mjs:38-43, src/embedded-chat.mjs:42-49, src/hyper-lobby.mjs:80-87",
+              "message": "[T046] 인증 실패 뒤 남는 후보가 없으면 CLI를 실행하지 않고 거절합니다.\n재현(메모리): 계정 하나, turn 1에서 401, 바로 재로그인 → turn 2 거절 → turn 3에야 실행. room은 'No account is available for claude.'를 내고, claude만 있는 lobby는 409가 됩니다.\nstatus를 읽지 못해 loggedIn:null이면 `=== true`가 오지 않아 제외가 풀리지 않습니다. 재현에서는 이후 4 turn이 모두 거절됐고, 대화를 새로 만들기 전까지 잠깁니다.\n등록 계정이 없는 기기도 `checkSignIn` 때문에 이 경로를 탑니다. 전에는 CLI를 그대로 실행했으므로 ARCH-16의 'behaves as before'와 T046 impl notes에 어긋납니다.\n필요한 수정: auth 제외를 적용해 후보가 없어지면 그 계정을 그대로 실행해 CLI가 자기 오류를 내게 하세요.\n검증: 등록 계정이 없는 lobby·room에서 401 다음 turn이 실행되는지, loggedIn:null에서도 잠기지 않는지 케이스를 추가하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:87, src/embedded-chat.mjs:49, src/accounts.mjs:62-63, src/settings.mjs:68, spec/tasks/T035.hyper-notices.md",
+              "message": "[T046] 선택 개선과 기획 인계입니다.\n직전 P3 중 남은 것: 전 계정이 한도일 때 reset 시각 없는 거절 문구, lobby·room이 router가 고른 model을 버림, reviewer·scout·variant·probe 세션의 한도 미기록, 비기본 계정 세션이 다른 도구의 사용자 지정 profile 경로를 지움.\n새로 본 것: 계정 선택 경로를 타는 lobby는 허용 도구 하나가 설치만 되고 로그아웃이면 메시지마다 전체 도구 probe를 다시 실행합니다.\n기획 인계(gusta-create-task): HYPER-4·13의 sign-in 만료 알림(T035가 받는 `signIn`)을 보낼 태스크가 없습니다. `agents-route`의 `accounts:` 접미사(settings.mjs:68, FORMAT.md:154)와 `/local/accounts`(CONTRACT.localRoutes)도 정본에 없습니다."
+            }
+          ],
+          "commit": "45a32eb61b761d7921b5a73589b91631b1194ad8",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "152cc0d8-3239-4c66-a19d-7f144906996e",
+          "createdAt": "2026-12-22T15:38:42.110Z",
+          "finishedAt": "2026-12-22T15:45:36.996Z"
+        }
+      }
+    },
+    {
+      "sequence": 597,
+      "at": "2026-12-22T15:45:37.015Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "39402638-27eb-4a44-a275-9c3993d7699e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:38:42.356Z",
+          "finishedAt": "2026-12-22T15:45:37.015Z",
+          "error": null,
+          "summary": "45a32eb(base e791969, T045·T046)는 변경이 필요합니다. 나중에 로그인한 계정을 보지 못하던 문제와 overload P3는 고쳐졌지만, 인증 실패 뒤의 계정 선택에 P2 2건이 남았습니다.\n\n확인한 것: diff·코드 대조와 가짜 probe를 쓴 메모리 재현, 설치 스킬 check 통과, base의 preview lane과 시험 병합 충돌 없음(`git merge-tree`, refs·작업 트리 변경 없음). touches 밖의 .agents·.claude·lock 파일은 impl note가 요구한 설치 사본입니다. 로비 기록 위치, 기본 계정 경로, `--exclude-account`에 관한 결정은 구현에 반영돼 있습니다.\n\n테스트와 e2e는 직접 실행하지 않았습니다. 작업자 보고는 lint와 영향 케이스 34개 통과이며, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 598,
+      "at": "2026-12-22T15:45:37.053Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-scout.mjs:42, src/vibe-ab.mjs:255",
+                "message": "T046/T045: `sessionRoute` returns `account`, but both launchers drop it. `executeAgentAdapter` then finds no `job.route.account` or `job.account` and runs on `default`.\n\n**Reproduce:** exclude `claude/default` (or let it hit its limit), register `claude/backup`, then run `work scout` or `vibe ab`. The route picks backup, but the session runs on default.\n\n**Impact:** an account the owner excluded is still used, and a limited one is retried. This breaks T046 AC3, ARCH-16 and T045's per-spawn environment criterion. The result names only vibe-ab; scout is not mentioned.\n\n**Fix:** carry `route.account` into each job for variant, scaffold and scout, and add a test for each. Widen the touches through planning if needed.\n\n**Related:** the explicit `--provider` probe (`src/vibe.mjs:846`) and the terminal chat (`src/tui-chat.mjs:18`) never route an account, so they also use an excluded default. Fix these or hand them to planning."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:18 (callers src/vibe-loop.mjs:1694,1799; src/work-runner.mjs:440)",
+                "message": "T046 AC4: the event's `project` is `projectId(root)`, and in a loop `root` is the session's linked worktree. The registry only holds the primary checkout, so `switched()` in `src/hyper-accounts-view.mjs` answers 400 and the caller swallows it.\n\n**Reproduced:** this worktree hashes to `c65601b53f91` and the main checkout to `aa75d4f4316d`.\n\n**Impact:** a loop started from a room runs in a dedicated worktree, so its switches produce no `accounts` event.\n\n**Fix:** resolve the primary checkout before hashing, as `projectPaths` in `src/project-registry.mjs` does. Add a case that announces from a linked worktree and resolves against the registered project."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:13-19",
+                "message": "T046: a change of tool is reported as an account switch, with `from` taken from the other tool's account.\n\n**Reproduced:** `claude[work]` followed by `codex` sends `{tool:'codex', from:'work', to:'default'}`.\n\n**Impact:** in a loop whose task `run:` lines alternate tools, the owner gets `account-switch` notices for switches that never happened.\n\n**Fix:** emit only when the same tool changes label, or define with planning how a cross-tool fallback is reported. Add that case."
+              },
+              {
+                "priority": "P2",
+                "where": "src/tui-coordinator.mjs:208-209, src/embedded-chat.mjs:17",
+                "message": "T046 AC1 / ARCH-16: chat turns never call `recordLimit` or `recordUsage`. A usage limit only throws 'could not finish'.\n\n**Reproduce:** with two Claude accounts, hit account A's limit in a project chat and send again. `selectRoute` has no new record, picks A again and fails again, although B has quota. This lasts until some loop or worker happens to record the limit.\n\n**Fix:** in the chat path, classify the failure (`classifyFailure`) and record it with the account, and record `rate_limit_event` usage. Test that the next turn moves to B.\n\n**Planning gap:** the lobby folder has no clone, and the T046 notes say it never writes project limit files. Planning has to decide where lobby limits are kept."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:98-101, src/work-providers.mjs:104-117",
+                "message": "T046 regression: once any account is registered (even for another tool), each editor or room chat turn goes through `sessionRoute` with the user's chosen tool. That now enforces the `agents` tool list and the catalog status on the coordinator.\n\n**Reproduce:** set `agents=claude`, open a Codex chat and register a second Claude account. Every message fails with 'no tool can run', where it worked before.\n\n**Fix:** within the chosen tool, pick only the account (exclusions, limits, switch rule) and do not reject the tool. Add an editor-chat case with a coordinator outside the tool list."
+              },
+              {
+                "priority": "P3",
+                "where": "src/agent-route.mjs:16",
+                "message": "T046: once accounts exist, `routeLabel` compares `codex/m@high` with `codex[default]/m@high`. Every unit that followed its recommendation is then reported as moved (`codex/m@high → codex[default]/m@high`, reproduced). Compare without the account."
+              },
+              {
+                "priority": "P3",
+                "where": "src/editor-chat.mjs:100, src/hyper-lobby.mjs:57-65",
+                "message": "T046: every chat message now re-probes the CLIs. Editor chat runs `inspectProviders` plus the full per-account catalog. The lobby runs `readSetup` even with no accounts, plus a second catalog when accounts exist. Cache the catalog per conversation and re-read only limits and usage each turn."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:61-63",
+                "message": "T045: once any account is registered, the owner's own `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is removed from `default` sessions and probes, even for the other tool. A regular sign-in stored there then looks signed out. This follows the impl note but conflicts with 'behaves as before'. Ask planning whether to strip only managed profile folders, which the code already detects."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:879,1777; src/work-runner.mjs:402",
+                "message": "T046 / ARCH-16: limit-wait and limit-stop records drop `account`. The login inbox line names only the tool and is added once per tool. The owner cannot tell which account is limited or needs sign-in. Include the label and key `loginParked` by tool and account."
+              },
+              {
+                "priority": "P3",
+                "where": "skills/gusta-config/SKILL.md:26, src/tui-coordinator.mjs:23",
+                "message": "T046: the instructions sessions follow to save a policy never mention `--exclude-account`. A request to stop using an account is likely to be saved without the exclusion. These are outside the T046 scope, and T050 does not cover skills, so hand this to planning."
+              }
+            ],
+            "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+            "createdAt": "2026-12-22T14:50:23.931Z",
+            "finishedAt": "2026-12-22T14:56:22.396Z",
+            "invalidatedAt": "2026-12-22T14:56:22.440Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "reviewing",
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+            "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+            "createdAt": "2026-12-22T15:09:33.900Z",
+            "invalidatedAt": "2026-12-22T15:23:29.614Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          },
+          {
+            "id": "10a89830-abf4-4d3c-9d3c-42fe14b68dca",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "36c8a14(base e791969, T045·T046) 리뷰 결과는 changes_requested입니다. 직전 리뷰의 지적은 코드에서 처리됐습니다. 남은 P2는 lobby와 room 채팅이 계정 로그인 상태를 캐시하고 계정 목록이 바뀔 때만 다시 확인하는 문제입니다. 나중에 로그인한 계정은 쓰이지 않고, 채팅은 로그인이 만료돼도 그 계정을 제외하지 않습니다. 나머지는 선택 개선(P3)과 기획 인계입니다. 확인한 것은 diff·코드 대조, 설치 스킬 check(통과), 메모리 안 재현뿐입니다. 테스트 스위트와 e2e는 실행하지 않았고, 최종 관문은 coordinator host에 남깁니다. 작업자 증거는 lint와 영향 케이스 70개 통과입니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/hyper-lobby.mjs:76-82, src/embedded-chat.mjs:32-38, src/tui-coordinator.mjs:215-218",
+                "message": "[T046] 로그인 상태 캐시는 계정 registry가 바뀌거나 probe가 오류를 낼 때만 버려집니다.\n재현 1: `gusta agents accounts add` 직후, 로그인하기 전에 메시지가 한 번 처리되면 로그인한 뒤에도 그 계정은 계속 제외됩니다. 기본 계정이 한도에 걸리면 quota가 남은 계정이 있어도 거절합니다(ARCH-16 위반). lobby는 활성 한도만 있어도 이 경로를 타서, 다른 도구에 나중에 로그인해도 보지 못합니다. 가짜 catalog 재현에서 로그인 전후 모두 409였고 probe는 1번이었습니다.\n재현 2: 채팅은 auth 실패를 기록하지도 캐시를 버리지도 않습니다(BLOCKING만 observe). 첫 계정의 로그인이 만료되면 다른 계정이 로그인돼 있어도 매 turn 만료된 계정을 다시 고릅니다.\n필요한 수정: 캐시는 유지하되, 쓸 계정이 없거나 로그아웃 계정이 있으면 다시 확인하세요. auth 실패는 loop의 signedOut처럼 그 계정을 다음 선택에서 빼고, 다시 로그인하면 돌아오게 하세요.\n검증: lobby와 room 각각에 '첫 turn 뒤 로그인한 계정이 다음 turn에 선택됨', 그리고 'auth 실패 뒤 다른 계정 선택' 케이스를 추가하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:1758, src/work-runner.mjs:557",
+                "message": "[T046] overload 차단에 account가 들어갔습니다. 과부하는 계정 문제가 아닌데도 같은 모델을 계정마다 다시 시도하고, `route-fallback`과 계정 전환 알림이 생깁니다. 메모리 재현: `claude[default]/opus@high`가 overload면 다음 route가 `claude[backup]/opus@high`입니다. overload 차단에서는 account를 빼는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-lobby.mjs:86, src/embedded-chat.mjs:44",
+                "message": "[T046] 계정이 모두 한도에 걸려도 'No signed-in account…' 또는 'No account is available…'만 보입니다. 원인과 reset 시각이 없어 다음 행동을 알 수 없습니다(HYPER-13). 계정이 하나인 기기의 lobby도 전에는 CLI의 한도 안내가 보였는데, 이제는 로그인 문제처럼 거절합니다. 한도 때문이면 그 사실과 가장 이른 resetAt을 알려 주세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/embedded-chat.mjs:49",
+                "message": "[T046] router가 고른 `route.model`을 lobby와 room이 버립니다. 예를 들어 opus 가족 한도만 걸리면 router는 `claude/sonnet@high`를 고르지만, CLI는 기본 모델로 실행돼 같은 한도를 다시 만날 수 있습니다. 한도를 피하려고 고른 모델은 coordinator에 넘기는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:62-63",
+                "message": "[T046, 기획 인계] 기본이 아닌 계정으로 연 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다. 메모리 재현: claude/backup 세션은 사용자의 `CODEX_HOME`을 잃고, 그 안에서 시작한 기본 codex 세션은 `~/.codex`를 씁니다. 태스크 노트는 default 계정의 경우만 정합니다. 중첩 세션에서도 보존할지는 기획(gusta-create-task)에서 정해야 합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "spec/tasks/T035.hyper-notices.md:19",
+                "message": "[T046/T035, 기획 인계] T035와 HYPER-13은 로그인 만료 알림용 `accounts`의 `signIn` 이벤트를 기대합니다. T046은 `switch`만 보내며, 확인한 범위에서는 `signIn`을 내는 코드나 태스크가 없습니다. 어느 태스크가 보낼지 정해야 합니다(gusta-create-task)."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:975-978",
+                "message": "[T046, 기존 동작] loop의 `reviewUnit`은 reviewer가 한도로 끝나도 기록하지 않아, 다음 리뷰도 같은 계정으로 갑니다. scout·A/B·probe 세션도 기록하지 않습니다. usage를 알 수 없는 codex 계정은 한도 기록이 있어야 전환되므로, ARCH-16의 '한도를 만나면 다음 계정'을 이 경로까지 적용할지 확인하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/settings.mjs:68, src/hyper-accounts-view.mjs:32",
+                "message": "[T046] 정본 두 곳이 새 형식을 반영하지 않았습니다. `agents-route`의 ` accounts:-<tool>/<label>` 접미사가 registry의 `values`와 FORMAT.md:154에 없습니다. `/local/accounts`는 `CONTRACT.localRoutes`에 없고 `src/loop-control.mjs:24`와 문자열을 중복합니다. 둘 다 T046 touches 밖인 파일이 있으니 문서 태스크나 후속 태스크에 넘기세요(T050은 FORMAT을 다루지 않습니다)."
+              }
+            ],
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+            "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+            "createdAt": "2026-12-22T15:23:30.124Z",
+            "finishedAt": "2026-12-22T15:35:34.417Z",
+            "invalidatedAt": "2026-12-22T15:35:34.468Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "71d5fb51-3bf5-452b-a9cf-1401e40cf678",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "45a32eb(base e791969, T045·T046)는 변경이 필요합니다. 나중에 로그인한 계정을 보지 못하던 문제와 overload P3는 고쳐졌지만, 인증 실패 뒤의 계정 선택에 P2 2건이 남았습니다.\n\n확인한 것: diff·코드 대조와 가짜 probe를 쓴 메모리 재현, 설치 스킬 check 통과, base의 preview lane과 시험 병합 충돌 없음(`git merge-tree`, refs·작업 트리 변경 없음). touches 밖의 .agents·.claude·lock 파일은 impl note가 요구한 설치 사본입니다. 로비 기록 위치, 기본 계정 경로, `--exclude-account`에 관한 결정은 구현에 반영돼 있습니다.\n\n테스트와 e2e는 직접 실행하지 않았습니다. 작업자 보고는 lint와 영향 케이스 34개 통과이며, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/agent-catalog.mjs:31, test/hyper-lobby.test.mjs:296-300",
+                "message": "[T046] 인증이 거절된 계정이 한 turn 걸러 다시 선택됩니다. 다음 호출에 새 `failed`가 없고 status가 loggedIn:true이면 제외가 풀립니다. 만료된 자격증명도 status는 signed-in으로 답할 수 있어(새 테스트도 같은 전제), 재로그인 없이 돌아옵니다.\n재현(메모리): default·backup 중 backup 만료 → backup(401), default, backup(401), default, backup(401), default. 다른 계정에 quota가 있어도 메시지가 두 번에 한 번 실패하므로, 직전 P2의 재현 2가 남아 있습니다.\n필요한 수정: status가 signed-in이라는 것만으로는 되돌리지 마세요. loop의 signedOut처럼 계속 빼고, signed-out→signed-in 전환이나 충분한 대기 같은 새 근거가 있을 때만 되돌리세요. 후보가 그 계정뿐인 경우는 다음 항목을 따르세요.\n검증: lobby·room에서 상태를 'expired'로 둔 채, 실패 뒤 두 turn 이상이 다른 계정에 머무는지 확인하세요. 지금 테스트는 한 turn만 보고 상태를 signed-in으로 바꿉니다."
+              },
+              {
+                "priority": "P2",
+                "where": "src/agent-catalog.mjs:38-43, src/embedded-chat.mjs:42-49, src/hyper-lobby.mjs:80-87",
+                "message": "[T046] 인증 실패 뒤 남는 후보가 없으면 CLI를 실행하지 않고 거절합니다.\n재현(메모리): 계정 하나, turn 1에서 401, 바로 재로그인 → turn 2 거절 → turn 3에야 실행. room은 'No account is available for claude.'를 내고, claude만 있는 lobby는 409가 됩니다.\nstatus를 읽지 못해 loggedIn:null이면 `=== true`가 오지 않아 제외가 풀리지 않습니다. 재현에서는 이후 4 turn이 모두 거절됐고, 대화를 새로 만들기 전까지 잠깁니다.\n등록 계정이 없는 기기도 `checkSignIn` 때문에 이 경로를 탑니다. 전에는 CLI를 그대로 실행했으므로 ARCH-16의 'behaves as before'와 T046 impl notes에 어긋납니다.\n필요한 수정: auth 제외를 적용해 후보가 없어지면 그 계정을 그대로 실행해 CLI가 자기 오류를 내게 하세요.\n검증: 등록 계정이 없는 lobby·room에서 401 다음 turn이 실행되는지, loggedIn:null에서도 잠기지 않는지 케이스를 추가하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-lobby.mjs:87, src/embedded-chat.mjs:49, src/accounts.mjs:62-63, src/settings.mjs:68, spec/tasks/T035.hyper-notices.md",
+                "message": "[T046] 선택 개선과 기획 인계입니다.\n직전 P3 중 남은 것: 전 계정이 한도일 때 reset 시각 없는 거절 문구, lobby·room이 router가 고른 model을 버림, reviewer·scout·variant·probe 세션의 한도 미기록, 비기본 계정 세션이 다른 도구의 사용자 지정 profile 경로를 지움.\n새로 본 것: 계정 선택 경로를 타는 lobby는 허용 도구 하나가 설치만 되고 로그아웃이면 메시지마다 전체 도구 probe를 다시 실행합니다.\n기획 인계(gusta-create-task): HYPER-4·13의 sign-in 만료 알림(T035가 받는 `signIn`)을 보낼 태스크가 없습니다. `agents-route`의 `accounts:` 접미사(settings.mjs:68, FORMAT.md:154)와 `/local/accounts`(CONTRACT.localRoutes)도 정본에 없습니다."
+              }
+            ],
+            "commit": "45a32eb61b761d7921b5a73589b91631b1194ad8",
+            "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+            "submissionId": "152cc0d8-3239-4c66-a19d-7f144906996e",
+            "createdAt": "2026-12-22T15:38:42.110Z",
+            "finishedAt": "2026-12-22T15:45:36.996Z",
+            "invalidatedAt": "2026-12-22T15:45:37.053Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 599,
+      "at": "2026-12-22T15:45:37.190Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "56a26187-6652-4de8-9594-9b9db8642219",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:45:37.190Z"
+        }
+      }
+    },
+    {
+      "sequence": 600,
+      "at": "2026-12-22T15:45:37.217Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "56a26187-6652-4de8-9594-9b9db8642219",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T15:45:37.190Z"
+        }
+      }
+    },
+    {
+      "sequence": 601,
+      "at": "2026-12-22T15:47:05.151Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 602,
+      "at": "2026-12-22T15:47:05.307Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 603,
+      "at": "2026-12-22T15:47:05.337Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 604,
+      "at": "2026-12-22T15:47:05.644Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "f14722f2-30ec-4722-b5ea-587577243657",
+        "submittedAt": "2026-12-22T15:47:05.644Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1243 changed lines (limit 300)",
+            "outside touches: .agents/gusta/gusta-config/SKILL.md .claude/skills/gusta-config/SKILL.md .gusta-lock.json bin/gusta.mjs skills/gusta-config/SKILL.md",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 1243,
+          "files": 38
+        },
+        "steps": [
+          {
+            "taskId": "T045",
+            "commit": "49ee92ca745ad0f780032f72c21b5f9a166365eb",
+            "at": "2026-12-22T14:34:04.756Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:34:04.568Z",
+                "finishedAt": "2026-12-22T14:34:04.666Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T046",
+            "commit": "443c2e3d2322b242e26c8eef9990cea2780f7874",
+            "at": "2026-12-22T15:47:05.574Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T15:47:05.406Z",
+                "finishedAt": "2026-12-22T15:47:05.498Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T15:47:05.406Z",
+            "finishedAt": "2026-12-22T15:47:05.498Z"
+          }
+        ],
+        "verifiedCommit": "443c2e3d2322b242e26c8eef9990cea2780f7874"
+      }
+    },
+    {
+      "sequence": 605,
+      "at": "2026-12-22T15:47:05.668Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "56a26187-6652-4de8-9594-9b9db8642219",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:45:37.190Z",
+          "finishedAt": "2026-12-22T15:47:05.668Z",
+          "error": null,
+          "summary": "로비와 룸 채팅의 인증 실패 후 계정 선택을 수정했습니다. 대체 계정이 있으면 만료된 계정은 로그아웃 후 다시 로그인한 상태가 확인될 때까지 제외됩니다. 인증 차단 때문에 후보가 없으면 기존 정책과 사용 한도를 적용해 CLI를 다시 실행하므로, 로그인 상태를 읽을 수 없는 단일 기본 계정도 채팅을 이어갈 수 있습니다. 태스크 검사에서 lint와 영향 테스트 28개가 통과했습니다. 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 606,
+      "at": "2026-12-22T15:47:06.070Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "db67df81-612b-4233-a354-60c25eb11f6e",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "443c2e3d2322b242e26c8eef9990cea2780f7874",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "f14722f2-30ec-4722-b5ea-587577243657",
+          "createdAt": "2026-12-22T15:47:06.070Z"
+        }
+      }
+    },
+    {
+      "sequence": 607,
+      "at": "2026-12-22T15:47:06.299Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c24b916f-cd66-4a28-9616-25a1bd4b74ea",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:47:06.299Z"
+        }
+      }
+    },
+    {
+      "sequence": 608,
+      "at": "2026-12-22T15:47:06.327Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c24b916f-cd66-4a28-9616-25a1bd4b74ea",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:47:06.299Z"
+        }
+      }
+    },
+    {
+      "sequence": 609,
+      "at": "2026-12-22T15:56:09.470Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "443c2e3 (base e791969, T045·T046)은 수정이 필요합니다. 직전 P2 2건(거절된 계정의 재선택, 후보가 없을 때 CLI 미실행)은 코드와 새 테스트에서 해결된 것을 확인했습니다. 다만 모델 계열(family) 한도만 걸려도 채팅이 거절되는 P2 1건이 새로 발견됐습니다.\n\nrisk 사유도 확인했습니다. touches 밖 파일은 impl notes가 요구한 도움말·스킬·설치 사본이고, 설치 사본은 lock 해시와 일치합니다. 결정 사항(로비 기록 위치, 기본 계정의 profile 경로, `--exclude-account`)은 구현에 반영됐습니다.\n\n테스트 파일은 직접 실행하지 않았고, 코드 대조와 파일을 쓰지 않는 메모리 재현으로 확인했습니다. 작업자는 lint와 영향 케이스 28개 통과를 보고했지만, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+        "review": {
+          "id": "db67df81-612b-4233-a354-60c25eb11f6e",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "443c2e3 (base e791969, T045·T046)은 수정이 필요합니다. 직전 P2 2건(거절된 계정의 재선택, 후보가 없을 때 CLI 미실행)은 코드와 새 테스트에서 해결된 것을 확인했습니다. 다만 모델 계열(family) 한도만 걸려도 채팅이 거절되는 P2 1건이 새로 발견됐습니다.\n\nrisk 사유도 확인했습니다. touches 밖 파일은 impl notes가 요구한 도움말·스킬·설치 사본이고, 설치 사본은 lock 해시와 일치합니다. 결정 사항(로비 기록 위치, 기본 계정의 profile 경로, `--exclude-account`)은 구현에 반영됐습니다.\n\n테스트 파일은 직접 실행하지 않았고, 코드 대조와 파일을 쓰지 않는 메모리 재현으로 확인했습니다. 작업자는 lint와 영향 케이스 28개 통과를 보고했지만, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/embedded-chat.mjs:47-49, src/agent-route.mjs:27-28",
+              "message": "[T046] 모델 계열(family) 한도만 있어도 room·VS Code·TUI 채팅이 CLI를 실행하지 않고 거절할 수 있습니다. `fixedTool`의 catalog는 `options: []`라 후보가 '모델 없는 도구 기본값' 하나뿐이고, 이 후보는 모든 family 차단에 걸립니다. 채팅에서 고른 model도 routing에 넘기지 않습니다.\n\n재현(메모리): claude default·backup 두 계정에 `seven_day_opus` 한도를 기록하면 route가 null입니다. 코드상 이어서 'No account is available for claude.'를 내며, reset까지(재현값 6일 뒤) 계속됩니다. 선택한 model이 sonnet이어도 같고, 같은 clone의 loop가 남긴 기록만으로도 생깁니다. `sonnet` 한도만 있어도 거절됩니다. 다른 계정이 미로그인·제외 상태라면 계정 하나의 family 한도로도 생깁니다.\n\n전에는 채팅이 그대로 실행됐으므로 회귀입니다. family 한도는 도구 전체 한도도 아닙니다.\n\n필요한 수정: 채팅의 model을 `explicit: { model }`로 routing에 넘겨 family가 맞는 차단만 적용하세요. family 차단 때문에만 후보가 없으면, 제외·로그아웃이 아닌 계정을 그대로 실행해 CLI가 자기 한도 안내를 내게 하세요.\n\n검증: 두 계정에 family 한도를 둔 상태에서 채팅 turn이 실행되는 케이스를 추가하세요(model 지정과 미지정)."
+            },
+            {
+              "priority": "P3",
+              "where": "src/agent-catalog.mjs:31-34, 183",
+              "message": "[T046] 선택 개선입니다(result limits에 일부 밝힌 제한). 거절된 계정은 probe가 signed-out을 한 번 본 뒤에만 복귀합니다. 만료 후 다시 로그인해도 status가 계속 signed-in이면, 다른 후보가 있는 동안 돌아오지 않습니다. 메모리 재현에서는 다른 계정이 전환 기준을 넘은 95%여도 그 계정을 계속 골랐습니다.\n\n코드상 로비는 서버를 재시작할 때까지 설정한 `orchestrator`를 피할 수 있습니다. 계정이 하나면 성공한 turn 뒤에도 거절 기록이 남아 매 turn 재확인합니다(로비는 전체 도구 probe).\n\n그 계정의 turn이 성공하면 기록을 지우고, 일정 시간 뒤 한 번 다시 시도하는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/agent-route.mjs:32, src/vibe-loop.mjs:375,879, src/work-providers.mjs:105, src/work-runner.mjs:198",
+              "message": "[T046] 등록 계정이 없는 기기의 출력이 달라졌습니다. 건너뛴 이유가 `codex: usage-limit` 대신 `codex[default]: usage-limit`으로 나오고(메모리 재현), limit-wait·stop 기록에도 `account:'default'`가 붙습니다. impl notes의 'report exactly as before'에 맞게 `named()`와 `limitView`에서 default를 빼세요.\n\n또 표시한 loop·work의 세 곳은 `accounts()` 전체를 봅니다. 그래서 다른 도구의 계정만 등록해도 고정 도구 실행이 catalog 판정을 거칩니다. `accounts(tool)`로 좁히는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:87, src/embedded-chat.mjs:54, src/editor-chat.mjs:253, src/accounts.mjs:62-63, src/settings.mjs:68, spec/tasks/T035.hyper-notices.md",
+              "message": "[T046] 남은 선택 개선과 기획 인계입니다.\n- 허용 도구가 모두 한도면 로비가 'No signed-in account…'로 거절합니다. 처음 열 때면 설정 frame도 받지 못합니다. 원인과 reset 시각을 알려 주세요(HYPER-13).\n- lobby·room이 router가 고른 model을 버려 같은 family 한도를 다시 만날 수 있습니다.\n- 로비가 도구를 바꿔도 `start.speaker`는 처음 도구입니다(T041 화면에 영향).\n- reviewer·scout·variant·probe 세션은 한도를 기록하지 않습니다.\n- 비기본 계정 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다.\n- 기획 인계(gusta-create-task): `signIn` 알림을 보낼 태스크가 없습니다. `accounts:` 접미사와 `/local/accounts`는 정본(settings의 `values`, FORMAT, `CONTRACT.localRoutes`)에 없습니다."
+            }
+          ],
+          "commit": "443c2e3d2322b242e26c8eef9990cea2780f7874",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "f14722f2-30ec-4722-b5ea-587577243657",
+          "createdAt": "2026-12-22T15:47:06.070Z",
+          "finishedAt": "2026-12-22T15:56:09.470Z"
+        }
+      }
+    },
+    {
+      "sequence": 610,
+      "at": "2026-12-22T15:56:09.487Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "c24b916f-cd66-4a28-9616-25a1bd4b74ea",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:47:06.299Z",
+          "finishedAt": "2026-12-22T15:56:09.487Z",
+          "error": null,
+          "summary": "443c2e3 (base e791969, T045·T046)은 수정이 필요합니다. 직전 P2 2건(거절된 계정의 재선택, 후보가 없을 때 CLI 미실행)은 코드와 새 테스트에서 해결된 것을 확인했습니다. 다만 모델 계열(family) 한도만 걸려도 채팅이 거절되는 P2 1건이 새로 발견됐습니다.\n\nrisk 사유도 확인했습니다. touches 밖 파일은 impl notes가 요구한 도움말·스킬·설치 사본이고, 설치 사본은 lock 해시와 일치합니다. 결정 사항(로비 기록 위치, 기본 계정의 profile 경로, `--exclude-account`)은 구현에 반영됐습니다.\n\n테스트 파일은 직접 실행하지 않았고, 코드 대조와 파일을 쓰지 않는 메모리 재현으로 확인했습니다. 작업자는 lint와 영향 케이스 28개 통과를 보고했지만, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 611,
+      "at": "2026-12-22T15:56:09.516Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-scout.mjs:42, src/vibe-ab.mjs:255",
+                "message": "T046/T045: `sessionRoute` returns `account`, but both launchers drop it. `executeAgentAdapter` then finds no `job.route.account` or `job.account` and runs on `default`.\n\n**Reproduce:** exclude `claude/default` (or let it hit its limit), register `claude/backup`, then run `work scout` or `vibe ab`. The route picks backup, but the session runs on default.\n\n**Impact:** an account the owner excluded is still used, and a limited one is retried. This breaks T046 AC3, ARCH-16 and T045's per-spawn environment criterion. The result names only vibe-ab; scout is not mentioned.\n\n**Fix:** carry `route.account` into each job for variant, scaffold and scout, and add a test for each. Widen the touches through planning if needed.\n\n**Related:** the explicit `--provider` probe (`src/vibe.mjs:846`) and the terminal chat (`src/tui-chat.mjs:18`) never route an account, so they also use an excluded default. Fix these or hand them to planning."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:18 (callers src/vibe-loop.mjs:1694,1799; src/work-runner.mjs:440)",
+                "message": "T046 AC4: the event's `project` is `projectId(root)`, and in a loop `root` is the session's linked worktree. The registry only holds the primary checkout, so `switched()` in `src/hyper-accounts-view.mjs` answers 400 and the caller swallows it.\n\n**Reproduced:** this worktree hashes to `c65601b53f91` and the main checkout to `aa75d4f4316d`.\n\n**Impact:** a loop started from a room runs in a dedicated worktree, so its switches produce no `accounts` event.\n\n**Fix:** resolve the primary checkout before hashing, as `projectPaths` in `src/project-registry.mjs` does. Add a case that announces from a linked worktree and resolves against the registered project."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:13-19",
+                "message": "T046: a change of tool is reported as an account switch, with `from` taken from the other tool's account.\n\n**Reproduced:** `claude[work]` followed by `codex` sends `{tool:'codex', from:'work', to:'default'}`.\n\n**Impact:** in a loop whose task `run:` lines alternate tools, the owner gets `account-switch` notices for switches that never happened.\n\n**Fix:** emit only when the same tool changes label, or define with planning how a cross-tool fallback is reported. Add that case."
+              },
+              {
+                "priority": "P2",
+                "where": "src/tui-coordinator.mjs:208-209, src/embedded-chat.mjs:17",
+                "message": "T046 AC1 / ARCH-16: chat turns never call `recordLimit` or `recordUsage`. A usage limit only throws 'could not finish'.\n\n**Reproduce:** with two Claude accounts, hit account A's limit in a project chat and send again. `selectRoute` has no new record, picks A again and fails again, although B has quota. This lasts until some loop or worker happens to record the limit.\n\n**Fix:** in the chat path, classify the failure (`classifyFailure`) and record it with the account, and record `rate_limit_event` usage. Test that the next turn moves to B.\n\n**Planning gap:** the lobby folder has no clone, and the T046 notes say it never writes project limit files. Planning has to decide where lobby limits are kept."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:98-101, src/work-providers.mjs:104-117",
+                "message": "T046 regression: once any account is registered (even for another tool), each editor or room chat turn goes through `sessionRoute` with the user's chosen tool. That now enforces the `agents` tool list and the catalog status on the coordinator.\n\n**Reproduce:** set `agents=claude`, open a Codex chat and register a second Claude account. Every message fails with 'no tool can run', where it worked before.\n\n**Fix:** within the chosen tool, pick only the account (exclusions, limits, switch rule) and do not reject the tool. Add an editor-chat case with a coordinator outside the tool list."
+              },
+              {
+                "priority": "P3",
+                "where": "src/agent-route.mjs:16",
+                "message": "T046: once accounts exist, `routeLabel` compares `codex/m@high` with `codex[default]/m@high`. Every unit that followed its recommendation is then reported as moved (`codex/m@high → codex[default]/m@high`, reproduced). Compare without the account."
+              },
+              {
+                "priority": "P3",
+                "where": "src/editor-chat.mjs:100, src/hyper-lobby.mjs:57-65",
+                "message": "T046: every chat message now re-probes the CLIs. Editor chat runs `inspectProviders` plus the full per-account catalog. The lobby runs `readSetup` even with no accounts, plus a second catalog when accounts exist. Cache the catalog per conversation and re-read only limits and usage each turn."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:61-63",
+                "message": "T045: once any account is registered, the owner's own `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is removed from `default` sessions and probes, even for the other tool. A regular sign-in stored there then looks signed out. This follows the impl note but conflicts with 'behaves as before'. Ask planning whether to strip only managed profile folders, which the code already detects."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:879,1777; src/work-runner.mjs:402",
+                "message": "T046 / ARCH-16: limit-wait and limit-stop records drop `account`. The login inbox line names only the tool and is added once per tool. The owner cannot tell which account is limited or needs sign-in. Include the label and key `loginParked` by tool and account."
+              },
+              {
+                "priority": "P3",
+                "where": "skills/gusta-config/SKILL.md:26, src/tui-coordinator.mjs:23",
+                "message": "T046: the instructions sessions follow to save a policy never mention `--exclude-account`. A request to stop using an account is likely to be saved without the exclusion. These are outside the T046 scope, and T050 does not cover skills, so hand this to planning."
+              }
+            ],
+            "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+            "createdAt": "2026-12-22T14:50:23.931Z",
+            "finishedAt": "2026-12-22T14:56:22.396Z",
+            "invalidatedAt": "2026-12-22T14:56:22.440Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "fc3a5f0b-e853-4dfd-b941-eec260c74df1",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "reviewing",
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "baseCommit": "db53ed167dba42f7d50c0dd354bf3194fe9d85b2",
+            "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+            "createdAt": "2026-12-22T15:09:33.900Z",
+            "invalidatedAt": "2026-12-22T15:23:29.614Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          },
+          {
+            "id": "10a89830-abf4-4d3c-9d3c-42fe14b68dca",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "36c8a14(base e791969, T045·T046) 리뷰 결과는 changes_requested입니다. 직전 리뷰의 지적은 코드에서 처리됐습니다. 남은 P2는 lobby와 room 채팅이 계정 로그인 상태를 캐시하고 계정 목록이 바뀔 때만 다시 확인하는 문제입니다. 나중에 로그인한 계정은 쓰이지 않고, 채팅은 로그인이 만료돼도 그 계정을 제외하지 않습니다. 나머지는 선택 개선(P3)과 기획 인계입니다. 확인한 것은 diff·코드 대조, 설치 스킬 check(통과), 메모리 안 재현뿐입니다. 테스트 스위트와 e2e는 실행하지 않았고, 최종 관문은 coordinator host에 남깁니다. 작업자 증거는 lint와 영향 케이스 70개 통과입니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/hyper-lobby.mjs:76-82, src/embedded-chat.mjs:32-38, src/tui-coordinator.mjs:215-218",
+                "message": "[T046] 로그인 상태 캐시는 계정 registry가 바뀌거나 probe가 오류를 낼 때만 버려집니다.\n재현 1: `gusta agents accounts add` 직후, 로그인하기 전에 메시지가 한 번 처리되면 로그인한 뒤에도 그 계정은 계속 제외됩니다. 기본 계정이 한도에 걸리면 quota가 남은 계정이 있어도 거절합니다(ARCH-16 위반). lobby는 활성 한도만 있어도 이 경로를 타서, 다른 도구에 나중에 로그인해도 보지 못합니다. 가짜 catalog 재현에서 로그인 전후 모두 409였고 probe는 1번이었습니다.\n재현 2: 채팅은 auth 실패를 기록하지도 캐시를 버리지도 않습니다(BLOCKING만 observe). 첫 계정의 로그인이 만료되면 다른 계정이 로그인돼 있어도 매 turn 만료된 계정을 다시 고릅니다.\n필요한 수정: 캐시는 유지하되, 쓸 계정이 없거나 로그아웃 계정이 있으면 다시 확인하세요. auth 실패는 loop의 signedOut처럼 그 계정을 다음 선택에서 빼고, 다시 로그인하면 돌아오게 하세요.\n검증: lobby와 room 각각에 '첫 turn 뒤 로그인한 계정이 다음 turn에 선택됨', 그리고 'auth 실패 뒤 다른 계정 선택' 케이스를 추가하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:1758, src/work-runner.mjs:557",
+                "message": "[T046] overload 차단에 account가 들어갔습니다. 과부하는 계정 문제가 아닌데도 같은 모델을 계정마다 다시 시도하고, `route-fallback`과 계정 전환 알림이 생깁니다. 메모리 재현: `claude[default]/opus@high`가 overload면 다음 route가 `claude[backup]/opus@high`입니다. overload 차단에서는 account를 빼는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-lobby.mjs:86, src/embedded-chat.mjs:44",
+                "message": "[T046] 계정이 모두 한도에 걸려도 'No signed-in account…' 또는 'No account is available…'만 보입니다. 원인과 reset 시각이 없어 다음 행동을 알 수 없습니다(HYPER-13). 계정이 하나인 기기의 lobby도 전에는 CLI의 한도 안내가 보였는데, 이제는 로그인 문제처럼 거절합니다. 한도 때문이면 그 사실과 가장 이른 resetAt을 알려 주세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/embedded-chat.mjs:49",
+                "message": "[T046] router가 고른 `route.model`을 lobby와 room이 버립니다. 예를 들어 opus 가족 한도만 걸리면 router는 `claude/sonnet@high`를 고르지만, CLI는 기본 모델로 실행돼 같은 한도를 다시 만날 수 있습니다. 한도를 피하려고 고른 모델은 coordinator에 넘기는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:62-63",
+                "message": "[T046, 기획 인계] 기본이 아닌 계정으로 연 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다. 메모리 재현: claude/backup 세션은 사용자의 `CODEX_HOME`을 잃고, 그 안에서 시작한 기본 codex 세션은 `~/.codex`를 씁니다. 태스크 노트는 default 계정의 경우만 정합니다. 중첩 세션에서도 보존할지는 기획(gusta-create-task)에서 정해야 합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "spec/tasks/T035.hyper-notices.md:19",
+                "message": "[T046/T035, 기획 인계] T035와 HYPER-13은 로그인 만료 알림용 `accounts`의 `signIn` 이벤트를 기대합니다. T046은 `switch`만 보내며, 확인한 범위에서는 `signIn`을 내는 코드나 태스크가 없습니다. 어느 태스크가 보낼지 정해야 합니다(gusta-create-task)."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:975-978",
+                "message": "[T046, 기존 동작] loop의 `reviewUnit`은 reviewer가 한도로 끝나도 기록하지 않아, 다음 리뷰도 같은 계정으로 갑니다. scout·A/B·probe 세션도 기록하지 않습니다. usage를 알 수 없는 codex 계정은 한도 기록이 있어야 전환되므로, ARCH-16의 '한도를 만나면 다음 계정'을 이 경로까지 적용할지 확인하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/settings.mjs:68, src/hyper-accounts-view.mjs:32",
+                "message": "[T046] 정본 두 곳이 새 형식을 반영하지 않았습니다. `agents-route`의 ` accounts:-<tool>/<label>` 접미사가 registry의 `values`와 FORMAT.md:154에 없습니다. `/local/accounts`는 `CONTRACT.localRoutes`에 없고 `src/loop-control.mjs:24`와 문자열을 중복합니다. 둘 다 T046 touches 밖인 파일이 있으니 문서 태스크나 후속 태스크에 넘기세요(T050은 FORMAT을 다루지 않습니다)."
+              }
+            ],
+            "commit": "36c8a14b796fbf0bbff8dc633fd20306346b3d00",
+            "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+            "submissionId": "9c15a204-a2b4-461f-b06c-0a0ac93c33cc",
+            "createdAt": "2026-12-22T15:23:30.124Z",
+            "finishedAt": "2026-12-22T15:35:34.417Z",
+            "invalidatedAt": "2026-12-22T15:35:34.468Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "71d5fb51-3bf5-452b-a9cf-1401e40cf678",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "45a32eb(base e791969, T045·T046)는 변경이 필요합니다. 나중에 로그인한 계정을 보지 못하던 문제와 overload P3는 고쳐졌지만, 인증 실패 뒤의 계정 선택에 P2 2건이 남았습니다.\n\n확인한 것: diff·코드 대조와 가짜 probe를 쓴 메모리 재현, 설치 스킬 check 통과, base의 preview lane과 시험 병합 충돌 없음(`git merge-tree`, refs·작업 트리 변경 없음). touches 밖의 .agents·.claude·lock 파일은 impl note가 요구한 설치 사본입니다. 로비 기록 위치, 기본 계정 경로, `--exclude-account`에 관한 결정은 구현에 반영돼 있습니다.\n\n테스트와 e2e는 직접 실행하지 않았습니다. 작업자 보고는 lint와 영향 케이스 34개 통과이며, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/agent-catalog.mjs:31, test/hyper-lobby.test.mjs:296-300",
+                "message": "[T046] 인증이 거절된 계정이 한 turn 걸러 다시 선택됩니다. 다음 호출에 새 `failed`가 없고 status가 loggedIn:true이면 제외가 풀립니다. 만료된 자격증명도 status는 signed-in으로 답할 수 있어(새 테스트도 같은 전제), 재로그인 없이 돌아옵니다.\n재현(메모리): default·backup 중 backup 만료 → backup(401), default, backup(401), default, backup(401), default. 다른 계정에 quota가 있어도 메시지가 두 번에 한 번 실패하므로, 직전 P2의 재현 2가 남아 있습니다.\n필요한 수정: status가 signed-in이라는 것만으로는 되돌리지 마세요. loop의 signedOut처럼 계속 빼고, signed-out→signed-in 전환이나 충분한 대기 같은 새 근거가 있을 때만 되돌리세요. 후보가 그 계정뿐인 경우는 다음 항목을 따르세요.\n검증: lobby·room에서 상태를 'expired'로 둔 채, 실패 뒤 두 turn 이상이 다른 계정에 머무는지 확인하세요. 지금 테스트는 한 turn만 보고 상태를 signed-in으로 바꿉니다."
+              },
+              {
+                "priority": "P2",
+                "where": "src/agent-catalog.mjs:38-43, src/embedded-chat.mjs:42-49, src/hyper-lobby.mjs:80-87",
+                "message": "[T046] 인증 실패 뒤 남는 후보가 없으면 CLI를 실행하지 않고 거절합니다.\n재현(메모리): 계정 하나, turn 1에서 401, 바로 재로그인 → turn 2 거절 → turn 3에야 실행. room은 'No account is available for claude.'를 내고, claude만 있는 lobby는 409가 됩니다.\nstatus를 읽지 못해 loggedIn:null이면 `=== true`가 오지 않아 제외가 풀리지 않습니다. 재현에서는 이후 4 turn이 모두 거절됐고, 대화를 새로 만들기 전까지 잠깁니다.\n등록 계정이 없는 기기도 `checkSignIn` 때문에 이 경로를 탑니다. 전에는 CLI를 그대로 실행했으므로 ARCH-16의 'behaves as before'와 T046 impl notes에 어긋납니다.\n필요한 수정: auth 제외를 적용해 후보가 없어지면 그 계정을 그대로 실행해 CLI가 자기 오류를 내게 하세요.\n검증: 등록 계정이 없는 lobby·room에서 401 다음 turn이 실행되는지, loggedIn:null에서도 잠기지 않는지 케이스를 추가하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-lobby.mjs:87, src/embedded-chat.mjs:49, src/accounts.mjs:62-63, src/settings.mjs:68, spec/tasks/T035.hyper-notices.md",
+                "message": "[T046] 선택 개선과 기획 인계입니다.\n직전 P3 중 남은 것: 전 계정이 한도일 때 reset 시각 없는 거절 문구, lobby·room이 router가 고른 model을 버림, reviewer·scout·variant·probe 세션의 한도 미기록, 비기본 계정 세션이 다른 도구의 사용자 지정 profile 경로를 지움.\n새로 본 것: 계정 선택 경로를 타는 lobby는 허용 도구 하나가 설치만 되고 로그아웃이면 메시지마다 전체 도구 probe를 다시 실행합니다.\n기획 인계(gusta-create-task): HYPER-4·13의 sign-in 만료 알림(T035가 받는 `signIn`)을 보낼 태스크가 없습니다. `agents-route`의 `accounts:` 접미사(settings.mjs:68, FORMAT.md:154)와 `/local/accounts`(CONTRACT.localRoutes)도 정본에 없습니다."
+              }
+            ],
+            "commit": "45a32eb61b761d7921b5a73589b91631b1194ad8",
+            "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+            "submissionId": "152cc0d8-3239-4c66-a19d-7f144906996e",
+            "createdAt": "2026-12-22T15:38:42.110Z",
+            "finishedAt": "2026-12-22T15:45:36.996Z",
+            "invalidatedAt": "2026-12-22T15:45:37.053Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "db67df81-612b-4233-a354-60c25eb11f6e",
+            "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "443c2e3 (base e791969, T045·T046)은 수정이 필요합니다. 직전 P2 2건(거절된 계정의 재선택, 후보가 없을 때 CLI 미실행)은 코드와 새 테스트에서 해결된 것을 확인했습니다. 다만 모델 계열(family) 한도만 걸려도 채팅이 거절되는 P2 1건이 새로 발견됐습니다.\n\nrisk 사유도 확인했습니다. touches 밖 파일은 impl notes가 요구한 도움말·스킬·설치 사본이고, 설치 사본은 lock 해시와 일치합니다. 결정 사항(로비 기록 위치, 기본 계정의 profile 경로, `--exclude-account`)은 구현에 반영됐습니다.\n\n테스트 파일은 직접 실행하지 않았고, 코드 대조와 파일을 쓰지 않는 메모리 재현으로 확인했습니다. 작업자는 lint와 영향 케이스 28개 통과를 보고했지만, attempt 기록에 남은 검증은 lint뿐입니다. 전체 `npm run check`는 coordinator host에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/embedded-chat.mjs:47-49, src/agent-route.mjs:27-28",
+                "message": "[T046] 모델 계열(family) 한도만 있어도 room·VS Code·TUI 채팅이 CLI를 실행하지 않고 거절할 수 있습니다. `fixedTool`의 catalog는 `options: []`라 후보가 '모델 없는 도구 기본값' 하나뿐이고, 이 후보는 모든 family 차단에 걸립니다. 채팅에서 고른 model도 routing에 넘기지 않습니다.\n\n재현(메모리): claude default·backup 두 계정에 `seven_day_opus` 한도를 기록하면 route가 null입니다. 코드상 이어서 'No account is available for claude.'를 내며, reset까지(재현값 6일 뒤) 계속됩니다. 선택한 model이 sonnet이어도 같고, 같은 clone의 loop가 남긴 기록만으로도 생깁니다. `sonnet` 한도만 있어도 거절됩니다. 다른 계정이 미로그인·제외 상태라면 계정 하나의 family 한도로도 생깁니다.\n\n전에는 채팅이 그대로 실행됐으므로 회귀입니다. family 한도는 도구 전체 한도도 아닙니다.\n\n필요한 수정: 채팅의 model을 `explicit: { model }`로 routing에 넘겨 family가 맞는 차단만 적용하세요. family 차단 때문에만 후보가 없으면, 제외·로그아웃이 아닌 계정을 그대로 실행해 CLI가 자기 한도 안내를 내게 하세요.\n\n검증: 두 계정에 family 한도를 둔 상태에서 채팅 turn이 실행되는 케이스를 추가하세요(model 지정과 미지정)."
+              },
+              {
+                "priority": "P3",
+                "where": "src/agent-catalog.mjs:31-34, 183",
+                "message": "[T046] 선택 개선입니다(result limits에 일부 밝힌 제한). 거절된 계정은 probe가 signed-out을 한 번 본 뒤에만 복귀합니다. 만료 후 다시 로그인해도 status가 계속 signed-in이면, 다른 후보가 있는 동안 돌아오지 않습니다. 메모리 재현에서는 다른 계정이 전환 기준을 넘은 95%여도 그 계정을 계속 골랐습니다.\n\n코드상 로비는 서버를 재시작할 때까지 설정한 `orchestrator`를 피할 수 있습니다. 계정이 하나면 성공한 turn 뒤에도 거절 기록이 남아 매 turn 재확인합니다(로비는 전체 도구 probe).\n\n그 계정의 turn이 성공하면 기록을 지우고, 일정 시간 뒤 한 번 다시 시도하는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/agent-route.mjs:32, src/vibe-loop.mjs:375,879, src/work-providers.mjs:105, src/work-runner.mjs:198",
+                "message": "[T046] 등록 계정이 없는 기기의 출력이 달라졌습니다. 건너뛴 이유가 `codex: usage-limit` 대신 `codex[default]: usage-limit`으로 나오고(메모리 재현), limit-wait·stop 기록에도 `account:'default'`가 붙습니다. impl notes의 'report exactly as before'에 맞게 `named()`와 `limitView`에서 default를 빼세요.\n\n또 표시한 loop·work의 세 곳은 `accounts()` 전체를 봅니다. 그래서 다른 도구의 계정만 등록해도 고정 도구 실행이 catalog 판정을 거칩니다. `accounts(tool)`로 좁히는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-lobby.mjs:87, src/embedded-chat.mjs:54, src/editor-chat.mjs:253, src/accounts.mjs:62-63, src/settings.mjs:68, spec/tasks/T035.hyper-notices.md",
+                "message": "[T046] 남은 선택 개선과 기획 인계입니다.\n- 허용 도구가 모두 한도면 로비가 'No signed-in account…'로 거절합니다. 처음 열 때면 설정 frame도 받지 못합니다. 원인과 reset 시각을 알려 주세요(HYPER-13).\n- lobby·room이 router가 고른 model을 버려 같은 family 한도를 다시 만날 수 있습니다.\n- 로비가 도구를 바꿔도 `start.speaker`는 처음 도구입니다(T041 화면에 영향).\n- reviewer·scout·variant·probe 세션은 한도를 기록하지 않습니다.\n- 비기본 계정 세션은 다른 도구의 사용자 지정 profile 경로도 지웁니다.\n- 기획 인계(gusta-create-task): `signIn` 알림을 보낼 태스크가 없습니다. `accounts:` 접미사와 `/local/accounts`는 정본(settings의 `values`, FORMAT, `CONTRACT.localRoutes`)에 없습니다."
+              }
+            ],
+            "commit": "443c2e3d2322b242e26c8eef9990cea2780f7874",
+            "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+            "submissionId": "f14722f2-30ec-4722-b5ea-587577243657",
+            "createdAt": "2026-12-22T15:47:06.070Z",
+            "finishedAt": "2026-12-22T15:56:09.470Z",
+            "invalidatedAt": "2026-12-22T15:56:09.516Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 612,
+      "at": "2026-12-22T15:56:09.642Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "010bd1cf-a0f5-45a4-b6b9-e962e7b659af",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:56:09.642Z"
+        }
+      }
+    },
+    {
+      "sequence": 613,
+      "at": "2026-12-22T15:56:09.669Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "010bd1cf-a0f5-45a4-b6b9-e962e7b659af",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T15:56:09.642Z"
+        }
+      }
+    },
+    {
+      "sequence": 614,
+      "at": "2026-12-22T15:57:15.581Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 615,
+      "at": "2026-12-22T15:57:15.746Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 616,
+      "at": "2026-12-22T15:57:15.786Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 617,
+      "at": "2026-12-22T15:57:16.108Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "cdfe711e-9517-43f1-a457-81913c3cd2b2",
+        "submittedAt": "2026-12-22T15:57:16.108Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1281 changed lines (limit 300)",
+            "outside touches: .agents/gusta/gusta-config/SKILL.md .claude/skills/gusta-config/SKILL.md .gusta-lock.json bin/gusta.mjs skills/gusta-config/SKILL.md",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 1281,
+          "files": 38
+        },
+        "steps": [
+          {
+            "taskId": "T045",
+            "commit": "49ee92ca745ad0f780032f72c21b5f9a166365eb",
+            "at": "2026-12-22T14:34:04.756Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:34:04.568Z",
+                "finishedAt": "2026-12-22T14:34:04.666Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T046",
+            "commit": "2df45cc4ae050654dd3fea0ce83cc9306222f2e0",
+            "at": "2026-12-22T15:57:16.037Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T15:57:15.860Z",
+                "finishedAt": "2026-12-22T15:57:15.957Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T15:57:15.860Z",
+            "finishedAt": "2026-12-22T15:57:15.957Z"
+          }
+        ],
+        "verifiedCommit": "2df45cc4ae050654dd3fea0ce83cc9306222f2e0"
+      }
+    },
+    {
+      "sequence": 618,
+      "at": "2026-12-22T15:57:16.124Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "010bd1cf-a0f5-45a4-b6b9-e962e7b659af",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:56:09.642Z",
+          "finishedAt": "2026-12-22T15:57:16.124Z",
+          "error": null,
+          "summary": "룸·VS Code·TUI 채팅의 계정 선택에 지정 모델을 반영했습니다. 모델 계열 한도만으로 후보가 없어지면, 로그인 상태·계정 제외 정책·도구 전체 한도를 지키면서 CLI가 한도를 안내하도록 했습니다. `vibe check --tier task`에서 lint와 영향 테스트 32개가 통과했습니다. 회귀 테스트는 로컬 가짜 CLI로 모델 지정·미지정과 도구 전체 한도 차단을 확인했습니다. 나머지 선택 개선 사항은 태스크 결과에 기록했고, 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 619,
+      "at": "2026-12-22T15:57:16.558Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "0af091d2-5059-4527-b9f9-de40b2d4dfbc",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "2df45cc4ae050654dd3fea0ce83cc9306222f2e0",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "cdfe711e-9517-43f1-a457-81913c3cd2b2",
+          "createdAt": "2026-12-22T15:57:16.558Z"
+        }
+      }
+    },
+    {
+      "sequence": 620,
+      "at": "2026-12-22T15:57:16.801Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f87590ea-8269-45d8-86f3-38d0d18ed5ad",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T15:57:16.801Z"
+        }
+      }
+    },
+    {
+      "sequence": 621,
+      "at": "2026-12-22T15:57:16.826Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f87590ea-8269-45d8-86f3-38d0d18ed5ad",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T15:57:16.801Z"
+        }
+      }
+    },
+    {
+      "sequence": 622,
+      "at": "2026-12-22T16:05:29.195Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 623,
+      "at": "2026-12-22T16:05:29.332Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 624,
+      "at": "2026-12-22T16:06:32.558Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "0af091d2-5059-4527-b9f9-de40b2d4dfbc",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "2df45cc(base e791969, T045·T046)를 승인합니다. 직전 P2(모델 계열 한도만으로 room·VS Code·TUI 채팅이 거절되던 문제)는 해결됐고 P1/P2는 찾지 못했습니다. 남은 것은 선택 개선 P3 3건입니다.\n\nrisk 사유를 먼저 확인했습니다. 작업 지시의 touches 밖 파일(도움말·gusta-config 스킬·설치 사본·lock)은 T046 impl notes가 요구한 변경입니다. 재작업 사유인 직전 P2는 `explicit: { model }` 전달, 계열 한도만 남았을 때의 완화, 새 테스트로 반영됐습니다. 직전 리뷰 이후 바뀐 것은 `src/embedded-chat.mjs`, `test/hyper-lobby.test.mjs`, T046 result뿐입니다.\n\n확인한 근거:\n- 메모리에서 채팅 라우팅 식을 재현했습니다. 두 계정 모두 계열 한도, 다른 계정 미로그인·제외, 도구 전체 한도가 섞인 경우가 의도대로 동작했습니다.\n- `test/context-budget.test.mjs`와 `test/skill-rules.test.mjs` 28건이 통과했습니다.\n- 새 테스트를 포함한 다른 테스트 파일은 실행하지 않고 코드와 대조만 했습니다.\n- attempt에 기록된 검증은 lint뿐이고, 32건 통과는 작업자 result의 보고입니다. 변경 테스트와 전체 `npm run check`는 coordinator host에 남습니다.\n\n이전 P3 가운데 T046 result limits에 적힌 선택 개선(기본 계정 라벨 출력, probe 빈도, reviewer·scout 세션의 한도 기록 등)은 승인에 영향을 주지 않습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/embedded-chat.mjs:47-54, src/agent-catalog.mjs:45-52",
+              "message": "[T046] 이번 수정으로 생긴 좁은 경우입니다. 계열 한도 완화가 `chatAccountCache`의 인증 재시도보다 먼저 적용됩니다.\n\n재현(메모리): default에 opus 계열 한도를 두고, backup이 auth로 거절됐지만 status는 계속 signed-in이며, 채팅 model이 opus인 상태입니다. 443c2e3은 backup을 다시 시도했지만, 2df45cc는 다음 turn에도 default를 고릅니다. model 미지정이고 CLI 설정이 opus인 경우도 코드상 같습니다.\n\n그래서 소유자가 backup에 다시 로그인해도 signed-out이 관측되지 않으면, 채팅을 다시 열거나 model을 바꾸거나 opus가 reset될 때까지 한도 안내만 받습니다. result의 'authentication block leaves no route → CLI가 로그인 처리'도 이 경우에는 적용되지 않습니다.\n\n권장: 계열 한도 완화를 인증 재시도(`route(catalog, [])`) 뒤의 마지막 단계로 옮기고, 이 조합의 테스트를 추가하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-lobby.mjs:87,101, src/agent-route.mjs:27-28,159-169",
+              "message": "[T046] 로비는 model 없이 라우팅하므로 계열 한도 하나가 도구의 기본 후보를 막습니다.\n\n재현(메모리): 정책이 claude,codex이고 단일 claude 계정에 opus 한도만 있으면 codex가 선택됩니다. CLI 기본 model이 opus가 아니어도 같습니다. claude만 허용하면 sonnet 후보를 고르지만 `openChat`에 model을 넘기지 않아, CLI 기본 model이 opus이면 같은 한도를 다시 만납니다(model 누락은 result limits의 'fallback models'에 있음).\n\n권장: 계열 한도만 있을 때는 도구를 유지하고, 다른 계열을 골랐다면 그 model을 채팅에 전달하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "spec/tasks/T035.hyper-notices.md, src/settings.mjs:68, src/hyper-contract.json",
+              "message": "[T046] 기획 인계(gusta-create-task)이며 직전 리뷰에서 남긴 항목입니다. 이번 태스크의 수정 요구는 아닙니다.\n- `system` 스트림의 `accounts.signIn`을 보내는 태스크가 없어, 로그인 만료 알림(HYPER-4, HYPER-13)이 발생하지 않습니다.\n- `agents-route`의 `accounts:` 접미사가 settings 레지스트리의 `values`에 없습니다.\n- `/local/accounts`가 `CONTRACT.localRoutes`에 없습니다."
+            }
+          ],
+          "commit": "2df45cc4ae050654dd3fea0ce83cc9306222f2e0",
+          "baseCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
+          "submissionId": "cdfe711e-9517-43f1-a457-81913c3cd2b2",
+          "createdAt": "2026-12-22T15:57:16.558Z",
+          "finishedAt": "2026-12-22T16:06:32.558Z"
+        }
+      }
+    },
+    {
+      "sequence": 625,
+      "at": "2026-12-22T16:06:32.576Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "f87590ea-8269-45d8-86f3-38d0d18ed5ad",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T15:57:16.801Z",
+          "finishedAt": "2026-12-22T16:06:32.576Z",
+          "error": null,
+          "summary": "2df45cc(base e791969, T045·T046)를 승인합니다. 직전 P2(모델 계열 한도만으로 room·VS Code·TUI 채팅이 거절되던 문제)는 해결됐고 P1/P2는 찾지 못했습니다. 남은 것은 선택 개선 P3 3건입니다.\n\nrisk 사유를 먼저 확인했습니다. 작업 지시의 touches 밖 파일(도움말·gusta-config 스킬·설치 사본·lock)은 T046 impl notes가 요구한 변경입니다. 재작업 사유인 직전 P2는 `explicit: { model }` 전달, 계열 한도만 남았을 때의 완화, 새 테스트로 반영됐습니다. 직전 리뷰 이후 바뀐 것은 `src/embedded-chat.mjs`, `test/hyper-lobby.test.mjs`, T046 result뿐입니다.\n\n확인한 근거:\n- 메모리에서 채팅 라우팅 식을 재현했습니다. 두 계정 모두 계열 한도, 다른 계정 미로그인·제외, 도구 전체 한도가 섞인 경우가 의도대로 동작했습니다.\n- `test/context-budget.test.mjs`와 `test/skill-rules.test.mjs` 28건이 통과했습니다.\n- 새 테스트를 포함한 다른 테스트 파일은 실행하지 않고 코드와 대조만 했습니다.\n- attempt에 기록된 검증은 lint뿐이고, 32건 통과는 작업자 result의 보고입니다. 변경 테스트와 전체 `npm run check`는 coordinator host에 남습니다.\n\n이전 P3 가운데 T046 result limits에 적힌 선택 개선(기본 계정 라벨 출력, probe 빈도, reviewer·scout 세션의 한도 기록 등)은 승인에 영향을 주지 않습니다."
+        }
+      }
+    },
+    {
+      "sequence": 626,
+      "at": "2026-12-22T16:06:32.635Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
       ],
       "previousStatus": "approved",
       "status": "integrating",

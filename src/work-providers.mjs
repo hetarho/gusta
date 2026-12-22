@@ -1,3 +1,4 @@
+import { accounts } from './accounts.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +10,7 @@ import { PROVIDERS } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-import { readLimits, activeLimits, limitBlocks, usageShare } from './provider-limits.mjs'
+import { readLimits, activeLimits, limitBlocks, routingUsage } from './provider-limits.mjs'
 
 const execute = promisify(execFile)
 const adapter = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
@@ -100,7 +101,8 @@ export async function availableProvider(options = {}, inspect = inspectProviders
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now } = {}) {
   const policy = policyFromSettings((await readSettings({ root })).settings)
-  if ((options.provider ?? 'auto') !== 'auto') {
+  const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
+  if (fixed && !accounts().length && !policy.excludedAccounts?.length) {
     const tool = await availableProvider(options, inspect)
     if (!policy.tools.includes(tool)) throw new SkillPackageError(`${tool}: SETTINGS agents 정책에서 제외된 도구입니다 (허용: ${policy.tools.join(',')}).`)
     return { tool, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' }
@@ -109,9 +111,9 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
   const limits = runtime ? await readLimits(runtime) : null
   const held = limits ? activeLimits(limits, now()) : []
-  const usage = Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(limits, tool, now())]))
+  const usage = routingUsage(limits, policy.tools, now())
   const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }))
-  const routed = routeAgent({ role, policy, usage, catalog: await read(), explicit: { model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held)] })
+  const routed = routeAgent({ role, policy, usage, catalog: await read(), explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held)] })
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   return { ...routed.chosen, source: routed.source }
 }

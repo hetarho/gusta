@@ -915,3 +915,27 @@ test('a dev server holding only ::1 (localhost on newer Node) keeps its port and
   for (const { url } of restarted.variants) assert.match(url, /^http:\/\/localhost:/)
   assert.deepEqual(await Promise.all(restarted.variants.map(async ({ url }) => (await fetch(url)).text())), ['four', 'four'])
 })
+
+test('explicit account exclusions reach A/B scaffold, variant and scout jobs', async t => {
+  const { buildCatalog } = await import('../src/agent-catalog.mjs')
+  const { formatRoute } = await import('../src/agent-policy.mjs')
+  const { workScout } = await import('../src/work-scout.mjs')
+  const { root, temporary } = await project(t, 'profiles')
+  const text = 'Use the backup profile'
+  const route = formatRoute({ tools: ['claude'], switchAt: 90, excludedAccounts: ['claude/default'] }, text)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${text}\n- agents-route: ${route}\n`)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'policy')
+  const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
+    { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true },
+  ] } }, ['claude'])
+  const promptFile = path.join(temporary, 'prompt.md'); await writeFile(promptFile, 'Prepare a display.')
+  const seen = []
+  const deps = { inspect: providers, catalog, flags: noFlags }
+  const record = fake => async input => { seen.push([input.job.role, input.job.account]); return fake(input) }
+  await abStart({ targetRoot: root, slug: 'profiles', variants: 2, basePort: 4881, scaffoldPrompt: promptFile, provider: 'claude' },
+    { ...deps, execute: record(scaffolding) })
+  await abRun({ targetRoot: root, slug: 'profiles', variant: 'a', promptFile, provider: 'claude' },
+    { ...deps, execute: record(session('sample')) })
+  await workScout({ targetRoot: root, promptFile, provider: 'claude' }, { ...deps, execute: record(async () => ({ summary: 'none', proposals: [] })) })
+  assert.deepEqual(seen, [['scaffold', 'backup'], ['variant', 'backup'], ['scout', 'backup']])
+})
