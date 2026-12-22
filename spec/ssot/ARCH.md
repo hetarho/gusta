@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r6 | Development and verification rules for the GUSTA kit.
+> r7 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -19,6 +19,7 @@ gusta-first: [1, 3, 5]
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
+  - `hyper/` is the hyper orchestrator's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
 - ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
   - Write spec documents in English and skill instructions in Korean. Follow the skill contracts in CLAUDE.md.
   - Separate policy from I/O and inject external dependencies at module boundaries.
@@ -33,6 +34,7 @@ gusta-first: [1, 3, 5]
   - Run affected deterministic tests for each task. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
   - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
   - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
+  - A session that changes `hyper/` installs its locked dependencies with `npm --prefix hyper ci` and runs `npm --prefix hyper run check` (type check, unit tests and build) before the done commit. The batch check and CI run the same command.
 - ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
 - ARCH-7 [o] Install Chat skills for the selected coordinator in the same project root used by the conversation.
   - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
@@ -81,13 +83,13 @@ gusta-first: [1, 3, 5]
   - A conversation whose account changes continues from the saved history →=ARCH-12.
   - Reports and status name an account by its label only.
   - A machine with one sign-in per tool needs no account setup and behaves as before.
-- ARCH-17 [o] The hyper orchestrator reuses the Chat engine and view and adds no runtime dependency.
-  - The server uses Node.js built-ins only. Output reaches the client as server-sent events and input arrives as POST requests. ← a phone that reconnects resumes from the last event id
-  - Every room runs the same Chat engine and frame protocol as the editor's Chat. Hosts differ only in transport.
-  - The Chat view is one client for the editor webview and the web page. It reaches its host only through an injected transport and calls no editor API itself. ← a Chat feature reaches both hosts at once
-  - The web client has no build step.
+- ARCH-17 [o] The hyper orchestrator's server reuses the Chat engine, and its web client is a separate app with its own stack.
+  - The server uses Node.js built-ins only and the CLI keeps no runtime dependency. Output reaches the client as server-sent events and input arrives as POST requests. ← a phone that reconnects resumes from the last event id
+  - Every room runs the same Chat engine and frame protocol as the editor's Chat. The web client renders the frames with its own components and shares no view code with the editor. ← the phone UI differs from the editor panel in layout, motion and features
+  - Web client stack: React and TypeScript built with Vite, Tailwind CSS for styling and Motion for animation. Further UI libraries stay inside `hyper/`.
 
 ## chg
+- r7 261222 ARCH-2✎ ARCH-5✎ ARCH-17✎ Shared Chat view without a build step → separate React web client in `hyper/`, built with Vite, Tailwind CSS and Motion. No web client folder → `hyper/` package. Verification gains the client check.
 - r6 261222 ARCH-1✎ ARCH-15✎ ARCH-16+ ARCH-17+ No supported browser → Android Chrome for the hyper orchestrator's web client, and an always-on Linux host joins the platforms. Interpretation excludes tools → tools and accounts. Several signed-in accounts per tool. The hyper orchestrator shares the Chat engine and view.
 - r5 261222 ARCH-9✎ ARCH-10✎ ARCH-12+ ARCH-13+ ARCH-14+ ARCH-15+ Click-ordered agents sheet → natural-language agents policy saved through the coordinator. One session per Chat, a Yammy background lock and settings changed on the user's ask.
 - r4 261222 ARCH-9+ ARCH-10+ ARCH-11+ Settle blocking settings in Chat sheets and format answers with command chips.

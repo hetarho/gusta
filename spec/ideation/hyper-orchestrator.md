@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION hyper-orchestrator
-> st:ready@261222 | stage:3 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
+> st:ready@261222 | stage:2 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
 
 ## vision
 The owner works away from the desk. One rented Linux server holds every project clone and the signed-in agent tools.
@@ -34,7 +34,10 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - [x] Unguessable expiring preview links / owner-only previews behind access control ← owner chose open per-branch addresses
 - [o] The public channel reaches preview servers only, never the control plane ← the control plane stays private
 - [o] A preview stays open until its branch or comparison is closed; a server-wide limit stops the longest-idle preview first ← server memory is limited
-- [x] Wireframes and a code prototype for the web UI layout ← owner chose to continue in words; the implementation tasks set the layout
+- [x] Wireframes for the web UI layout ← owner chose to continue in words
+- [x] Share the editor's Chat view with the web page ← the phone UI differs a lot in features; the owner wants a rich UI built with libraries
+- [o] The web client is a separate React app styled with Tailwind CSS and animated with Motion, free to use further UI libraries ← owner's choice
+- [o] Compare three code variants of the lobby and project room on mock data before documenting the rest ← look and motion decide this UI
 
 ## shape
 - flow: prepare(agent installs | owner signs in) → start(`gusta` → hyper) → phone opens web UI → request → hyper picks project → project coordinator(plan | delegate) → report(done | question | stopped) → owner(reads | answers | opens preview)
