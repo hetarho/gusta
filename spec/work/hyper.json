@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T14:00:14.160Z",
-  "sourceCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+  "snapshotAt": "2026-12-22T14:12:33.338Z",
+  "sourceCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -13,6 +13,32 @@
       "maxPending": 12
     },
     "review": "risky",
+    "runner": {
+      "id": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "claude",
+          "model": null,
+          "version": "2.1.355 (Claude Code)"
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-22T14:00:19.362Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "e8593999-6f9b-4f8e-9a26-650581f6964e",
       "adapter": "builtin",
@@ -58,20 +84,14 @@
   },
   "summary": {
     "total": 22,
-    "completed": 2,
-    "remaining": 20,
+    "completed": 3,
+    "remaining": 19,
     "running": 0,
     "review": 0,
-    "blocked": 1,
+    "blocked": 0,
     "unassigned": 19
   },
   "tasks": [
-    {
-      "id": "T029",
-      "title": "Hyper orchestrator contract, event journal and CLI entry",
-      "dep": [],
-      "status": "blocked"
-    },
     {
       "id": "T032",
       "title": "Control server, device pairing and event stream",
@@ -629,41 +649,67 @@
         "T029"
       ],
       "lane": null,
-      "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
       "contributors": [
         "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1",
-        "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1"
+        "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1",
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
       ],
-      "status": "blocked",
-      "reason": "decision: 리뷰어의 sandbox가 이 호스트에서 시작되지 않습니다. T029 커밋 2ff8d70의 리뷰를 어떻게 진행할까요?",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-22T13:53:57.395Z",
       "startCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
-      "submittedBase": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
-      "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
-      "submittedAt": "2026-12-22T13:58:54.192Z",
+      "verifiedCommit": "92c30283776d3887ad2142c3716cc8190eda963f",
+      "submittedBase": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+      "submissionId": "e51dd443-0d0d-4cb4-9c61-0e254329fff3",
+      "submittedAt": "2026-12-22T14:07:13.613Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "734 changed lines (limit 300)",
+          "769 changed lines (limit 300)",
           "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
           "review paths: src/hyper-contract.json",
           "reworked after a review or integration failure"
         ],
-        "lines": 734,
+        "lines": 769,
         "files": 7
       },
       "dispatch": {
-        "id": "ab5585cf-8d3c-4724-82ed-79250c5d885b",
-        "runner": "e8593999-6f9b-4f8e-9a26-650581f6964e",
-        "role": "worker",
+        "id": "d5795cb7-5c4a-4c2d-9522-020aef5bf3b5",
+        "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
-        "model": "opus",
+        "model": "sonnet",
         "status": "finished",
-        "startedAt": "2026-12-22T13:59:41.944Z",
-        "finishedAt": "2026-12-22T13:59:54.934Z",
+        "startedAt": "2026-12-22T14:07:14.027Z",
+        "finishedAt": "2026-12-22T14:12:33.047Z",
         "error": null,
-        "summary": "T029 구현은 끝나 있지만 리뷰 환경이 막혀 진행할 수 없습니다. 같은 sandbox 오류로 리뷰가 두 번 연속 시작되지 못했고, 두 번 모두 코드 결함 지적은 없었습니다. 제가 다시 제출해도 같은 실패가 반복될 가능성이 큽니다.\n\n- **현재 상태**: 이번에는 아무 파일도 바꾸지 않았고, 작업물은 모두 커밋 2ff8d70에 있습니다. acceptance 6개는 모두 충족한 상태입니다.\n- **기존 검증**: 커밋 5fe7f2e에서 `vibe check --tier task`가 통과했습니다(spec lint, hyper 테스트 30개, native를 포함한 도움말 테스트 2개). 그 뒤 바뀐 것은 태스크 result 문구뿐이라 다시 돌리지 않았습니다.\n- **추정 원인**: 이 호스트는 `kernel.apparmor_restrict_unprivileged_userns = 1`이라 권한 없는 user namespace를 제한합니다. 리뷰어의 `bwrap: loopback: Failed RTM_NEWADDR` 오류와 맞는 설정입니다. PATH에 `bwrap`이 없어 직접 재현하지는 못했습니다. 보안 설정이므로 바꾸지 않았습니다.\n- **미실행**: 전체 검사 `npm run check`와 나머지 native 테스트는 최종 관문에 남아 있습니다."
+        "summary": "T029 커밋 92c3028을 승인합니다. acceptance 6개를 충족하며 P1·P2는 찾지 못했습니다. 이전 리뷰의 P2(route handler 규약 부재)는 `HyperRequest`·`HyperHandler`·`HyperRoute`·`dispose()` JSDoc으로, P3(`callLocal` 시간 제한)는 `signal` 인자와 테스트로 해결됐습니다.\n\n- 위험 신호: base 대비 변경을 확인했습니다. touches 밖 파일은 acceptance가 요구한 테스트 2개이고, `hyper-contract.json`은 태스크의 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 최종 코드의 hyper 테스트 31개 통과를 확인했습니다. 그 뒤 수정은 태스크 문서뿐입니다. 도움말 테스트 2개는 5fe7f2e에서 통과한 기록이며, 이후 `bin/`·`native/`와 해당 테스트 파일은 바뀌지 않았습니다.\n- 미실행: 테스트를 다시 돌리지 않았습니다. 전체 `npm run check`는 통합 관문에 남습니다.\n- 아래 P3 두 건은 선택 사항이며 통합을 막지 않습니다."
+      },
+      "review": {
+        "id": "f154813b-48e4-46c4-8e49-fdb008f1b21b",
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T029 커밋 92c3028을 승인합니다. acceptance 6개를 충족하며 P1·P2는 찾지 못했습니다. 이전 리뷰의 P2(route handler 규약 부재)는 `HyperRequest`·`HyperHandler`·`HyperRoute`·`dispose()` JSDoc으로, P3(`callLocal` 시간 제한)는 `signal` 인자와 테스트로 해결됐습니다.\n\n- 위험 신호: base 대비 변경을 확인했습니다. touches 밖 파일은 acceptance가 요구한 테스트 2개이고, `hyper-contract.json`은 태스크의 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 최종 코드의 hyper 테스트 31개 통과를 확인했습니다. 그 뒤 수정은 태스크 문서뿐입니다. 도움말 테스트 2개는 5fe7f2e에서 통과한 기록이며, 이후 `bin/`·`native/`와 해당 테스트 파일은 바뀌지 않았습니다.\n- 미실행: 테스트를 다시 돌리지 않았습니다. 전체 `npm run check`는 통합 관문에 남습니다.\n- 아래 P3 두 건은 선택 사항이며 통합을 막지 않습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T029, src/hyper-contract.json:23-30, src/hyper-contract.mjs:62",
+            "message": "T029(기획 조정자 인계): T046은 계정 전환을 `callLocal`로 알려 `system` 이벤트를 남기게 되어 있는데, `localRoutes`에 이를 받을 경로가 없습니다. 새 JSDoc은 route의 path를 계약 목록으로 제한하고, T046의 touches에는 `src/hyper-contract.json`이 없습니다. 경로 목록은 T029 태스크가 정한 그대로라 이번 제출의 결함은 아닙니다. T046 착수 전에 계약에 경로를 더할지(예: `localRoutes.accounts`), T046의 알림 방식을 바꿀지 정해야 합니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T029, src/hyper-cli.mjs:124-126",
+            "message": "T029(선택): 계약은 거절 응답을 `{...data, error}`로 정하지만 `callLocal`은 `error` 문장만 던지고 `data`와 상태 코드를 버립니다. 예를 들어 `/local/handover`가 409와 `data: {state, status}`로 거절하면 T037의 CLI는 state·status를 읽을 수 없고, T037의 touches에는 `src/hyper-cli.mjs`가 없습니다. 던지는 오류에 `statusCode`와 응답 본문을 붙이는 것을 권합니다. T037이 필요한 내용을 모두 `error` 문장에 담으면 그대로 두어도 됩니다."
+          }
+        ],
+        "commit": "92c30283776d3887ad2142c3716cc8190eda963f",
+        "baseCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+        "submissionId": "e51dd443-0d0d-4cb4-9c61-0e254329fff3",
+        "createdAt": "2026-12-22T14:07:13.862Z",
+        "finishedAt": "2026-12-22T14:12:33.041Z"
       },
       "reviewHistory": [
         {
@@ -707,18 +753,44 @@
           "finishedAt": "2026-12-22T13:59:41.829Z",
           "invalidatedAt": "2026-12-22T13:59:41.848Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "75940d72-fdff-4f34-87a4-7c5caeb20b60",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 커밋 2ff8d70은 acceptance 6개를 충족하고, 이전 시도에서 지적된 토큰 전달 경로와 저널 복구 결함도 고쳐졌습니다. 다만 병렬 태스크들이 맞춰야 할 route handler 규약이 계약에 없어 수정을 요청합니다.\n\n- 위험 신호: touches 밖 파일은 acceptance가 요구한 테스트 2개입니다. `hyper-contract.json`은 태스크에 적힌 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 5fe7f2e의 lint, hyper 테스트 30개, 도움말 테스트 2개 통과를 확인했습니다. 그 뒤 커밋은 태스크 문서만 바꿨습니다.\n- 추가 확인: 메모리 파일 시스템에 장애를 넣은 임의 시나리오 12,000개에서 저널 위반은 없었습니다. 개행이 저장됐는데 실패로 보고되는 경우는 제외했습니다.\n- 미실행: 테스트 파일과 전체 검사 `npm run check`는 다시 돌리지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T029, src/hyper-contract.mjs:47-49",
+              "message": "T029: `routes()`가 돌려주는 `handler`의 호출 규약이 계약에도 태스크 문서에도 없습니다. `:id` 경로 값, `?after=` 질의, JSON 본문을 어떻게 받는지, 무엇을 반환하는지, non-2xx `{error}`를 어떻게 내는지 정해지지 않았습니다.\n\n재현 조건: T032(handler를 부르는 서버)와 T034·T035·T043(handler를 만드는 서비스)은 T029가 통합되면 동시에 착수할 수 있습니다. 각자 다른 모양을 가정하면 가짜를 쓰는 단위 테스트는 모두 통과하고, 통합한 뒤에야 요청이 실패합니다. 네 태스크의 touches에는 `src/hyper-contract.mjs`가 없어 나중에 보탤 자리도 없습니다.\n\n필요한 수정: `src/hyper-contract.mjs`의 JSDoc에 handler typedef(인자, 반환값, 거절 방법)를 정의하세요. T043은 `create`에서 리스너를 열므로, 서버가 종료할 때 선택적 `service.close()`를 부르는지도 함께 적으세요. JSDoc만 바꾸므로 새 테스트는 필요 없습니다. 태스크 문서에는 `handler` 필드 이름만 있으니, 이를 기획 판단으로 본다면 기획 조정자가 T029·T032에 먼저 정해야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T029, src/hyper-cli.mjs:108-111",
+              "message": "T029(선택): `callLocal`에 시간 제한이 없습니다. 서버가 연결은 받고 응답하지 않으면(프로세스 정지·교착) 호출이 끝나지 않습니다. T044(비교안 제공)와 T046(loop의 계정 전환 알림)은 다른 작업 흐름 안에서 이 함수를 부릅니다. 호출자가 `signal`이나 timeout을 넘길 수 있게 하는 것을 권합니다. `/local/projects`의 clone은 오래 걸릴 수 있으므로 짧은 기본값을 고정하지는 마세요."
+            }
+          ],
+          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+          "baseCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+          "submissionId": "f1bee90a-f23e-4730-870b-5794a0f97f9e",
+          "createdAt": "2026-12-22T14:00:19.683Z",
+          "finishedAt": "2026-12-22T14:06:35.626Z",
+          "invalidatedAt": "2026-12-22T14:06:35.644Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
         {
           "taskId": "T029",
-          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
-          "at": "2026-12-22T13:58:54.146Z",
+          "commit": "92c30283776d3887ad2142c3716cc8190eda963f",
+          "at": "2026-12-22T14:07:13.567Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T13:58:53.963Z",
-              "finishedAt": "2026-12-22T13:58:54.062Z"
+              "startedAt": "2026-12-22T14:07:13.399Z",
+              "finishedAt": "2026-12-22T14:07:13.494Z"
             }
           ]
         }
@@ -726,8 +798,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T13:58:53.963Z",
-          "finishedAt": "2026-12-22T13:58:54.062Z"
+          "startedAt": "2026-12-22T14:07:13.399Z",
+          "finishedAt": "2026-12-22T14:07:13.494Z"
         }
       ]
     }
@@ -4243,6 +4315,627 @@
             ]
           }
         }
+      }
+    },
+    {
+      "sequence": 142,
+      "at": "2026-12-22T14:00:16.133Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 143,
+      "at": "2026-12-22T14:00:16.234Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 144,
+      "at": "2026-12-22T14:00:16.389Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+        "submissionId": "f1bee90a-f23e-4730-870b-5794a0f97f9e",
+        "submittedAt": "2026-12-22T14:00:16.389Z",
+        "steps": [
+          {
+            "taskId": "T029",
+            "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+            "at": "2026-12-22T14:00:16.349Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:00:16.298Z",
+                "finishedAt": "2026-12-22T14:00:16.298Z",
+                "cached": "2026-12-22T13:58:54.082Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T14:00:16.298Z",
+            "finishedAt": "2026-12-22T14:00:16.298Z",
+            "cached": "2026-12-22T13:58:54.082Z"
+          }
+        ],
+        "verifiedCommit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047"
+      }
+    },
+    {
+      "sequence": 145,
+      "at": "2026-12-22T14:00:19.365Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.355 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T14:00:19.362Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 146,
+      "at": "2026-12-22T14:00:19.683Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "75940d72-fdff-4f34-87a4-7c5caeb20b60",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "reviewing",
+          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+          "baseCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+          "submissionId": "f1bee90a-f23e-4730-870b-5794a0f97f9e",
+          "createdAt": "2026-12-22T14:00:19.683Z"
+        }
+      }
+    },
+    {
+      "sequence": 147,
+      "at": "2026-12-22T14:00:20.551Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9be41db3-bd35-4b96-96ac-fe5b80df663c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:00:20.551Z"
+        }
+      }
+    },
+    {
+      "sequence": 148,
+      "at": "2026-12-22T14:00:20.563Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9be41db3-bd35-4b96-96ac-fe5b80df663c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:00:20.551Z"
+        }
+      }
+    },
+    {
+      "sequence": 149,
+      "at": "2026-12-22T14:06:35.626Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T029 커밋 2ff8d70은 acceptance 6개를 충족하고, 이전 시도에서 지적된 토큰 전달 경로와 저널 복구 결함도 고쳐졌습니다. 다만 병렬 태스크들이 맞춰야 할 route handler 규약이 계약에 없어 수정을 요청합니다.\n\n- 위험 신호: touches 밖 파일은 acceptance가 요구한 테스트 2개입니다. `hyper-contract.json`은 태스크에 적힌 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 5fe7f2e의 lint, hyper 테스트 30개, 도움말 테스트 2개 통과를 확인했습니다. 그 뒤 커밋은 태스크 문서만 바꿨습니다.\n- 추가 확인: 메모리 파일 시스템에 장애를 넣은 임의 시나리오 12,000개에서 저널 위반은 없었습니다. 개행이 저장됐는데 실패로 보고되는 경우는 제외했습니다.\n- 미실행: 테스트 파일과 전체 검사 `npm run check`는 다시 돌리지 않았습니다.",
+        "review": {
+          "id": "75940d72-fdff-4f34-87a4-7c5caeb20b60",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T029 커밋 2ff8d70은 acceptance 6개를 충족하고, 이전 시도에서 지적된 토큰 전달 경로와 저널 복구 결함도 고쳐졌습니다. 다만 병렬 태스크들이 맞춰야 할 route handler 규약이 계약에 없어 수정을 요청합니다.\n\n- 위험 신호: touches 밖 파일은 acceptance가 요구한 테스트 2개입니다. `hyper-contract.json`은 태스크에 적힌 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 5fe7f2e의 lint, hyper 테스트 30개, 도움말 테스트 2개 통과를 확인했습니다. 그 뒤 커밋은 태스크 문서만 바꿨습니다.\n- 추가 확인: 메모리 파일 시스템에 장애를 넣은 임의 시나리오 12,000개에서 저널 위반은 없었습니다. 개행이 저장됐는데 실패로 보고되는 경우는 제외했습니다.\n- 미실행: 테스트 파일과 전체 검사 `npm run check`는 다시 돌리지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T029, src/hyper-contract.mjs:47-49",
+              "message": "T029: `routes()`가 돌려주는 `handler`의 호출 규약이 계약에도 태스크 문서에도 없습니다. `:id` 경로 값, `?after=` 질의, JSON 본문을 어떻게 받는지, 무엇을 반환하는지, non-2xx `{error}`를 어떻게 내는지 정해지지 않았습니다.\n\n재현 조건: T032(handler를 부르는 서버)와 T034·T035·T043(handler를 만드는 서비스)은 T029가 통합되면 동시에 착수할 수 있습니다. 각자 다른 모양을 가정하면 가짜를 쓰는 단위 테스트는 모두 통과하고, 통합한 뒤에야 요청이 실패합니다. 네 태스크의 touches에는 `src/hyper-contract.mjs`가 없어 나중에 보탤 자리도 없습니다.\n\n필요한 수정: `src/hyper-contract.mjs`의 JSDoc에 handler typedef(인자, 반환값, 거절 방법)를 정의하세요. T043은 `create`에서 리스너를 열므로, 서버가 종료할 때 선택적 `service.close()`를 부르는지도 함께 적으세요. JSDoc만 바꾸므로 새 테스트는 필요 없습니다. 태스크 문서에는 `handler` 필드 이름만 있으니, 이를 기획 판단으로 본다면 기획 조정자가 T029·T032에 먼저 정해야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T029, src/hyper-cli.mjs:108-111",
+              "message": "T029(선택): `callLocal`에 시간 제한이 없습니다. 서버가 연결은 받고 응답하지 않으면(프로세스 정지·교착) 호출이 끝나지 않습니다. T044(비교안 제공)와 T046(loop의 계정 전환 알림)은 다른 작업 흐름 안에서 이 함수를 부릅니다. 호출자가 `signal`이나 timeout을 넘길 수 있게 하는 것을 권합니다. `/local/projects`의 clone은 오래 걸릴 수 있으므로 짧은 기본값을 고정하지는 마세요."
+            }
+          ],
+          "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+          "baseCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+          "submissionId": "f1bee90a-f23e-4730-870b-5794a0f97f9e",
+          "createdAt": "2026-12-22T14:00:19.683Z",
+          "finishedAt": "2026-12-22T14:06:35.626Z"
+        }
+      }
+    },
+    {
+      "sequence": 150,
+      "at": "2026-12-22T14:06:35.631Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "9be41db3-bd35-4b96-96ac-fe5b80df663c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:00:20.551Z",
+          "finishedAt": "2026-12-22T14:06:35.631Z",
+          "error": null,
+          "summary": "T029 커밋 2ff8d70은 acceptance 6개를 충족하고, 이전 시도에서 지적된 토큰 전달 경로와 저널 복구 결함도 고쳐졌습니다. 다만 병렬 태스크들이 맞춰야 할 route handler 규약이 계약에 없어 수정을 요청합니다.\n\n- 위험 신호: touches 밖 파일은 acceptance가 요구한 테스트 2개입니다. `hyper-contract.json`은 태스크에 적힌 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 5fe7f2e의 lint, hyper 테스트 30개, 도움말 테스트 2개 통과를 확인했습니다. 그 뒤 커밋은 태스크 문서만 바꿨습니다.\n- 추가 확인: 메모리 파일 시스템에 장애를 넣은 임의 시나리오 12,000개에서 저널 위반은 없었습니다. 개행이 저장됐는데 실패로 보고되는 경우는 제외했습니다.\n- 미실행: 테스트 파일과 전체 검사 `npm run check`는 다시 돌리지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 151,
+      "at": "2026-12-22T14:06:35.644Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+        "contributors": [
+          "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1",
+          "e8593999-6f9b-4f8e-9a26-650581f6964e/worker-1",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "37234066-1483-404b-a3a2-46bacf89c43b",
+            "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T029 could not be reviewed: the read-only sandbox failed to start, and the escalation request for a read-only Git diff failed.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T029, commit 314f23367c8b323f620c49f4b1d88ea6863d322d",
+                "message": "The sandbox could not configure loopback, so the acceptance, SSOT, flagged contract and test changes, and worker test evidence could not be inspected. Provide a working read-only review environment and complete that review before approval; defer the final gate to the coordinator host."
+              }
+            ],
+            "commit": "314f23367c8b323f620c49f4b1d88ea6863d322d",
+            "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+            "submissionId": "acab93b3-84ab-40be-b18e-0fd2cd72c331",
+            "createdAt": "2026-12-22T13:57:46.108Z",
+            "finishedAt": "2026-12-22T13:58:36.829Z",
+            "invalidatedAt": "2026-12-22T13:58:36.846Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "d9bedeb5-5034-4684-be22-4eba37a0324c",
+            "owner": "e8593999-6f9b-4f8e-9a26-650581f6964e/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T029 could not be reviewed, so approval is withheld. The request to run a read-only Git diff outside the sandbox was rejected because the approval request failed.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T029, commit 2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+                "message": "The sandbox failed to initialize with `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`. The flagged contract and test changes, full diff, acceptance, SSOT, and worker test evidence could not be inspected. Provide a working read-only review environment and complete those checks before approval; defer the final gate to the coordinator host."
+              }
+            ],
+            "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+            "baseCommit": "29c2190f4a8710b14d93cbf75df88d26b9107b5f",
+            "submissionId": "63937780-6af7-4cf9-a565-34da48940d18",
+            "createdAt": "2026-12-22T13:58:54.464Z",
+            "finishedAt": "2026-12-22T13:59:41.829Z",
+            "invalidatedAt": "2026-12-22T13:59:41.848Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "75940d72-fdff-4f34-87a4-7c5caeb20b60",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T029 커밋 2ff8d70은 acceptance 6개를 충족하고, 이전 시도에서 지적된 토큰 전달 경로와 저널 복구 결함도 고쳐졌습니다. 다만 병렬 태스크들이 맞춰야 할 route handler 규약이 계약에 없어 수정을 요청합니다.\n\n- 위험 신호: touches 밖 파일은 acceptance가 요구한 테스트 2개입니다. `hyper-contract.json`은 태스크에 적힌 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 5fe7f2e의 lint, hyper 테스트 30개, 도움말 테스트 2개 통과를 확인했습니다. 그 뒤 커밋은 태스크 문서만 바꿨습니다.\n- 추가 확인: 메모리 파일 시스템에 장애를 넣은 임의 시나리오 12,000개에서 저널 위반은 없었습니다. 개행이 저장됐는데 실패로 보고되는 경우는 제외했습니다.\n- 미실행: 테스트 파일과 전체 검사 `npm run check`는 다시 돌리지 않았습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T029, src/hyper-contract.mjs:47-49",
+                "message": "T029: `routes()`가 돌려주는 `handler`의 호출 규약이 계약에도 태스크 문서에도 없습니다. `:id` 경로 값, `?after=` 질의, JSON 본문을 어떻게 받는지, 무엇을 반환하는지, non-2xx `{error}`를 어떻게 내는지 정해지지 않았습니다.\n\n재현 조건: T032(handler를 부르는 서버)와 T034·T035·T043(handler를 만드는 서비스)은 T029가 통합되면 동시에 착수할 수 있습니다. 각자 다른 모양을 가정하면 가짜를 쓰는 단위 테스트는 모두 통과하고, 통합한 뒤에야 요청이 실패합니다. 네 태스크의 touches에는 `src/hyper-contract.mjs`가 없어 나중에 보탤 자리도 없습니다.\n\n필요한 수정: `src/hyper-contract.mjs`의 JSDoc에 handler typedef(인자, 반환값, 거절 방법)를 정의하세요. T043은 `create`에서 리스너를 열므로, 서버가 종료할 때 선택적 `service.close()`를 부르는지도 함께 적으세요. JSDoc만 바꾸므로 새 테스트는 필요 없습니다. 태스크 문서에는 `handler` 필드 이름만 있으니, 이를 기획 판단으로 본다면 기획 조정자가 T029·T032에 먼저 정해야 합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T029, src/hyper-cli.mjs:108-111",
+                "message": "T029(선택): `callLocal`에 시간 제한이 없습니다. 서버가 연결은 받고 응답하지 않으면(프로세스 정지·교착) 호출이 끝나지 않습니다. T044(비교안 제공)와 T046(loop의 계정 전환 알림)은 다른 작업 흐름 안에서 이 함수를 부릅니다. 호출자가 `signal`이나 timeout을 넘길 수 있게 하는 것을 권합니다. `/local/projects`의 clone은 오래 걸릴 수 있으므로 짧은 기본값을 고정하지는 마세요."
+              }
+            ],
+            "commit": "2ff8d704971506ad44a362ee7cc5a0a12e1a4047",
+            "baseCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+            "submissionId": "f1bee90a-f23e-4730-870b-5794a0f97f9e",
+            "createdAt": "2026-12-22T14:00:19.683Z",
+            "finishedAt": "2026-12-22T14:06:35.626Z",
+            "invalidatedAt": "2026-12-22T14:06:35.644Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 152,
+      "at": "2026-12-22T14:06:35.761Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09dd0b40-a159-4668-8762-bc0c84b30cc0",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:06:35.761Z"
+        }
+      }
+    },
+    {
+      "sequence": 153,
+      "at": "2026-12-22T14:06:35.771Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09dd0b40-a159-4668-8762-bc0c84b30cc0",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T14:06:35.761Z"
+        }
+      }
+    },
+    {
+      "sequence": 154,
+      "at": "2026-12-22T14:07:13.183Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 155,
+      "at": "2026-12-22T14:07:13.327Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 156,
+      "at": "2026-12-22T14:07:13.340Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 157,
+      "at": "2026-12-22T14:07:13.613Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "e51dd443-0d0d-4cb4-9c61-0e254329fff3",
+        "submittedAt": "2026-12-22T14:07:13.613Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "769 changed lines (limit 300)",
+            "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+            "review paths: src/hyper-contract.json",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 769,
+          "files": 7
+        },
+        "steps": [
+          {
+            "taskId": "T029",
+            "commit": "92c30283776d3887ad2142c3716cc8190eda963f",
+            "at": "2026-12-22T14:07:13.567Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:07:13.399Z",
+                "finishedAt": "2026-12-22T14:07:13.494Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T14:07:13.399Z",
+            "finishedAt": "2026-12-22T14:07:13.494Z"
+          }
+        ],
+        "verifiedCommit": "92c30283776d3887ad2142c3716cc8190eda963f"
+      }
+    },
+    {
+      "sequence": 158,
+      "at": "2026-12-22T14:07:13.617Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "09dd0b40-a159-4668-8762-bc0c84b30cc0",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:06:35.761Z",
+          "finishedAt": "2026-12-22T14:07:13.617Z",
+          "error": null,
+          "summary": "리뷰 지적 두 건(P2, P3)을 모두 고쳤습니다. acceptance 6개는 그대로 충족합니다.\n\n- **P2 handler 규약**: `src/hyper-contract.mjs`의 JSDoc에 정의했습니다.\n  - 입력은 `{params, query, body}`이고, 반환값은 JSON 200 응답이 됩니다. `undefined`를 반환하면 204입니다.\n  - 거절할 때는 `statusCode`(400~499)와 선택적 `data`를 붙인 Error를 던집니다. 그 밖의 예외는 원래 메시지를 숨긴 500이 됩니다.\n- **서버 종료 훅**: 리뷰가 제안한 `service.close()` 대신 선택적 `dispose()`로 정했습니다. `rooms.close(id)`와 `previews.close(id)`가 이미 있어 이름이 겹치기 때문입니다. 서버가 종료할 때 `SERVICES` 역순으로 한 번씩 부릅니다.\n- **P3 시간 제한**: `callLocal`이 `signal`을 받습니다. 프로젝트 clone이 오래 걸릴 수 있어 기본 제한은 두지 않았습니다. 서버가 응답 전이나 응답 도중에 멈춘 경우를 테스트 하나로 확인했습니다.\n- **검증**: `vibe check --tier task`가 통과했습니다(spec lint, hyper 테스트 31개). 도움말 테스트 2개는 5fe7f2e에서 통과한 기록을 그대로 썼습니다. 이번 수정은 도움말을 건드리지 않습니다.\n- **미실행**: 전체 검사 `npm run check`와 나머지 native 테스트는 최종 관문에 맡겼습니다.\n- **후속 태스크 참고**: T032와 T043 문서에는 handler 규약과 `dispose()`가 적혀 있지 않습니다. 두 태스크는 `src/hyper-contract.mjs`의 JSDoc을 따라야 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 159,
+      "at": "2026-12-22T14:07:13.862Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "f154813b-48e4-46c4-8e49-fdb008f1b21b",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "reviewing",
+          "commit": "92c30283776d3887ad2142c3716cc8190eda963f",
+          "baseCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+          "submissionId": "e51dd443-0d0d-4cb4-9c61-0e254329fff3",
+          "createdAt": "2026-12-22T14:07:13.862Z"
+        }
+      }
+    },
+    {
+      "sequence": 160,
+      "at": "2026-12-22T14:07:14.027Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d5795cb7-5c4a-4c2d-9522-020aef5bf3b5",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:07:14.027Z"
+        }
+      }
+    },
+    {
+      "sequence": 161,
+      "at": "2026-12-22T14:07:14.034Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d5795cb7-5c4a-4c2d-9522-020aef5bf3b5",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:07:14.027Z"
+        }
+      }
+    },
+    {
+      "sequence": 162,
+      "at": "2026-12-22T14:12:33.041Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "f154813b-48e4-46c4-8e49-fdb008f1b21b",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T029 커밋 92c3028을 승인합니다. acceptance 6개를 충족하며 P1·P2는 찾지 못했습니다. 이전 리뷰의 P2(route handler 규약 부재)는 `HyperRequest`·`HyperHandler`·`HyperRoute`·`dispose()` JSDoc으로, P3(`callLocal` 시간 제한)는 `signal` 인자와 테스트로 해결됐습니다.\n\n- 위험 신호: base 대비 변경을 확인했습니다. touches 밖 파일은 acceptance가 요구한 테스트 2개이고, `hyper-contract.json`은 태스크의 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 최종 코드의 hyper 테스트 31개 통과를 확인했습니다. 그 뒤 수정은 태스크 문서뿐입니다. 도움말 테스트 2개는 5fe7f2e에서 통과한 기록이며, 이후 `bin/`·`native/`와 해당 테스트 파일은 바뀌지 않았습니다.\n- 미실행: 테스트를 다시 돌리지 않았습니다. 전체 `npm run check`는 통합 관문에 남습니다.\n- 아래 P3 두 건은 선택 사항이며 통합을 막지 않습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T029, src/hyper-contract.json:23-30, src/hyper-contract.mjs:62",
+              "message": "T029(기획 조정자 인계): T046은 계정 전환을 `callLocal`로 알려 `system` 이벤트를 남기게 되어 있는데, `localRoutes`에 이를 받을 경로가 없습니다. 새 JSDoc은 route의 path를 계약 목록으로 제한하고, T046의 touches에는 `src/hyper-contract.json`이 없습니다. 경로 목록은 T029 태스크가 정한 그대로라 이번 제출의 결함은 아닙니다. T046 착수 전에 계약에 경로를 더할지(예: `localRoutes.accounts`), T046의 알림 방식을 바꿀지 정해야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T029, src/hyper-cli.mjs:124-126",
+              "message": "T029(선택): 계약은 거절 응답을 `{...data, error}`로 정하지만 `callLocal`은 `error` 문장만 던지고 `data`와 상태 코드를 버립니다. 예를 들어 `/local/handover`가 409와 `data: {state, status}`로 거절하면 T037의 CLI는 state·status를 읽을 수 없고, T037의 touches에는 `src/hyper-cli.mjs`가 없습니다. 던지는 오류에 `statusCode`와 응답 본문을 붙이는 것을 권합니다. T037이 필요한 내용을 모두 `error` 문장에 담으면 그대로 두어도 됩니다."
+            }
+          ],
+          "commit": "92c30283776d3887ad2142c3716cc8190eda963f",
+          "baseCommit": "992e53648e7d242eea588d8bfcfccbcf9a8e1631",
+          "submissionId": "e51dd443-0d0d-4cb4-9c61-0e254329fff3",
+          "createdAt": "2026-12-22T14:07:13.862Z",
+          "finishedAt": "2026-12-22T14:12:33.041Z"
+        }
+      }
+    },
+    {
+      "sequence": 163,
+      "at": "2026-12-22T14:12:33.047Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "d5795cb7-5c4a-4c2d-9522-020aef5bf3b5",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:07:14.027Z",
+          "finishedAt": "2026-12-22T14:12:33.047Z",
+          "error": null,
+          "summary": "T029 커밋 92c3028을 승인합니다. acceptance 6개를 충족하며 P1·P2는 찾지 못했습니다. 이전 리뷰의 P2(route handler 규약 부재)는 `HyperRequest`·`HyperHandler`·`HyperRoute`·`dispose()` JSDoc으로, P3(`callLocal` 시간 제한)는 `signal` 인자와 테스트로 해결됐습니다.\n\n- 위험 신호: base 대비 변경을 확인했습니다. touches 밖 파일은 acceptance가 요구한 테스트 2개이고, `hyper-contract.json`은 태스크의 목록과 일치합니다.\n- 테스트 근거: 작업자 로그에서 최종 코드의 hyper 테스트 31개 통과를 확인했습니다. 그 뒤 수정은 태스크 문서뿐입니다. 도움말 테스트 2개는 5fe7f2e에서 통과한 기록이며, 이후 `bin/`·`native/`와 해당 테스트 파일은 바뀌지 않았습니다.\n- 미실행: 테스트를 다시 돌리지 않았습니다. 전체 `npm run check`는 통합 관문에 남습니다.\n- 아래 P3 두 건은 선택 사항이며 통합을 막지 않습니다."
+        }
+      }
+    },
+    {
+      "sequence": 164,
+      "at": "2026-12-22T14:12:33.061Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]
