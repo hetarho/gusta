@@ -42,7 +42,6 @@ gusta-registered: true
 | T024 | Show the policy sheet, the Yammy run band and its summary card in Chat | ARCH | T022 T023 | todo |
 | T025 | Update the skills and FORMAT for the agents policy and user-requested settings | ARCH | T015 | todo |
 | T026 | Update the CLI, autopilot and design notes for the agents policy and the single Chat session | ARCH | T018 T019 T022 | todo |
-| T027 | Fix phase 1 gate failure | ARCH | - | doing@261222.chat1222 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -54,7 +53,6 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T027
 - gusta-implement-task T025
 - gusta-implement-task T019 T020
 - inspect work board for remaining tasks
