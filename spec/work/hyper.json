@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T13:30:43.347Z",
-  "sourceCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
+  "snapshotAt": "2026-12-22T13:56:52.018Z",
+  "sourceCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -13,6 +13,32 @@
       "maxPending": 12
     },
     "review": "risky",
+    "runner": {
+      "id": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-22T13:53:57.336Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "d3d6849c-db07-403a-8b18-59c81925f74c",
       "adapter": "builtin",
@@ -56,23 +82,17 @@
   },
   "summary": {
     "total": 22,
-    "completed": 1,
-    "remaining": 21,
+    "completed": 2,
+    "remaining": 20,
     "running": 0,
     "review": 0,
-    "blocked": 2,
+    "blocked": 1,
     "unassigned": 19
   },
   "tasks": [
     {
       "id": "T029",
       "title": "Hyper orchestrator contract, event journal and CLI entry",
-      "dep": [],
-      "status": "blocked"
-    },
-    {
-      "id": "T030",
-      "title": "Web client package, its build in the npm package and check wiring",
       "dep": [],
       "status": "blocked"
     },
@@ -269,13 +289,14 @@
       "contributors": [
         "d3d6849c-db07-403a-8b18-59c81925f74c/worker-1"
       ],
-      "status": "blocked",
-      "reason": "worker retry limit; inspect review findings",
+      "status": "released",
+      "reason": "local endpoint contract fixed in planning; new attempt",
       "createdAt": "2026-12-22T13:17:56.687Z",
       "startCommit": "a761ec563840dc57632a82072219810d21477b63",
       "submittedBase": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
       "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
       "submittedAt": "2026-12-22T13:28:20.466Z",
+      "releasedAt": "2026-12-22T13:53:44.399Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -444,7 +465,7 @@
       "submittedAt": "2026-12-22T13:19:21.235Z",
       "integratedCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
       "integratedAt": "2026-12-22T13:23:00.474Z",
-      "cleanedAt": "2026-12-22T13:30:43.124Z",
+      "cleanedAt": "2026-12-22T13:44:29.105Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -516,32 +537,137 @@
         "T030"
       ],
       "lane": null,
-      "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3",
+      "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-2",
       "contributors": [
-        "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3"
+        "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3",
+        "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-2"
       ],
-      "status": "blocked",
-      "reason": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-22T13:18:02.610Z",
       "startCommit": "a761ec563840dc57632a82072219810d21477b63",
+      "verifiedCommit": "7761df179bc1bfbb6c59399d6564f701db695840",
+      "submittedBase": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+      "submissionId": "e07d8051-4f7c-4ed2-8673-efaee3f35ecb",
+      "submittedAt": "2026-12-22T13:56:05.270Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "3711 changed lines (limit 300)",
+          "reworked after a review or integration failure"
+        ],
+        "lines": 3711,
+        "files": 19
+      },
       "dispatch": {
-        "id": "ad38ffcb-5f88-48fa-aefb-60ea2440013d",
-        "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
-        "role": "worker",
-        "slot": 3,
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "id": "6dad36a6-542c-46a9-a9cd-30ac27f70119",
+        "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
         "status": "finished",
-        "startedAt": "2026-12-22T13:18:03.182Z",
-        "finishedAt": "2026-12-22T13:19:10.571Z",
-        "error": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
-        "summary": "클라이언트 패키지, 개발 전용 목 진입점, 패키징 검사와 워크플로 연결을 구현하고 태스크 결과에 기록했습니다. 타입 검사와 격리된 단위 테스트 1개가 통과했습니다. 빌드, 패키징 검사, 루트 전체 테스트 및 CI 실행은 공통 최종 관문으로 인계했습니다."
+        "startedAt": "2026-12-22T13:56:05.753Z",
+        "finishedAt": "2026-12-22T13:56:51.722Z",
+        "error": null,
+        "summary": "T030 (7761df1 against base 9a65ad9) is approved. Both findings from the previous review are addressed.\n\n- **`@contract` alias:** `tsconfig.json` now has the matching `paths` entry. The worker log shows `tsc --noEmit` passing with a temporary contract JSON and an alias import, and the temporary files are not in this checkout.\n- **Node requirement:** `hyper/package.json` and the lockfile now declare it in `engines`.\n- **Large diff:** most of it is the lockfile and the mock layer. The mock data, engine, hooks and types files do not differ from `origin/sketch/hyper-orchestrator`. Lock entries without their own registry URL and hash are nested entries under the Tailwind wasm package (first six checked). The only package with an install script is `fsevents`.\n- **Acceptance:** the package scripts, pack guards, `.gitignore` and release workflow match the task. CI builds the client through `npm run check`.\n\nI ran no build or tests in this review. The build, pack check and root test listing rest on the worker's record from before the correction. The correction only changes `tsconfig.json`, `engines` and the task result. The build after the correction, the full suite and the first CI and release runs are left to the final gate."
+      },
+      "review": {
+        "id": "b0de4d9b-b30c-4a86-803f-11314dbde09e",
+        "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T030 (7761df1 against base 9a65ad9) is approved. Both findings from the previous review are addressed.\n\n- **`@contract` alias:** `tsconfig.json` now has the matching `paths` entry. The worker log shows `tsc --noEmit` passing with a temporary contract JSON and an alias import, and the temporary files are not in this checkout.\n- **Node requirement:** `hyper/package.json` and the lockfile now declare it in `engines`.\n- **Large diff:** most of it is the lockfile and the mock layer. The mock data, engine, hooks and types files do not differ from `origin/sketch/hyper-orchestrator`. Lock entries without their own registry URL and hash are nested entries under the Tailwind wasm package (first six checked). The only package with an install script is `fsevents`.\n- **Acceptance:** the package scripts, pack guards, `.gitignore` and release workflow match the task. CI builds the client through `npm run check`.\n\nI ran no build or tests in this review. The build, pack check and root test listing rest on the worker's record from before the correction. The correction only changes `tsconfig.json`, `engines` and the task result. The build after the correction, the full suite and the first CI and release runs are left to the final gate.",
+        "findings": [],
+        "commit": "7761df179bc1bfbb6c59399d6564f701db695840",
+        "baseCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+        "submissionId": "e07d8051-4f7c-4ed2-8673-efaee3f35ecb",
+        "createdAt": "2026-12-22T13:56:05.536Z",
+        "finishedAt": "2026-12-22T13:56:51.718Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "2f3570db-f6e8-411a-ac20-bc37ee19f603",
+          "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T030 (d03a701 against base 9a65ad9) meets its four acceptance items on reading and on the worker's evidence, but the `@contract` alias is only half set up. Vite resolves it, `tsc` does not, so the first client import of it will fail `check`.\n\n- **Large-diff risk:** most of the 3700 lines are the lockfile and the mock layer. The mock sources show no difference from `origin/sketch/hyper-orchestrator`.\n- **Mock isolation:** `MockApp` is loaded only in DEV. A search of the worker's built JS found none of the mock strings I checked, and no source map reference.\n- **Workflows and packaging:** CI reaches `build:hyper` through `npm run check`, and the release `publish` job builds before `pack:check --release`.\n- **Not run here:** I ran no build or tests in this review. The full suite and the first CI and release runs are still for the final gate.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "hyper/tsconfig.json:2 (T030)",
+              "message": "`hyper/vite.config.ts` defines the `@contract` alias, but `tsconfig.json` has no matching `paths` entry. `resolveJsonModule` alone does not resolve the alias.\n\nReproduce: once T029's `src/hyper-contract.json` exists, add `import contract from '@contract'` to a file under `hyper/src` and run `npm --prefix hyper run check`. `tsc --noEmit` should fail with TS2307 (cannot find module), although Vite and Vitest resolve the import. This comes from reading the config; I did not run it.\n\nImpact: T040 is told to take typed data from `@contract`, and its touches (`hyper/src`, `hyper/public`, `hyper/index.html`) do not include `tsconfig.json`.\n\nFix: add `\"paths\": { \"@contract\": [\"../src/hyper-contract.json\"] }` to `compilerOptions`. Verify with an import of `@contract` that passes `npm --prefix hyper run check`, using a temporary JSON file if T029 has not landed."
+            },
+            {
+              "priority": "P3",
+              "where": "package.json:26, hyper/package.json, CONTRIBUTING.md:77 (T030)",
+              "message": "`npm run check` and `release:check` now build the client, which needs a newer Node than the documented Node.js 20+. The locked versions declare: `vitest` ^22.12.0 || ^24.0.0 || >=26.0.0, and `jsdom` ^22.22.2 || ^24.15.0 || >=26.0.0.\n\nCI and release use Node 24, and installing the published CLI is unaffected. A contributor on Node 20 or an older 22 or 24 can expect the root check to fail. Consider stating the client's Node requirement in CONTRIBUTING.md or in `engines` in `hyper/package.json`."
+            }
+          ],
+          "commit": "d03a701014e8ac4d078cec168d6c6a072e76ad36",
+          "baseCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+          "submissionId": "94cc0929-7e38-480d-bbb6-3c3f022cd9a2",
+          "createdAt": "2026-12-22T13:53:58.664Z",
+          "finishedAt": "2026-12-22T13:55:12.046Z",
+          "invalidatedAt": "2026-12-22T13:55:12.060Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T030",
+          "commit": "7761df179bc1bfbb6c59399d6564f701db695840",
+          "at": "2026-12-22T13:56:05.227Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T13:56:05.058Z",
+              "finishedAt": "2026-12-22T13:56:05.155Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T13:56:05.058Z",
+          "finishedAt": "2026-12-22T13:56:05.155Z"
+        }
+      ]
+    },
+    {
+      "id": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "group": "hyper",
+      "taskId": "T029",
+      "tasks": [
+        "T029"
+      ],
+      "lane": null,
+      "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1",
+      "contributors": [
+        "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+      "createdAt": "2026-12-22T13:53:57.395Z",
+      "startCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+      "dispatch": {
+        "id": "a56647b4-e36d-490c-bb60-bdab04a972f9",
+        "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-22T13:53:58.401Z",
+        "finishedAt": "2026-12-22T13:56:01.386Z",
+        "error": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+        "summary": "T029의 hyper 계약, 이벤트 저널, `callLocal`, `gusta hyper`와 `gusta agents accounts` 진입점을 구현했습니다. acceptance 6개 중 5개를 충족했고, 도움말 항목 하나는 미체크로 남겼습니다.\n\n- **구현**: 이전 시도(da4f684)를 바탕으로 했습니다. `callLocal`에서 dns 조회를 없애고, 서버 파일에 기록된 IP 리터럴과 포트에만 토큰을 보냅니다. 저널은 새 파일을 임시 이름으로 쓴 뒤 rename하고, append는 줄바꿈으로 확정합니다. 그래서 정리까지 실패해도 실패한 이벤트가 재생되지 않습니다.\n- **검증**: `vibe check --tier task`가 통과했습니다. 내용은 spec lint, hyper 테스트 30개, orchestrator 도움말 테스트 1개입니다. `gusta --help`가 두 언어에서 `hyper`를 보여 주는 것도 CLI 테스트로 확인했습니다.\n- **미확인**: native 도움말 일치 테스트는 통과가 아니라 건너뜀입니다. 이 환경에 native 바이너리와 cargo가 없습니다. 최종 관문이나 CI에서 `npm run test:native`로 확인해야 합니다.\n- **미실행**: 전체 검사 `npm run check`는 최종 관문에 맡겼습니다.\n- **범위 밖**: README와 `site/`에는 `gusta hyper` 언급이 아직 없습니다."
       }
     }
   ],
   "history": [
     {
-      "sequence": 89,
       "at": "2026-12-22T13:17:34.556Z",
       "type": "group",
       "group": "hyper",
@@ -558,10 +684,10 @@
           "maxPending": 12
         },
         "review": "risky"
-      }
+      },
+      "sequence": 1
     },
     {
-      "sequence": 90,
       "at": "2026-12-22T13:17:34.854Z",
       "type": "group",
       "group": "hyper",
@@ -569,10 +695,10 @@
       "status": "active",
       "changes": {
         "status": "active"
-      }
+      },
+      "sequence": 2
     },
     {
-      "sequence": 91,
       "at": "2026-12-22T13:17:56.601Z",
       "type": "group",
       "group": "hyper",
@@ -605,10 +731,10 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
-      }
+      },
+      "sequence": 3
     },
     {
-      "sequence": 92,
       "at": "2026-12-22T13:17:56.687Z",
       "type": "attempt",
       "group": "hyper",
@@ -631,10 +757,10 @@
         "status": "preparing",
         "createdAt": "2026-12-22T13:17:56.687Z",
         "startCommit": "a761ec563840dc57632a82072219810d21477b63"
-      }
+      },
+      "sequence": 4
     },
     {
-      "sequence": 93,
       "at": "2026-12-22T13:17:57.002Z",
       "type": "attempt",
       "group": "hyper",
@@ -644,10 +770,10 @@
       "status": "doing",
       "changes": {
         "status": "doing"
-      }
+      },
+      "sequence": 5
     },
     {
-      "sequence": 94,
       "at": "2026-12-22T13:18:01.899Z",
       "type": "attempt",
       "group": "hyper",
@@ -666,10 +792,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:18:01.899Z"
         }
-      }
+      },
+      "sequence": 6
     },
     {
-      "sequence": 95,
       "at": "2026-12-22T13:18:01.905Z",
       "type": "attempt",
       "group": "hyper",
@@ -688,10 +814,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:18:01.899Z"
         }
-      }
+      },
+      "sequence": 7
     },
     {
-      "sequence": 96,
       "at": "2026-12-22T13:18:01.973Z",
       "type": "attempt",
       "group": "hyper",
@@ -714,10 +840,10 @@
         "status": "preparing",
         "createdAt": "2026-12-22T13:18:01.973Z",
         "startCommit": "a761ec563840dc57632a82072219810d21477b63"
-      }
+      },
+      "sequence": 8
     },
     {
-      "sequence": 97,
       "at": "2026-12-22T13:18:02.297Z",
       "type": "attempt",
       "group": "hyper",
@@ -727,10 +853,10 @@
       "status": "doing",
       "changes": {
         "status": "doing"
-      }
+      },
+      "sequence": 9
     },
     {
-      "sequence": 98,
       "at": "2026-12-22T13:18:02.529Z",
       "type": "attempt",
       "group": "hyper",
@@ -749,10 +875,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:18:02.529Z"
         }
-      }
+      },
+      "sequence": 10
     },
     {
-      "sequence": 99,
       "at": "2026-12-22T13:18:02.534Z",
       "type": "attempt",
       "group": "hyper",
@@ -771,10 +897,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:18:02.529Z"
         }
-      }
+      },
+      "sequence": 11
     },
     {
-      "sequence": 100,
       "at": "2026-12-22T13:18:02.610Z",
       "type": "attempt",
       "group": "hyper",
@@ -797,10 +923,10 @@
         "status": "preparing",
         "createdAt": "2026-12-22T13:18:02.610Z",
         "startCommit": "a761ec563840dc57632a82072219810d21477b63"
-      }
+      },
+      "sequence": 12
     },
     {
-      "sequence": 101,
       "at": "2026-12-22T13:18:02.973Z",
       "type": "attempt",
       "group": "hyper",
@@ -810,10 +936,10 @@
       "status": "doing",
       "changes": {
         "status": "doing"
-      }
+      },
+      "sequence": 13
     },
     {
-      "sequence": 102,
       "at": "2026-12-22T13:18:03.182Z",
       "type": "attempt",
       "group": "hyper",
@@ -832,10 +958,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:18:03.182Z"
         }
-      }
+      },
+      "sequence": 14
     },
     {
-      "sequence": 103,
       "at": "2026-12-22T13:18:03.186Z",
       "type": "attempt",
       "group": "hyper",
@@ -854,10 +980,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:18:03.182Z"
         }
-      }
+      },
+      "sequence": 15
     },
     {
-      "sequence": 104,
       "at": "2026-12-22T13:19:10.503Z",
       "type": "attempt",
       "group": "hyper",
@@ -867,10 +993,10 @@
       "status": "committing",
       "changes": {
         "status": "committing"
-      }
+      },
+      "sequence": 16
     },
     {
-      "sequence": 105,
       "at": "2026-12-22T13:19:10.566Z",
       "type": "attempt",
       "group": "hyper",
@@ -881,10 +1007,10 @@
       "changes": {
         "status": "blocked",
         "reason": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
-      }
+      },
+      "sequence": 17
     },
     {
-      "sequence": 106,
       "at": "2026-12-22T13:19:10.571Z",
       "type": "attempt",
       "group": "hyper",
@@ -906,10 +1032,10 @@
           "error": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
           "summary": "클라이언트 패키지, 개발 전용 목 진입점, 패키징 검사와 워크플로 연결을 구현하고 태스크 결과에 기록했습니다. 타입 검사와 격리된 단위 테스트 1개가 통과했습니다. 빌드, 패키징 검사, 루트 전체 테스트 및 CI 실행은 공통 최종 관문으로 인계했습니다."
         }
-      }
+      },
+      "sequence": 18
     },
     {
-      "sequence": 107,
       "at": "2026-12-22T13:19:20.593Z",
       "type": "attempt",
       "group": "hyper",
@@ -919,10 +1045,10 @@
       "status": "committing",
       "changes": {
         "status": "committing"
-      }
+      },
+      "sequence": 19
     },
     {
-      "sequence": 108,
       "at": "2026-12-22T13:19:20.827Z",
       "type": "attempt",
       "group": "hyper",
@@ -933,10 +1059,10 @@
       "changes": {
         "status": "doing",
         "reason": null
-      }
+      },
+      "sequence": 20
     },
     {
-      "sequence": 109,
       "at": "2026-12-22T13:19:20.844Z",
       "type": "attempt",
       "group": "hyper",
@@ -946,10 +1072,10 @@
       "status": "verifying",
       "changes": {
         "status": "verifying"
-      }
+      },
+      "sequence": 21
     },
     {
-      "sequence": 110,
       "at": "2026-12-22T13:19:21.235Z",
       "type": "attempt",
       "group": "hyper",
@@ -992,10 +1118,10 @@
             "finishedAt": "2026-12-22T13:19:21.034Z"
           }
         ]
-      }
+      },
+      "sequence": 22
     },
     {
-      "sequence": 111,
       "at": "2026-12-22T13:19:21.238Z",
       "type": "attempt",
       "group": "hyper",
@@ -1017,10 +1143,10 @@
           "error": null,
           "summary": "T031 is done and left uncommitted for the host runner.\n\n- Added `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-preview-base` and `hyper-preview-limit` to `src/settings.mjs` with their defaults and validation.\n- Documented them under `## Settings` in the FORMAT template, refreshed the installed copies and added a test case.\n- The task-tier check passed: spec lint, `gusta check`, and 27 of 27 tests in the settings, context-budget and config-cli files. The full suite is left to the final gate.\n\nLimits, also recorded in the task result:\n- `spec/FORMAT.md` is unchanged. Its Settings section has older lines the project owns, and the sync logic did not add the new ones; I did not edit it by hand.\n- Later tasks must read these keys from global settings. The registry does not reject them in a project `spec/SETTINGS.md`.\n- `hyper-preview-base` accepts a host name only, not an IP address.\n- `0.0.0.0` and `::` are refused for host values."
         }
-      }
+      },
+      "sequence": 23
     },
     {
-      "sequence": 112,
       "at": "2026-12-22T13:19:21.560Z",
       "type": "attempt",
       "group": "hyper",
@@ -1039,10 +1165,10 @@
           "submissionId": "2ecb819d-8b74-4e48-843e-a109f54d3c02",
           "createdAt": "2026-12-22T13:19:21.560Z"
         }
-      }
+      },
+      "sequence": 24
     },
     {
-      "sequence": 113,
       "at": "2026-12-22T13:19:21.858Z",
       "type": "attempt",
       "group": "hyper",
@@ -1061,10 +1187,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:19:21.858Z"
         }
-      }
+      },
+      "sequence": 25
     },
     {
-      "sequence": 114,
       "at": "2026-12-22T13:19:21.861Z",
       "type": "attempt",
       "group": "hyper",
@@ -1083,10 +1209,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:19:21.858Z"
         }
-      }
+      },
+      "sequence": 26
     },
     {
-      "sequence": 115,
       "at": "2026-12-22T13:20:55.776Z",
       "type": "attempt",
       "group": "hyper",
@@ -1096,10 +1222,10 @@
       "status": "committing",
       "changes": {
         "status": "committing"
-      }
+      },
+      "sequence": 27
     },
     {
-      "sequence": 116,
       "at": "2026-12-22T13:20:56.047Z",
       "type": "attempt",
       "group": "hyper",
@@ -1110,10 +1236,10 @@
       "changes": {
         "status": "doing",
         "reason": null
-      }
+      },
+      "sequence": 28
     },
     {
-      "sequence": 117,
       "at": "2026-12-22T13:20:56.064Z",
       "type": "attempt",
       "group": "hyper",
@@ -1123,10 +1249,10 @@
       "status": "verifying",
       "changes": {
         "status": "verifying"
-      }
+      },
+      "sequence": 29
     },
     {
-      "sequence": 118,
       "at": "2026-12-22T13:20:56.487Z",
       "type": "attempt",
       "group": "hyper",
@@ -1171,10 +1297,10 @@
             "finishedAt": "2026-12-22T13:20:56.264Z"
           }
         ]
-      }
+      },
+      "sequence": 30
     },
     {
-      "sequence": 119,
       "at": "2026-12-22T13:20:56.490Z",
       "type": "attempt",
       "group": "hyper",
@@ -1196,10 +1322,10 @@
           "error": null,
           "summary": "T029 구현을 마쳤습니다. 공유 계약(`src/hyper-contract.json`, `src/hyper-contract.mjs`), 이벤트 저널, `gusta hyper` 진입점과 `callLocal`, `gusta agents accounts` 연결, 영어·한국어 도움말을 추가했습니다.\n\n검증: `vibe check --tier task`가 통과했습니다. lint, 새 테스트 10개, `test/orchestrator.test.mjs`의 도움말 사례가 포함됩니다.\n\n남은 한계:\n- `test/native.test.mjs`의 네이티브 일치 사례는 여기서 통과하지 못했습니다. Rust 도구가 없어 엔진을 빌드할 수 없으므로 작업 검사에서는 건너뛰었습니다. 배포된 0.24.3 엔진을 잠시 복사해 돌리면 도움말 비교 전에 `--version` 차이(0.24.3 대 0.24.7)로 실패합니다. 같은 엔진으로 `--help`만 따로 비교하니 두 언어 모두 JavaScript 출력과 바이트까지 같았고, 이를 근거로 해당 완료기준을 [v]로 표시했습니다. 최종 관문이나 CI가 새로 빌드한 엔진으로 이 사례를 돌려야 합니다.\n- 토큰 거절은 가짜 서버로 호출하는 쪽만 확인했습니다. 서버 쪽 거절은 T032 범위입니다.\n- `callLocal`은 태스크 지시대로 127.0.0.1만 씁니다. `hyper-bind`가 다른 주소만 열면 로컬 명령이 서버에 닿지 못하므로 T032에서 정해야 합니다.\n- `npm run check`는 실행하지 않았고 최종 관문에 맡깁니다."
         }
-      }
+      },
+      "sequence": 31
     },
     {
-      "sequence": 120,
       "at": "2026-12-22T13:20:56.926Z",
       "type": "attempt",
       "group": "hyper",
@@ -1218,10 +1344,10 @@
           "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
           "createdAt": "2026-12-22T13:20:56.926Z"
         }
-      }
+      },
+      "sequence": 32
     },
     {
-      "sequence": 121,
       "at": "2026-12-22T13:20:57.235Z",
       "type": "attempt",
       "group": "hyper",
@@ -1240,10 +1366,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:20:57.235Z"
         }
-      }
+      },
+      "sequence": 33
     },
     {
-      "sequence": 122,
       "at": "2026-12-22T13:20:57.239Z",
       "type": "attempt",
       "group": "hyper",
@@ -1262,10 +1388,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:20:57.235Z"
         }
-      }
+      },
+      "sequence": 34
     },
     {
-      "sequence": 123,
       "at": "2026-12-22T13:22:56.093Z",
       "type": "attempt",
       "group": "hyper",
@@ -1288,10 +1414,10 @@
           "createdAt": "2026-12-22T13:19:21.560Z",
           "finishedAt": "2026-12-22T13:22:56.093Z"
         }
-      }
+      },
+      "sequence": 35
     },
     {
-      "sequence": 124,
       "at": "2026-12-22T13:22:56.096Z",
       "type": "attempt",
       "group": "hyper",
@@ -1313,10 +1439,10 @@
           "error": null,
           "summary": "T031’s six settings, validation, FORMAT copies and lock update match the assigned acceptance and SSOT. The worker reports 27 targeted checks passing; the coordinator owns the final gate."
         }
-      }
+      },
+      "sequence": 36
     },
     {
-      "sequence": 125,
       "at": "2026-12-22T13:22:56.114Z",
       "type": "attempt",
       "group": "hyper",
@@ -1326,10 +1452,10 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
-      }
+      },
+      "sequence": 37
     },
     {
-      "sequence": 126,
       "at": "2026-12-22T13:23:00.270Z",
       "type": "attempt",
       "group": "hyper",
@@ -1345,10 +1471,10 @@
             "finishedAt": "2026-12-22T13:23:00.107Z"
           }
         ]
-      }
+      },
+      "sequence": 38
     },
     {
-      "sequence": 127,
       "at": "2026-12-22T13:23:00.474Z",
       "type": "attempt",
       "group": "hyper",
@@ -1360,10 +1486,10 @@
         "status": "integrated",
         "integratedCommit": "b99b9ba8cdd19022678dda00b43fa5605412a51e",
         "integratedAt": "2026-12-22T13:23:00.474Z"
-      }
+      },
+      "sequence": 39
     },
     {
-      "sequence": 128,
       "at": "2026-12-22T13:23:12.529Z",
       "type": "attempt",
       "group": "hyper",
@@ -1408,10 +1534,10 @@
           "createdAt": "2026-12-22T13:20:56.926Z",
           "finishedAt": "2026-12-22T13:23:12.529Z"
         }
-      }
+      },
+      "sequence": 40
     },
     {
-      "sequence": 129,
       "at": "2026-12-22T13:23:12.532Z",
       "type": "attempt",
       "group": "hyper",
@@ -1433,10 +1559,10 @@
           "error": null,
           "summary": "Commit cb99b2319857e6c16107dd0bd0f419973122949b needs changes: local control can expose its token, and journal failures can interrupt replay or live updates. The worker’s 10 focused tests passed; native parity with a fresh build and the full gate remain for the coordinator."
         }
-      }
+      },
+      "sequence": 41
     },
     {
-      "sequence": 130,
       "at": "2026-12-22T13:23:12.549Z",
       "type": "attempt",
       "group": "hyper",
@@ -1486,10 +1612,10 @@
             "invalidationReason": "correction assigned"
           }
         ]
-      }
+      },
+      "sequence": 42
     },
     {
-      "sequence": 131,
       "at": "2026-12-22T13:23:12.708Z",
       "type": "attempt",
       "group": "hyper",
@@ -1508,10 +1634,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:23:12.708Z"
         }
-      }
+      },
+      "sequence": 43
     },
     {
-      "sequence": 132,
       "at": "2026-12-22T13:23:12.712Z",
       "type": "attempt",
       "group": "hyper",
@@ -1530,10 +1656,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:23:12.708Z"
         }
-      }
+      },
+      "sequence": 44
     },
     {
-      "sequence": 133,
       "at": "2026-12-22T13:24:25.396Z",
       "type": "attempt",
       "group": "hyper",
@@ -1543,10 +1669,10 @@
       "status": "committing",
       "changes": {
         "status": "committing"
-      }
+      },
+      "sequence": 45
     },
     {
-      "sequence": 134,
       "at": "2026-12-22T13:24:25.637Z",
       "type": "attempt",
       "group": "hyper",
@@ -1557,10 +1683,10 @@
       "changes": {
         "status": "doing",
         "reason": null
-      }
+      },
+      "sequence": 46
     },
     {
-      "sequence": 135,
       "at": "2026-12-22T13:24:25.656Z",
       "type": "attempt",
       "group": "hyper",
@@ -1570,10 +1696,10 @@
       "status": "verifying",
       "changes": {
         "status": "verifying"
-      }
+      },
+      "sequence": 47
     },
     {
-      "sequence": 136,
       "at": "2026-12-22T13:24:26.049Z",
       "type": "attempt",
       "group": "hyper",
@@ -1619,10 +1745,10 @@
           }
         ],
         "verifiedCommit": "f25428e608c1ff9fe4dad91e82a66f61d967f556"
-      }
+      },
+      "sequence": 48
     },
     {
-      "sequence": 137,
       "at": "2026-12-22T13:24:26.051Z",
       "type": "attempt",
       "group": "hyper",
@@ -1644,10 +1770,10 @@
           "error": null,
           "summary": "T029 리뷰 지적 4건을 고치고 실패 경로마다 테스트를 더했습니다. lint와 해당 테스트 14개가 통과했습니다.\n\n- P1 토큰 노출: `callLocal`은 이제 서버 파일의 `control`에 적힌 실제 바인딩 주소로만 토큰을 보냅니다. 호스트 이름이나 와일드카드 주소면 요청을 보내지 않고 거절합니다. 바인딩 주소가 loopback이 아니고 같은 포트를 loopback의 다른 프로세스가 쓰는 경우를 가짜 fetch로 확인했습니다.\n- P2 회전 실패: 새 저널 파일은 첫 이벤트를 쓴 뒤에만 목록에 넣습니다. 쓰기가 실패해도 이전 이벤트를 다시 읽을 수 있고, 남은 반쪽 줄은 다음 쓰기 전에 지웁니다.\n- P2 삭제 실패: 오래된 파일을 지우지 못하면 경고만 하고 파일을 목록에 남겨 다음 추가 때 다시 시도합니다. 구독자 전달은 계속됩니다.\n- P2 구독자 예외: null이나 Symbol 등 어떤 값을 던져도 이후 이벤트가 순서대로 전달됩니다.\n\nT032에서 맞출 계약:\n- T029 구현 메모에는 \"loopback control port\"라고 적혀 있지만, T031의 `hyper-bind`는 다른 주소도 허용하므로 서버 파일의 주소를 따르게 했습니다.\n- T032는 `hyper-bind` 문자열이 아니라 `server.address()`의 IP와 포트를 `control`에 기록하고, 그 주소를 `Host`로 받아야 합니다. 이 내용은 `src/hyper-contract.mjs` 주석과 태스크 result에 적었습니다.\n\n남은 한계:\n- 실제 비-loopback 리스너와 서버 쪽 토큰 거절은 T032에서 확인해야 합니다.\n- 새로 빌드한 엔진으로 `test/native.test.mjs`의 일치 사례를 돌리는 일과 `npm run check`는 하지 않았고 최종 관문에 맡깁니다."
         }
-      }
+      },
+      "sequence": 49
     },
     {
-      "sequence": 138,
       "at": "2026-12-22T13:24:26.442Z",
       "type": "attempt",
       "group": "hyper",
@@ -1666,10 +1792,10 @@
           "submissionId": "ec6a7ac4-fbd5-46a6-ab30-737e1c18812b",
           "createdAt": "2026-12-22T13:24:26.442Z"
         }
-      }
+      },
+      "sequence": 50
     },
     {
-      "sequence": 139,
       "at": "2026-12-22T13:24:26.742Z",
       "type": "attempt",
       "group": "hyper",
@@ -1688,10 +1814,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:24:26.742Z"
         }
-      }
+      },
+      "sequence": 51
     },
     {
-      "sequence": 140,
       "at": "2026-12-22T13:24:26.746Z",
       "type": "attempt",
       "group": "hyper",
@@ -1710,10 +1836,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:24:26.742Z"
         }
-      }
+      },
+      "sequence": 52
     },
     {
-      "sequence": 141,
       "at": "2026-12-22T13:27:08.541Z",
       "type": "attempt",
       "group": "hyper",
@@ -1758,10 +1884,10 @@
           "createdAt": "2026-12-22T13:24:26.442Z",
           "finishedAt": "2026-12-22T13:27:08.541Z"
         }
-      }
+      },
+      "sequence": 53
     },
     {
-      "sequence": 142,
       "at": "2026-12-22T13:27:08.544Z",
       "type": "attempt",
       "group": "hyper",
@@ -1783,10 +1909,10 @@
           "error": null,
           "summary": "커밋 f25428e608c1ff9fe4dad91e82a66f61d967f556은 수정이 필요합니다. 작업자의 집중 테스트 14개는 통과했지만 인증 토큰 경로와 저널 복구 등에 결함이 남아 있습니다. 새 네이티브 빌드의 일치 검사와 최종 게이트는 조정자가 수행해야 합니다."
         }
-      }
+      },
+      "sequence": 54
     },
     {
-      "sequence": 143,
       "at": "2026-12-22T13:27:08.562Z",
       "type": "attempt",
       "group": "hyper",
@@ -1872,10 +1998,10 @@
             "invalidationReason": "correction assigned"
           }
         ]
-      }
+      },
+      "sequence": 55
     },
     {
-      "sequence": 144,
       "at": "2026-12-22T13:27:08.731Z",
       "type": "attempt",
       "group": "hyper",
@@ -1894,10 +2020,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:27:08.731Z"
         }
-      }
+      },
+      "sequence": 56
     },
     {
-      "sequence": 145,
       "at": "2026-12-22T13:27:08.736Z",
       "type": "attempt",
       "group": "hyper",
@@ -1916,10 +2042,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:27:08.731Z"
         }
-      }
+      },
+      "sequence": 57
     },
     {
-      "sequence": 146,
       "at": "2026-12-22T13:28:19.765Z",
       "type": "attempt",
       "group": "hyper",
@@ -1929,10 +2055,10 @@
       "status": "committing",
       "changes": {
         "status": "committing"
-      }
+      },
+      "sequence": 58
     },
     {
-      "sequence": 147,
       "at": "2026-12-22T13:28:20.001Z",
       "type": "attempt",
       "group": "hyper",
@@ -1943,10 +2069,10 @@
       "changes": {
         "status": "doing",
         "reason": null
-      }
+      },
+      "sequence": 59
     },
     {
-      "sequence": 148,
       "at": "2026-12-22T13:28:20.018Z",
       "type": "attempt",
       "group": "hyper",
@@ -1956,10 +2082,10 @@
       "status": "verifying",
       "changes": {
         "status": "verifying"
-      }
+      },
+      "sequence": 60
     },
     {
-      "sequence": 149,
       "at": "2026-12-22T13:28:20.466Z",
       "type": "attempt",
       "group": "hyper",
@@ -2004,10 +2130,10 @@
           }
         ],
         "verifiedCommit": "da4f6841786162c5350f941416f43c2c2e277d28"
-      }
+      },
+      "sequence": 61
     },
     {
-      "sequence": 150,
       "at": "2026-12-22T13:28:20.470Z",
       "type": "attempt",
       "group": "hyper",
@@ -2029,10 +2155,10 @@
           "error": null,
           "summary": "T029 2차 리뷰 지적 4건 중 코드 결함 3건을 고쳤습니다. 주소 계약 건은 코드가 두 기록 방식을 모두 받게 했고, 정본 문구 조정은 기획 조정자에게 넘깁니다. `vibe check --tier task`에서 lint와 해당 테스트 17개가 통과했습니다.\n\n- P1 프록시 토큰 노출: `callLocal`이 전역 fetch 대신 `node:http`로 제어 주소에 직접 연결합니다. 프록시 환경변수를 켠 별도 프로세스에서 실제 리스너로 확인했고, 프록시에는 요청이 가지 않았습니다. 같은 환경에서 전역 fetch는 프록시로 가는 것도 확인했습니다.\n- P2 실패한 이벤트 재생: `since`는 저장에 성공한 범위까지만 읽습니다. 개행 쓰기와 truncate가 함께 실패한 뒤 재시도해도 id 2는 재시도한 이벤트 하나뿐입니다.\n- P2 막힌 포트: 전역 fetch가 거절하는 포트(6000, 6667, 10080)도 호출할 수 있습니다. 세 포트 중 비어 있는 첫 포트에 실제 리스너를 띄워 확인했습니다.\n- P2 주소 계약: 서버 파일의 `control.host`가 IP든 호스트 이름이든 동작합니다. 이름은 서버가 바인딩할 때처럼 첫 번째로 조회된 주소만 씁니다. `localhost`는 실제 리스너로, 비루프백 주소는 가짜 전송으로만 확인했습니다.\n\n기획 조정자에게 인계:\n- T029 구현 메모의 \"loopback control port\" 문구는 T031이 허용하는 `hyper-bind` 값과 맞지 않습니다. 워커는 태스크 계약을 고칠 수 없어 result에 적어 두었습니다.\n- T032는 `server.address()`의 IP를 기록하는 편이 가장 정확하지만, `hyper-bind` 이름을 기록해도 로컬 명령은 동작합니다.\n\n남은 한계:\n- 실제 비루프백 리스너와 서버 쪽 토큰 거절은 T032에서 확인해야 합니다.\n- 새로 빌드한 엔진으로 `test/native.test.mjs`의 일치 사례를 돌리는 일과 `npm run check`는 하지 않았고 최종 관문에 맡깁니다."
         }
-      }
+      },
+      "sequence": 62
     },
     {
-      "sequence": 151,
       "at": "2026-12-22T13:28:20.861Z",
       "type": "attempt",
       "group": "hyper",
@@ -2051,10 +2177,10 @@
           "submissionId": "b5b449ed-0843-4da1-b673-044c6e398b0a",
           "createdAt": "2026-12-22T13:28:20.861Z"
         }
-      }
+      },
+      "sequence": 63
     },
     {
-      "sequence": 152,
       "at": "2026-12-22T13:28:21.162Z",
       "type": "attempt",
       "group": "hyper",
@@ -2073,10 +2199,10 @@
           "status": "starting",
           "startedAt": "2026-12-22T13:28:21.162Z"
         }
-      }
+      },
+      "sequence": 64
     },
     {
-      "sequence": 153,
       "at": "2026-12-22T13:28:21.165Z",
       "type": "attempt",
       "group": "hyper",
@@ -2095,10 +2221,10 @@
           "status": "running",
           "startedAt": "2026-12-22T13:28:21.162Z"
         }
-      }
+      },
+      "sequence": 65
     },
     {
-      "sequence": 154,
       "at": "2026-12-22T13:30:42.260Z",
       "type": "attempt",
       "group": "hyper",
@@ -2133,10 +2259,10 @@
           "createdAt": "2026-12-22T13:28:20.861Z",
           "finishedAt": "2026-12-22T13:30:42.260Z"
         }
-      }
+      },
+      "sequence": 66
     },
     {
-      "sequence": 155,
       "at": "2026-12-22T13:30:42.264Z",
       "type": "attempt",
       "group": "hyper",
@@ -2158,10 +2284,10 @@
           "error": null,
           "summary": "T029 커밋 da4f6841786162c5350f941416f43c2c2e277d28은 토큰 노출과 저널 복구 결함 때문에 수정이 필요합니다. 작업자가 기록한 집중 테스트 17개는 통과했습니다. 새 네이티브 빌드의 일치 검사와 최종 관문은 조정자에게 남습니다."
         }
-      }
+      },
+      "sequence": 67
     },
     {
-      "sequence": 156,
       "at": "2026-12-22T13:30:42.281Z",
       "type": "attempt",
       "group": "hyper",
@@ -2273,10 +2399,10 @@
             "invalidationReason": "correction assigned"
           }
         ]
-      }
+      },
+      "sequence": 68
     },
     {
-      "sequence": 157,
       "at": "2026-12-22T13:30:42.284Z",
       "type": "attempt",
       "group": "hyper",
@@ -2287,10 +2413,10 @@
       "changes": {
         "status": "blocked",
         "reason": "worker retry limit; inspect review findings"
-      }
+      },
+      "sequence": 69
     },
     {
-      "sequence": 158,
       "at": "2026-12-22T13:30:42.757Z",
       "type": "attempt",
       "group": "hyper",
@@ -2300,10 +2426,10 @@
       "status": "cleaning",
       "changes": {
         "status": "cleaning"
-      }
+      },
+      "sequence": 70
     },
     {
-      "sequence": 159,
       "at": "2026-12-22T13:30:43.124Z",
       "type": "attempt",
       "group": "hyper",
@@ -2314,10 +2440,10 @@
       "changes": {
         "status": "integrated",
         "cleanedAt": "2026-12-22T13:30:43.124Z"
-      }
+      },
+      "sequence": 71
     },
     {
-      "sequence": 160,
       "at": "2026-12-22T13:30:43.128Z",
       "type": "group",
       "group": "hyper",
@@ -2365,6 +2491,729 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      },
+      "sequence": 72
+    },
+    {
+      "sequence": 73,
+      "at": "2026-12-22T13:53:41.902Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 74,
+      "at": "2026-12-22T13:53:42.021Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 75,
+      "at": "2026-12-22T13:53:42.267Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "d03a701014e8ac4d078cec168d6c6a072e76ad36",
+        "submittedBase": "2c2163bc38bfd4152c5cd33e4a9fd8d4d470f317",
+        "submissionId": "94cc0929-7e38-480d-bbb6-3c3f022cd9a2",
+        "submittedAt": "2026-12-22T13:53:42.267Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "3700 changed lines (limit 300)"
+          ],
+          "lines": 3700,
+          "files": 19
+        },
+        "steps": [
+          {
+            "taskId": "T030",
+            "commit": "d03a701014e8ac4d078cec168d6c6a072e76ad36",
+            "at": "2026-12-22T13:53:42.228Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:53:42.079Z",
+                "finishedAt": "2026-12-22T13:53:42.167Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:53:42.079Z",
+            "finishedAt": "2026-12-22T13:53:42.167Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 76,
+      "at": "2026-12-22T13:53:44.399Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "blocked",
+      "status": "released",
+      "changes": {
+        "status": "released",
+        "reason": "local endpoint contract fixed in planning; new attempt",
+        "releasedAt": "2026-12-22T13:53:44.399Z"
+      }
+    },
+    {
+      "sequence": 77,
+      "at": "2026-12-22T13:53:57.340Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T13:53:57.336Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 78,
+      "at": "2026-12-22T13:53:57.395Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+        "group": "hyper",
+        "taskId": "T029",
+        "tasks": [
+          "T029"
+        ],
+        "lane": null,
+        "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1",
+        "contributors": [
+          "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T13:53:57.395Z",
+        "startCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4"
+      }
+    },
+    {
+      "sequence": 79,
+      "at": "2026-12-22T13:53:57.660Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 80,
+      "at": "2026-12-22T13:53:58.401Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a56647b4-e36d-490c-bb60-bdab04a972f9",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:53:58.401Z"
+        }
+      }
+    },
+    {
+      "sequence": 81,
+      "at": "2026-12-22T13:53:58.416Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a56647b4-e36d-490c-bb60-bdab04a972f9",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T13:53:58.401Z"
+        }
+      }
+    },
+    {
+      "sequence": 82,
+      "at": "2026-12-22T13:53:58.664Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "2f3570db-f6e8-411a-ac20-bc37ee19f603",
+          "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/reviewer-1",
+          "status": "reviewing",
+          "commit": "d03a701014e8ac4d078cec168d6c6a072e76ad36",
+          "baseCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+          "submissionId": "94cc0929-7e38-480d-bbb6-3c3f022cd9a2",
+          "createdAt": "2026-12-22T13:53:58.664Z"
+        }
+      }
+    },
+    {
+      "sequence": 83,
+      "at": "2026-12-22T13:53:58.908Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "63bdaf0c-f841-443c-88a4-5a4c1dcd34ba",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:53:58.908Z"
+        }
+      }
+    },
+    {
+      "sequence": 84,
+      "at": "2026-12-22T13:53:58.918Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "63bdaf0c-f841-443c-88a4-5a4c1dcd34ba",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T13:53:58.908Z"
+        }
+      }
+    },
+    {
+      "sequence": 85,
+      "at": "2026-12-22T13:55:12.046Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T030 (d03a701 against base 9a65ad9) meets its four acceptance items on reading and on the worker's evidence, but the `@contract` alias is only half set up. Vite resolves it, `tsc` does not, so the first client import of it will fail `check`.\n\n- **Large-diff risk:** most of the 3700 lines are the lockfile and the mock layer. The mock sources show no difference from `origin/sketch/hyper-orchestrator`.\n- **Mock isolation:** `MockApp` is loaded only in DEV. A search of the worker's built JS found none of the mock strings I checked, and no source map reference.\n- **Workflows and packaging:** CI reaches `build:hyper` through `npm run check`, and the release `publish` job builds before `pack:check --release`.\n- **Not run here:** I ran no build or tests in this review. The full suite and the first CI and release runs are still for the final gate.",
+        "review": {
+          "id": "2f3570db-f6e8-411a-ac20-bc37ee19f603",
+          "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T030 (d03a701 against base 9a65ad9) meets its four acceptance items on reading and on the worker's evidence, but the `@contract` alias is only half set up. Vite resolves it, `tsc` does not, so the first client import of it will fail `check`.\n\n- **Large-diff risk:** most of the 3700 lines are the lockfile and the mock layer. The mock sources show no difference from `origin/sketch/hyper-orchestrator`.\n- **Mock isolation:** `MockApp` is loaded only in DEV. A search of the worker's built JS found none of the mock strings I checked, and no source map reference.\n- **Workflows and packaging:** CI reaches `build:hyper` through `npm run check`, and the release `publish` job builds before `pack:check --release`.\n- **Not run here:** I ran no build or tests in this review. The full suite and the first CI and release runs are still for the final gate.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "hyper/tsconfig.json:2 (T030)",
+              "message": "`hyper/vite.config.ts` defines the `@contract` alias, but `tsconfig.json` has no matching `paths` entry. `resolveJsonModule` alone does not resolve the alias.\n\nReproduce: once T029's `src/hyper-contract.json` exists, add `import contract from '@contract'` to a file under `hyper/src` and run `npm --prefix hyper run check`. `tsc --noEmit` should fail with TS2307 (cannot find module), although Vite and Vitest resolve the import. This comes from reading the config; I did not run it.\n\nImpact: T040 is told to take typed data from `@contract`, and its touches (`hyper/src`, `hyper/public`, `hyper/index.html`) do not include `tsconfig.json`.\n\nFix: add `\"paths\": { \"@contract\": [\"../src/hyper-contract.json\"] }` to `compilerOptions`. Verify with an import of `@contract` that passes `npm --prefix hyper run check`, using a temporary JSON file if T029 has not landed."
+            },
+            {
+              "priority": "P3",
+              "where": "package.json:26, hyper/package.json, CONTRIBUTING.md:77 (T030)",
+              "message": "`npm run check` and `release:check` now build the client, which needs a newer Node than the documented Node.js 20+. The locked versions declare: `vitest` ^22.12.0 || ^24.0.0 || >=26.0.0, and `jsdom` ^22.22.2 || ^24.15.0 || >=26.0.0.\n\nCI and release use Node 24, and installing the published CLI is unaffected. A contributor on Node 20 or an older 22 or 24 can expect the root check to fail. Consider stating the client's Node requirement in CONTRIBUTING.md or in `engines` in `hyper/package.json`."
+            }
+          ],
+          "commit": "d03a701014e8ac4d078cec168d6c6a072e76ad36",
+          "baseCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+          "submissionId": "94cc0929-7e38-480d-bbb6-3c3f022cd9a2",
+          "createdAt": "2026-12-22T13:53:58.664Z",
+          "finishedAt": "2026-12-22T13:55:12.046Z"
+        }
+      }
+    },
+    {
+      "sequence": 86,
+      "at": "2026-12-22T13:55:12.049Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "63bdaf0c-f841-443c-88a4-5a4c1dcd34ba",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:53:58.908Z",
+          "finishedAt": "2026-12-22T13:55:12.049Z",
+          "error": null,
+          "summary": "T030 (d03a701 against base 9a65ad9) meets its four acceptance items on reading and on the worker's evidence, but the `@contract` alias is only half set up. Vite resolves it, `tsc` does not, so the first client import of it will fail `check`.\n\n- **Large-diff risk:** most of the 3700 lines are the lockfile and the mock layer. The mock sources show no difference from `origin/sketch/hyper-orchestrator`.\n- **Mock isolation:** `MockApp` is loaded only in DEV. A search of the worker's built JS found none of the mock strings I checked, and no source map reference.\n- **Workflows and packaging:** CI reaches `build:hyper` through `npm run check`, and the release `publish` job builds before `pack:check --release`.\n- **Not run here:** I ran no build or tests in this review. The full suite and the first CI and release runs are still for the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 87,
+      "at": "2026-12-22T13:55:12.060Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-2",
+        "contributors": [
+          "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3",
+          "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/worker-2"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "2f3570db-f6e8-411a-ac20-bc37ee19f603",
+            "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T030 (d03a701 against base 9a65ad9) meets its four acceptance items on reading and on the worker's evidence, but the `@contract` alias is only half set up. Vite resolves it, `tsc` does not, so the first client import of it will fail `check`.\n\n- **Large-diff risk:** most of the 3700 lines are the lockfile and the mock layer. The mock sources show no difference from `origin/sketch/hyper-orchestrator`.\n- **Mock isolation:** `MockApp` is loaded only in DEV. A search of the worker's built JS found none of the mock strings I checked, and no source map reference.\n- **Workflows and packaging:** CI reaches `build:hyper` through `npm run check`, and the release `publish` job builds before `pack:check --release`.\n- **Not run here:** I ran no build or tests in this review. The full suite and the first CI and release runs are still for the final gate.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "hyper/tsconfig.json:2 (T030)",
+                "message": "`hyper/vite.config.ts` defines the `@contract` alias, but `tsconfig.json` has no matching `paths` entry. `resolveJsonModule` alone does not resolve the alias.\n\nReproduce: once T029's `src/hyper-contract.json` exists, add `import contract from '@contract'` to a file under `hyper/src` and run `npm --prefix hyper run check`. `tsc --noEmit` should fail with TS2307 (cannot find module), although Vite and Vitest resolve the import. This comes from reading the config; I did not run it.\n\nImpact: T040 is told to take typed data from `@contract`, and its touches (`hyper/src`, `hyper/public`, `hyper/index.html`) do not include `tsconfig.json`.\n\nFix: add `\"paths\": { \"@contract\": [\"../src/hyper-contract.json\"] }` to `compilerOptions`. Verify with an import of `@contract` that passes `npm --prefix hyper run check`, using a temporary JSON file if T029 has not landed."
+              },
+              {
+                "priority": "P3",
+                "where": "package.json:26, hyper/package.json, CONTRIBUTING.md:77 (T030)",
+                "message": "`npm run check` and `release:check` now build the client, which needs a newer Node than the documented Node.js 20+. The locked versions declare: `vitest` ^22.12.0 || ^24.0.0 || >=26.0.0, and `jsdom` ^22.22.2 || ^24.15.0 || >=26.0.0.\n\nCI and release use Node 24, and installing the published CLI is unaffected. A contributor on Node 20 or an older 22 or 24 can expect the root check to fail. Consider stating the client's Node requirement in CONTRIBUTING.md or in `engines` in `hyper/package.json`."
+              }
+            ],
+            "commit": "d03a701014e8ac4d078cec168d6c6a072e76ad36",
+            "baseCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+            "submissionId": "94cc0929-7e38-480d-bbb6-3c3f022cd9a2",
+            "createdAt": "2026-12-22T13:53:58.664Z",
+            "finishedAt": "2026-12-22T13:55:12.046Z",
+            "invalidatedAt": "2026-12-22T13:55:12.060Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 88,
+      "at": "2026-12-22T13:55:12.161Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6b26f479-0ba5-4f59-83b2-0b9495a6f6a5",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:55:12.161Z"
+        }
+      }
+    },
+    {
+      "sequence": 89,
+      "at": "2026-12-22T13:55:12.167Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6b26f479-0ba5-4f59-83b2-0b9495a6f6a5",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T13:55:12.161Z"
+        }
+      }
+    },
+    {
+      "sequence": 90,
+      "at": "2026-12-22T13:56:01.347Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 91,
+      "at": "2026-12-22T13:56:01.381Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
+      }
+    },
+    {
+      "sequence": 92,
+      "at": "2026-12-22T13:56:01.386Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "a56647b4-e36d-490c-bb60-bdab04a972f9",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:53:58.401Z",
+          "finishedAt": "2026-12-22T13:56:01.386Z",
+          "error": "T029: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+          "summary": "T029의 hyper 계약, 이벤트 저널, `callLocal`, `gusta hyper`와 `gusta agents accounts` 진입점을 구현했습니다. acceptance 6개 중 5개를 충족했고, 도움말 항목 하나는 미체크로 남겼습니다.\n\n- **구현**: 이전 시도(da4f684)를 바탕으로 했습니다. `callLocal`에서 dns 조회를 없애고, 서버 파일에 기록된 IP 리터럴과 포트에만 토큰을 보냅니다. 저널은 새 파일을 임시 이름으로 쓴 뒤 rename하고, append는 줄바꿈으로 확정합니다. 그래서 정리까지 실패해도 실패한 이벤트가 재생되지 않습니다.\n- **검증**: `vibe check --tier task`가 통과했습니다. 내용은 spec lint, hyper 테스트 30개, orchestrator 도움말 테스트 1개입니다. `gusta --help`가 두 언어에서 `hyper`를 보여 주는 것도 CLI 테스트로 확인했습니다.\n- **미확인**: native 도움말 일치 테스트는 통과가 아니라 건너뜀입니다. 이 환경에 native 바이너리와 cargo가 없습니다. 최종 관문이나 CI에서 `npm run test:native`로 확인해야 합니다.\n- **미실행**: 전체 검사 `npm run check`는 최종 관문에 맡겼습니다.\n- **범위 밖**: README와 `site/`에는 `gusta hyper` 언급이 아직 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 93,
+      "at": "2026-12-22T13:56:04.847Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 94,
+      "at": "2026-12-22T13:56:04.980Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 95,
+      "at": "2026-12-22T13:56:04.993Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 96,
+      "at": "2026-12-22T13:56:05.270Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+        "submissionId": "e07d8051-4f7c-4ed2-8673-efaee3f35ecb",
+        "submittedAt": "2026-12-22T13:56:05.270Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "3711 changed lines (limit 300)",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 3711,
+          "files": 19
+        },
+        "steps": [
+          {
+            "taskId": "T030",
+            "commit": "7761df179bc1bfbb6c59399d6564f701db695840",
+            "at": "2026-12-22T13:56:05.227Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:56:05.058Z",
+                "finishedAt": "2026-12-22T13:56:05.155Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:56:05.058Z",
+            "finishedAt": "2026-12-22T13:56:05.155Z"
+          }
+        ],
+        "verifiedCommit": "7761df179bc1bfbb6c59399d6564f701db695840"
+      }
+    },
+    {
+      "sequence": 97,
+      "at": "2026-12-22T13:56:05.273Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "6b26f479-0ba5-4f59-83b2-0b9495a6f6a5",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:55:12.161Z",
+          "finishedAt": "2026-12-22T13:56:05.273Z",
+          "error": null,
+          "summary": "TypeScript의 @contract 경로를 추가하고 클라이언트 개발에 필요한 Node 버전을 명시했습니다. 임시 계약 JSON과 import를 사용한 TypeScript 검사, lint 및 격리된 jsdom 단위 테스트가 통과했습니다. 수정 후 빌드와 전체 스위트, 통합 및 CI 검증은 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 98,
+      "at": "2026-12-22T13:56:05.536Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "b0de4d9b-b30c-4a86-803f-11314dbde09e",
+          "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/reviewer-1",
+          "status": "reviewing",
+          "commit": "7761df179bc1bfbb6c59399d6564f701db695840",
+          "baseCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+          "submissionId": "e07d8051-4f7c-4ed2-8673-efaee3f35ecb",
+          "createdAt": "2026-12-22T13:56:05.536Z"
+        }
+      }
+    },
+    {
+      "sequence": 99,
+      "at": "2026-12-22T13:56:05.753Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "6dad36a6-542c-46a9-a9cd-30ac27f70119",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:56:05.753Z"
+        }
+      }
+    },
+    {
+      "sequence": 100,
+      "at": "2026-12-22T13:56:05.760Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "6dad36a6-542c-46a9-a9cd-30ac27f70119",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T13:56:05.753Z"
+        }
+      }
+    },
+    {
+      "sequence": 101,
+      "at": "2026-12-22T13:56:51.719Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "b0de4d9b-b30c-4a86-803f-11314dbde09e",
+          "owner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T030 (7761df1 against base 9a65ad9) is approved. Both findings from the previous review are addressed.\n\n- **`@contract` alias:** `tsconfig.json` now has the matching `paths` entry. The worker log shows `tsc --noEmit` passing with a temporary contract JSON and an alias import, and the temporary files are not in this checkout.\n- **Node requirement:** `hyper/package.json` and the lockfile now declare it in `engines`.\n- **Large diff:** most of it is the lockfile and the mock layer. The mock data, engine, hooks and types files do not differ from `origin/sketch/hyper-orchestrator`. Lock entries without their own registry URL and hash are nested entries under the Tailwind wasm package (first six checked). The only package with an install script is `fsevents`.\n- **Acceptance:** the package scripts, pack guards, `.gitignore` and release workflow match the task. CI builds the client through `npm run check`.\n\nI ran no build or tests in this review. The build, pack check and root test listing rest on the worker's record from before the correction. The correction only changes `tsconfig.json`, `engines` and the task result. The build after the correction, the full suite and the first CI and release runs are left to the final gate.",
+          "findings": [],
+          "commit": "7761df179bc1bfbb6c59399d6564f701db695840",
+          "baseCommit": "9a65ad96f1f4c0d31e9a906352d099c2a8a3dfb4",
+          "submissionId": "e07d8051-4f7c-4ed2-8673-efaee3f35ecb",
+          "createdAt": "2026-12-22T13:56:05.536Z",
+          "finishedAt": "2026-12-22T13:56:51.718Z"
+        }
+      }
+    },
+    {
+      "sequence": 102,
+      "at": "2026-12-22T13:56:51.722Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "6dad36a6-542c-46a9-a9cd-30ac27f70119",
+          "runner": "82cf96fe-8c6c-4613-b626-f3a0ff3b3647",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:56:05.753Z",
+          "finishedAt": "2026-12-22T13:56:51.722Z",
+          "error": null,
+          "summary": "T030 (7761df1 against base 9a65ad9) is approved. Both findings from the previous review are addressed.\n\n- **`@contract` alias:** `tsconfig.json` now has the matching `paths` entry. The worker log shows `tsc --noEmit` passing with a temporary contract JSON and an alias import, and the temporary files are not in this checkout.\n- **Node requirement:** `hyper/package.json` and the lockfile now declare it in `engines`.\n- **Large diff:** most of it is the lockfile and the mock layer. The mock data, engine, hooks and types files do not differ from `origin/sketch/hyper-orchestrator`. Lock entries without their own registry URL and hash are nested entries under the Tailwind wasm package (first six checked). The only package with an install script is `fsevents`.\n- **Acceptance:** the package scripts, pack guards, `.gitignore` and release workflow match the task. CI builds the client through `npm run check`.\n\nI ran no build or tests in this review. The build, pack check and root test listing rest on the worker's record from before the correction. The correction only changes `tsconfig.json`, `engines` and the task result. The build after the correction, the full suite and the first CI and release runs are left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 103,
+      "at": "2026-12-22T13:56:51.735Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

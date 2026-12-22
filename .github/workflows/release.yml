@@ -119,6 +119,7 @@ jobs:
           chmod 755 bin/native/darwin-{arm64,x64}/gusta
           npm run build:native
           node --test test/native.test.mjs
+          npm run build:hyper
           npm run pack:check -- --release
       - name: Reject an empty skill release
         # CI permits an empty development snapshot; publication still requires
