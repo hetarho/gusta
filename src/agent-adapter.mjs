@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import os from 'node:os'
+import { accountEnvironment } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
@@ -352,8 +353,9 @@ const SHORT_CACHE = new Set(['reviewer'])
 // The environment one provider session starts with. CLAUDE_CODE_EFFORT_LEVEL outranks --effort, so a
 // routed Claude session sets it too: a value the user exported cannot change what the CLI chose.
 // A cache lifetime the user exported is kept: it follows their billing, which the CLI cannot see.
-export function providerEnvironment(provider, env, effort = null, role = null) {
-  const childEnv = provider === 'agy' ? agyEnvironment(env) : { ...env }
+export function providerEnvironment(provider, env, effort = null, role = null, account) {
+  const selected = accountEnvironment(provider, account, env)
+  const childEnv = provider === 'agy' ? agyEnvironment(selected) : selected
   // The provider is an independent foreground run, not a nested interactive session.
   delete childEnv.CLAUDECODE
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
@@ -414,7 +416,8 @@ function checked(role, value, salvage = false) {
 
 // flags: the caller's providerFlags answer; none by default (this never probes the CLI).
 // model·effort: the route the host chose (null: the CLI's own setting).
-export async function executeAgentAdapter({ provider, model, effort = null, job, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, signal }) {
+export async function executeAgentAdapter({ provider, model, effort = null, job, account = job.route?.account ?? job.account, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, signal }) {
+  const childEnv = providerEnvironment(provider, env, effort, job.role, account)
   const { usageMeasurement, ...promptJob } = job
   const agy = provider === 'agy'
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()
@@ -435,7 +438,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     const launch = async (input, resume, timeoutMs) => {
       // job.headlessMcp is the host's SETTINGS value; a job without one is isolated.
       const args = providerArguments(provider, job.role, files, model, { allowTools: WRITES.includes(job.role) ? job.allowTools ?? [] : [], resume, session: resume ? null : session, permissionMode: job.permissionMode ?? 'acceptEdits', flags, headlessMcp: job.headlessMcp ?? 'isolate', effort })
-      const child = spawn(provider, args, { cwd: job.workspace, env: providerEnvironment(provider, env, effort, job.role), shell: false, stdio: ['pipe', 'pipe', 'pipe'] })
+      const child = spawn(provider, args, { cwd: job.workspace, env: childEnv, shell: false, stdio: ['pipe', 'pipe', 'pipe'] })
       let partial = '', answer = '', last = '', events = '', errorOutput = '', tooLarge = false, interrupted = false, timedOut = false, forced, agyResult = null
       // Claude keeps only the last result event (or a lone envelope line) in memory; every event
       // already went to the log as it arrived, so a long session does not grow the buffer. The few

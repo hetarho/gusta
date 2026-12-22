@@ -72,7 +72,7 @@ const claudeInput = (prompt, images) => JSON.stringify({ type: 'user', message: 
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-export function cliCoordinator({ root, provider, model, access = 'plan', skill, instructions, env, progress, onPlan, language }) {
+export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, language }) {
   const t = translator(language)
   const claude = provider === 'claude'
   const agy = provider === 'agy'
@@ -139,7 +139,7 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
           'exec', ...(resume ? ['resume', resume] : []), ...(attached?.files.flatMap(file => ['--image', file]) ?? []),
           ...(bypass ? ['--dangerously-bypass-approvals-and-sandbox'] : []),
           '--skip-git-repo-check', '--json', ...selection, '-']
-    const childEnv = providerEnvironment(provider, env)
+    const childEnv = providerEnvironment(provider, env, null, null, account)
     if (tracker) childEnv.GUSTA_CHAT_PROGRESS = tracker.directory
     else delete childEnv.GUSTA_CHAT_PROGRESS
     if (yammy) {

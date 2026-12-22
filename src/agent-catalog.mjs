@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { parseArgs, promisify } from 'node:util'
+import { accountEnvironment, accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
@@ -124,13 +125,33 @@ async function run(command, args, { env, cwd }) {
   }
 }
 
+const AUTH_PROBES = {
+  async claude(call) { return parseClaudeAuth(await call('claude', ['auth', 'status', '--json'])) },
+  async codex(call) { return parseCodexLogin(await call('codex', ['login', 'status'])) },
+  // Its text contains the account identity. Only inspect the exit status.
+  async agy(call) {
+    const login = await call('agy', ['login', '--status'])
+    return { loggedIn: login.code === 0 ? true : login.code === 1 && !login.timedOut ? false : null }
+  },
+}
+
+function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), entries, call = run } = {}) {
+  const selected = accountEnvironment(tool, account, env, entries)
+  const childEnv = tool === 'agy' ? agyEnvironment(selected) : selected
+  return (command, args) => call(command, args, { env: childEnv, cwd })
+}
+
+export async function accountSignIn(tool, account, options) {
+  return (await AUTH_PROBES[tool](accountRunner(tool, account, options))).loggedIn
+}
+
 const PROBES = {
   async claude(call) {
     const version = await call('claude', ['--version'])
     if (version.missing) return { installed: false }
-    const [help, auth] = await Promise.all([call('claude', ['--help']), call('claude', ['auth', 'status', '--json'])])
+    const [help, auth] = await Promise.all([call('claude', ['--help']), AUTH_PROBES.claude(call)])
     const parsed = help.code === 0 ? parseClaudeHelp(help.stdout) : { efforts: [], aliases: [] }
-    const entry = { installed: true, version: version.stdout.trim() || null, ...parseClaudeAuth(auth) }
+    const entry = { installed: true, version: version.stdout.trim() || null, ...auth }
     if (!parsed.efforts.length) return { ...entry, error: 'help-unparsed', models: [] }
     const aliases = [...new Set([...Object.keys(TIERS.claude), ...parsed.aliases])]
     // Each alias takes every --effort level; a model below a level runs at its highest one (the CLI's rule).
@@ -139,8 +160,8 @@ const PROBES = {
   async codex(call) {
     const version = await call('codex', ['--version'])
     if (version.missing) return { installed: false }
-    const [models, login] = await Promise.all([call('codex', ['debug', 'models', '--bundled']), call('codex', ['login', 'status'])])
-    const entry = { installed: true, version: version.stdout.trim() || null, ...parseCodexLogin(login) }
+    const [models, login] = await Promise.all([call('codex', ['debug', 'models', '--bundled']), AUTH_PROBES.codex(call)])
+    const entry = { installed: true, version: version.stdout.trim() || null, ...login }
     try {
       if (models.code !== 0) throw new Error('exit')
       return { ...entry, models: parseCodexModels(models.stdout) }
@@ -150,8 +171,8 @@ const PROBES = {
   async agy(call) {
     const version = await call('agy', ['--version'])
     if (version.missing) return { installed: false }
-    const [models, login] = await Promise.all([call('agy', ['models']), call('agy', ['login', '--status'])])
-    const entry = { installed: true, version: version.stdout.trim() || null, loggedIn: login.code === 0 ? true : login.code === 1 ? false : null }
+    const [models, login] = await Promise.all([call('agy', ['models']), AUTH_PROBES.agy(call)])
+    const entry = { installed: true, version: version.stdout.trim() || null, ...login }
     const parsed = models.code === 0 ? parseAgyModels(models.stdout) : []
     return parsed.length ? { ...entry, models: parsed } : { ...entry, error: 'models-unavailable', models: [] }
   },
@@ -171,7 +192,7 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))
     const status = !probe.installed ? 'not-installed' : probe.error ? 'unknown' : 'ok'
     return { tool, installed: Boolean(probe.installed), version: probe.version ?? null, loggedIn: probe.installed ? probe.loggedIn ?? null : false,
-      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), models, ...(probe.error ? { error: probe.error } : {}) }
+      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), models, ...(probe.accounts ? { accounts: probe.accounts } : {}), ...(probe.error ? { error: probe.error } : {}) }
   })
   const slots = new Map()
   for (const entry of tools.filter((item) => item.status === 'ok')) {
@@ -197,13 +218,20 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
   return { tools, options, minContext, contextUnknown, conversation, permission }
 }
 
-// gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS policy text;
+// gusta agents [--json]. deps.call(command, args, { env, cwd }) replaces the CLI runner; deps.agents the SETTINGS policy text;
 // deps.limits() the clone's limits.json read.
 export async function agentCatalog(options = {}, deps = {}) {
-  const env = options.env ?? process.env, cwd = options.targetRoot ?? process.cwd()
-  const call = deps.call ?? ((command, args) => run(command, args, { env: command === 'agy' ? agyEnvironment(env) : env, cwd }))
+  const entries = (deps.accounts ?? accounts)()
+  const cwd = options.targetRoot ?? process.cwd()
+  const scope = { env: options.env, cwd, entries, call: deps.call }
   const policy = deps.agents !== undefined ? resolvePolicy({ agents: deps.agents, route: deps.route }) : policyFromSettings((await readSettings(options)).settings)
-  const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => [tool, await PROBES[tool](call)])))
+  const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => {
+    const probe = await PROBES[tool](accountRunner(tool, DEFAULT_ACCOUNT, scope))
+    const named = await Promise.all(entries.filter(entry => entry.tool === tool).map(async ({ label }) => ({
+      label, loggedIn: probe.installed ? await accountSignIn(tool, label, scope) : false,
+    })))
+    return [tool, { ...probe, accounts: [{ label: DEFAULT_ACCOUNT, loggedIn: probe.installed ? probe.loggedIn ?? null : false }, ...named] }]
+  })))
   const readHeld = deps.limits ?? (async () => { const runtime = await limitsRuntime(cwd); return runtime ? readLimits(runtime) : null })
   return { schemaVersion: 1, modelRequests: 0, agents: policy.tools, policy, ...buildCatalog(probes, policy.tools, { limits: await readHeld(), now: deps.now?.() }) }
 }
