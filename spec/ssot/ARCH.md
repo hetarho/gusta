@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r7 | Development and verification rules for the GUSTA kit.
+> r8 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -14,7 +14,7 @@ gusta-first: [1, 3, 5]
   - supported-app-versions: VS Code ^1.106.0 for the extension
   - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
-  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host (distribution, CPU architecture) and Android Chrome version: unresolved until checked.
+  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Android Chrome version: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
@@ -89,6 +89,7 @@ gusta-first: [1, 3, 5]
   - Web client stack: React and TypeScript built with Vite, Tailwind CSS for styling and Motion for animation. Further UI libraries stay inside `hyper/`.
 
 ## chg
+- r8 261222 ARCH-1✎ Hyper orchestrator host baseline: unresolved → Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1, Git 2.53.0.
 - r7 261222 ARCH-2✎ ARCH-5✎ ARCH-17✎ Shared Chat view without a build step → separate React web client in `hyper/`, built with Vite, Tailwind CSS and Motion. No web client folder → `hyper/` package. Verification gains the client check.
 - r6 261222 ARCH-1✎ ARCH-15✎ ARCH-16+ ARCH-17+ No supported browser → Android Chrome for the hyper orchestrator's web client, and an always-on Linux host joins the platforms. Interpretation excludes tools → tools and accounts. Several signed-in accounts per tool. The hyper orchestrator shares the Chat engine and view.
 - r5 261222 ARCH-9✎ ARCH-10✎ ARCH-12+ ARCH-13+ ARCH-14+ ARCH-15+ Click-ordered agents sheet → natural-language agents policy saved through the coordinator. One session per Chat, a Yammy background lock and settings changed on the user's ask.
