@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { isIP } from 'node:net'
 import { SkillPackageError } from './errors.mjs'
 import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -64,6 +65,14 @@ function notRunning(t) {
   return error
 }
 
+// The bound address of the control listener. Another process can hold the same port on any other address,
+// and a name could resolve to one, so neither is ever called.
+function controlOrigin({ host, port }) {
+  const family = isIP(host ?? '')
+  if (!family || /^[0:.]+$/.test(host) || !port) return null
+  return `http://${family === 6 ? `[${host}]` : host}:${port}`
+}
+
 // Calls a /local/ route of the running server: GET without a body, POST with one. Returns its JSON.
 export async function callLocal(path, body, { env = process.env, fetch = globalThis.fetch } = {}) {
   const t = translator(await readUiLanguage())
@@ -73,19 +82,20 @@ export async function callLocal(path, body, { env = process.env, fetch = globalT
     if (error.code === 'ENOENT') throw notRunning(t)
     if (!(error instanceof SyntaxError)) throw error
   }
-  if (!server?.localToken || !server.control?.port) {
+  const origin = controlOrigin(server?.control ?? {})
+  if (!server?.localToken || !origin) {
     throw new SkillPackageError(t(
-      `${serverFile(env)} has no local token or port. Restart the hyper orchestrator.`,
-      `${serverFile(env)}에 로컬 토큰이나 포트가 없습니다. hyper orchestrator를 다시 시작하세요.`,
+      `${serverFile(env)} has no local token or control address. Restart the hyper orchestrator.`,
+      `${serverFile(env)}에 로컬 토큰이나 제어 주소가 없습니다. hyper orchestrator를 다시 시작하세요.`,
     ))
   }
   let response
   try {
-    response = await fetch(`http://127.0.0.1:${server.control.port}${path}`, {
+    response = await fetch(origin + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { [LOCAL_TOKEN_HEADER]: server.localToken, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      redirect: 'error', // the token stays on this port
+      redirect: 'error', // the token stays on this listener
     })
   } catch (error) {
     // The file outlives a server that was killed.

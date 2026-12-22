@@ -24,6 +24,8 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
   const fileOf = first => path.join(dir, fileName(first))
   let next = files.at(-1) ?? 1
   let size = 0
+  let torn = false // a failed write left bytes after `size`
+  let undeletable = null
   if (files.length) recover()
 
   // A crash can tear the end of the newest file. Cut it after the last whole event.
@@ -46,31 +48,57 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
 
   function write(line) {
     if (!files.length || next - files.at(-1) >= perFile) {
+      // List the file once it holds an event. 'w' replaces what a failed attempt left under this name.
+      fs.writeFileSync(fileOf(next), line, { mode: 0o600, flag: 'w' })
       files.push(next)
       size = 0
-    }
-    const file = fileOf(files.at(-1))
-    try { fs.appendFileSync(file, line, { mode: 0o600 }) }
-    catch (error) {
-      // A full disk can leave half a line. Remove it so the next event starts on its own line.
-      try { fs.truncateSync(file, size) } catch { /* Report the write error. */ }
-      throw error
+      torn = false
+    } else {
+      const file = fileOf(files.at(-1))
+      if (torn) fs.truncateSync(file, size)
+      torn = true
+      try { fs.appendFileSync(file, line, { mode: 0o600 }) }
+      catch (error) {
+        // A full disk can leave half a line. Remove it now, or before the next write.
+        try {
+          fs.truncateSync(file, size)
+          torn = false
+        } catch { /* Report the write error. */ }
+        throw error
+      }
+      torn = false
     }
     size += Buffer.byteLength(line)
+  }
+
+  // The event is already stored, so a failed deletion only warns. The file stays readable and the next append retries.
+  function dropOldest() {
+    while (next - files[0] > limit && files.length > 1) {
+      try { fs.rmSync(fileOf(files[0]), { force: true }) }
+      catch (error) {
+        if (undeletable !== files[0]) process.emitWarning(`The hyper journal cannot delete ${fileOf(files[0])}: ${error.message}`)
+        undeletable = files[0]
+        return
+      }
+      files.shift()
+    }
   }
 
   // A subscriber may append. Finish the current event for everyone first so all see the same order.
   function deliver() {
     if (delivering) return
     delivering = true
-    while (pending.length) {
-      const { event, to } = pending.shift()
-      for (const subscriber of to) {
-        if (!subscribers.has(subscriber)) continue
-        try { subscriber.fn(event) } catch (error) { process.emitWarning(error) }
+    try {
+      while (pending.length) {
+        const { event, to } = pending.shift()
+        for (const subscriber of to) {
+          if (!subscribers.has(subscriber)) continue
+          try { subscriber.fn(event) } catch (error) {
+            process.emitWarning(error instanceof Error ? error : 'A hyper journal subscriber threw a value that is not an Error.')
+          }
+        }
       }
-    }
-    delivering = false
+    } finally { delivering = false }
   }
 
   return {
@@ -78,7 +106,7 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
       const event = { id: next, at: new Date(clock()).toISOString(), stream, kind, data }
       write(JSON.stringify(event) + '\n')
       next += 1
-      while (next - files[0] > limit && files.length > 1) fs.rmSync(fileOf(files.shift()), { force: true })
+      dropOldest()
       pending.push({ event, to: [...subscribers] })
       deliver()
       return event.id

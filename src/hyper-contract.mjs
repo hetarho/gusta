@@ -95,6 +95,8 @@ export function hyperStateDir(env = process.env) {
 
 // The running server writes this file with mode 0600:
 // {pid, root, control: {host, port}, preview: {port}, localToken, startedAt}
+// control is where the listener is really bound: the IP literal and port of server.address(), not the
+// hyper-bind text. callLocal sends the token there and nowhere else.
 export const serverFile = (env = process.env) => path.join(hyperStateDir(env), 'server.json')
 
 export const projectId = root => createHash('sha256').update(realpathSync(root)).digest('hex').slice(0, 12)

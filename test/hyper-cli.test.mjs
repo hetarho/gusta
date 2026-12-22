@@ -74,17 +74,36 @@ test('a local call carries the token of the server file and is refused without i
 
   await assert.rejects(call(), error => error.code === 'HYPER_NOT_RUNNING' && /gusta hyper start/.test(error.message))
   await mkdir(hyperStateDir(env), { recursive: true })
-  await save({ control: { port: 4000 } })
+  await save({ control: { host: '127.0.0.1', port: 4000 } })
   await assert.rejects(call(), /server\.json/)
   assert.deepEqual(calls, [])
 
-  await save({ control: { port: 4000 }, localToken: 'secret' })
+  await save({ control: { host: '127.0.0.1', port: 4000 }, localToken: 'secret' })
   assert.deepEqual(await call(), { ok: true })
   assert.deepEqual(await call({ a: 1 }), { ok: true })
   assert.deepEqual(calls, [['GET', 'http://127.0.0.1:4000/local/status', undefined], ['POST', 'http://127.0.0.1:4000/local/status', '{"a":1}']])
-  await save({ control: { port: 4000 }, localToken: 'other' })
+  await save({ control: { host: '127.0.0.1', port: 4000 }, localToken: 'other' })
   await assert.rejects(call(), /local token required/)
 
   const refused = async () => { throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }) }
   await assert.rejects(callLocal('/local/status', undefined, { env, fetch: refused }), { code: 'HYPER_NOT_RUNNING' })
+})
+
+test('the token goes only to the address the listener is bound to', async t => {
+  const env = { XDG_STATE_HOME: await folder(t) }
+  await mkdir(hyperStateDir(env), { recursive: true })
+  // Another process holds the same port on loopback.
+  const received = { 'http://127.0.0.1:4000': [], 'http://100.64.0.1:4000': [], 'http://[fd7a::1]:4000': [] }
+  const fetch = async (url, options) => {
+    received[new URL(url).origin].push(options.headers['x-gusta-local'])
+    return Response.json({ ok: true })
+  }
+  const call = async host => {
+    await writeFile(serverFile(env), JSON.stringify({ control: { host, port: 4000 }, localToken: 'secret' }))
+    return callLocal('/local/status', undefined, { env, fetch })
+  }
+  await call('100.64.0.1')
+  await call('fd7a::1')
+  for (const host of [undefined, 'localhost', 'box.example', '0.0.0.0', '::']) await assert.rejects(call(host), /server\.json/)
+  assert.deepEqual(received, { 'http://127.0.0.1:4000': [], 'http://100.64.0.1:4000': ['secret'], 'http://[fd7a::1]:4000': ['secret'] })
 })

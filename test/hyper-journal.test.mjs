@@ -88,3 +88,65 @@ test('subscribers see events in order, even when one appends, fails or leaves', 
   journal.append('lobby', 'frame')
   assert.deepEqual(seen.slice(4), [['b', 3]])
 })
+
+test('a failed rotation or cleanup keeps replay whole and the next event readable', t => {
+  const dir = folder(t)
+  let mode = ''
+  const fail = () => { throw new Error('ENOSPC') }
+  const fs = { ...nodeFs,
+    writeFileSync(file, line, options) {
+      if (mode === 'absent') fail()
+      nodeFs.writeFileSync(file, mode === 'half' ? line.slice(0, 5) : line, options)
+      if (mode === 'half') fail()
+    },
+    appendFileSync(file, line, options) {
+      appendFileSync(file, mode ? line.slice(0, 5) : line, options)
+      if (mode) fail()
+    },
+    truncateSync: (...args) => mode ? fail() : nodeFs.truncateSync(...args),
+  }
+  const journal = createJournal({ dir, limit: 8, fs })
+  journal.append('lobby', 'frame')
+  journal.append('lobby', 'frame')
+  for (mode of ['absent', 'half']) {
+    assert.throws(() => journal.append('lobby', 'frame'), /ENOSPC/)
+    assert.deepEqual(ids(journal.since(0)), [1, 2])
+  }
+  mode = ''
+  assert.equal(journal.append('lobby', 'frame'), 3)
+  mode = 'half'
+  assert.throws(() => journal.append('lobby', 'frame'), /ENOSPC/)
+  mode = ''
+  assert.equal(journal.append('lobby', 'frame'), 4)
+  assert.deepEqual(ids(journal.since(0)), [1, 2, 3, 4])
+  assert.deepEqual(ids(createJournal({ dir, limit: 8 }).since(0)), [1, 2, 3, 4])
+})
+
+test('an old file that cannot be deleted stays readable, delivery goes on and deletion is retried', t => {
+  const dir = folder(t)
+  let locked = true
+  const fs = { ...nodeFs, rmSync(...args) {
+    if (locked) throw new Error('EACCES')
+    nodeFs.rmSync(...args)
+  } }
+  const journal = createJournal({ dir, limit: 4, fs })
+  const seen = []
+  journal.subscribe(event => seen.push(event.id))
+  for (let i = 0; i < 6; i++) journal.append('lobby', 'frame')
+  assert.deepEqual(seen, [1, 2, 3, 4, 5, 6])
+  assert.deepEqual(ids(journal.since(0)), seen)
+  assert.deepEqual(ids(createJournal({ dir, limit: 4 }).since(0)), seen)
+  locked = false
+  journal.append('lobby', 'frame')
+  assert.deepEqual(ids(journal.since(0)), [4, 5, 6, 7])
+})
+
+test('a subscriber may throw any value without stopping later events', t => {
+  const journal = createJournal({ dir: folder(t) })
+  const seen = []
+  const thrown = [null, undefined, Symbol('x'), Object.create(null)]
+  journal.subscribe(event => { throw thrown[event.id - 1] })
+  journal.subscribe(event => seen.push(event.id))
+  for (const value of thrown) journal.append('lobby', 'frame', typeof value)
+  assert.deepEqual(seen, [1, 2, 3, 4])
+})
