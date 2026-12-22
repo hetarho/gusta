@@ -23,7 +23,7 @@ export function Lobby({ notices, lang, open }: {
           const status = noticeLabels[kind as keyof typeof noticeLabels];
           return (
             <article className="chat-card" key={id ?? `${at}-${index}`}>
-              <strong>{project?.name ?? t(lang, 'lobby')}</strong>
+              {project && <strong>{project.name}</strong>}
               {status && <p>{t(lang, status)}</p>}
               <p>{summary}</p>
               <div className="chat-actions">

@@ -5,7 +5,7 @@ export type Plan = {
   check?: { index?: number; total?: number; elapsed?: number; quiet?: number };
 };
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
-export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean };
+export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };
 

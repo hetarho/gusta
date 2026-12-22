@@ -37,6 +37,7 @@ export function RunSummaryDetails({ summary, lang }: { summary: RunSummary; lang
       {summary.saved && (!summary.unavailable || summary.saved.length > 0) && <><p>{t(lang, 'saved')} {summary.saved.length}</p>
         <ul>{summary.saved.map(({ title }, index) => <li key={index}>{title}</li>)}</ul></>}
       {summary.held && <p>{t(lang, 'held')} {summary.held.length}</p>}
+      {summary.limit && <p>{t(lang, 'limitUntil')} {summary.limit}</p>}
     </>
   );
 }

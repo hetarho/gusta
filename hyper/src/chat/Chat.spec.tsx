@@ -88,9 +88,9 @@ it('replaces the composer with the allowed run status fields and posts Stop', as
     await act(async () => band.querySelector('button')!.click());
     expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'stopRun' });
     await frame({ type: 'run', state: 'ended', summary: {
-      saved: [{ title: 'First proposal' }], held: [{ item: 1 }],
+      saved: [{ title: 'First proposal' }], held: [{ item: 1 }], limit: 'claude 15:45',
     } });
-    expect(host.querySelector('.run-summary')?.textContent).toMatch(/Run ended.*Saved 1.*First proposal.*Held 1/);
+    expect(host.querySelector('.run-summary')?.textContent).toMatch(/Run ended.*Saved 1.*First proposal.*Held 1.*Usage limit until claude 15:45/);
     expect(host.querySelector('textarea')).not.toBeNull();
     await frame({ type: 'start', text: 'Next turn' });
     expect(host.querySelector('.run-summary')).toBeNull();
@@ -115,8 +115,8 @@ it('displays lobby notice links and opens the notice room', async () => {
         data: { project: null, kind: 'sign-in', summary: 'Sign in on the server', at: '2026-12-22T14:01:00Z' } });
     });
     expect([...notices.querySelectorAll('article')].map((card) => card.querySelector('strong')?.textContent))
-      .toEqual(['Lobby', 'Sample project']);
-    expect(notices.firstElementChild?.textContent).toContain('Sign in on the server');
+      .toEqual([undefined, 'Sample project']);
+    expect(notices.firstElementChild?.textContent).toBe('Sign-in requiredSign in on the server');
     const transcript = host.querySelector('.chat-scroll')!;
     expect(transcript.contains(notices)).toBe(false);
     await act(async () => {

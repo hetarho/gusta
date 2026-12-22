@@ -27,6 +27,9 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string) => RoomState} state
  * @property {(id: string, text: string) => Promise<{ok: boolean, state: RoomState, status: string}>} send refuses unless `idle`
  * @property {(id: string, frame: object) => Promise<any>} receive takes a client frame
+ * @property {(id: string, name: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md` of the project
+ * @property {() => Promise<void>} resume opens the rooms whose run was working when the server stopped.
+ *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close
  *
  * @typedef {object} Previews

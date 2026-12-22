@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { classifyFailure, reportedUsage, BLOCKING } from './provider-limits.mjs'
+import { classifyFailure, limitTimes, reportedUsage, BLOCKING } from './provider-limits.mjs'
 import { providerEnvironment } from './agent-adapter.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -161,7 +161,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       timer.unref()
     }
     signal.addEventListener('abort', cancel, { once: true })
-    let stderr = '', usage
+    let stderr = '', usage, observed = null
     const terminal = new Map()
     if (observe) {
       child.stderr.setEncoding('utf8')
@@ -214,8 +214,8 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       if (failure?.code === 'ENOENT') throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
       if (observe) {
         const limit = code !== 0 || !complete ? classifyFailure({ tool: provider, model, events: [...terminal.values()], text: stderr }) : null
-        const observed = limit?.kind === 'auth' || BLOCKING.includes(limit?.kind) ? { ...limit, message: undefined } : null
-        if (usage || observed) await observe(usage, observed).catch(() => {})
+        observed = limit?.kind === 'auth' || BLOCKING.includes(limit?.kind) ? { ...limit, message: undefined } : null
+        if (usage || observed) observed = await observe(usage, observed).catch(() => observed)
       }
       // agy ends the turn at a denied command without an answer: continue that conversation once.
       if (agy && denied && !denial && id && !(typeof answer === 'string' && answer.trim())) {
@@ -224,7 +224,9 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
         return answered
       }
       if (code !== 0 || !complete || typeof answer !== 'string' || !answer.trim()) {
-        throw new SkillPackageError(provider + t(' could not finish. Check sign-in and usage limits.', ' 응답을 완료하지 못했습니다. 로그인과 사용 한도를 확인하세요.'))
+        const until = observed?.resetAt && limitTimes([observed])
+        const reason = until ? t(`Usage limit until ${until}.`, `${until}까지 사용량 한도입니다.`) : t('Check sign-in and usage limits.', '로그인과 사용 한도를 확인하세요.')
+        throw Object.assign(new SkillPackageError(provider + t(' could not finish. ', ' 응답을 완료하지 못했습니다. ') + reason), { failure: observed })
       }
       if (!session && (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(id))) {
         throw new SkillPackageError(t('Missing session ID. Start a new conversation.', '대화를 이어갈 세션 ID가 없습니다.'))

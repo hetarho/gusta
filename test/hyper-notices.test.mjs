@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { runState, runSummary } from '../src/chat-yammy.mjs'
+import { createJournal } from '../src/hyper-journal.mjs'
+import * as lobbyModule from '../src/hyper-lobby.mjs'
 import { create, routes } from '../src/hyper-notices.mjs'
+import * as roomsModule from '../src/hyper-rooms.mjs'
+import { resetLabel } from '../src/provider-limits.mjs'
 
 test('journal frames and service events produce notices without spawning', async () => {
   const events = [], listeners = new Set()
@@ -116,4 +125,88 @@ test('empty reconnect snapshot clears stale questions and falling counts do not 
     '1 pending question in a.', 'Done.', '1 pending question in a.', '2 pending questions in a.', '1 pending question in c.',
   ])
   await service.dispose()
+})
+
+
+// Real rooms, lobby and notices over one journal. `editorChat` replaces the engine; without it the real one
+// runs `claude` from the fixture, which fails the way the message asks for.
+function composed(t, { editorChat, resetsAt } = {}) {
+  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-notices-')))
+  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
+  for (const [key] of saved) process.env[key] = path.join(base, key)
+  const root = path.join(base, 'app'), bin = path.join(base, 'bin')
+  for (const dir of [bin, path.join(root, 'spec'), path.join(root, '.claude/skills/gusta')]) mkdirSync(dir, { recursive: true })
+  writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
+  execFileSync('git', ['init', '-q', root])
+  writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
+const limited = require('node:fs').readFileSync(0, 'utf8').endsWith('User: limited')
+console.log(JSON.stringify(limited ? { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: ${resetsAt} } }
+  : { type: 'result', subtype: 'error_during_execution', is_error: true, api_error_status: 401, result: 'private detail' }))
+process.exitCode = 1
+`, { mode: 0o755 })
+  const project = { id: 'a', name: 'app', root }
+  const context = {
+    root: base, settings: {}, clock: Date.now, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
+    journal: createJournal({ dir: path.join(base, 'events') }),
+    services: { projects: { list: async () => [project], find: async id => id === 'a' ? project : undefined } },
+    deps: { ...(editorChat && { editorChat }), readSetup: async () => ({ policy: { tools: ['claude'], switchAt: null }, tools: [{ tool: 'claude', available: true, usage: null }] }) },
+  }
+  const rooms = context.services.rooms = roomsModule.create(context)
+  const notices = create(context), lobby = lobbyModule.create(context)
+  t.after(async () => {
+    rooms.dispose(); lobby.dispose()
+    await notices.dispose()
+    for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
+    rmSync(base, { recursive: true, force: true })
+  })
+  const answer = (stream, send) => new Promise((resolve, reject) => {
+    const stop = context.journal.subscribe(({ stream: from, kind, data }) => { if (from === stream && kind === 'frame' && data.type === 'answer') { stop(); resolve(data) } })
+    send().catch(reject)
+  })
+  return { context, rooms, notices, lobby, answer }
+}
+
+test('an engine answer that reports a rejected sign-in posts a sign-in notice that names the tool', { timeout: 20000 }, async t => {
+  const { context, rooms, notices, lobby, answer } = composed(t)
+  await answer('room:a', () => rooms.send('a', 'expired'))
+  await answer('lobby', () => lobby.receive({ type: 'send', text: 'expired' }))
+  const posted = (await notices.list()).filter(({ data }) => data.kind === 'sign-in').map(({ data: { project, summary, links } }) => ({ project, summary, links }))
+  const summary = 'claude: default — sign in on the server'
+  assert.deepEqual(posted, [
+    { project: { id: 'a', name: 'app' }, summary, links: { room: '/rooms/a' } },
+    { project: null, summary, links: { room: null } },
+  ])
+  assert.doesNotMatch(JSON.stringify(context.journal.since(0)), /private detail/)
+})
+
+test('a usage limit on every allowed tool shows its reset time in the room', { timeout: 20000 }, async t => {
+  const resetsAt = Math.floor(Date.now() / 1000) + 3600
+  const resetAt = new Date(resetsAt * 1000).toISOString(), until = `claude ${resetLabel(resetAt)}`
+  const turn = composed(t, { resetsAt })
+  const { text, failure } = await turn.answer('room:a', () => turn.rooms.send('a', 'limited'))
+  assert.equal(text, `claude could not finish. Usage limit until ${until}.`)
+  assert.deepEqual(failure, { kind: 'usage-limit', tool: 'claude', account: 'default', resetAt })
+  assert.deepEqual(await turn.rooms.list(), [{ id: 'a', name: 'app', state: 'idle', status: text }])
+  assert.deepEqual((await turn.notices.list()).map(({ data }) => [data.kind, data.summary]), [['stopped', text]])
+})
+
+test('a run at its limits shows the reset time of its receipt while it waits and after it ends', async t => {
+  const resetAt = new Date(Date.now() + 3600000).toISOString(), until = `usage limit until claude ${resetLabel(resetAt)}`
+  const limit = { until: resetAt, limits: [{ tool: 'claude', account: 'default', reason: 'usage-limit', resetAt, source: 'reported' }] }
+  const receipts = {
+    waiting: { running: true, dispatches: [], limitWait: limit },
+    stopped: { running: false, dispatches: [], result: { outcome: 'needs-attention', limit } },
+  }
+  const deps = { record: async () => null, yammy: async () => ({ candidates: [] }), work: async ({ work }) => receipts[work], guard: async () => () => {} }
+  let emit
+  const { rooms, notices } = composed(t, { editorChat: async options => { emit = options.emit; return { receive: async () => {}, dispose() {} } } })
+  await rooms.receive('a', { type: 'runStatus' })
+  const { working, ...status } = await runState({ root: '/x', tag: 't', works: ['waiting'] }, deps)
+  assert.equal(working, true)
+  emit({ type: 'run', state: 'working', status })
+  assert.equal((await rooms.list())[0].status, `${until} · saved 0 · held 0`)
+  emit({ type: 'run', state: 'ended', summary: await runSummary({ root: '/x', tag: 't', works: ['stopped'] }, deps) })
+  assert.equal((await rooms.list())[0].status, `saved 0 · held 0 · ${until}`)
+  assert.match((await notices.list())[0].data.summary, new RegExp(until, 'i'))
 })

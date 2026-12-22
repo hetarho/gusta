@@ -10,6 +10,7 @@
     "pair": { "method": "POST", "path": "/api/pair" },
     "rooms": { "method": "GET", "path": "/api/rooms" },
     "roomFrame": { "method": "POST", "path": "/api/rooms/:id/frame" },
+    "report": { "method": "GET", "path": "/api/rooms/:id/reports/:name" },
     "lobbyFrame": { "method": "POST", "path": "/api/lobby/frame" },
     "notices": { "method": "GET", "path": "/api/notices" },
     "projects": { "method": "GET", "path": "/api/projects" },

@@ -65,6 +65,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     if (frame.type === 'start') working = true
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
+    // The lobby belongs to no project.
+    if (frame.failure?.kind === 'auth') journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: null } })
   }
   let setupRead, checkSignIn = false
   const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))

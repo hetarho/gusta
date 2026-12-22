@@ -14,7 +14,7 @@ function summary(value) {
 function runText(value) {
   if (!value || typeof value !== 'object') return value
   const saved = value.saved ?? [], held = value.held ?? []
-  return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}`
+  return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}${value.limit ? ` Usage limit until ${value.limit}.` : ''}`
 }
 
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
