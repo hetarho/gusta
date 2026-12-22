@@ -52,7 +52,7 @@ test('compact routing only combines adjacent identical choices and preserves ski
   assert.deepEqual(preview.notification, { transport: 'command', userDelivery: 'unconfirmed', externalDelivered: false })
   assert.equal(preview.directory, plan.directory)
   assert.ok(!('stopFile' in preview || 'manifest' in preview))
-  const failed = { ok: false, reason: 'needs-init', modelRequests: 0 }
+  const failed = { ok: false, reason: 'usage-limit', modelRequests: 0 }
   assert.deepEqual(compactPlan(failed), failed)
 })
 
@@ -111,7 +111,6 @@ test('CLI compact views are opt-in and cannot start a loop or alter the launch c
   assert.deepEqual(preview.routing[0].tasks, full.runnable)
   assert.deepEqual(preview.verify, plan.verify)
   assert.ok(JSON.stringify(preview).length < JSON.stringify(plan).length)
-  assert.equal((await call(['loop', '--tag', 'ab', '--dry-run', '--compact'], 1)).reason, 'needs-init')
   assert.match((await call(['loop', '--tag', 'ab', '--compact'], 1)).error, /--dry-run/)
   assert.match((await call([...status, '--compact', '--section', 'summary'], 1)).error, /--section/)
   assert.equal(await git(root, 'rev-parse', 'HEAD'), initial)

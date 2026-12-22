@@ -26,7 +26,8 @@ import { lintSpec } from './spec-lint.mjs'
 import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { permissionMode, SETTINGS, agentList, AGENT_TOOLS } from './settings.mjs'
+import { permissionMode, SETTINGS, AGENT_TOOLS } from './settings.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
@@ -37,7 +38,7 @@ import { timeBreakdown, timeLine, taskCheckLine } from './loop-time.mjs'
 import { phaseGatePlan, runPhaseGate, phaseFailures, removePhaseWorktree } from './loop-phase.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { prepareWorkspace } from './workspace-prepare.mjs'
-import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget } from './provider-limits.mjs'
+import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, usageShare } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
@@ -357,31 +358,36 @@ export async function vibeLoop(options = {}, injected = {}) {
   const mode = control.length ? null : await permissionMode(options, root)
   const settings = control.length ? null : context.settings.values
   const mcp = settings?.['headless-mcp'] ?? null
-  // The AI tools units may run, in fallback order. Undecided, the CLI does not pick one: the owner
-  // decides with /gusta init first (an explicit --provider or a command adapter runs as given).
-  const agents = settings ? agentList(settings.agents) : null
-  if (!control.length && !agents && !options.provider && !options.adapter) return { schemaVersion: 1, ok: false, tag: options.tag, ...(options.dryRun ? { dryRun: true } : {}), reason: 'needs-init', hint: loopHint('needs-init'), unset: ['agents'], modelRequests: 0,
-    objectiveComplete: false, continuation: loopContinuation({ reason: 'needs-init', blocking: ['ended: needs-init'] }) }
+  // The tools units may run and when one yields to the next: the resolved SETTINGS agents policy.
+  const policy = settings ? policyFromSettings(context.settings.settings) : null
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: interruptibleSleep, finishUsageRun, readLimits,
     tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
-    catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: settings.agents }), ...injected }
-  // What each installed tool can run, read once per run (no model call) and only when agents is set:
-  // without it an explicit --provider or a command adapter runs the task's run: as written. A wait for
-  // a usage limit reads it again (a login or an update may have changed it meanwhile).
+    catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
+  // What each installed tool can run, read once per run (no model call). A run that names its tool
+  // (--provider, a command adapter) under the default policy runs the task's run: as written instead.
+  // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile).
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= agents ? Promise.resolve(deps.catalog()) : Promise.resolve(null)
+  const loadCatalog = () => catalogRead ??= (options.provider || options.adapter) && policy.source === 'default' ? Promise.resolve(null) : Promise.resolve(deps.catalog())
   const explicit = { tool: options.provider ?? null, model: options.model ?? null, effort: options.effort ?? null }
   const runOf = (status, id) => (status.remaining ?? []).find((task) => task.id === id)?.run ?? null
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
   // loop sees them; a passed reset frees them) and the tools that failed sign-in in this run.
   const signedOut = []
-  const heldLimits = async () => activeLimits(await deps.readLimits(context.runtime), deps.now())
-  const routeFor = async (status, id, recovering = false, { blocked = null, extra = [], recommended = runOf(status, id) } = {}) => routeAgent({ role: 'worker', recommended, recovery: recovering, agents, catalog: await loadCatalog(), explicit,
-    blocked: [...(blocked ?? [...limitBlocks(await heldLimits()), ...signedOut]), ...extra], avoid: stalled.get(id) ?? [] })
+  // One read of limits.json: what holds now and how much of each tool's usage is spent.
+  const limitsNow = async () => {
+    const store = await deps.readLimits(context.runtime), now = deps.now()
+    return { held: activeLimits(store, now), usage: Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(store, tool, now)])) }
+  }
+  const heldLimits = async () => (await limitsNow()).held
+  const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id) } = {}) => {
+    const { held, usage } = limits ?? await limitsNow()
+    return routeAgent({ role: 'worker', recommended, recovery: recovering, policy, usage, catalog: await loadCatalog(), explicit,
+      blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid: stalled.get(id) ?? [] })
+  }
   let previous = await readJSON(manifest)
   // Per task, the routes whose units ended it unfinished with nothing to show (no commit, no newly
   // checked acceptance): its next unit runs elsewhere. A restart of the same tag keeps them.
@@ -482,7 +488,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // Phase gates (loop-phase.mjs): the batch suite every batchSize completed tasks, beside units.
   const phaseGates = async (workMs) => phaseGatePlan({ timings: await readTimings(context.runtime),
     commands: batchVerify.filter((command) => !verify.e2e?.some((entry) => entry.tier === 'batch' && entry.pure && entry.command === command)), every: batchSize, workMs })
-  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}) } } : {}),
+  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}) } } : {}),
     cwd: root, concurrency: state.concurrency, route: state.route, limits: { maxUnits, maxHours: hours, batchSize, timeoutMs, exploreExitMs: EXPLORE_EXIT_MS }, scope: scopeIds, reserve, phaseGates: await phaseGates(deadline - reserve.ms - MIN_UNIT_MS - start), verify, batchVerify, requiredVerificationTiers,
     deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), notification: notificationCapability(directory, options.notifyCommand),
     directory, stopFile, manifest, freshSessionPerUnit: true, pushEachUnit: options.pushEachUnit ?? eachUnit, notifyCommand: options.notifyCommand ?? null }
@@ -493,20 +499,20 @@ export async function vibeLoop(options = {}, injected = {}) {
     // Use one limit snapshot for the whole preview. A real dispatch always rechecks.
     const selection = selectedIds && new Set(selectedIds)
     const tasks = (state.remaining ?? []).filter(row => !selection || selection.has(row.id))
-    const blocked = tasks.length ? limitBlocks(await heldLimits()) : []
+    const limits = tasks.length ? await limitsNow() : null
     const recommendations = new Map()
     for (const task of tasks) {
       // Match runOf's first row even when a damaged STATE repeats an ID.
       if (!recommendations.has(task.id)) recommendations.set(task.id, task.run ?? null)
-      const routed = await routeFor(state, task.id, false, { blocked, recommended: recommendations.get(task.id) })
-      routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
+      const routed = await routeFor(state, task.id, false, { limits, recommended: recommendations.get(task.id) })
+      routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, policy: policy.source, ...(policy.warning ? { warning: policy.warning } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
     }
     return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopCommand(asked), wait: LAUNCH_WAIT }, modelRequests: 0 }
   }
   // A run that could start no unit stops here, before preflight claims anything. A usage limit is not
   // that: the first boundary waits for its reset or stops on it.
   if (!options.adapter) {
-    const routed = await routeFor(state, null, false, { blocked: [] })
+    const routed = await routeFor(state, null, false, { limits: { held: [], usage: {} } })
     if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요.', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   }
   if ((await inspectWork({ targetRoot: root })).mode !== 'single') throw new SkillPackageError('vibe loop는 단독 checkout에서 실행하세요. 활성 work 공간은 work run을 사용합니다.')
@@ -953,8 +959,9 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (options.review === 'risky' && !reasons.length) { reviews.push({ ...record, verdict: 'skipped' }); return }
     // The closing window belongs to the gate and its repairs: a review there would only be cut.
     if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
-    const routed = options.adapter ? null : await routeAgent({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, agents, catalog: await loadCatalog(),
-      explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(await heldLimits()), ...signedOut] })
+    const limits = options.adapter ? null : await limitsNow()
+    const routed = options.adapter ? null : await routeAgent({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, catalog: await loadCatalog(),
+      explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(limits.held), ...signedOut] })
     const reviewRoute = routed ? routeRecord(routed) : null
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }
     const job = { schemaVersion: 1, role: 'reviewer', mode: 'autopilot', workspace: root, tag: options.tag, attempt: `loop-${options.tag}-${runId.slice(0, 8)}-${count}`, taskId, tasks: [taskId],
@@ -1667,7 +1674,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (!routed.chosen && !options.adapter) {
         // Every allowed combination is at a usage limit: wait for the first reset when a unit still fits
         // after it, else stop on usage-limit (the closing gate, push and report still run).
-        const tools = explicit.tool ? [explicit.tool] : agents ?? []
+        const tools = explicit.tool ? [explicit.tool] : policy.tools
         const held = (await heldLimits()).filter((entry) => tools.includes(entry.tool))
         if (held.length && routed.skipped.some(({ reason: why }) => BLOCKING.includes(why))) {
           const until = earliestReset(held)

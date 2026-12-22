@@ -24,10 +24,11 @@ import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
-import { permissionMode, readSettings, agentList, AGENT_TOOLS } from './settings.mjs'
+import { permissionMode, readSettings, AGENT_TOOLS } from './settings.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget } from './provider-limits.mjs'
+import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget, usageShare } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
@@ -105,15 +106,6 @@ async function restoreHint(context, groupId) {
     command: tip ? `git worktree add ${quote(group.path)} ${quote(group.branch)}` : head ? `git worktree add -b ${quote(group.branch)} ${quote(group.path)} ${head}` : null }
 }
 
-// A run that names no tool (no --provider/--providers/adapter) routes every dispatch within SETTINGS
-// agents; undecided, it does not start: the owner decides with /gusta init first.
-const namesTool = (options) => Boolean(options.adapter || (options.provider && options.provider !== 'auto') || options.providers || options.workers)
-const NEEDS_INIT = (work) => ({ schemaVersion: 1, ok: false, work: work ?? null, outcome: 'needs-init', reason: 'needs-init', hint: loopHint('needs-init'), unset: ['agents'], dispatched: 0, modelRequests: 0 })
-async function needsInit(options) {
-  if (namesTool(options)) return null
-  const context = await repository(options)
-  return agentList((await readSettings({ root: context.cwd })).values.agents) ? null : NEEDS_INIT(options.work)
-}
 const routedConfig = (config) => config.kind === 'builtin' && [config.roles?.worker, config.roles?.reviewer, ...(config.workers ?? [])].some((entry) => entry?.provider === 'route')
 
 const slotAdapter = (config, role, slot) => role === 'worker' && config.workers?.length ? config.workers[(slot - 1) % config.workers.length] : config.roles?.[role] ?? config
@@ -176,12 +168,10 @@ export async function runWork(options, deps = {}) {
 
 // Three verification tiers: taskVerify at every task submission (optional, fast),
 // verify at every unit integration, groupVerify once after the last integration.
-// deps.catalog replaces the agentCatalog read (no model call) that routing uses when agents is set.
+// deps.catalog replaces the agentCatalog read (no model call) that routing uses.
 async function runGroup(options, deps, taken) {
   for (const key of ['verify', 'taskVerify', 'groupVerify']) if (options[key] !== undefined) commands(options, key, true)
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
-  const undecided = await needsInit(options)
-  if (undecided) return undecided
   const config = await adapterConfig(options)
   // The interactive host can keep an idle runner while a person decides,
   // without turning on unattended edits, retries or provisional decisions.
@@ -196,14 +186,16 @@ async function runGroup(options, deps, taken) {
   const context = await repository(options)
   // Workers are headless: SETTINGS permission-mode (default bypass) unless this run names one.
   const mode = await permissionMode(options, context.cwd)
-  const settings = (await readSettings({ root: context.cwd })).values
+  const read = await readSettings({ root: context.cwd }), settings = read.values
   const mcp = settings['headless-mcp']
-  // Every dispatch's tool·model·effort comes from agent-route: the task's run: within agents, a pinned
-  // tool (--provider, --providers, --reviewer-provider) narrowed to that tool. The catalog is read once.
-  const agents = agentList(settings.agents)
-  if (routedConfig(config) && !agents) return NEEDS_INIT(options.work)
+  // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
+  // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
+  // The catalog is read once; pinned or adapter runs under the default policy need none.
+  const policy = policyFromSettings(read.settings)
+  if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= agents ? Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: settings.agents })))()) : Promise.resolve(null)
+  const loadCatalog = () => catalogRead ??= !routedConfig(config) && policy.source === 'default' ? Promise.resolve(null)
+    : Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
   // A usage or rate limit, an overload or a failed sign-in is not a run of the task (maxTaskRuns): the clone's
   // limits.json and this run's signed-out tools steer the next dispatch to another allowed combination.
@@ -220,7 +212,7 @@ async function runGroup(options, deps, taken) {
   if (options.dryRun) {
     const group = groupOf(await readRuntime(context.root), options.work)
     const limits = workLimits(group.limits)
-    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, agents, verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
+    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
   }
   // Another device went on with this group since this one last saw it: its state comes first.
   const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
@@ -394,14 +386,15 @@ async function runGroup(options, deps, taken) {
     // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer at its
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
-    const held = activeLimits(await readLimits(context.root), limitNow())
-    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, agents, catalog: await loadCatalog(), explicit: pin,
+    const store = await readLimits(context.root), at = limitNow()
+    const held = activeLimits(store, at), usage = Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(store, tool, at)]))
+    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, catalog: await loadCatalog(), explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     const route = routeRecord(routed)
     if (config.kind === 'builtin' && !route) {
       // Every allowed combination is at a usage limit: nothing starts until the first reset (the attempt
       // stays as it is), and the main loop waits for it or ends usage-limit. Only signed-out tools left: needs-login.
-      const tools = pin.tool ? [pin.tool] : agents ?? config.compatible
+      const tools = pin.tool ? [pin.tool] : policy.tools
       const holdingNow = held.filter((entry) => tools.includes(entry.tool))
       const limited = holdingNow.length && routed.skipped.some(({ reason: why }) => BLOCKING.includes(why))
       if (limited || (signedOut.length && routed.skipped.some(({ reason: why }) => why === 'auth'))) {
@@ -966,6 +959,6 @@ export async function workRun(options) {
   if (modes.length > 1) fail(`${modes.map((key) => key === 'dryRun' ? '--dry-run' : `--${key}`).join('·')}는 함께 지정할 수 없습니다.`)
   if (options.status) return workRunStatus(options)
   if (options.stop) return stopWorkRun(options)
-  if (options.detach) return await needsInit(options) ?? detachWork(options)
+  if (options.detach) return detachWork(options)
   return runWork(options)
 }

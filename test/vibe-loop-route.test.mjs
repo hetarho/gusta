@@ -12,7 +12,6 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
-const HINT = '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'
 const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
 const CODEX = { installed: true, loggedIn: true, models: ['luna-mini', 'terra', 'sol', 'astra'].map((model, priority) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000, priority })) }
 const catalog = (agents) => () => buildCatalog({ claude: CLAUDE, codex: CODEX }, agents)
@@ -34,25 +33,31 @@ const complete = (root, seen) => async (_options, job) => {
   return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'completed', pushed: false, next: 'implementation' } }
 }
 
-test('agents가 미정이면 --provider 없는 loop는 시작하지 않고 needs-init으로 끝난다 (dry-run·CLI 포함)', async (t) => {
-  const { root, initial } = await fixture(t)
-  const never = { execute: () => assert.fail('no unit'), preflight: () => assert.fail('no preflight'), catalog: () => assert.fail('no catalog'), claim: () => assert.fail('no claim') }
-  for (const dryRun of [false, true]) {
-    const result = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun }, never)
-    assert.deepEqual([result.objectiveComplete, result.continuation.kind, result.continuation.command, result.launch], [false, 'user', undefined, undefined])
-    assert.match(result.continuation.next, /^report to the user: .*\/gusta init/)
-    assert.deepEqual([result.ok, result.reason, result.hint, result.unset, result.modelRequests], [false, 'needs-init', HINT, ['agents'], 0])
+test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 배정하고 dry-run routing이 출처를 보인다', async (t) => {
+  for (const settings of [null, '# SETTINGS\n- agents: ?\n']) {
+    const { root } = await fixture(t)
+    await plan(root, { T001: 'claude/sonnet@high', T002: 'codex/sol@high' })
+    if (settings) { await writeFile(path.join(root, 'spec/SETTINGS.md'), settings); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'unset') }
+    const deps = { catalog: catalog(['claude', 'codex']), execute: () => assert.fail('no unit'), preflight: () => assert.fail('no preflight') }
+    const dry = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)
+    assert.deepEqual([dry.reason, dry.agents], [undefined, ['claude', 'codex', 'agy']])
+    assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
+      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude', 'default', 'default', undefined],
+    ])
+    // A named tool under the default policy runs the task's run: as written, with no catalog read.
+    const pinned = await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true }, { ...deps, catalog: () => assert.fail('no catalog') })
+    assert.deepEqual(pinned.routing.map(({ task, run, source }) => [task, run, source]), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
+    await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', model: 'opus', dryRun: true }, deps), /--model은 --provider와 함께/)
+    await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', effort: 'huge', dryRun: true }, deps), /--effort/)
   }
-  assert.deepEqual([await git(root, 'rev-parse', 'HEAD'), await git(root, 'status', '--porcelain')], [initial, ''])
-  const run = await promisify(execFile)(process.execPath, [cli, 'vibe', 'loop', '--tag', 'route1', '--target', root, '--json']).then(() => assert.fail('exit 0'), (error) => error)
-  assert.equal(run.code, 1)
-  assert.deepEqual([JSON.parse(run.stdout).reason, JSON.parse(run.stdout).hint], ['needs-init', HINT])
-  // A person's explicit --provider (or a command adapter) runs without agents: the task's run: as written.
-  await plan(root, { T001: 'claude/sonnet@high', T002: 'codex/sol@high' })
-  const pinned = await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true }, never)
-  assert.deepEqual(pinned.routing.map(({ task, run, source }) => [task, run, source]), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
-  await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', model: 'opus', dryRun: true }, never), /--model은 --provider와 함께/)
-  await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', effort: 'huge', dryRun: true }, never), /--effort/)
+})
+
+test('해석이 없는 정책 문장은 loop를 멈추지 않고 기본 정책으로 배정하며 경고를 보인다', async (t) => {
+  const { root } = await fixture(t, 1)
+  await plan(root, {}, 'Use codex for everything.')
+  const dry = await vibeLoop({ targetRoot: root, tag: 'route7', dryRun: true }, { catalog: catalog(['claude', 'codex']) })
+  assert.deepEqual([dry.routing[0].policy, dry.routing[0].run], ['stale', 'claude'])
+  assert.match(dry.routing[0].warning, /agents policy --set/)
 })
 
 test('loop는 단위마다 그 태스크의 run:을 agents 안에서 배정해 실행기에 넘기고 dispatch·이벤트·보고서에 남긴다', async (t) => {

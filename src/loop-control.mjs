@@ -82,13 +82,12 @@ export const NOTIFY_LEVELS = { failed: 'failure', 'host-lost': 'failure', 'heart
 export const NOTIFY_CAP = 10
 // What the owner does next after a stop reason that only a person can resolve (report, notice, result).
 // needs-sketch: nothing runnable while untasked SSOT deltas, reviews or ideation remain.
-// needs-init: SETTINGS agents is undecided, so the CLI has no AI tool to route units to.
 // usage-limit: every allowed tool is at a usage limit past the work window (the run names tools and
 // reset times in its own hint). needs-login: the tools left failed sign-in.
 // gate-failed: the final gate failed and its repair is a queued task for a unit of the next run
 // (gate-failed-again: the repaired code failed it once more — the owner's now).
 // No hint asks its reader to repair, merge or continue anything itself: work belongs to a unit session.
-export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요', 'needs-init': '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요',
+export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요',
   'usage-limit': 'AI 도구 사용량 한도 — 리셋 시각 뒤 다시 실행하세요', 'needs-login': 'agents의 도구에 로그인한 뒤(gusta agents로 확인) 다시 실행하세요',
   'secret-leak': '단위가 secret 값을 저장소에 썼습니다 — 그 작업은 이 기기의 로컬 ref로 떼어 두었고 아무것도 내보내지 않았습니다. 보고서의 secret leak 줄을 확인하세요',
   'integration-waiting': '공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요',
@@ -183,7 +182,6 @@ const STOPPED = {
   'operational-error': () => 'the host could not keep its own records (heartbeat, supervisor or metadata) and stopped: operationalErrors names the write that failed, and vibe loop --recover-metadata repairs records only',
   'host-lost': () => 'the host process ended without closing the run: vibe loop --recover-metadata closes its report and puts the committed work on the remote, and the owner checks the session branch before restarting',
   'session-moved': () => 'another device went on with the session while this host ran (the record on the remote is not this host\'s): the owner decides where it continues, and a new run of the tag on this device merges that copy first',
-  'needs-init': () => 'the owner must choose the AI tools for units with /gusta init before the run starts',
   'needs-sketch': () => 'nothing runnable is left while untasked SSOT changes, reviews or ideation remain: the owner plans them into tasks with /gusta sketch',
   'needs-login': () => 'the AI tools left failed sign-in: the owner signs in (gusta agents shows which) and then asks for the run again',
   design: () => 'the owner must finish the open design with /gusta design-mode before the next unit',

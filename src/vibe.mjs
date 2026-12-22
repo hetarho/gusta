@@ -16,14 +16,15 @@ import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimin
 import { runtimeRoot } from './work-runtime.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { readSettings, readSetting, permissionMode, agentList } from './settings.mjs'
+import { readSettings, readSetting, permissionMode } from './settings.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
+import { readLimits, usageShare } from './provider-limits.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { e2ePreflight } from './e2e-policy.mjs'
 import { vibeCIWait, githubRepository } from './vibe-ci.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
-import { loopHint } from './loop-control.mjs'
 import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { openIntegration, integrationAttention } from './integration-gate.mjs'
@@ -757,10 +758,11 @@ export async function vibePreflight(options = {}, deps = {}) {
   const bumpOn = context.branches.deploy && context.branches.deploy !== context.branches.land ? 'deploy' : 'push'
   const version = context.settings.values.version !== 'auto' ? '' : ` · version auto (${bumpGate(context.settings.values, context.branches, bumpOn) ?? `vibe ${bumpOn}`})`
   add('branch-settings', true, context.branches.unset ? 'land 미정 — 맡김은 현재 브랜치에 커밋만 합니다(/gusta init으로 정하면 반영)' : `land ${context.settings.values.land}${context.branches.deploy ? ` → deploy ${context.branches.deploy}` : ''}${version}`)
-  // Unlike land, undecided agents stops autopilot: the CLI routes units only within that list.
-  const agents = agentList(context.settings.values.agents)
-  const needsInit = !agents && !options.provider && !options.adapter
-  add('agents', !needsInit, needsInit ? 'agents 미정 — /gusta init으로 쓸 AI 목록을 정한 뒤 맡기세요' : agents ? `${agents.join(',')} (fallback order)` : `${options.provider ?? 'command adapter'} (explicit)`, true)
+  // Informational: the agents policy always resolves; one saved without its interpretation only warns.
+  const policy = policyFromSettings(context.settings.settings)
+  const named = options.provider ?? (options.adapter ? 'command adapter' : null)
+  checks.push({ name: 'agents', ok: true, needsUser: false, ...(policy.warning ? { warning: true } : {}),
+    detail: `${named ? `${named} (explicit) · ` : ''}policy ${policy.source}: ${policy.tools.join(',')}${policy.warning ? ` — ${policy.warning}` : ''}` })
   // Where sessions coordinate, whether events reach the remote, and how the last publish went. A
   // coordination branch this checkout cannot write needs a person: SETTINGS coord differs from the
   // clone's or names a code branch, the name collides with another ref, the branch is checked out,
@@ -824,8 +826,8 @@ export async function vibePreflight(options = {}, deps = {}) {
   // only tells the owner, before leaving, that the declared verification lists E2E the stage does
   // not run (warning: true) — ok stays true and nobody is asked.
   checks.push({ name: 'e2e-policy', ok: true, detail: e2e.detail, needsUser: false, ...(e2e.warning ? { warning: true } : {}) })
-  if (options.probe && !needsInit) checks.push(await probeWorker(context, { ...options, permissionMode: await permissionMode(options, context.root), headlessMcp: await readSetting({ root: context.root }, 'headless-mcp') }, { agents, catalog: deps.catalog, blocked: deps.blocked }))
-  return { schemaVersion: 1, ok: checks.every((check) => check.ok), checks, needsUser: checks.filter((check) => check.needsUser), ...(needsInit ? { reason: 'needs-init', hint: loopHint('needs-init') } : {}) }
+  if (options.probe) checks.push(await probeWorker(context, { ...options, permissionMode: await permissionMode(options, context.root), headlessMcp: await readSetting({ root: context.root }, 'headless-mcp') }, { policy, catalog: deps.catalog, blocked: deps.blocked }))
+  return { schemaVersion: 1, ok: checks.every((check) => check.ok), checks, needsUser: checks.filter((check) => check.needsUser) }
 }
 
 const PROBE_SCHEMA = { type: 'object', additionalProperties: false, required: ['ran', 'exitCode', 'denied', 'note'],
@@ -838,14 +840,18 @@ export function probeFailureKind({ denied = false, note = '', code } = {}) {
   return 'command'
 }
 
-// The probe's tool·model·effort: an explicit --provider as given, else the first tool of SETTINGS
-// agents (not at a usage limit) at its cheapest combination (routeAgent probe). null: no usable tool, with the reasons.
-async function probeRoute(context, options, { agents, catalog, blocked }) {
+// The probe's tool·model·effort: an explicit --provider as given, else the first tool of the agents
+// policy (not at a usage limit) at its cheapest combination (routeAgent probe). null: no usable tool, with the reasons.
+async function probeRoute(context, options, { policy, catalog, blocked }) {
   if (options.provider) return { route: { tool: options.provider, model: options.model ?? null, effort: options.effort ?? null } }
-  if (!agents) return { route: null }
-  const read = catalog ?? (() => agentCatalog({ targetRoot: context.root, env: options.env ?? process.env }, { agents: context.settings.values.agents }))
+  const read = catalog ?? (() => agentCatalog({ targetRoot: context.root, env: options.env ?? process.env }, { agents: policy.tools.join(',') }))
+  // A loop whose command adapter needs no catalog hands in none.
+  const known = await read()
+  if (!known) return { route: null }
+  const limits = await readLimits(context.runtime), now = Date.now()
+  const usage = Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(limits, tool, now)]))
   // A loop hands in the tools at a usage limit now: the probe runs on one that can answer.
-  const routed = routeAgent({ role: 'probe', agents, catalog: await read(), blocked: blocked ? await blocked() : [] })
+  const routed = routeAgent({ role: 'probe', policy, usage, catalog: known, blocked: blocked ? await blocked() : [] })
   return routed.chosen ? { route: routed.chosen } : { route: null, unusable: routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`) }
 }
 
@@ -857,7 +863,7 @@ async function probeWorker(context, options, routing = {}) {
   const { workInternals } = await import('./work-groups.mjs')
   const { route, unusable } = await probeRoute(context, options, routing)
   if (unusable) return { name: 'worker-probe', ok: false, needsUser: true, failureKind: 'agents', permissionMode: options.permissionMode, detail: `SETTINGS agents의 도구를 쓸 수 없습니다 (gusta agents로 확인): ${unusable.join(', ')}` }
-  // Without agents (an explicit command adapter run) the probe takes whichever CLI is installed.
+  // With no route (a command adapter run) the probe takes whichever CLI is installed.
   const provider = route?.tool ?? (await which('claude') ? 'claude' : 'codex')
   const model = route?.model ?? null, effort = route?.effort ?? null
   const allow = options.allowTool ?? []

@@ -501,9 +501,8 @@ test('preflight는 push 대상이 없으면 커밋만으로 보고 묻지 않는
   assert.equal(unset.checks.find((check) => check.name === 'push-target').ok, true)
   assert.equal(unset.checks.some((check) => check.name === 'push-permission'), false)
   // An undecided land never blocks autopilot (it commits only); preflight just reports it.
-  // Undecided agents does: without the list the CLI has no tool to route units to.
-  assert.deepEqual(unset.needsUser.filter((check) => check.name !== 'ci-access').map((check) => check.name), ['agents'])
-  assert.deepEqual([unset.reason, unset.hint], ['needs-init', '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'])
+  // Nor does an undecided agents: the default policy routes.
+  assert.deepEqual([unset.reason, unset.needsUser.filter((check) => check.name !== 'ci-access')], [undefined, []])
   assert.match(unset.checks.find((check) => check.name === 'branch-settings').detail, /land 미정/)
   // main is the plan branch (and the remote's default): never sent as a work copy.
   const { sessionBranch: { next, ...copy }, ...committed } = await vibePush({ targetRoot: a, tag: 'aaaa' })
@@ -516,6 +515,19 @@ test('preflight는 push 대상이 없으면 커밋만으로 보고 묻지 않는
   const result = await vibePreflight({ targetRoot: ready, provider: 'claude' })
   assert.equal(result.checks.find((check) => check.name === 'push-permission').ok, true)
   assert.deepEqual(result.needsUser.filter((check) => check.name !== 'ci-access'), [])
+})
+
+test('preflight agents 행은 어느 출처든 통과하고 출처를 보이며 stale 정책은 경고한다', async (t) => {
+  const { a } = await machines(t)
+  for (const [line, source, warning] of [[null, 'default', undefined], ['agents: ?', 'default', undefined], ['agents: codex,claude', 'list', undefined], ['agents: Use codex for everything.', 'stale', true]]) {
+    if (line) await writeFile(path.join(a, 'spec/SETTINGS.md'), `# SETTINGS\n- ${line}\n`)
+    for (const options of [{}, { provider: 'claude' }]) {
+      const preflight = await vibePreflight({ targetRoot: a, ...options })
+      const check = preflight.checks.find((entry) => entry.name === 'agents')
+      assert.deepEqual([check.ok, check.needsUser, check.warning, preflight.reason], [true, false, warning, undefined], line)
+      assert.match(check.detail, new RegExp(`policy ${source}: `))
+    }
+  }
 })
 
 test('디자인 중에는 push를 거절하고 맡김 preflight는 사람을 기다린다', async (t) => {

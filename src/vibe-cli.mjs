@@ -54,10 +54,10 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 --dry-run --json의 launch.command를 launch.wait 방식으로 실행한다.
                                                 종료 결과는 objectiveComplete와 continuation(kind: done|run|user, next)를 담는다.
                                                 run이면 command로 새 단위에 맡기고 기다린다. 그 밖에는 next를 보고한다.
-                                                단위마다 도구·모델·에포트를 CLI가 정한다: 태스크 run:을 SETTINGS agents 안에서(못 쓰면 score가
-                                                가장 가까운 조합, 없으면 agents 첫 도구의 기본 설정), 회복·수정 단위는 그보다 낮추지 않음. dry-run의 routing이
-                                                태스크별 배정. --provider/--model/--effort는 사람이 실행 전체를 고정할 때만. agents 미정이면 needs-init
-                                                사용량·속도 한도·과부하·로그인 실패는 단위로 세지 않고 agents 안 다음 조합으로 같은 태스크를 다시. 모두 막히면
+                                                단위마다 도구·모델·에포트를 CLI가 정한다: 태스크 run:을 agents 정책 안에서(못 쓰면 score가
+                                                가장 가까운 조합, 없으면 정책 첫 도구의 기본 설정), 회복·수정 단위는 그보다 낮추지 않음. dry-run의 routing이
+                                                태스크별 배정. --provider/--model/--effort는 사람이 실행 전체를 고정할 때만. 사용량이 정책의 전환 %를 넘은 도구는 뒤로
+                                                사용량·속도 한도·과부하·로그인 실패는 단위로 세지 않고 정책 안 다음 조합으로 같은 태스크를 다시. 모두 막히면
                                                 첫 리셋이 작업 시간 안이면 모델 호출 없이 대기, 아니면 reason usage-limit(hint에 도구·리셋 시각)
                                                 끝 예약(실측 전체 검증+영향 범위 수정 단위+CI)에는 새 단위 없이 공유 통합 관문·수정
                                                 --tasks: 그 태스크(와 이번 실행이 그것을 위해 만든 태스크)만, 끝나면 마감 관문
@@ -202,7 +202,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe sketch status [--json]                   기록된 스케치 서버와 alive
   vibe preflight [--probe <command> [--provider claude|codex] [--allow-tool <rule> ...]]
                                                 맡김 전 점검: push 권한·조정 브랜치(coord-push)·lint·절전 방지·CI 접근·헤드리스 워커 실측
-                                                (probe는 agents 첫 도구의 가장 싼 조합). agents 미정이면 reason needs-init, probe 없음.
+                                                (probe는 agents 정책 첫 도구의 가장 싼 조합). agents 행은 막지 않고 정책 출처를 알림(stale이면 warning true).
                                                 e2e-policy 행은 제품 단계와 선언된 E2E를 알릴 뿐 막지 않는다(ok true, 어긋나면 warning true)
   vibe awake [--hours <n>] | --stop             macOS caffeinate로 절전 방지
   vibe check [--plan <JSON file>] [--tier task|batch] [--tag <tag>] [--diff-base <task-start-sha>] [--task T###] [--timeout-ms <ms>] [--heavy] [--no-cache] [--allow-final] [-- <command>]

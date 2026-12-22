@@ -383,13 +383,12 @@ console.log(JSON.stringify({type:'result',is_error:false,structured_output:resul
 })
 
 // The planned run: of each task, read by the runner from the unit's workspace at every dispatch.
-test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 needs-init)', async (t) => {
+test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)', async (t) => {
   const setup = await fixture(t)
   const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
   const group = await startWork({ ...setup, name: 'routed', verify: ['node -e "0"'] })
-  const undecided = await runWork({ ...setup, work: group.id, env, autopilot: true }, { catalog: () => assert.fail('no catalog without agents') })
-  assert.deepEqual([undecided.ok, undecided.outcome, undecided.dispatched, undecided.hint], [false, 'needs-init', 0, '/gusta init으로 쓸 AI 목록(SETTINGS agents)을 정한 뒤 다시 실행하세요'])
-  assert.equal((await readRuntime(runtimeRoot(await inspectWorkspace(setup)))).groups[group.id].runner, undefined)
+  const undecided = await runWork({ ...setup, work: group.id, env, autopilot: true, dryRun: true }, { catalog: () => assert.fail('no catalog on dry-run') })
+  assert.deepEqual([undecided.outcome, undecided.agents, undecided.warning], [undefined, ['claude', 'codex', 'agy'], undefined])
   // The group branch takes the planning commit (runs + agents) before the runner starts.
   for (const [id, run] of [['T001.limits', 'codex/terra@high'], ['T002.runtime', 'claude/opus@low']]) {
     const file = path.join(group.path, `spec/tasks/${id}.md`)
@@ -409,6 +408,21 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
     T001: { tool: 'codex', model: 'terra', effort: 'high', source: 'task', recommended: 'codex/terra@high' },
     T002: { tool: 'claude', model: 'opus', effort: 'low', source: 'task', recommended: 'claude/opus@low' },
   })
+})
+
+test('맡김 work run: agents 줄이 없으면 기본 정책으로 배정해 끝까지 돌고, 해석 없는 정책 문장은 경고만 한다', async (t) => {
+  const setup = await fixture(t)
+  const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
+  const group = await startWork({ ...setup, name: 'unset', verify: ['node -e "0"'] })
+  const catalog = () => buildCatalog({ claude: LIMIT_CLAUDE, codex: LIMIT_CODEX }, ['claude', 'codex'])
+  const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, { catalog })
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker')
+  assert.deepEqual([...new Set(calls.map(({ tool }) => tool))], ['claude'])
+  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: Use codex for everything.\n')
+  await commit(group.path, 'policy')
+  const stale = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, dryRun: true }, { catalog })
+  assert.match(stale.warning, /agents policy --set/)
 })
 
 // A usage limit is not a run of the task: the attempt goes back to doing and the next dispatch takes the

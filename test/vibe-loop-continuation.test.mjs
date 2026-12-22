@@ -15,7 +15,7 @@ const stopped = (reason, extra = {}) => loopContinuation({ ...room, reason, bloc
 const SELF = /\b(?:this|the existing|the same|your) (?:session|conversation|chat)\b|reconcile|continue within|이 세션|기존 세션|시작 대화에서/
 
 // Every stop reason the host can end on (each `reason = '…'` of vibe-loop.mjs, the watcher's host-lost
-// and the pre-run needs-init), with the facts that decide between two kinds.
+// ), with the facts that decide between two kinds.
 const TABLE = [
   ['no-work', { blocking: [] }, 'done', /^none: the requested scope is complete/],
   ['scope-done', { blocking: [] }, 'done', /report the result to the user/],
@@ -33,7 +33,6 @@ const TABLE = [
   ['gate-failed', { gateRepair: { again: true }, integration: { reason: 'integration-failed', gate: { candidate: 'c0ffee' } }, blocking: ['integration: integration-failed'] }, 'user', /final gate failed again after one repair unit on candidate c0ffee/],
   ['usage-limit', { limit: { resetAt: '2026-01-01T03:00:00.000Z', now: Date.parse('2026-01-01T04:00:00.000Z') } }, 'run', /usage limits have reset/],
   ['usage-limit', { limit: { resetAt: '2026-01-01T09:00:00.000Z', now: Date.parse('2026-01-01T04:00:00.000Z') } }, 'user', /usage limit until 2026-01-01T09:00:00\.000Z/],
-  ['needs-init', {}, 'user', /\/gusta init/],
   ['needs-sketch', {}, 'user', /\/gusta sketch/],
   ['needs-login', {}, 'user', /signs in \(gusta agents/],
   ['design', {}, 'user', /\/gusta design-mode/],
@@ -136,7 +135,7 @@ test('the loop line repeats the run\'s choices as the CLI spells them, quoted fo
 
 test('no hint hands the work to its reader, and the finished notice carries the receipt\'s verdict', () => {
   for (const [reason, hint] of Object.entries(LOOP_HINTS)) assert.doesNotMatch(hint, SELF, reason)
-  for (const reason of ['design', 'land-conflict', 'gate-failed', 'gate-failed-again', 'needs-init', 'needs-sketch']) assert.ok(LOOP_HINTS[reason], reason)
+  for (const reason of ['design', 'land-conflict', 'gate-failed', 'gate-failed-again', 'needs-sketch']) assert.ok(LOOP_HINTS[reason], reason)
   assert.match(LOOP_HINTS.design, /\/gusta design-mode/)
   assert.match(LOOP_HINTS['land-conflict'], /병합 단위 세션/); assert.doesNotMatch(LOOP_HINTS['land-conflict'], /worktree에서|merge해/)
   const done = finishedSummary({ status: 'stopped', reason: 'no-work', continuation: stopped('no-work', { blocking: [] }) })
