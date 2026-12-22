@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION hyper-orchestrator
-> st:open@261222 | stage:0 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
+> st:open@261222 | stage:3 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
 
 ## vision
 The owner works away from the desk. One rented Linux server holds every project clone and the signed-in agent tools.
@@ -30,7 +30,11 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - [o] The server keeps running after the terminal closes, as a user service ← SSH sessions end
 - [o] Sign-ins stay with the owner; the preparation report lists the sign-ins still missing ← a sign-in needs a person
 - [o] The hyper orchestrator clones a project from its Git URL and registers it ← reuses the per-machine project registry
-- [?] Public previews: who may open them and how long they stay open (recommended: unguessable link opened on request, closed when idle or expired)
+- [o] Public previews work like the per-branch builds of a hosting service: each project branch and each prototype variant gets its own public address (three variants open three addresses) and anyone opens them without sign-in ← owner's choice
+- [x] Unguessable expiring preview links / owner-only previews behind access control ← owner chose open per-branch addresses
+- [o] The public channel reaches preview servers only, never the control plane ← the control plane stays private
+- [o] A preview stays open until its branch or comparison is closed; a server-wide limit stops the longest-idle preview first ← server memory is limited
+- [x] Wireframes and a code prototype for the web UI layout ← owner chose to continue in words; the implementation tasks set the layout
 
 ## shape
 - flow: prepare(agent installs | owner signs in) → start(`gusta` → hyper) → phone opens web UI → request → hyper picks project → project coordinator(plan | delegate) → report(done | question | stopped) → owner(reads | answers | opens preview)
@@ -43,8 +47,8 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - -
 
 ## domains
-- [?] HYPER: mode, server lifecycle, hand-over, report collection, project clone, previews
-- [?] ARCH: always-on Linux server use in the support scope (ARCH-1) · accounts per tool in routing and limits (ARCH-15) · one chat per project under the hyper orchestrator and the run lock on web chat (ARCH-12, ARCH-13)
+- [o] HYPER: mode, server lifecycle, hand-over, report collection, project clone, previews
+- [o] ARCH: always-on Linux server use in the support scope (ARCH-1) · accounts per tool in routing and limits (ARCH-15) · one chat per project under the hyper orchestrator and the run lock on web chat (ARCH-12, ARCH-13)
 
 ## open
-- Public previews: anyone with an unguessable link, opened on request and expiring (recommended) | owner only behind the channel's access control | fixed address per project and branch, always open
+- -
