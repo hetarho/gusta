@@ -34,7 +34,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T019 | Read the policy in Yammy work commands, toolkits, onboarding and the terminal home | ARCH | T015 | todo |
 | T020 | Keep one coordinator session per Chat and let it change settings the user asks for | ARCH | T015 | todo |
 | T021 | Report the Yammy runs and detached work runs a Chat turn starts | ARCH | T018 T019 T020 | todo |
 | T022 | Hold Chat while its Yammy run keeps working and stop it on request | ARCH | T021 | todo |
@@ -52,5 +51,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T019 T020
+- gusta-implement-task T020
 - inspect work board for remaining tasks
