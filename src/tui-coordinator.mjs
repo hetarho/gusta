@@ -9,6 +9,7 @@ import { providerEnvironment } from './agent-adapter.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
 import { chatActivity } from './chat-activity.mjs'
+import { planInstruction, watchTurn } from './chat-progress.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { readSettings } from './settings.mjs'
 import { translator } from './ui-language.mjs'
@@ -59,7 +60,7 @@ const claudeInput = (prompt, images) => JSON.stringify({ type: 'user', message: 
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-export function cliCoordinator({ root, provider, model, access = 'plan', skill, env, progress, language }) {
+export function cliCoordinator({ root, provider, model, access = 'plan', skill, env, progress, onPlan, language }) {
   const t = translator(language)
   const claude = provider === 'claude'
   const agy = provider === 'agy'
@@ -95,6 +96,15 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
     }
   }
   async function run(prompt, signal, yammy, denial, attached) {
+    const tracker = writes && onPlan ? await watchTurn({ root, env, signal, notify: onPlan }).catch(() => null) : null
+    try {
+      const instructions = tracker && (!session || yammy) ? planInstruction + '\n' : ''
+      const result = await execute(instructions + prompt, signal, yammy, denial, attached, tracker)
+      await tracker?.refresh()
+      return result
+    } finally { await tracker?.close() }
+  }
+  async function execute(prompt, signal, yammy, denial, attached, tracker) {
     signal.throwIfAborted()
     const keepSession = !yammy
     const resume = denial ?? (keepSession && session)
@@ -109,6 +119,8 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
           ...(bypass ? ['--dangerously-bypass-approvals-and-sandbox'] : []),
           '--skip-git-repo-check', '--json', ...selection, '-']
     const childEnv = providerEnvironment(provider, env)
+    if (tracker) childEnv.GUSTA_CHAT_PROGRESS = tracker.directory
+    else delete childEnv.GUSTA_CHAT_PROGRESS
     if (yammy) {
       childEnv.GUSTA_ORCHESTRATOR = provider
       childEnv.GUSTA_YAMMY_AGENTS = yammy.agents
@@ -168,7 +180,7 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
       if (failure?.code === 'ENOENT') throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
       // agy ends the turn at a denied command without an answer: continue that conversation once.
       if (agy && denied && !denial && id && !(typeof answer === 'string' && answer.trim())) {
-        const answered = await run('A command you tried is not allowed in this session. Answer the last request without it.', signal, yammy, id)
+        const answered = await execute('A command you tried is not allowed in this session. Answer the last request without it.', signal, yammy, id, undefined, tracker)
         if (keepSession) session ??= id
         return answered
       }

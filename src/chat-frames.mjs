@@ -31,3 +31,28 @@ export function chatDecoder(receive) {
     }
   }
 }
+
+// Re-project at both boundaries. The plan is display-only text. Commands, logs,
+// private paths and unrelated fields from a producer never enter the view.
+export function turnProgress(value) {
+  const { plan, work, check } = value ?? {}
+  const result = { plan: null, work: null, check: null }
+  const count = n => Number.isSafeInteger(n) && n >= 0
+  if (Array.isArray(plan?.steps) && plan.steps.length > 0 && plan.steps.length <= 12 &&
+      plan.steps.every(s => typeof s === 'string' && s.trim() && s.length <= 100 && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(s)) &&
+      count(plan.completed) && plan.completed <= plan.steps.length) {
+    result.plan = { steps: plan.steps.map(s => s.trim()), completed: plan.completed }
+  }
+  if (work && [work.completed, work.total, work.running, work.review, work.blocked].every(count) &&
+      work.total > 0 && work.completed + work.running + work.review + work.blocked <= work.total) {
+    const { completed, total, running, review, blocked } = work
+    result.work = { completed, total, running, review, blocked }
+  }
+  if (check && ['prepare', 'task', 'unit', 'group', 'batch', 'ci'].includes(check.tier) &&
+      [check.index, check.total, check.bytes, check.elapsed, check.quiet].every(count) &&
+      check.index > 0 && check.index <= check.total && check.quiet <= check.elapsed) {
+    const { tier, index, total, bytes, elapsed, quiet } = check
+    result.check = { tier, index, total, bytes, elapsed, quiet }
+  }
+  return result
+}

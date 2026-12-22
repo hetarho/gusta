@@ -70,7 +70,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(root, requested)
-  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, inlinePreview: false, language: () => language, conversation })
+  const onPlan = snapshot => {
+    if (active && !active.signal.aborted) send({ type: 'plan', snapshot })
+  }
+  const chat = embeddedChat({ root, orchestrator: provider, model, access, env, skill, progress, onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
