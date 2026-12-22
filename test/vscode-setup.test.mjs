@@ -3,92 +3,95 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { composer } from './helpers/webview-composer.mjs'
 
-const tools = ['claude', 'codex', 'agy'].map(tool => ({ tool, available: tool !== 'agy' }))
+const policy = { text: 'Use claude, then codex.', tools: ['claude', 'codex'], switchAt: 90, source: 'route', warning: null }
+const tools = [{ tool: 'claude', available: true, usage: { percent: 34.4, resetAt: null, at: null } },
+  { tool: 'codex', available: true, usage: null }, { tool: 'agy', available: false, usage: null }]
 const levels = ['performance', 'quality', 'design', 'ux', 'product']
-const info = extra => ({ agents: '?', yammyLevel: 'performance', tools, levels, ...extra })
+const info = extra => ({ policy, yammyLevel: 'performance', tools, levels, ...extra })
 const plain = value => JSON.parse(JSON.stringify(value))
+const suggestion = { key: 'yammy-level', value: 'ux', why: 'This changes a flow', current: 'performance', request: '/gusta-yammy flows' }
+const agents = { key: 'agents', value: 'codex,claude', why: 'Cost', current: policy.text, request: 'plan it' }
+const text = node => typeof node === 'string' ? node : [node.textContent, ...node.children.map(text)].filter(Boolean).join(' ')
+const buttons = card => card.children.at(-1).children
 
-function sheet() {
+// Opens the sheet from a suggestion card and, unless told otherwise, answers with the CLI's setup reply.
+function sheet({ shown = suggestion, state = {}, answer = info() } = {}) {
   const view = composer(), { $, post, render } = view
-  render({ setup: true })
+  const base = { setup: true, revision: 1, suggestion: shown, ...state }
+  render(base)
+  buttons($('#suggestion'))[1].click()
+  const reply = extra => post({ type: 'setup', request: view.sent.at(-1).request, ...extra })
+  if (answer) reply({ result: answer })
   const open = () => !!$('#setup').open
-  const button = tool => $('#setupTools').children.find(item => item.dataset.tool === tool)
-  const badges = () => Object.fromEntries($('#setupTools').children.map(item => [item.dataset.tool, item.children.at(-1).textContent]))
   const save = () => $('#setup form').onsubmit({ preventDefault() {} })
   const saves = () => plain(view.sent.filter(message => message.type === 'saveSetup'))
-  const reply = extra => post({ type: 'setup', request: view.sent.at(-1).request, ...extra })
-  const hold = () => {
-    $('#yammy').click()
-    view.type('10분')
-    view.enter()
-    post({ type: 'setup', held: '/gusta-yammy 10분', reason: 'agents', result: info() })
-  }
+  const edit = value => { $('#setupPolicy').value = value; $('#setupPolicy').oninput() }
+  const level = value => $('#setupLevels').children.find(item => item.value === value).click()
   const pressed = () => $('#setupLevels').children.filter(item => item.ariaPressed === 'true').map(item => item.value)
-  return { ...view, open, button, badges, save, saves, reply, hold, pressed }
+  return { ...view, base, reply, open, save, saves, edit, level, pressed }
 }
 
-test('a held Yammy request takes an ordered tool list, saves it and goes out exactly once', () => {
-  const s = sheet(), { $ } = s
-  s.hold()
+test('the sheet shows the policy, how it is read, the tools and the five Yammy scopes without click-order controls', () => {
+  const s = sheet({ shown: { ...suggestion, value: 'quality' } }), { $ } = s
   assert.ok(s.open())
-  assert.equal($('#setupRequest').textContent, '/gusta-yammy 10분')
-  assert.equal($('#setupScope').hidden, false)
-  assert.deepEqual(s.pressed(), ['performance'])
-  assert.ok($('#setupAccept').disabled)
-  assert.ok(s.button('agy').disabled)
-  s.save()
-  assert.deepEqual(s.saves(), [])
-  s.button('claude').click()
-  s.button('codex').click()
-  assert.deepEqual(s.badges(), { claude: '1', codex: '2', agy: '' })
-  s.button('claude').click()
-  assert.deepEqual(s.badges(), { claude: '', codex: '1', agy: '' })
-  s.button('codex').click()
-  s.button('claude').click()
-  s.button('codex').click()
+  assert.equal($('#setupPolicy').value, policy.text)
+  assert.equal($('#setupPolicy').disabled, false)
+  assert.equal($('#setupInterpretation').textContent, 'Tools in order: Claude → Codex\nSwitches at: 90% usage\nSource: saved interpretation')
+  assert.equal($('#setupWarning').hidden, true)
+  const rows = $('#setupTools').children
+  assert.deepEqual(rows.map(row => [row.tag, row.onclick, row.children.slice(1).map(text).join(' | ')]), [
+    ['li', undefined, 'Claude | signed in · usage 34%'], ['li', undefined, 'Codex | signed in · usage unknown'],
+    ['li', undefined, 'Antigravity (agy) | check sign-in or installation · usage unknown']])
+  assert.deepEqual($('#setupLevels').children.map(item => item.value), levels)
+  assert.deepEqual(s.pressed(), ['quality'])
+  assert.deepEqual([$('#setupProject').ariaPressed, $('#setupGlobal').ariaPressed], ['true', 'false'])
+  const stale = sheet({ answer: info({ policy: { ...policy, tools: ['claude'], switchAt: null, source: 'stale', warning: 'not interpreted' } }) })
+  assert.match(stale.$('#setupInterpretation').textContent, /Switches at: none\nSource: default, the text is not interpreted yet/)
+  assert.deepEqual([stale.$('#setupWarning').hidden, stale.$('#setupWarning').textContent], [false, 'not interpreted'])
+  $('#setupPolicy').value = 'first line\n\nsecond ' + 'x'.repeat(700)
+  $('#setupPolicy').oninput()
+  assert.equal($('#setupPolicy').value.length, 600)
+  assert.match($('#setupPolicy').value, /^first line second x/)
+})
+
+test('a changed scope is saved once and the original request runs again', () => {
+  const s = sheet(), { $ } = s
+  assert.equal(s.sent.at(-1).type, 'setup')
+  assert.deepEqual(s.pressed(), ['ux'])
   s.save()
   s.save()
   const [{ request, ...saved }, ...more] = s.saves()
-  assert.deepEqual(saved, { type: 'saveSetup', generation: 1, agents: 'claude,codex', yammyLevel: 'performance', global: false })
+  assert.deepEqual(saved, { type: 'saveSetup', generation: 1, yammyLevel: 'ux', global: false })
   assert.equal(more.length, 0)
-  assert.equal(s.requests().length, 1)
-  const done = { type: 'setup', request, saved: true, result: info({ agents: 'claude,codex' }) }
+  assert.deepEqual(s.requests(), [])
+  const done = { type: 'setup', request, saved: true, result: info({ yammyLevel: 'ux' }) }
   s.post({ ...done, request: request - 1 })
-  assert.equal(s.requests().length, 1)
   s.post(done)
   s.post(done)
   assert.ok(!s.open())
-  assert.deepEqual(s.requests(), ['/gusta-yammy 10분', '/gusta-yammy 10분'])
-  assert.equal(s.input.value, '')
+  assert.deepEqual(s.requests(), ['/gusta-yammy flows'])
+  s.render({ ...s.base, revision: 2, active: true })
+  assert.ok($('#suggestion').hidden)
 })
 
-test('Cancel, Escape and a lost connection return the held request without posting', () => {
-  for (const leave of [s => s.$('#setupCancel').click(), s => s.$('#setup').oncancel(), s => s.render({ setup: true, connection: 'offline' }),
-    s => s.render({ setup: true, generation: 2, draftFrom: 1, connection: 'connecting' })]) {
-    const s = sheet()
-    s.hold()
-    s.button('claude').click()
-    const before = s.sent.length
-    leave(s)
-    assert.ok(!s.open())
-    assert.equal(s.input.value, '10분')
-    assert.equal(s.$('#yammy').ariaPressed, 'true')
-    assert.equal(s.sent.length, before)
-  }
-  const s = sheet()
-  s.hold()
-  s.render({ setup: true, generation: 2 })
+test('a changed policy goes out as exactly one chat message with its scope and the original request', () => {
+  const s = sheet({ shown: agents }), { $ } = s
+  assert.equal($('#setupPolicy').value, 'codex,claude')
+  s.save()
+  s.save()
+  assert.deepEqual(s.saves(), [])
   assert.ok(!s.open())
-  assert.equal(s.input.value, '')
+  assert.deepEqual(s.requests(), ['Change the agents policy for this project to: "codex,claude". ' +
+    'Save it with its interpretation and state the interpretation, then continue: plan it'])
 })
 
-test('errors stay in the sheet, and a global save the project overrides is not sent', () => {
-  const s = sheet(), { $ } = s
-  s.hold()
-  s.button('codex').click()
+test('a scope and a policy change save the scope first, and a project value stops a global save', () => {
+  const s = sheet({ shown: agents }), { $ } = s
+  s.edit('Only codex.')
+  s.level('design')
   $('#setupGlobal').click()
   s.save()
-  assert.equal(s.saves().at(-1).global, true)
+  assert.deepEqual([s.saves().at(-1).yammyLevel, s.saves().at(-1).global], ['design', true])
   s.reply({ error: 'cannot write' })
   assert.equal($('#setupHint').textContent, 'cannot write')
   assert.equal($('#setupAccept').disabled, false)
@@ -96,62 +99,74 @@ test('errors stay in the sheet, and a global save the project overrides is not s
   s.reply({ saved: true, result: info() })
   assert.ok(s.open())
   assert.match($('#setupHint').textContent, /this project has its own value/)
-  assert.equal(s.requests().length, 1)
+  assert.deepEqual(s.requests(), [])
   $('#setupProject').click()
   s.save()
   assert.equal(s.saves().at(-1).global, false)
-  s.reply({ saved: true, result: info({ agents: 'codex' }) })
-  assert.equal(s.requests().length, 2)
+  s.reply({ saved: true, result: info({ yammyLevel: 'design' }) })
+  assert.equal(s.requests().length, 1)
+  assert.match(s.requests()[0], /for this project to: "Only codex\.".*then continue: plan it$/)
+  const all = sheet({ shown: agents })
+  all.$('#setupGlobal').click()
+  all.save()
+  assert.match(all.requests()[0], /for all projects to:/)
 })
 
-const suggestion = { key: 'yammy-level', value: 'ux', why: 'This changes a flow', current: 'performance', request: '/gusta-yammy flows' }
-const text = node => typeof node === 'string' ? node : [node.textContent, ...node.children.map(text)].filter(Boolean).join(' ')
-const buttons = card => card.children.at(-1).children
-
-test('a suggestion card changes the value and runs the original request again', () => {
-  const s = sheet(), { $ } = s, card = $('#suggestion')
-  assert.ok(card.hidden)
-  s.render({ setup: true, revision: 1, suggestion })
-  assert.equal(card.hidden, false)
-  assert.match(text(card), /Performance.*→.*User flows.*This changes a flow/)
-  buttons(card)[1].click()
-  assert.deepEqual([s.sent.at(-1).type, s.open(), $('#setupAccept').disabled], ['setup', true, true])
-  s.reply({ result: info({ agents: 'claude' }) })
-  assert.deepEqual(s.pressed(), ['ux'])
-  assert.equal($('#setupAccept').textContent, 'Change to User flows and run again')
+test('nothing is sent while nothing changed, the policy is empty or no coordinator is selected', () => {
+  const s = sheet(), { $ } = s
+  s.level('performance')
+  assert.ok($('#setupAccept').disabled)
+  s.edit('   ')
+  assert.ok($('#setupAccept').disabled)
   s.save()
-  const { request, ...saved } = s.saves().at(-1)
-  assert.deepEqual(saved, { type: 'saveSetup', generation: 1, yammyLevel: 'ux', global: false })
-  s.reply({ saved: true, result: info({ agents: 'claude', yammyLevel: 'ux' }) })
-  assert.deepEqual(s.requests(), ['/gusta-yammy flows'])
-  s.render({ setup: true, revision: 2, active: true })
-  assert.ok(card.hidden)
+  assert.deepEqual([s.saves().length, s.requests().length, s.open()], [0, 0, true])
+  for (const state of [{ provider: null }, { access: null }]) {
+    const none = sheet({ state })
+    none.save()
+    assert.deepEqual([none.saves().length, none.requests().length, none.open()], [0, 0, true])
+    assert.match(none.$('#setupHint').textContent, /Choose a coordinator/)
+  }
 })
 
-test('an agents suggestion preselects its order; Cancel leaves the composer alone and Keep hides the card', () => {
-  const s = sheet(), { $ } = s, card = $('#suggestion')
-  const shown = { setup: true, revision: 1, suggestion: { ...suggestion, key: 'agents', value: 'codex,claude', current: '?', request: 'plan it' } }
-  s.render(shown)
-  s.type('next idea')
-  buttons(card)[1].click()
-  s.reply({ result: info() })
-  assert.deepEqual(s.badges(), { claude: '2', codex: '1', agy: '' })
-  assert.ok($('#setupScope').hidden)
+test('Cancel, Escape and a lost connection return the request to the composer once', () => {
+  for (const leave of [s => s.$('#setupCancel').click(), s => s.$('#setup').oncancel(), s => s.render({ ...s.base, connection: 'offline' }),
+    s => s.render({ ...s.base, generation: 2, draftFrom: 1, connection: 'connecting' })]) {
+    const s = sheet()
+    s.type('next idea')
+    leave(s)
+    assert.ok(!s.open())
+    assert.equal(s.input.value, 'flows\nnext idea')
+    assert.equal(s.$('#yammy').ariaPressed, 'true')
+    assert.deepEqual([s.saves().length, s.requests().length], [0, 0])
+  }
+  const changed = sheet()
+  changed.render({ ...changed.base, generation: 2 })
+  assert.equal(changed.input.value, '')
+  const twice = sheet({ shown: agents })
+  twice.$('#setupCancel').click()
+  buttons(twice.$('#suggestion'))[1].click()
+  twice.$('#setupCancel').click()
+  assert.equal(twice.input.value, 'plan it')
+})
+
+test('the card names both values and Keep hides it until the next suggestion', () => {
+  const s = sheet({ answer: null }), { $ } = s, card = $('#suggestion')
   $('#setupCancel').click()
-  assert.equal(s.input.value, 'next idea')
-  assert.deepEqual([s.saves().length, s.requests().length, card.hidden], [0, 0, false])
+  assert.match(text(card), /Performance.*→.*User flows.*This changes a flow/)
+  s.render({ ...s.base, suggestion: agents, revision: 2 })
+  assert.match(text(card), /Use claude, then codex\..*→.*Codex, Claude.*Cost/)
   buttons(card)[0].click()
   assert.ok(card.hidden)
-  s.render(shown)
+  s.render({ ...s.base, suggestion: agents, revision: 2 })
   assert.ok(card.hidden)
-  s.render({ ...shown, revision: 3 })
+  s.render({ ...s.base, suggestion: agents, revision: 3 })
   assert.equal(card.hidden, false)
 })
 
 test('an older CLI shows no card or sheet, and the page loads the sheet safely', () => {
   const s = composer()
   s.render({ suggestion })
-  s.post({ type: 'setup', held: '/gusta-yammy', result: info() })
+  s.post({ type: 'setup', request: 1, result: info() })
   assert.ok(s.$('#suggestion').hidden)
   assert.ok(!s.$('#setup').open)
   s.type('hello')

@@ -31,6 +31,20 @@ function setupInfo(value, policyLength) {
   }
 }
 
+// The Yammy run of this chat: the band's status while it works, then the card's result.
+function runInfo({ state, status, summary }) {
+  const short = text => typeof text === 'string' && text.length <= 200
+  const count = number => Number.isSafeInteger(number) && number >= 0
+  if (state === 'working') {
+    const { deadline, saved, held, step } = status ?? {}
+    return { state, status: count(saved) && count(held) && short(step) ? { deadline: short(deadline) ? deadline : null, saved, held, step } : null }
+  }
+  if (state !== 'ended') return null
+  const list = value => Array.isArray(value) ? value : []
+  return { state, summary: { saved: list(summary?.saved).slice(0, 40).map(item => short(item?.title) ? item.title : ''),
+    held: list(summary?.held).length, unavailable: summary?.unavailable === true } }
+}
+
 function chatPage(webview, vscode) {
   const directory = path.join(__dirname, 'view')
   const nonce = randomBytes(20).toString('hex')
@@ -49,7 +63,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
-    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, suggestion: null, cli: null })
+    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, suggestion: null, run: null, cli: null })
   let state = blank()
   let updatedAt = 0
   // The last request a coordinator received: a suggestion belongs to it.
@@ -144,6 +158,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.activity = ''
         state.snapshot = null
         state.suggestion = null
+        state.run = null
         asked = event.speaker ? event.text : ''
         state.startedAt = updatedAt = Date.now()
         if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
@@ -155,6 +170,12 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         } else append('user', event.text)
         state.approval = null
         break
+      case 'run': {
+        const run = runInfo(event)
+        if (!run) return
+        state.run = run
+        break
+      }
       case 'plan':
         if (!state.active) return
         state.snapshot = protocol.turnProgress(event.snapshot)
@@ -195,6 +216,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.activity = ''
         state.approval = null
         state.canShare = false
+        state.run = null
         state.error = event.text
         state.cli = event.cli ?? null
         break
@@ -316,6 +338,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         ...(typeof fingerprint === 'string' && /^[0-9a-f]{64}$/.test(fingerprint) ? { fingerprint } : {}) })
     }
     if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
+    const running = state.run?.state === 'working'
+    if (message.type === 'stopRun' && running) channel.send({ type: 'stopRun' })
     if (state.active) return
     if (['setup', 'saveSetup'].includes(message.type)) {
       const { type, request, yammyLevel, global } = message
@@ -324,6 +348,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       if (typeof yammyLevel !== 'string' || yammyLevel.length > 40 || typeof global !== 'boolean') return
       return channel.send({ type, request, yammyLevel, global })
     }
+    // Nothing reaches the coordinator while its Yammy run works. The render releases the view.
+    if (running && ['submit', 'decision'].includes(message.type)) return render()
     if (message.type === 'submit' && typeof message.text === 'string' && message.text.length <= 24000) {
       const key = message.expectedDecision
       if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))) return

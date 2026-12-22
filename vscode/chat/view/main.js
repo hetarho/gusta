@@ -38,6 +38,50 @@ function hint(text) {
 function canRunYammy() {
   return localTool(state.provider) && ['acceptEdits', 'bypass'].includes(state.access)
 }
+// While a Yammy run this chat started works, Chat takes no message.
+const runWorking = () => state.run?.state === 'working'
+function needsCoordinator() {
+  return !state.provider || localTool(state.provider) && state.defaultAccess && !state.access
+}
+let summarized = ''
+function clock(deadline) {
+  const date = new Date(deadline ?? NaN)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(state.language === 'ko' ? 'ko' : 'en', { hour: '2-digit', minute: '2-digit' })
+}
+// The band stands where the composer was. The card sums up an ended run under the last answer.
+function showRun(offline) {
+  const run = state.run
+  $('#runBand').hidden = !runWorking() || offline
+  if (runWorking()) {
+    const status = run.status, until = clock(status?.deadline)
+    const line = ['Yammy', ...status ? [until && t('until ' + until, until + '까지'), t('saved ' + status.saved, '저장 ' + status.saved),
+      t('held ' + status.held, '보류 ' + status.held), status.step] : [t('working', '실행 중')]].filter(Boolean).join(' · ')
+    if ($('#runStatus').textContent !== line) $('#runStatus').textContent = $('#runStatus').title = line
+  }
+  const card = $('#runSummary')
+  const summary = run?.state === 'ended' && !state.active && !offline ? run.summary : null
+  card.hidden = !summary
+  // Redraw only for a new result or language, so focus stays on its button.
+  const next = summary ? state.language + JSON.stringify(summary) : ''
+  if (summarized === next) return
+  summarized = next
+  card.replaceChildren()
+  if (!summary) return
+  const { saved, held, unavailable } = summary
+  card.append(element('div', '✦ ' + t('Yammy run ended', 'Yammy 실행 종료'), 'eyebrow'),
+    element('p', unavailable ? t('Could not list the saved candidates.', '저장한 후보를 불러오지 못했습니다.')
+      : saved.length ? t('Saved candidates: ' + saved.length, '저장한 후보 ' + saved.length + '개') : t('No candidates were saved.', '저장한 후보가 없습니다.')))
+  if (saved.length) {
+    const list = element('ul')
+    for (const title of saved) list.append(element('li', title || t('Untitled candidate', '제목 없는 후보')))
+    card.append(list)
+  }
+  const choices = element('button', t('Open Choices', '선택 탭 열기'), 'primary')
+  choices.onclick = () => $('#galleryTab').click()
+  const actions = element('div', null, 'row')
+  actions.append(choices)
+  card.append(element('p', t('Held: ' + held, '보류 ' + held + '개')), actions)
+}
 function updateComposer() {
   const busy = state.active || pending || state.connection !== 'ready'
   const yammy = mode === 'yammy'
@@ -292,7 +336,9 @@ function setComposerMode(next) {
 // Give back a request that was never sent, ahead of anything typed since.
 function restoreDraft(text) {
   mode = yammyEntry.test(text) ? 'yammy' : 'chat'
-  input.value = [text.replace(yammyEntry, '').trim(), input.value].filter(Boolean).join('\n')
+  const body = text.replace(yammyEntry, '').trim()
+  // A request given back twice stays there once.
+  if (input.value !== body && !input.value.startsWith(body + '\n')) input.value = [body, input.value].filter(Boolean).join('\n')
   updateComposer()
   input.focus()
 }
@@ -343,15 +389,17 @@ function render(next) {
   }
   pending = false
   const offline = state.connection === 'offline'
-  $('#welcome').hidden = !!state.messages.length || !!state.active || offline
+  const running = runWorking()
+  $('#welcome').hidden = !!state.messages.length || !!state.active || offline || !!state.run
   showAgent($('#provider'), state, t('Coordinator', '조정자 선택'))
   // The coordinator button carries its access too: the picker changes both.
   if (localTool(state.provider) && state.access) $('#provider').title += ' · ' + modeName(state.access)
   $('#provider').setAttribute('aria-label', state.provider ? t('Choose a coordinator · ', '조정자 선택 · ') + $('#provider').title : t('Coordinator', '조정자 선택'))
-  if (offline || state.active || state.approval) $('#picker').close()
+  if (offline || state.active || state.approval || running) $('#picker').close()
   $('#reconnect').hidden = !offline
-  $('#approval').hidden = !state.approval
-  $('#composer').hidden = !!state.approval || offline
+  $('#approval').hidden = !state.approval || running
+  $('#composer').hidden = !!state.approval || offline || running
+  showRun(offline)
   const approval = state.approval
   if (approval && (changed || $('#approval').dataset.id !== approval.id)) {
     $('#approval').dataset.id = approval.id
@@ -374,6 +422,11 @@ function render(next) {
 function submit(text, fromInput = false, expectedDecision) {
   text = text.trim()
   if (state.active || state.approval || pending || state.connection !== 'ready') return
+  if (runWorking()) {
+    // A request from another tab waits in the composer until the run ends.
+    if (!fromInput && text) restoreDraft(text)
+    return hint(t('Yammy is still working. Wait for it to end or stop it.', 'Yammy가 실행 중입니다. 끝날 때까지 기다리거나 중단하세요.'))
+  }
   if (fromInput && imageQueue) return
   const images = fromInput ? attached.map(({ mediaType, data }) => ({ mediaType, data })) : []
   if (fromInput) {
@@ -387,7 +440,7 @@ function submit(text, fromInput = false, expectedDecision) {
   }
   if (!text && !images.length) return
   if (text.length > 24000) return hint(t('Messages can contain up to 24,000 characters.', '한 번에 24,000자까지 보낼 수 있습니다.'))
-  if (!text.startsWith('/') && (!state.provider || localTool(state.provider) && state.defaultAccess && !state.access)) {
+  if (!text.startsWith('/') && needsCoordinator()) {
     $('#provider').click()
     return
   }
@@ -457,6 +510,7 @@ $('#yammy').onclick = () => setComposerMode(mode === 'yammy' ? 'chat' : 'yammy')
 $('#openBoard').onclick = () => panel.openTasks()
 for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
 $('#share').onclick = () => submit('/share ' + t('Summarize this result and suggest next steps.', '이 결과를 요약하고 다음 단계를 추천해 줘'))
+$('#runStop').onclick = () => send('stopRun')
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })
 $('#reject').onclick = () => send('decision', { id: state.approval?.id, approve: false })
 $('#submit').onclick = () => state.active ? send('interrupt') : submit(input.value, true)

@@ -91,6 +91,7 @@
         </div>
       </div>
       <div id="thread" role="log" aria-label="Message" data-ko-label="메시지"></div>
+      <section id="runSummary" aria-label="Yammy result" data-ko-label="Yammy 결과" hidden></section>
       <section id="suggestion" aria-label="Suggested setting" data-ko-label="설정 제안" hidden></section>
       <div id="waiting" hidden><strong></strong><div class="partial"></div>
         <section id="turnPlan" hidden>
@@ -112,6 +113,10 @@
       <strong data-ko="이대로 실행할까요?">Review this proposal</strong>
       <pre></pre>
       <div class="row"><button id="reject" data-ko="취소">Cancel</button><button id="approve" class="primary" data-ko="승인">Approve</button></div>
+    </section>
+    <section id="runBand" aria-label="Yammy run" data-ko-label="Yammy 실행" hidden>
+      <p id="runStatus" role="status"></p>
+      <button id="runStop" data-ko="중단">Stop</button>
     </section>
     <section id="composer">
       <button id="share" hidden data-ko="직전 결과를 조정자에게 공유하고 종합 요청">Ask the coordinator to summarize the last result</button>
@@ -178,13 +183,18 @@
       </div>
     </form>
   </dialog>
-  <dialog id="setup" aria-labelledby="setupTitle" aria-describedby="setupOrder">
+  <dialog id="setup" aria-labelledby="setupTitle">
     <form>
-      <div id="setupEyebrow" class="eyebrow"></div>
+      <div class="eyebrow" data-ko="설정 제안">Suggested setting</div>
       <h2 id="setupTitle"></h2>
-      <p id="setupOrder" data-ko="누른 순서대로 씁니다. 앞 도구가 사용 한도에 닿으면 다음 도구로 넘어갑니다.">Click in the order to use them. When a tool reaches its limit, the next one takes over.</p>
-      <div id="setupTools" role="group" aria-label="Tools" data-ko-label="도구"></div>
-      <div id="setupScope" hidden>
+      <div>
+        <h3 data-ko="AI 도구 정책">AI tool policy</h3>
+        <textarea id="setupPolicy" rows="4" maxlength="600" aria-label="AI tool policy" data-ko-label="AI 도구 정책" aria-describedby="setupInterpretation"></textarea>
+        <p id="setupInterpretation"></p>
+        <p id="setupWarning" hidden></p>
+      </div>
+      <ul id="setupTools" aria-label="Tools" data-ko-label="도구"></ul>
+      <div>
         <h3 data-ko="Yammy 범위 · 앞 단계를 모두 포함합니다">Yammy scope · Each includes the ones before it</h3>
         <div id="setupLevels" class="setupRow" role="group" aria-label="Yammy scope" data-ko-label="Yammy 범위"></div>
       </div>
@@ -199,7 +209,7 @@
       <p id="setupHint" role="status"></p>
       <div class="row confirmActions">
         <button type="button" id="setupCancel" data-ko="취소">Cancel</button>
-        <button id="setupAccept" class="primary"></button>
+        <button id="setupAccept" class="primary" data-ko="저장하고 다시 실행">Save and run again</button>
       </div>
     </form>
   </dialog>

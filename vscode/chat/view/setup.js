@@ -1,66 +1,71 @@
 'use strict'
 
-// One sheet settles `agents` and `yammy-level`. It opens for a request the CLI
-// held, or from the suggestion card under an answer. Nothing changes before Save.
+// One sheet edits the `agents` policy and the Yammy scope. It opens from the
+// suggestion card under an answer. Nothing changes before Save: the CLI saves the
+// scope, and a changed policy goes to the coordinator as one chat message.
 function setupSheet() {
-  const dialog = $('#setup'), tools = $('#setupTools'), levels = $('#setupLevels'), accept = $('#setupAccept'), card = $('#suggestion')
-  // The open sheet: what it was opened for, the last CLI reply and the owner's picks.
+  // The settings registry's limit for the policy text.
+  const POLICY_LENGTH = 600
+  const dialog = $('#setup'), field = $('#setupPolicy'), tools = $('#setupTools'), levels = $('#setupLevels')
+  const accept = $('#setupAccept'), card = $('#suggestion')
+  // The open sheet: the suggestion it was opened for, the last CLI reply and the owner's edits.
   let job = null, serial = 0, drawn = '', kept = ''
 
   const levelName = level => ({ performance: t('Performance', '성능'), quality: t('Quality', '품질'), design: t('Design', '디자인'),
     ux: t('User flows', '사용 흐름'), product: t('Product', '기획') })[level] || level
-  const toolList = value => String(value ?? '').split(',').map(tool => tool.trim()).filter(localTool)
-  const valueName = (key, value) => key === 'yammy-level' ? levelName(value)
-    : toolList(value).map(tool => names[tool]).join(', ') || t('Not set', '미정')
-  // Korean takes 로 after a vowel or ㄹ, and 으로 after any other final consonant.
-  const toward = word => {
-    const final = (word.charCodeAt(word.length - 1) - 0xac00) % 28
-    return word + (final > 0 && final !== 8 ? '으로' : '로')
+  // A tool list reads as tool names, any other policy as its own text.
+  const policyName = value => {
+    const list = String(value).split(',').map(tool => tool.trim())
+    return list.every(localTool) ? list.map(tool => names[tool]).join(', ') : String(value)
   }
+  const valueName = (key, value) => key === 'yammy-level' ? levelName(value) : policyName(value)
+  const sourceName = source => ({ default: t('default policy', '기본 정책'), list: t('tool list', '도구 목록'),
+    route: t('saved interpretation', '저장된 해석'), stale: t('default, the text is not interpreted yet', '기본값, 아직 해석되지 않은 문장') })[source] || source
 
-  function toggle(tool) {
-    job.chosen = job.chosen.includes(tool) ? job.chosen.filter(other => other !== tool) : [...job.chosen, tool]
-    job.error = ''
-    update()
-  }
   function build() {
     tools.replaceChildren()
     levels.replaceChildren()
-    for (const { tool, available } of job.info?.tools.filter(entry => localTool(entry.tool)) ?? []) {
-      const button = element('button')
-      button.type = 'button'
-      button.dataset.tool = tool
-      button.dataset.available = String(available)
-      const label = element('span', names[tool])
-      if (!available) label.append(element('small', t('check installation', '설치 확인')))
-      button.append(icon(tool), label, element('b', '', 'badge'))
-      button.onclick = () => toggle(tool)
-      tools.append(button)
+    const { info } = job
+    for (const { tool, available, usage } of info?.tools.filter(entry => localTool(entry.tool)) ?? []) {
+      const row = element('li')
+      row.dataset.tool = tool
+      const signed = available ? t('signed in', '로그인됨') : t('check sign-in or installation', '로그인·설치 확인')
+      const used = usage ? Math.round(usage.percent) + '%' : t('unknown', '알 수 없음')
+      row.append(icon(tool), element('span', names[tool]), element('small', signed + ' · ' + t('usage ', '사용량 ') + used))
+      tools.append(row)
     }
-    for (const level of job.info?.levels ?? []) {
+    for (const level of info?.levels ?? []) {
       const button = element('button', levelName(level))
       button.type = 'button'
       button.value = level
-      const mark = job.key === 'yammy-level' && level === job.value ? t('suggested', '제안') : level === job.info.yammyLevel ? t('current', '현재') : ''
+      const mark = job.key === 'yammy-level' && level === job.value ? t('suggested', '제안') : level === info.yammyLevel ? t('current', '현재') : ''
       if (mark) button.append(element('small', mark))
       button.onclick = () => { job.level = level; job.error = ''; update() }
       levels.append(button)
     }
   }
+  function changes() {
+    const { info, level } = job
+    const text = job.text.trim()
+    return { text, policy: !!info && text !== info.policy.text.trim(), scope: !!info && level !== info.yammyLevel }
+  }
+  // How the CLI reads the saved text, not the one being edited.
+  function interpretation() {
+    const policy = job.info?.policy
+    $('#setupInterpretation').textContent = !policy ? '' : [
+      t('Tools in order: ', '도구 순서: ') + (policy.tools.map(tool => names[tool]).join(' → ') || t('none', '없음')),
+      t('Switches at: ', '전환 기준: ') + (policy.switchAt === null ? t('none', '없음') : t(policy.switchAt + '% usage', '사용량 ' + policy.switchAt + '%')),
+      t('Source: ', '출처: ') + sourceName(policy.source),
+    ].join('\n')
+    $('#setupWarning').textContent = policy?.warning ?? ''
+    $('#setupWarning').hidden = !policy?.warning
+  }
   function update() {
-    const { held, key, info, chosen, level, saving } = job
-    $('#setupEyebrow').textContent = held ? t('Before sending', '보내기 전에 한 번만') : t('Suggested setting', '설정 제안')
-    $('#setupTitle').textContent = key === 'yammy-level' ? t('How far should Yammy look?', 'Yammy가 어디까지 살펴볼까요?') : t('Which AI tools should GUSTA use?', '어떤 AI 도구를 쓸까요?')
-    for (const button of tools.children) {
-      const order = chosen.indexOf(button.dataset.tool) + 1
-      button.ariaPressed = String(order > 0)
-      // A chosen tool that went missing can still be taken out.
-      button.disabled = saving || button.dataset.available !== 'true' && !order
-      const badge = button.children[button.children.length - 1]
-      badge.textContent = order ? String(order) : ''
-      badge.hidden = !order
-    }
-    $('#setupScope').hidden = !job.yammy || !info
+    const { key, info, level, saving } = job
+    const { text, policy, scope } = changes()
+    $('#setupTitle').textContent = key === 'yammy-level' ? t('How far should Yammy look?', 'Yammy가 어디까지 살펴볼까요?') : t('How should GUSTA use AI tools?', 'AI 도구를 어떻게 쓸까요?')
+    interpretation()
+    field.disabled = !info || saving
     for (const button of levels.children) {
       button.ariaPressed = String(level === button.value)
       button.disabled = saving
@@ -70,18 +75,18 @@ function setupSheet() {
       $(id).disabled = saving
     }
     $('#setupRequest').textContent = job.request
-    accept.disabled = !info || saving || !chosen.length
-    const picked = key && valueName(key, key === 'agents' ? chosen.join(',') : level)
-    accept.textContent = held ? t('Save and send', '저장하고 보내기') : !info || !chosen.length ? t('Change and run again', '바꾸고 다시 실행')
-      : t('Change to ' + picked + ' and run again', toward(picked) + ' 바꾸고 다시 실행')
+    accept.disabled = !info || saving || !text || !(policy || scope)
     $('#setupHint').textContent = job.error || (saving ? t('Saving…', '저장하는 중…') : !info ? t('Checking tools…', '도구 확인 중…')
-      : !chosen.length ? t('Choose at least one tool.', '도구를 하나 이상 고르세요.') : '')
+      : !text ? t('Write a policy.', '정책을 입력하세요.') : !(policy || scope) ? t('Nothing changed yet.', '바꾼 내용이 없습니다.')
+      : policy ? t('The coordinator states how it reads the new text before acting.', '조정자가 새 문장의 해석을 알려 준 뒤 진행합니다.') : '')
     $('#setupHint').className = job.error ? 'warn' : ''
   }
-  function open(request, suggestion) {
+  function open(suggestion) {
     cancel()
-    job = { request, held: !suggestion, key: suggestion?.key, value: suggestion?.value, yammy: suggestion?.key === 'yammy-level' || yammyEntry.test(request),
-      info: null, chosen: [], level: '', global: false, saving: false, error: '', id: ++serial }
+    const { key, value, request } = suggestion
+    job = { request, key, value, info: null, text: key === 'agents' ? value : '', level: '', global: false,
+      saving: false, error: '', message: '', id: ++serial }
+    field.value = job.text
     build()
     update()
     dialog.showModal()
@@ -89,7 +94,7 @@ function setupSheet() {
   }
   function fill(info) {
     job.info = info
-    job.chosen = toolList(job.key === 'agents' ? job.value : info.agents)
+    job.text = field.value = job.key === 'agents' ? job.value : info.policy.text
     job.level = job.key === 'yammy-level' ? job.value : info.yammyLevel
     build()
     update()
@@ -99,52 +104,61 @@ function setupSheet() {
     job.error = text
     update()
   }
-  // Escape, the backdrop, Cancel and a lost connection all give a held request back.
+  // Escape, the backdrop, Cancel and a lost connection give the request back to the composer.
   function cancel(restore = true) {
     const closing = job
     job = null
     if (dialog.open) dialog.close()
-    if (closing?.held && restore) restoreDraft(closing.request)
+    if (closing?.request && restore) restoreDraft(closing.request)
   }
-  function save() {
-    const { held, key, info, level } = job
-    const agents = job.chosen.join(',')
-    // A suggestion saves its own key and whatever the owner changed beside it.
-    job.values = {
-      ...(held || key === 'agents' || agents !== toolList(info.agents).join(',') ? { agents } : {}),
-      ...(job.yammy && (held || key === 'yammy-level' || level !== info.yammyLevel) ? { yammyLevel: level } : {}),
-    }
-    job.id = ++serial
-    job.saving = true
-    job.error = ''
-    update()
-    send('saveSetup', { request: job.id, ...job.values, global: job.global })
+  function policyMessage(text, request, global) {
+    const scope = global ? t('all projects', '모든 프로젝트') : t('this project', '이 프로젝트')
+    return t('Change the agents policy for ' + scope + ' to: "' + text + '". Save it with its interpretation and state the interpretation' +
+      (request ? ', then continue: ' + request : '.'),
+    'agents 정책을 ' + scope + '에서 다음으로 바꿔 줘: "' + text + '". ' +
+      (request ? '해석과 함께 저장하고 해석을 알려 준 뒤 이어서: ' + request : '해석과 함께 저장하고 해석을 알려 줘.'))
   }
-  function receive({ held, request, result, error, saved }) {
-    if (!state.setup) return
-    if (typeof held === 'string') {
-      // The CLI started no turn, so no state message will release the composer.
-      pending = false
-      updateComposer()
-      open(held)
-    } else if (!job || request !== job.id) return
-    if (error) return fail(error)
-    if (!saved) return fill(result)
-    // A project value wins over the global one. Sending now would only stop again.
-    const { agents, yammyLevel } = job.values
-    job.info = result
-    if (agents !== undefined && agents !== toolList(result.agents).join(',') || yammyLevel !== undefined && yammyLevel !== result.yammyLevel) {
-      return fail(t('Saved for all projects, but this project has its own value. Choose This project to change it here.',
-        '모든 프로젝트에 저장했지만 이 프로젝트에는 따로 정한 값이 있습니다. 여기서도 바꾸려면 이 프로젝트를 고르세요.'))
-    }
-    const text = job.request
+  // One message leaves: the policy change with the request in it, or the request alone.
+  function finish() {
+    const text = job.message
     job = null
     dialog.close()
     submit(text)
   }
+  function save() {
+    const { level, global, request } = job
+    const { text, policy, scope } = changes()
+    job.error = ''
+    if (needsCoordinator()) {
+      return fail(t('Choose a coordinator first: Cancel, pick one in the message box, then open the card again.',
+        '먼저 조정자를 선택하세요. 취소한 뒤 입력창에서 고르고 카드를 다시 여세요.'))
+    }
+    job.message = policy ? policyMessage(text, request, global) : request
+    if (job.message.length > 24000) {
+      return fail(t('The request is too long to send with a policy change. Cancel and shorten it.',
+        '요청이 길어 정책 변경과 함께 보낼 수 없습니다. 취소하고 요청을 줄여 주세요.'))
+    }
+    if (!scope) return finish()
+    job.id = ++serial
+    job.saving = true
+    update()
+    send('saveSetup', { request: job.id, yammyLevel: level, global })
+  }
+  function receive({ request, result, error, saved }) {
+    if (!state.setup || !job || request !== job.id) return
+    if (error) return fail(error)
+    if (!saved) return fill(result)
+    // A project value wins over the global one. Running again would only stop again.
+    job.info = result
+    if (result.yammyLevel !== job.level) {
+      return fail(t('Saved for all projects, but this project has its own value. Choose This project to change it here.',
+        '모든 프로젝트에 저장했지만 이 프로젝트에는 따로 정한 값이 있습니다. 여기서도 바꾸려면 이 프로젝트를 고르세요.'))
+    }
+    finish()
+  }
 
   function drawCard() {
-    const suggestion = state.setup && !state.active && !state.approval && state.connection === 'ready' ? state.suggestion : null
+    const suggestion = state.setup && !state.active && !state.approval && !runWorking() && state.connection === 'ready' ? state.suggestion : null
     const id = suggestion ? [state.generation, state.revision, suggestion.key, suggestion.value].join(':') : ''
     card.hidden = !suggestion || kept === id
     // Redraw only for a new suggestion or language, so focus stays on its buttons.
@@ -153,7 +167,7 @@ function setupSheet() {
     drawn = next
     card.replaceChildren()
     if (!suggestion) return
-    const { key, value, current, why, request } = suggestion
+    const { key, value, current, why } = suggestion
     const change = element('p', key === 'agents' ? t('AI tools', 'AI 도구') : t('Yammy scope', 'Yammy 범위'))
     change.append(' ', element('span', valueName(key, current), 'chip'), ' → ', element('span', valueName(key, value), 'chip'))
     const keep = element('button', t('Keep', '그대로 두기'))
@@ -165,7 +179,7 @@ function setupSheet() {
     const accepted = element('button', t('Change and run again', '바꾸고 다시 실행'), 'primary')
     accepted.onclick = () => {
       if (pending || state.active) return
-      open(request, suggestion)
+      open(suggestion)
       send('setup', { request: job.id })
     }
     const actions = element('div', null, 'row')
@@ -173,6 +187,15 @@ function setupSheet() {
     card.append(element('div', '✦ ' + t('Suggested setting', '설정 제안'), 'eyebrow'), change, element('p', why), actions)
   }
 
+  // The policy is one line.
+  field.oninput = () => {
+    if (!job) return
+    const line = field.value.replace(/\s*[\r\n]+\s*/g, ' ').slice(0, POLICY_LENGTH)
+    if (line !== field.value) field.value = line
+    job.text = line
+    job.error = ''
+    update()
+  }
   $('#setupProject').onclick = () => { job.global = false; job.error = ''; update() }
   $('#setupGlobal').onclick = () => { job.global = true; job.error = ''; update() }
   $('#setupCancel').onclick = () => cancel()
@@ -185,7 +208,7 @@ function setupSheet() {
   return {
     receive,
     sync({ gate, reset, changed, keep }) {
-      if (job && (gate || reset || state.active || state.approval || state.connection !== 'ready')) cancel(keep)
+      if (job && (gate || reset || state.active || state.approval || runWorking() || state.connection !== 'ready')) cancel(keep)
       if (job && changed) {
         build()
         update()

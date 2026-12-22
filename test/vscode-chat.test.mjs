@@ -9,6 +9,7 @@ import channel from '../vscode/chat/channel.cjs'
 import runtime from '../vscode/chat/runtime.cjs'
 import host from '../vscode/chat/host.cjs'
 import * as protocol from '../src/chat-frames.mjs'
+import { composer } from './helpers/webview-composer.mjs'
 import { fixture, cli } from './helpers/work-fixture.mjs'
 
 const manifest = JSON.parse(readFileSync(new URL('../vscode/package.json', import.meta.url)))
@@ -821,4 +822,86 @@ test('a setting suggestion is checked again, belongs to its request and goes awa
   await c.send('new')
   assert.equal(c.current().suggestion, null)
   c.chat.dispose()
+})
+
+const working = { deadline: '2026-01-02T03:04:00.000Z', saved: 2, held: 1, step: '#4 T001 review' }
+const summary = { choice: 'yammy:demo', saved: [{ title: 'Faster start', level: 'performance', commit: 'a' }, { title: '', level: 'ux', commit: 'b' }],
+  held: [{ item: 3, reason: 'no gain' }] }
+
+test('a working Yammy run keeps only bounded status, takes Stop and refuses messages until it ends', async () => {
+  const c = controller()
+  await c.send('ready')
+  const emit = event => c.handlers.at(-1)(event)
+  await c.send('stopRun')
+  assert.equal(c.sent.length, 0)
+  emit({ type: 'run', state: 'working', status: null })
+  assert.deepEqual(c.current().run, { state: 'working', status: null })
+  emit({ type: 'run', state: 'working', status: { ...working, log: '/private' } })
+  assert.deepEqual(c.current().run, { state: 'working', status: working })
+  for (const change of [{ saved: 1.5 }, { held: '1' }, { saved: -1 }, { step: 'x'.repeat(201) }]) {
+    emit({ type: 'run', state: 'working', status: { ...working, ...change } })
+    assert.deepEqual(c.current().run, { state: 'working', status: null }, JSON.stringify(change))
+  }
+  emit({ type: 'run', state: 'working', status: { ...working, deadline: 'x'.repeat(201) } })
+  assert.equal(c.current().run.status.deadline, null)
+  emit({ type: 'run', state: 'paused' })
+  assert.equal(c.current().run.state, 'working')
+  await c.send('ready')
+  assert.equal(c.current().run.state, 'working')
+  await c.send('submit', { text: 'hello' })
+  emit({ type: 'answer', text: 'plan', approval: { id: 'held' } })
+  await c.send('decision', { id: 'held', approve: true })
+  assert.deepEqual(c.sent, [])
+  await c.send('stopRun')
+  assert.deepEqual(c.sent.map(([, message]) => message), [{ type: 'stopRun' }])
+  emit({ type: 'run', state: 'ended', summary: { ...summary, saved: [...summary.saved, { title: 'x'.repeat(201) }], path: '/private' } })
+  assert.deepEqual(c.current().run, { state: 'ended', summary: { saved: ['Faster start', '', ''], held: 1, unavailable: false } })
+  await c.send('ready')
+  assert.equal(c.current().run.state, 'ended')
+  await c.send('submit', { text: 'next' })
+  assert.deepEqual(c.sent.at(-1)[1], { type: 'send', text: 'next' })
+  emit({ type: 'start', text: 'next', speaker: 'claude' })
+  assert.equal(c.current().run, null)
+  emit({ type: 'run', state: 'working', status: null })
+  emit({ type: 'fatal', text: 'gone' })
+  assert.equal(c.current().run, null)
+  c.chat.dispose()
+})
+
+const content = node => typeof node === 'string' ? node : [node.textContent, ...node.children.map(content)].filter(Boolean).join(' ')
+
+test('the run band replaces the composer and the summary card follows, also after a view reload', () => {
+  const view = composer(), { $ } = view
+  const run = { state: 'working', status: working }
+  view.render({ run })
+  assert.deepEqual([$('#composer').hidden, $('#runBand').hidden, $('#runSummary').hidden], [true, false, true])
+  assert.match($('#runStatus').textContent, /^Yammy · until .+ · saved 2 · held 1 · #4 T001 review$/)
+  $('#runStop').onclick()
+  assert.deepEqual(JSON.parse(JSON.stringify(view.sent.at(-1))), { type: 'stopRun', generation: 1 })
+  view.type('hello')
+  view.enter()
+  assert.deepEqual(view.requests(), [])
+  assert.match($('#notice').textContent, /Yammy is still working/)
+  view.render({ run: { state: 'working', status: null } })
+  assert.equal($('#runStatus').textContent, 'Yammy · working')
+
+  let opened = 0
+  $('#galleryTab').onclick = () => opened++
+  const ended = { state: 'ended', summary: { saved: ['Faster start', ''], held: 1, unavailable: false } }
+  view.render({ run: ended })
+  assert.deepEqual([$('#composer').hidden, $('#runBand').hidden, $('#runSummary').hidden], [false, true, false])
+  const card = $('#runSummary')
+  assert.match(content(card), /Saved candidates: 2 Faster start Untitled candidate Held: 1 Open Choices$/)
+  card.children.at(-1).children[0].click()
+  assert.equal(opened, 1)
+  view.enter()
+  assert.deepEqual(view.requests(), ['hello'])
+
+  for (const [state, shown] of [[run, '#runBand'], [ended, '#runSummary']]) {
+    const reloaded = composer()
+    reloaded.render({ run: state })
+    assert.equal(reloaded.$(shown).hidden, false, shown)
+  }
+  view.render({ run: null })
+  assert.deepEqual([card.hidden, $('#runBand').hidden, card.children.length], [true, true, 0])
 })
