@@ -1,3 +1,4 @@
+import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
 export { validChatModel } from './providers.mjs'
 
 // A remote VS Code terminal carries terminal escapes, partial lines and CRs.
@@ -32,14 +33,29 @@ export function chatDecoder(receive) {
   }
 }
 
+const unprintable = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u
+
+// A suggestion only fills a card. Nothing changes until the owner saves it.
+export function settingSuggestion(value) {
+  const { key, value: suggested, why } = value ?? {}
+  if (typeof suggested !== 'string' || typeof why !== 'string' || unprintable.test(why)) return null
+  const reason = why.trim()
+  if (!reason || reason.length > 160) return null
+  if (key === 'yammy-level') return YAMMY_LEVELS.includes(suggested) ? { key, value: suggested, why: reason } : null
+  if (key !== 'agents') return null
+  const tools = suggested.split(',').map(tool => tool.trim())
+  if (!tools.every(tool => AGENT_TOOLS.includes(tool)) || new Set(tools).size !== tools.length) return null
+  return { key, value: tools.join(','), why: reason }
+}
+
 // Re-project at both boundaries. The plan is display-only text. Commands, logs,
 // private paths and unrelated fields from a producer never enter the view.
 export function turnProgress(value) {
-  const { plan, work, check } = value ?? {}
-  const result = { plan: null, work: null, check: null }
+  const { plan, work, check, setting } = value ?? {}
+  const result = { plan: null, work: null, check: null, setting: settingSuggestion(setting) }
   const count = n => Number.isSafeInteger(n) && n >= 0
   if (Array.isArray(plan?.steps) && plan.steps.length > 0 && plan.steps.length <= 12 &&
-      plan.steps.every(s => typeof s === 'string' && s.trim() && s.length <= 100 && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(s)) &&
+      plan.steps.every(s => typeof s === 'string' && s.trim() && s.length <= 100 && !unprintable.test(s)) &&
       count(plan.completed) && plan.completed <= plan.steps.length) {
     result.plan = { steps: plan.steps.map(s => s.trim()), completed: plan.completed }
   }

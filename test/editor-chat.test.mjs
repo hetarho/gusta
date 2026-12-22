@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { cli, fixture, commit, execute, checkFile } from './helpers/work-fixture.mjs'
-import { vibeSettings } from '../src/settings.mjs'
+import { globalSettingsFile, vibeSettings } from '../src/settings.mjs'
 import { installSkills } from '../src/installer.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
@@ -286,6 +286,7 @@ test('a nested Chat can retry Yammy after adding agy to an existing private inst
   const nested = path.join(root, 'nested folder')
   await mkdir(nested)
   await installSkills({ targetRoot: root, agents: ['codex'] })
+  await vibeSettings({ root, set: ['agents=agy'] })
   const chat = await editorChat({ ...setup, targetRoot: nested, provider: 'agy', env, access: 'acceptEdits', language: 'ko' })
   t.after(() => chat.dispose())
   assert.equal(events[0].projectRootInstall, true)
@@ -350,6 +351,7 @@ test('Yammy requires explicit write access, an installed skill and no pending ap
   const setup = await project(t)
   const { targetRoot, events } = setup
   const { env } = await fakeCoordinator(targetRoot, 'claude')
+  await vibeSettings({ root: targetRoot, set: ['agents=claude'] })
   for (const options of [{}, { provider: 'claude' }, { provider: 'claude', access: 'plan' }]) {
     const session = await editorChat({ ...setup, env, ...options })
     await session.receive({ type: 'send', text: '/gusta-yammy' })
@@ -543,4 +545,117 @@ test('a pasted image reaches each coordinator for that turn only and never with 
   assert.equal(readImage({ mediaType: 'image/png', data: Buffer.concat([png, Buffer.alloc(IMAGE_LIMIT.bytes)]).toString('base64') }), null)
   assert.deepEqual(readImage({ mediaType: 'image/png', data: image.data })?.bytes, png)
   session.dispose()
+})
+
+test('a Yammy request waits for agents, starts no turn and proceeds unchanged once they are set', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  // A PATH without other tools keeps availability independent of this machine.
+  env.PATH = path.join(root, 'bin') + path.delimiter + path.dirname(process.execPath)
+  await fakeCoordinator(root, 'agy')
+  await writeFile(path.join(root, 'bin/codex'), `#!${process.execPath}\nconsole.log('old private build')`, { mode: 0o755 })
+  await installSkills({ targetRoot: root })
+  const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits' })
+  t.after(() => session.dispose())
+  const send = text => session.receive({ type: 'send', text })
+  assert.equal(events[0].setup, true)
+  const before = events.length
+  const holding = send('/gusta-yammy 10분')
+  await send('too soon')
+  assert.equal(events.at(-1).type, 'notice')
+  await holding
+  const held = events.at(-1)
+  assert.deepEqual({ ...held, result: { ...held.result, tools: Object.fromEntries(held.result.tools.map(({ tool, available }) => [tool, available])) } }, {
+    type: 'setup', held: '/gusta-yammy 10분', reason: 'agents',
+    result: { agents: '?', yammyLevel: 'performance', tools: { claude: true, codex: false, agy: true },
+      levels: ['performance', 'quality', 'design', 'ux', 'product'] },
+  })
+  assert.ok(!events.slice(before).some(event => event.type === 'start'))
+  assert.doesNotMatch(JSON.stringify(held), /private/)
+  await send('plain')
+  assert.equal(events.at(-1).type, 'answer')
+  assert.equal((await calls()).length, 1)
+  await session.receive({ type: 'saveSetup', request: 4, agents: 'claude, codex', global: false })
+  assert.equal(events.at(-1).saved, true, events.at(-1).error)
+  assert.equal(events.at(-1).request, 4)
+  assert.equal(events.at(-1).result.agents, 'claude,codex')
+  await send('/gusta-yammy 10분')
+  assert.equal(events.findLast(event => event.type === 'start').text, '/gusta-yammy 10분')
+  assert.equal(events.at(-1).error, false, events.at(-1).text)
+  assert.ok((await calls()).at(-1).prompt.endsWith('User: /gusta-yammy 10분'))
+})
+
+test('setup saves only its two settings, to the chosen place, and never during a turn', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  const session = await editorChat({ ...setup, env, provider: 'claude' })
+  t.after(() => session.dispose())
+  const file = path.join(root, 'spec/SETTINGS.md')
+  const before = await readFile(file, 'utf8')
+  const save = async fields => {
+    await session.receive({ type: 'saveSetup', request: 1, global: false, ...fields })
+    return events.at(-1)
+  }
+  for (const fields of [{}, { push: 'true' }, { agents: 'claude', push: 'true' }, { agents: 'claude,other' }, { agents: ['claude'] },
+    { agents: 'claude', yammyLevel: 'everything' }, { yammyLevel: ['ux'] }, { agents: 'claude', global: 'yes' }]) {
+    const reply = await save(fields)
+    assert.ok(reply.type === 'setup' && reply.error && !reply.saved, JSON.stringify(fields))
+  }
+  assert.equal(await readFile(file, 'utf8'), before)
+  await assert.rejects(readFile(globalSettingsFile()), { code: 'ENOENT' })
+
+  assert.equal((await save({ agents: 'codex', global: true })).result.agents, 'codex')
+  assert.equal(await readFile(file, 'utf8'), before)
+  assert.ok(globalSettingsFile().startsWith(setup.temporary))
+  const shared = await readFile(globalSettingsFile(), 'utf8')
+  assert.deepEqual(shared.match(/^- [\w-]+: \S+/gm), ['- agents: codex'])
+
+  assert.equal((await save({ yammyLevel: 'ux' })).result.yammyLevel, 'ux')
+  const after = await readFile(file, 'utf8')
+  assert.deepEqual(after.split('\n').filter(line => !before.includes(line)).map(line => line.split('  #')[0]), ['- yammy-level: ux'])
+  assert.equal(await readFile(globalSettingsFile(), 'utf8'), shared)
+
+  const turn = session.receive({ type: 'send', text: 'wait' })
+  for (let attempt = 0; !(await calls().catch(() => [])).length; attempt++) {
+    assert.ok(attempt < 200, 'CLI never received request')
+    await delay(25)
+  }
+  assert.match((await save({ yammyLevel: 'product' })).error, /current response/)
+  assert.equal(await readFile(file, 'utf8'), after)
+  await session.receive({ type: 'interrupt' })
+  await turn
+  await session.receive({ type: 'setup', request: 7 })
+  assert.deepEqual([events.at(-1).request, events.at(-1).result.yammyLevel, events.at(-1).saved], [7, 'ux', undefined])
+})
+
+test('an answer carries the setting its own turn suggested, only while it differs, and history never does', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  // The fake coordinator leaves a suggestion when the message asks for one.
+  const tool = path.join(root, 'bin/claude')
+  const source = await readFile(tool, 'utf8')
+  await writeFile(tool, source.replace("console.error('private log')", `
+const wanted = prompt.match(/suggest (\\S+) (\\S+)$/)
+if (wanted) fs.writeFileSync(process.env.GUSTA_CHAT_PROGRESS + '/setting.json', JSON.stringify({ key: wanted[1], value: wanted[2], why: 'unique reason' }))
+$&`))
+  const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits' })
+  t.after(() => session.dispose())
+  const answer = async text => {
+    await session.receive({ type: 'send', text })
+    assert.equal(events.at(-1).type, 'answer')
+    assert.equal(events.at(-1).error, false, events.at(-1).text)
+    return events.at(-1).setting
+  }
+  assert.deepEqual(await answer('suggest yammy-level ux'), { key: 'yammy-level', value: 'ux', why: 'unique reason', current: 'performance' })
+  assert.equal(await answer('plain'), undefined)
+  assert.equal(await answer('suggest yammy-level performance'), undefined)
+  assert.equal(await answer('suggest land main'), undefined)
+  assert.equal((await answer('suggest agents claude')).current, '?')
+  await vibeSettings({ root, set: ['agents=claude, codex'] })
+  assert.equal(await answer('suggest agents claude,codex'), undefined)
+  assert.doesNotMatch(JSON.stringify(events.filter(event => event.type === 'history')), /unique reason/)
+  assert.doesNotMatch(JSON.stringify((await calls()).map(call => call.prompt)), /unique reason/)
 })
