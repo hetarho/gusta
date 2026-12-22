@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION chat-setup-ux
-> st:open@261222 | stage:1 | Settle blocking settings in Chat sheets and show commands as readable chips instead of text instructions.
+> st:open@261222 | stage:3 | Settle blocking settings in Chat sheets and show commands as readable chips instead of text instructions.
 
 ## vision
 Chat shows setting blockers as plain text ("set agents with this command, then run again"). Example: a Yammy request for UX work in the editor returned a report that agents is unset and yammy-level is performance, followed by shell commands to type. The owner should decide in a sheet and continue the same request. Commands and formatting in answers should be easy to scan.
@@ -24,10 +24,11 @@ Chat shows setting blockers as plain text ("set agents with this command, then r
 - v1: agents and yammy-level sheets, suggestion card, command chips, headings, lists and link text / not: a general settings editor, running commands from answers, opening links
 
 ## views
-- -
+- [o] compact: one setup sheet for tool order, Yammy scope and save location; a suggestion card under the answer; accent command chips with copy or insert into the composer → chat-setup-ux/compact.html
+- [x] guided: a two-step sheet, a scope staircase, terminal command blocks and a bar docked above the composer ← more clicks, the docked bar competes with the approval area and short commands take a whole line
 
 ## prototype
-- -
+- [x] code comparison ← no behavior or performance question left after choosing the compact view
 
 ## domains
 - [o] ARCH: Chat decisions for setting checks, suggestion cards and answer formatting next to ARCH-7 and ARCH-8
