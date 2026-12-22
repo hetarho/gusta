@@ -34,7 +34,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T020 | Keep one coordinator session per Chat and let it change settings the user asks for | ARCH | T015 | todo |
+| T020 | Keep one coordinator session per Chat and let it change settings the user asks for | ARCH | T015 | doing@261222.chat1222 |
 | T021 | Report the Yammy runs and detached work runs a Chat turn starts | ARCH | T018 T019 T020 | todo |
 | T022 | Hold Chat while its Yammy run keeps working and stop it on request | ARCH | T021 | todo |
 | T023 | Serve the agents policy, tool usage and Yammy scope to the Chat sheet | ARCH | T016 T022 | todo |

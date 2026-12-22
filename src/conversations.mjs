@@ -3,6 +3,7 @@ import { lstat, mkdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { yammyCommand } from './chat.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -16,6 +17,9 @@ const privateToUser = info => !process.getuid || (info.uid === process.getuid() 
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && AGENT_TOOLS.includes(turn.provider) &&
   [turn.request, turn.answer].every(text => typeof text === 'string' && text && clean(text) === text) &&
   !turn.request.startsWith('/')
+// A saved request never starts with `/`, so older clients keep reading the store. `command` restores it.
+const stored = turn => turn && yammyCommand.test(turn.request) ? { ...turn, request: turn.request.slice(1), command: true } : turn
+const shown = turn => turn.command === true ? '/' + turn.request : turn.request
 const validChat = chat => chat && typeof chat.id === 'string' && uuid.test(chat.id) && typeof chat.title === 'string' &&
   chat.title.length <= 80 && clean(chat.title) === chat.title && typeof chat.at === 'string' && Number.isFinite(Date.parse(chat.at)) &&
   Array.isArray(chat.turns) && chat.turns.length && chat.turns.length <= 80 && bytes(chat.turns) <= 192 * 1024 &&
@@ -60,7 +64,7 @@ const upgrade = chats => chats.map(chat => !Array.isArray(chat?.turns) ? chat : 
 // Bound the prior context independently of the local transcript. A provider
 // receives only ordinary user/model text, never stored tools or native sessions.
 export function recentHistory(turns) {
-  const history = turns.slice(-6).map(({ provider, request, answer }) => ({ ...(provider ? { provider } : {}), request, answer }))
+  const history = turns.slice(-6).map(turn => ({ ...(turn.provider ? { provider: turn.provider } : {}), request: shown(turn), answer: turn.answer }))
   while (history.length > 1 && bytes(history) > 48000) history.shift()
   if (bytes(history) > 48000) {
     history[0] = { ...history[0], request: clipped(history[0].request, 7700), answer: clipped(history[0].answer, 7700) }
@@ -110,9 +114,10 @@ export async function openConversation(root, requested) {
   async function append({ user, answer, provider, error, history }) {
     // history comes only from a successful model response. Never reconstruct
     // it from the rendered answer, which can also contain a local preview.
-    if (error || !validTurn(history) || provider !== history.provider || typeof user !== 'string' ||
+    const saved = stored(history)
+    if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
         clean(user) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.answer)) return
-    const turn = { id: history.id, provider, request: clipped(history.request, 12000), answer: clipped(history.answer, 12000) }
+    const turn = { id: history.id, provider, request: clipped(saved.request, 12000), answer: clipped(history.answer, 12000), ...(saved.command ? { command: true } : {}) }
     await update(items => {
       const prior = items.find(item => item.id === id)
       if (prior?.turns.some(entry => entry.id === turn.id)) return items
@@ -122,7 +127,7 @@ export async function openConversation(root, requested) {
       if (history.previous !== prior?.turns.at(-1).id) turn.id = randomUUID()
       const turns = [...(prior?.turns ?? []), turn].slice(-80)
       while (bytes(turns) > 192 * 1024) turns.shift()
-      const title = prior?.title ?? clipped(turn.request.replace(/\s+/gu, ' '), 80)
+      const title = prior?.title ?? clipped(shown(turn).replace(/\s+/gu, ' '), 80)
       const chat = { id, title, at: new Date().toISOString(), turns }
       return [chat, ...items.filter(item => item.id !== id)].slice(0, 40)
     })
@@ -133,7 +138,7 @@ export async function openConversation(root, requested) {
       conversation: id,
       conversations: chats.map(({ id, title, at, turns }) => ({ id, title, at, provider: turns.at(-1).provider, count: turns.length })),
       messages: (current()?.turns ?? []).flatMap(turn => [
-        { who: 'user', text: turn.request }, { who: turn.provider, text: turn.answer },
+        { who: 'user', text: shown(turn) }, { who: turn.provider, text: turn.answer },
       ]),
       ...(unavailable ? { historyUnavailable: true } : {}),
     }

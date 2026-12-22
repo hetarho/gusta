@@ -67,11 +67,11 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     }
     let text
     try {
-      text = yammy ? await coordinator.askYammy(request, signal) : await coordinator.ask(request, shared, signal, history, images)
+      text = yammy ? await coordinator.askYammy(request, signal, history) : await coordinator.ask(request, shared, signal, history, images)
       guard(text)
       guard(clean(text))
     } catch (error) {
-      if (!yammy) coordinator.clear?.()
+      coordinator.clear?.()
       throw error
     }
     calls++
@@ -148,7 +148,8 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
     const answer = intent.message ? visible(intent.message, t) : ''
     const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')
-    if (conversation && !input.startsWith('/') && answer.trim()) {
+    // Every coordinator message is part of the one conversation; local commands and /share are not saved.
+    if (conversation && (!input.startsWith('/') || yammy) && answer.trim()) {
       exchange = { id: randomUUID(), previous: cachedTurn, provider, request: clean(input).trim(), answer: answer.trim() }
       cachedTurn = exchange.id
     }

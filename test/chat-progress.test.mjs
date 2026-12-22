@@ -5,7 +5,7 @@ import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
-import { watchTurn, turnReporter } from '../src/chat-progress.mjs'
+import { settingInstruction, watchTurn, turnReporter } from '../src/chat-progress.mjs'
 import { turnProgress } from '../src/chat-frames.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
@@ -49,6 +49,13 @@ test('file plans are bounded, validated, deduplicated and isolated even in the s
   await a.close()
   await assert.rejects(access(a.directory), { code: 'ENOENT' })
   assert.equal(turnReporter('work', a.env), undefined)
+})
+
+test('the setting instruction suggests a different policy or a wider scope and leaves changes to the user', () => {
+  assert.match(settingInstruction, /a different `agents` policy or a wider `yammy-level`/)
+  assert.match(settingInstruction, /"value":"<policy text or level>"/)
+  assert.match(settingInstruction, /Change a setting only when the user asks\./)
+  assert.doesNotMatch(settingInstruction, /Never change settings/)
 })
 
 test('a setting suggestion reaches the snapshot only when its key, value and reason are valid', async t => {

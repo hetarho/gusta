@@ -45,13 +45,16 @@ test('gusta run opens agy with its shared-layout entry skill; recursive and malf
     launches.push({ command, args, owner: options.env.GUSTA_ORCHESTRATOR })
     return { once(event, done) { if (event === 'exit') setImmediate(() => done(0)) } }
   }
-  const session = (options, env = process.env) => terminalSession({ targetRoot: root, ...options }, { env, launch })
+  // The suite may itself run inside a GUSTA session, which must not count as recursion here.
+  const outside = { ...process.env }
+  for (const key of ['GUSTA_ORCHESTRATOR', 'GUSTA_ROLE', 'GUSTA_VIBE_UNIT']) delete outside[key]
+  const session = (options, env = outside) => terminalSession({ targetRoot: root, ...options }, { env, launch })
   await assert.rejects(session({ request: 'preview' }), /\.agents\/skills\/gusta\/SKILL\.md/)
   await mkdir(path.join(root, '.agents/skills/gusta'), { recursive: true })
   await writeFile(path.join(root, '.agents/skills/gusta/SKILL.md'), '# gusta\n')
   const dry = await session({ dryRun: true, model: 'example-model' })
   assert.deepEqual([dry.orchestrator, dry.entry, dry.skill, dry.model, dry.modelRequests], ['agy', '/gusta', '.agents/skills/gusta/SKILL.md', 'example-model', 0])
-  await assert.rejects(session({}, { ...process.env, GUSTA_ROLE: 'worker' }), /다시 열 수 없습니다/)
+  await assert.rejects(session({}, { ...outside, GUSTA_ROLE: 'worker' }), /다시 열 수 없습니다/)
   await assert.rejects(session({ request: 'no', model: '--flag' }), /모델/)
   assert.deepEqual(await session({ request: 'preview', model: 'example-model' }), { exitCode: 0 })
   assert.deepEqual(launches, [{ command: 'agy', args: ['--model', 'example-model', '--prompt-interactive', '/gusta preview'], owner: 'agy' }])

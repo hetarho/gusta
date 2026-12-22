@@ -7,7 +7,7 @@ import { settingSuggestion, turnProgress } from './chat-frames.mjs'
 import { agentGuard } from './secret-guard.mjs'
 
 export const planInstruction = 'For each multi-step request, publish a short user-facing plan before work and update it after each step and before long checks. Overwrite $GUSTA_CHAT_PROGRESS/plan.json with JSON {"steps":["first step","next step"],"completed":0}. Use 2–12 concise titles in the user’s language and the count of finished steps in order. No secrets, logs or commands. The folder changes each turn. Skip if unavailable or denied. Never request more access for progress.'
-export const settingInstruction = 'If a GUSTA skill stops because this request needs `agents` set or a wider `yammy-level`, overwrite $GUSTA_CHAT_PROGRESS/setting.json with JSON {"key":"agents"|"yammy-level","value":"<value>","why":"<one short line in the user\'s language>"} and say in one line that Chat shows a card to change it. Never change settings yourself. Skip if unavailable.'
+export const settingInstruction = 'If a GUSTA skill stops because this request needs a different `agents` policy or a wider `yammy-level`, overwrite $GUSTA_CHAT_PROGRESS/setting.json with JSON {"key":"agents"|"yammy-level","value":"<policy text or level>","why":"<one short line in the user\'s language>"} and say in one line that Chat shows a card to change it. Change a setting only when the user asks. Skip if unavailable.'
 
 // One bounded read. A writer may be halfway through replacing the contents.
 const limit = 8192
