@@ -74,7 +74,7 @@ test('shared skill hosts use their own interactive CLI and never replace a skill
   const lock = await read('.gusta-lock.json')
   assert.deepEqual(JSON.parse(lock).agents, ['shared'])
   assert.deepEqual((await readdir(path.join(root, '.agents/skills'))).sort(), ['gusta', 'gusta-yammy'])
-  assert.equal((await readdir(path.join(root, '.agents/gusta'))).length, 21)
+  assert.equal((await readdir(path.join(root, '.agents/gusta'))).length, 22)
   assert.match(await read('.agents/skills/gusta/SKILL.md'), /\.agents\/gusta\/gusta-<name>\/SKILL.md/)
   assert.match(await read('.agents/skills/gusta-yammy/SKILL.md'), /\.agents\/gusta\/gusta-self-improve\/SKILL.md/)
   assert.match(await read('.agents/skills/gusta/agents/openai.yaml'), /Gusta/)

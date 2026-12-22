@@ -218,6 +218,7 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
         configured ? t('Ask your coordinator a question or describe what to build.', '조정자에게 질문하거나 만들고 싶은 것을 설명하세요.')
           : t('Choose who leads the conversation. It runs other agents for research, implementation and review.', '대화를 이끌 도구를 고르세요. 조사·구현·검토는 조정자가 다른 도구에 맡깁니다.'), () => start(''), '/run', configured ? undefined : 'Ctrl+P'),
       row(t('Task board', '작업 보드'), t('Open a task to read the plan and its prerequisites.', '작업을 열어 계획과 선행 작업을 확인합니다.'), () => board(start), '/board'),
+      row(t('Hyper orchestrator', 'Hyper 오케스트레이터'), t(`Start the server in ${root}.`, `${root}에서 서버를 시작합니다.`), () => { ui.hyperRoot = root; quit() }, '/hyper'),
       ui.choices.shortcut(() => ui.choices.open(home)),
       row(t('Agent team', '에이전트 협업'), t('Track plans, answer agent questions or stop a run.', '실행 계획을 확인하고 에이전트 질문에 답하거나 실행을 중단합니다.'), () => start('', true), '/team', 'Ctrl+G'),
       ...controls.rows().filter(item => configured || item.command !== '/provider'),

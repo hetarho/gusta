@@ -1,0 +1,379 @@
+// The control plane: the web client, the event stream and every service's routes, for paired devices only.
+// Every request passes `answer`, which checks the host, the origin and the caller before any handler runs.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { lookup as dnsLookup } from 'node:dns/promises'
+import nodeFs from 'node:fs'
+import http from 'node:http'
+import { isIP } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { IMAGE_LIMIT } from './editor-chat.mjs'
+import { SkillPackageError } from './errors.mjs'
+import { CLIENT_DIST, CONTRACT, hyperStateDir, loadModule, LOCAL_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
+import { createJournal } from './hyper-journal.mjs'
+import * as pairingModule from './hyper-pairing.mjs'
+import { processAlive } from './loop-control.mjs'
+import { effectiveSettings, globalSettingsFile, readGlobalSettings } from './settings.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
+
+export const SERVER = {
+  heartbeatMs: 15_000,
+  stallMs: 60_000, // a stream that takes no data for this long is cut; the client resumes from its last id
+  maxBodyBytes: Math.ceil(IMAGE_LIMIT.bytes / 3) * 4 + 64 * 1024, // one base64 image and the frame around it
+}
+
+const HEADERS = {
+  'content-security-policy': "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+}
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+}
+const NOT_BUILT = 'The web client is not built. Run npm run build:hyper in the GUSTA package, then reload.\n'
+// The only /api/ routes a device may call before it is paired.
+const OPEN = new Set([CONTRACT.routes.session, CONTRACT.routes.pair].map(({ method, path }) => `${method} ${path}`))
+
+const refuse = (statusCode, message) => Object.assign(new Error(message), { statusCode })
+const digest = value => createHash('sha256').update(value).digest()
+const under = (pathname, folder) => pathname === folder || pathname.startsWith(`${folder}/`)
+
+// One spelling per host, as in a URL: lower case, IPv6 shortened and in brackets.
+const canonicalHost = host => new URL(`http://${isIP(host) === 6 ? `[${host.split('%')[0]}]` : host}`).hostname
+const isAllInterfaces = address => ['0.0.0.0', '[::]', '[::ffff:0:0]'].includes(canonicalHost(address))
+
+function requestHost(header = '') {
+  if (!/^(?:\[[\da-f:.]+\]|[a-z\d.-]+)(?::\d{1,5})?$/i.test(header)) return null
+  try { return new URL(`http://${header}`).hostname } catch { return null }
+}
+
+// The scheme is the browser's: HTTPS may end in front of this server. `Origin: null` is no URL.
+function sameOrigin(origin, host) {
+  try {
+    const { protocol, host: from } = new URL(origin)
+    return ['http:', 'https:'].includes(protocol) && new URL(`${protocol}//${host}`).host === from
+  } catch { return false }
+}
+
+async function resolveBind(bind, lookup, t) {
+  const address = isIP(bind) ? bind : (await lookup(bind)).address
+  if (isAllInterfaces(address)) {
+    throw new SkillPackageError(t(
+      `hyper-bind ${bind} means every network interface (${address}). Set one address: gusta config set --global hyper-bind <address>`,
+      `hyper-bind ${bind}은(는) 모든 네트워크 인터페이스(${address})를 뜻합니다. 주소 하나를 정하세요: gusta config set --global hyper-bind <주소>`,
+    ))
+  }
+  return address
+}
+
+function addRoutes(table, list, own = false) {
+  for (const { method, path: pattern, local = false, handler } of list) {
+    if (!pattern.startsWith(local ? '/local/' : '/api/')) throw new Error(`Route ${pattern} is outside ${local ? '/local/' : '/api/'}`)
+    if (table.some(route => route.method === method && route.pattern === pattern)) throw new Error(`Route ${method} ${pattern} is defined twice`)
+    table.push({ method, pattern, handler, own, segments: pattern.split('/') })
+  }
+}
+
+// The path parameters when the route matches, else null.
+function matchRoute({ segments }, pathname) {
+  const parts = pathname.split('/')
+  if (parts.length !== segments.length) return null
+  const params = {}
+  for (const [index, segment] of segments.entries()) {
+    if (!segment.startsWith(':')) {
+      if (segment !== parts[index]) return null
+      continue
+    }
+    if (!parts[index]) return null
+    try { params[segment.slice(1)] = decodeURIComponent(parts[index]) } catch { throw refuse(400, 'The path is not valid.') }
+  }
+  return params
+}
+
+async function readBody(req) {
+  const tooLarge = () => refuse(413, 'The request is too large.')
+  if (Number(req.headers['content-length']) > SERVER.maxBodyBytes) throw tooLarge()
+  const chunks = []
+  let size = 0
+  // Leaving this loop early would destroy the socket before the refusal is sent.
+  await new Promise((resolve, reject) => {
+    req.on('data', chunk => {
+      size += chunk.length
+      if (size > SERVER.maxBodyBytes) {
+        req.pause()
+        reject(tooLarge())
+      } else chunks.push(chunk)
+    }).on('end', resolve).on('error', reject)
+  })
+  if (!size) return undefined
+  if (!/^application\/json\s*(?:;|$)/i.test(req.headers['content-type'] ?? '')) throw refuse(415, 'Send JSON.')
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { throw refuse(400, 'The body is not valid JSON.') }
+}
+
+function send(res, status, body, headers = {}) {
+  if (res.destroyed || res.headersSent) return
+  res.writeHead(status, { 'cache-control': 'no-store', ...headers })
+  res.end(body)
+}
+const sendJSON = (res, status, value) => send(res, status, JSON.stringify(value), { 'content-type': TYPES['.json'] })
+
+// Any path that names no file gets index.html, so the client can route it.
+async function sendStatic(res, pathname, dist, fs) {
+  const read = async file => {
+    try { return await fs.promises.readFile(file) } catch (error) {
+      if (['ENOENT', 'EISDIR', 'ENOTDIR', 'ENAMETOOLONG'].includes(error.code)) return null
+      throw error
+    }
+  }
+  const index = path.join(dist, 'index.html')
+  let file = index
+  try {
+    const named = path.join(dist, decodeURIComponent(pathname))
+    if (named.startsWith(dist + path.sep) && !named.includes('\0')) file = named
+  } catch { /* Not a file name. */ }
+  let bytes = await read(file)
+  if (!bytes && file !== index) bytes = await read(file = index)
+  if (!bytes) return send(res, 503, NOT_BUILT, { 'content-type': 'text/plain; charset=utf-8' })
+  // The build puts a content hash in the names under assets/.
+  const cache = file.startsWith(path.join(dist, 'assets') + path.sep) ? 'public, max-age=31536000, immutable' : 'no-cache'
+  send(res, 200, bytes, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': cache })
+}
+
+// Returns the function that ends the stream.
+function startStream(req, res, query, { journal, clock }) {
+  const from = req.headers['last-event-id'] || query.get('after') || '0'
+  if (!/^\d{1,15}$/.test(from)) throw refuse(400, 'The event id is not valid.')
+  const streams = query.get('streams')?.split(',')
+  // Nothing can append between these two calls, so no event is lost or sent twice.
+  const queue = journal.since(Number(from), streams)
+  const unsubscribe = journal.subscribe(event => {
+    if (streams && !streams.includes(event.stream)) return
+    queue.push(event)
+    flush()
+  })
+  let blockedAt = null
+  function flush() {
+    while (queue.length && blockedAt === null) {
+      const event = queue.shift()
+      if (!res.write(`id: ${event.id}\ndata: ${JSON.stringify(event)}\n\n`)) blockedAt = clock()
+    }
+  }
+  const heartbeat = setInterval(() => {
+    if (blockedAt === null) res.write(':\n\n')
+    else if (clock() - blockedAt >= SERVER.stallMs) res.destroy()
+  }, SERVER.heartbeatMs)
+  res.on('drain', () => { blockedAt = null; flush() })
+  const stop = () => {
+    clearInterval(heartbeat)
+    unsubscribe()
+    res.destroy()
+  }
+  res.on('close', stop)
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' })
+  res.flushHeaders()
+  flush()
+  return stop
+}
+
+// A process recorded before the last boot is gone, even when its pid is in use again.
+function refuseSecondServer(file, { fs, clock, uptime, alive, t }) {
+  let recorded
+  try { recorded = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (error) {
+    if (error.code === 'ENOENT') return
+    if (!(error instanceof SyntaxError)) throw error
+  }
+  const booted = clock() - uptime() * 1000
+  if (alive(recorded?.pid) && !(Date.parse(recorded.startedAt) < booted)) throw alreadyRunning(file, recorded.pid, t)
+  fs.rmSync(file, { force: true })
+}
+
+const alreadyRunning = (file, pid, t) => new SkillPackageError(t(
+  `A hyper orchestrator is already running (pid ${pid}). Stop it first. If that process is something else, delete ${file}.`,
+  `hyper orchestrator가 이미 실행 중입니다 (pid ${pid}). 먼저 중지하세요. 그 프로세스가 다른 프로그램이면 ${file} 파일을 지우세요.`,
+))
+
+// A link fails when the file exists, so of two servers that start together only one records itself.
+function record(file, server, fs, t) {
+  const draft = `${file}.${server.pid}.tmp`
+  fs.rmSync(draft, { force: true })
+  try {
+    fs.writeFileSync(draft, JSON.stringify(server) + '\n', { flag: 'wx', mode: 0o600 })
+    fs.linkSync(draft, file)
+  } catch (error) {
+    if (error.code === 'EEXIST') throw alreadyRunning(file, JSON.parse(fs.readFileSync(file, 'utf8')).pid, t)
+    throw error
+  } finally { fs.rmSync(draft, { force: true }) }
+}
+
+/**
+ * Starts the control server and returns once it accepts requests and its server file is written.
+ * `settings` maps each setting key to its value.
+ * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log.
+ */
+export async function createHyperServer({ env = process.env, root, settings, deps = {} }) {
+  const {
+    fs = nodeFs, clock = Date.now, randomBytes: random = randomBytes, lookup = dnsLookup, createServer = http.createServer,
+    loadModule: load = loadModule, clientDist = CLIENT_DIST, uptime = os.uptime, alive = processAlive,
+    log = text => process.stderr.write(text),
+  } = deps
+  const t = translator(await readUiLanguage())
+  const file = serverFile(env)
+  const bind = await resolveBind(settings['hyper-bind'], lookup, t)
+  refuseSecondServer(file, { fs, clock, uptime, alive, t })
+
+  const journal = createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs })
+  const context = { env, root, settings, journal, services: {}, clock, deps }
+  const localToken = random(32).toString('base64url')
+  const localDigest = digest(localToken)
+  const names = settings['hyper-hosts'] ?? '-'
+  const hosts = new Set([bind, 'localhost', ...(names === '-' ? [] : names.split(',').map(name => name.trim()))].map(canonicalHost))
+  const routes = []
+  const streams = new Set() // {device, stop} of each open event stream
+  const started = []
+  let pairing
+  let server
+  let closing
+
+  async function answer(req, res) {
+    const { method, headers } = req
+    const [pathname, search = ''] = req.url.split(/\?(.*)/s)
+    if (!hosts.has(requestHost(headers.host))) throw refuse(403, 'This host name is not allowed. Add it to the hyper-hosts setting.')
+    const reads = method === 'GET' || method === 'HEAD'
+    if (!reads && headers.origin !== undefined && !sameOrigin(headers.origin, headers.host)) throw refuse(403, 'Requests from another site are refused.')
+    if (!pathname.startsWith('/')) throw refuse(400, 'The path is not valid.')
+
+    const api = under(pathname, '/api')
+    if (!api && !under(pathname, '/local')) {
+      if (!reads) throw refuse(405, 'Only GET is allowed here.')
+      return sendStatic(res, pathname, path.resolve(clientDist), fs)
+    }
+
+    let device = null
+    if (!api) {
+      // Something in front can connect from loopback for a remote caller, so the address proves nothing.
+      if (Object.keys(headers).some(name => name === 'forwarded' || name.startsWith('x-forwarded-'))) throw refuse(403, 'Local routes take no forwarded request.')
+      if (!timingSafeEqual(digest(headers[LOCAL_TOKEN_HEADER] ?? ''), localDigest)) throw refuse(401, 'The local token is missing or wrong.')
+    } else if (!OPEN.has(`${method} ${pathname}`)) {
+      device = pairing.authenticate(headers)
+      if (!device) throw refuse(401, 'This device is not paired.')
+    }
+
+    const query = new URLSearchParams(search)
+    const { events } = CONTRACT.routes
+    if (method === events.method && pathname === events.path) {
+      const stream = { device, stop: startStream(req, res, query, context) }
+      streams.add(stream)
+      res.on('close', () => streams.delete(stream))
+      return
+    }
+    const matches = routes.map(route => ({ route, params: matchRoute(route, pathname) })).filter(({ params }) => params)
+    if (!matches.length) throw refuse(404, 'There is no such route.')
+    const match = matches.find(({ route }) => route.method === method)
+    if (!match) throw refuse(405, 'The route does not take this method.')
+    const { route, params } = match
+    const request = { params, query, body: method === 'GET' ? undefined : await readBody(req) }
+    let result
+    try {
+      result = await (route.own ? route.handler(request, { headers, setHeader: (name, value) => res.setHeader(name, value) }) : route.handler(request))
+    } catch (error) {
+      if (Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 499) throw error
+      // The message can quote the request, so only the kind and the place are logged.
+      const frames = String(error?.stack).split('\n').filter(line => /^\s+at /.test(line)).join('\n')
+      log(`${method} ${route.pattern} failed: ${error?.name} ${error?.code ?? ''}\n${frames}\n`)
+      throw refuse(500, 'The server could not finish the request.')
+    }
+    if (result === undefined) send(res, 204)
+    else sendJSON(res, 200, result)
+  }
+
+  function handle(req, res) {
+    for (const [name, value] of Object.entries(HEADERS)) res.setHeader(name, value)
+    // A client that leaves is not an error of the server.
+    res.on('error', () => {})
+    answer(req, res).catch(error => {
+      if (res.destroyed) return
+      if (!error?.statusCode) log(`${req.method} request failed: ${error?.name} ${error?.code ?? ''}\n`)
+      const status = error?.statusCode ?? 500
+      // The rest of a refused body is not read.
+      if (status === 413 && !res.headersSent) res.setHeader('connection', 'close')
+      sendJSON(res, status, { ...error?.data, error: error?.statusCode ? error.message : 'The server could not finish the request.' })
+    })
+  }
+
+  async function shutdown() {
+    for (const { stop } of streams) stop()
+    if (server?.listening) {
+      const closed = new Promise(resolve => server.close(resolve))
+      server.closeAllConnections()
+      await closed
+    }
+    for (const service of started.reverse()) {
+      try { await service?.dispose?.() } catch (error) { log(`A hyper service did not stop cleanly: ${error?.name} ${error?.code ?? ''}\n`) }
+    }
+    try {
+      // Another server's file stays.
+      if (JSON.parse(fs.readFileSync(file, 'utf8')).localToken === localToken) fs.rmSync(file, { force: true })
+    } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error }
+  }
+  const close = () => closing ??= shutdown()
+
+  try {
+    pairing = await pairingModule.create(context)
+    pairing.onRevoke(id => { for (const { device, stop } of streams) if (device === id) stop() })
+    addRoutes(routes, pairingModule.routes(context, pairing), true)
+    for (const [name, specifier] of Object.entries(SERVICES)) {
+      const module = await load(specifier)
+      if (!module) continue
+      const service = await module.create(context)
+      started.push(service)
+      context.services[name] = service
+      addRoutes(routes, await module.routes?.(context, service) ?? [])
+    }
+    server = createServer(handle)
+    const port = Number(settings['hyper-port'])
+    await new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.listen({ host: bind, port }, () => { server.off('error', reject); resolve() })
+    }).catch(error => {
+      if (error.code !== 'EADDRINUSE') throw error
+      throw new SkillPackageError(t(
+        `Port ${port} on ${bind} is in use. Choose another: gusta config set --global hyper-port <port>`,
+        `${bind}의 포트 ${port}을(를) 이미 쓰고 있습니다. 다른 포트를 정하세요: gusta config set --global hyper-port <포트>`,
+      ))
+    })
+    const { address, port: bound } = server.address()
+    const control = { host: address, port: bound }
+    record(file, {
+      pid: process.pid, root, control, preview: { port: Number(settings['hyper-preview-port']) },
+      localToken, startedAt: new Date(clock()).toISOString(),
+    }, fs, t)
+    return { context, control, close }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}
+
+export async function serveCLI(command, args, deps = {}) {
+  if (args.length) throw new SkillPackageError('gusta hyper serve')
+  const t = translator(await readUiLanguage())
+  // The server belongs to the machine, so a project's settings do not count.
+  const { settings, errors } = effectiveSettings(null, null, await readGlobalSettings())
+  if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
+  const server = await createHyperServer({
+    root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps,
+  })
+  const stopped = new Promise(resolve => { for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, resolve) })
+  const { host, port } = server.control
+  const address = `http://${canonicalHost(host)}:${port}`
+  process.stdout.write(t(
+    `The hyper orchestrator is running at ${address}\nPair a device: run gusta hyper pair in another terminal.\n`,
+    `hyper orchestrator 실행 중: ${address}\n기기 연결: 다른 터미널에서 gusta hyper pair를 실행하세요.\n`,
+  ))
+  await stopped
+  await server.close()
+  // Project work that keeps running may hold this process open.
+  process.exit(0)
+}

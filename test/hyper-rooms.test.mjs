@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { projectId } from '../src/hyper-contract.mjs'
+import { createJournal } from '../src/hyper-journal.mjs'
+import { create, routes } from '../src/hyper-rooms.mjs'
+
+// `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
+function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } = {}) {
+  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const root = path.join(base, 'app')
+  mkdirSync(path.join(root, 'spec'), { recursive: true })
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n\n- orchestrator: ${orchestrator}\n- agents: codex,claude\n- permission-mode: acceptEdits\n`)
+  if (skills) {
+    mkdirSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
+    writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
+  }
+  const id = projectId(root)
+  const journal = createJournal({ dir: path.join(base, 'events') })
+  const log = [], received = [], engines = []
+  const context = {
+    root: base, journal, settings: {}, clock: Date.now,
+    env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
+    services: { projects: { list: async () => [{ id, name: 'app', root }] } },
+    deps: {
+      installSkills: async options => { log.push(['install', options]) },
+      editorChat: async options => {
+        log.push(['open', options])
+        const engine = { emit: options.emit, disposed: false }
+        engines.push(engine)
+        await onOpen?.(options)
+        options.emit({ type: 'ready', conversation: 'c1' })
+        return {
+          receive: async frame => {
+            received.push(frame)
+            if (onReceive) return onReceive(frame, options.emit)
+            if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
+          },
+          dispose: () => { engine.disposed = true },
+        }
+      },
+    },
+  }
+  const rooms = create(context)
+  t.after(() => rooms.dispose())
+  const frames = () => journal.since(0, [`room:${id}`]).map(({ kind, data }) => { assert.equal(kind, 'frame'); return data })
+  const states = () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').map(({ data }) => data.state)
+  return { id, root, context, rooms, log, received, engines, frames, states, emit: frame => engines.at(-1).emit(frame) }
+}
+
+test('a posted frame reaches the engine and its frames reach the stream unchanged and in order', async t => {
+  const { id, root, context, rooms, log, received, frames, emit } = setup(t)
+  const [list, post] = routes(context, rooms)
+  assert.deepEqual(await list.handler({}), [{ id, name: 'app', state: 'idle', status: '' }])
+  const image = { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }
+  const message = { type: 'send', text: 'hi', images: 1 }
+  await post.handler({ params: { id }, body: image })
+  assert.deepEqual(await post.handler({ params: { id }, body: message }), { state: 'working', status: '' })
+  assert.deepEqual(received, [image, message])
+  const answer = { type: 'answer', text: 'a\nb', error: false, approval: null, canShare: false }
+  emit({ type: 'progress', text: 'one\ntwo\n' })
+  emit(answer)
+  assert.deepEqual(frames(), [{ type: 'ready', conversation: 'c1' }, { type: 'start', text: 'hi' }, { type: 'progress', text: 'one\ntwo\n' }, answer])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two' }])
+
+  assert.equal(log.length, 1)
+  const { targetRoot, provider, access, env } = log[0][1]
+  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1' } })
+})
+
+test('unknown rooms and frames the client may not send are refused', async t => {
+  const { id, rooms, log } = setup(t)
+  for (const frame of [undefined, null, {}, { type: 'open' }, { type: 'close' }, { type: 'monitor' }]) await assert.rejects(rooms.receive(id, frame), { statusCode: 400 })
+  await assert.rejects(rooms.receive('nope', { type: 'models' }), { statusCode: 404 })
+  await assert.rejects(rooms.send('nope', 'hi'), { statusCode: 404 })
+  assert.deepEqual(log, [])
+})
+
+test('the state follows the frames and each change is one rooms event', async t => {
+  const { id, rooms, states, emit } = setup(t)
+  await rooms.receive(id, { type: 'runStatus' })
+  const steps = [
+    [{ type: 'start' }, 'working'],
+    [{ type: 'progress', text: 'x' }, 'working'],
+    [{ type: 'answer', approval: { id: 'a' } }, 'question'],
+    [{ type: 'start' }, 'working'],
+    [{ type: 'answer', approval: null }, 'idle'],
+    [{ type: 'questions', questions: { count: 1 } }, 'question'],
+    [{ type: 'start' }, 'working'],
+    [{ type: 'answer', approval: null }, 'question'],
+    [{ type: 'questions', questions: null }, 'idle'],
+    [{ type: 'run', state: 'working', status: { step: '#2', saved: 1, held: 0 } }, 'locked'],
+    [{ type: 'run', state: 'ended', summary: { saved: [{}, {}], held: [] } }, 'idle'],
+    [{ type: 'fatal', text: 'gone' }, 'stopped'],
+  ]
+  const expected = []
+  let before = 'idle'
+  for (const [frame, state] of steps) {
+    emit(frame)
+    assert.equal(rooms.state(id), state, JSON.stringify(frame))
+    if (state !== before) expected.push(before = state)
+    if (frame.type === 'run') assert.equal((await rooms.list())[0].status, frame.status ? '#2 · saved 1 · held 0' : 'saved 2 · held 0')
+  }
+  assert.deepEqual(states(), expected)
+})
+
+test('a message to a room that is not idle is refused with its state and reaches no engine', async t => {
+  const { id, rooms, received, emit } = setup(t)
+  assert.deepEqual(await rooms.send(id, 'first'), { ok: true, state: 'working', status: '' })
+  emit({ type: 'progress', text: 'reading' })
+  const refused = async (state, status) => assert.deepEqual(await rooms.send(id, 'second'), { ok: false, state, status })
+  await refused('working', 'reading')
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'second' }), { statusCode: 409, data: { state: 'working', status: 'reading' } })
+  emit({ type: 'answer', approval: { id: 'a' } })
+  await refused('question', 'reading')
+  emit({ type: 'run', state: 'working', status: null })
+  await refused('locked', '')
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'second' }), { statusCode: 409 })
+  emit({ type: 'fatal', text: 'x' })
+  await refused('stopped', '')
+  assert.equal(received.length, 1)
+})
+
+test('an approval still waits after the questions beside it are answered', async t => {
+  const { id, rooms, received, emit } = setup(t)
+  await rooms.receive(id, { type: 'models' })
+  emit({ type: 'start' })
+  emit({ type: 'answer', approval: { id: 'a' } })
+  emit({ type: 'questions', questions: { count: 1 } })
+  emit({ type: 'questions', questions: null })
+  assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'question', status: '' })
+  assert.equal(received.length, 1)
+})
+
+test('a restarted server opens the conversation the room had', async t => {
+  const { id, rooms, context, log } = setup(t)
+  await rooms.receive(id, { type: 'models' })
+  rooms.dispose()
+  const again = create(context)
+  t.after(() => again.dispose())
+  await again.receive(id, { type: 'runStatus' })
+  assert.deepEqual(log.map(([, options]) => options.conversation), [undefined, 'c1'])
+  const file = path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rooms.json')
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  writeFileSync(file, '{')
+  create(context).dispose()
+})
+
+test('a message the engine does not take is reported as refused', async t => {
+  const replies = [{ type: 'run', state: 'working', status: null }, { type: 'notice', text: 'too long' }]
+  const { id, rooms, emit } = setup(t, { onReceive: (frame, emit) => emit(replies.shift()) })
+  assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'locked', status: '' })
+  emit({ type: 'run', state: 'ended', summary: {} })
+  assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'idle', status: 'too long' })
+})
+
+test('two messages at once start one turn', async t => {
+  const { id, rooms, received, log } = setup(t)
+  const results = await Promise.all([rooms.send(id, 'a'), rooms.send(id, 'b')])
+  assert.deepEqual(results.map(({ ok }) => ok), [true, false])
+  assert.deepEqual([received.length, log.length], [1, 1])
+})
+
+test('missing coordinator skills are installed before the engine opens', async t => {
+  const { id, root, rooms, log } = setup(t, { skills: false })
+  await rooms.receive(id, { type: 'models' })
+  assert.deepEqual(log.map(([step]) => step), ['install', 'open'])
+  assert.deepEqual(log[0][1], { targetRoot: root, agents: ['claude'] })
+  // Without a coordinator setting, the agents policy names the tool.
+  const other = setup(t, { orchestrator: 'off' })
+  await other.rooms.receive(other.id, { type: 'models' })
+  assert.deepEqual([other.log[0][1].agents, other.log[1][1].provider], [['codex'], 'codex'])
+})
+
+test('a failed start or a failing engine stops the room and the next frame opens it again', async t => {
+  let fail = true
+  const { id, rooms, engines, log, frames } = setup(t, {
+    onOpen: () => { if (fail) throw new Error('no start') },
+    onReceive: frame => { if (frame.type === 'setup') throw new Error('broken') },
+  })
+  await assert.rejects(rooms.receive(id, { type: 'models' }), { statusCode: 409, message: 'no start', data: { state: 'stopped', status: '' } })
+  assert.deepEqual(frames(), [{ type: 'fatal', text: 'no start' }])
+  fail = false
+  await rooms.receive(id, { type: 'models' })
+  assert.equal(rooms.state(id), 'idle')
+  await rooms.receive(id, { type: 'setup' })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual([rooms.state(id), engines.at(-1).disposed], ['stopped', true])
+  await rooms.receive(id, { type: 'models' })
+  assert.equal(log.at(-1)[1].conversation, 'c1')
+})
+
+test('closing a room disposes its engine, also while it opens, and drops late frames', async t => {
+  let release
+  const { id, rooms, engines, frames } = setup(t, { onOpen: () => new Promise(resolve => { release = resolve }) })
+  const pending = rooms.receive(id, { type: 'models' })
+  while (!release) await new Promise(resolve => setImmediate(resolve))
+  await rooms.close(id)
+  release()
+  await assert.rejects(pending, { statusCode: 409 })
+  assert.equal(engines[0].disposed, true)
+  assert.deepEqual(frames(), [])
+  await rooms.close(id)
+})

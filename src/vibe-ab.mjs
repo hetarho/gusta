@@ -18,6 +18,7 @@ import { vibeLog } from './vibe-inbox.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
 import { vibeSession } from './vibe-session.mjs'
+import { previewFields, withdraw } from './hyper-preview-sources.mjs'
 import { publishComparison, fetchComparison, dropRemote, remoteRecord, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
@@ -128,6 +129,11 @@ function stopAll(record) {
   stopProcess(record.hub?.pid)
   record.hub = null
 }
+
+// With a hyper orchestrator running, each served variant has a preview address.
+const previewName = (slug, name) => `${slug}-${name}`
+const closePreviews = (ctx, record, options) => Promise.all(Object.keys(record.variants).map((name) =>
+  withdraw({ root: ctx.main, kind: 'variant', name: previewName(record.slug, name) }, { env: options.env })))
 
 // A worktree on its own branch ab/<slug>/<name>, with the untracked files the run needs copied in. A
 // failed copy takes the worktree and branch away again: they are not in the record for stop to clean.
@@ -587,8 +593,9 @@ export async function abServe(options = {}, injected = {}) {
   const results = await Promise.all(names.map(async (name) => {
     const variant = live.variants[name], answer = await readiness(variant, deadline, deps.probe)
     const ready = Boolean(answer?.ok), { ok, ...http } = answer ?? {}
+    const preview = ready ? await previewFields({ root: ctx.main, kind: 'variant', name: previewName(slug, name), port: variant.port, stop: { pid: variant.server.pid } }, { env: options.env }) : {}
     const tail = ready ? [] : tailOf(await readFile(variant.server?.log ?? '', 'utf8').catch(() => ''))
-    return { variant: name, url: urlOf(variant), ready, ...(Object.hasOwn(changed, name) ? {} : { kept: true }), ...(answer ? { http } : {}), view: variant.runs.at(-1)?.view ?? null,
+    return { variant: name, url: urlOf(variant), ...preview, ready, ...(Object.hasOwn(changed, name) ? {} : { kept: true }), ...(answer ? { http } : {}), view: variant.runs.at(-1)?.view ?? null,
       ...(ready ? {} : { exited: !processAlive(variant.server?.pid), tail, log: variant.server?.log ?? null }) }
   }))
   await update(ctx, slug, (current) => {
@@ -868,6 +875,7 @@ async function tidy(ctx, slug, trees, prune) {
 
 export async function abStop(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await update(ctx, slug, stopAll)
+  await closePreviews(ctx, record, options)
   const trees = made(record)
   const prune = options.remove && await pruning(ctx, options)
   let discarded = false
@@ -1056,6 +1064,7 @@ export async function abKeep(options = {}) {
   const commit = kept.tree ? (await git(ctx.root, ['commit-tree', kept.tree, '-p', record.origin, '-m', `ab ${slug}/${name} without its mock scaffold${summary ? `: ${summary}` : ''}`])).trim() : tip
   await git(ctx.root, ['branch', '--no-track', branch, commit])
   await update(ctx, slug, stopAll)
+  await closePreviews(ctx, record, options)
   let pushed = false, pushError = null
   if (remote) {
     try { await git(ctx.root, ['push', '--quiet', `--force-with-lease=${ref}:`, remote, `${commit}:${ref}`]); pushed = true }

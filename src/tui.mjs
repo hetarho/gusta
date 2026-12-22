@@ -174,6 +174,10 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
     input.setRawMode(raw)
     output.write('\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l')
   }
+  if (ui.hyperRoot) {
+    const { serviceCLI } = await import('./hyper-service.mjs')
+    await serviceCLI('start', [], { root: ui.hyperRoot })
+  }
   if (ui.launch) {
     const { terminalSession } = await import('./orchestrator.mjs')
     process.exitCode = (await terminalSession(ui.launch)).exitCode
