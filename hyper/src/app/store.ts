@@ -23,6 +23,13 @@ export type State = {
   notices: Notice[];
 };
 
+type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
+type NoticeItem = Notice | (NoticeEvent & { at?: string });
+
+export function isSendBlocked(conversation?: Conversation, room?: Room) {
+  return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
+}
+
 const roomList = (data: Room[] | { rooms: Room[] }) => Array.isArray(data) ? data : data.rooms;
 
 export function orderRooms(rooms: Room[], unread: State['unread']) {
@@ -101,8 +108,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       set({ conversations: { ...state.conversations, [stream]: conversation } });
     }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
-      addNotices([{ ...event.data, id: event.id }]);
-      set({ latestNotice: event.data.summary });
+      addNotices([event]);
       if (!event.data.project) return;
       const stream = roomStream(event.data.project.id);
       results.set(stream, event.id);
@@ -111,11 +117,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  function addNotices(items: Notice[]) {
-    const key = (notice: Notice) => notice.at
-      ? JSON.stringify([notice.project?.id, notice.at, notice.kind, notice.summary])
-      : String(notice.id);
-    const notices = [...new Map([...items, ...state.notices].map((notice) => [key(notice), notice])).values()]
+  function addNotices(items: NoticeItem[]) {
+    const incoming = items.flatMap((item) => {
+      const notice = 'data' in item ? { ...item.data, id: item.id, at: item.data?.at ?? item.at } : item;
+      return typeof notice.summary === 'string' ? [notice] : [];
+    });
+    const key = (notice: Notice) => notice.id ?? JSON.stringify([notice.project?.id, notice.at, notice.kind, notice.summary]);
+    const notices = [...new Map([...incoming, ...state.notices].map((notice) => [key(notice), notice])).values()]
       .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (b.id ?? 0) - (a.id ?? 0));
     set({ notices, latestNotice: notices[0]?.summary ?? state.latestNotice });
   }
@@ -123,7 +131,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function loadNotices() {
     const current = generation;
     try {
-      const data = await transport.get<Notice[] | { notices: Notice[] }>(routes.notices.path);
+      const data = await transport.get<NoticeItem[] | { notices: NoticeItem[] }>(routes.notices.path);
       if (current === generation) {
         const notices = Array.isArray(data) ? data : data?.notices;
         if (Array.isArray(notices)) addNotices(notices);
@@ -253,8 +261,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function send(view: View) {
     const draft = state.drafts[view.stream] ?? '';
     const conversation = state.conversations[view.stream];
-    if (!draft.trim() || conversation?.active || conversation?.run) return;
-    if (view.id && state.rooms.find(({ id }) => id === view.id)?.state !== 'idle') return;
+    const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
+    if (!draft.trim() || (view.id && !room) || isSendBlocked(conversation, room)) return;
     if (await postFrame(view, { type: 'send', text: draft.trim() }) && state.drafts[view.stream] === draft) {
       editDraft(view.stream, '');
     }

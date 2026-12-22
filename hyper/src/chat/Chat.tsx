@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import type { createStore, State, View } from '../app/store';
+import { isSendBlocked, type createStore, type State, type View } from '../app/store';
 import type { Room } from '../api/transport';
 import { t } from '../i18n/strings';
 import { Composer } from './Composer';
@@ -24,6 +24,11 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
   });
   const blocked = state.connection !== 'online' || state.sending;
   const locked = room?.state === 'locked' || Boolean(conversation.run);
+  const draft = state.drafts[view.stream] ?? '';
+  const draftCommand = (command: string) => {
+    const current = store.getState().drafts[view.stream] ?? '';
+    store.editDraft(view.stream, current.trim() ? current.replace(/\n$/, '') + '\n' + command : command);
+  };
   const fill = (text: string) => store.editDraft(view.stream, text);
   const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
   return (
@@ -31,8 +36,8 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
       <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
       }}>
+        <Messages lang={lang} conversation={conversation} actions={{ copy, fill: draftCommand }} />
         {children}
-        <Messages lang={lang} conversation={conversation} actions={{ copy, fill }} />
         {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
         <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
           disabled={blocked || locked || conversation.active} fill={fill}
@@ -47,8 +52,8 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
             <RunBand lang={lang} status={conversation.run?.status} disabled={blocked}
               stop={() => void store.postFrame(view, { type: 'stopRun' })} />
           </>
-        ) : <Composer lang={lang} draft={state.drafts[view.stream] ?? ''} error={state.sendError} edit={fill}
-          disabled={blocked || conversation.active || Boolean(view.id && room?.state !== 'idle')}
+        ) : <Composer lang={lang} draft={draft} error={state.sendError} edit={fill}
+          disabled={blocked || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => void store.send(view)}
           stop={conversation.active
             ? () => void store.postFrame(view, { type: 'interrupt' }) : undefined}

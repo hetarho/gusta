@@ -1,5 +1,5 @@
 import { roomStream, type Notice } from '../api/transport';
-import { safeLink } from '../chat/Report';
+import { ReportReference, safeLink } from '../chat/Report';
 import { t, type Language } from '../i18n/strings';
 
 const noticeLabels = {
@@ -13,9 +13,8 @@ export function Lobby({ notices, lang, open }: {
   if (!notices.length) return null;
   return (
     <section className="notice-list" aria-label={t(lang, 'notices')}>
-      {notices.map(({ id, at, project, kind, summary, links }, index) => {
+      {[...notices].reverse().map(({ id, at, project, kind, summary, links }, index) => {
         const status = noticeLabels[kind as keyof typeof noticeLabels];
-        const report = safeLink(links?.report);
         return (
           <article className="chat-card" key={id ?? `${at}-${index}`}>
             <strong>{project?.name ?? t(lang, 'lobby')}</strong>
@@ -25,7 +24,7 @@ export function Lobby({ notices, lang, open }: {
               {project && <button onClick={() => open({ id: project.id, stream: roomStream(project.id), title: project.name })}>
                 {t(lang, 'openRoom')}
               </button>}
-              {report && <a href={report}>{t(lang, 'report')}</a>}
+              <ReportReference link={links?.report} lang={lang} />
               {links?.previews?.map((preview, i) => {
                 const href = safeLink(typeof preview === 'string' ? preview : preview.url);
                 return href && <a key={i} href={href}>{typeof preview === 'string' ? t(lang, 'preview') : preview.name || t(lang, 'preview')}</a>;

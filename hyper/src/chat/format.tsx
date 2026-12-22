@@ -46,11 +46,12 @@ export function formatText(text: string, actions?: ChipActions): ReactNode[] {
         items.push(next);
         index++;
       }
-      blocks.push(<List key={key} start={start === 1 ? undefined : start}>{items.map((entry, n) => (
-        <li key={n} value={entry[2] === undefined || n === 0 || Number(entry[2]) === Number(items[n - 1][2]) + 1 ? undefined : Number(entry[2])}>
-          {inline(entry[3], actions)}
-        </li>
-      ))}</List>);
+      blocks.push(<List key={key} start={start === 1 ? undefined : start}>{items.map((entry, index) => {
+        const number = Number(entry[2]);
+        const previous = Number(items[index - 1]?.[2]);
+        const jump = index > 0 && entry[2] !== undefined && number !== previous && number !== previous + 1;
+        return <li key={index} value={jump ? number : undefined}>{inline(entry[3], actions)}</li>;
+      })}</List>);
     } else {
       const paragraph = [line];
       while (index < lines.length && lines[index].trim() && !FENCE.test(lines[index]) && !/^#{1,6}\s/.test(lines[index]) &&

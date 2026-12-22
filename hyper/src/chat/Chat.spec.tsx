@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { createStore } from '../app/store';
-import { HttpError, type HyperEvent, type Transport } from '../api/transport';
+import { HttpError, type HyperEvent, type RoomState, type Transport } from '../api/transport';
 import type { ChatFrame } from './reduce';
 
 const project = { id: 'sample', name: 'Sample project' };
@@ -12,18 +12,24 @@ async function renderApp(test: (app: {
   host: HTMLDivElement; store: ReturnType<typeof createStore>;
   emit: (event: HyperEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
   post: ReturnType<typeof vi.fn>;
-}) => Promise<void>) {
+}) => Promise<void>, roomState: RoomState = 'idle') {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   let deliver!: (event: HyperEvent) => void;
   let id = 0;
   const post = vi.fn(async () => ({}));
+  const storedNotice = {
+    id: 12, at: '2026-12-22T14:00:00Z', stream: 'lobby', kind: 'notice',
+    data: {
+      project, kind: 'done', summary: 'Finished a check', links: {
+        room: '/room/sample', report: 'spec/reports/result.md',
+        previews: ['https://example.test/preview', 'javascript:alert(1)'],
+      },
+    },
+  } as const;
   const store = createStore({
     get: async <T,>(path: string) => (path === '/api/session' ? { paired: true }
-      : path === '/api/notices' ? { notices: [{
-        project, kind: 'done', summary: 'Finished a check', links: {
-          room: '/room/sample', report: '/report/file', previews: ['https://example.test/preview', 'javascript:alert(1)'],
-        },
-      }] } : { rooms: [{ ...project, state: 'idle', status: '' }] }) as T,
+      : path === '/api/notices' ? [storedNotice]
+        : { rooms: [{ ...project, state: roomState, status: '' }] }) as T,
     post: post as Transport['post'],
     events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   });
@@ -84,10 +90,19 @@ it('displays lobby notice links and opens the notice room', async () => {
     await act(async () => store.navigate({ stream: 'lobby' }));
     const notices = host.querySelector('.notice-list')!;
     expect(notices.textContent).toContain('Sample projectDoneFinished a check');
-    expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Report', 'Preview']);
-    await act(async () => emit({ id: 20, stream: 'lobby', kind: 'notice',
-      data: { project: null, kind: 'sign-in', summary: 'Sign in on the server' } }));
-    expect(notices.textContent).toContain('Sign in on the server');
+    expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Preview']);
+    expect(notices.textContent).toContain('spec/reports/result.md');
+    expect(store.getState().notices[0].id).toBe(12);
+    await act(async () => {
+      emit({ id: 12, stream: 'lobby', kind: 'notice',
+        data: { project, kind: 'done', summary: 'Finished a check', at: '2026-12-22T14:00:00Z' } });
+      emit({ id: 20, stream: 'lobby', kind: 'notice',
+        data: { project: null, kind: 'sign-in', summary: 'Sign in on the server', at: '2026-12-22T14:01:00Z' } });
+    });
+    expect([...notices.querySelectorAll('article')].map((card) => card.querySelector('strong')?.textContent))
+      .toEqual(['Sample project', 'Lobby']);
+    expect(notices.lastElementChild?.textContent).toContain('Sign in on the server');
+    expect(notices.previousElementSibling?.classList.contains('message-list')).toBe(true);
     await act(async () => notices.querySelector('button')!.click());
     expect(store.getState().view?.id).toBe('sample');
     expect(window.history.state.hyperView.id).toBe('sample');
@@ -175,5 +190,34 @@ it('shows unavailable candidates and identifies the plan with pending questions'
     await act(async () => report.click());
     expect(host.textContent).toContain('Could not list the saved candidates.');
     expect(host.textContent).not.toContain('Saved 0');
+  });
+});
+
+it.each(['question', 'stopped'] as const)('allows a send in a %s room', async (roomState) => {
+  await renderApp(async ({ host, store, post }) => {
+    const view = { ...project, stream: 'room:sample' };
+    const text = roomState === 'question' ? '/monitor sample-plan' : 'Try again';
+    await act(async () => {
+      store.navigate(view);
+      store.editDraft(view.stream, text);
+    });
+    const send = host.querySelector<HTMLButtonElement>('.composer button')!;
+    expect(send.disabled).toBe(false);
+    await act(async () => send.click());
+    expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text });
+  }, roomState);
+});
+
+it('appends a slash command to the draft without sending it', async () => {
+  await renderApp(async ({ host, store, frame, post }) => {
+    const view = { ...project, stream: 'room:sample' };
+    await act(async () => {
+      store.navigate(view);
+      store.editDraft(view.stream, 'Unfinished draft');
+    });
+    await frame({ type: 'answer', text: 'Open `/monitor sample-plan`.' });
+    await act(async () => host.querySelector<HTMLButtonElement>('.code-chip')!.click());
+    expect(host.querySelector('textarea')?.value).toBe('Unfinished draft\n/monitor sample-plan');
+    expect(post).not.toHaveBeenCalled();
   });
 });

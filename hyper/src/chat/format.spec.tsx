@@ -23,3 +23,8 @@ it('retains source numbering across blocks and reads indented fences', () => {
   expect(html).toContain('<pre><code>   body</code></pre>');
   expect(html).toContain('<ol start="3"><li>Third</li><li value="7">Seventh</li></ol>');
 });
+
+it('lets repeated Markdown markers count sequentially', () => {
+  const html = renderToStaticMarkup(<>{formatText('1. First\n1. Second\n1. Third')}</>);
+  expect(html).toBe('<ol><li>First</li><li>Second</li><li>Third</li></ol>');
+});
