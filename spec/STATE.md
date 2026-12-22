@@ -34,7 +34,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T016 | Record the usage percentage each tool reports | ARCH | T015 | doing@261222.chat1222 |
 | T017 | Route every CLI-started session from the policy interpretation | ARCH | T015 T016 | todo |
 | T018 | Run loops, work runs and preflight without an unset-agents stop | ARCH | T017 | todo |
 | T019 | Read the policy in Yammy work commands, toolkits, onboarding and the terminal home | ARCH | T015 | todo |
@@ -56,5 +55,6 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T016 T019 T020
+- gusta-implement-task T017
+- gusta-implement-task T019 T020
 - inspect work board for remaining tasks
