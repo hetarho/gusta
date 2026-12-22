@@ -115,7 +115,9 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
       const events = []
       for (const [index, first] of files.entries()) {
         if ((files[index + 1] ?? next) <= id + 1) continue
-        for (const line of fs.readFileSync(fileOf(first), 'utf8').split('\n')) {
+        // Past `size` the newest file can hold an event whose write failed.
+        const bytes = fs.readFileSync(fileOf(first))
+        for (const line of bytes.toString('utf8', 0, index === files.length - 1 ? size : bytes.length).split('\n')) {
           const event = line && parse(line)
           if (event && event.id > id && (!streams || streams.includes(event.stream))) events.push(event)
         }

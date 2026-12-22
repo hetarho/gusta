@@ -122,6 +122,29 @@ test('a failed rotation or cleanup keeps replay whole and the next event readabl
   assert.deepEqual(ids(createJournal({ dir, limit: 8 }).since(0)), [1, 2, 3, 4])
 })
 
+test('an event written without its newline is not replayed and its retry takes the id', t => {
+  const dir = folder(t)
+  let broken = false
+  const fail = () => { throw new Error('ENOSPC') }
+  const fs = { ...nodeFs,
+    appendFileSync(file, line, options) {
+      appendFileSync(file, broken ? line.slice(0, -1) : line, options)
+      if (broken) fail()
+    },
+    truncateSync: (...args) => broken ? fail() : nodeFs.truncateSync(...args),
+  }
+  const journal = createJournal({ dir, fs })
+  journal.append('lobby', 'frame', 'first')
+  broken = true
+  assert.throws(() => journal.append('lobby', 'frame', 'failed'), /ENOSPC/)
+  assert.deepEqual(ids(journal.since(0)), [1])
+  broken = false
+  assert.equal(journal.append('lobby', 'frame', 'retry'), 2)
+  for (const reader of [journal, createJournal({ dir })]) {
+    assert.deepEqual(reader.since(0).map(event => [event.id, event.data]), [[1, 'first'], [2, 'retry']])
+  }
+})
+
 test('an old file that cannot be deleted stays readable, delivery goes on and deletion is retried', t => {
   const dir = folder(t)
   let locked = true

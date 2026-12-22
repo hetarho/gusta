@@ -1,5 +1,6 @@
+import dns from 'node:dns/promises'
 import { readFile } from 'node:fs/promises'
-import { isIP } from 'node:net'
+import http from 'node:http'
 import { SkillPackageError } from './errors.mjs'
 import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -65,16 +66,32 @@ function notRunning(t) {
   return error
 }
 
-// The bound address of the control listener. Another process can hold the same port on any other address,
-// and a name could resolve to one, so neither is ever called.
-function controlOrigin({ host, port }) {
-  const family = isIP(host ?? '')
-  if (!family || /^[0:.]+$/.test(host) || !port) return null
-  return `http://${family === 6 ? `[${host}]` : host}:${port}`
+// The one address the control listener is bound to. Another process can hold the same port on any other
+// address. A host name is looked up the way server.listen does: its first address only.
+async function controlOrigin(control, lookup) {
+  if (typeof control?.host !== 'string' || !control.host || !control.port) return null
+  const { address, family } = await lookup(control.host)
+  if (/^[0:.]+$/.test(address)) return null
+  return `http://${family === 6 ? `[${address}]` : address}:${control.port}`
+}
+
+// The part of fetch that callLocal needs. The global fetch may send the token through HTTP_PROXY and
+// refuses some ports that hyper-port allows. An own agent never uses a proxy, and nothing follows a redirect.
+async function directFetch(url, { method, headers, body }) {
+  const response = await new Promise((resolve, reject) => {
+    http.request(url, { method, headers, agent: new http.Agent() }, resolve).on('error', reject).end(body)
+  })
+  const chunks = []
+  for await (const chunk of response) chunks.push(chunk)
+  return {
+    ok: response.statusCode >= 200 && response.statusCode < 300,
+    status: response.statusCode,
+    json: async () => JSON.parse(Buffer.concat(chunks).toString('utf8')),
+  }
 }
 
 // Calls a /local/ route of the running server: GET without a body, POST with one. Returns its JSON.
-export async function callLocal(path, body, { env = process.env, fetch = globalThis.fetch } = {}) {
+export async function callLocal(path, body, { env = process.env, fetch = directFetch, lookup = dns.lookup } = {}) {
   const t = translator(await readUiLanguage())
   let server
   try { server = JSON.parse(await readFile(serverFile(env), 'utf8')) }
@@ -82,7 +99,7 @@ export async function callLocal(path, body, { env = process.env, fetch = globalT
     if (error.code === 'ENOENT') throw notRunning(t)
     if (!(error instanceof SyntaxError)) throw error
   }
-  const origin = controlOrigin(server?.control ?? {})
+  const origin = await controlOrigin(server?.control, lookup)
   if (!server?.localToken || !origin) {
     throw new SkillPackageError(t(
       `${serverFile(env)} has no local token or control address. Restart the hyper orchestrator.`,
@@ -93,13 +110,13 @@ export async function callLocal(path, body, { env = process.env, fetch = globalT
   try {
     response = await fetch(origin + path, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { [LOCAL_TOKEN_HEADER]: server.localToken, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      // The control plane accepts `localhost` as a host name whatever address it is bound to.
+      headers: { host: `localhost:${server.control.port}`, [LOCAL_TOKEN_HEADER]: server.localToken, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      redirect: 'error', // the token stays on this listener
     })
   } catch (error) {
     // The file outlives a server that was killed.
-    if (error.cause?.code === 'ECONNREFUSED') throw notRunning(t)
+    if (error.code === 'ECONNREFUSED') throw notRunning(t)
     throw error
   }
   const result = await response.json().catch(() => null)

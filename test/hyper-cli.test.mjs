@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -85,7 +86,7 @@ test('a local call carries the token of the server file and is refused without i
   await save({ control: { host: '127.0.0.1', port: 4000 }, localToken: 'other' })
   await assert.rejects(call(), /local token required/)
 
-  const refused = async () => { throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }) }
+  const refused = async () => { throw Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }) }
   await assert.rejects(callLocal('/local/status', undefined, { env, fetch: refused }), { code: 'HYPER_NOT_RUNNING' })
 })
 
@@ -98,12 +99,54 @@ test('the token goes only to the address the listener is bound to', async t => {
     received[new URL(url).origin].push(options.headers['x-gusta-local'])
     return Response.json({ ok: true })
   }
+  const names = { 'box.example': '100.64.0.1', any: '0.0.0.0' }
+  const lookup = async host => ({ address: names[host] ?? host, family: host.includes(':') ? 6 : 4 })
   const call = async host => {
     await writeFile(serverFile(env), JSON.stringify({ control: { host, port: 4000 }, localToken: 'secret' }))
-    return callLocal('/local/status', undefined, { env, fetch })
+    return callLocal('/local/status', undefined, { env, fetch, lookup })
   }
-  await call('100.64.0.1')
-  await call('fd7a::1')
-  for (const host of [undefined, 'localhost', 'box.example', '0.0.0.0', '::']) await assert.rejects(call(host), /server\.json/)
-  assert.deepEqual(received, { 'http://127.0.0.1:4000': [], 'http://100.64.0.1:4000': ['secret'], 'http://[fd7a::1]:4000': ['secret'] })
+  for (const host of ['100.64.0.1', 'box.example', 'fd7a::1']) await call(host)
+  for (const host of [undefined, '', '0.0.0.0', '::', 'any']) await assert.rejects(call(host), /server\.json/)
+  assert.deepEqual(received, { 'http://127.0.0.1:4000': [], 'http://100.64.0.1:4000': ['secret', 'secret'], 'http://[fd7a::1]:4000': ['secret'] })
+})
+
+async function listener(t, port, host) {
+  const requests = []
+  const server = http.createServer((request, response) => {
+    requests.push([request.method, request.url, request.headers.host, request.headers['x-gusta-local']])
+    response.setHeader('content-type', 'application/json')
+    request.resume().on('end', () => response.end('{"ok":true}'))
+  })
+  await new Promise((resolve, reject) => server.once('error', reject).listen(port, host, resolve))
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  return { requests, port: server.address().port }
+}
+
+test('a real call reaches a listener bound by name, without the proxy of the environment', async t => {
+  const state = await folder(t)
+  await mkdir(hyperStateDir({ XDG_STATE_HOME: state }), { recursive: true })
+  const control = await listener(t, 0, 'localhost')
+  const proxy = await listener(t, 0, '127.0.0.1')
+  await writeFile(serverFile({ XDG_STATE_HOME: state }), JSON.stringify({ control: { host: 'localhost', port: control.port }, localToken: 'secret' }))
+  const proxyURL = `http://127.0.0.1:${proxy.port}`
+  const env = { ...process.env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: state, NODE_USE_ENV_PROXY: '1', HTTP_PROXY: proxyURL, http_proxy: proxyURL, NO_PROXY: '', no_proxy: '' }
+  const script = `const { callLocal } = await import(${JSON.stringify(new URL('../src/hyper-cli.mjs', import.meta.url).href)}); console.log(JSON.stringify(await callLocal('/local/status', { a: 1 })))`
+  assert.equal((await execute(process.execPath, ['--input-type=module', '-e', script], { env })).stdout, '{"ok":true}\n')
+  assert.deepEqual(control.requests, [['POST', '/local/status', `localhost:${control.port}`, 'secret']])
+  assert.deepEqual(proxy.requests, [])
+})
+
+test('a port that the global fetch refuses works', async t => {
+  const env = { XDG_STATE_HOME: await folder(t) }
+  await mkdir(hyperStateDir(env), { recursive: true })
+  for (const port of [6000, 6667, 10080]) {
+    try { await listener(t, port, '127.0.0.1') } catch (error) {
+      if (['EADDRINUSE', 'EACCES'].includes(error.code)) continue // taken on this machine
+      throw error
+    }
+    await writeFile(serverFile(env), JSON.stringify({ control: { host: '127.0.0.1', port }, localToken: 'secret' }))
+    assert.deepEqual(await callLocal('/local/status', undefined, { env }), { ok: true })
+    return
+  }
+  t.skip('every blocked port is in use')
 })
