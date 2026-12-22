@@ -18,7 +18,7 @@ Install one agent CLI on the fresh server, start it in the folder that will hold
 
 Without a preview base, preview addresses are `http://<label>.<host>:4601` on the address `hyper-bind` names. They open only where your network resolves those names, so with the default loopback address they stay on the server.
 
-The other keys are `hyper-bind`, `hyper-port`, `hyper-preview-port` and `hyper-preview-limit` (6 open previews). All are global settings. After changing one, run `gusta hyper stop` and `gusta hyper start`.
+The other keys are `hyper-bind`, `hyper-port`, `hyper-preview-port` and `hyper-preview-limit` (6 open previews). All are global settings. After changing one, run `gusta hyper stop` and then `gusta hyper start` in the root folder.
 
 ## 3. Start and pair
 
@@ -84,7 +84,7 @@ gusta agents accounts remove claude work
 
 기본 호스트 이름이 없으면 미리보기 주소는 `hyper-bind`가 가리키는 주소의 `http://<label>.<host>:4601`입니다. 네트워크가 그 이름을 풀 수 있는 곳에서만 열리므로, 기본값인 루프백이면 서버 안에서만 열립니다.
 
-그 밖의 키는 `hyper-bind`, `hyper-port`, `hyper-preview-port`, `hyper-preview-limit`(동시에 열리는 미리보기 6개)이며 모두 전역 설정입니다. 바꾼 뒤에는 `gusta hyper stop`과 `gusta hyper start`를 실행하세요.
+그 밖의 키는 `hyper-bind`, `hyper-port`, `hyper-preview-port`, `hyper-preview-limit`(동시에 열리는 미리보기 6개)이며 모두 전역 설정입니다. 바꾼 뒤에는 `gusta hyper stop`을 실행하고 루트 폴더에서 `gusta hyper start`를 실행하세요.
 
 ### 3. 시작하고 연결하기
 
