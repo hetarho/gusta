@@ -26,7 +26,13 @@ gusta-kind: sessions
 - 261222 suggest T028: 최종 관문 수리 태스크(T027·T028)가 둘 다 Failed tests: [] 로 만들어졌다 — 로그에는 Node 테스트 러너의 '✖ <이름>' 줄이 있었지만 src/vibe-check.mjs의 실패 줄 인식이 FAIL·✕·×·not ok만 보고 ✖(U+2716)를 보지 않는다. 추천안: ✖ 줄을 실패 이름으로 인식하고 회귀 테스트를 더한다(수리 단위가 로그를 다시 뒤지지 않고, timeout 재실행도 이름을 받는다). 대안: npm test 리포터를 TAP으로 바꾼다. T028 범위 밖이라 고치지 않았다.
 - 261222 parked ARCH-1: Hyper orchestrator host baseline: run 'cat /etc/os-release' and 'uname -m' on the server, then record the distribution and CPU architecture in ARCH-1 validation-baseline
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T031 | work | work/hyper | b99b9ba8cdd1 | 2026-12-22T13:23Z |
+
 ## log
+- 261222 T031 integrated
 - 261222 sketch hyper-orchestrator done: ARCH r7, HYPER r2, T029-T050; prototype comparison dropped
 - 261222 gusta-create-task ARCH HYPER: T029-T050 (3 foundation, 7 lanes, 3 convergence)
 - 261222 ideation hyper-orchestrator converted
@@ -46,4 +52,3 @@ gusta-kind: sessions
 - 261222 T021 done
 - 261222 T020 done
 - 261222 T019 done
-- 261222 T025 done
