@@ -81,20 +81,21 @@ gusta
 - `gusta run --model <ID>`는 이번 Claude, Codex 또는 agy 대화에 모델을 지정합니다.
 - `gusta run --dry-run`은 조정자와 진입 방식, 선택한 모델 또는 스킬 경로를 JSON으로 보여 준다. 모델은 호출하지 않는다. `gusta --help`는 설정과 관계없이 도움말만 보여 준다.
 - 기본값 `off`에서는 대화 시작 전에 조정자를 고른다. 설정한 도구나 스킬이 없으면 다른 도구로 전환하지 않는다.
-- Claude·Codex·agy는 각 CLI의 로그인·대화형 권한 설정을 사용한다. 자동 작업 배정과 사용량 한도 전환은 별도의 `agents` 설정을 따른다.
+- Claude·Codex·agy는 각 CLI의 로그인·대화형 권한 설정을 사용한다. 자동 작업 배정과 사용량 전환은 별도의 [`agents` 정책](#agents-정책)을 따른다.
 
 ### Antigravity CLI(agy) 사용
 
 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)를 설치하고 `agy login`으로 로그인한다. `agy models`로 모델을, 지원되는 버전에서는 `agy usage`로 한도를 확인한다. [Google AI Pro·Ultra의 CLI 한도와 추가 크레딧](https://antigravity.google/pricing)은 로그인한 계정 설정을 따른다. GUSTA가 구독 등급이나 잔여량을 확인하지는 않는다.
 
 ```bash
-gusta vibe settings --set orchestrator=agy --set agents=claude,codex,agy
+gusta vibe settings --set orchestrator=agy
+gusta agents policy --set "Use agy first, then claude. Switch at 80% usage." --tools agy,claude --switch 80
 gusta run --dry-run
 gusta
 ```
 
 - agy는 저장된 로그인을 사용한다. GUSTA는 API 키·ADC 관련 환경 변수(`GOOGLE_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_APPLICATION_CREDENTIALS`·`AGY_ADC_AUTH`)를 agy에 넘기지 않는다.
-- `agents`에 넣으면 Claude·Codex와 같이 자동 배정과 한도 전환에 쓰인다. 쓰는 역할은 agy 샌드박스 안의 편집 또는 바이패스로, 탐색과 리뷰는 읽기 명령만 허용한 계획 모드로 실행한다.
+- `agents` 정책이 쓰는 도구에 들면 Claude·Codex와 같이 자동 배정과 한도 전환에 쓰인다. 쓰는 역할은 agy 샌드박스 안의 편집 또는 바이패스로, 탐색과 리뷰는 읽기 명령만 허용한 계획 모드로 실행한다.
 - `headless-mcp: isolate`가 agy 세션의 MCP 서버까지 막는지는 확인되지 않았다.
 
 ```bash
@@ -108,6 +109,8 @@ gusta work run --work feature --providers agy,codex --reviewer-provider claude -
 
 - 자연어로 질문하거나 기획·조사·구현·검토를 요청한다. 조정자가 GUSTA 진입 스킬로 할 일을 고른다. 바이패스 권한의 조정자는 하위 에이전트를 띄우기 전 범위와 사용량을 밝히고 답을 기다린다. 모델이 셸 명령이나 검증 명령을 대화 명령으로 지정할 수 없다.
 - `/agents`, `/board [묶음]`, `/status [묶음]`, `/monitor [묶음] [태스크]`는 로컬 조회다. `/reply <묶음> <태스크> <답변>`과 `/stop <묶음>`은 미리보기를 보여 주고, `/approve`로 한 번 실행하거나 `/cancel`로 버린다. VS Code에서는 승인과 취소 버튼을 사용한다.
+- 대화 하나는 조정자 세션 하나다. `/gusta-yammy`를 포함한 모든 메시지가 그 세션을 이어 가고 대화 기록에 남는다. 조정자를 바꾸거나 다른 클라이언트 때문에 세션이 낡으면 저장한 기록에서 잇는다. 설정은 사용자가 대화에서 요청할 때만 바꾼다.
+- VS Code에서 대화가 시작한 Yammy 실행이 아직 도는 동안에는 입력창 대신 상태 띠(마감 시각·저장·보류 후보 수·현재 단계)와 **Stop**을 보인다. 대화를 다시 열어도 같다. Stop은 Yammy 실행을 닫고 그 실행이 시작한 작업을 멈추며 저장한 후보는 남긴다. 실행이 끝나면 요약 카드를 보이고, 다음 메시지가 그 결과를 조정자에게 전한다. 기다리는 동안 모델은 부르지 않는다.
 - 탐색과 작업을 맡은 도구는 모두 프로젝트를 직접 읽는다. 실행기는 백그라운드에서 돌고 대화를 종료해도 유지된다.
 - 조정자에는 입력한 질문과 최근 대화를 보낸다. 로컬 조회와 실행 결과는 `/share [질문]`으로 직전 결과를 직접 공유할 때만 조정자에게 전달한다. 공유 전에 표시된 내용을 확인한다.
 - `/usage`는 조정자의 정상 응답 수를 보여 준다. `/clear`는 메모리 대화와 대기 중인 제안을 지운다. `/help`로 명령을 확인하고 `/exit`로 마친다. 터미널에서 Ctrl+C로 진행 중인 모델 요청을 중단할 수 있다. 승인 없이 끝난 제안은 폐기한다.
@@ -267,6 +270,9 @@ npx @haeram/gusta board --target ../my-worktree --json
 
 # 설치된 AI 도구(claude·codex)의 로그인·모델·에포트와 조합별 능력 점수·비용 순서 — 모델 호출 없음
 npx @haeram/gusta agents --json
+# agents 정책과 저장된 해석 보기 · 정책과 해석을 함께 바꾸기
+npx @haeram/gusta agents policy
+npx @haeram/gusta agents policy --set "Use codex and claude. Switch tools at 80% usage." --tools codex,claude --switch 80
 
 # 충돌한 로컬 파일을 패키지 버전으로 명시적으로 교체
 npx @haeram/gusta install --force
@@ -336,30 +342,42 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 | `coordination` | `legacy`(이관 전 STATE에 남은 옛 섹션)·`lost`(다른 기기가 먼저 올려 풀린 선점)·`contested`·`push`(원격 반영 상태, 원격 실패 뒤 쉬는 중이면 `backoff`의 이유·다시 시도할 시각)·`error`(조정 브랜치를 쓸 수 없는 이유) |
 | `remaining[].run` | 태스크 인용줄의 실행 추천 `<tool>/<model>@<effort>` — 적힌 태스크에만 있다(`board --json`의 `tasks[].run`은 없으면 `null`) |
 
+### agents 정책
+
+SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 자연어 정책입니다. 기본 정책은 대화를 시작한 세션이 조정하고, 로그인한 도구에서 하위 에이전트를 필요할 때 띄우며, 사용량이 90%를 넘은 도구 대신 주로 다른 도구를 쓴다는 문장이라 미정 상태가 없습니다. 도구 목록(`claude,codex`)도 쓸 수 있으며 그 도구만 적은 순서대로 씁니다.
+
+`gusta agents policy`는 정책과 해석(쓸 도구·전환 비율·출처)을 보여 줍니다. `--set <정책>`은 둘을 함께 저장합니다.
+
+- 문장 정책에는 `--tools <도구를 우선순위대로>`가 필요하고, `--switch <1~100|->`를 생략하면 사용량 전환이 없습니다. 도구 목록에는 두 옵션을 받지 않습니다.
+- 기본은 프로젝트 설정이고 `--global`·`--target <경로>`로 대상을 고릅니다. `--json`을 지원합니다. 커밋은 호출자가 합니다.
+- 해석은 `agents-route`에 저장됩니다. 정책 문장만 고쳐 해석과 맞지 않으면 다시 저장할 때까지 기본 정책으로 배정하고 경고합니다(`source: stale`).
+- 사용량 전환은 사용률을 알려 주는 도구에만 적용합니다. 전환 비율 이상인 도구는 뒤 순서로 보내되, 다른 도구를 쓸 수 없으면 그대로 씁니다. 사용률을 모르는 도구는 한도에 걸렸을 때 넘어가며 `gusta agents`에 unknown으로 보입니다.
+
 `gusta agents --json`은 모델 호출 없이(`--version`·`--help`·`claude auth status`·`codex debug models --bundled`·`codex login status`) 다음을 돌려줍니다. 출력을 읽지 못한 도구는 `status: unknown`과 `error`로 남고 추측하지 않습니다.
 
 | 키 | 뜻 |
 |---|---|
-| `agents`·`unset` | SETTINGS `agents` 목록(폴백 순서), 미정이면 `null`·`true` (`/gusta init`이 정함) |
-| `tools[]` | 도구마다 `installed`·`version`·`loggedIn`(`null`=확인 불가)·`allowed`(agents에 있음)·`status`·`models[]{model, tier, efforts, context, superseded?}` — Claude는 패키지가 아는 별칭(haiku·sonnet·opus·fable, `--help`와 교차 확인), Codex는 번들 카탈로그의 표시 모델 |
+| `agents` | 정책 해석이 쓰는 도구(우선순위 순) |
+| `policy` | `{text, tools, switchAt, source, warning?}` — `source`는 `list`(도구 목록)·`route`(저장된 해석)·`default`(기본 정책)·`stale`(해석 없이 바뀜). `switchAt`은 전환 비율, 없으면 `null` |
+| `tools[]` | 도구마다 `installed`·`version`·`loggedIn`(`null`=확인 불가)·`allowed`(정책이 쓰는 도구)·`status`·`usage`(`{percent, resetAt, at}`, 모르면 `null` — 리셋이 지났거나, 리셋 시각이 없는 관측이 5시간을 넘긴 것도 `null`)·`models[]{model, tier, efforts, context, superseded?}` — Claude는 패키지가 아는 별칭(haiku·sonnet·opus·fable, `--help`와 교차 확인), Codex는 번들 카탈로그의 표시 모델 |
 | `options[]` | 고를 수 있는 `{tool, model, effort, score, cost, allowed}`, 싼 순서. `score`=능력(계열 순위 1~4와 에포트 low~ultra를 한 척도로, 계열 한 단계≈에포트 세 단계), `cost`=비용 순서(계열 먼저, 그다음 에포트 — 가격이 아님). 대체된(`superseded`) 모델은 빠지고 같은 계열·에포트는 하나만 |
 | `minContext`·`contextUnknown` | 허용 도구가 제안하는 모델 중 가장 작은 context window, 모델 호출 없이 알 수 없는 도구(Claude) |
 | `conversation[]` | gusta를 여는 대화에 맞는 모델 특성 `{role, entry, fit, basis, why, models}` — `fit`은 `speed`·`balance`·`capability`이고 모델 이름을 적지 않는다. `models`는 읽어 낸 도구별로 그 특성에 해당하는 모델(`balance`=계열 순위 2, `speed`·`capability`=그 도구의 가장 작은·큰 순위, 해당 순위가 없으면 그 도구는 빠진다). `basis`는 `measured`(실측)·`survey`(다른 도구·문헌 조사). [대화의 모델](workflow.md#대화의-모델) |
 | `permission` | gusta를 여는 대화의 권한 모드 추천 `{why, modes}` — `modes`는 설치된 도구마다 그 도구를 `auto`(검토 모델이 승인)·`bypass`(확인 없음)로 여는 옵션이다. [대화의 권한 모드](workflow.md#대화의-권한-모드) |
 
-`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(agents 밖 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 agents 순서), `run:`이 없으면(변형·탐색 포함) agents 첫 도구를 그 도구의 기본 설정 그대로(`--model`·`--effort`를 넘기지 않음, `source:'default'`) 돌립니다 — 변형끼리는 같은 조합입니다. 그 도구를 쓸 수 없을 때의 폴백은 다른 도구의 기본 설정, 그다음 기준 score 6(균형 계열@high)에 가까운 조합 순서입니다. 회복·관문 수정 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 워커 능력 이상에서 agents에 도구가 둘 이상이면 다른 도구를 먼저, probe는 agents 첫 도구의 가장 싼 조합입니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. SETTINGS `agents`가 미정이고 도구를 명시하지 않으면(`--provider`·`--providers`·`--adapter` 없음) `vibe loop`·`work run`은 시작하지 않고 `{ok:false, reason:'needs-init', hint, unset:['agents']}`(exit 1)로, `vibe preflight`는 `agents` 검사 실패와 같은 `reason`·`hint`로 끝납니다(probe 없음).
+`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 그 도구의 기본 설정 그대로(`--model`·`--effort`를 넘기지 않음, `source:'default'`) 돌립니다 — 변형끼리는 같은 조합입니다. 그 도구를 쓸 수 없을 때의 폴백은 다른 도구의 기본 설정, 그다음 기준 score 6(균형 계열@high)에 가까운 조합 순서입니다. 회복·관문 수정 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 워커 능력 이상에서 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
 
 | 키 | 뜻 |
 |---|---|
 | `remaining` (`vibe status --compact`) | `columns` 순서대로 `rows`에 태스크의 id·title·dep·st·runnable과 지정된 경우 run을 담는다. todo는 st로, 실행 가능 여부는 runnable로 본다. 총수는 counts.todo·counts.runnable에 있다. ID가 중복되거나 행이 불완전하면 원래 목록을 돌려준다. `--section`과 별도로 쓴다. |
 | `routing[]` (`vibe loop --dry-run --compact`) | 배정·추천·근거·제외 사유가 같은 연속 태스크의 ID를 `tasks`에 모은다. 실행 디렉터리 아래의 개별 제어·알림 파일 경로는 생략한다. 배정은 예고 시점 기준이며 실행할 때 다시 정한다. `launch.command`에 `--compact`는 들어가지 않는다. |
-| `routing[]` (`vibe loop --dry-run`) | 남은 태스크(`--tasks` 범위)마다 `task`·`recommended`(태스크 `run:`)·`run`(실행할 조합)·`source`(`task`·`nearest`·`default`·`explicit`·`escalated`(무진행 뒤 승격)·`none`)·`skipped`(추천을 못 쓴 이유: `not-in-agents`·`not-logged-in`·`not-installed`·`model-unavailable`·`effort-unsupported`·`pinned-tool`·`blocked`) |
+| `routing[]` (`vibe loop --dry-run`) | 남은 태스크(`--tasks` 범위)마다 `task`·`recommended`(태스크 `run:`)·`run`(실행할 조합)·`source`(`task`·`nearest`·`default`·`explicit`·`escalated`(무진행 뒤 승격)·`none`)·`skipped`(추천을 못 쓴 이유: `not-in-policy`·`over-switch`·`not-logged-in`·`not-installed`·`model-unavailable`·`effort-unsupported`·`pinned-tool`·`blocked`)·`policy`(정책 출처)·`warning`(낡은 해석일 때만) |
 | `launch` (`vibe loop --dry-run`) | `{command, wait}` — `command`는 이번 실행을 시작할 정확한 loop 명령 줄, `wait`는 기다리는 방법 한 문장(하네스에 완료 알림을 주는 백그라운드 도구가 있으면 그것으로, 없으면 blocking 호출 한 번. sleep하며 반복 조회하지 않음) |
 | `objectiveComplete` (`vibe loop` 결과·종료 알림·`loop.json`) | 요청한 범위가 막힘 없이 끝났을 때만 `true`인 계산 값. 판단할 수 없으면 `false` |
 | `continuation` (같은 곳) | `kind`(`done`·`run`·`user`)·`next`(영어 지시 한 줄)·`command`(`kind`가 `run`일 때만: 다음에 실행할 정확한 한 줄). `done`은 보고만, `run`은 `command`를 실행하고 기다림, `user`는 `next`("report to the user:"로 시작)를 사용자에게 보고. 조건은 [종료 영수증](autopilot.md#종료-영수증과-이어가기) |
 | `route` | 실제 dispatch의 `{tool, model, effort, source, recommended}` — loop의 manifest `dispatches[]`·`unit-route` 이벤트·단위 job, `work run`의 attempt `dispatch.route`·`workerRoute`·어댑터 payload. 보고서 done 줄은 `추천 → 실제`(같으면 실제만), 한도로 옮겼으면 뒤에 `(← claude limit, resets 15:45)` |
 
-**사용량 한도 폴백.** 내장 어댑터(`bin/gusta-agent-adapter.mjs`)는 실패를 분류합니다: `usage-limit`(범위 `tool` 또는 `family` — Claude session·weekly는 도구 전체, Opus·Sonnet은 계열)·`rate-limit`·`overloaded`·`auth`이면 stdout에 `{"failure":{kind, scope, tool, family?, model?, resetAt?, message}}` 한 줄을 쓰고 종료 코드 75로 끝납니다(그 밖은 1). 리셋은 Claude `resetsAt`, 없으면 "resets 3:45pm"(로컬, 지난 시각이면 다음 날), Codex "Try again at …"이고, 모르면 30분에서 같은 대상이 반복될 때마다 두 배(최대 5시간)입니다. `usage-limit`·`rate-limit`은 clone 공용 `<git common dir>/gusta/v1/limits.json`(`{tool, family?, reason, resetAt, since, source, hits}`)에 남아 모든 worktree의 `vibe loop`·`work run`·`vibe ab run`·`work scout`·preflight probe가 피하고, 리셋이 지나면 풀립니다. 그런 실패는 `vibe loop`의 단위·사다리·연속 실패와 `work run`의 `max-task-runs`에 세지 않고 같은 태스크를 agents 안 다음 조합으로 다시 띄웁니다(`overloaded`는 같은 조합 1회 재시도 뒤, `auth`는 그 도구를 이번 실행에서 빼고 결정함에 parked). 모두 막히면 `vibe loop`은 첫 리셋이 작업 시간 안이면 모델 호출 없이 기다리고(이벤트 `limit-wait`, manifest `limitWait`), 아니면 `reason:'usage-limit'`·`hint`("<도구> <시각>까지 사용량 한도 — 그 뒤 다시 실행하세요", 알림 attention)로 멈춥니다. `work run`은 `--limit-wait-ms`(기본 5시간) 안의 리셋만 기다리고 아니면 `outcome:'usage-limit'`·`limit`·`hint`로 끝나며, 이후 `work next`는 `action:'usage-limit'`으로 결정함에 남기고 마감하라고 안내합니다. 기록은 loop manifest·결과 `usageLimits[]`, `work run` 결과 `limitHits[]`, 이벤트 `limit-hit`·`route-fallback`·`limit-stop`입니다.
+**사용량 한도 폴백.** 내장 어댑터(`bin/gusta-agent-adapter.mjs`)는 실패를 분류합니다: `usage-limit`(범위 `tool` 또는 `family` — Claude session·weekly는 도구 전체, Opus·Sonnet은 계열)·`rate-limit`·`overloaded`·`auth`이면 stdout에 `{"failure":{kind, scope, tool, family?, model?, resetAt?, message}}` 한 줄을 쓰고 종료 코드 75로 끝납니다(그 밖은 1). 리셋은 Claude `resetsAt`, 없으면 "resets 3:45pm"(로컬, 지난 시각이면 다음 날), Codex "Try again at …"이고, 모르면 30분에서 같은 대상이 반복될 때마다 두 배(최대 5시간)입니다. `usage-limit`·`rate-limit`은 clone 공용 `<git common dir>/gusta/v1/limits.json`(`{tool, family?, reason, resetAt, since, source, hits}`)에 남아 모든 worktree의 `vibe loop`·`work run`·`vibe ab run`·`work scout`·preflight probe가 피하고, 리셋이 지나면 풀립니다. 그런 실패는 `vibe loop`의 단위·사다리·연속 실패와 `work run`의 `max-task-runs`에 세지 않고 같은 태스크를 정책의 도구 안 다음 조합으로 다시 띄웁니다(`overloaded`는 같은 조합 1회 재시도 뒤, `auth`는 그 도구를 이번 실행에서 빼고 결정함에 parked). 모두 막히면 `vibe loop`은 첫 리셋이 작업 시간 안이면 모델 호출 없이 기다리고(이벤트 `limit-wait`, manifest `limitWait`), 아니면 `reason:'usage-limit'`·`hint`("<도구> <시각>까지 사용량 한도 — 그 뒤 다시 실행하세요", 알림 attention)로 멈춥니다. `work run`은 `--limit-wait-ms`(기본 5시간) 안의 리셋만 기다리고 아니면 `outcome:'usage-limit'`·`limit`·`hint`로 끝나며, 이후 `work next`는 `action:'usage-limit'`으로 결정함에 남기고 마감하라고 안내합니다. 기록은 loop manifest·결과 `usageLimits[]`, `work run` 결과 `limitHits[]`, 이벤트 `limit-hit`·`route-fallback`·`limit-stop`입니다.
 
 `--force`는 로컬 수정 내용을 덮어쓸 수 있으므로 충돌 내용을 확인한 뒤 사용하세요.
 

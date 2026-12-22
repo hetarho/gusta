@@ -32,7 +32,9 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - 모든 종료는 다음 행동 하나를 준다: `continuation.kind`가 `done`(보고)·`run`(`command` 한 줄을 실행하고 기다림)·`user`(사람이 할 일을 보고) 중 하나이고, "이 세션에서 이어가라"는 `next`·hint는 없다. 회복할 수 있는 일은 새 단위 세션의 일이라 `run`은 호스트를 다시 시작하는 명령이고, 나머지는 사람의 일이라 `user`다. 셋 중 어느 것도 시작 대화에게 코드를 열 이유를 주지 않는다.
   - 회복의 빈 곳은 호스트가 메운다: 실패한 최종 관문은 수리 태스크 하나(`fix-gate`)를 대기열에 넣어 다음 실행의 보통 단위가 고치고, `land-conflict`는 호스트가 병합 단위를 한 번 띄운다(merge, rebase 없음). 둘 다 횟수를 묶는다(같은 관문 두 번 실패·병합 한 번 실패면 `user`) — 묶지 않으면 같은 실패에 단위를 계속 쓴다.
   - `--dry-run`의 `launch`(`command`·`wait`)는 시작·대기 방법을 스킬 문장이 아니라 CLI 출력으로 준다(원칙 14). `vibe task start`가 시작 대화의 호출을 거절하는 것도 같다: 스킬 문장만으로는 시작 대화가 직접 구현하는 일이 반복됐고, 거절 메시지는 그 순간에 읽힌다.
-- `src/agent-catalog.mjs` — `gusta agents`: 설치된 도구(claude·codex)별 로그인·모델·에포트를 모델 호출 없이 모아 조합마다 능력 점수·비용 순서를 매긴다(계열 순위 표 × 에포트, 버전 ID 없음, 못 읽으면 unknown). SETTINGS `agents`(gusta-init, 순서=폴백 순서)가 허용 도구를 정하고, gusta-create-task가 그중 충분한 가장 싼 조합을 태스크 `run:`에 쓴다(lint는 형식만). 태스크 크기 예산은 `src/work-policy.mjs`의 `taskBudget`(`vibe brief --json`의 `size.budget`). `conversation`은 gusta를 여는 대화(사람이 모델을 고르는 유일한 세션)에 맞는 모델을 이름이 아니라 특성으로 추천한다(`CONVERSATION` — speed·balance·capability, 모델 이름을 적지 않는다는 것을 테스트가 강제한다). 이름은 실행 때 읽어 낸 도구의 계열 순위에서만 나온다(balance=순위 2, speed·capability=그 도구의 가장 작은·큰 순위). 맡김 대화(`/gusta start`)는 **balance**다. 근거는 실측이다: 태스크 2개짜리 임시 프로젝트에서 헤드리스로 띄운 시작 대화에 요청 셋(인자 없이 실행, 한 줄 문구 수정, 규칙 변경)을 계열마다 맡기고 gusta-start 계약(세션 열기 → dry-run → 맡기기, 경량 경로의 `vibe log`·ready 제출, 규칙 변경은 `--request-file`로 넘기기)을 지켰는지 단계 기록과 Git 상태로 봤다. 단위 세션은 뜨지 않게 막았으므로 영수증은 모두 preflight 실패였다.
+- `src/agent-catalog.mjs` — `gusta agents`: 설치된 도구(claude·codex)별 로그인·모델·에포트를 모델 호출 없이 모아 조합마다 능력 점수·비용 순서를 매긴다(계열 순위 표 × 에포트, 버전 ID 없음, 못 읽으면 unknown). SETTINGS `agents` 정책의 해석(`src/agent-policy.mjs`)이 허용 도구와 순서를 정하고, gusta-create-task가 그중 충분한 가장 싼 조합을 태스크 `run:`에 쓴다(lint는 형식만). 태스크 크기 예산은 `src/work-policy.mjs`의 `taskBudget`(`vibe brief --json`의 `size.budget`). `conversation`은 gusta를 여는 대화(사람이 모델을 고르는 유일한 세션)에 맞는 모델을 이름이 아니라 특성으로 추천한다(`CONVERSATION` — speed·balance·capability, 모델 이름을 적지 않는다는 것을 테스트가 강제한다). 이름은 실행 때 읽어 낸 도구의 계열 순위에서만 나온다(balance=순위 2, speed·capability=그 도구의 가장 작은·큰 순위). 맡김 대화(`/gusta start`)는 **balance**다. 근거는 실측이다: 태스크 2개짜리 임시 프로젝트에서 헤드리스로 띄운 시작 대화에 요청 셋(인자 없이 실행, 한 줄 문구 수정, 규칙 변경)을 계열마다 맡기고 gusta-start 계약(세션 열기 → dry-run → 맡기기, 경량 경로의 `vibe log`·ready 제출, 규칙 변경은 `--request-file`로 넘기기)을 지켰는지 단계 기록과 Git 상태로 봤다. 단위 세션은 뜨지 않게 막았으므로 영수증은 모두 preflight 실패였다.
+  - `agents`는 자연어 정책이고, 해석(도구·전환 비율)은 정책을 저장하는 세션이 함께 쓴다(`gusta agents policy --set`). 배정 중에 CLI가 모델을 부르지 않으면서 문장의 제약을 지키려는 것이다 — 대기와 배정에 사용량을 쓰지 않는다. 해석에는 문장의 digest를 붙여, 문장만 바뀌면 낡은 해석을 쓰지 않고 기본 정책과 경고로 간다.
+  - 사용량 전환은 도구가 알려 준 사용률만 쓴다(261222 실측): Claude Code 2.1.355는 `rate_limit_event.rate_limit_info.unifiedWindows.<window>.utilization`(0~1, `resetsAt` 포함)을 낸다. codex-cli 0.179.0 `exec --json`과 agy 1.6.2의 결과는 토큰 수만 내므로 unknown으로 두고 한도에 걸렸을 때 넘긴다.
 
   | 계열 순위 | 실행 | 계약대로 | 소요(중앙값) | 비용(평균) |
   |---|---|---|---|---|
@@ -219,7 +221,9 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - `work scout`은 읽기 전용 슬롯을 미리 검사하고 제한된 수만 동시에 실행한다. `work run`은 기존 lane 배정·검증·리뷰·중단·복구를 그대로 사용한다. 두 경로 모두 조정자와 작업자의 도구를 독립적으로 선택한다.
 - 하위 에이전트를 띄우는 일은 모든 조정자에서 바이패스 권한이 필요하다. 편집 권한의 Claude는 Bash를 허용받지 못하고, Codex(`workspace-write`)와 agy(accept-edits·sandbox·`proceed-in-sandbox`)의 샌드박스에는 네트워크가 없어 번들 CLI가 띄운 에이전트가 provider에 닿지 못한다. agy 1.5.x 실측: 같은 설정에서 편집과 worktree 커밋은 됐고 curl은 거절됐다. 그래서 편집 권한의 조정자는 GUSTA 명령을 실행하지 않고 바이패스가 필요하다고 말한다. 읽기 전용 조정자는 답하고 어떤 권한이면 실행할 수 있는지 말한다. agy에만 네트워크를 여는 예외를 두지 않는다 — 셋의 편집 권한이 같은 뜻을 지키게 하려는 것이다.
 - 탐색·워커·리뷰어는 모두 작업 공간을 직접 읽는 에이전트 CLI다. 파일을 골라 보내는 경로는 없다.
-- VS Code의 Yammy는 선택한 조정자와 모델로 새 세션을 연다. Claude·Codex·agy는 대화에서 정한 편집·바이패스 권한을 쓴다. 탐색·구현·독립 검토는 번들 CLI의 프로젝트 agents와 태스크 run:에 맡긴다.
+- Yammy는 대화의 네이티브 세션을 이어 쓰고 기록에 남는다. 소유자가 하나의 세션으로 보는 것은 실제로도 하나여야, 다음 메시지가 Yammy에서 한 일을 안 채로 이어진다. 승인은 그 승인이 지목한 일에만 유효하다.
+- 대화가 시작한 Yammy 실행이 도는 동안 대화를 잠근다. 그 사이 보낸 메시지는 실행 결과 없이 행동하게 되기 때문이다. 상태와 요약은 프로젝트 기기의 파일에서 모델 호출 없이 읽는다 — 대기에 사용량을 쓰지 않는다. 실행 중 정책이 바뀌면 시작할 때의 stamp와 달라 `work scout`·`work run`을 거절한다.
+- VS Code의 Yammy는 선택한 조정자와 모델을 쓴다. Claude·Codex·agy는 대화에서 정한 편집·바이패스 권한을 쓴다. 탐색·구현·독립 검토는 번들 CLI의 프로젝트 agents와 태스크 run:에 맡긴다.
 
 ## agy (Antigravity CLI)
 
