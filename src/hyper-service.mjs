@@ -33,12 +33,22 @@ export async function serviceCLI(command, args = [], deps = {}) {
       output(`Already running: ${address(server) ?? 'address unavailable'}\nPair a device: gusta hyper pair\n`)
       return
     }
+    const existing = await readServer()
+    if (address(existing)) {
+      try {
+        await (deps.callLocal ?? callLocal)('/local/status', undefined, { env, signal: AbortSignal.timeout(1000) })
+        output(`Already running in the foreground: ${address(existing)}\nPair a device: gusta hyper pair\n`)
+        return
+      } catch { /* stale server file */ }
+    }
+    if (/[\r\n]/.test(root)) return fail('The root folder cannot contain a newline.')
     const rows = await (deps.inspect ?? inspect)({ env, deps: { root } })
     const missing = rows.filter(row => row.status === 'missing')
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
     const dir = path.join(deps.home ?? homedir(), '.config', 'systemd', 'user')
     const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
-    const contents = `[Unit]\nDescription=GUSTA hyper orchestrator\n\n[Service]\nWorkingDirectory=${quote(root)}\nExecStart=${quote(process.execPath)} ${quote(cli)} hyper serve\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
+    const environment = ['PATH', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME'].filter(key => env[key] !== undefined).map(key => `Environment=${quote(`${key}=${env[key]}`)}\n`).join('')
+    const contents = `[Unit]\nDescription=GUSTA hyper orchestrator\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(process.execPath)} ${quote(cli)} hyper serve\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
     await fs.mkdir(dir, { recursive: true })
     await fs.writeFile(path.join(dir, unit), contents)
     for (const argv of [['--user', 'daemon-reload'], ['--user', 'enable', '--now', unit]]) {

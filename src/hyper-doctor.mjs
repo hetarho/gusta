@@ -30,7 +30,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('node', nodeOK ? 'ready' : 'missing', nodeOK ? 'Node.js is ready.' : 'Install Node.js 20 or newer.', nodeOK ? 'Node.js가 준비되었습니다.' : 'Node.js 20 이상을 설치하세요.')
   const git = await call('git', ['--version'])
   row('git', git.code === 0 ? 'ready' : 'missing', git.code === 0 ? 'Git is ready.' : 'Install Git.', git.code === 0 ? 'Git이 준비되었습니다.' : 'Git을 설치하세요.')
-  const agents = await catalog({ env, targetRoot: root }, { call, agents: settings.agents, route: settings['agents-route'], limits: async () => null })
+  const agents = await catalog({ env, targetRoot: root }, { ...(deps.call ? { call: deps.call } : {}), agents: settings.agents, route: settings['agents-route'], limits: async () => null })
   for (const agent of agents.tools) {
     row(`${agent.tool}-installed`, agent.installed ? 'ready' : 'missing', agent.installed ? `${agent.tool} is installed.` : `Install ${agent.tool}.`, agent.installed ? `${agent.tool} 설치됨.` : `${agent.tool}을 설치하세요.`)
     row(`${agent.tool}-auth`, agent.loggedIn === true ? 'ready' : 'owner-only', agent.loggedIn === true ? `${agent.tool} is signed in.` : `Owner: sign in to ${agent.tool}.`, agent.loggedIn === true ? `${agent.tool} 로그인됨.` : `소유자: ${agent.tool}에 로그인하세요.`)

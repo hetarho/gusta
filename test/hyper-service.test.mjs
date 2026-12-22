@@ -5,18 +5,21 @@ import { serviceCLI, SERVICE } from '../src/hyper-service.mjs'
 function fixture() {
   let output = '', file = '', active = false, clock = 0
   const calls = []
-  const deps = { root: '/work space', home: '/home/test', platform: 'linux', env: {},
+  const deps = { root: '/work space', home: '/home/test', platform: 'linux', env: { PATH: '/bin:/home/test/my bin', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
     call: async (cmd, args) => { calls.push([cmd, ...args]); if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
     fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
-    callLocal: async route => route === '/local/devices' ? { devices: [{}, {}] } : {} }
+    callLocal: async route => { if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
   return { deps, calls, output: () => output, file: () => file }
 }
 
 test('start installs a persistent unit, reports address and does not reinstall on second start', async () => {
   const f = fixture()
   await serviceCLI('start', [], f.deps)
-  assert.match(f.file(), /WorkingDirectory="\/work space"/)
+  assert.match(f.file(), /WorkingDirectory=\/work space\n/)
+  assert.match(f.file(), /Environment="PATH=\/bin:\/home\/test\/my bin"/)
+  assert.match(f.file(), /Environment="XDG_STATE_HOME=\/state path"/)
+  assert.match(f.file(), /Environment="XDG_CONFIG_HOME=\/config%%path"/)
   assert.match(f.file(), /ExecStart=.* hyper serve/)
   assert.match(f.file(), /Restart=on-failure\nKillMode=process/)
   assert.match(f.file(), /WantedBy=default.target/)
@@ -42,5 +45,17 @@ test('missing prerequisites refuse start and readiness has a deadline', async ()
     assert.match(f.output(), /did not become ready/)
     assert.equal(process.exitCode, 1)
     assert.equal(SERVICE.readyMs, 15000)
+  } finally { process.exitCode = before }
+})
+
+test('foreground server prevents unit creation and newline root is rejected', async () => {
+  const f = fixture(), before = process.exitCode
+  try {
+    await serviceCLI('start', [], { ...f.deps, callLocal: async () => ({}) })
+    assert.match(f.output(), /Already running in the foreground/)
+    assert.equal(f.calls.some(call => call.includes('--now')), false)
+    await serviceCLI('start', [], { ...f.deps, root: '/bad\npath' })
+    assert.match(f.output(), /cannot contain a newline/)
+    assert.equal(process.exitCode, 1)
   } finally { process.exitCode = before }
 })

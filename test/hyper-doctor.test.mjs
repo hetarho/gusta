@@ -35,3 +35,12 @@ test('CLI JSON and exit status follow missing rows', async () => {
     assert.equal(JSON.parse(output).find(row => row.id === 'node').status, 'missing')
   } finally { process.stdout.write = write; process.exitCode = previous }
 })
+
+test('catalog retains its default runner unless a probe runner is injected', async () => {
+  let options
+  const catalog = async (_scope, supplied) => { options = supplied; return { tools: [] } }
+  await inspect({ deps: { ...deps, call: undefined, catalog, platform: 'darwin' } })
+  assert.equal(Object.hasOwn(options, 'call'), false)
+  await inspect({ deps: { ...deps, catalog } })
+  assert.equal(options.call, deps.call)
+})
