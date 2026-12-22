@@ -3,6 +3,7 @@ import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { policyFromSettings } from './agent-policy.mjs'
+import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, projectId } from './hyper-contract.mjs'
 import { installSkills } from './installer.mjs'
@@ -56,6 +57,7 @@ export function create(context) {
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
   const rooms = new Map()
+  let disposed = false
   // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
   // choice after a restart, the newest one, can be another client's.
   const file = path.join(hyperStateDir(env), 'rooms.json')
@@ -249,16 +251,17 @@ export function create(context) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
       return { name, text: await readReport((await projectOf(id)).root, name, fs.promises) }
     },
-    // The engine watches a run it finds working, so its end is noticed without a visit. No model is called.
+    // The engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
+    // It stores the run while the turn still works. The frames show a run only after the turn.
     async resume() {
-      const working = new Map()
-      for (const { stream, kind, data } of journal.since(0)) {
-        if (kind === 'frame' && stream.startsWith('room:') && data?.type === 'run') working.set(stream.slice(5), data.state === 'working')
-      }
-      for (const { id } of await projects()) {
-        // A room that fails to open says so on its own stream.
-        if (working.get(id)) open(await roomOf(id)).catch(() => {})
-      }
+      await Promise.all((await projects()).map(async ({ id, root }) => {
+        const conversation = conversations.get(id)
+        if (!conversation) return
+        const chat = await openConversation(root, conversation)
+        if (!await chat.runs(chat.id)) return
+        const room = await roomOf(id)
+        if (!disposed) await open(room)
+      }).map(done => done.catch(() => { /* A room that fails to open says so on its own stream. */ })))
     },
     async close(id) {
       const room = rooms.get(id)
@@ -266,6 +269,7 @@ export function create(context) {
       if (room) drop(room)
     },
     dispose() {
+      disposed = true
       for (const room of rooms.values()) drop(room)
       rooms.clear()
     },

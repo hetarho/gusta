@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, tr
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { openConversation } from '../src/conversations.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { projectId, SERVICES } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
@@ -151,6 +152,26 @@ test('a restarted server opens the conversation the room had', async t => {
   assert.equal(statSync(file).mode & 0o777, 0o600)
   writeFileSync(file, '{')
   create(context).dispose()
+})
+
+test('a room with a stored run opens again, unless the rooms are closed meanwhile', async t => {
+  const { id, root, context, log } = setup(t)
+  const before = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = context.env.XDG_STATE_HOME
+  t.after(() => { before === undefined ? delete process.env.XDG_STATE_HOME : process.env.XDG_STATE_HOME = before })
+  const chat = await openConversation(root)
+  mkdirSync(path.join(context.env.XDG_STATE_HOME, 'gusta/hyper'), { recursive: true })
+  writeFileSync(path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rooms.json'), JSON.stringify({ [id]: chat.id }))
+  const restarted = () => { const rooms = create(context); t.after(() => rooms.dispose()); return rooms }
+  await restarted().resume()
+  assert.equal(log.length, 0)
+  await chat.runs(chat.id, { tag: 'run01', works: [] })
+  const closing = restarted(), resumed = closing.resume()
+  closing.dispose()
+  await resumed
+  assert.equal(log.length, 0)
+  await restarted().resume()
+  assert.deepEqual(log.map(([step, { conversation }]) => [step, conversation]), [['open', chat.id]])
 })
 
 test('a message the engine does not take is reported as refused', async t => {

@@ -9,6 +9,8 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { callLocal, hyperCLI } from '../src/hyper-cli.mjs'
+import { openConversation } from '../src/conversations.mjs'
+import { editorChat } from '../src/editor-chat.mjs'
 import { CLIENT_DIST, serverFile } from '../src/hyper-contract.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 
@@ -38,14 +40,16 @@ function machine(t) {
 }
 
 // A Chat engine without a model. It answers each message, and `run` starts a run that outlives it.
+// It keeps the run where the real engine does.
 function fakeEngine() {
   const world = { opened: [], received: [], working: false, end: null }
-  world.editorChat = async ({ emit, conversation, lobby }) => {
+  world.editorChat = async ({ targetRoot, emit, conversation, lobby }) => {
+    const chat = await openConversation(targetRoot, conversation)
     let live = true
     const send = frame => { if (live) emit(frame) }
     world.opened.push({ lobby, conversation })
     world.end = () => { world.working = false; send({ type: 'run', state: 'ended', summary: { choice: 'yammy:one', saved: [{ title: 'Faster start' }], held: [] } }) }
-    send({ type: 'ready', conversation: conversation ?? 'c1' })
+    send({ type: 'ready', conversation: world.conversation = chat.id })
     if (world.working) send({ type: 'run', state: 'working', status: { step: '#1' } })
     return {
       async receive({ type, text }) {
@@ -55,7 +59,7 @@ function fakeEngine() {
         if (text === 'wait') return
         send({ type: 'progress', text: 'reading' })
         send({ type: 'answer', text: `Finished: ${text}`, error: false, approval: null })
-        if (text === 'run') { world.working = true; send({ type: 'run', state: 'working', status: { step: '#1' } }) }
+        if (text === 'run') { world.working = true; await chat.runs(chat.id, { tag: 'run01', works: [] }); send({ type: 'run', state: 'working', status: { step: '#1' } }) }
       },
       dispose() { live = false },
     }
@@ -156,10 +160,47 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   await resumed.until(frame(stream, 'run'))
   assert.equal(resumed.seen[0].id, last + 1)
   assert.deepEqual((await second.call('GET', '/api/rooms')).body, [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
-  assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation: 'c1' })
+  assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation: engine.conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
   assert.deepEqual(engine.received, ['hello', 'run'])
+})
+
+test('a run whose turn the stop cut short is locked again after the start, and its end is noticed', { timeout: 20000, skip: process.platform === 'win32' }, async t => {
+  const { base, root } = machine(t)
+  const bin = path.join(base, 'bin')
+  mkdirSync(bin)
+  // The coordinator reports its Yammy run as the CLI does and stays in its turn.
+  writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
+require('node:fs').writeFileSync(process.env.GUSTA_CHAT_PROGRESS + '/yammy.json', JSON.stringify({ tag: 'run01' }))
+setInterval(() => {}, 1000)
+`, { mode: 0o755 })
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH }
+  let working = true
+  // The real engine. Only the records of the run are replaced.
+  const deps = { editorChat: options => editorChat({ ...options, deps: {
+    pollMs: 20, runState: async () => ({ working, saved: 0, held: 0, step: '#1' }), runSummary: async () => ({ choice: 'yammy:run01', saved: [], held: [] }),
+  } }) }
+  const first = await serve(t, { root, env, deps })
+  const cookie = await first.pair()
+  const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })
+  const stream = `room:${id}`
+  const { seen, until } = await first.follow(0)
+  await first.call('POST', `/api/rooms/${id}/frame`, { type: 'send', text: 'improve it' })
+  const { data: { conversation } } = await until(frame(stream, 'ready'))
+  const stored = async () => (await openConversation(path.join(root, 'app'), conversation)).runs(conversation)
+  while (!await stored()) await delay(20)
+  assert.ok(!seen.some(event => event.stream === stream && ['run', 'answer'].includes(event.data.type)))
+  const last = first.server.context.journal.since(0).at(-1).id
+  await first.server.close()
+
+  const second = await serve(t, { root, env, deps, cookie })
+  const resumed = await second.follow(last)
+  await resumed.until(frame(stream, 'run'))
+  assert.deepEqual((await second.call('GET', '/api/rooms')).body, [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
+  working = false
+  const { data: { project } } = await resumed.until(notice('done', 'Saved: 0. Held: 0.'))
+  assert.deepEqual(project, { id, name: 'app' })
 })
 
 test('stopping the server ends the coordinator but not the work it detached', { timeout: 20000, skip: process.platform === 'win32' }, async t => {
