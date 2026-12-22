@@ -7,14 +7,20 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chat1222 | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T08:03Z | 2026-12-22T08:03Z | T015 | gusta-session-start-chat1222-e5d64837 | 05f6ce8ad47f | 05dfc94ecfc9929e10ea8321 |
+| chat1222 | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T08:03Z | 2026-12-22T08:09Z | - | gusta-session-start-chat1222-e5d64837 | 565914e4a5bb | 05dfc94ecfc9929e10ea8321 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
 - 261222 decided T015: gusta agents policy --set에서 --switch를 생략하면? 추천안: 사용량 전환 없음(-)으로 저장. 대안: 기본 90%. 이유: 소유자가 쓰지 않은 규칙을 만들지 않고, 저장 결과에 전환 없음이 표시됨
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T015 | chat1222 | gusta-session-start-chat1222-e5d64837 | 565914e4a5bb | 2026-12-22T08:09Z |
+
 ## log
+- 261222 T015 done
 - 261222 plan-push chat-session-agents: ARCH r5 + T015-T026 on origin/main ddb2e34
 - 261222 sketch chat-session-agents done: ARCH r5, T015-T026; plan-push blocked (origin/main behind local main)
 - 261222 gusta-create-task ARCH r5 → T015-T026
