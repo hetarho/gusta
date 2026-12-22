@@ -15,3 +15,11 @@ it('renders text blocks and link labels while keeping markup inert', () => {
   }
   for (const token of ['<script>', '<a ', 'example.test']) expect(html).not.toContain(token);
 });
+
+it('retains source numbering across blocks and reads indented fences', () => {
+  const text = ['1. First', '', '2. Second', '   ```txt', '   body', '   ```', '3. Third', '7. Seventh'].join('\n');
+  const html = renderToStaticMarkup(<>{formatText(text)}</>);
+  expect(html).toContain('<ol start="2"><li>Second</li></ol>');
+  expect(html).toContain('<pre><code>   body</code></pre>');
+  expect(html).toContain('<ol start="3"><li>Third</li><li value="7">Seventh</li></ol>');
+});

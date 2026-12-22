@@ -27,6 +27,7 @@ async function renderApp(test: (app: {
     post: post as Transport['post'],
     events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   });
+  const initialHistory = window.history.state;
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -38,6 +39,7 @@ async function renderApp(test: (app: {
   } finally {
     await act(async () => root.unmount());
     host.remove();
+    window.history.replaceState(initialHistory, '');
     vi.unstubAllGlobals();
   }
 }
@@ -52,7 +54,9 @@ it('renders history, streamed text, a plan, approval choices and a fatal error',
     expect(host.textContent).toContain('Earlier message');
     expect(host.textContent).toContain('Live response');
     expect(host.textContent).toContain('Verify scope');
-    await frame({ type: 'answer', text: 'Review the plan', approval: { id: 'proposal' } });
+    await frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Reply to question\nOption A' } });
+    const preview = host.querySelector('.approval-preview')!;
+    expect(preview.textContent).toBe('Reply to question\nOption A');
     const approve = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Approve')!;
     await act(async () => approve.click());
     expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'decision', id: 'proposal', approve: true });
@@ -86,6 +90,14 @@ it('displays lobby notice links and opens the notice room', async () => {
     expect(notices.textContent).toContain('Sign in on the server');
     await act(async () => notices.querySelector('button')!.click());
     expect(store.getState().view?.id).toBe('sample');
+    expect(window.history.state.hyperView.id).toBe('sample');
+    await act(async () => {
+      store.editDraft('room:sample', 'Keep this draft');
+      window.history.replaceState(null, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(store.getState().view).toBeNull();
+    expect(store.getState().drafts['room:sample']).toBe('Keep this draft');
   });
 });
 
@@ -103,5 +115,65 @@ it('keeps the draft, shows the 409 status and prevents another send in a busy ro
     expect(host.querySelector<HTMLButtonElement>('.composer button')?.disabled).toBe(true);
     await act(async () => store.send(view));
     expect(post).toHaveBeenCalledOnce();
+  });
+});
+
+it('interrupts active room and lobby turns', async () => {
+  await renderApp(async ({ host, store, emit, post }) => {
+    for (const [index, view] of [{ ...project, stream: 'room:sample' }, { stream: 'lobby' }].entries()) {
+      await act(async () => {
+        store.navigate(view);
+        emit({ id: index + 1, stream: view.stream, kind: 'frame', data: { type: 'start', text: 'Request' } });
+      });
+      const heading = [...host.querySelectorAll('h1')].find(({ textContent }) =>
+        textContent === ('id' in view ? project.name : 'Lobby'))!;
+      const stop = heading.closest('.conversation')!.querySelector<HTMLButtonElement>('.composer button')!;
+      expect(stop.textContent).toBe('Stop');
+      await act(async () => stop.click());
+    }
+    expect(post.mock.calls).toEqual([
+      ['/api/rooms/sample/frame', { type: 'interrupt' }],
+      ['/api/lobby/frame', { type: 'interrupt' }],
+    ]);
+  });
+});
+
+it('follows long transcripts at the bottom without moving a reader who scrolled up', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    host.style.width = '390px';
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    const scroll = host.querySelector<HTMLElement>('.chat-scroll')!;
+    let height = 1600;
+    Object.defineProperties(scroll, {
+      scrollHeight: { get: () => height },
+      clientHeight: { value: 440 },
+    });
+    await frame({ type: 'history', messages: Array.from({ length: 30 }, (_, index) => ({
+      who: 'assistant', text: `Message ${index + 1}`,
+    })) });
+    expect(scroll.scrollTop).toBe(1600);
+    expect(scroll.querySelector('.composer')).toBeNull();
+    expect(host.querySelector('.chat-input .composer')).not.toBeNull();
+    height = 1650;
+    await frame({ type: 'progress', text: 'Live update' });
+    expect(scroll.scrollTop).toBe(1650);
+    scroll.scrollTop = 200;
+    await act(async () => scroll.dispatchEvent(new Event('scroll')));
+    height = 1710;
+    await frame({ type: 'progress', text: 'Another update' });
+    expect(scroll.scrollTop).toBe(200);
+  });
+});
+
+it('shows unavailable candidates and identifies the plan with pending questions', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'questions', questions: { count: 2, work: 'sample-plan' } });
+    expect(host.textContent).toContain('Needs an answer · 2 · sample-plan');
+    await frame({ type: 'run', state: 'ended', summary: { saved: [], unavailable: true } });
+    const report = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((button) => button.textContent === 'Report')!;
+    await act(async () => report.click());
+    expect(host.textContent).toContain('Could not list the saved candidates.');
+    expect(host.textContent).not.toContain('Saved 0');
   });
 });

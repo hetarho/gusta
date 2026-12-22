@@ -47,6 +47,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let cursor = 0;
   let stopEvents: (() => void) | undefined;
   let streamKey = '';
+  let roomRefresh: { generation: number; pending: boolean } | undefined;
 
   function set(patch: Partial<State>) {
     state = { ...state, ...patch };
@@ -93,16 +94,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function onEvent(event: HyperEvent) {
     cursor = event.id;
-    if (event.kind === 'rooms' && event.data) {
-      const data = event.data;
-      const rooms = Array.isArray(data) || 'rooms' in data
-        ? roomList(data)
-        : [...state.rooms.filter(({ id }) => id !== data.id), data];
-      set({ rooms });
-      updateUnread();
-      // Reopen outside the stream callback, including for synchronous test/mock transports.
-      queueMicrotask(() => { if (state.phase === 'home') subscribeEvents(); });
-    }
+    if (event.kind === 'rooms' && event.data) void refreshRooms();
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data);
@@ -141,6 +133,32 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  // Journal events may predate the current room snapshot after a restart.
+  async function refreshRooms() {
+    if (roomRefresh?.generation === generation) {
+      roomRefresh.pending = true;
+      return;
+    }
+    const refresh = { generation, pending: false };
+    roomRefresh = refresh;
+    try {
+      do {
+        refresh.pending = false;
+        const response = await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path);
+        if (refresh.generation !== generation) return;
+        if (!refresh.pending) {
+          set({ rooms: roomList(response) });
+          updateUnread();
+          subscribeEvents();
+        }
+      } while (refresh.pending && refresh.generation === generation);
+    } catch (error) {
+      if (refresh.generation === generation && error instanceof HttpError && error.status === 401) unpair();
+    } finally {
+      if (roomRefresh === refresh) roomRefresh = undefined;
+    }
+  }
+
   function subscribeEvents() {
     const streams = [lobbyStream, systemStream, ...state.rooms.map(({ id }) => roomStream(id)).sort()];
     const key = streams.join(',');
@@ -151,7 +169,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     stopEvents = transport.events(streams, cursor, onEvent, (connection) => {
       if (current !== generation) return;
       if (connection === 'unpaired') unpair();
-      else set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
+      else {
+        const reconnected = connection === 'online' && state.connection === 'lost';
+        set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
+        if (reconnected) void refreshRooms();
+      }
     });
     if (current !== generation) disconnect();
   }

@@ -58,3 +58,25 @@ it('marks the latest room result seen when opening its room and returns to pairi
   await store.send(view);
   expect(store.getState()).toMatchObject({ phase: 'pair', rooms: [], view: null });
 });
+
+it('uses the live rooms snapshot when replay contains an interrupted turn', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  const idle = { id: 'sample', name: 'Sample', state: 'idle', status: '' } satisfies Room;
+  const get = vi.fn(async (path: string) => path === '/api/session' ? { paired: true } : [idle]);
+  const post = vi.fn(async () => ({}));
+  const store = createStore({
+    get: get as Transport['get'], post: post as Transport['post'],
+    events: (_streams, _id, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+  });
+  await store.start();
+  const view = { id: idle.id, stream: 'room:sample' };
+  emit({ id: 1, stream: view.stream, kind: 'frame', data: { type: 'start', text: 'Old request' } });
+  emit({ id: 2, stream: 'system', kind: 'rooms', data: [{ ...idle, state: 'working' }] });
+  expect(store.getState().rooms).toEqual([idle]);
+  emit({ id: 3, stream: view.stream, kind: 'frame', data: { type: 'ready' } });
+  emit({ id: 4, stream: view.stream, kind: 'frame', data: { type: 'history', messages: [] } });
+  store.editDraft(view.stream, 'New request');
+  await store.send(view);
+  expect(get.mock.calls.filter(([path]) => path === '/api/rooms')).toHaveLength(2);
+  expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text: 'New request' });
+});

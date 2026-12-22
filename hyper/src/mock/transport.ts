@@ -27,7 +27,7 @@ export function createMockTransport(engine: MockEngine): Transport {
       if (engine.getState().connection.state !== 'online') throw new HttpError(503, null);
       const { type, text } = body as { type: string; text: string };
       const roomId = /^\/api\/rooms\/([^/]+)\/frame$/.exec(path)?.[1];
-      if (path === routes.lobbyFrame.path) engine.sendLobby(text);
+      if (path === routes.lobbyFrame.path && type === 'send') engine.sendLobby(text);
       else if (roomId && type === 'send') engine.sendRoom(decodeURIComponent(roomId), text);
       else if (roomId && type === 'stopRun') engine.stopRun(decodeURIComponent(roomId));
       else throw new HttpError(404, null);

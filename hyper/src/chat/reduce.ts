@@ -7,16 +7,15 @@ export type Plan = {
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean };
 type Options = { text: string; options: { label: string; text?: string }[] };
-type Approval = { id: string; action?: string; work?: string };
+type Approval = { id: string; action?: string; work?: string; preview?: string };
 
 export type Conversation = {
   messages: Message[];
   partial: string;
   active: boolean;
-  historyUpdated: boolean;
   plan?: Plan;
   approval?: Approval | null;
-  questions?: Options[] | { count: number } | null;
+  questions?: Options[] | { count: number; work?: string } | null;
   run?: { status?: RunStatus | null };
   report?: RunSummary;
   error?: string;
@@ -34,25 +33,31 @@ export type ChatFrame =
 export type InputFrame =
   | { type: 'send'; text: string }
   | { type: 'decision'; id: string; approve: boolean }
-  | { type: 'stopRun' | 'runStatus' };
+  | { type: 'stopRun' | 'runStatus' | 'interrupt' };
 
-export const emptyConversation: Conversation = { messages: [], partial: '', active: false, historyUpdated: false };
+export const emptyConversation: Conversation = { messages: [], partial: '', active: false };
 
 export function reduceConversation(state: Conversation, frame: ChatFrame): Conversation {
   switch (frame.type) {
-    case 'history':
-      return { ...state, messages: frame.messages, partial: '', historyUpdated: Boolean(frame.updated && state.active) };
+    case 'ready':
+      return { ...state, active: false, partial: '', plan: undefined, approval: null,
+        questions: null, run: undefined, error: undefined };
+    case 'history': {
+      const last = state.messages.at(-1);
+      if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
+      return { ...state, messages: frame.messages, partial: '' };
+    }
     case 'start':
       return { ...state, messages: [...state.messages, { who: 'user', text: frame.text }],
-        active: true, historyUpdated: false, partial: '', approval: null, plan: undefined, error: undefined };
+        active: true, partial: '', approval: null, plan: undefined, error: undefined };
     case 'progress':
       return { ...state, partial: frame.text };
     case 'plan':
       return { ...state, plan: frame.snapshot };
     case 'answer':
-      return { ...state, partial: '', active: false, approval: frame.approval, historyUpdated: false,
+      return { ...state, partial: '', active: false, approval: frame.approval,
         error: frame.error ? frame.text : undefined,
-        messages: state.historyUpdated || frame.error ? state.messages : [...state.messages, { who: 'assistant', text: frame.text }] };
+        messages: !frame.text.trim() || frame.error ? state.messages : [...state.messages, { who: 'assistant', text: frame.text }] };
     case 'questions':
       return { ...state, questions: frame.questions };
     case 'run':

@@ -10,6 +10,7 @@ export function Question({ lang, approval, questions, disabled, decide, fill }: 
       {approval && <section className="chat-card">
         <strong>{t(lang, 'approval')}</strong>
         <p>{[approval.action, approval.work].filter(Boolean).join(' · ')}</p>
+        {approval.preview && <p className="approval-preview">{approval.preview}</p>}
         <div className="chat-actions">
           <button className="primary" disabled={disabled} onClick={() => decide(approval.id, true)}>{t(lang, 'approve')}</button>
           <button disabled={disabled} onClick={() => decide(approval.id, false)}>{t(lang, 'decline')}</button>
@@ -22,7 +23,7 @@ export function Question({ lang, approval, questions, disabled, decide, fill }: 
             {options.map((option, i) => <button key={i} onClick={() => fill(option.text ?? option.label)}>{option.label}</button>)}
           </div>
         </section>
-      )) : Boolean(questions?.count) && <p className="chat-card" role="status">{t(lang, 'question')} · {questions?.count}</p>}
+      )) : Boolean(questions?.count) && <p className="chat-card" role="status">{[t(lang, 'question'), questions?.count, questions?.work].filter(Boolean).join(' · ')}</p>}
     </>
   );
 }

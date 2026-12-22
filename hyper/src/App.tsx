@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import type { createStore } from './app/store';
+import type { createStore, View } from './app/store';
 import { t } from './i18n/strings';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
@@ -23,6 +23,26 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
     void store.start();
     return () => store.stop();
   }, [store]);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (store.getState().phase === 'home') store.navigate(window.history.state?.hyperView ?? null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [store]);
+
+  function openView(next: View) {
+    if (view?.stream === next.stream) return;
+    window.history.pushState({ hyperView: next }, '');
+    store.navigate(next);
+  }
+
+  function back() {
+    if (window.history.state?.hyperView?.stream === view?.stream) window.history.back();
+    else store.navigate(null);
+  }
+
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
@@ -52,12 +72,12 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
                     if (left === undefined) return;
                     const start = event.clientX - offset.x - left;
                     if (start <= EDGE_WIDTH && offset.x >= BACK_DISTANCE && Math.abs(offset.y) < offset.x) {
-                      store.navigate(null);
+                      back();
                     }
                   }}
                 >
                   <header className="conversation-heading">
-                    <button aria-label={t(lang, 'back')} onClick={() => store.navigate(null)}>‹</button>
+                    <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
                     <div>
                       <h1>{room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {room && <p>{room.status || t(lang, room.state)}</p>}
@@ -69,16 +89,15 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
                       summary={state.conversations[view.stream]?.report}
                       report={state.notices.find((notice) => notice.project?.id === view.id && notice.links?.report)?.links?.report} />
                   ) : (
-                    <>
-                      <Lobby lang={lang} notices={state.notices} open={store.navigate} />
-                      <Chat store={store} state={state} view={view} reduceMotion={Boolean(reduceMotion)} />
-                    </>
+                    <Chat store={store} state={state} view={view} reduceMotion={Boolean(reduceMotion)}>
+                      <Lobby lang={lang} notices={state.notices} open={openView} />
+                    </Chat>
                   )}
                 </motion.section>
               ) : (
-                <motion.div key="home">
+                <motion.div key="home" className="room-index">
                   <Home lang={lang} rooms={state.rooms} latestNotice={state.latestNotice}
-                    unread={state.unread} navigate={store.navigate} />
+                    unread={state.unread} navigate={openView} />
                 </motion.div>
               )}
             </AnimatePresence>

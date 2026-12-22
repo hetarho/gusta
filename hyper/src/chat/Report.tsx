@@ -14,7 +14,7 @@ export function Report({ summary, link, lang }: { summary?: RunSummary; link?: s
   const href = safeLink(link);
   return (
     <section className="chat-card">
-      {summary?.saved && <><p>{t(lang, 'saved')} {summary.saved.length}</p>
+      {summary?.unavailable ? <p>{t(lang, 'candidatesUnavailable')}</p> : summary?.saved && <><p>{t(lang, 'saved')} {summary.saved.length}</p>
         <ul>{summary.saved.map(({ title }, index) => <li key={index}>{title}</li>)}</ul></>}
       {summary?.held && <p>{t(lang, 'held')} {summary.held.length}</p>}
       {href && <a href={href}>{t(lang, 'report')}</a>}

@@ -17,8 +17,8 @@ export function Room({ lang, chat, summary, report }: {
         </button>)}
       </nav>
       {selected === 'chat' && chat}
-      {selected === 'previews' && <p className="chat-card">{t(lang, 'noPreviews')}</p>}
-      {selected === 'report' && <Report lang={lang} summary={summary} link={report} />}
+      {selected === 'previews' && <div className="chat-scroll"><p className="chat-card">{t(lang, 'noPreviews')}</p></div>}
+      {selected === 'report' && <div className="chat-scroll"><Report lang={lang} summary={summary} link={report} /></div>}
     </>
   );
 }

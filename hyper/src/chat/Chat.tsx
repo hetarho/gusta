@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import type { createStore, State, View } from '../app/store';
 import type { Room } from '../api/transport';
@@ -9,23 +10,34 @@ import { Question } from './Question';
 import { RunBand } from './RunBand';
 import { emptyConversation } from './reduce';
 
-export function Chat({ store, state, view, room, reduceMotion }: {
+export function Chat({ store, state, view, room, reduceMotion, children }: {
   store: ReturnType<typeof createStore>; state: State;
-  view: View; room?: Room; reduceMotion: boolean;
+  view: View; room?: Room; reduceMotion: boolean; children?: ReactNode;
 }) {
   const { lang } = state;
   const conversation = state.conversations[view.stream] ?? emptyConversation;
+  const transcript = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    const list = transcript.current;
+    if (list && follow.current) list.scrollTop = list.scrollHeight;
+  });
   const blocked = state.connection !== 'online' || state.sending;
   const locked = room?.state === 'locked' || Boolean(conversation.run);
   const fill = (text: string) => store.editDraft(view.stream, text);
   const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
   return (
     <>
-      <Messages lang={lang} conversation={conversation} actions={{ copy, fill }} />
-      {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
-      <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
-        disabled={blocked || locked || conversation.active} fill={fill}
-        decide={(id, approve) => void store.postFrame(view, { type: 'decision', id, approve })} />
+      <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
+        follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
+      }}>
+        {children}
+        <Messages lang={lang} conversation={conversation} actions={{ copy, fill }} />
+        {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
+        <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
+          disabled={blocked || locked || conversation.active} fill={fill}
+          decide={(id, approve) => void store.postFrame(view, { type: 'decision', id, approve })} />
+      </div>
       <motion.div layout={!reduceMotion} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
         {locked ? (
           <>
@@ -37,7 +49,10 @@ export function Chat({ store, state, view, room, reduceMotion }: {
           </>
         ) : <Composer lang={lang} draft={state.drafts[view.stream] ?? ''} error={state.sendError} edit={fill}
           disabled={blocked || conversation.active || Boolean(view.id && room?.state !== 'idle')}
-          send={() => void store.send(view)} />}
+          send={() => void store.send(view)}
+          stop={conversation.active
+            ? () => void store.postFrame(view, { type: 'interrupt' }) : undefined}
+          stopDisabled={blocked} />}
       </motion.div>
     </>
   );

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
 const TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g;
-const LIST = /^(?:([-*])|\d+\.)\s+(.+)$/;
+const LIST = /^(?:([-*])|(\d+)\.)\s+(.+)$/;
+const FENCE = /^\s*```/;
 
 export type ChipActions = { copy?: (text: string) => void; fill?: (text: string) => void };
 
@@ -28,26 +29,31 @@ export function formatText(text: string, actions?: ChipActions): ReactNode[] {
     const key = index;
     const heading = /^#{1,6}\s+(.+)$/.exec(line);
     const item = LIST.exec(line);
-    if (line.startsWith('```')) {
+    if (FENCE.test(line)) {
       const code = [];
-      while (index < lines.length && !lines[index].startsWith('```')) code.push(lines[index++]);
+      while (index < lines.length && !FENCE.test(lines[index])) code.push(lines[index++]);
       if (index < lines.length) index++;
       blocks.push(<pre key={key}><code>{code.join('\n')}</code></pre>);
     } else if (heading) {
       blocks.push(<h3 key={key}>{inline(heading[1], actions)}</h3>);
     } else if (item) {
       const List = item[1] ? 'ul' : 'ol';
-      const items = [item[2]];
+      const start = item[2] === undefined ? undefined : Number(item[2]);
+      const items = [item];
       while (index < lines.length) {
         const next = LIST.exec(lines[index]);
         if (!next || Boolean(next[1]) !== Boolean(item[1])) break;
-        items.push(next[2]);
+        items.push(next);
         index++;
       }
-      blocks.push(<List key={key}>{items.map((value, n) => <li key={n}>{inline(value, actions)}</li>)}</List>);
+      blocks.push(<List key={key} start={start === 1 ? undefined : start}>{items.map((entry, n) => (
+        <li key={n} value={entry[2] === undefined || n === 0 || Number(entry[2]) === Number(items[n - 1][2]) + 1 ? undefined : Number(entry[2])}>
+          {inline(entry[3], actions)}
+        </li>
+      ))}</List>);
     } else {
       const paragraph = [line];
-      while (index < lines.length && lines[index].trim() && !/^(?:```|#{1,6}\s)/.test(lines[index]) &&
+      while (index < lines.length && lines[index].trim() && !FENCE.test(lines[index]) && !/^#{1,6}\s/.test(lines[index]) &&
         !LIST.test(lines[index])) paragraph.push(lines[index++]);
       blocks.push(<p key={key}>{inline(paragraph.join('\n'), actions)}</p>);
     }

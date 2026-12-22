@@ -20,10 +20,11 @@
 
 @layer components {
   .shell {
-    @apply mx-auto flex min-h-dvh max-w-[430px] flex-col overflow-hidden bg-panel;
+    @apply mx-auto flex h-dvh max-w-[430px] flex-col overflow-hidden bg-panel;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  .navigation { @apply relative flex flex-1 flex-col; }
+  .navigation { @apply relative flex min-h-0 flex-1 flex-col; }
+  .room-index { @apply min-h-0 flex-1 overflow-y-auto; }
   .page-heading { @apply px-5 pt-7 pb-4; }
   .page-heading p { @apply mb-1 text-sm text-muted; }
   .room-list { @apply m-0 list-none space-y-1 px-3 pb-4; }
@@ -45,8 +46,8 @@
   .banner { @apply border-b border-edge px-5 py-2 text-sm text-accent; }
   .error { @apply text-sm text-warning; }
   .error span { @apply block; }
-  .conversation { @apply z-10 flex w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
-  .conversation-heading { @apply flex items-center gap-2 border-b border-edge px-3 py-2; }
+  .conversation { @apply z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
+  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-edge px-3 py-2; }
   .conversation-heading button { @apply w-11 rounded-lg text-3xl text-accent hover:bg-edge; }
   .conversation-heading h1 { @apply text-lg; }
   .conversation-heading p { @apply text-sm text-muted; }
@@ -56,7 +57,7 @@
 }
 
 @layer components {
-  .room-tabs { @apply flex gap-2 border-b border-edge px-3; }
+  .room-tabs { @apply flex shrink-0 gap-2 border-b border-edge px-3; }
   .room-tabs button { @apply flex-1 border-b-2 border-transparent text-sm text-muted; }
   .room-tabs button[aria-pressed="true"] { @apply border-accent text-accent; }
   .message-list { @apply space-y-3 px-3 pt-3; }
@@ -74,7 +75,9 @@
   .chat-actions { @apply flex flex-wrap gap-2; }
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-11 items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }
-  .chat-input { @apply sticky bottom-0 mt-auto bg-panel; }
+  .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
+  .chat-input { @apply shrink-0 bg-panel; }
+  .approval-preview { white-space: pre-wrap; }
   .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-sm; }
   .run-band p { @apply text-muted; }
 }
