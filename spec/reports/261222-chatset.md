@@ -16,6 +16,7 @@ gusta-kind: report
 ## parked
 
 ## checks
+- phase gate 1 80086707: pass (-)
 
 ## next
 - continue remaining work
