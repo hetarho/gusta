@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-21T15:26:12.987Z",
+  "sourceCommit": "c7d70cffdb5074739b2165e81e883565dc777b79",
+  "group": {
+    "id": "vsux2",
+    "branch": "yammy/uxv1221a/2",
+    "status": "active",
+    "createdAt": "2026-12-21T15:17:07.188Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "ready": {
+      "commit": "c7d70cffdb5074739b2165e81e883565dc777b79",
+      "at": "2026-12-21T15:26:12.625Z",
+      "verified": false,
+      "owner": {
+        "tag": "uxv1221a",
+        "branch": "yammy/uxv1221a/2"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
+    },
+    "push": null,
+    "review": "all",
+    "taskScope": [
+      "T002"
+    ]
+  },
+  "summary": {
+    "total": 1,
+    "completed": 1,
+    "remaining": 0,
+    "running": 0,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 0
+  },
+  "tasks": [],
+  "attempts": [
+    {
+      "id": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "group": "vsux2",
+      "taskId": "T002",
+      "tasks": [
+        "T002"
+      ],
+      "lane": null,
+      "owner": "codex-ux02",
+      "contributors": [
+        "codex-ux02"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-21T15:17:07.545Z",
+      "startCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+      "verifiedCommit": "a38c57274c6074f1d555884ddb6670badb7ba82f",
+      "submittedBase": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+      "submissionId": "070919b0-3254-4166-a873-1ac44cb10415",
+      "submittedAt": "2026-12-21T15:24:45.584Z",
+      "integratedCommit": "c7d70cffdb5074739b2165e81e883565dc777b79",
+      "integratedAt": "2026-12-21T15:26:12.278Z",
+      "risk": null,
+      "review": {
+        "id": "0c70782e-439e-4f76-be36-fd8b5e28b8c1",
+        "owner": "codex-rv02",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T002 at a38c572 resolves the previous P3. The composer keeps the draft and reports unsupported, excessive or oversized images before sending, then retries on explicit submit after removal. Host generation, trust, reset, and normal submit checks still pass. All 51 affected tests, task lint, git diff --check and eight additional Node VM probes at exact byte limits passed.",
+        "findings": [],
+        "commit": "a38c57274c6074f1d555884ddb6670badb7ba82f",
+        "baseCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+        "submissionId": "070919b0-3254-4166-a873-1ac44cb10415",
+        "createdAt": "2026-12-21T15:24:50.029Z",
+        "finishedAt": "2026-12-21T15:26:03.787Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "b51a6615-e5b3-42fc-a77e-d08cf474ff7a",
+          "owner": "codex-rv02",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T002 at f5e74fa preserves the in-memory draft on trusted host carry, clears it on context resets, and requires explicit send. All 36 affected tests, task lint and git diff --check passed. An additional VM probe found an optional follow-up for incompatible attachments on submit.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T002 vscode/chat/view/main.js:258-284",
+              "message": "After reconnecting to an older CLI with no image support, the draft text and preview survive until explicit send. On submit the view clears both before the host rejects the incompatible image and sends zero frames. Consider checking the latest image capabilities before clearing the draft so the user can remove the unsupported attachment and retry."
+            }
+          ],
+          "commit": "f5e74faee2bec7b7f91ade1474b7c5fb36120502",
+          "baseCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+          "submissionId": "4af9f770-b0e6-4257-8c3a-a3ae2c5a4e81",
+          "createdAt": "2026-12-21T15:21:10.130Z",
+          "finishedAt": "2026-12-21T15:22:02.809Z",
+          "invalidatedAt": "2026-12-21T15:22:09.766Z",
+          "invalidationReason": "worker resumed or blocked"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T002",
+          "commit": "a38c57274c6074f1d555884ddb6670badb7ba82f",
+          "at": "2026-12-21T15:24:45.568Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint && node --test test/vscode-reconnect.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+              "startedAt": "2026-12-21T15:24:44.110Z",
+              "finishedAt": "2026-12-21T15:24:45.388Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node --test test/vscode-reconnect.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+          "startedAt": "2026-12-21T15:24:44.110Z",
+          "finishedAt": "2026-12-21T15:24:45.388Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-21T15:26:11.855Z",
+          "finishedAt": "2026-12-21T15:26:11.945Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 19,
+      "at": "2026-12-21T15:17:07.236Z",
+      "type": "group",
+      "group": "vsux2",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "vsux2",
+        "branch": "yammy/uxv1221a/2",
+        "status": "preparing",
+        "createdAt": "2026-12-21T15:17:07.188Z",
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "push": null,
+        "review": "all",
+        "taskScope": [
+          "T002"
+        ]
+      }
+    },
+    {
+      "sequence": 20,
+      "at": "2026-12-21T15:17:07.313Z",
+      "type": "group",
+      "group": "vsux2",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 21,
+      "at": "2026-12-21T15:17:07.546Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+        "group": "vsux2",
+        "taskId": "T002",
+        "tasks": [
+          "T002"
+        ],
+        "lane": null,
+        "owner": "codex-ux02",
+        "contributors": [
+          "codex-ux02"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-21T15:17:07.545Z",
+        "startCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5"
+      }
+    },
+    {
+      "sequence": 22,
+      "at": "2026-12-21T15:17:08.157Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 23,
+      "at": "2026-12-21T15:21:07.953Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 24,
+      "at": "2026-12-21T15:21:09.483Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": null,
+        "verifiedCommit": "f5e74faee2bec7b7f91ade1474b7c5fb36120502",
+        "submittedBase": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+        "submissionId": "4af9f770-b0e6-4257-8c3a-a3ae2c5a4e81",
+        "submittedAt": "2026-12-21T15:21:09.483Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T002",
+            "commit": "f5e74faee2bec7b7f91ade1474b7c5fb36120502",
+            "at": "2026-12-21T15:21:09.473Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-reconnect.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T15:21:08.093Z",
+                "finishedAt": "2026-12-21T15:21:09.327Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-reconnect.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T15:21:08.093Z",
+            "finishedAt": "2026-12-21T15:21:09.327Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 25,
+      "at": "2026-12-21T15:21:10.130Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "b51a6615-e5b3-42fc-a77e-d08cf474ff7a",
+          "owner": "codex-rv02",
+          "status": "reviewing",
+          "commit": "f5e74faee2bec7b7f91ade1474b7c5fb36120502",
+          "baseCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+          "submissionId": "4af9f770-b0e6-4257-8c3a-a3ae2c5a4e81",
+          "createdAt": "2026-12-21T15:21:10.130Z"
+        }
+      }
+    },
+    {
+      "sequence": 26,
+      "at": "2026-12-21T15:22:02.810Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "b51a6615-e5b3-42fc-a77e-d08cf474ff7a",
+          "owner": "codex-rv02",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T002 at f5e74fa preserves the in-memory draft on trusted host carry, clears it on context resets, and requires explicit send. All 36 affected tests, task lint and git diff --check passed. An additional VM probe found an optional follow-up for incompatible attachments on submit.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T002 vscode/chat/view/main.js:258-284",
+              "message": "After reconnecting to an older CLI with no image support, the draft text and preview survive until explicit send. On submit the view clears both before the host rejects the incompatible image and sends zero frames. Consider checking the latest image capabilities before clearing the draft so the user can remove the unsupported attachment and retry."
+            }
+          ],
+          "commit": "f5e74faee2bec7b7f91ade1474b7c5fb36120502",
+          "baseCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+          "submissionId": "4af9f770-b0e6-4257-8c3a-a3ae2c5a4e81",
+          "createdAt": "2026-12-21T15:21:10.130Z",
+          "finishedAt": "2026-12-21T15:22:02.809Z"
+        }
+      }
+    },
+    {
+      "sequence": 27,
+      "at": "2026-12-21T15:22:09.766Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "approved",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "b51a6615-e5b3-42fc-a77e-d08cf474ff7a",
+            "owner": "codex-rv02",
+            "status": "approved",
+            "verdict": "approved",
+            "summary": "T002 at f5e74fa preserves the in-memory draft on trusted host carry, clears it on context resets, and requires explicit send. All 36 affected tests, task lint and git diff --check passed. An additional VM probe found an optional follow-up for incompatible attachments on submit.",
+            "findings": [
+              {
+                "priority": "P3",
+                "where": "T002 vscode/chat/view/main.js:258-284",
+                "message": "After reconnecting to an older CLI with no image support, the draft text and preview survive until explicit send. On submit the view clears both before the host rejects the incompatible image and sends zero frames. Consider checking the latest image capabilities before clearing the draft so the user can remove the unsupported attachment and retry."
+              }
+            ],
+            "commit": "f5e74faee2bec7b7f91ade1474b7c5fb36120502",
+            "baseCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+            "submissionId": "4af9f770-b0e6-4257-8c3a-a3ae2c5a4e81",
+            "createdAt": "2026-12-21T15:21:10.130Z",
+            "finishedAt": "2026-12-21T15:22:02.809Z",
+            "invalidatedAt": "2026-12-21T15:22:09.766Z",
+            "invalidationReason": "worker resumed or blocked"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 28,
+      "at": "2026-12-21T15:24:43.954Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 29,
+      "at": "2026-12-21T15:24:45.584Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "070919b0-3254-4166-a873-1ac44cb10415",
+        "submittedAt": "2026-12-21T15:24:45.584Z",
+        "steps": [
+          {
+            "taskId": "T002",
+            "commit": "a38c57274c6074f1d555884ddb6670badb7ba82f",
+            "at": "2026-12-21T15:24:45.568Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-reconnect.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T15:24:44.110Z",
+                "finishedAt": "2026-12-21T15:24:45.388Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-reconnect.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T15:24:44.110Z",
+            "finishedAt": "2026-12-21T15:24:45.388Z"
+          }
+        ],
+        "verifiedCommit": "a38c57274c6074f1d555884ddb6670badb7ba82f"
+      }
+    },
+    {
+      "sequence": 30,
+      "at": "2026-12-21T15:24:50.029Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "0c70782e-439e-4f76-be36-fd8b5e28b8c1",
+          "owner": "codex-rv02",
+          "status": "reviewing",
+          "commit": "a38c57274c6074f1d555884ddb6670badb7ba82f",
+          "baseCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+          "submissionId": "070919b0-3254-4166-a873-1ac44cb10415",
+          "createdAt": "2026-12-21T15:24:50.029Z"
+        }
+      }
+    },
+    {
+      "sequence": 31,
+      "at": "2026-12-21T15:26:03.787Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "0c70782e-439e-4f76-be36-fd8b5e28b8c1",
+          "owner": "codex-rv02",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T002 at a38c572 resolves the previous P3. The composer keeps the draft and reports unsupported, excessive or oversized images before sending, then retries on explicit submit after removal. Host generation, trust, reset, and normal submit checks still pass. All 51 affected tests, task lint, git diff --check and eight additional Node VM probes at exact byte limits passed.",
+          "findings": [],
+          "commit": "a38c57274c6074f1d555884ddb6670badb7ba82f",
+          "baseCommit": "5c1e84059fa4e4d4f486ceef0a6439ccf76870a5",
+          "submissionId": "070919b0-3254-4166-a873-1ac44cb10415",
+          "createdAt": "2026-12-21T15:24:50.029Z",
+          "finishedAt": "2026-12-21T15:26:03.787Z"
+        }
+      }
+    },
+    {
+      "sequence": 32,
+      "at": "2026-12-21T15:26:10.840Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 33,
+      "at": "2026-12-21T15:26:12.088Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-21T15:26:11.855Z",
+            "finishedAt": "2026-12-21T15:26:11.945Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 34,
+      "at": "2026-12-21T15:26:12.278Z",
+      "type": "attempt",
+      "group": "vsux2",
+      "attemptId": "738937c1-7094-43ce-9971-3f8b8afc9f9b",
+      "taskId": "T002",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "c7d70cffdb5074739b2165e81e883565dc777b79",
+        "integratedAt": "2026-12-21T15:26:12.278Z"
+      }
+    },
+    {
+      "sequence": 35,
+      "at": "2026-12-21T15:26:12.627Z",
+      "type": "group",
+      "group": "vsux2",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "c7d70cffdb5074739b2165e81e883565dc777b79",
+          "at": "2026-12-21T15:26:12.625Z",
+          "verified": false,
+          "owner": {
+            "tag": "uxv1221a",
+            "branch": "yammy/uxv1221a/2"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
+        }
+      }
+    }
+  ]
+}
