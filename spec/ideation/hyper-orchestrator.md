@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION hyper-orchestrator
-> st:open@261222 | stage:3 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
+> st:ready@261222 | stage:3 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
 
 ## vision
 The owner works away from the desk. One rented Linux server holds every project clone and the signed-in agent tools.
@@ -51,4 +51,4 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - [o] ARCH: always-on Linux server use in the support scope (ARCH-1) · accounts per tool in routing and limits (ARCH-15) · one chat per project under the hyper orchestrator and the run lock on web chat (ARCH-12, ARCH-13)
 
 ## open
-- -
+- Hyper orchestrator host: which distribution and CPU architecture does the owner's server run (`/etc/os-release`, `uname -m`)

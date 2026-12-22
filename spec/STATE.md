@@ -19,13 +19,13 @@ gusta-registered: true
 ## ideation
 | id | st |
 |---|---|
-| hyper-orchestrator | open@261222 |
+| hyper-orchestrator | ready@261222 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 5 | 5 | - | 0 |
+| ARCH | 6 | 5 | ARCH-1✎ ARCH-15✎ ARCH-16+ ARCH-17+ | 0 |
 
 ## review
 | id | st |
@@ -50,4 +50,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
+- gusta-create-task ARCH
 - inspect work board for remaining tasks

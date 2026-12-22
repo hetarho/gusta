@@ -4,17 +4,17 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r5 | Development and verification rules for the GUSTA kit.
+> r6 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
   - product-stage: alpha
-  - supported-browsers: none dedicated to the CLI or editor extension
-  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback.
+  - supported-browsers: latest stable Chrome on Android for the hyper orchestrator's web client. None dedicated to the CLI or editor extension.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd user services.
   - supported-app-versions: VS Code ^1.106.0 for the extension
-  - excluded-support: Node.js below 20 and VS Code outside the extension engine range
+  - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
-  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24.
+  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host (distribution, CPU architecture) and Android Chrome version: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
@@ -69,12 +69,26 @@ gusta-first: [1, 3, 5]
 - ARCH-15 [o] `agents` is a natural-language policy for the tools and models of every session GUSTA starts.
   - The default policy reads: "The session that started the conversation is the orchestrator. It starts suitable subagents from the signed-in tools whenever needed and mainly uses other tools once a tool's usage passes 90%." `agents` is never unset, so no run stops for it. ← the owner writes the policy freely instead of ordering tools
   - A comma list of tools stays valid and means those tools only, in that order.
-  - The session that saves a policy saves its interpretation with it: tools to use, tools excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
+  - The session that saves a policy saves its interpretation with it: tools to use, tools and accounts excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to tools that report a usage percentage. Other tools switch when they hit a limit and show that their usage is unknown.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+- ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
+  - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
+  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+  - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
+  - The `agents` text can exclude an account by its label.
+  - A conversation whose account changes continues from the saved history →=ARCH-12.
+  - Reports and status name an account by its label only.
+  - A machine with one sign-in per tool needs no account setup and behaves as before.
+- ARCH-17 [o] The hyper orchestrator reuses the Chat engine and view and adds no runtime dependency.
+  - The server uses Node.js built-ins only. Output reaches the client as server-sent events and input arrives as POST requests. ← a phone that reconnects resumes from the last event id
+  - Every room runs the same Chat engine and frame protocol as the editor's Chat. Hosts differ only in transport.
+  - The Chat view is one client for the editor webview and the web page. It reaches its host only through an injected transport and calls no editor API itself. ← a Chat feature reaches both hosts at once
+  - The web client has no build step.
 
 ## chg
+- r6 261222 ARCH-1✎ ARCH-15✎ ARCH-16+ ARCH-17+ No supported browser → Android Chrome for the hyper orchestrator's web client, and an always-on Linux host joins the platforms. Interpretation excludes tools → tools and accounts. Several signed-in accounts per tool. The hyper orchestrator shares the Chat engine and view.
 - r5 261222 ARCH-9✎ ARCH-10✎ ARCH-12+ ARCH-13+ ARCH-14+ ARCH-15+ Click-ordered agents sheet → natural-language agents policy saved through the coordinator. One session per Chat, a Yammy background lock and settings changed on the user's ask.
 - r4 261222 ARCH-9+ ARCH-10+ ARCH-11+ Settle blocking settings in Chat sheets and format answers with command chips.
 - r3 261222 ARCH-7+ ARCH-8+ Match Chat installs to the coordinator and show file-based turn progress.
