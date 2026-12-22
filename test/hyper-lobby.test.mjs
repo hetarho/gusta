@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { skillBody } from '../src/agent-adapter.mjs'
+import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
+import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+
+const role = skillBody(await readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8')).trimEnd()
+const ready = (...names) => names.map(tool => ({ tool, available: true, usage: null }))
+const setup = { policy: { tools: ['claude', 'codex', 'agy'], switchAt: 90 }, tools: ready('claude', 'codex', 'agy') }
+
+async function lobby(t, deps = {}) {
+  const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-lobby-')))
+  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
+  for (const [key] of saved) process.env[key] = path.join(temporary, key)
+  const root = path.join(temporary, 'projects')
+  await mkdir(root)
+  const frames = []
+  const context = { root, env: process.env, services: {}, deps: { readSetup: async () => setup, ...deps },
+    journal: { append: (stream, kind, data) => frames.push({ stream, kind, data }) } }
+  t.after(async () => {
+    for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
+    await rm(temporary, { recursive: true, force: true })
+  })
+  function start(env = process.env) {
+    const service = create({ ...context, env })
+    t.after(() => service.dispose())
+    const route = routes(context, service).find(entry => entry.path === '/api/lobby/frame')
+    assert.equal(route.method, 'POST')
+    return { service, post: body => route.handler({ body }) }
+  }
+  return { root, frames, start }
+}
+
+test('a posted frame reaches one engine with the hyper role on the root folder, and its frames go to stream lobby', async t => {
+  const opened = [], received = []
+  const engine = async options => {
+    opened.push(options)
+    return { dispose() {}, async receive(frame) {
+      received.push(frame)
+      if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
+      if (frame.type === 'interrupt') options.emit({ type: 'answer', text: 'done' })
+    } }
+  }
+  const { root, frames, start } = await lobby(t, { editorChat: engine })
+  const { post } = start({ PATH: 'x', GUSTA_ORCHESTRATOR: 'claude', GUSTA_ROLE: 'worker', GUSTA_VIBE_UNIT: '1', GUSTA_HYPER: '1' })
+  const send = { type: 'send', text: 'hello' }
+  // Two messages at once: the engine takes one, and the other is refused instead of being lost.
+  const both = await Promise.allSettled([post(send), post(send)])
+  assert.deepEqual(both.map(({ status }) => status), ['fulfilled', 'rejected'])
+  assert.equal(both[1].reason.statusCode, 409)
+  await post({ type: 'interrupt' })
+  await post(send)
+  assert.equal(opened.length, 1)
+  const { targetRoot, env, provider, access, instructions } = opened[0]
+  assert.deepEqual({ targetRoot, env, provider, access }, { targetRoot: root, env: { PATH: 'x' }, provider: 'claude', access: 'bypass' })
+  assert.equal(instructions.trimEnd(), role)
+  assert.deepEqual(received.map(({ type }) => type), ['send', 'interrupt', 'send'])
+  assert.deepEqual(frames.map(({ stream, kind, data }) => [stream, kind, data.type]),
+    ['start', 'answer', 'start'].map(type => ['lobby', 'frame', type]))
+  for (const frame of [undefined, { type: 'open' }, { type: 'close' }, { type: 'saveSetup', yammyLevel: 'design' }]) {
+    await assert.rejects(post(frame), { statusCode: 400 })
+  }
+})
+
+test('a failed opening is reported on the stream and tried again', async t => {
+  let attempts = 0
+  const { frames, start } = await lobby(t, { editorChat: async () => {
+    if (!attempts++) throw new Error('no tool')
+    return { dispose() {}, async receive() {} }
+  } })
+  const { post } = start()
+  await assert.rejects(post({ type: 'models' }), /no tool/)
+  assert.deepEqual(frames.map(({ data }) => data), [{ type: 'fatal', text: 'no tool' }])
+  await post({ type: 'models' })
+  assert.equal(attempts, 2)
+})
+
+test('the orchestrator setting picks the tool within the agents policy, the ready tools and the switch rule', () => {
+  const pick = (configured, { tools = setup.tools, policy = {} } = {}) => lobbyProvider(configured, { tools, policy: { ...setup.policy, ...policy } })
+  assert.equal(pick('off'), 'claude')
+  assert.equal(pick('codex'), 'codex')
+  assert.equal(pick('codex', { policy: { tools: ['agy', 'claude'] } }), 'agy')
+  assert.equal(pick('codex', { tools: ready('agy') }), 'agy')
+  const used = [{ tool: 'claude', available: true, usage: 95 }, ...ready('codex')]
+  assert.equal(pick('claude', { tools: used }), 'codex')
+  assert.equal(pick('claude', { tools: used, policy: { switchAt: null } }), 'claude')
+  assert.equal(pick('off', { tools: [] }), 'claude')
+})
+
+test('the real engine opens on a folder that is not a Git repository, gives the role once and keeps the conversation', async t => {
+  const { root, frames, start } = await lobby(t)
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  const { post } = start(env)
+  const answers = () => frames.filter(({ data }) => data.type === 'answer').map(({ data }) => data)
+  async function ask(text) {
+    const count = answers().length
+    await post({ type: 'send', text })
+    for (let attempt = 0; answers().length === count; attempt++) {
+      assert.ok(attempt < 400, 'no answer')
+      await delay(25)
+    }
+    assert.equal(answers().at(-1).error, false, answers().at(-1).text)
+  }
+  await ask('add login to shop')
+  await ask('/gusta-yammy shop')
+  const [first, second] = await calls()
+  assert.ok(first.prompt.startsWith(role))
+  assert.doesNotMatch(first.prompt, /You coordinate GUSTA inside a chat|GUSTA_CHAT_PROGRESS|hyper preview start/)
+  assert.equal(first.args[first.args.indexOf('--permission-mode') + 1], 'bypassPermissions')
+  assert.equal(second.prompt, 'User: /gusta-yammy shop')
+  assert.ok(second.args.includes('--resume'))
+})

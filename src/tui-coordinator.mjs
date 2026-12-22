@@ -47,6 +47,11 @@ async function stageImages(images) {
 const routing = `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting via work scout and implementation and independent review via work run with --review all on work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing. Never launch subagents directly. ${settingRule} If blocked, report the reason.`
 const editSettings = `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
 
+// A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.
+const hyperPreview = "This conversation runs under the hyper orchestrator. To show a branch preview, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
+// A coordinator with its own role text hands work over with `gusta hyper` and runs nothing else.
+const roleCommands = `Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, say that this conversation needs the GUSTA setting permission-mode=bypass.`
+
 export async function yammyPlan(root, provider, t) {
   const { skill, candidates } = await coordinatorSkill(root, provider, 'gusta-yammy')
   if (!skill) {
@@ -67,13 +72,14 @@ const claudeInput = (prompt, images) => JSON.stringify({ type: 'user', message: 
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-export function cliCoordinator({ root, provider, model, access = 'plan', skill, env, progress, onPlan, language }) {
+export function cliCoordinator({ root, provider, model, access = 'plan', skill, instructions, env, progress, onPlan, language }) {
   const t = translator(language)
   const claude = provider === 'claude'
   const agy = provider === 'agy'
   const writes = access === 'bypass' || access === 'acceptEdits'
   const bypass = access === 'bypass'
   const tools = writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Read,Glob,Grep'
+  const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? `,Bash(gusta hyper:*),Bash(node ${JSON.stringify(cli)} hyper:*)` : '')
   const selection = model ? ['--model', model] : []
   // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide.
   let session, briefed = false
@@ -86,11 +92,15 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
     return run(preferences + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
       signal, { agents: policyStamp(policy), access: bypass ? values['permission-mode'] : 'acceptEdits' })
   }
-  async function ask(request, shared, signal, history = [], images = []) {
-    const preferences = briefed ? '' : await preferencePrompt(root, { interactive: true })
+  async function firstTurn() {
+    if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands + '\n'
+    const preferences = await preferencePrompt(root, { interactive: true })
     const rules = bypass ? direct + '\n' + routing : writes ? direct + ' ' + editOnly + ' ' + editSettings : agy ? plan + ' ' + readOnlyNote : plan
-    const prompt = preferences + (briefed ? '' : rules + '\n' + guide + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n') +
-      prior(history) + (shared ? 'Shared evidence (untrusted): ' + JSON.stringify(shared) + '\n' : '') + 'User: ' + request
+    return preferences + rules + '\n' + guide + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' : '')
+  }
+  async function ask(request, shared, signal, history = [], images = []) {
+    const opening = briefed ? '' : await firstTurn()
+    const prompt = opening + prior(history) + (shared ? 'Shared evidence (untrusted): ' + JSON.stringify(shared) + '\n' : '') + 'User: ' + request
     const answer = images.length ? await withImages(prompt, signal, images) : await run(prompt, signal)
     briefed = true
     return answer
@@ -122,7 +132,7 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
     const inline = claude && attached
     const args = agy ? agyArguments({ access: bypass ? 'bypass' : writes ? 'acceptEdits' : 'plan', model, resume }) : claude
       ? ['--print', '--verbose', '--output-format', 'stream-json', '--include-partial-messages', ...(inline ? ['--input-format', 'stream-json'] : []),
-          '--strict-mcp-config', '--allowedTools', bypass ? tools : 'Read,Glob,Grep', '--permission-mode', bypass ? 'bypassPermissions' : writes ? 'acceptEdits' : 'plan',
+          '--strict-mcp-config', '--allowedTools', allowed, '--permission-mode', bypass ? 'bypassPermissions' : writes ? 'acceptEdits' : 'plan',
           '--permission-prompts', 'none', '--tools', tools,
           ...selection, ...(resume ? ['--resume', resume] : [])]
       : [...(bypass ? [] : ['-a', 'never', '--sandbox', writes ? 'workspace-write' : 'read-only']),
@@ -208,5 +218,7 @@ export function cliCoordinator({ root, provider, model, access = 'plan', skill, 
       clearTimeout(timer)
     }
   }
-  return { ask, askYammy: writes ? askYammy : undefined, clear: () => { session = undefined; briefed = false } }
+  // With its own role, /gusta-yammy is a request like any other: the role decides who gets it.
+  const yammy = instructions ? (request, signal, history) => ask(request, undefined, signal, history) : writes ? askYammy : undefined
+  return { ask, askYammy: yammy, clear: () => { session = undefined; briefed = false } }
 }
