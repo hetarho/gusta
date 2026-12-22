@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.0
+
+Not released yet.
+
+- `gusta hyper` runs one always-on server for all your projects, used from your phone: a lobby that hands requests to projects, a room per project, notices, voice mode and a home-screen web client. `gusta hyper doctor`, `start`, `stop`, `status`, `serve`, `pair`, `devices`, `add`, `remove` and `projects` manage it. [Setup](docs/hyper-setup.md)
+- Paired devices reach the control plane. A separate preview plane serves branch previews (`gusta hyper preview`) and comparison variants, publicly when `hyper-preview-base` is set.
+- `gusta agents accounts list | add | remove` holds several Claude Code or Codex sign-ins. A session that hits a limit continues on the next account or tool.
+
 ## VS Code 0.3.20
 
 Released: 2026-12-22.

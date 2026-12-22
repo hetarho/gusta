@@ -103,6 +103,17 @@ Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use 
 - **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
 - **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback choose among Claude Code, Codex and Antigravity (`agy`) by the [`agents` policy](docs/cli.md#agents-정책): a plain sentence you can edit, or a list of tools in order.
 
+## Command every project from your phone
+
+`gusta hyper` is one always-on server on your own machine. It holds your project clones and signed-in AI tools. On your phone, a lobby hands each request to the right project, and every project has a room where you answer questions, approve and stop. It assigns work and never edits a project itself.
+
+- **Two planes.** The control plane (web client, rooms, reports) accepts only paired devices and listens on loopback by default; your private network carries it to the phone. The preview plane is a separate listener that serves previews only.
+- **Pairing.** `gusta hyper pair` prints a one-time code, valid for 10 minutes, for a new device. `gusta hyper devices` lists and revokes devices.
+- **Previews.** Ask in a room, or run `gusta hyper preview start`, to open a branch on its own address. With a public preview base, **anyone who has the address can open it**.
+- **Accounts.** `gusta agents accounts add claude work` adds a second Claude Code or Codex sign-in. Work moves to the next account or tool when one reaches its limit.
+
+Run `gusta hyper doctor` to see what the machine still needs, then `gusta hyper start` in the folder that holds your projects. [Set up a hyper server](docs/hyper-setup.md)
+
 ## The name
 
 *Gusta* is Latin for “taste!”, and in Spanish *me gusta* means “I like it”. To taste, then pick what you like: the name stands for taste. The first letters of the motto above spell GUSTA.
