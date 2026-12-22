@@ -12,11 +12,12 @@
       "branch": "gusta-session-start-chatset-43f4ad45",
       "head": "8e71da37bb140c461ecfbb71534445103b90a589",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-22T06:18:48.971Z",
+      "status": "paused",
+      "at": "2026-12-22T06:18:51.822Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "46132a0371e7f86d52f8a6b12596cf3232755887"
+      "landed": "46132a0371e7f86d52f8a6b12596cf3232755887",
+      "reason": "session-ended"
     }
   },
   "gate": null,
