@@ -33,6 +33,7 @@ gusta-kind: sessions
 | T030 | work | work/hyper | a5e994f49a9b | 2026-12-22T13:56Z |
 
 ## log
+- 261222 hyper: reviewers pinned to claude; codex read-only sandbox (bwrap) is blocked by AppArmor userns restriction on this host
 - 261222 T030 integrated
 - 261222 T029/T032 local endpoint contract fixed and T030 deferred checks run and submitted, both as recommended (owner approved)
 - 261222 work hyper paused for handover to another machine: 1/22 integrated (T031), T029 and T030 blocked (see inbox), continue with work pull --work hyper
@@ -52,4 +53,3 @@ gusta-kind: sessions
 - 261222 T026 done
 - 261222 T024 done
 - 261222 T023 done
-- 261222 T022 done
