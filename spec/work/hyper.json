@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T14:50:19.750Z",
-  "sourceCommit": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
+  "snapshotAt": "2026-12-22T15:00:12.729Z",
+  "sourceCommit": "b10fb1a202078e2a95373023a593faf23a3da11d",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -13,7 +13,7 @@
       "maxPending": 12
     },
     "review": "risky",
-    "runner": {
+    "lastRun": {
       "id": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
       "adapter": "builtin",
       "providers": {
@@ -36,50 +36,42 @@
         }
       ],
       "startedAt": "2026-12-22T14:00:19.362Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "e8593999-6f9b-4f8e-9a26-650581f6964e",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
+      "stoppedAt": "2026-12-22T15:00:12.503Z",
+      "dispatched": 54,
+      "outcome": "interrupted",
+      "failures": [
         {
-          "provider": "route",
-          "model": null,
-          "version": null
+          "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+          "role": "worker",
+          "error": "T040: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+        },
+        {
+          "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+          "role": "worker",
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+        },
+        {
+          "attempt": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+          "role": "worker",
+          "error": "T043: 태스크 result에 limits 기록이 필요합니다."
+        },
+        {
+          "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+          "error": "worker retry limit"
+        },
+        {
+          "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+          "role": "reviewer",
+          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+        },
+        {
+          "attempt": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+          "role": "reviewer",
+          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
         }
       ],
-      "startedAt": "2026-12-22T13:57:45.826Z",
-      "stoppedAt": "2026-12-22T14:00:13.997Z",
-      "dispatched": 4,
-      "outcome": "interrupted",
-      "failures": [],
       "autopilot": true,
-      "decisionWaitMs": 900000,
-      "decisionWait": {
-        "startedAt": "2026-12-22T13:59:55.176Z",
-        "deadlineAt": "2026-12-22T14:14:54.910Z",
-        "attempts": [
-          {
-            "attempt": "f15378c5-59df-4be9-86ae-ace59d8dd306",
-            "taskId": "T029",
-            "question": "리뷰어의 sandbox가 이 호스트에서 시작되지 않습니다. T029 커밋 2ff8d70의 리뷰를 어떻게 진행할까요?",
-            "requestedAt": "2026-12-22T13:59:54.931Z"
-          }
-        ]
-      }
+      "decisionWaitMs": 900000
     }
   },
   "summary": {
@@ -87,8 +79,8 @@
     "completed": 10,
     "remaining": 12,
     "running": 0,
-    "review": 6,
-    "blocked": 1,
+    "review": 4,
+    "blocked": 3,
     "unassigned": 5
   },
   "tasks": [
@@ -140,7 +132,7 @@
         "T031"
       ],
       "lane": "hyper-preview",
-      "status": "reviewing"
+      "status": "ready"
     },
     {
       "id": "T044",
@@ -149,7 +141,7 @@
         "T043"
       ],
       "lane": "hyper-preview",
-      "status": "reviewing"
+      "status": "ready"
     },
     {
       "id": "T045",
@@ -159,7 +151,7 @@
         "T037"
       ],
       "lane": "hyper-accounts",
-      "status": "ready"
+      "status": "blocked"
     },
     {
       "id": "T046",
@@ -168,7 +160,7 @@
         "T045"
       ],
       "lane": "hyper-accounts",
-      "status": "ready"
+      "status": "blocked"
     },
     {
       "id": "T047",
@@ -601,6 +593,7 @@
       "submittedAt": "2026-12-22T14:07:13.613Z",
       "integratedCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
       "integratedAt": "2026-12-22T14:12:34.968Z",
+      "cleanedAt": "2026-12-22T15:00:11.356Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -772,6 +765,7 @@
       "submittedAt": "2026-12-22T14:23:28.575Z",
       "integratedCommit": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
       "integratedAt": "2026-12-22T14:30:30.999Z",
+      "cleanedAt": "2026-12-22T15:00:11.643Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -920,17 +914,17 @@
         "files": 28
       },
       "dispatch": {
-        "id": "cf646ccf-e0ef-4d63-a020-c758125f1b42",
+        "id": "d112805e-e8d6-4f3f-b7e5-bcb6b77ec754",
         "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
-        "provider": "codex",
-        "model": "gpt-6.2-sol",
+        "provider": "claude",
+        "model": "sonnet",
         "status": "finished",
-        "startedAt": "2026-12-22T14:43:59.291Z",
-        "finishedAt": "2026-12-22T14:46:48.270Z",
-        "error": null,
-        "summary": "T040·T041 리뷰 지적을 수정했습니다. 승인 전에 제안 전문을 표시하고, 진행 중인 턴은 로비와 방에서 중지할 수 있습니다. 재시작 시 이전 턴과 승인 상태를 초기화하고 최신 방 상태를 조회합니다. 긴 대화에서 입력란은 스크롤 영역 밖에 유지되며, 뒤로 가도 초안이 보존됩니다. 목록 번호, 들여쓴 코드 블록, 후보 조회 실패 메시지, 질문이 속한 계획 이름도 바로잡았습니다. Spec lint, TypeScript 검사, 집중 테스트 15개가 통과했습니다. 빌드와 전체 검사는 공동 최종 관문에 남겼습니다. 스크롤은 jsdom에서 모의 치수로 확인했으며, 실제 휴대폰 화면과 뒤로 가기 제스처는 확인하지 않았습니다."
+        "startedAt": "2026-12-22T14:55:43.213Z",
+        "finishedAt": "2026-12-22T15:00:10.733Z",
+        "error": "adapter exited 1: claude 실행 실패 (interrupted)",
+        "summary": null
       },
       "reviewHistory": [
         {
@@ -993,6 +987,17 @@
           "finishedAt": "2026-12-22T14:43:59.126Z",
           "invalidatedAt": "2026-12-22T14:43:59.162Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "c4de8286-26ff-4440-b48e-21c86c66feb4",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "reviewing",
+          "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+          "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+          "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+          "createdAt": "2026-12-22T14:55:42.940Z",
+          "invalidatedAt": "2026-12-22T15:00:10.710Z",
+          "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
         }
       ],
       "steps": [
@@ -1051,6 +1056,9 @@
       "submittedBase": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
       "submissionId": "e369097d-ae1b-43ed-ae8d-c46bf5e9896a",
       "submittedAt": "2026-12-22T14:34:39.331Z",
+      "integratedCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+      "integratedAt": "2026-12-22T14:50:21.437Z",
+      "cleanedAt": "2026-12-22T15:00:11.913Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1169,6 +1177,13 @@
           "startedAt": "2026-12-22T14:34:39.088Z",
           "finishedAt": "2026-12-22T14:34:39.184Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T14:50:20.047Z",
+          "finishedAt": "2026-12-22T14:50:21.193Z"
+        }
       ]
     },
     {
@@ -1194,6 +1209,7 @@
       "submittedAt": "2026-12-22T14:18:43.607Z",
       "integratedCommit": "215ba0fdcdaaddc114af7b9e42eea872d37b781a",
       "integratedAt": "2026-12-22T14:20:40.952Z",
+      "cleanedAt": "2026-12-22T15:00:12.180Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1519,6 +1535,7 @@
       "submittedAt": "2026-12-22T14:26:48.628Z",
       "integratedCommit": "229f55fc9e419eb53235d9b29716121f65553555",
       "integratedAt": "2026-12-22T14:37:03.866Z",
+      "cleanedAt": "2026-12-22T15:00:12.489Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1701,48 +1718,43 @@
         "T044"
       ],
       "lane": "hyper-preview",
-      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
       "contributors": [
         "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
-        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2"
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
       ],
-      "status": "reviewing",
+      "status": "ready",
       "reason": null,
       "createdAt": "2026-12-22T14:13:19.919Z",
       "startCommit": "a51999d518f567cf574d43e7d6eb2ebdec1b97d5",
-      "verifiedCommit": "4727f7369350e4f15fba057cd93baec1cdadb4b6",
-      "submittedBase": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
-      "submissionId": "9304d993-59aa-44a5-880c-6f55b89ab6b8",
-      "submittedAt": "2026-12-22T14:41:58.965Z",
+      "verifiedCommit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+      "submittedBase": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+      "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+      "submittedAt": "2026-12-22T14:58:54.910Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "1246 changed lines (limit 300)",
+          "1271 changed lines (limit 300)",
           "outside touches: test/helpers/fake-hyper.mjs test/hyper-preview-cli.test.mjs test/hyper-preview-server.test.mjs test/hyper-previews.test.mjs test/vibe-ab.test.mjs",
           "review paths: src/hyper-preview-server.mjs",
           "reworked after a review or integration failure"
         ],
-        "lines": 1246,
+        "lines": 1271,
         "files": 12
       },
       "dispatch": {
-        "id": "05531027-c7e2-45dc-b9a9-608ff29e37ce",
+        "id": "219e33bd-fdf4-4d65-8fb2-c82fefb0927c",
         "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
         "role": "reviewer",
-        "slot": 1,
+        "slot": 2,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-22T14:45:09.504Z"
-      },
-      "review": {
-        "id": "f23e66e2-1aa1-498c-8186-b88253a055b7",
-        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
-        "status": "reviewing",
-        "commit": "4727f7369350e4f15fba057cd93baec1cdadb4b6",
-        "baseCommit": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
-        "submissionId": "9304d993-59aa-44a5-880c-6f55b89ab6b8",
-        "createdAt": "2026-12-22T14:45:09.266Z"
+        "status": "finished",
+        "startedAt": "2026-12-22T14:58:55.710Z",
+        "finishedAt": "2026-12-22T15:00:10.775Z",
+        "error": "adapter exited 1: claude 실행 실패 (interrupted)",
+        "summary": null
       },
       "reviewHistory": [
         {
@@ -1795,6 +1807,43 @@
           "finishedAt": "2026-12-22T14:40:33.833Z",
           "invalidatedAt": "2026-12-22T14:40:33.876Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "f23e66e2-1aa1-498c-8186-b88253a055b7",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "4727f73 (T043, T044): changes requested for one new P2 in the preview listener.\n\n- **Earlier findings:** the six code findings from the 3f53854 review are fixed on reading, each with a new or extended test.\n- **Test evidence:** the attempt record holds lint only. The worker's correction log shows 39/39 and 31/31 targeted tests passing.\n- **What I ran:** no test suite. In-memory probes of the listener (every byte value in headers, URL and Host, plus client and upstream aborts) found no crash. One probe found the P2.\n- **Current upstream:** the commit merges cleanly with `work/hyper` (a4c826c, which now has the control server). The composed server was not run, and the full check is left to the host.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T043 · src/hyper-preview-server.mjs:101-104 (also 156, 175-179)",
+              "message": "A refused WebSocket upgrade can leave a socket that nothing closes, and `close()` then never resolves.\n- **Reproduced:** connect with `net.connect({ allowHalfOpen: true })`, send `GET / HTTP/1.1` with `Host: nothing.example`, `Connection: Upgrade` and `Upgrade: websocket`, read the 404 and send no FIN. `server.close()` was still pending after 3 s and resolved only when the client left. No registered preview or known host is needed.\n- **Cause:** `http.Server` sockets allow half-open, so `socket.end()` only sends FIN. The 404 path returns before `track()`. Server timeouts and `closeAllConnections()` do not reach upgraded sockets (checked on a plain server with 200 ms timeouts).\n- **Impact:** anyone on the public listener can pile up sockets in the orchestrator process and keep `dispose()` pending. The control server on `work/hyper` awaits it at shutdown, so `gusta hyper stop` would wait until systemd kills the process. The services created before previews would never be disposed and `server.json` would stay (read from the code, not run).\n- **Fix:** destroy the socket once the reply is flushed: `socket.end(data, () => socket.destroy())` in `refuseSocket`, and `pipeline(answer, socket, () => socket.destroy())` for the upstream's refusal. Both patterns let `close()` resolve in a standalone probe. Add a test with an `allowHalfOpen` client that asserts `close()` resolves."
+            },
+            {
+              "priority": "P3",
+              "where": "T043/T044 · planning gaps (HYPER-6, HYPER-13)",
+              "message": "Hand these to gusta-create-task or gusta-update-ssot. No change is needed in this unit.\n1. HYPER-6 says the room is told when the limit stops a preview. Only a `closed` event with reason `limit` is appended, and I found no open task that turns it into a message or notice.\n2. HYPER-6 keeps a preview open until its branch or comparison is closed. Nothing closes a branch preview, or removes its worktree, when the branch is deleted or landed.\n3. A variant whose server never becomes ready posts no `preview-failed` notice (recorded in the T044 limits). Decide whether HYPER-13 covers it."
+            }
+          ],
+          "commit": "4727f7369350e4f15fba057cd93baec1cdadb4b6",
+          "baseCommit": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
+          "submissionId": "9304d993-59aa-44a5-880c-6f55b89ab6b8",
+          "createdAt": "2026-12-22T14:45:09.266Z",
+          "finishedAt": "2026-12-22T14:55:42.346Z",
+          "invalidatedAt": "2026-12-22T14:55:42.393Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "5a0ebc8a-f857-4921-aa34-37397a536c97",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+          "status": "reviewing",
+          "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+          "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+          "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+          "createdAt": "2026-12-22T14:58:55.407Z",
+          "invalidatedAt": "2026-12-22T15:00:10.761Z",
+          "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
         }
       ],
       "steps": [
@@ -1812,13 +1861,13 @@
         },
         {
           "taskId": "T044",
-          "commit": "4727f7369350e4f15fba057cd93baec1cdadb4b6",
-          "at": "2026-12-22T14:41:58.893Z",
+          "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+          "at": "2026-12-22T14:58:54.819Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T14:41:58.699Z",
-              "finishedAt": "2026-12-22T14:41:58.799Z"
+              "startedAt": "2026-12-22T14:58:54.622Z",
+              "finishedAt": "2026-12-22T14:58:54.716Z"
             }
           ]
         }
@@ -1826,8 +1875,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T14:41:58.699Z",
-          "finishedAt": "2026-12-22T14:41:58.799Z"
+          "startedAt": "2026-12-22T14:58:54.622Z",
+          "finishedAt": "2026-12-22T14:58:54.716Z"
         }
       ]
     },
@@ -1840,15 +1889,15 @@
         "T046"
       ],
       "lane": "hyper-accounts",
-      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+      "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
       "contributors": [
-        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+        "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2"
       ],
-      "status": "ready",
-      "reason": null,
+      "status": "blocked",
+      "reason": "decision: 로비 자체 한도와 사용량을 어디에 기록하고, 사용자가 설정한 기본 프로필 경로를 어떻게 처리할까요?",
       "createdAt": "2026-12-22T14:30:32.833Z",
       "startCommit": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
-      "verifiedCommit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
       "submittedBase": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
       "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
       "submittedAt": "2026-12-22T14:42:00.145Z",
@@ -1863,18 +1912,86 @@
         "files": 29
       },
       "dispatch": {
-        "id": "90beb001-1208-49af-b003-4b084e509b8e",
+        "id": "7bb30839-054e-4584-b7ca-88d9765fb9af",
         "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
         "role": "worker",
-        "slot": 1,
+        "slot": 2,
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-22T14:37:26.547Z",
-        "finishedAt": "2026-12-22T14:42:00.155Z",
+        "startedAt": "2026-12-22T14:56:22.560Z",
+        "finishedAt": "2026-12-22T14:59:30.944Z",
         "error": null,
-        "summary": "T046의 지정 범위에서 계정 선택과 제외 정책을 실행기, 대화 세션, 영수증·보고서, 계정 전환 이벤트에 연결했습니다. 계정이 바뀌면 새 세션에서 저장된 대화 이력을 이어갑니다. 로비는 등록 프로젝트의 최신 계정별 사용량을 읽습니다. 태스크 검사에서 lint와 테스트 86개가 통과했습니다. 실제 Hyper HTTP 연결, 빌드, 통합 검사, 전체 스위트는 최종 관문에 남겼습니다. 작업 범위 밖인 A/B 실행기는 선택된 계정을 아직 전달하지 않습니다."
+        "summary": "리뷰 수정으로 scout·A/B·명시적 probe에 선택 계정을 전달하고, 프로젝트 Chat이 한도에 도달하면 다음 계정에서 대화 이력을 이어가도록 했습니다. 계정 전환 이벤트는 동일 도구 안에서만 발생하며 연결된 작업 트리는 등록된 프로젝트로 해석합니다. lint와 관련 테스트 32개가 통과했습니다. 로비 자체 사용량의 저장 위치와 사용자 지정 기본 프로필 경로 처리에는 기획 결정이 필요합니다. 빌드, 통합 검사, 전체 스위트는 최종 관문에 남겼습니다."
       },
+      "reviewHistory": [
+        {
+          "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/work-scout.mjs:42, src/vibe-ab.mjs:255",
+              "message": "T046/T045: `sessionRoute` returns `account`, but both launchers drop it. `executeAgentAdapter` then finds no `job.route.account` or `job.account` and runs on `default`.\n\n**Reproduce:** exclude `claude/default` (or let it hit its limit), register `claude/backup`, then run `work scout` or `vibe ab`. The route picks backup, but the session runs on default.\n\n**Impact:** an account the owner excluded is still used, and a limited one is retried. This breaks T046 AC3, ARCH-16 and T045's per-spawn environment criterion. The result names only vibe-ab; scout is not mentioned.\n\n**Fix:** carry `route.account` into each job for variant, scaffold and scout, and add a test for each. Widen the touches through planning if needed.\n\n**Related:** the explicit `--provider` probe (`src/vibe.mjs:846`) and the terminal chat (`src/tui-chat.mjs:18`) never route an account, so they also use an excluded default. Fix these or hand them to planning."
+            },
+            {
+              "priority": "P2",
+              "where": "src/loop-control.mjs:18 (callers src/vibe-loop.mjs:1694,1799; src/work-runner.mjs:440)",
+              "message": "T046 AC4: the event's `project` is `projectId(root)`, and in a loop `root` is the session's linked worktree. The registry only holds the primary checkout, so `switched()` in `src/hyper-accounts-view.mjs` answers 400 and the caller swallows it.\n\n**Reproduced:** this worktree hashes to `c65601b53f91` and the main checkout to `aa75d4f4316d`.\n\n**Impact:** a loop started from a room runs in a dedicated worktree, so its switches produce no `accounts` event.\n\n**Fix:** resolve the primary checkout before hashing, as `projectPaths` in `src/project-registry.mjs` does. Add a case that announces from a linked worktree and resolves against the registered project."
+            },
+            {
+              "priority": "P2",
+              "where": "src/loop-control.mjs:13-19",
+              "message": "T046: a change of tool is reported as an account switch, with `from` taken from the other tool's account.\n\n**Reproduced:** `claude[work]` followed by `codex` sends `{tool:'codex', from:'work', to:'default'}`.\n\n**Impact:** in a loop whose task `run:` lines alternate tools, the owner gets `account-switch` notices for switches that never happened.\n\n**Fix:** emit only when the same tool changes label, or define with planning how a cross-tool fallback is reported. Add that case."
+            },
+            {
+              "priority": "P2",
+              "where": "src/tui-coordinator.mjs:208-209, src/embedded-chat.mjs:17",
+              "message": "T046 AC1 / ARCH-16: chat turns never call `recordLimit` or `recordUsage`. A usage limit only throws 'could not finish'.\n\n**Reproduce:** with two Claude accounts, hit account A's limit in a project chat and send again. `selectRoute` has no new record, picks A again and fails again, although B has quota. This lasts until some loop or worker happens to record the limit.\n\n**Fix:** in the chat path, classify the failure (`classifyFailure`) and record it with the account, and record `rate_limit_event` usage. Test that the next turn moves to B.\n\n**Planning gap:** the lobby folder has no clone, and the T046 notes say it never writes project limit files. Planning has to decide where lobby limits are kept."
+            },
+            {
+              "priority": "P2",
+              "where": "src/editor-chat.mjs:98-101, src/work-providers.mjs:104-117",
+              "message": "T046 regression: once any account is registered (even for another tool), each editor or room chat turn goes through `sessionRoute` with the user's chosen tool. That now enforces the `agents` tool list and the catalog status on the coordinator.\n\n**Reproduce:** set `agents=claude`, open a Codex chat and register a second Claude account. Every message fails with 'no tool can run', where it worked before.\n\n**Fix:** within the chosen tool, pick only the account (exclusions, limits, switch rule) and do not reject the tool. Add an editor-chat case with a coordinator outside the tool list."
+            },
+            {
+              "priority": "P3",
+              "where": "src/agent-route.mjs:16",
+              "message": "T046: once accounts exist, `routeLabel` compares `codex/m@high` with `codex[default]/m@high`. Every unit that followed its recommendation is then reported as moved (`codex/m@high → codex[default]/m@high`, reproduced). Compare without the account."
+            },
+            {
+              "priority": "P3",
+              "where": "src/editor-chat.mjs:100, src/hyper-lobby.mjs:57-65",
+              "message": "T046: every chat message now re-probes the CLIs. Editor chat runs `inspectProviders` plus the full per-account catalog. The lobby runs `readSetup` even with no accounts, plus a second catalog when accounts exist. Cache the catalog per conversation and re-read only limits and usage each turn."
+            },
+            {
+              "priority": "P3",
+              "where": "src/accounts.mjs:61-63",
+              "message": "T045: once any account is registered, the owner's own `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is removed from `default` sessions and probes, even for the other tool. A regular sign-in stored there then looks signed out. This follows the impl note but conflicts with 'behaves as before'. Ask planning whether to strip only managed profile folders, which the code already detects."
+            },
+            {
+              "priority": "P3",
+              "where": "src/vibe-loop.mjs:879,1777; src/work-runner.mjs:402",
+              "message": "T046 / ARCH-16: limit-wait and limit-stop records drop `account`. The login inbox line names only the tool and is added once per tool. The owner cannot tell which account is limited or needs sign-in. Include the label and key `loginParked` by tool and account."
+            },
+            {
+              "priority": "P3",
+              "where": "skills/gusta-config/SKILL.md:26, src/tui-coordinator.mjs:23",
+              "message": "T046: the instructions sessions follow to save a policy never mention `--exclude-account`. A request to stop using an account is likely to be saved without the exclusion. These are outside the T046 scope, and T050 does not cover skills, so hand this to planning."
+            }
+          ],
+          "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+          "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+          "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+          "createdAt": "2026-12-22T14:50:23.931Z",
+          "finishedAt": "2026-12-22T14:56:22.396Z",
+          "invalidatedAt": "2026-12-22T14:56:22.440Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T045",
@@ -14656,6 +14773,1471 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 480,
+      "at": "2026-12-22T14:50:21.301Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T033",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T14:50:20.047Z",
+            "finishedAt": "2026-12-22T14:50:21.193Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 481,
+      "at": "2026-12-22T14:50:21.437Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T033",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+        "integratedAt": "2026-12-22T14:50:21.437Z"
+      }
+    },
+    {
+      "sequence": 482,
+      "at": "2026-12-22T14:50:23.931Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+          "status": "reviewing",
+          "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+          "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+          "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+          "createdAt": "2026-12-22T14:50:23.931Z"
+        }
+      }
+    },
+    {
+      "sequence": 483,
+      "at": "2026-12-22T14:50:24.177Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d515c10a-ed3e-4ff2-9e46-82268a53bd16",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:50:24.177Z"
+        }
+      }
+    },
+    {
+      "sequence": 484,
+      "at": "2026-12-22T14:50:24.197Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d515c10a-ed3e-4ff2-9e46-82268a53bd16",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:50:24.177Z"
+        }
+      }
+    },
+    {
+      "sequence": 485,
+      "at": "2026-12-22T14:55:42.346Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "4727f73 (T043, T044): changes requested for one new P2 in the preview listener.\n\n- **Earlier findings:** the six code findings from the 3f53854 review are fixed on reading, each with a new or extended test.\n- **Test evidence:** the attempt record holds lint only. The worker's correction log shows 39/39 and 31/31 targeted tests passing.\n- **What I ran:** no test suite. In-memory probes of the listener (every byte value in headers, URL and Host, plus client and upstream aborts) found no crash. One probe found the P2.\n- **Current upstream:** the commit merges cleanly with `work/hyper` (a4c826c, which now has the control server). The composed server was not run, and the full check is left to the host.",
+        "review": {
+          "id": "f23e66e2-1aa1-498c-8186-b88253a055b7",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "4727f73 (T043, T044): changes requested for one new P2 in the preview listener.\n\n- **Earlier findings:** the six code findings from the 3f53854 review are fixed on reading, each with a new or extended test.\n- **Test evidence:** the attempt record holds lint only. The worker's correction log shows 39/39 and 31/31 targeted tests passing.\n- **What I ran:** no test suite. In-memory probes of the listener (every byte value in headers, URL and Host, plus client and upstream aborts) found no crash. One probe found the P2.\n- **Current upstream:** the commit merges cleanly with `work/hyper` (a4c826c, which now has the control server). The composed server was not run, and the full check is left to the host.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T043 · src/hyper-preview-server.mjs:101-104 (also 156, 175-179)",
+              "message": "A refused WebSocket upgrade can leave a socket that nothing closes, and `close()` then never resolves.\n- **Reproduced:** connect with `net.connect({ allowHalfOpen: true })`, send `GET / HTTP/1.1` with `Host: nothing.example`, `Connection: Upgrade` and `Upgrade: websocket`, read the 404 and send no FIN. `server.close()` was still pending after 3 s and resolved only when the client left. No registered preview or known host is needed.\n- **Cause:** `http.Server` sockets allow half-open, so `socket.end()` only sends FIN. The 404 path returns before `track()`. Server timeouts and `closeAllConnections()` do not reach upgraded sockets (checked on a plain server with 200 ms timeouts).\n- **Impact:** anyone on the public listener can pile up sockets in the orchestrator process and keep `dispose()` pending. The control server on `work/hyper` awaits it at shutdown, so `gusta hyper stop` would wait until systemd kills the process. The services created before previews would never be disposed and `server.json` would stay (read from the code, not run).\n- **Fix:** destroy the socket once the reply is flushed: `socket.end(data, () => socket.destroy())` in `refuseSocket`, and `pipeline(answer, socket, () => socket.destroy())` for the upstream's refusal. Both patterns let `close()` resolve in a standalone probe. Add a test with an `allowHalfOpen` client that asserts `close()` resolves."
+            },
+            {
+              "priority": "P3",
+              "where": "T043/T044 · planning gaps (HYPER-6, HYPER-13)",
+              "message": "Hand these to gusta-create-task or gusta-update-ssot. No change is needed in this unit.\n1. HYPER-6 says the room is told when the limit stops a preview. Only a `closed` event with reason `limit` is appended, and I found no open task that turns it into a message or notice.\n2. HYPER-6 keeps a preview open until its branch or comparison is closed. Nothing closes a branch preview, or removes its worktree, when the branch is deleted or landed.\n3. A variant whose server never becomes ready posts no `preview-failed` notice (recorded in the T044 limits). Decide whether HYPER-13 covers it."
+            }
+          ],
+          "commit": "4727f7369350e4f15fba057cd93baec1cdadb4b6",
+          "baseCommit": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
+          "submissionId": "9304d993-59aa-44a5-880c-6f55b89ab6b8",
+          "createdAt": "2026-12-22T14:45:09.266Z",
+          "finishedAt": "2026-12-22T14:55:42.346Z"
+        }
+      }
+    },
+    {
+      "sequence": 486,
+      "at": "2026-12-22T14:55:42.360Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "05531027-c7e2-45dc-b9a9-608ff29e37ce",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:45:09.504Z",
+          "finishedAt": "2026-12-22T14:55:42.360Z",
+          "error": null,
+          "summary": "4727f73 (T043, T044): changes requested for one new P2 in the preview listener.\n\n- **Earlier findings:** the six code findings from the 3f53854 review are fixed on reading, each with a new or extended test.\n- **Test evidence:** the attempt record holds lint only. The worker's correction log shows 39/39 and 31/31 targeted tests passing.\n- **What I ran:** no test suite. In-memory probes of the listener (every byte value in headers, URL and Host, plus client and upstream aborts) found no crash. One probe found the P2.\n- **Current upstream:** the commit merges cleanly with `work/hyper` (a4c826c, which now has the control server). The composed server was not run, and the full check is left to the host."
+        }
+      }
+    },
+    {
+      "sequence": 487,
+      "at": "2026-12-22T14:55:42.393Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-5",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "8b40a5b7-86c3-4f9e-ab17-3ebb1f9f912d",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "3f53854 (T043, T044): changes requested.\n\n- **What holds on reading:** host and path routing, cookie stripping, the preview limit and the main CLI flow.\n- **What needs fixing:** the public listener has two paths to an uncaught exception that would take down the whole orchestrator. Restarting a branch preview can fail for good on a modified worktree. Variant and sketch preview failures never reach the room.\n- **Test evidence:** the attempt's recorded verification is lint only. The task results report targeted tests passing (T043: 17; T044: 57 + 21), with the CLI and sources tested only against a fake orchestrator.\n- **What I ran:** no test suite. I probed the listener and the registry in memory on Node 26.15.1.\n- **Accepted as is:** keeping the log tail out of the failure notice matches the HYPER rule that no credential goes into a notice.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T043 · src/hyper-preview-server.mjs:153",
+                "message": "`onUpgrade` calls `req.headers.upgrade.toLowerCase()` without a guard, before `find()`.\n- **Trigger:** an unauthenticated `GET` with more than 1000 short headers ahead of `Connection: Upgrade` and `Upgrade: websocket`. It fits under 16 KB and needs no particular Host or registered preview.\n- **Problem:** where Node silently truncates `req.headers` but still emits 'upgrade', `upgrade` is undefined and the TypeError is uncaught. The listener runs inside the orchestrator, and the T032 lane has no crash handler, so the control plane exits too.\n- **Reproduction limit:** not reproduced here, because Node 26.15.1 answers 431 instead. Node >=20 is supported and CI uses 24. This is the same pattern as ws CVE-2024-37890.\n- **Fix:** use `req.headers.upgrade?.toLowerCase()` and set `server.maxHeadersCount = 0` so no header is silently dropped (`maxHeaderSize` still bounds the request). Add a test that the listener still answers after a padded upgrade request."
+              },
+              {
+                "priority": "P2",
+                "where": "T043 · src/hyper-preview-server.mjs:93-97, 139-146",
+                "message": "An upstream reply with a control byte in the reason phrase (`HTTP/1.1 200 O\\x01K`) crashes the process. Reproduced with bytes 0x01 and 0x7f (uncaughtException `ERR_INVALID_CHAR`).\n- **Cause:** `res.writeHead` stores `statusMessage` before rejecting it, and the catch destroys the upstream. The 'close' handler then calls `refuse()`, whose `writeHead(502, headers)` reuses the bad message and throws outside any try.\n- **Fix:** do not forward the upstream reason (`res.writeHead(answer.statusCode, headers)`), or pass an explicit reason in `refuse`. Add this case beside the status 099 test."
+              },
+              {
+                "priority": "P2",
+                "where": "T044 · src/hyper-preview-cli.mjs:41",
+                "message": "Reusing the preview worktree runs `git checkout --detach <tip>` and ignores local changes (found by reading; not run).\n- **Trigger:** the serve command has to install dependencies there, and installers and dev servers rewrite tracked files (`package-lock.json`, `next-env.d.ts`). Then the branch changes one of those files.\n- **Problem:** every later `start` fails with 'local changes would be overwritten'. Nothing cleans or removes the worktree, and the previously working preview has already been stopped and withdrawn. Edits to files the new tip did not change are carried into the served screen.\n- **Fix:** the tree is GUSTA's own throwaway, so use `checkout --force --detach` (untracked `node_modules` stays). Add a test that edits a tracked file in the preview tree, commits a change to it on the branch and starts again."
+              },
+              {
+                "priority": "P2",
+                "where": "T044 · src/hyper-preview-sources.mjs:27-32",
+                "message": "HYPER-13 requires a notice with the reason when a preview fails to start, but `previewFields` only puts `previewError` into the command's JSON.\n- **Trigger:** an orchestrator is running and a served variant or sketch cannot be registered (server only on `::1`, no preview host name).\n- **Problem:** no `previews.failed` event is sent, so the room gets no `preview-failed` notice. Only `preview start` calls `announceFailure`.\n- **Fix:** announce from this catch too (name and reason, no address), ignoring errors from the announcement itself. Skip projects the server does not hold if that would be noise. Assert the `failed` body in the sketch refusal test."
+              },
+              {
+                "priority": "P3",
+                "where": "T043 · src/hyper-previews.mjs:124-139",
+                "message": "`open` runs `prune()` before looking up the same project, kind and name.\n- **Trigger:** `ab serve --restart`, or `preview start` again (it stops the old pid first).\n- **Problem:** the old entry is removed as `closed: gone` and reopened with a new id and a recomputed label. In an in-memory replay, `a-b--shop-2` became `a-b--shop` after the colliding preview was closed, although HYPER-6 keeps the address stable.\n- **Fix:** set the same-identity entry aside before pruning, and test a restart with a dead `stop.pid`."
+              },
+              {
+                "priority": "P3",
+                "where": "T043 · src/hyper-preview-server.mjs:84",
+                "message": "The `Location` rewrite consumes only one slash, so `http://localhost:<port>//evil.example/x` becomes the protocol-relative `//evil.example/x`. A local redirect then leaves the preview, for example a trailing-slash redirect of a `//host` path.\n- **Fix:** consume every leading slash and backslash (`(?=[/?#]|$)[/\\\\]*`) and add the case to the header test."
+              },
+              {
+                "priority": "P3",
+                "where": "T043/T044 · planning gaps (src/hyper-previews.mjs:25-29, src/hyper-preview-server.mjs:46-51)",
+                "message": "These follow the task notes or acceptance, so hand them to gusta-update-ssot or gusta-create-task rather than changing them in this unit.\n1. The registry connects to 127.0.0.1 only, while `vibe ab serve` counts a `::1`-only dev server as ready. Those variants get `preview: null`.\n2. A previewed app's own `/api/` and `/local/` paths return 404, so full-stack previews break.\n3. Without a public base, `<label>.<private host>` needs subdomain DNS that the owner's private network may not provide."
+              }
+            ],
+            "commit": "3f53854c4c18a7621da7fec3e234fc03f9e74709",
+            "baseCommit": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
+            "submissionId": "c624816b-5cc1-4cca-852f-74346d22c32e",
+            "createdAt": "2026-12-22T14:30:33.753Z",
+            "finishedAt": "2026-12-22T14:40:33.833Z",
+            "invalidatedAt": "2026-12-22T14:40:33.876Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "f23e66e2-1aa1-498c-8186-b88253a055b7",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "4727f73 (T043, T044): changes requested for one new P2 in the preview listener.\n\n- **Earlier findings:** the six code findings from the 3f53854 review are fixed on reading, each with a new or extended test.\n- **Test evidence:** the attempt record holds lint only. The worker's correction log shows 39/39 and 31/31 targeted tests passing.\n- **What I ran:** no test suite. In-memory probes of the listener (every byte value in headers, URL and Host, plus client and upstream aborts) found no crash. One probe found the P2.\n- **Current upstream:** the commit merges cleanly with `work/hyper` (a4c826c, which now has the control server). The composed server was not run, and the full check is left to the host.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T043 · src/hyper-preview-server.mjs:101-104 (also 156, 175-179)",
+                "message": "A refused WebSocket upgrade can leave a socket that nothing closes, and `close()` then never resolves.\n- **Reproduced:** connect with `net.connect({ allowHalfOpen: true })`, send `GET / HTTP/1.1` with `Host: nothing.example`, `Connection: Upgrade` and `Upgrade: websocket`, read the 404 and send no FIN. `server.close()` was still pending after 3 s and resolved only when the client left. No registered preview or known host is needed.\n- **Cause:** `http.Server` sockets allow half-open, so `socket.end()` only sends FIN. The 404 path returns before `track()`. Server timeouts and `closeAllConnections()` do not reach upgraded sockets (checked on a plain server with 200 ms timeouts).\n- **Impact:** anyone on the public listener can pile up sockets in the orchestrator process and keep `dispose()` pending. The control server on `work/hyper` awaits it at shutdown, so `gusta hyper stop` would wait until systemd kills the process. The services created before previews would never be disposed and `server.json` would stay (read from the code, not run).\n- **Fix:** destroy the socket once the reply is flushed: `socket.end(data, () => socket.destroy())` in `refuseSocket`, and `pipeline(answer, socket, () => socket.destroy())` for the upstream's refusal. Both patterns let `close()` resolve in a standalone probe. Add a test with an `allowHalfOpen` client that asserts `close()` resolves."
+              },
+              {
+                "priority": "P3",
+                "where": "T043/T044 · planning gaps (HYPER-6, HYPER-13)",
+                "message": "Hand these to gusta-create-task or gusta-update-ssot. No change is needed in this unit.\n1. HYPER-6 says the room is told when the limit stops a preview. Only a `closed` event with reason `limit` is appended, and I found no open task that turns it into a message or notice.\n2. HYPER-6 keeps a preview open until its branch or comparison is closed. Nothing closes a branch preview, or removes its worktree, when the branch is deleted or landed.\n3. A variant whose server never becomes ready posts no `preview-failed` notice (recorded in the T044 limits). Decide whether HYPER-13 covers it."
+              }
+            ],
+            "commit": "4727f7369350e4f15fba057cd93baec1cdadb4b6",
+            "baseCommit": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
+            "submissionId": "9304d993-59aa-44a5-880c-6f55b89ab6b8",
+            "createdAt": "2026-12-22T14:45:09.266Z",
+            "finishedAt": "2026-12-22T14:55:42.346Z",
+            "invalidatedAt": "2026-12-22T14:55:42.393Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 488,
+      "at": "2026-12-22T14:55:42.517Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "77cd2510-5620-4ae8-a8b2-8ea4075a53cb",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:55:42.517Z"
+        }
+      }
+    },
+    {
+      "sequence": 489,
+      "at": "2026-12-22T14:55:42.533Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "77cd2510-5620-4ae8-a8b2-8ea4075a53cb",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T14:55:42.517Z"
+        }
+      }
+    },
+    {
+      "sequence": 490,
+      "at": "2026-12-22T14:55:42.940Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "c4de8286-26ff-4440-b48e-21c86c66feb4",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+          "status": "reviewing",
+          "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+          "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+          "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+          "createdAt": "2026-12-22T14:55:42.940Z"
+        }
+      }
+    },
+    {
+      "sequence": 491,
+      "at": "2026-12-22T14:55:43.213Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d112805e-e8d6-4f3f-b7e5-bcb6b77ec754",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:55:43.213Z"
+        }
+      }
+    },
+    {
+      "sequence": 492,
+      "at": "2026-12-22T14:55:43.232Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d112805e-e8d6-4f3f-b7e5-bcb6b77ec754",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:55:43.213Z"
+        }
+      }
+    },
+    {
+      "sequence": 493,
+      "at": "2026-12-22T14:56:22.396Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+        "review": {
+          "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/work-scout.mjs:42, src/vibe-ab.mjs:255",
+              "message": "T046/T045: `sessionRoute` returns `account`, but both launchers drop it. `executeAgentAdapter` then finds no `job.route.account` or `job.account` and runs on `default`.\n\n**Reproduce:** exclude `claude/default` (or let it hit its limit), register `claude/backup`, then run `work scout` or `vibe ab`. The route picks backup, but the session runs on default.\n\n**Impact:** an account the owner excluded is still used, and a limited one is retried. This breaks T046 AC3, ARCH-16 and T045's per-spawn environment criterion. The result names only vibe-ab; scout is not mentioned.\n\n**Fix:** carry `route.account` into each job for variant, scaffold and scout, and add a test for each. Widen the touches through planning if needed.\n\n**Related:** the explicit `--provider` probe (`src/vibe.mjs:846`) and the terminal chat (`src/tui-chat.mjs:18`) never route an account, so they also use an excluded default. Fix these or hand them to planning."
+            },
+            {
+              "priority": "P2",
+              "where": "src/loop-control.mjs:18 (callers src/vibe-loop.mjs:1694,1799; src/work-runner.mjs:440)",
+              "message": "T046 AC4: the event's `project` is `projectId(root)`, and in a loop `root` is the session's linked worktree. The registry only holds the primary checkout, so `switched()` in `src/hyper-accounts-view.mjs` answers 400 and the caller swallows it.\n\n**Reproduced:** this worktree hashes to `c65601b53f91` and the main checkout to `aa75d4f4316d`.\n\n**Impact:** a loop started from a room runs in a dedicated worktree, so its switches produce no `accounts` event.\n\n**Fix:** resolve the primary checkout before hashing, as `projectPaths` in `src/project-registry.mjs` does. Add a case that announces from a linked worktree and resolves against the registered project."
+            },
+            {
+              "priority": "P2",
+              "where": "src/loop-control.mjs:13-19",
+              "message": "T046: a change of tool is reported as an account switch, with `from` taken from the other tool's account.\n\n**Reproduced:** `claude[work]` followed by `codex` sends `{tool:'codex', from:'work', to:'default'}`.\n\n**Impact:** in a loop whose task `run:` lines alternate tools, the owner gets `account-switch` notices for switches that never happened.\n\n**Fix:** emit only when the same tool changes label, or define with planning how a cross-tool fallback is reported. Add that case."
+            },
+            {
+              "priority": "P2",
+              "where": "src/tui-coordinator.mjs:208-209, src/embedded-chat.mjs:17",
+              "message": "T046 AC1 / ARCH-16: chat turns never call `recordLimit` or `recordUsage`. A usage limit only throws 'could not finish'.\n\n**Reproduce:** with two Claude accounts, hit account A's limit in a project chat and send again. `selectRoute` has no new record, picks A again and fails again, although B has quota. This lasts until some loop or worker happens to record the limit.\n\n**Fix:** in the chat path, classify the failure (`classifyFailure`) and record it with the account, and record `rate_limit_event` usage. Test that the next turn moves to B.\n\n**Planning gap:** the lobby folder has no clone, and the T046 notes say it never writes project limit files. Planning has to decide where lobby limits are kept."
+            },
+            {
+              "priority": "P2",
+              "where": "src/editor-chat.mjs:98-101, src/work-providers.mjs:104-117",
+              "message": "T046 regression: once any account is registered (even for another tool), each editor or room chat turn goes through `sessionRoute` with the user's chosen tool. That now enforces the `agents` tool list and the catalog status on the coordinator.\n\n**Reproduce:** set `agents=claude`, open a Codex chat and register a second Claude account. Every message fails with 'no tool can run', where it worked before.\n\n**Fix:** within the chosen tool, pick only the account (exclusions, limits, switch rule) and do not reject the tool. Add an editor-chat case with a coordinator outside the tool list."
+            },
+            {
+              "priority": "P3",
+              "where": "src/agent-route.mjs:16",
+              "message": "T046: once accounts exist, `routeLabel` compares `codex/m@high` with `codex[default]/m@high`. Every unit that followed its recommendation is then reported as moved (`codex/m@high → codex[default]/m@high`, reproduced). Compare without the account."
+            },
+            {
+              "priority": "P3",
+              "where": "src/editor-chat.mjs:100, src/hyper-lobby.mjs:57-65",
+              "message": "T046: every chat message now re-probes the CLIs. Editor chat runs `inspectProviders` plus the full per-account catalog. The lobby runs `readSetup` even with no accounts, plus a second catalog when accounts exist. Cache the catalog per conversation and re-read only limits and usage each turn."
+            },
+            {
+              "priority": "P3",
+              "where": "src/accounts.mjs:61-63",
+              "message": "T045: once any account is registered, the owner's own `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is removed from `default` sessions and probes, even for the other tool. A regular sign-in stored there then looks signed out. This follows the impl note but conflicts with 'behaves as before'. Ask planning whether to strip only managed profile folders, which the code already detects."
+            },
+            {
+              "priority": "P3",
+              "where": "src/vibe-loop.mjs:879,1777; src/work-runner.mjs:402",
+              "message": "T046 / ARCH-16: limit-wait and limit-stop records drop `account`. The login inbox line names only the tool and is added once per tool. The owner cannot tell which account is limited or needs sign-in. Include the label and key `loginParked` by tool and account."
+            },
+            {
+              "priority": "P3",
+              "where": "skills/gusta-config/SKILL.md:26, src/tui-coordinator.mjs:23",
+              "message": "T046: the instructions sessions follow to save a policy never mention `--exclude-account`. A request to stop using an account is likely to be saved without the exclusion. These are outside the T046 scope, and T050 does not cover skills, so hand this to planning."
+            }
+          ],
+          "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+          "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+          "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+          "createdAt": "2026-12-22T14:50:23.931Z",
+          "finishedAt": "2026-12-22T14:56:22.396Z"
+        }
+      }
+    },
+    {
+      "sequence": 494,
+      "at": "2026-12-22T14:56:22.413Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "d515c10a-ed3e-4ff2-9e46-82268a53bd16",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:50:24.177Z",
+          "finishedAt": "2026-12-22T14:56:22.413Z",
+          "error": null,
+          "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host."
+        }
+      }
+    },
+    {
+      "sequence": 495,
+      "at": "2026-12-22T14:56:22.440Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2",
+        "contributors": [
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-1",
+          "8c273ff9-f904-4e6f-87f9-780d61c210ba/worker-2"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "9790a1d4-f447-41ed-82e1-458c96c07d2f",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T045's registry, CLI and per-spawn environment work, as do the main loop's account choice and limit records. T046 is not ready: scouts and A/B sessions ignore the chosen account, switch events are lost or wrong, and chat sessions never record limits.\n\n**Evidence:** I reviewed the diff and code at 57808b2. I ran a small in-memory check for the switch payload, report label and project ID. I ran no test suites. The worker's 80 + 6 cases do not cover the account paths in work-runner, scout or A/B, and the full gate is still with the coordinator host.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-scout.mjs:42, src/vibe-ab.mjs:255",
+                "message": "T046/T045: `sessionRoute` returns `account`, but both launchers drop it. `executeAgentAdapter` then finds no `job.route.account` or `job.account` and runs on `default`.\n\n**Reproduce:** exclude `claude/default` (or let it hit its limit), register `claude/backup`, then run `work scout` or `vibe ab`. The route picks backup, but the session runs on default.\n\n**Impact:** an account the owner excluded is still used, and a limited one is retried. This breaks T046 AC3, ARCH-16 and T045's per-spawn environment criterion. The result names only vibe-ab; scout is not mentioned.\n\n**Fix:** carry `route.account` into each job for variant, scaffold and scout, and add a test for each. Widen the touches through planning if needed.\n\n**Related:** the explicit `--provider` probe (`src/vibe.mjs:846`) and the terminal chat (`src/tui-chat.mjs:18`) never route an account, so they also use an excluded default. Fix these or hand them to planning."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:18 (callers src/vibe-loop.mjs:1694,1799; src/work-runner.mjs:440)",
+                "message": "T046 AC4: the event's `project` is `projectId(root)`, and in a loop `root` is the session's linked worktree. The registry only holds the primary checkout, so `switched()` in `src/hyper-accounts-view.mjs` answers 400 and the caller swallows it.\n\n**Reproduced:** this worktree hashes to `c65601b53f91` and the main checkout to `aa75d4f4316d`.\n\n**Impact:** a loop started from a room runs in a dedicated worktree, so its switches produce no `accounts` event.\n\n**Fix:** resolve the primary checkout before hashing, as `projectPaths` in `src/project-registry.mjs` does. Add a case that announces from a linked worktree and resolves against the registered project."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:13-19",
+                "message": "T046: a change of tool is reported as an account switch, with `from` taken from the other tool's account.\n\n**Reproduced:** `claude[work]` followed by `codex` sends `{tool:'codex', from:'work', to:'default'}`.\n\n**Impact:** in a loop whose task `run:` lines alternate tools, the owner gets `account-switch` notices for switches that never happened.\n\n**Fix:** emit only when the same tool changes label, or define with planning how a cross-tool fallback is reported. Add that case."
+              },
+              {
+                "priority": "P2",
+                "where": "src/tui-coordinator.mjs:208-209, src/embedded-chat.mjs:17",
+                "message": "T046 AC1 / ARCH-16: chat turns never call `recordLimit` or `recordUsage`. A usage limit only throws 'could not finish'.\n\n**Reproduce:** with two Claude accounts, hit account A's limit in a project chat and send again. `selectRoute` has no new record, picks A again and fails again, although B has quota. This lasts until some loop or worker happens to record the limit.\n\n**Fix:** in the chat path, classify the failure (`classifyFailure`) and record it with the account, and record `rate_limit_event` usage. Test that the next turn moves to B.\n\n**Planning gap:** the lobby folder has no clone, and the T046 notes say it never writes project limit files. Planning has to decide where lobby limits are kept."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:98-101, src/work-providers.mjs:104-117",
+                "message": "T046 regression: once any account is registered (even for another tool), each editor or room chat turn goes through `sessionRoute` with the user's chosen tool. That now enforces the `agents` tool list and the catalog status on the coordinator.\n\n**Reproduce:** set `agents=claude`, open a Codex chat and register a second Claude account. Every message fails with 'no tool can run', where it worked before.\n\n**Fix:** within the chosen tool, pick only the account (exclusions, limits, switch rule) and do not reject the tool. Add an editor-chat case with a coordinator outside the tool list."
+              },
+              {
+                "priority": "P3",
+                "where": "src/agent-route.mjs:16",
+                "message": "T046: once accounts exist, `routeLabel` compares `codex/m@high` with `codex[default]/m@high`. Every unit that followed its recommendation is then reported as moved (`codex/m@high → codex[default]/m@high`, reproduced). Compare without the account."
+              },
+              {
+                "priority": "P3",
+                "where": "src/editor-chat.mjs:100, src/hyper-lobby.mjs:57-65",
+                "message": "T046: every chat message now re-probes the CLIs. Editor chat runs `inspectProviders` plus the full per-account catalog. The lobby runs `readSetup` even with no accounts, plus a second catalog when accounts exist. Cache the catalog per conversation and re-read only limits and usage each turn."
+              },
+              {
+                "priority": "P3",
+                "where": "src/accounts.mjs:61-63",
+                "message": "T045: once any account is registered, the owner's own `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is removed from `default` sessions and probes, even for the other tool. A regular sign-in stored there then looks signed out. This follows the impl note but conflicts with 'behaves as before'. Ask planning whether to strip only managed profile folders, which the code already detects."
+              },
+              {
+                "priority": "P3",
+                "where": "src/vibe-loop.mjs:879,1777; src/work-runner.mjs:402",
+                "message": "T046 / ARCH-16: limit-wait and limit-stop records drop `account`. The login inbox line names only the tool and is added once per tool. The owner cannot tell which account is limited or needs sign-in. Include the label and key `loginParked` by tool and account."
+              },
+              {
+                "priority": "P3",
+                "where": "skills/gusta-config/SKILL.md:26, src/tui-coordinator.mjs:23",
+                "message": "T046: the instructions sessions follow to save a policy never mention `--exclude-account`. A request to stop using an account is likely to be saved without the exclusion. These are outside the T046 scope, and T050 does not cover skills, so hand this to planning."
+              }
+            ],
+            "commit": "57808b2a91a787503c38b855f58e094dc1e47bb1",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "649a038e-10da-4733-91d2-ee7e3676a1ea",
+            "createdAt": "2026-12-22T14:50:23.931Z",
+            "finishedAt": "2026-12-22T14:56:22.396Z",
+            "invalidatedAt": "2026-12-22T14:56:22.440Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 496,
+      "at": "2026-12-22T14:56:22.560Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7bb30839-054e-4584-b7ca-88d9765fb9af",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:56:22.560Z"
+        }
+      }
+    },
+    {
+      "sequence": 497,
+      "at": "2026-12-22T14:56:22.579Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7bb30839-054e-4584-b7ca-88d9765fb9af",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-22T14:56:22.560Z"
+        }
+      }
+    },
+    {
+      "sequence": 498,
+      "at": "2026-12-22T14:58:54.329Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 499,
+      "at": "2026-12-22T14:58:54.504Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 500,
+      "at": "2026-12-22T14:58:54.534Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 501,
+      "at": "2026-12-22T14:58:54.910Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+        "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+        "submittedAt": "2026-12-22T14:58:54.910Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1271 changed lines (limit 300)",
+            "outside touches: test/helpers/fake-hyper.mjs test/hyper-preview-cli.test.mjs test/hyper-preview-server.test.mjs test/hyper-previews.test.mjs test/vibe-ab.test.mjs",
+            "review paths: src/hyper-preview-server.mjs",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 1271,
+          "files": 12
+        },
+        "steps": [
+          {
+            "taskId": "T043",
+            "commit": "09fb9716609b7936fb215144841fcdb3874153e0",
+            "at": "2026-12-22T14:22:01.063Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:22:00.901Z",
+                "finishedAt": "2026-12-22T14:22:00.990Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T044",
+            "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+            "at": "2026-12-22T14:58:54.819Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T14:58:54.622Z",
+                "finishedAt": "2026-12-22T14:58:54.716Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T14:58:54.622Z",
+            "finishedAt": "2026-12-22T14:58:54.716Z"
+          }
+        ],
+        "verifiedCommit": "e93e1219e4566354666ac61c47bcb7601b2b2d45"
+      }
+    },
+    {
+      "sequence": 502,
+      "at": "2026-12-22T14:58:54.941Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "77cd2510-5620-4ae8-a8b2-8ea4075a53cb",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:55:42.517Z",
+          "finishedAt": "2026-12-22T14:58:54.941Z",
+          "error": null,
+          "summary": "2차 리뷰의 P2를 고쳤습니다. P3 기획 공백 3건은 지적대로 코드를 바꾸지 않고 태스크 `limits`에 남겼습니다.\n\n**고친 것 (T043)**\n- 거절된 WebSocket 업그레이드의 소켓을 응답을 다 보낸 뒤 바로 없앱니다. 상대가 연결을 닫지 않아도 소켓이 쌓이지 않고, 서버 종료가 멈추지 않습니다.\n- 미리보기 서버가 업그레이드를 거절한 경우와 연결된 터널을 먼저 끝낸 경우에도 똑같이 처리합니다.\n\n**검증**\n- `vibe check --tier task`에서 lint와 미리보기 서버·등록부 테스트 22개가 통과했습니다.\n- 연결을 닫지 않는 클라이언트로 세 경로를 확인하는 테스트를 추가했습니다. 수정을 하나씩 빼 보니 404 거절과 미리보기 서버의 거절은 테스트가 실패했습니다. 터널 경로는 수정이 없어도 통과하므로, 거기 넣은 처리는 안전장치입니다.\n- T044 코드는 바꾸지 않아 해당 테스트를 다시 돌리지 않았습니다.\n- `npm run check`는 최종 관문 몫이라 실행하지 않았습니다. 실제 제어 서버와 합친 종료 동작도 확인하지 않았습니다.\n\n**기획에서 정할 것**\n- 한도 초과로 미리보기가 멈췄을 때 이를 방에 알리는 태스크가 없습니다.\n- 브랜치가 삭제되거나 반영돼도 그 미리보기와 worktree를 정리하는 기능이 없습니다.\n- 서버가 끝내 준비되지 않은 변형도 HYPER-13의 실패 알림 대상인지 정해야 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 503,
+      "at": "2026-12-22T14:58:55.407Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "5a0ebc8a-f857-4921-aa34-37397a536c97",
+          "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+          "status": "reviewing",
+          "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+          "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+          "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+          "createdAt": "2026-12-22T14:58:55.407Z"
+        }
+      }
+    },
+    {
+      "sequence": 504,
+      "at": "2026-12-22T14:58:55.710Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "219e33bd-fdf4-4d65-8fb2-c82fefb0927c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T14:58:55.710Z"
+        }
+      }
+    },
+    {
+      "sequence": 505,
+      "at": "2026-12-22T14:58:55.737Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "219e33bd-fdf4-4d65-8fb2-c82fefb0927c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T14:58:55.710Z"
+        }
+      }
+    },
+    {
+      "sequence": 506,
+      "at": "2026-12-22T14:59:30.933Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 로비 자체 한도와 사용량을 어디에 기록하고, 사용자가 설정한 기본 프로필 경로를 어떻게 처리할까요?"
+      }
+    },
+    {
+      "sequence": 507,
+      "at": "2026-12-22T14:59:30.944Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "7bb30839-054e-4584-b7ca-88d9765fb9af",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:56:22.560Z",
+          "finishedAt": "2026-12-22T14:59:30.944Z",
+          "error": null,
+          "summary": "리뷰 수정으로 scout·A/B·명시적 probe에 선택 계정을 전달하고, 프로젝트 Chat이 한도에 도달하면 다음 계정에서 대화 이력을 이어가도록 했습니다. 계정 전환 이벤트는 동일 도구 안에서만 발생하며 연결된 작업 트리는 등록된 프로젝트로 해석합니다. lint와 관련 테스트 32개가 통과했습니다. 로비 자체 사용량의 저장 위치와 사용자 지정 기본 프로필 경로 처리에는 기획 결정이 필요합니다. 빌드, 통합 검사, 전체 스위트는 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 508,
+      "at": "2026-12-22T15:00:10.710Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "3c15d724-c70a-454e-a32c-0492ec701dfb",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Reviewed T040 and T041 together (both are in commit 8d20621 against 229f55f). The worker log shows `npm --prefix hyper run check` passing (14 tests in 8 files, plus build), though the recorded verification lists only lint.\n\nChanges requested. Approvals are shown without their content (P1). There is also no Stop during a running turn, the composer stays disabled after a mid-turn server restart, long chats leave the controls off-screen, numbered lists renumber, and a failed candidate listing reads as \"Saved 0\".\n\nI ran no suite or browser. I reproduced the restart and history cases with the pure reducer; the other findings come from reading the code.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "hyper/src/chat/Question.tsx:12 (T041)",
+                "message": "The approval card drops `approval.preview`.\n\nReproduce: send `/stop <plan>` or `/reply <plan> <task> <text>`. The engine runs with `inlinePreview: false`, so the `answer` text is empty and the proposal exists only in `approval.preview`. The phone shows only an action and plan name (e.g. `reply · <plan>`) with Approve and Decline. The owner approves without seeing the question, the options, their own reply or the run being stopped.\n\nFix: add `preview` to `Approval` and render it as plain pre-wrapped text in the card, as the editor view does. Do not append the empty assistant bubble for this turn. Add a component test that the preview text is visible before Approve."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Chat.tsx:19, hyper/src/chat/reduce.ts:34-37 (T041)",
+                "message": "There is no way to stop a running turn. Stop exists only in the run band, which needs `room.state === 'locked'` or a `run` frame. A new turn emits no `run` frame until after its `answer`. So during any turn, including the coordinator's Yammy turn, the phone has no Stop. ARCH-13 says \"The same Stop applies during the coordinator's Yammy turn\", and the `interrupt` frame in the T041 notes is never sent.\n\nFix: show Stop while `conversation.active`, in rooms and the lobby, posting `{type:'interrupt'}`. Add a component spec."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/reduce.ts:41-66, hyper/src/app/store.ts:234 (T040, T041)",
+                "message": "A server restart during a turn leaves the composer disabled.\n\nReproduce: the journal keeps a `start` with no `answer`, and each page load replays from id 0. `ready` is ignored and `history` keeps `active`; feeding start, progress, ready, history to `reduceConversation` leaves `active: true`. Both `send` and the composer then refuse, and the lobby has no other way to end the turn.\n\nThe same replay lets old `rooms` events override the fresher `GET /api/rooms` state (a stale `working` stays). A stale Approve button also remains, and the new engine ignores its id silently.\n\nFix: reset turn state (`active`, `partial`, `plan`, `approval`) on `ready`, and do not let replayed room state override the current snapshot. Make sure the owner can still reach a lazily created engine, for example with the Stop above. Add restart-replay specs for the reducer and store."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/theme.css:23,77, hyper/src/chat/Messages.tsx (T040, T041)",
+                "message": "A chat longer than the screen opens at its oldest message, with the composer, Stop and Approve below the fold. Nothing scrolls to new or streamed messages. `.chat-input` cannot stick to the viewport because `.shell` has `overflow-hidden` with only a minimum height: it becomes the sticky container and grows with its content. In the lobby, every notice also sits above the chat. This comes from reading the code and CSS; no browser was run.\n\nFix: use `overflow-x: clip`, or give the message area its own scroll under a fixed-height shell. Follow the newest message while the reader is at the bottom. Verify with a long history at phone width."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/format.tsx:4,31-47 (T041)",
+                "message": "Numbered lists lose their numbers. `1. A`, blank line, `2. B`, blank line, `3. C` (or items split by a code block or explanation) renders as three `<ol>`s that each start at 1, so the owner cannot answer by number. Fences indented inside a list item are not recognized either and show as raw backticks.\n\nFix: keep the source number with `<ol start>` and accept leading whitespace before fences, as `vscode/chat/view/markdown.js` does. Add both cases to the formatter spec."
+              },
+              {
+                "priority": "P2",
+                "where": "hyper/src/chat/Report.tsx:17 (T041)",
+                "message": "When the engine cannot list the saved candidates (for example, the remote is unreachable), the summary is `{saved: [], unavailable: true}` and the Report view says `Saved 0`. `unavailable` is typed in `RunSummary` but never read.\n\nFix: say the candidates could not be listed, as the editor card does, and add a case for it."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/reduce.ts:43-44 (T041)",
+                "message": "A saved turn sends `history {updated: true}` containing only stored turns, and the web replaces its transcript with it. Earlier `/status` or `/monitor` output and engine notices disappear, as would an answer the store did not keep. The editor ignores updated history for display; consider doing the same and appending the `answer`."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/App.tsx:41-70 (T040)",
+                "message": "Opening a room adds no browser history entry, so Android's Back button or gesture leaves the app and loses in-memory drafts. With gesture navigation, the system also takes the screen-edge swipe that the notes ask for. Push an entry per view and close the view on `popstate`."
+              },
+              {
+                "priority": "P3",
+                "where": "hyper/src/chat/Question.tsx:25 (T041)",
+                "message": "The `questions` frame carries `{count, work}`, but only the count is shown, so the owner cannot tell which plan to `/monitor` or `/reply`. Show `work`, and optionally let a tap put `/monitor <work>` in the composer."
+              }
+            ],
+            "commit": "8d20621a0c60c8b9e57af7d92be2a737819c816e",
+            "baseCommit": "229f55fc9e419eb53235d9b29716121f65553555",
+            "submissionId": "92750bc8-5072-4aa5-ac53-6580e060fdf3",
+            "createdAt": "2026-12-22T14:37:06.111Z",
+            "finishedAt": "2026-12-22T14:43:59.126Z",
+            "invalidatedAt": "2026-12-22T14:43:59.162Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "c4de8286-26ff-4440-b48e-21c86c66feb4",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "reviewing",
+            "commit": "a2326f4c154cbceb96c80b53c2677c7d8cb3aded",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "089893b4-f2e4-4c5f-858a-cf37eb98b102",
+            "createdAt": "2026-12-22T14:55:42.940Z",
+            "invalidatedAt": "2026-12-22T15:00:10.710Z",
+            "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 509,
+      "at": "2026-12-22T15:00:10.733Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d112805e-e8d6-4f3f-b7e5-bcb6b77ec754",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:55:43.213Z",
+          "finishedAt": "2026-12-22T15:00:10.733Z",
+          "error": "adapter exited 1: claude 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 510,
+      "at": "2026-12-22T15:00:10.761Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "8b40a5b7-86c3-4f9e-ab17-3ebb1f9f912d",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "3f53854 (T043, T044): changes requested.\n\n- **What holds on reading:** host and path routing, cookie stripping, the preview limit and the main CLI flow.\n- **What needs fixing:** the public listener has two paths to an uncaught exception that would take down the whole orchestrator. Restarting a branch preview can fail for good on a modified worktree. Variant and sketch preview failures never reach the room.\n- **Test evidence:** the attempt's recorded verification is lint only. The task results report targeted tests passing (T043: 17; T044: 57 + 21), with the CLI and sources tested only against a fake orchestrator.\n- **What I ran:** no test suite. I probed the listener and the registry in memory on Node 26.15.1.\n- **Accepted as is:** keeping the log tail out of the failure notice matches the HYPER rule that no credential goes into a notice.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T043 · src/hyper-preview-server.mjs:153",
+                "message": "`onUpgrade` calls `req.headers.upgrade.toLowerCase()` without a guard, before `find()`.\n- **Trigger:** an unauthenticated `GET` with more than 1000 short headers ahead of `Connection: Upgrade` and `Upgrade: websocket`. It fits under 16 KB and needs no particular Host or registered preview.\n- **Problem:** where Node silently truncates `req.headers` but still emits 'upgrade', `upgrade` is undefined and the TypeError is uncaught. The listener runs inside the orchestrator, and the T032 lane has no crash handler, so the control plane exits too.\n- **Reproduction limit:** not reproduced here, because Node 26.15.1 answers 431 instead. Node >=20 is supported and CI uses 24. This is the same pattern as ws CVE-2024-37890.\n- **Fix:** use `req.headers.upgrade?.toLowerCase()` and set `server.maxHeadersCount = 0` so no header is silently dropped (`maxHeaderSize` still bounds the request). Add a test that the listener still answers after a padded upgrade request."
+              },
+              {
+                "priority": "P2",
+                "where": "T043 · src/hyper-preview-server.mjs:93-97, 139-146",
+                "message": "An upstream reply with a control byte in the reason phrase (`HTTP/1.1 200 O\\x01K`) crashes the process. Reproduced with bytes 0x01 and 0x7f (uncaughtException `ERR_INVALID_CHAR`).\n- **Cause:** `res.writeHead` stores `statusMessage` before rejecting it, and the catch destroys the upstream. The 'close' handler then calls `refuse()`, whose `writeHead(502, headers)` reuses the bad message and throws outside any try.\n- **Fix:** do not forward the upstream reason (`res.writeHead(answer.statusCode, headers)`), or pass an explicit reason in `refuse`. Add this case beside the status 099 test."
+              },
+              {
+                "priority": "P2",
+                "where": "T044 · src/hyper-preview-cli.mjs:41",
+                "message": "Reusing the preview worktree runs `git checkout --detach <tip>` and ignores local changes (found by reading; not run).\n- **Trigger:** the serve command has to install dependencies there, and installers and dev servers rewrite tracked files (`package-lock.json`, `next-env.d.ts`). Then the branch changes one of those files.\n- **Problem:** every later `start` fails with 'local changes would be overwritten'. Nothing cleans or removes the worktree, and the previously working preview has already been stopped and withdrawn. Edits to files the new tip did not change are carried into the served screen.\n- **Fix:** the tree is GUSTA's own throwaway, so use `checkout --force --detach` (untracked `node_modules` stays). Add a test that edits a tracked file in the preview tree, commits a change to it on the branch and starts again."
+              },
+              {
+                "priority": "P2",
+                "where": "T044 · src/hyper-preview-sources.mjs:27-32",
+                "message": "HYPER-13 requires a notice with the reason when a preview fails to start, but `previewFields` only puts `previewError` into the command's JSON.\n- **Trigger:** an orchestrator is running and a served variant or sketch cannot be registered (server only on `::1`, no preview host name).\n- **Problem:** no `previews.failed` event is sent, so the room gets no `preview-failed` notice. Only `preview start` calls `announceFailure`.\n- **Fix:** announce from this catch too (name and reason, no address), ignoring errors from the announcement itself. Skip projects the server does not hold if that would be noise. Assert the `failed` body in the sketch refusal test."
+              },
+              {
+                "priority": "P3",
+                "where": "T043 · src/hyper-previews.mjs:124-139",
+                "message": "`open` runs `prune()` before looking up the same project, kind and name.\n- **Trigger:** `ab serve --restart`, or `preview start` again (it stops the old pid first).\n- **Problem:** the old entry is removed as `closed: gone` and reopened with a new id and a recomputed label. In an in-memory replay, `a-b--shop-2` became `a-b--shop` after the colliding preview was closed, although HYPER-6 keeps the address stable.\n- **Fix:** set the same-identity entry aside before pruning, and test a restart with a dead `stop.pid`."
+              },
+              {
+                "priority": "P3",
+                "where": "T043 · src/hyper-preview-server.mjs:84",
+                "message": "The `Location` rewrite consumes only one slash, so `http://localhost:<port>//evil.example/x` becomes the protocol-relative `//evil.example/x`. A local redirect then leaves the preview, for example a trailing-slash redirect of a `//host` path.\n- **Fix:** consume every leading slash and backslash (`(?=[/?#]|$)[/\\\\]*`) and add the case to the header test."
+              },
+              {
+                "priority": "P3",
+                "where": "T043/T044 · planning gaps (src/hyper-previews.mjs:25-29, src/hyper-preview-server.mjs:46-51)",
+                "message": "These follow the task notes or acceptance, so hand them to gusta-update-ssot or gusta-create-task rather than changing them in this unit.\n1. The registry connects to 127.0.0.1 only, while `vibe ab serve` counts a `::1`-only dev server as ready. Those variants get `preview: null`.\n2. A previewed app's own `/api/` and `/local/` paths return 404, so full-stack previews break.\n3. Without a public base, `<label>.<private host>` needs subdomain DNS that the owner's private network may not provide."
+              }
+            ],
+            "commit": "3f53854c4c18a7621da7fec3e234fc03f9e74709",
+            "baseCommit": "f987a7c323ea4d7ceeec4b5ba56b919cbc1d8369",
+            "submissionId": "c624816b-5cc1-4cca-852f-74346d22c32e",
+            "createdAt": "2026-12-22T14:30:33.753Z",
+            "finishedAt": "2026-12-22T14:40:33.833Z",
+            "invalidatedAt": "2026-12-22T14:40:33.876Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "f23e66e2-1aa1-498c-8186-b88253a055b7",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "4727f73 (T043, T044): changes requested for one new P2 in the preview listener.\n\n- **Earlier findings:** the six code findings from the 3f53854 review are fixed on reading, each with a new or extended test.\n- **Test evidence:** the attempt record holds lint only. The worker's correction log shows 39/39 and 31/31 targeted tests passing.\n- **What I ran:** no test suite. In-memory probes of the listener (every byte value in headers, URL and Host, plus client and upstream aborts) found no crash. One probe found the P2.\n- **Current upstream:** the commit merges cleanly with `work/hyper` (a4c826c, which now has the control server). The composed server was not run, and the full check is left to the host.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T043 · src/hyper-preview-server.mjs:101-104 (also 156, 175-179)",
+                "message": "A refused WebSocket upgrade can leave a socket that nothing closes, and `close()` then never resolves.\n- **Reproduced:** connect with `net.connect({ allowHalfOpen: true })`, send `GET / HTTP/1.1` with `Host: nothing.example`, `Connection: Upgrade` and `Upgrade: websocket`, read the 404 and send no FIN. `server.close()` was still pending after 3 s and resolved only when the client left. No registered preview or known host is needed.\n- **Cause:** `http.Server` sockets allow half-open, so `socket.end()` only sends FIN. The 404 path returns before `track()`. Server timeouts and `closeAllConnections()` do not reach upgraded sockets (checked on a plain server with 200 ms timeouts).\n- **Impact:** anyone on the public listener can pile up sockets in the orchestrator process and keep `dispose()` pending. The control server on `work/hyper` awaits it at shutdown, so `gusta hyper stop` would wait until systemd kills the process. The services created before previews would never be disposed and `server.json` would stay (read from the code, not run).\n- **Fix:** destroy the socket once the reply is flushed: `socket.end(data, () => socket.destroy())` in `refuseSocket`, and `pipeline(answer, socket, () => socket.destroy())` for the upstream's refusal. Both patterns let `close()` resolve in a standalone probe. Add a test with an `allowHalfOpen` client that asserts `close()` resolves."
+              },
+              {
+                "priority": "P3",
+                "where": "T043/T044 · planning gaps (HYPER-6, HYPER-13)",
+                "message": "Hand these to gusta-create-task or gusta-update-ssot. No change is needed in this unit.\n1. HYPER-6 says the room is told when the limit stops a preview. Only a `closed` event with reason `limit` is appended, and I found no open task that turns it into a message or notice.\n2. HYPER-6 keeps a preview open until its branch or comparison is closed. Nothing closes a branch preview, or removes its worktree, when the branch is deleted or landed.\n3. A variant whose server never becomes ready posts no `preview-failed` notice (recorded in the T044 limits). Decide whether HYPER-13 covers it."
+              }
+            ],
+            "commit": "4727f7369350e4f15fba057cd93baec1cdadb4b6",
+            "baseCommit": "20977b9714bd1eb78b6b415fa7d9888188444dbb",
+            "submissionId": "9304d993-59aa-44a5-880c-6f55b89ab6b8",
+            "createdAt": "2026-12-22T14:45:09.266Z",
+            "finishedAt": "2026-12-22T14:55:42.346Z",
+            "invalidatedAt": "2026-12-22T14:55:42.393Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "5a0ebc8a-f857-4921-aa34-37397a536c97",
+            "owner": "8c273ff9-f904-4e6f-87f9-780d61c210ba/reviewer-2",
+            "status": "reviewing",
+            "commit": "e93e1219e4566354666ac61c47bcb7601b2b2d45",
+            "baseCommit": "a4c826c993c4c771a9bcdbdaf8a2c8062066ae3d",
+            "submissionId": "6b19d909-257f-47c8-8c9d-67fabeeafde8",
+            "createdAt": "2026-12-22T14:58:55.407Z",
+            "invalidatedAt": "2026-12-22T15:00:10.761Z",
+            "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 511,
+      "at": "2026-12-22T15:00:10.775Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "219e33bd-fdf4-4d65-8fb2-c82fefb0927c",
+          "runner": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T14:58:55.710Z",
+          "finishedAt": "2026-12-22T15:00:10.775Z",
+          "error": "adapter exited 1: claude 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 512,
+      "at": "2026-12-22T15:00:10.845Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 513,
+      "at": "2026-12-22T15:00:10.936Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released"
+      }
+    },
+    {
+      "sequence": 514,
+      "at": "2026-12-22T15:00:10.962Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 515,
+      "at": "2026-12-22T15:00:11.356Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f15378c5-59df-4be9-86ae-ace59d8dd306",
+      "taskId": "T029",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T15:00:11.356Z"
+      }
+    },
+    {
+      "sequence": 516,
+      "at": "2026-12-22T15:00:11.386Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 517,
+      "at": "2026-12-22T15:00:11.643Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "59d1f1b7-d21d-4d90-bb5e-950039e3f84a",
+      "taskId": "T037",
+      "tasks": [
+        "T036",
+        "T037"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T15:00:11.643Z"
+      }
+    },
+    {
+      "sequence": 518,
+      "at": "2026-12-22T15:00:11.671Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T033",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 519,
+      "at": "2026-12-22T15:00:11.913Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "f33b40b0-3e45-4108-b4d3-ce812ecb6bcd",
+      "taskId": "T033",
+      "tasks": [
+        "T032",
+        "T033"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T15:00:11.913Z"
+      }
+    },
+    {
+      "sequence": 520,
+      "at": "2026-12-22T15:00:11.940Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 521,
+      "at": "2026-12-22T15:00:12.180Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "9111c135-1fba-402f-80c1-ef30aa9f80a1",
+      "taskId": "T034",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T15:00:12.180Z"
+      }
+    },
+    {
+      "sequence": 522,
+      "at": "2026-12-22T15:00:12.206Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 523,
+      "at": "2026-12-22T15:00:12.489Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "7b4630f4-2989-4fe2-a61e-dc14d191922b",
+      "taskId": "T039",
+      "tasks": [
+        "T038",
+        "T039"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T15:00:12.489Z"
+      }
+    },
+    {
+      "sequence": 524,
+      "at": "2026-12-22T15:00:12.503Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.355 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T14:00:19.362Z",
+          "stoppedAt": "2026-12-22T15:00:12.503Z",
+          "dispatched": 54,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+              "role": "worker",
+              "error": "T040: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            },
+            {
+              "attempt": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+              "role": "worker",
+              "error": "T043: 태스크 result에 limits 기록이 필요합니다."
+            },
+            {
+              "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+              "error": "worker retry limit"
+            },
+            {
+              "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+              "role": "reviewer",
+              "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+            },
+            {
+              "attempt": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+              "role": "reviewer",
+              "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]

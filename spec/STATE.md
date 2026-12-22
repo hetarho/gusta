@@ -56,7 +56,7 @@ gusta-registered: true
 | vsux4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:04:12.028Z | [history](work/vsux4.json) |
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
-| hyper | 6 | 22 | 10 | 12 | 0 | 6 | 1 | 2026-12-22T14:50:19.750Z | [history](work/hyper.json) |
+| hyper | 6 | 22 | 10 | 12 | 0 | 4 | 3 | 2026-12-22T15:00:12.729Z | [history](work/hyper.json) |
 
 ## next
 - inspect work board for remaining tasks
