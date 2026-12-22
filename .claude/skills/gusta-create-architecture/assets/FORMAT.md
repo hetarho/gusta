@@ -152,6 +152,13 @@ gusta-kind: format
   - `orchestrator` (`off`|`claude`|`codex`|`agy`|`copilot`|`gemini`|`opencode`, default `off`): terminal coordinator (`agy` is the Antigravity CLI). A skill invocation always keeps its calling session as coordinator. Worker routing uses `agents` independently.
   - `agents` (one-line policy|comma-separated `claude`·`codex`·`agy`, default: a built-in policy): the tools and models of every session gusta starts. A comma list means only those tools, in that order. A sentence is saved with its interpretation (`agents-route`) by `gusta agents policy --set`. Planning writes a task's `run:` from the interpreted tools only. `gusta agents` lists each installed tool's login, models and efforts with a capability score and a cost order, read without a model call.
   - `agents-route` (`-`|`<tools> switch:<1-100|-> text:<digest>`, default `-`): the interpretation of `agents`, written by `gusta agents policy --set`. It routes only while its digest matches `agents`.
+  - Hyper orchestrator server settings. One server covers every project, so it reads them from global settings (`gusta config --global`). A host is a bare host name or IP literal: no scheme, port, path, wildcard or all-interfaces address.
+  - `hyper-bind` (host, default `127.0.0.1`): the address of the control listener.
+  - `hyper-port` (1024–65535, default `4600`): the port of the control listener.
+  - `hyper-hosts` (`-`|comma-separated hosts, default `-`): extra host names the control plane accepts, such as the private network name.
+  - `hyper-preview-port` (1024–65535, default `4601`): the port of the preview listener.
+  - `hyper-preview-base` (`-`|host name, default `-`): the public base host of preview addresses, such as `preview.example.com`. `-` = previews on the private network only.
+  - `hyper-preview-limit` (1–50, default `6`): previews open at once across the server. Past it the longest-idle one stops first.
 
 ## Sessions
 - `vibe loop` owns preflight once, active/report lifecycle, batching, headless fresh sessions, CI wait and stop cleanup. Unit mode (`GUSTA_VIBE_UNIT=1` or gusta-start autopilot unit1) finishes exactly the assigned task, or the one planning slice its recovery asks for (SSOT + gusta-create-task together); untasked SSOT deltas, reviews and ideation are never planned there — `vibe loop` stops with `needs-sketch`. It returns one JSON result: `{kind,id,outcome,pushed,next,agentChecks}`; agentChecks may be empty when no agent acceptance applies. No implementation subagents.
