@@ -22,9 +22,12 @@ The other keys are `hyper-bind`, `hyper-port`, `hyper-preview-port` and `hyper-p
 
 ## 3. Start and pair
 
+First choose the coordinator, a tool you installed and signed in to. Without it, adding a project is refused. The server reads global settings when it starts, so set it before `start`.
+
 In the root folder:
 
 ```sh
+gusta config set --global orchestrator claude
 gusta hyper start
 gusta hyper pair
 ```
@@ -82,13 +85,23 @@ gusta agents accounts remove claude work
 - 사설 네트워크에 연결하고, `127.0.0.1:4600`(제어 평면)으로 넘기는 HTTPS 이름을 만든 뒤 `gusta config set --global hyper-hosts <name>`을 실행합니다.
 - 미리보기를 쓰려면 직접 준비한 도메인·인증서·터널(또는 프록시)로 `*.preview.example.com` 같은 와일드카드 HTTPS 이름을 `127.0.0.1:4601`에 넘기고 `gusta config set --global hyper-preview-base preview.example.com`을 실행합니다.
 
-기본 호스트 이름이 없으면 미리보기 주소는 `hyper-bind`가 가리키는 주소의 `http://<label>.<host>:4601`입니다. 네트워크가 그 이름을 풀 수 있는 곳에서만 열리므로, 기본값인 루프백이면 서버 안에서만 열립니다.
+`hyper-preview-base`를 설정하지 않으면 미리보기 주소는 `hyper-bind`가 가리키는 주소의 `http://<label>.<host>:4601`입니다. 네트워크가 그 이름을 풀 수 있는 곳에서만 열리므로, 기본값인 루프백이면 서버 안에서만 열립니다.
 
 그 밖의 키는 `hyper-bind`, `hyper-port`, `hyper-preview-port`, `hyper-preview-limit`(동시에 열리는 미리보기 6개)이며 모두 전역 설정입니다. 바꾼 뒤에는 `gusta hyper stop`을 실행하고 루트 폴더에서 `gusta hyper start`를 실행하세요.
 
 ### 3. 시작하고 연결하기
 
-루트 폴더에서 `gusta hyper start`를 실행한 뒤 `gusta hyper pair`를 실행합니다. `start`는 제어 주소를 보여 주고, missing 항목이 있으면 거절합니다. systemd 사용자 서비스가 있는 Linux가 필요하며, 다른 환경에서는 `gusta hyper serve`를 터미널에 켜 두세요. `gusta hyper status`로 상태를 봅니다.
+먼저 설치하고 로그인한 도구를 조정자로 정합니다. 정하지 않으면 프로젝트 추가가 거절됩니다. 서버는 시작할 때 전역 설정을 읽으므로 `start`보다 앞에 실행하세요.
+
+루트 폴더에서 다음을 차례로 실행합니다.
+
+```sh
+gusta config set --global orchestrator claude
+gusta hyper start
+gusta hyper pair
+```
+
+`start`는 제어 주소를 보여 주고, missing 항목이 있으면 거절합니다. systemd 사용자 서비스가 있는 Linux가 필요하며, 다른 환경에서는 `gusta hyper serve`를 터미널에 켜 두세요. `gusta hyper status`로 상태를 봅니다.
 
 `pair`가 출력한 코드는 10분 동안 한 번만 쓸 수 있습니다. 휴대폰에서 사설 네트워크의 HTTPS 이름을 열고 입력하세요. `gusta hyper devices`로 연결된 기기를 보고 `gusta hyper devices revoke <id>`로 해제합니다.
 
