@@ -20,6 +20,7 @@ gusta-registered: true
 | id | st |
 |---|---|
 | chat-setup-ux | open@261222 |
+| chat-session-agents | open@261222 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
