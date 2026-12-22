@@ -8,13 +8,15 @@ Choose **Actions → New Project** to create a Git repository under the selected
 
 Open a project and press **F1 → GUSTA: Open Chat**. Pick a tool you’re signed in to and ask your first question. While the coordinator works, chat shows what it is doing and for how long. Press Up and Down in the chat box to recall messages you sent.
 
+For multi-step requests with write access, Chat asks the coordinator to keep a short plan in a private file on the project machine. Expand the current step to see the full list. The percentage counts finished steps. GUSTA also reports integrated tasks and active checks separately. A quiet check shows the time since its last output. If no plan or task count is available, Chat shows activity and time without guessing a percentage. Progress files last for one turn.
+
 ![GUSTA in VS Code with tasks and settings on the left and design choices on the right](https://gusta.haeram.me/assets/img/gusta-vscode.png)
 
 Ask the coordinator in chat to implement tasks. **Tasks** shows what is left and what can start now. **Choices** compares results. **Actions** opens agent, progress and project controls without typing a command. The language menu at the top of chat switches between English (default) and 한국어. You can also use **F1 → GUSTA: Change Language**. VS Code remembers your preference across projects.
 
 ## Find improvements with Yammy
 
-Click **Yammy** next to the coordinator in Chat. If the project has no skills yet, use **Actions → Install skills**.
+Click **Yammy** next to the coordinator in Chat. For a missing skill, choose your coordinator and use **Actions → Install skills** in that chat. Review the project root and installation plan, then retry your message. For Antigravity you can also run `gusta install --agent agy` at the project root.
 
 Your selected **Claude**, **Codex** or **Antigravity (agy)** model coordinates Yammy. Set **Config → agents** for subagents. GUSTA routes research, implementation and independent review using the project's tool order, availability and task recommendations.
 

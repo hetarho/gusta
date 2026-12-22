@@ -89,10 +89,50 @@ const ACTIVITY = {
   running: ['Running a command', '명령을 실행하는 중'], web: ['Checking the web', '웹을 확인하는 중'],
   agent: ['Working with an agent', '에이전트와 작업하는 중'], tool: ['Using a tool', '도구를 쓰는 중'],
 }
-let since = 0, ticker = null
+let since = 0, updated = 0, ticker = null
 function duration(ms) {
   const seconds = Math.max(0, Math.floor(ms / 1000)), minutes = Math.floor(seconds / 60)
   return minutes ? t(minutes + 'm ' + seconds % 60 + 's', minutes + '분 ' + seconds % 60 + '초') : t(seconds + 's', seconds + '초')
+}
+function showPlan() {
+  const { plan, work, check } = state.snapshot || {}
+  $('#turnPlan').hidden = !state.active || !(plan || work || check)
+  $('#planCounts').hidden = !plan && !work
+  $('#planSteps').hidden = !plan
+  $('#planWork').hidden = !work
+  $('#planCheck').hidden = !check
+  if (plan || work) {
+    const total = plan ? plan.steps.length : work.total
+    const done = (plan || work).completed
+    const title = plan ? t('Plan', '작업 계획') : t('Tasks integrated', '태스크 통합')
+    const summary = title + ' · ' + done + '/' + total
+    if ($('#planSummary').textContent !== summary) $('#planSummary').textContent = summary
+    $('#planPercent').textContent = Math.floor(100 * done / total) + '%'
+    $('#planBar').max = total
+    $('#planBar').value = done
+  }
+  if (plan) {
+    $('#planCurrent').textContent = plan.steps[plan.completed] ?? t('Plan complete', '계획 완료')
+    $('#planList').textContent = plan.steps.map((step, index) =>
+      (index < plan.completed ? '✓  ' : index === plan.completed ? '▶  ' : '○  ') + step).join('\n')
+  }
+  if (work) {
+    const counts = [
+      plan && t('Integrated ', '통합 ') + work.completed + '/' + work.total,
+      work.running && t('Running ', '진행 ') + work.running,
+      work.review && t('In review ', '검토 ') + work.review,
+      work.blocked && t('Blocked ', '차단 ') + work.blocked,
+    ].filter(Boolean)
+    $('#planWork').hidden = !counts.length
+    $('#planWork').textContent = counts.join(' · ')
+  }
+  if (check) {
+    const phase = { prepare: t('Setup', '준비'), task: t('Task check', '태스크 검사'), unit: t('Unit check', '단위 검사'),
+      group: t('Group check', '묶음 검사'), batch: t('Final check', '최종 검사'), ci: 'CI' }[check.tier]
+    const output = check.bytes ? t('Output ', '출력 ') + (check.bytes < 1024 ? check.bytes + ' B' : Math.round(check.bytes / 1024) + ' KiB') +
+      t(' · last output ' + duration(check.quiet) + ' ago', ' · 마지막 출력 ' + duration(check.quiet) + ' 전') : t('No output yet', '아직 출력 없음')
+    $('#planCheck').textContent = phase + ' ' + check.index + '/' + check.total + ' · ' + duration(check.elapsed) + ' · ' + output
+  }
 }
 function showWaiting() {
   const words = Object.hasOwn(ACTIVITY, state.activity ?? '') && ACTIVITY[state.activity]
@@ -100,16 +140,24 @@ function showWaiting() {
   // Only the activity is announced. The ticking time stays out of the live region.
   if ($('#waiting .activity').textContent !== label + '…') $('#waiting .activity').textContent = label + '…'
   $('#waiting .elapsed').textContent = ' · ' + duration(Date.now() - since)
+  const quiet = Date.now() - updated
+  $('#turnQuiet').hidden = quiet < 30000
+  if (quiet >= 30000) $('#turnQuiet').textContent = t('Last update ' + duration(quiet) + ' ago', '마지막 업데이트 ' + duration(quiet) + ' 전')
 }
 function trackWaiting(active, elapsed) {
   if (!active) {
     since = 0
+    $('#turnPlan').hidden = $('#turnQuiet').hidden = true
+    $('#planSteps').open = false
+    $('#planList').textContent = $('#planCurrent').textContent = ''
     clearInterval(ticker)
     ticker = null
     return
   }
-  since ||= Date.now() - (Number(elapsed) || 0)
+  since = Date.now() - (Number(elapsed) || 0)
+  updated = Date.now() - (state.updateAge ?? elapsed ?? 0)
   ticker ??= setInterval(showWaiting, 1000)
+  showPlan()
   showWaiting()
 }
 
@@ -297,6 +345,7 @@ function render(next) {
   panel.sync({ gate, reset, changed })
   gallery.sync({ gate, reset, changed })
   if (gate) {
+    trackWaiting(false)
     $('#startup p').textContent = !state.trusted ? t('Trust this folder to use GUSTA.', '이 폴더를 신뢰하면 GUSTA를 사용할 수 있습니다.') : !state.folder ? t('Open a project folder to get started.', '대화할 프로젝트를 열어 주세요.') : t('Connecting to GUSTA…', 'GUSTA에 연결하는 중…')
     $('#action').hidden = !!state.trusted && !!state.folder
     $('#action').textContent = !state.trusted ? t('Manage Workspace Trust', '작업 영역 신뢰 관리') : state.multiple ? t('Choose project', '프로젝트 선택') : t('Open folder', '폴더 열기')
@@ -390,11 +439,17 @@ window.addEventListener('message', event => {
     if (message.type === 'showQuestions') panel.jump(message.work)
     if (message.type === 'completed') panel.completed(message)
   }
-  if (message.type === 'progress' && message.generation === state.generation) {
+  if (state.active && ['progress', 'plan'].includes(message.type) && message.generation === state.generation) {
     const stick = nearEnd()
-    $('#waiting .partial').textContent = message.text
-    state.activity = message.activity
-    if (state.active) showWaiting()
+    updated = Date.now()
+    if (message.type === 'plan') {
+      state.snapshot = message.snapshot
+      showPlan()
+    } else {
+      $('#waiting .partial').textContent = message.text
+      state.activity = message.activity
+    }
+    showWaiting()
     if (stick) scrollEnd()
   }
 })

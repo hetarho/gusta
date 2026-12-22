@@ -89,7 +89,19 @@
         </div>
       </div>
       <div id="thread" role="log" aria-label="Message" data-ko-label="메시지"></div>
-      <div id="waiting" hidden><strong></strong><div class="partial"></div><small><span class="activity" role="status">Waiting for a response…</span><span class="elapsed" aria-hidden="true"></span></small></div>
+      <div id="waiting" hidden><strong></strong><div class="partial"></div>
+        <section id="turnPlan" hidden>
+          <div id="planCounts" hidden>
+            <div class="row"><span id="planSummary" role="status"></span><b id="planPercent"></b></div>
+            <progress id="planBar" aria-labelledby="planSummary"></progress>
+          </div>
+          <details id="planSteps" hidden><summary id="planCurrent"></summary><div id="planList"></div></details>
+          <div id="planWork" hidden></div>
+          <div id="planCheck" hidden></div>
+        </section>
+        <small><span class="activity" role="status">Waiting for a response…</span><span class="elapsed" aria-hidden="true"></span></small>
+        <div id="turnQuiet" hidden></div>
+      </div>
     </section>
     <div id="notice" role="alert" hidden></div>
     <button id="offlineInstall" data-ko="CLI 전역 설치" hidden>Install global CLI</button><button id="reconnect" class="primary" hidden data-ko="새로 연결">Reconnect</button>

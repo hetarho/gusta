@@ -28,15 +28,17 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
-    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, cli: null })
+    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, cli: null })
   let state = blank()
+  let updatedAt = 0
 
   function render() {
     if (disposed) return
     const base = { type: 'state', language: language.value, trusted: workspace.isTrusted, multiple: folders().length > 1,
       folder: folder?.name ?? null, remote: folder?.uri.scheme === 'vscode-remote', generation }
     // Elapsed time, not a clock reading: a remote extension host's clock may differ from the view's.
-    post(base.trusted && folder ? { ...base, ...state, elapsed: state.active ? Date.now() - state.startedAt : 0 } : base)
+    post(base.trusted && folder ? { ...base, ...state, elapsed: state.active ? Date.now() - state.startedAt : 0,
+      updateAge: state.active ? Date.now() - updatedAt : 0 } : base)
   }
   function append(who, text, error = false) {
     if (!text) return
@@ -108,7 +110,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.speaker = event.speaker || 'GUSTA'
         state.partial = ''
         state.activity = ''
-        state.startedAt = Date.now()
+        state.snapshot = null
+        state.startedAt = updatedAt = Date.now()
         if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
           append('GUSTA', state.approval.preview)
           append('user', event.text === '/approve' ? t('Approved', '실행 승인') : t('Cancelled', '제안 취소'))
@@ -118,14 +121,22 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         } else append('user', event.text)
         state.approval = null
         break
+      case 'plan':
+        if (!state.active) return
+        state.snapshot = protocol.turnProgress(event.snapshot)
+        updatedAt = Date.now()
+        post({ type: 'plan', generation, snapshot: state.snapshot })
+        return
       case 'progress':
         if (!state.active) return
+        updatedAt = Date.now()
         state.partial = event.text
         state.activity = activities.includes(event.activity) ? event.activity : ''
         post({ type: 'progress', generation, text: event.text, activity: state.activity })
         return
       case 'answer':
         state.active = false
+        state.snapshot = null
         state.partial = ''
         state.activity = ''
         state.approval = event.approval
@@ -144,6 +155,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.questions = null
         state.connection = 'offline'
         state.active = false
+        state.snapshot = null
         state.partial = ''
         state.activity = ''
         state.approval = null

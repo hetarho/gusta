@@ -66,6 +66,19 @@ code {padding:1px 3px}
 #waiting small,.hint {color:var(--dim);font-size:.88em}
 #waiting small:before {content:"";width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;background:var(--accent);animation:pulse 1.4s ease-in-out infinite alternate}
 #waiting .elapsed {font-variant-numeric:tabular-nums}
+#waiting {white-space:normal}
+#waiting .partial,#planList {white-space:pre-wrap}
+#turnPlan {margin:8px 0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--inset);font-variant-numeric:tabular-nums}
+#planCounts .row {justify-content:space-between;font-size:.92em}
+#planPercent,#planCurrent {color:var(--accent)}
+#planBar {display:block;width:100%;height:5px;margin:6px 0;accent-color:var(--accent);border:0}
+#planBar::-webkit-progress-bar {background:var(--line);border-radius:4px}
+#planBar::-webkit-progress-value {background:var(--accent);border-radius:4px}
+#planCurrent {cursor:pointer}
+#planList {margin:4px 0;line-height:1.8}
+#planWork,#planCheck,#turnQuiet {font-size:.9em;color:var(--dim)}
+#planCheck:not(:first-child) {margin-top:3px}
+#turnQuiet {font-variant-numeric:tabular-nums}
 @keyframes pulse {to {opacity:.3}}
 #approval {display:flex;flex-direction:column;background:var(--hover);border:1px solid var(--edge);margin:5px 10px 12px;border-radius:9px;padding:10px;max-height:82%;min-height:0}
 #approval pre {min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95em;line-height:1.55;scrollbar-gutter:stable}

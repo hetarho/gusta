@@ -34,7 +34,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T009 | Show plan completion and silence during long Chat turns | ARCH | T008 | todo |
 | T010 | Publish live task and verification counts | ARCH | T008 | todo |
 
 ## work
@@ -47,5 +46,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T009 T010
+- gusta-implement-task T010
 - Implement the Chat installation and progress tasks.
