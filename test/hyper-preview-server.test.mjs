@@ -18,6 +18,7 @@ async function plane(t, respond = (req, res) => res.end('screen'), settings = {}
     socket.on('error', () => {})
     if (req.url === '/refused') return socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 2\r\n\r\nno')
     socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: yes\r\n\r\n')
+    if (req.url === '/bye') return socket.end()
     socket.on('data', chunk => socket.write(`echo ${chunk}`))
   })
   await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
@@ -106,6 +107,28 @@ test('a refused upgrade is answered and cannot carry a second request upstream',
   const answer = await raw(listen, handshake('/refused') + 'GET /api/secret HTTP/1.1\r\nHost: localhost\r\n\r\n').closed
   assert.match(answer, /^HTTP\/1\.1 403 [\s\S]*no$/)
   assert.deepEqual(seen.map(({ url }) => url), ['/refused'])
+})
+
+test('a client that never closes its side cannot hold an upgrade socket open', async t => {
+  // Runs before the cleanup of `plane`, which would wait for a socket that is stuck.
+  const sockets = []
+  t.after(() => sockets.forEach(socket => socket.destroy()))
+  // Unknown host, refused by the upstream, and a tunnel that the upstream ends.
+  for (const [bytes, mark] of [[handshake('/').replace('feat--shop', 'nothing'), ' 404 '], [handshake('/refused'), ' 403 '], [handshake('/bye'), ' 101 ']]) {
+    const { server, listen } = await plane(t)
+    const socket = net.connect({ port: listen, host: '127.0.0.1', allowHalfOpen: true }, () => socket.write(bytes))
+    sockets.push(socket)
+    let text = ''
+    await new Promise(resolve => socket.on('error', () => {}).on('data', chunk => { text += chunk }).on('end', resolve))
+    assert.ok(text.includes(mark), text)
+    const inTime = promise => Promise.race([promise, new Promise(resolve => setTimeout(resolve, 2000, 'still open').unref())])
+    // Writing to a socket the listener has let go of fails.
+    const gone = new Promise(resolve => socket.on('close', () => resolve('gone')))
+    const writing = setInterval(() => socket.write('x'), 10)
+    if (mark !== ' 404 ') assert.equal(await inTime(gone), 'gone', mark)
+    clearInterval(writing)
+    assert.equal(await inTime(server.close()), undefined, mark)
+  }
 })
 
 test('the body of a chunked GET stays a body', async t => {

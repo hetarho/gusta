@@ -98,9 +98,11 @@ function refuse(res, status, text) {
   res.end(text)
 }
 
+// An upgraded socket has no server timeout and stays half-open after `end`, so a client that sends no FIN
+// would hold it for good. Every way out of an upgrade destroys the socket once its bytes are out.
 function refuseSocket(socket, status, text) {
   if (socket.destroyed) return
-  socket.end(Buffer.concat([rawHead(status, http.STATUS_CODES[status], { 'content-type': 'text/plain; charset=utf-8', 'content-length': Buffer.byteLength(text), connection: 'close' }), Buffer.from(text)]))
+  socket.end(Buffer.concat([rawHead(status, http.STATUS_CODES[status], { 'content-type': 'text/plain; charset=utf-8', 'content-length': Buffer.byteLength(text), connection: 'close' }), Buffer.from(text)]), () => socket.destroy())
 }
 
 /**
@@ -169,13 +171,13 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
       if (first.length) socket.write(first)
       if (head.length) peer.write(head)
       pipeline(socket, peer, () => {})
-      pipeline(peer, socket, () => {})
+      pipeline(peer, socket, () => socket.destroy())
       socket.on('data', () => previews.touch(preview.id))
     })
     upstream.on('response', answer => {
       answered = true
       socket.write(rawHead(answer.statusCode, http.STATUS_CODES[answer.statusCode] ?? '', { ...responseHeaders(answer, preview.port), connection: 'close' }))
-      pipeline(answer, socket, () => {})
+      pipeline(answer, socket, () => socket.destroy())
     })
     upstream.on('error', () => {})
     upstream.on('close', () => { if (!answered) refuseSocket(socket, 502, NO_ANSWER) })
