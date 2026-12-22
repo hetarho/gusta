@@ -126,6 +126,32 @@ test('a preview that does not answer, or answers nonsense, gives 502', async t =
   assert.match(await raw(listen, handshake('/')).closed, /^HTTP\/1\.1 502 /)
 })
 
+test('a reason phrase that cannot be sent on does not end the listener', async t => {
+  const { listen, routes } = await plane(t)
+  const odd = net.createServer(socket => socket.on('error', () => {}).once('data', () => socket.end('HTTP/1.1 200 O\x01K\r\nContent-Length: 2\r\n\r\nhi')))
+  await new Promise(resolve => odd.listen(0, '127.0.0.1', resolve))
+  t.after(() => odd.close())
+  routes['feat--shop'].port = odd.address().port
+  for (const { status } of [await get(listen, '/'), await get(listen, '/')]) assert.ok([200, 502].includes(status), String(status))
+  assert.match(await raw(listen, handshake('/')).closed, /^HTTP\/1\.1 (?:200|502) [ -~]*\r\n/)
+})
+
+test('an upgrade request padded with headers does not end the listener', async t => {
+  const { listen } = await plane(t)
+  const padding = Array.from({ length: 1200 }, () => 'a:\r\n').join('')
+  await raw(listen, `GET / HTTP/1.1\r\nHost: x\r\n${padding}Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n`).closed
+  assert.equal((await get(listen, '/')).status, 200)
+})
+
+test('a redirect of the upstream to itself cannot leave the preview', async t => {
+  let location
+  const { listen, port } = await plane(t, (req, res) => res.writeHead(302, { location }).end())
+  for (const tail of ['//evil.example/x', '/\\evil.example/x', '/\t/evil.example/x']) {
+    location = `http://localhost:${port}${tail}`
+    assert.equal((await get(listen, '/')).headers.location, '/evil.example/x', tail)
+  }
+})
+
 test('without a public base previews use the private host name', () => {
   const settings = { ...SETTINGS, 'hyper-preview-base': '-' }
   assert.equal(previewAddress(SETTINGS, 'a--b', 4601), 'https://a--b.preview.example.com')

@@ -103,8 +103,8 @@ export async function create({ env, root, settings, journal, services, clock, de
     signal('SIGKILL')
   }
 
-  async function prune() {
-    const checked = await Promise.all([...entries.values()].map(async entry => ({ entry, ok: usable(entry) && await deps.connects(entry.port) })))
+  async function prune(keep = () => false) {
+    const checked = await Promise.all([...entries.values()].filter(entry => !keep(entry)).map(async entry => ({ entry, ok: usable(entry) && await deps.connects(entry.port) })))
     // An entry opened again during the check is a new object.
     const gone = checked.filter(({ entry, ok }) => !ok && entries.get(entry.id) === entry)
     for (const { entry } of gone) remove(entry, 'gone')
@@ -121,11 +121,13 @@ export async function create({ env, root, settings, journal, services, clock, de
       const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }
       if (!project) throw refusal(404, `This server has no project ${preview.project}.`)
       if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)
-      await prune()
+      // A restarted server leaves its entry behind. Keeping it keeps the address.
+      const isSame = entry => entry.project === project.id && entry.kind === preview.kind && entry.name === preview.name
+      await prune(isSame)
 
       // No await until the new entry is set, so calls at the same time cannot pass the limit together.
       const others = [...entries.values()]
-      const same = others.findIndex(entry => entry.project === project.id && entry.kind === preview.kind && entry.name === preview.name)
+      const same = others.findIndex(isSame)
       const [known] = same < 0 ? [] : others.splice(same, 1)
       // The port answers for this preview now, so the server registered there before is gone.
       for (const entry of others.filter(entry => entry.port === preview.port)) remove(others.splice(others.indexOf(entry), 1)[0], 'gone')
@@ -168,8 +170,10 @@ export async function create({ env, root, settings, journal, services, clock, de
       return { closed: found.map(entry => entry.id) }
     },
 
-    failed({ project, name, reason } = {}) {
+    async failed({ project, name, reason } = {}) {
       if (![project, name].every(isText) || typeof reason !== 'string') throw refusal(400, 'A failed preview needs a project, a name and a reason.')
+      // No room would show it.
+      if (services.projects && !(await services.projects.find(project))) throw refusal(404, `This server has no project ${project}.`)
       journal.append('system', 'previews', { failed: { project, name, reason } })
     },
 

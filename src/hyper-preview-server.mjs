@@ -80,8 +80,9 @@ function responseHeaders(answer, port) {
   const headers = endToEnd(answer.headers)
   // A Domain attribute could reach the control plane's host or another preview.
   if (headers['set-cookie']) headers['set-cookie'] = headers['set-cookie'].map(cookie => cookie.replace(/;\s*domain\s*=[^;]*/gi, ''))
-  // The upstream sees `Host: localhost:<port>`, which means nothing on the visitor's device.
-  if (headers.location) headers.location = headers.location.replace(new RegExp(`^http://(?:localhost|127\\.0\\.0\\.1):${port}(?=[/?#]|$)/?`, 'i'), '/')
+  // The upstream sees `Host: localhost:<port>`, which means nothing on the visitor's device. All leading
+  // slashes go: `//name` would name another host.
+  if (headers.location) headers.location = headers.location.replace(new RegExp(`^http://(?:localhost|127\\.0\\.0\\.1):${port}(?=[/?#]|$)[/\\\\\\s]*`, 'i'), '/')
   return headers
 }
 
@@ -92,7 +93,8 @@ function rawHead(status, message, headers) {
 
 function refuse(res, status, text) {
   if (res.headersSent || res.destroyed) return
-  res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+  // The reason is explicit: a failed writeHead leaves its own behind.
+  res.writeHead(status, http.STATUS_CODES[status], { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
   res.end(text)
 }
 
@@ -137,8 +139,8 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
     track(preview.id, res)
     const upstream = connect(req, preview.port, requestHeaders(req, preview.port, proto))
     upstream.on('response', answer => {
-      // A status such as 099 parses but cannot be sent on.
-      try { res.writeHead(answer.statusCode, answer.statusMessage, responseHeaders(answer, preview.port)) }
+      // A status such as 099 parses but cannot be sent on. Nor can every reason phrase, so it stays behind.
+      try { res.writeHead(answer.statusCode, responseHeaders(answer, preview.port)) }
       catch { return upstream.destroy() }
       pipeline(answer, res, () => {})
     })
@@ -150,7 +152,7 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
 
   function onUpgrade(req, socket, head) {
     socket.on('error', () => socket.destroy())
-    const preview = req.method === 'GET' && req.headers.upgrade.toLowerCase() === 'websocket' ? find(req) : undefined
+    const preview = req.method === 'GET' && req.headers.upgrade?.toLowerCase() === 'websocket' ? find(req) : undefined
     if (!preview) return refuseSocket(socket, 404, NO_PREVIEW)
     previews.touch(preview.id)
     track(preview.id, socket)
@@ -172,7 +174,7 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
     })
     upstream.on('response', answer => {
       answered = true
-      socket.write(rawHead(answer.statusCode, answer.statusMessage, { ...responseHeaders(answer, preview.port), connection: 'close' }))
+      socket.write(rawHead(answer.statusCode, http.STATUS_CODES[answer.statusCode] ?? '', { ...responseHeaders(answer, preview.port), connection: 'close' }))
       pipeline(answer, socket, () => {})
     })
     upstream.on('error', () => {})
@@ -182,6 +184,8 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
   }
 
   const server = http.createServer(onRequest).on('upgrade', onUpgrade)
+  // Past the default count Node drops headers silently. The size limit still bounds a request.
+  server.maxHeadersCount = 0
 
   // Ends what a visitor still has open on a preview that is closed.
   function drop(id) {

@@ -38,7 +38,8 @@ async function tipOf(root, branch) {
 
 // Detached, so the branch can stay checked out where it is.
 async function checkOut(root, tree, tip) {
-  if (await access(path.join(tree, '.git')).then(() => true, () => false)) return git(tree, ['checkout', '--quiet', '--detach', tip])
+  // Forced: installers and dev servers rewrite tracked files there, and nobody else works in it.
+  if (await access(path.join(tree, '.git')).then(() => true, () => false)) return git(tree, ['checkout', '--quiet', '--force', '--detach', tip])
   await git(root, ['worktree', 'prune'])
   await mkdir(path.dirname(tree), { recursive: true })
   await git(root, ['worktree', 'add', '--quiet', '--detach', tree, tip])

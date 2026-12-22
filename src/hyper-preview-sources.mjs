@@ -23,12 +23,15 @@ export async function announce({ root, kind, name, port, stop }, options) {
 }
 
 // The fields a serve command adds to its JSON: none without a hyper orchestrator. The screen is up
-// locally either way, so a refused preview is reported and does not fail the command.
+// locally either way, so a refused preview is reported here and in the room and does not fail the command.
 export async function previewFields(preview, options) {
   try {
     const opened = await announce(preview, options)
     return opened ? { preview: opened.url } : {}
-  } catch (error) { return { preview: null, previewError: error.message } }
+  } catch (error) {
+    await announceFailure({ ...preview, reason: error.message }, options).catch(() => {})
+    return { preview: null, previewError: error.message }
+  }
 }
 
 // Closes by {id} or by {kind, name}. null = not delivered: the registry drops a preview whose server ended by itself.

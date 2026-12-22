@@ -58,6 +58,21 @@ test('an address is built from the name and project and survives a restart and a
   assert.deepEqual(await service.list('bbb'), [])
 })
 
+test('a restarted server keeps its id and address although its old process is gone', async t => {
+  const { world, start } = machine(t)
+  const { service } = await start()
+  world.pids.add(71).add(72)
+  const other = await service.open(branch('a/b', 5001))
+  const first = await service.open(branch('a.b', 5002, { stop: { pid: 71 } }))
+  assert.match(first.url, /a-b--shop-2/)
+  await service.close(other.id)
+  world.pids.delete(71)
+  world.ports.delete(5002)
+  const again = await service.open(branch('a.b', 5003, { stop: { pid: 72 } }))
+  assert.deepEqual([again.id, again.url], [first.id, first.url])
+  assert.deepEqual(closed(world), [['aaa', 'a/b', 'closed']])
+})
+
 test('labels stay unique and within one DNS label', async t => {
   const { start } = machine(t, { 'hyper-preview-limit': '6' })
   const { service } = await start()
@@ -156,6 +171,7 @@ test('a paired device cannot set a stop descriptor; the local route opens, close
   const failed = { project: 'aaa', name: 'three', reason: 'no answer' }
   await call('POST', '/local/preview', { body: { failed } })
   assert.deepEqual(world.events.at(-1), { stream: 'system', kind: 'previews', data: { failed } })
+  await assert.rejects(call('POST', '/local/preview', { body: { failed: { ...failed, project: 'other' } } }), { statusCode: 404 })
   assert.throws(() => call('POST', '/local/preview', {}), { statusCode: 400 })
   assert.deepEqual(table.map(({ local }) => Boolean(local)), [false, false, false, true, true])
 })

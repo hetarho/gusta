@@ -51,6 +51,8 @@ test('start serves the branch from its own worktree and prints the address; the 
   const before = await trees()
   assert.equal(before.length, 2)
   assert.ok(!before[1].includes(root + path.sep))
+  // Tools rewrite tracked files in the preview's worktree. The next start must not trip over that.
+  await writeFile(path.join(before[1].slice('worktree '.length), 'page.txt'), 'rewritten')
   await commit('cart 2')
   const again = JSON.parse(await run('start', '--branch', 'feat/cart', '--command', SERVER, '--json'))
   assert.equal(await served(again), 'cart 2')

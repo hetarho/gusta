@@ -7,6 +7,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { execute, git } from './helpers/vibe-fixture.mjs'
+import { projectId } from '../src/hyper-contract.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
 import { renderSketch, sketchServe, sketchStop, sketchStatus, sketchServeMain } from '../src/vibe-sketch.mjs'
 import { processAlive } from '../src/loop-control.mjs'
@@ -214,7 +215,7 @@ test('reuse needs a live pid that still answers on its port; another port restar
 
 test('with a hyper orchestrator a sketch gets a preview address until it stops; a refusal does not fail it', async (t) => {
   const { root } = await repo(t)
-  const { env, open, refuse } = await fakeHyper(t)
+  const { env, open, bodies, refuse } = await fakeHyper(t)
   const first = await sketchServe({ targetRoot: root, slug: 'home', env })
   assert.equal(first.preview, 'http://home.localhost')
   assert.ok(renderSketch('serve', first).includes(first.preview))
@@ -225,6 +226,7 @@ test('with a hyper orchestrator a sketch gets a preview address until it stops; 
   refuse('no host name')
   const refused = await sketchServe({ targetRoot: root, slug: 'home', env })
   assert.deepEqual([refused.ok, refused.preview, refused.previewError], [true, null, 'no host name'])
+  assert.deepEqual(bodies.at(-1), { failed: { project: projectId(root), name: 'home', reason: 'no host name' } })
   assert.equal((await fetch(refused.url)).status, 404)
 })
 
