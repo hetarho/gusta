@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { writeFile, readFile } from 'node:fs/promises'
+import { writeFile, readFile, readdir, mkdir, rm } from 'node:fs/promises'
+import { setTimeout as wait } from 'node:timers/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
@@ -10,6 +11,9 @@ import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { vibePush, vibeDeploy, vibeStatus, vibeBeat } from '../src/vibe.mjs'
 import { reserveTaskIds, vibePlanPush, vibePlanSync } from '../src/vibe-plan.mjs'
 import { vibeIntegration } from '../src/integration-run.mjs'
+import { fixture as workFixture } from './helpers/work-fixture.mjs'
+import { startWork } from '../src/work-groups.mjs'
+import { workRun } from '../src/work-runner.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 async function project(t, { remote = true, level = 'design' } = {}) {
@@ -288,4 +292,46 @@ test('a run started with uploads disabled stays local after enabling them', asyn
   assert.equal((await run('close')).incomplete, false)
   await vibeSettings({ root, set: ['session-push=true'] })
   assert.deepEqual((await run('list')).candidates.map(({ commit, remote }) => [commit, remote]), [[saved.saved, null]])
+})
+
+test('a Chat turn learns which Yammy run it opened, and nothing is written outside a turn', async (t) => {
+  const { run, root, temporary } = await project(t, { remote: false })
+  const turn = path.join(temporary, 'gusta-turn-yammy')
+  await mkdir(turn)
+  await run('open', {}, { env: {} })
+  await run('status', {}, { env: { GUSTA_CHAT_PROGRESS: turn } })
+  assert.deepEqual(await readdir(turn), [])
+  const written = async () => JSON.parse(await readFile(path.join(turn, 'yammy.json'), 'utf8'))
+  await run('open', {}, { env: { GUSTA_CHAT_PROGRESS: turn } })
+  assert.deepEqual([await readdir(turn), await written()], [['yammy.json'], { tag: 'run01' }])
+  // The CLI reads its own environment, and a later open replaces the file.
+  await execute(process.execPath, [cli, 'vibe', 'yammy', 'open', '--tag', 'run02'], { cwd: root, env: { ...process.env, GUSTA_CHAT_PROGRESS: turn } })
+  assert.deepEqual([await readdir(turn), await written()], [['yammy.json'], { tag: 'run02' }])
+  await run('close')
+  await rm(path.join(turn, 'yammy.json'))
+  assert.equal((await run('open', {}, { env: { GUSTA_CHAT_PROGRESS: turn } })).closed, true)
+  assert.deepEqual(await readdir(turn), [])
+})
+
+test('a detached work run adds its name to the turn that started it', async (t) => {
+  const setup = await workFixture(t)
+  const turn = path.join(setup.temporary, 'gusta-turn-detach')
+  await mkdir(turn)
+  const adapter = path.join(setup.temporary, 'adapter.json')
+  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: ['-e', 'process.exit(1)'], timeoutMs: 12000, maxDispatches: 1 }))
+  const group = await startWork({ ...setup, name: 'sample', tasks: 'T001', workers: 1 })
+  const detach = async (env) => {
+    const options = { ...setup, work: group.id, adapter, verify: ['node --version'], env }
+    assert.equal((await workRun({ ...options, detach: true })).detached, true)
+    for (let i = 0; (await workRun({ ...setup, work: group.id, status: true })).state !== 'stopped'; i++) {
+      assert.ok(i < 400, 'the detached run did not stop')
+      await wait(50)
+    }
+  }
+  const outside = { ...process.env }
+  delete outside.GUSTA_CHAT_PROGRESS
+  await detach(outside)
+  assert.deepEqual(await readdir(turn), [])
+  await detach({ ...outside, GUSTA_CHAT_PROGRESS: turn })
+  assert.deepEqual(JSON.parse(await readFile(path.join(turn, 'runs.json'), 'utf8')), { works: ['sample'] })
 })

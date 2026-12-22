@@ -17,7 +17,7 @@ import { claimReview, finishReview, releaseReview, resumeWork } from './work-rev
 import { launchKey } from './work-launch.mjs'
 import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
-import { turnReporter } from './chat-progress.mjs'
+import { turnReporter, reportWorkRun } from './chat-progress.mjs'
 import { workLimits, activeAttempt } from './work-policy.mjs'
 import { stateMergeArgs } from './git-merge.mjs'
 import { git } from './workspace.mjs'
@@ -925,7 +925,10 @@ export async function detachWork(options, deps = {}) {
       const gone = exited
       const group = (await readRuntime(context.root)).groups[options.work]
       // Acknowledged once the host owns the runner record (or already finished with it).
-      if (group?.runner?.id === runId || group?.lastRun?.id === runId) return { schemaVersion: 1, ok: true, detached: true, work: options.work, runId, pid: child.pid, log: files.log, running: group.runner?.id === runId }
+      if (group?.runner?.id === runId || group?.lastRun?.id === runId) {
+        await reportWorkRun(options.work, env ?? process.env)
+        return { schemaVersion: 1, ok: true, detached: true, work: options.work, runId, pid: child.pid, log: files.log, running: group.runner?.id === runId }
+      }
       if (gone) {
         const ended = await readJSON(files.result).catch(() => null)
         fail(ended?.error ?? 'work run 호스트가 runner를 등록하기 전에 종료했습니다.', [files.log, ...(ended?.details ?? [])])

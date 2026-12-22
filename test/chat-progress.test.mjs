@@ -5,7 +5,7 @@ import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
-import { settingInstruction, watchTurn, turnReporter } from '../src/chat-progress.mjs'
+import { settingInstruction, watchTurn, turnReporter, reportYammy, reportWorkRun } from '../src/chat-progress.mjs'
 import { turnProgress } from '../src/chat-frames.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
@@ -88,6 +88,56 @@ test('a setting suggestion reaches the snapshot only when its key, value and rea
   await symlink(target, file)
   await tracker.refresh()
   assert.deepEqual(tracker.events.at(-1), { plan, work: null, check: null, setting: null })
+})
+
+test('a snapshot names the Yammy run and work runs of its turn only from valid files', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const write = async (name, text) => {
+    await writeFile(path.join(tracker.directory, name), text)
+    await tracker.refresh()
+    return tracker.events.at(-1)?.yammy
+  }
+  const json = value => JSON.stringify(value)
+  // Work runs alone do not make a Yammy run.
+  assert.equal(await write('runs.json', json({ works: ['alone'] })), undefined)
+  for (const text of [json({ tag: 'a' }), json({ tag: 'toolongtag' }), json({ tag: '../x' }), json({ tag: 7 }), '{"tag":', 'null', ' '.repeat(8193) + json({ tag: 'ab12cd34' })]) {
+    assert.equal(await write('yammy.json', text), undefined, text.slice(0, 80))
+  }
+  await unlink(path.join(tracker.directory, 'runs.json'))
+  assert.deepEqual(await write('yammy.json', json({ tag: 'ab12cd34', root: '/private', log: 'private' })), { tag: 'ab12cd34', works: [] })
+  assert.deepEqual(await write('runs.json', json({ works: ['one', 'two', 'one'], args: 'private' })), { tag: 'ab12cd34', works: ['one', 'two'] })
+  // Invalid data leaves the last report in place.
+  for (const works of [['One'], ['/tmp/x'], ['a'.repeat(61)], [7], 'one', Array.from({ length: 21 }, (_, i) => 'w' + i), ['test-private-credential-123']]) {
+    assert.deepEqual(await write('runs.json', json({ works })), { tag: 'ab12cd34', works: ['one', 'two'] }, json(works))
+  }
+  assert.doesNotMatch(json(tracker.events), /private/)
+})
+
+test('the CLI keeps at most the newest 20 work names of a turn without repeats', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  await reportYammy('ab12', tracker.env)
+  for (let i = 0; i < 22; i++) await reportWorkRun('w' + i, tracker.env)
+  await reportWorkRun('w5', tracker.env)
+  await reportWorkRun('Not a name', tracker.env)
+  await tracker.refresh()
+  const { tag, works } = tracker.events.at(-1).yammy
+  assert.equal(tag, 'ab12')
+  assert.equal(works.length, 20)
+  assert.deepEqual([works[0], works.at(-1), works.filter(work => work === 'w5').length], ['w2', 'w5', 1])
+  // A name already taken by a link is replaced, never written through.
+  const target = path.join(root, 'kept.txt'), file = path.join(tracker.directory, 'yammy.json')
+  await writeFile(target, 'kept')
+  await unlink(file)
+  await symlink(target, file)
+  await reportYammy('cd34', tracker.env)
+  assert.equal(await readFile(target, 'utf8'), 'kept')
+  await tracker.refresh()
+  assert.equal(tracker.events.at(-1).yammy.tag, 'cd34')
+  await tracker.close()
+  await reportYammy('ab12', tracker.env)
+  await assert.rejects(access(tracker.directory), { code: 'ENOENT' })
 })
 
 test('the wire projection drops invalid counts and unrelated data', () => {
