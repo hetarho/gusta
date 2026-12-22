@@ -27,7 +27,7 @@ export function create(context) {
     try {
       const names = (await files.readdir(dir)).filter(name => name.endsWith('.md'))
       const stats = await Promise.all(names.map(async name => ({ name, stat: await files.stat(path.join(dir, name)) })))
-      stats.sort ( (a, b) => b.stat.mtimeMs - a.stat.mtimeMs || b.name.localeCompare(a.name))
+      stats.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs || b.name.localeCompare(a.name))
       return stats[0] ? `spec/reports/${stats[0].name}` : undefined
     } catch { return undefined }
   }
@@ -65,19 +65,20 @@ export function create(context) {
     }
     if (!event.stream.startsWith('room:') || event.kind !== 'frame') return
     const id = event.stream.slice(5), frame = event.data ?? {}
-    const state = states.get(id) ?? { run: null, turnNotice: false, question: false }
+    const state = states.get(id) ?? { run: null, turnNotice: false, questions: new Set() }
     states.set(id, state)
-    if (['progress', 'plan'].includes(frame.type)) { state.turnNotice = false; state.question = false; return }
+    if (frame.type === 'start') { state.turnNotice = false; state.questions.clear(); return }
     let kind, text, ended = false
     if (frame.type === 'answer') {
       kind = frame.approval && !frame.completed ? 'question' : 'done'
-      if (state.turnNotice || (kind === 'question' && state.question)) return
+      if (state.turnNotice || (kind === 'question' && state.questions.size)) return
       state.turnNotice = true
-      state.question = kind === 'question'
       text = frame.text
     } else if (frame.type === 'questions') {
-      if (!frame.questions || state.question) return
-      state.question = true
+      if (!frame.questions || !frame.questions.count && !frame.questions.question) return
+      const key = JSON.stringify(frame.questions)
+      if (state.questions.has(key)) return
+      state.questions.add(key)
       text = frame.questions.question ?? ''
       kind = 'question'
     } else if (frame.type === 'run') {
