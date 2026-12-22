@@ -39,7 +39,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T012 | Read setting suggestions from the turn's private files | ARCH | - | doing@261222.chatset |
 | T013 | Hold Yammy requests on unset agents and save setup choices from Chat | ARCH | T012 | todo |
 | T014 | Show the setup sheet and the setting suggestion card in Chat | ARCH | T011 T013 | todo |
 
@@ -53,5 +52,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T012
+- gusta-implement-task T013
 - inspect work board for remaining tasks
