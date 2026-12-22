@@ -13,6 +13,15 @@ function rooms({ projects, rooms }: MockState): Room[] {
   });
 }
 
+const accounts = ({ accounts, usage }: MockState) => accounts.map(({ id, tool, label }) => {
+  const percent = usage.find((entry) => entry.accountId === id)?.percent;
+  return { tool, label, loggedIn: true, usage: typeof percent === 'number' ? percent : null };
+});
+
+const previews = ({ rooms }: MockState, project: string) => (rooms[project]?.previews ?? [])
+  .filter(({ state }) => state === 'live')
+  .map(({ id, name, kind, url }) => ({ id, project, name, kind, url }));
+
 export function createMockTransport(engine: MockEngine): Transport {
   let cursor = 0;
   const published = new Set<string>();
@@ -21,6 +30,11 @@ export function createMockTransport(engine: MockEngine): Transport {
       if (path === routes.session.path) return { paired: true, language: 'en' } as T;
       if (path === routes.rooms.path) return { rooms: rooms(engine.getState()) } as T;
       if (path === routes.notices.path) return [] as T;
+      if (path === routes.accounts.path) return accounts(engine.getState()) as T;
+      if (path.startsWith(`${routes.previews.path}?`)) {
+        const id = new URL(path, 'http://mock').searchParams.get('project') ?? '';
+        return previews(engine.getState(), id) as T;
+      }
       throw new HttpError(404, null);
     },
     async post<T>(path: string, body: unknown) {
@@ -30,7 +44,8 @@ export function createMockTransport(engine: MockEngine): Transport {
       if (path === routes.lobbyFrame.path && type === 'send') engine.sendLobby(text);
       else if (roomId && type === 'send') engine.sendRoom(decodeURIComponent(roomId), text);
       else if (roomId && type === 'stopRun') engine.stopRun(decodeURIComponent(roomId));
-      else throw new HttpError(404, null);
+      // The mock has no engine to tell.
+      else if (type !== 'language') throw new HttpError(404, null);
       return {} as T;
     },
     events(streams, afterId, onEvent, onState) {

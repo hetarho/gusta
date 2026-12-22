@@ -1,3 +1,5 @@
+import type { ImageLimit } from '../features/attach/image';
+
 export type Message = { who: string; text: string };
 export type Plan = {
   plan?: { steps: string[]; completed: number };
@@ -8,6 +10,12 @@ export type RunStatus = { deadline?: string | number | null; step?: string; save
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };
+export type SettingSuggestion = {
+  key: 'agents' | 'yammy-level'; value: string; why: string; current: string;
+  /** The message a coordinator received: saving runs it again. */
+  request: string;
+};
+export type SetupReply = { request: number; result?: unknown; error?: string; saved?: boolean };
 
 export type Conversation = {
   messages: Message[];
@@ -21,31 +29,51 @@ export type Conversation = {
   report?: RunSummary;
   showRunSummary?: boolean;
   error?: string;
+  images?: ImageLimit;
+  asked?: string;
+  suggestion?: SettingSuggestion;
+  setup?: SetupReply;
+  /** Turns that ended while this page was open, and the latest answer that had text to show. */
+  finished?: number;
+  reply?: { turn: number; text: string };
 };
 
 export type ChatFrame =
-  | { type: 'ready' }
+  | { type: 'ready'; images?: ImageLimit }
   | { type: 'history'; messages: Message[]; updated?: boolean }
-  | { type: 'start' | 'notice' | 'fatal'; text: string }
+  | { type: 'start'; text: string; speaker?: string | null }
+  | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
   | { type: 'plan'; snapshot: Plan }
-  | { type: 'answer'; text: string; error?: boolean; approval?: Approval | null }
+  | { type: 'answer'; text: string; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'> }
+  | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | { type: 'run'; state: string; status?: RunStatus | null; summary?: RunSummary };
 
 export type InputFrame =
-  | { type: 'send'; text: string }
+  | { type: 'send'; text: string; images?: number }
+  | { type: 'attach'; index: number; mediaType: string; data: string }
   | { type: 'decision'; id: string; approve: boolean }
-  | { type: 'stopRun' | 'runStatus' | 'interrupt' };
+  | { type: 'stopRun' | 'runStatus' | 'interrupt' }
+  | { type: 'language'; language: 'en' | 'ko' }
+  | { type: 'setup'; request: number }
+  | { type: 'saveSetup'; request: number; yammyLevel: string; global: boolean };
 
 export const emptyConversation: Conversation = { messages: [], partial: '', active: false };
+
+function suggestionOf(setting: Omit<SettingSuggestion, 'request'> | undefined, request?: string) {
+  if (!setting || !request || (setting.key !== 'agents' && setting.key !== 'yammy-level')
+    || typeof setting.value !== 'string' || typeof setting.current !== 'string') return undefined;
+  return { ...setting, request };
+}
 
 export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0): Conversation {
   if (state.turn) state = { ...state, turn: { ...state.turn, updated: Math.max(at, state.turn.updated) } };
   switch (frame.type) {
     case 'ready':
       return { ...state, active: false, turn: undefined, partial: '', plan: undefined, approval: null,
-        questions: null, run: undefined, error: undefined };
+        questions: null, run: undefined, error: undefined, images: frame.images ?? state.images,
+        asked: undefined, suggestion: undefined, setup: undefined };
     case 'history': {
       const last = state.messages.at(-1);
       if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
@@ -54,18 +82,25 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'start':
       return { ...state, messages: [...state.messages, { who: 'user', text: frame.text }],
         active: true, turn: { started: at, updated: at }, partial: '', approval: null,
-        plan: undefined, error: undefined, showRunSummary: false };
+        plan: undefined, error: undefined, showRunSummary: false,
+        asked: frame.speaker ? frame.text : undefined, suggestion: undefined };
     case 'progress':
       return { ...state, partial: frame.text,
         turn: state.turn && { ...state.turn, activity: frame.activity } };
     case 'plan':
       return { ...state, plan: frame.snapshot };
-    case 'answer':
+    case 'answer': {
+      const finished = (state.finished ?? 0) + 1;
+      const shown = Boolean(frame.text.trim()) && !frame.error;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
-        error: frame.error ? frame.text : undefined,
-        messages: !frame.text.trim() || frame.error ? state.messages : [...state.messages, { who: 'assistant', text: frame.text }] };
+        error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
+        messages: shown ? [...state.messages, { who: 'assistant', text: frame.text }] : state.messages,
+        finished, reply: shown ? { turn: finished, text: frame.text } : state.reply };
+    }
     case 'questions':
       return { ...state, questions: frame.questions };
+    case 'setup':
+      return { ...state, setup: { request: frame.request, result: frame.result, error: frame.error, saved: frame.saved } };
     case 'run':
       return frame.state === 'working' ? { ...state, run: { status: frame.status } }
         : { ...state, run: undefined, report: frame.summary ?? state.report,
@@ -73,7 +108,8 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'notice':
       return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }] };
     case 'fatal':
-      return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text };
+      return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text,
+        finished: (state.finished ?? 0) + 1 };
     default:
       return state;
   }

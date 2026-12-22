@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createTransport } from './api/transport';
 import { createStore } from './app/store';
+import { browserSpeech } from './features/voice/speech';
 import './tailwind.css';
 
 const MockApp = import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock')
@@ -17,6 +18,6 @@ const store = MockApp ? null : createStore(createTransport(), browserStorage());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={null}>{MockApp ? <MockApp /> : store && <App store={store} />}</Suspense>
+    <Suspense fallback={null}>{MockApp ? <MockApp /> : store && <App store={store} speech={browserSpeech()} />}</Suspense>
   </StrictMode>,
 );

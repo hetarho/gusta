@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-22T17:10:22.454Z",
-  "sourceCommit": "fc8ea7b7122354847e7a1a4ca3a8f2b67c4921d6",
+  "snapshotAt": "2026-12-22T17:20:36.866Z",
+  "sourceCommit": "217fc48a011b9e01de34212e33b152f603bf4322",
   "group": {
     "id": "hyper",
     "branch": "work/hyper",
@@ -13,7 +13,7 @@
       "maxPending": 12
     },
     "review": "risky",
-    "runner": {
+    "lastRun": {
       "id": "3ef7472c-ab38-458e-be30-c210a995db8f",
       "adapter": "builtin",
       "providers": {
@@ -36,64 +36,34 @@
         }
       ],
       "startedAt": "2026-12-22T15:00:13.482Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "8c273ff9-f904-4e6f-87f9-780d61c210ba",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "claude",
-          "model": null,
-          "version": "2.1.355 (Claude Code)"
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-22T14:00:19.362Z",
-      "stoppedAt": "2026-12-22T15:00:12.503Z",
-      "dispatched": 54,
-      "outcome": "interrupted",
+      "stoppedAt": "2026-12-22T17:20:36.625Z",
+      "dispatched": 27,
+      "outcome": "needs-attention",
       "failures": [
         {
           "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
           "role": "worker",
-          "error": "T040: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
-        },
-        {
-          "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
-          "role": "worker",
-          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
-        },
-        {
-          "attempt": "a4070ae3-8aff-42b3-9755-e9094cf26726",
-          "role": "worker",
-          "error": "T043: 태스크 result에 limits 기록이 필요합니다."
+          "error": "기획 브랜치를 워커 공간에 합치지 못했습니다: Command failed: git -C /home/gusta/.gusta-worktrees/gusta-ab10f5d0/hyper-hyper-web-core-56d50f5a -c core.attributesFile=/home/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/usr/bin/node\" \"/home/gusta/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/work/hyper"
         },
         {
           "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
-          "error": "worker retry limit"
+          "role": "worker",
+          "error": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
         },
         {
-          "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+          "attempt": "1581c4b2-6619-4594-8d25-18432f3ee79a",
           "role": "reviewer",
-          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+          "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
         },
         {
-          "attempt": "a4070ae3-8aff-42b3-9755-e9094cf26726",
-          "role": "reviewer",
-          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+          "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+          "role": "worker",
+          "error": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다."
+        },
+        {
+          "attempt": "2a789f47-f3df-4757-8a46-e28040e06766",
+          "role": "worker",
+          "error": "T042: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
         }
       ],
       "autopilot": true,
@@ -102,12 +72,12 @@
   },
   "summary": {
     "total": 22,
-    "completed": 17,
-    "remaining": 5,
-    "running": 2,
+    "completed": 19,
+    "remaining": 3,
+    "running": 0,
     "review": 0,
-    "blocked": 0,
-    "unassigned": 3
+    "blocked": 1,
+    "unassigned": 2
   },
   "tasks": [
     {
@@ -121,25 +91,7 @@
         "T039",
         "T041"
       ],
-      "status": "todo"
-    },
-    {
-      "id": "T047",
-      "title": "Web client attachments, setting cards and sheet, previews, accounts, languages and install",
-      "dep": [
-        "T041"
-      ],
-      "lane": "hyper-web-more",
-      "status": "doing"
-    },
-    {
-      "id": "T048",
-      "title": "Web client voice mode",
-      "dep": [
-        "T047"
-      ],
-      "lane": "hyper-web-more",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T049",
@@ -868,6 +820,7 @@
       "submittedAt": "2026-12-22T16:20:27.501Z",
       "integratedCommit": "def7b6089c4bbfab6f8b25c8c6d081aab27688c6",
       "integratedAt": "2026-12-22T16:28:03.700Z",
+      "cleanedAt": "2026-12-22T17:20:34.558Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1466,6 +1419,9 @@
       "submittedBase": "def7b6089c4bbfab6f8b25c8c6d081aab27688c6",
       "submissionId": "54978765-5f7b-42d8-a3b1-b1d78b199ced",
       "submittedAt": "2026-12-22T17:01:08.466Z",
+      "integratedCommit": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+      "integratedAt": "2026-12-22T17:10:47.704Z",
+      "cleanedAt": "2026-12-22T17:20:35.106Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1658,6 +1614,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-22T17:01:08.226Z",
           "finishedAt": "2026-12-22T17:01:08.323Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T17:10:22.784Z",
+          "finishedAt": "2026-12-22T17:10:47.445Z"
         }
       ]
     },
@@ -1885,6 +1848,7 @@
       "submittedAt": "2026-12-22T14:58:54.910Z",
       "integratedCommit": "e791969a8cf3a74d84aaf5aacdd9e4c2b58018d4",
       "integratedAt": "2026-12-22T15:11:20.414Z",
+      "cleanedAt": "2026-12-22T17:20:35.524Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2105,6 +2069,7 @@
       "submittedAt": "2026-12-22T15:57:16.108Z",
       "integratedCommit": "4926751b8e489003414f00221a09ff88f35b36d0",
       "integratedAt": "2026-12-22T16:07:24.903Z",
+      "cleanedAt": "2026-12-22T17:20:36.025Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2414,30 +2379,62 @@
       "contributors": [
         "3ef7472c-ab38-458e-be30-c210a995db8f/worker-1"
       ],
-      "status": "doing",
-      "reason": "T047 and T048 have one blocking defect: with voice mode on, the settings sheet covers the listening indicator while the mic stays live (T048). I found no other blocking issue against the acceptance items, and the client's frame, preview and account shapes match the server. The worker's log shows 16 spec files and 75 tests passing after the last `hyper/` edit. The submission record holds only `lint`, so the final `npm --prefix hyper run check` gate is still the host's to run. I ran no tests, and nothing has been observed in a browser or on a phone.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-22T16:28:05.726Z",
       "startCommit": "def7b6089c4bbfab6f8b25c8c6d081aab27688c6",
-      "submittedBase": "def7b6089c4bbfab6f8b25c8c6d081aab27688c6",
-      "submissionId": "b6427592-5c46-4cc4-a23e-fe9e5debd262",
-      "submittedAt": "2026-12-22T17:00:45.430Z",
+      "verifiedCommit": "ce397dd7625eec2fe29e914dd3ff563942eee2ff",
+      "submittedBase": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+      "submissionId": "0db48a7c-bbc7-47fb-b4b5-86ef69bb7ebf",
+      "submittedAt": "2026-12-22T17:10:59.299Z",
+      "integratedCommit": "217fc48a011b9e01de34212e33b152f603bf4322",
+      "integratedAt": "2026-12-22T17:20:30.823Z",
+      "cleanedAt": "2026-12-22T17:20:36.604Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "2675 changed lines (limit 300)"
+          "2699 changed lines (limit 300)",
+          "reworked after a review or integration failure"
         ],
-        "lines": 2675,
+        "lines": 2699,
         "files": 41
       },
       "dispatch": {
-        "id": "231a0269-8e75-4fcc-baf7-87c604258652",
+        "id": "53235bed-6395-467f-9825-2ab1db09449d",
         "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-22T17:08:24.501Z"
+        "status": "finished",
+        "startedAt": "2026-12-22T17:11:00.001Z",
+        "finishedAt": "2026-12-22T17:20:16.672Z",
+        "error": null,
+        "summary": "Approved (T047, T048, commit ce397dd). The earlier P2 is fixed: opening the settings sheet now ends voice mode and stops recognition and reading before the sheet is painted. The worker log shows the updated voice spec failing before the fix and passing after it. The log also shows 16 spec files, 75 tests and the build passing after the correction.\n\nFrom reading the code and specs, I found no blocking gap against either task's acceptance items. The client's frame, preview and account shapes match the server. The base has since gained T035, which shares no files with this lane.\n\nThe submission record holds only `lint`, so the final `npm --prefix hyper run check` on the integrated candidate is still the host's to run. I ran no tests, and nothing has been observed in a browser or on a phone. The two P3 notes below are optional."
+      },
+      "review": {
+        "id": "08ac5ac9-d734-4aa8-ba6a-712534de198e",
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "Approved (T047, T048, commit ce397dd). The earlier P2 is fixed: opening the settings sheet now ends voice mode and stops recognition and reading before the sheet is painted. The worker log shows the updated voice spec failing before the fix and passing after it. The log also shows 16 spec files, 75 tests and the build passing after the correction.\n\nFrom reading the code and specs, I found no blocking gap against either task's acceptance items. The client's frame, preview and account shapes match the server. The base has since gained T035, which shares no files with this lane.\n\nThe submission record holds only `lint`, so the final `npm --prefix hyper run check` on the integrated candidate is still the host's to run. I ran no tests, and nothing has been observed in a browser or on a phone. The two P3 notes below are optional.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T047 · hyper/src/features/attach/image.ts:34-36 · hyper/src/app/store.ts:404-409",
+            "message": "A photo that already fits is sent as is, labelled with `file.type`, which usually follows the file name rather than the content. For example, a small WebP saved as .jpg goes out as image/jpeg, and `readImage` in src/editor-chat.mjs refuses it, so every retry fails. In the lobby the POSTs still succeed, so the client also clears the draft and thumbnails. The editor's Chat passes files through the same way. Optional fix: check the magic bytes before passing a file through, and re-encode on a mismatch, with a spec for a mislabelled file."
+          },
+          {
+            "priority": "P3",
+            "where": "T048 · hyper/src/theme.css:78-82,110 (lobby)",
+            "message": "In a short viewport, such as a phone in landscape, the lobby with notices may push the voice bar off screen while recognition runs, against HYPER-12. At 360px height, the heading (~61px), notices (~130px), composer with the new attach button (~170px) and voice bar (56px) total about 420px, and `.shell` clips the overflow. This is estimated from the CSS and has not been observed. Check it in a browser; if it holds, let the notices shrink or collapse in short viewports."
+          }
+        ],
+        "commit": "ce397dd7625eec2fe29e914dd3ff563942eee2ff",
+        "baseCommit": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+        "submissionId": "0db48a7c-bbc7-47fb-b4b5-86ef69bb7ebf",
+        "createdAt": "2026-12-22T17:10:59.736Z",
+        "finishedAt": "2026-12-22T17:20:16.652Z"
       },
       "reviewHistory": [
         {
@@ -2477,13 +2474,13 @@
         },
         {
           "taskId": "T048",
-          "commit": "6007a8f925485fc60fc8ea3f5d3329b7a7a00f33",
-          "at": "2026-12-22T17:00:45.346Z",
+          "commit": "ce397dd7625eec2fe29e914dd3ff563942eee2ff",
+          "at": "2026-12-22T17:10:59.233Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-22T17:00:45.137Z",
-              "finishedAt": "2026-12-22T17:00:45.250Z"
+              "startedAt": "2026-12-22T17:10:59.066Z",
+              "finishedAt": "2026-12-22T17:10:59.156Z"
             }
           ]
         }
@@ -2491,10 +2488,47 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-22T17:00:45.137Z",
-          "finishedAt": "2026-12-22T17:00:45.250Z"
+          "startedAt": "2026-12-22T17:10:59.066Z",
+          "finishedAt": "2026-12-22T17:10:59.156Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-22T17:20:17.322Z",
+          "finishedAt": "2026-12-22T17:20:30.586Z"
         }
       ]
+    },
+    {
+      "id": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "group": "hyper",
+      "taskId": "T042",
+      "tasks": [
+        "T042"
+      ],
+      "lane": null,
+      "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
+      "contributors": [
+        "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "T042: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+      "createdAt": "2026-12-22T17:10:49.686Z",
+      "startCommit": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+      "dispatch": {
+        "id": "545c7a88-17e6-46d3-ac80-44aa23b08e9e",
+        "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-22T17:10:50.178Z",
+        "finishedAt": "2026-12-22T17:16:39.197Z",
+        "error": "T042: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+        "summary": "T042 완료: 모든 서비스 모듈을 올린 서버에서 기기 연결 → 방 목록 → 방 턴 → 완료 알림 → `gusta hyper handover` → 재시작 복원이 한 흐름으로 동작합니다.\n\n바뀐 점\n- 로그인 거절: 엔진의 실패 응답에 `failure`(종류·도구·계정·해제 시각)를 실었고, 방과 로비가 이를 `sign-in` 알림으로 만듭니다. 도구의 원문 메시지는 싣지 않습니다.\n- 사용 한도: 해제 시각이 응답·방 상태·알림에 나옵니다. 실행은 작업 영수증의 해제 시각을 대기 중과 종료 카드에 보여 줍니다.\n- 보고서 경로: `GET /api/rooms/:id/reports/:name`을 계약에 넣고 방 모듈에 연결했습니다. 미연결 기기는 401이고, 경로 구분자·`..`·다른 확장자·폴더 밖 링크는 거절합니다.\n- 재시작: 실행이 진행 중이던 방을 서버가 다시 열어, 방문하지 않아도 잠금이 보이고 종료 알림이 옵니다. 서버를 멈춰도 분리된 작업은 계속 돕니다.\n- 웹: 프로젝트가 없는 알림에는 이름을 표시하지 않습니다.\n- `package.json`: `check`와 `release:check`가 웹 클라이언트를 테스트보다 먼저 빌드합니다. `gusta hyper serve` 확인 테스트는 빌드 결과가 없으면 이유를 남기고 건너뜁니다.\n\n검증\n- `vibe check --tier task` 통과: lint, 영향 Node 테스트 75개(건너뜀 0), 웹 타입 검사·스펙 30개·빌드.\n- 그 전에 `hyper-*` 전체와 채팅·한도 관련 파일 169개도 통과했습니다.\n\n남은 것\n- 미실행: 실제 서버 호스트와 휴대폰 확인은 배포 뒤 소유자가 합니다. 전체 Node 테스트, `gusta check`, `npm run check`는 공동 최종 관문에 맡깁니다.\n- T049 몫: 로그인 알림 중복 제거와 로비·loop·작업 묶음의 한도 안내입니다. 지금은 로그인 실패가 반복되면 알림도 매번 생깁니다."
+      }
     }
   ],
   "history": [
@@ -22214,6 +22248,786 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 693,
+      "at": "2026-12-22T17:10:47.552Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T17:10:22.784Z",
+            "finishedAt": "2026-12-22T17:10:47.445Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 694,
+      "at": "2026-12-22T17:10:47.704Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+        "integratedAt": "2026-12-22T17:10:47.704Z"
+      }
+    },
+    {
+      "sequence": 695,
+      "at": "2026-12-22T17:10:49.686Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "2a789f47-f3df-4757-8a46-e28040e06766",
+        "group": "hyper",
+        "taskId": "T042",
+        "tasks": [
+          "T042"
+        ],
+        "lane": null,
+        "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2",
+        "contributors": [
+          "3ef7472c-ab38-458e-be30-c210a995db8f/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T17:10:49.686Z",
+        "startCommit": "7e14837728d7c3da7ff27d959f2563984b2548f3"
+      }
+    },
+    {
+      "sequence": 696,
+      "at": "2026-12-22T17:10:49.971Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 697,
+      "at": "2026-12-22T17:10:50.178Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "545c7a88-17e6-46d3-ac80-44aa23b08e9e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:10:50.178Z"
+        }
+      }
+    },
+    {
+      "sequence": 698,
+      "at": "2026-12-22T17:10:50.215Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "545c7a88-17e6-46d3-ac80-44aa23b08e9e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T17:10:50.178Z"
+        }
+      }
+    },
+    {
+      "sequence": 699,
+      "at": "2026-12-22T17:10:58.789Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 700,
+      "at": "2026-12-22T17:10:58.948Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 701,
+      "at": "2026-12-22T17:10:58.988Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 702,
+      "at": "2026-12-22T17:10:59.299Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+        "submissionId": "0db48a7c-bbc7-47fb-b4b5-86ef69bb7ebf",
+        "submittedAt": "2026-12-22T17:10:59.299Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "2699 changed lines (limit 300)",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 2699,
+          "files": 41
+        },
+        "steps": [
+          {
+            "taskId": "T047",
+            "commit": "0a1c6c86c3250615d601956a18c957c9479485fb",
+            "at": "2026-12-22T16:44:55.441Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T16:44:55.262Z",
+                "finishedAt": "2026-12-22T16:44:55.360Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T048",
+            "commit": "ce397dd7625eec2fe29e914dd3ff563942eee2ff",
+            "at": "2026-12-22T17:10:59.233Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T17:10:59.066Z",
+                "finishedAt": "2026-12-22T17:10:59.156Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T17:10:59.066Z",
+            "finishedAt": "2026-12-22T17:10:59.156Z"
+          }
+        ],
+        "verifiedCommit": "ce397dd7625eec2fe29e914dd3ff563942eee2ff"
+      }
+    },
+    {
+      "sequence": 703,
+      "at": "2026-12-22T17:10:59.322Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "231a0269-8e75-4fcc-baf7-87c604258652",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:08:24.501Z",
+          "finishedAt": "2026-12-22T17:10:59.322Z",
+          "error": null,
+          "summary": "리뷰 지적(설정 시트가 \"듣는 중\" 표시를 가리는데 마이크는 켜져 있음)을 고쳤습니다. 이제 설정 시트가 열리면 음성 모드가 꺼져 인식과 읽기가 모두 멈춥니다. 시트를 닫아도 마이크는 자동으로 켜지지 않아 다시 눌러야 합니다. 전송을 기다리던 말은 보내지 않고 입력창에 남습니다.\n\n이 상황을 재현하는 spec은 수정 전에 실패했고 수정 후에는 통과합니다. `vibe check --tier task`도 통과했습니다(spec lint, `hyper/` 타입 검사, 테스트 75개, 빌드). T047 코드는 바꾸지 않았고, T048 결과에 이번 수정을 기록했습니다.\n\n브라우저나 실제 휴대폰에서는 여전히 확인하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 704,
+      "at": "2026-12-22T17:10:59.736Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "08ac5ac9-d734-4aa8-ba6a-712534de198e",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "reviewing",
+          "commit": "ce397dd7625eec2fe29e914dd3ff563942eee2ff",
+          "baseCommit": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+          "submissionId": "0db48a7c-bbc7-47fb-b4b5-86ef69bb7ebf",
+          "createdAt": "2026-12-22T17:10:59.736Z"
+        }
+      }
+    },
+    {
+      "sequence": 705,
+      "at": "2026-12-22T17:11:00.001Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "53235bed-6395-467f-9825-2ab1db09449d",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T17:11:00.001Z"
+        }
+      }
+    },
+    {
+      "sequence": 706,
+      "at": "2026-12-22T17:11:00.028Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "53235bed-6395-467f-9825-2ab1db09449d",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T17:11:00.001Z"
+        }
+      }
+    },
+    {
+      "sequence": 707,
+      "at": "2026-12-22T17:16:39.086Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 708,
+      "at": "2026-12-22T17:16:39.151Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T042: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 709,
+      "at": "2026-12-22T17:16:39.197Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "2a789f47-f3df-4757-8a46-e28040e06766",
+      "taskId": "T042",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "545c7a88-17e6-46d3-ac80-44aa23b08e9e",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:10:50.178Z",
+          "finishedAt": "2026-12-22T17:16:39.197Z",
+          "error": "T042: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "T042 완료: 모든 서비스 모듈을 올린 서버에서 기기 연결 → 방 목록 → 방 턴 → 완료 알림 → `gusta hyper handover` → 재시작 복원이 한 흐름으로 동작합니다.\n\n바뀐 점\n- 로그인 거절: 엔진의 실패 응답에 `failure`(종류·도구·계정·해제 시각)를 실었고, 방과 로비가 이를 `sign-in` 알림으로 만듭니다. 도구의 원문 메시지는 싣지 않습니다.\n- 사용 한도: 해제 시각이 응답·방 상태·알림에 나옵니다. 실행은 작업 영수증의 해제 시각을 대기 중과 종료 카드에 보여 줍니다.\n- 보고서 경로: `GET /api/rooms/:id/reports/:name`을 계약에 넣고 방 모듈에 연결했습니다. 미연결 기기는 401이고, 경로 구분자·`..`·다른 확장자·폴더 밖 링크는 거절합니다.\n- 재시작: 실행이 진행 중이던 방을 서버가 다시 열어, 방문하지 않아도 잠금이 보이고 종료 알림이 옵니다. 서버를 멈춰도 분리된 작업은 계속 돕니다.\n- 웹: 프로젝트가 없는 알림에는 이름을 표시하지 않습니다.\n- `package.json`: `check`와 `release:check`가 웹 클라이언트를 테스트보다 먼저 빌드합니다. `gusta hyper serve` 확인 테스트는 빌드 결과가 없으면 이유를 남기고 건너뜁니다.\n\n검증\n- `vibe check --tier task` 통과: lint, 영향 Node 테스트 75개(건너뜀 0), 웹 타입 검사·스펙 30개·빌드.\n- 그 전에 `hyper-*` 전체와 채팅·한도 관련 파일 169개도 통과했습니다.\n\n남은 것\n- 미실행: 실제 서버 호스트와 휴대폰 확인은 배포 뒤 소유자가 합니다. 전체 Node 테스트, `gusta check`, `npm run check`는 공동 최종 관문에 맡깁니다.\n- T049 몫: 로그인 알림 중복 제거와 로비·loop·작업 묶음의 한도 안내입니다. 지금은 로그인 실패가 반복되면 알림도 매번 생깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 710,
+      "at": "2026-12-22T17:20:16.652Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "08ac5ac9-d734-4aa8-ba6a-712534de198e",
+          "owner": "3ef7472c-ab38-458e-be30-c210a995db8f/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "Approved (T047, T048, commit ce397dd). The earlier P2 is fixed: opening the settings sheet now ends voice mode and stops recognition and reading before the sheet is painted. The worker log shows the updated voice spec failing before the fix and passing after it. The log also shows 16 spec files, 75 tests and the build passing after the correction.\n\nFrom reading the code and specs, I found no blocking gap against either task's acceptance items. The client's frame, preview and account shapes match the server. The base has since gained T035, which shares no files with this lane.\n\nThe submission record holds only `lint`, so the final `npm --prefix hyper run check` on the integrated candidate is still the host's to run. I ran no tests, and nothing has been observed in a browser or on a phone. The two P3 notes below are optional.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T047 · hyper/src/features/attach/image.ts:34-36 · hyper/src/app/store.ts:404-409",
+              "message": "A photo that already fits is sent as is, labelled with `file.type`, which usually follows the file name rather than the content. For example, a small WebP saved as .jpg goes out as image/jpeg, and `readImage` in src/editor-chat.mjs refuses it, so every retry fails. In the lobby the POSTs still succeed, so the client also clears the draft and thumbnails. The editor's Chat passes files through the same way. Optional fix: check the magic bytes before passing a file through, and re-encode on a mismatch, with a spec for a mislabelled file."
+            },
+            {
+              "priority": "P3",
+              "where": "T048 · hyper/src/theme.css:78-82,110 (lobby)",
+              "message": "In a short viewport, such as a phone in landscape, the lobby with notices may push the voice bar off screen while recognition runs, against HYPER-12. At 360px height, the heading (~61px), notices (~130px), composer with the new attach button (~170px) and voice bar (56px) total about 420px, and `.shell` clips the overflow. This is estimated from the CSS and has not been observed. Check it in a browser; if it holds, let the notices shrink or collapse in short viewports."
+            }
+          ],
+          "commit": "ce397dd7625eec2fe29e914dd3ff563942eee2ff",
+          "baseCommit": "7e14837728d7c3da7ff27d959f2563984b2548f3",
+          "submissionId": "0db48a7c-bbc7-47fb-b4b5-86ef69bb7ebf",
+          "createdAt": "2026-12-22T17:10:59.736Z",
+          "finishedAt": "2026-12-22T17:20:16.652Z"
+        }
+      }
+    },
+    {
+      "sequence": 711,
+      "at": "2026-12-22T17:20:16.673Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "53235bed-6395-467f-9825-2ab1db09449d",
+          "runner": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T17:11:00.001Z",
+          "finishedAt": "2026-12-22T17:20:16.672Z",
+          "error": null,
+          "summary": "Approved (T047, T048, commit ce397dd). The earlier P2 is fixed: opening the settings sheet now ends voice mode and stops recognition and reading before the sheet is painted. The worker log shows the updated voice spec failing before the fix and passing after it. The log also shows 16 spec files, 75 tests and the build passing after the correction.\n\nFrom reading the code and specs, I found no blocking gap against either task's acceptance items. The client's frame, preview and account shapes match the server. The base has since gained T035, which shares no files with this lane.\n\nThe submission record holds only `lint`, so the final `npm --prefix hyper run check` on the integrated candidate is still the host's to run. I ran no tests, and nothing has been observed in a browser or on a phone. The two P3 notes below are optional."
+        }
+      }
+    },
+    {
+      "sequence": 712,
+      "at": "2026-12-22T17:20:16.734Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 713,
+      "at": "2026-12-22T17:20:30.667Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-22T17:20:17.322Z",
+            "finishedAt": "2026-12-22T17:20:30.586Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 714,
+      "at": "2026-12-22T17:20:30.823Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "217fc48a011b9e01de34212e33b152f603bf4322",
+        "integratedAt": "2026-12-22T17:20:30.823Z"
+      }
+    },
+    {
+      "sequence": 715,
+      "at": "2026-12-22T17:20:33.643Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 716,
+      "at": "2026-12-22T17:20:33.734Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released"
+      }
+    },
+    {
+      "sequence": 717,
+      "at": "2026-12-22T17:20:33.764Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 718,
+      "at": "2026-12-22T17:20:34.558Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+      "taskId": "T041",
+      "tasks": [
+        "T040",
+        "T041"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T17:20:34.558Z"
+      }
+    },
+    {
+      "sequence": 719,
+      "at": "2026-12-22T17:20:34.612Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 720,
+      "at": "2026-12-22T17:20:35.106Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+      "taskId": "T035",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T17:20:35.106Z"
+      }
+    },
+    {
+      "sequence": 721,
+      "at": "2026-12-22T17:20:35.142Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 722,
+      "at": "2026-12-22T17:20:35.524Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "a4070ae3-8aff-42b3-9755-e9094cf26726",
+      "taskId": "T044",
+      "tasks": [
+        "T043",
+        "T044"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T17:20:35.524Z"
+      }
+    },
+    {
+      "sequence": 723,
+      "at": "2026-12-22T17:20:35.557Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 724,
+      "at": "2026-12-22T17:20:36.025Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+      "taskId": "T046",
+      "tasks": [
+        "T045",
+        "T046"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T17:20:36.025Z"
+      }
+    },
+    {
+      "sequence": 725,
+      "at": "2026-12-22T17:20:36.066Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 726,
+      "at": "2026-12-22T17:20:36.604Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "5404d6b1-ec4a-4b1e-91fa-975fc6e0a784",
+      "taskId": "T048",
+      "tasks": [
+        "T047",
+        "T048"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-22T17:20:36.604Z"
+      }
+    },
+    {
+      "sequence": 727,
+      "at": "2026-12-22T17:20:36.625Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "3ef7472c-ab38-458e-be30-c210a995db8f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.355 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T15:00:13.482Z",
+          "stoppedAt": "2026-12-22T17:20:36.625Z",
+          "dispatched": 27,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "56d50f5a-ddff-4da6-ae53-d6374e4c3e0e",
+              "role": "worker",
+              "error": "기획 브랜치를 워커 공간에 합치지 못했습니다: Command failed: git -C /home/gusta/.gusta-worktrees/gusta-ab10f5d0/hyper-hyper-web-core-56d50f5a -c core.attributesFile=/home/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/usr/bin/node\" \"/home/gusta/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/work/hyper"
+            },
+            {
+              "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+              "role": "worker",
+              "error": "T035: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "1581c4b2-6619-4594-8d25-18432f3ee79a",
+              "role": "reviewer",
+              "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+            },
+            {
+              "attempt": "d27770c2-fd6a-4dee-b225-f9f98721ca61",
+              "role": "worker",
+              "error": "코디네이터가 요청한 세 테스트 파일 실행에는 통합 테스트가 포함되어 있어, 통합 검사를 공유 최종 관문에 맡기라는 지시에 따라 실행하지 않았습니다. 해당 명령과 사유를 태스크 결과에 기록했습니다. 이번 결과 문서 변경에 대한 task lint는 통과했습니다."
+            },
+            {
+              "attempt": "2a789f47-f3df-4757-8a46-e28040e06766",
+              "role": "worker",
+              "error": "T042: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]

@@ -3,21 +3,26 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import type { createStore, View } from './app/store';
 import { roomStatusLabel, t } from './i18n/strings';
+import { Accounts } from './screens/Accounts';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
 import { Lobby } from './screens/Lobby';
 import { Room } from './screens/Room';
+import { Settings } from './screens/Settings';
 import { Chat } from './chat/Chat';
+import type { Speech } from './features/voice/speech';
 
 const EDGE_WIDTH = 24;
 const BACK_DISTANCE = 72;
 const SLIDE = { type: 'spring', visualDuration: 0.22, bounce: 0 } as const;
 
-export function App({ store }: { store: ReturnType<typeof createStore> }) {
+export function App({ store, speech }: { store: ReturnType<typeof createStore>; speech?: Speech }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const { lang, view } = state;
   const conversation = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
+  // Installing and voice mode need HTTPS.
+  const secure = window.isSecureContext !== false;
   const room = view?.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
 
   useEffect(() => {
@@ -80,17 +85,26 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
                   <header className="conversation-heading">
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
                     <div>
-                      <h1>{room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
+                      <h1>{view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {room && <p>{roomStatusLabel(lang, room)}</p>}
                     </div>
                   </header>
-                  {view.id ? (
+                  {view.screen === 'settings' ? (
+                    <Settings lang={lang} secure={secure} setLanguage={store.setLanguage} />
+                  ) : view.screen === 'accounts' ? (
+                    <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
+                      online={state.connection === 'online'} load={store.loadAccounts} />
+                  ) : view.id ? (
                     <Room key={view.stream} lang={lang} roomId={view.id} requestedReport={view.report} loadReport={store.loadReport}
-                      chat={<Chat store={store} state={state} view={view} room={room} reduceMotion={Boolean(reduceMotion)} />}
+                      previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
+                      online={state.connection === 'online'} loadPreviews={store.loadPreviews}
+                      chat={<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
+                        reduceMotion={Boolean(reduceMotion)} />}
                       summary={state.conversations[view.stream]?.report}
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
-                    <Chat store={store} state={state} view={view} reduceMotion={Boolean(reduceMotion)}>
+                    <Chat store={store} state={state} view={view} speech={speech} secure={secure}
+                      reduceMotion={Boolean(reduceMotion)}>
                       <Lobby lang={lang} notices={state.notices} open={openView} />
                     </Chat>
                   )}

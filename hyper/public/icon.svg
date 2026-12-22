@@ -1,0 +1,13 @@
+<!-- The GUSTA mark inside a full-bleed square, clear of a maskable icon's safe zone. icon-192.png and icon-512.png are drawn from this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 34 34" fill="#dabb80">
+  <rect x="-5" y="-5" width="34" height="34" fill="#2b1b11"/>
+  <circle cx="4.5" cy="7.5" r="2.55"/>
+  <circle cx="10.5" cy="7.5" r="2.55"/>
+  <circle cx="4.5" cy="13.5" r="2.55"/>
+  <circle cx="10.5" cy="13.5" r="2.55"/>
+  <circle cx="16.5" cy="13.5" r="2.55"/>
+  <circle cx="4.5" cy="19.5" r="2.55"/>
+  <circle cx="10.5" cy="19.5" r="2.55"/>
+  <circle cx="16.5" cy="19.5" r="2.55"/>
+  <path fill="#fae7bf" d="M17.75 2a4.5 4.5 0 0 0 4.25 4.25 4.5 4.5 0 0 0-4.25 4.25 4.5 4.5 0 0 0-4.25-4.25A4.5 4.5 0 0 0 17.75 2Z"/>
+</svg>

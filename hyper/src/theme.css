@@ -84,3 +84,32 @@
   .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-sm; }
   .run-band p { @apply text-muted; }
 }
+
+@layer components {
+  .home-actions { @apply mt-3 flex gap-2; }
+  .home-actions button, .composer .attach { @apply rounded-lg border border-edge px-3 text-sm text-accent hover:bg-edge; }
+  .attachments { @apply flex flex-wrap gap-2; }
+  .attachments li { @apply relative size-20; }
+  .attachments img { @apply size-full rounded-lg border border-edge object-cover; }
+  .attachments button { @apply absolute top-0 right-0 grid w-11 place-items-center rounded-lg bg-canvas/80 text-lg; }
+  .chat-actions button[aria-pressed] { @apply border border-edge; }
+  .chat-actions button[aria-pressed="true"] { @apply border-accent text-accent; }
+  .preview-row { @apply space-y-1; }
+  .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
+  .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center bg-black/60; }
+  .sheet {
+    @apply max-h-[90dvh] w-full max-w-[430px] space-y-3 overflow-y-auto rounded-t-2xl border border-edge bg-panel p-4 text-sm;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .sheet h2 { @apply text-lg font-semibold; }
+  .sheet form, .sheet label, .interpretation, .setup-tools { @apply space-y-1; }
+  .sheet form { @apply space-y-3; }
+  .sheet label, .sheet textarea { @apply block w-full; }
+  .sheet fieldset legend { @apply mb-1 text-muted; }
+  .setup-request { @apply text-muted; overflow-wrap: anywhere; }
+  .voice-bar { @apply flex flex-wrap items-center gap-2 px-3 pb-3 text-sm; }
+  .voice-bar button { @apply rounded-lg border border-edge px-3 text-accent hover:bg-edge disabled:opacity-45; }
+  .voice-bar button[aria-pressed="true"], .voice-bar .voice-speaking { @apply border-accent bg-edge; }
+  .voice-bar span { @apply text-muted; }
+  .voice-bar .voice-live::before { content: "●"; @apply mr-1 text-warning; }
+}
