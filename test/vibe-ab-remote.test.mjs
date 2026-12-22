@@ -138,11 +138,17 @@ test('the hub publishes once, a moment after the last note or choice', async (t)
   await mkdir(path.dirname(feedbackFile), { recursive: true })
   await writeFile(recordFile, JSON.stringify({ slug: 'hero', variants: { a: { port: 4101, runs: [] }, b: { port: 4102, runs: [] } } }))
   const calls = []
-  const hub = await hubMain([recordFile, feedbackFile, path.join(directory, 'hub.json'), '/checkout'], { exit: () => {}, publish: async (...call) => { calls.push(call) }, publishMs: 40 })
+  // The hub's wait runs on this clock: how long a request takes on a busy machine decides nothing.
+  const waits = new Map()
+  let set = 0
+  const setTimer = (run, ms) => { waits.set(++set, { run, ms }); return set }, clearTimer = (id) => { waits.delete(id) }
+  const hub = await hubMain([recordFile, feedbackFile, path.join(directory, 'hub.json'), '/checkout'], { exit: () => {}, publish: async (...call) => { calls.push(call) }, publishMs: 40, setTimer, clearTimer })
   t.after(() => hub.close())
   const url = `http://127.0.0.1:${hub.port}`
   for (const [action, body] of [['note', { variant: 'a', note: 'bigger' }], ['note', { variant: 'b', note: 'dense' }], ['choose', { variant: 'a' }]]) assert.equal((await post(`${url}/${action}`, body)).status, 200)
-  assert.deepEqual(calls, [])
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  // Each save starts the wait again: only the one after the last save is left, and nothing went out yet.
+  assert.deepEqual([calls, set, [...waits.keys()], [...waits.values()].map(({ ms }) => ms)], [[], 3, [3], [40]])
+  waits.get(3).run()
+  await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(calls, [['/checkout', 'hero']])
 })

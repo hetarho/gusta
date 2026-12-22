@@ -255,13 +255,14 @@ const listen = (server, port, host) => new Promise((resolve, reject) => {
 // may resolve to ::1 first, so the same port answers on both loopbacks (127.0.0.1 only without IPv6).
 // It exits by itself once the comparison record is gone (kept or removed).
 // publish(root, slug): the person's notes and choice go to the remote copy a few seconds after the last
-// one, so they are there when the person walks away without telling the session.
-export async function hubMain([recordFile, feedbackFile, readyFile, root], { exit = (code) => process.exit(code), checkMs = 30000, publish = null, publishMs = 3000 } = {}) {
+// one, so they are there when the person walks away without telling the session. setTimer and clearTimer
+// are that wait's clock.
+export async function hubMain([recordFile, feedbackFile, readyFile, root], { exit = (code) => process.exit(code), checkMs = 30000, publish = null, publishMs = 3000, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let pending = null
   const saved = (slug) => {
     if (!publish || !root) return
-    clearTimeout(pending)
-    pending = setTimeout(() => { Promise.resolve().then(() => publish(root, slug)).catch(() => {}) }, publishMs)
+    clearTimer(pending)
+    pending = setTimer(() => { Promise.resolve().then(() => publish(root, slug)).catch(() => {}) }, publishMs)
   }
   const handler = hubHandler({ recordFile, feedbackFile, saved })
   let servers = null
@@ -276,5 +277,5 @@ export async function hubMain([recordFile, feedbackFile, readyFile, root], { exi
   await atomicJSON(readyFile, { pid: process.pid, port })
   const timer = setInterval(() => access(recordFile).catch(() => exit(0)), checkMs)
   timer.unref()
-  return { port, close: () => { clearInterval(timer); clearTimeout(pending); for (const server of servers) server.close() } }
+  return { port, close: () => { clearInterval(timer); clearTimer(pending); for (const server of servers) server.close() } }
 }

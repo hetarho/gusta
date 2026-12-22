@@ -34,7 +34,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T028 | Fix final gate failure | ARCH | - | todo |
+| T028 | Fix final gate failure | ARCH | - | doing@261222.chat1222 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

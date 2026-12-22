@@ -472,19 +472,24 @@ test('detached host survives parent return and writes its final manifest with on
   if (result.continuation.kind === 'run') assert.ok(result.continuation.command.endsWith(`--wait-event finished --run ${result.runId}`))
   else assert.equal(result.continuation.reason, 'no-progress')
   t.after(() => { try { process.kill(-result.pid, 'SIGTERM') } catch {} })
+  // A heartbeat writes the stop reason while the host is still closing its report: the final manifest
+  // is the one that is no longer running. How long two units take depends on the machine, so the wait
+  // ends at that manifest and the bound only stops a host that never finishes.
+  const until = Date.now() + 120000
   let state
-  for (let i = 0; i < 150; i++) {
+  while (Date.now() < until) {
     try { state = JSON.parse(await readFile(result.manifest, 'utf8')) } catch {}
-    if (state?.reason) break
+    if (state?.running === false) break
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
-  assert.equal(state?.reason, 'no-progress', await readFile(result.log, 'utf8'))
+  assert.equal(state?.running, false, `no final manifest: ${JSON.stringify({ status: state?.status, reason: state?.reason, units: state?.units })}\n${await readFile(result.log, 'utf8')}`)
+  assert.equal(state.reason, 'no-progress')
   assert.equal(state.units, 2)
   assert.doesNotMatch(await readFile(path.join(root, state.report), 'utf8'), /to:-/)
-  // The reason is written before the host and its supervisor finish their last event
+  // The final manifest is written before the host and its supervisor finish their last event
   // writes; removing the fixture under them races (ENOTEMPTY). Wait for both to exit.
   const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
-  for (let i = 0; i < 200 && [result.pid, state.supervisor?.pid].some((pid) => pid && alive(pid)); i++) await new Promise((resolve) => setTimeout(resolve, 50))
+  while (Date.now() < until && [result.pid, state.supervisor?.pid].some((pid) => pid && alive(pid))) await new Promise((resolve) => setTimeout(resolve, 50))
   const notices = (await readFile(notified, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
   assert.deepEqual(notices.map(({ type, level, reason, units, report }) => ({ type, level, reason, units, report })), [{ type: 'finished', level: 'info', reason: 'no-progress', units: 2, report: state.report }])
   assert.deepEqual([notices[0].objectiveComplete, notices[0].continuation.kind], [false, 'user'])
