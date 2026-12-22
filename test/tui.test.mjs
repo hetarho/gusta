@@ -322,3 +322,13 @@ test('Track work works with coordination off and answers a live question only af
   assert.equal(board.attempts[0].status, 'doing')
   await assert.rejects(calls(), { code: 'ENOENT' })
 })
+
+test('hyper entry leaves the menu with the selected root', async t => {
+  const root = await project(t)
+  const ui = await createMenu({ targetRoot: root })
+  ui.page.filter('/hyper')
+  await keys(ui, 'return')
+  assert.equal(ui.hyperRoot, root)
+  assert.equal(ui.done, true)
+  assert.equal(ui.launch, undefined)
+})

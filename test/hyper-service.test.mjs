@@ -1,0 +1,46 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { serviceCLI, SERVICE } from '../src/hyper-service.mjs'
+
+function fixture() {
+  let output = '', file = '', active = false, clock = 0
+  const calls = []
+  const deps = { root: '/work space', home: '/home/test', platform: 'linux', env: {},
+    inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
+    call: async (cmd, args) => { calls.push([cmd, ...args]); if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
+    fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
+    callLocal: async route => route === '/local/devices' ? { devices: [{}, {}] } : {} }
+  return { deps, calls, output: () => output, file: () => file }
+}
+
+test('start installs a persistent unit, reports address and does not reinstall on second start', async () => {
+  const f = fixture()
+  await serviceCLI('start', [], f.deps)
+  assert.match(f.file(), /WorkingDirectory="\/work space"/)
+  assert.match(f.file(), /ExecStart=.* hyper serve/)
+  assert.match(f.file(), /Restart=on-failure\nKillMode=process/)
+  assert.match(f.file(), /WantedBy=default.target/)
+  assert.match(f.output(), /127\.0\.0\.1:4600[\s\S]*gusta hyper pair/)
+  await serviceCLI('start', [], f.deps)
+  assert.match(f.output(), /Already running/)
+  assert.equal(f.calls.filter(call => call.includes('--now')).length, 1)
+  await serviceCLI('status', [], f.deps)
+  assert.match(f.output(), /Paired devices: 2/)
+  await serviceCLI('stop', [], f.deps)
+  assert.ok(f.calls.some(call => call.includes('stop')))
+})
+
+test('missing prerequisites refuse start and readiness has a deadline', async () => {
+  const f = fixture(), before = process.exitCode
+  try {
+    await serviceCLI('start', [], { ...f.deps, inspect: async () => [{ id: 'linger', status: 'missing', next: 'loginctl enable-linger' }] })
+    assert.match(f.output(), /loginctl enable-linger/)
+    assert.equal(f.calls.some(call => call.includes('--now')), false)
+    assert.equal(process.exitCode, 1)
+    process.exitCode = 0
+    await serviceCLI('start', [], { ...f.deps, callLocal: async () => { throw Error('not ready') } })
+    assert.match(f.output(), /did not become ready/)
+    assert.equal(process.exitCode, 1)
+    assert.equal(SERVICE.readyMs, 15000)
+  } finally { process.exitCode = before }
+})
