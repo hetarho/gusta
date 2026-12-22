@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION chat-session-agents
-> st:open@261222 | stage:1 | Make one visible chat one coordinator session, lock it while Yammy works in the background, apply settings the user asks for, and write `agents` as a natural-language policy across GUSTA.
+> st:converted@261222 | stage:3 | Make one visible chat one coordinator session, lock it while Yammy works in the background, apply settings the user asks for, and write `agents` as a natural-language policy across GUSTA.
 
 ## vision
 Chat looks like one conversation but is not one coordinator session. A `/gusta-yammy` turn runs in its own native session and is left out of the saved history, so the next turn knows nothing of it. Example: right after a Yammy report that asked to set agents and raise yammy-level, the owner wrote "change it yourself and continue" and the coordinator answered that it had no prior context. The coordinator prompt also forbids setting changes even when the owner asks for them. `agents` is a fixed comma list in fallback order, and delegated runs stop while it is unset.
@@ -25,7 +25,7 @@ Owner requirements, kept as said:
 - [o] The 90% rule applies to tools that report a usage percentage. Other tools switch when they hit a limit, as today, and show that their percentage is unknown. Check each tool's real output in the first task ← provider-limits records only limit events today
 - [x] Drop the percentage rule ← the owner asked for it
 - [x] Estimate usage from local token counts ← misses usage outside GUSTA
-- [o] Absorb ARCH-9 into this plan: the agents sheet edits the policy text and shows its interpretation; this plan replaces T013 and T014; T011 and T012 go ahead unchanged ← building the click-order sheet first would be undone
+- [o] Absorb ARCH-9 into this plan: the agents sheet edits the policy text and shows its interpretation. T013 and T014 had already shipped the click-order sheet when this was decided, so this plan reworks that code; T011 and T012 stay as built ← a click-ordered list cannot hold a natural-language policy
 - [x] Finish chat-setup-ux first, then rework ← duplicate work
 - [x] Stop all of chat-setup-ux ← delays answer formatting, which does not conflict
 - [o] A finished background Yammy run shows a summary card without a model call (candidates, held items, Choices link); the next message sends that result to the coordinator with the request ← no quota is spent while waiting
@@ -42,7 +42,7 @@ Owner requirements, kept as said:
 - -
 
 ## domains
-- [o] ARCH: Chat session unity, Yammy background lock and controls, user-requested setting changes, natural-language agents policy (revises ARCH-9 and ARCH-10 as decided)
+- [o] ARCH: Chat session unity, Yammy background lock and controls, user-requested setting changes, natural-language agents policy (revises ARCH-9 and ARCH-10 as decided) →ARCH
 
 ## open
 - -
