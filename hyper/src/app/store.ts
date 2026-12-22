@@ -2,10 +2,11 @@ import {
   HttpError, lobbyStream, roomStream, routes, systemStream,
   type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
 } from '../api/transport';
+import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { emptyConversation, reduceConversation, type Conversation, type InputFrame } from '../chat/reduce';
 import { language, type Language } from '../i18n/strings';
 
-export type View = { stream: string; id?: string; title?: string };
+export type View = { stream: string; id?: string; title?: string; report?: string };
 export type State = {
   phase: 'loading' | 'unavailable' | 'pair' | 'home';
   lang: Language;
@@ -141,6 +142,26 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  async function loadReport(roomId: string, name: string): Promise<ReportResult> {
+    const path = reportPath(roomId, name);
+    if (!path || state.phase !== 'home') return {};
+    const current = generation;
+    try {
+      const file = await transport.get<ReportFile>(path);
+      if (current === generation && file?.name === name && typeof file.text === 'string') return { file };
+    } catch (error) {
+      if (current !== generation) return {};
+      if (error instanceof HttpError) {
+        if (error.status === 401) unpair();
+        else {
+          const message = (error.data as { error?: unknown } | null)?.error;
+          if (typeof message === 'string' && message.trim()) return { error: message };
+        }
+      }
+    }
+    return {};
+  }
+
   // Journal events may predate the current room snapshot after a restart.
   async function refreshRooms() {
     if (roomRefresh?.generation === generation) {
@@ -273,7 +294,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, send, editDraft, postFrame,
+    start, pair, send, editDraft, postFrame, loadReport,
     stop() { generation++; disconnect(); },
     getState: () => state,
     subscribe(listener: () => void) {

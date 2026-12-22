@@ -12,11 +12,15 @@ async function renderApp(test: (app: {
   host: HTMLDivElement; store: ReturnType<typeof createStore>;
   emit: (event: HyperEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
   post: ReturnType<typeof vi.fn>;
+  requestReport: ReturnType<typeof vi.fn>;
 }) => Promise<void>, roomState: RoomState = 'idle') {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   let deliver!: (event: HyperEvent) => void;
   let id = 0;
   const post = vi.fn(async () => ({}));
+  const requestReport = vi.fn(async () => ({
+    name: 'result.md', text: '## Findings\n\n**Verified** <script> stays text.',
+  }));
   const storedNotice = {
     id: 12, at: '2026-12-22T14:00:00Z', stream: 'lobby', kind: 'notice',
     data: {
@@ -29,7 +33,8 @@ async function renderApp(test: (app: {
   const store = createStore({
     get: async <T,>(path: string) => (path === '/api/session' ? { paired: true }
       : path === '/api/notices' ? [storedNotice]
-        : { rooms: [{ ...project, state: roomState, status: '' }] }) as T,
+        : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
+          : { rooms: [{ ...project, state: roomState, status: '' }] }) as T,
     post: post as Transport['post'],
     events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   });
@@ -41,7 +46,7 @@ async function renderApp(test: (app: {
     await act(async () => root.render(<App store={store} />));
     await test({ host, store, emit: (event) => deliver(event),
       frame: async (data) => act(async () => deliver({ id: ++id, stream: 'room:sample', kind: 'frame', data })),
-      post });
+      post, requestReport });
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -91,7 +96,7 @@ it('displays lobby notice links and opens the notice room', async () => {
     const notices = host.querySelector('.notice-list')!;
     expect(notices.textContent).toContain('Sample projectDoneFinished a check');
     expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Preview']);
-    expect(notices.textContent).toContain('spec/reports/result.md');
+    expect([...notices.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
     expect(store.getState().notices[0].id).toBe(12);
     await act(async () => {
       emit({ id: 12, stream: 'lobby', kind: 'notice',
@@ -219,5 +224,35 @@ it('appends a slash command to the draft without sending it', async () => {
     await act(async () => host.querySelector<HTMLButtonElement>('.code-chip')!.click());
     expect(host.querySelector('textarea')?.value).toBe('Unfinished draft\n/monitor sample-plan');
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+it('opens a notice report inside its room and formats the response as read-only text', async () => {
+  await renderApp(async ({ host, store, requestReport }) => {
+    await act(async () => store.navigate({ stream: 'lobby' }));
+    const report = [...host.querySelectorAll<HTMLButtonElement>('.notice-list button')]
+      .find((button) => button.textContent === 'Report')!;
+    await act(async () => report.click());
+    expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
+    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Report');
+    expect(host.querySelector('article h3')?.textContent).toBe('Findings');
+    expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
+    expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
+    expect(host.querySelector('article.message script')).toBeNull();
+    expect(requestReport).toHaveBeenCalledOnce();
+  });
+});
+
+it('shows the server error in the Report view when the latest report cannot be read', async () => {
+  await renderApp(async ({ host, store, requestReport }) => {
+    requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
+    await act(async () => store.navigate({ stream: 'lobby' }));
+    const room = host.querySelector<HTMLButtonElement>('.notice-list button')!;
+    await act(async () => room.click());
+    expect(requestReport).not.toHaveBeenCalled();
+    const tab = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
+      .find((button) => button.textContent === 'Report')!;
+    await act(async () => tab.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
   });
 });

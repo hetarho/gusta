@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import type { ReportResult } from '../api/reports';
+import { formatText } from './format';
 import type { RunSummary } from './reduce';
 import { t, type Language } from '../i18n/strings';
 
@@ -10,20 +13,33 @@ export function safeLink(value?: string) {
   return undefined;
 }
 
-export function ReportReference({ link, lang }: { link?: string; lang: Language }) {
-  if (link?.startsWith('spec/reports/')) return <span>{t(lang, 'report')} <code>{link}</code></span>;
-  const href = safeLink(link);
-  return href ? <a href={href}>{t(lang, 'report')}</a> : null;
+export type ReportLoader = (roomId: string, name: string) => Promise<ReportResult>;
+
+function ReportContent({ lang, roomId, name, load }: {
+  lang: Language; roomId: string; name: string; load: ReportLoader;
+}) {
+  const [result, setResult] = useState<ReportResult>();
+  useEffect(() => {
+    let current = true;
+    void load(roomId, name).then((response) => { if (current) setResult(response); });
+    return () => { current = false; };
+  }, [load, roomId, name]);
+
+  if (!result) return <p role="status">{t(lang, 'reportLoading')}</p>;
+  if (!('file' in result)) return <p className="error" role="alert">{result.error || t(lang, 'reportError')}</p>;
+  return <article className="message"><h2>{result.file.name}</h2>{formatText(result.file.text)}</article>;
 }
 
-export function Report({ summary, link, lang }: { summary?: RunSummary; link?: string; lang: Language }) {
+export function Report({ summary, roomId, name, load, lang }: {
+  summary?: RunSummary; roomId: string; name?: string; load: ReportLoader; lang: Language;
+}) {
   return (
     <section className="chat-card">
       {summary?.unavailable ? <p>{t(lang, 'candidatesUnavailable')}</p> : summary?.saved && <><p>{t(lang, 'saved')} {summary.saved.length}</p>
         <ul>{summary.saved.map(({ title }, index) => <li key={index}>{title}</li>)}</ul></>}
       {summary?.held && <p>{t(lang, 'held')} {summary.held.length}</p>}
-      <ReportReference link={link} lang={lang} />
-      {!summary && !link && <p>{t(lang, 'noReport')}</p>}
+      {name && <ReportContent key={name} roomId={roomId} name={name} lang={lang} load={load} />}
+      {!summary && !name && <p>{t(lang, 'noReport')}</p>}
     </section>
   );
 }

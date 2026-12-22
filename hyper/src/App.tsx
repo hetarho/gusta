@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { reportName } from './api/reports';
 import type { createStore, View } from './app/store';
 import { t } from './i18n/strings';
 import { Home } from './screens/Home';
@@ -84,10 +85,10 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
                     </div>
                   </header>
                   {view.id ? (
-                    <Room key={view.stream} lang={lang}
+                    <Room key={view.stream} lang={lang} roomId={view.id} requestedReport={view.report} loadReport={store.loadReport}
                       chat={<Chat store={store} state={state} view={view} room={room} reduceMotion={Boolean(reduceMotion)} />}
                       summary={state.conversations[view.stream]?.report}
-                      report={state.notices.find((notice) => notice.project?.id === view.id && notice.links?.report)?.links?.report} />
+                      latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
                     <Chat store={store} state={state} view={view} reduceMotion={Boolean(reduceMotion)}>
                       <Lobby lang={lang} notices={state.notices} open={openView} />

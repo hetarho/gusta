@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Report } from '../chat/Report';
+import { Report, type ReportLoader } from '../chat/Report';
 import type { RunSummary } from '../chat/reduce';
 import { t, type Language } from '../i18n/strings';
 
 const views = ['chat', 'previews', 'report'] as const;
 
-export function Room({ lang, chat, summary, report }: {
-  lang: Language; chat: ReactNode; summary?: RunSummary; report?: string;
+export function Room({ lang, chat, summary, roomId, requestedReport, latestReport, loadReport }: {
+  lang: Language; chat: ReactNode; summary?: RunSummary; roomId: string;
+  requestedReport?: string; latestReport?: string; loadReport: ReportLoader;
 }) {
-  const [selected, select] = useState<(typeof views)[number]>('chat');
+  const [selected, select] = useState<(typeof views)[number]>(requestedReport ? 'report' : 'chat');
   return (
     <>
       <nav className="room-tabs" aria-label={t(lang, 'roomViews')}>
@@ -18,7 +19,8 @@ export function Room({ lang, chat, summary, report }: {
       </nav>
       {selected === 'chat' && chat}
       {selected === 'previews' && <div className="chat-scroll"><p className="chat-card">{t(lang, 'noPreviews')}</p></div>}
-      {selected === 'report' && <div className="chat-scroll"><Report lang={lang} summary={summary} link={report} /></div>}
+      {selected === 'report' && <div className="chat-scroll"><Report lang={lang} summary={summary} roomId={roomId}
+        name={requestedReport ?? latestReport} load={loadReport} /></div>}
     </>
   );
 }

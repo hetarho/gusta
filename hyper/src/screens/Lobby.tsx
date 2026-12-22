@@ -1,5 +1,7 @@
 import { roomStream, type Notice } from '../api/transport';
-import { ReportReference, safeLink } from '../chat/Report';
+import { reportName } from '../api/reports';
+import type { View } from '../app/store';
+import { safeLink } from '../chat/Report';
 import { t, type Language } from '../i18n/strings';
 
 const noticeLabels = {
@@ -8,12 +10,14 @@ const noticeLabels = {
 } as const;
 
 export function Lobby({ notices, lang, open }: {
-  notices: Notice[]; lang: Language; open: (view: { stream: string; id: string; title: string }) => void;
+  notices: Notice[]; lang: Language; open: (view: View) => void;
 }) {
   if (!notices.length) return null;
   return (
     <section className="notice-list" aria-label={t(lang, 'notices')}>
       {[...notices].reverse().map(({ id, at, project, kind, summary, links }, index) => {
+        const view = project && { id: project.id, stream: roomStream(project.id), title: project.name };
+        const report = reportName(links?.report);
         const status = noticeLabels[kind as keyof typeof noticeLabels];
         return (
           <article className="chat-card" key={id ?? `${at}-${index}`}>
@@ -21,10 +25,10 @@ export function Lobby({ notices, lang, open }: {
             {status && <p>{t(lang, status)}</p>}
             <p>{summary}</p>
             <div className="chat-actions">
-              {project && <button onClick={() => open({ id: project.id, stream: roomStream(project.id), title: project.name })}>
+              {view && <button onClick={() => open(view)}>
                 {t(lang, 'openRoom')}
               </button>}
-              <ReportReference link={links?.report} lang={lang} />
+              {view && report && <button onClick={() => open({ ...view, report })}>{t(lang, 'report')}</button>}
               {links?.previews?.map((preview, i) => {
                 const href = safeLink(typeof preview === 'string' ? preview : preview.url);
                 return href && <a key={i} href={href}>{typeof preview === 'string' ? t(lang, 'preview') : preview.name || t(lang, 'preview')}</a>;
