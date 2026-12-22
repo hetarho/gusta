@@ -34,7 +34,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T028 | Fix final gate failure | ARCH | - | doing@261222.chat1222 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -46,5 +45,4 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
-- gusta-implement-task T028
 - inspect work board for remaining tasks
