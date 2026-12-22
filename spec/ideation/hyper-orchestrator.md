@@ -55,3 +55,4 @@ The owner's time goes to judging results, not to sitting at a terminal.
 
 ## open
 - Hyper orchestrator host: which distribution and CPU architecture does the owner's server run (`/etc/os-release`, `uname -m`)
+- Prototype choice among three code variants of the lobby and project room on mock data: a messenger (room list home, lobby pinned) | b briefing feed (notice cards home, rooms as sheets) | c mission control (project tile board, lobby bar)
