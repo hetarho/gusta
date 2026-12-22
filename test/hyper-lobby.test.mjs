@@ -5,6 +5,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { skillBody } from '../src/agent-adapter.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { readSetup } from '../src/chat-setup.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
@@ -85,10 +87,24 @@ test('the orchestrator setting picks the tool within the agents policy, the read
   assert.equal(pick('codex'), 'codex')
   assert.equal(pick('codex', { policy: { tools: ['agy', 'claude'] } }), 'agy')
   assert.equal(pick('codex', { tools: ready('agy') }), 'agy')
-  const used = [{ tool: 'claude', available: true, usage: 95 }, ...ready('codex')]
-  assert.equal(pick('claude', { tools: used }), 'codex')
-  assert.equal(pick('claude', { tools: used, policy: { switchAt: null } }), 'claude')
   assert.equal(pick('off', { tools: [] }), 'claude')
+})
+
+test('a tool past the switch rule goes behind the others, with usage as the setup reads it', async () => {
+  const probe = { installed: true, loggedIn: true }
+  async function pick(percent, route = {}) {
+    const limits = { usage: { claude: { percent, at: new Date().toISOString(), resetAt: new Date(Date.now() + 3600000).toISOString() } } }
+    const { policy, tools } = await readSetup({ root: '/', env: {} }, {
+      settings: async () => ({ settings: [], values: {} }),
+      inspect: async () => ({ providers: ['claude', 'codex'].map(provider => ({ provider, compatible: true })) }),
+      catalog: async () => buildCatalog({ claude: probe, codex: probe }, null, { limits }),
+    })
+    assert.equal(tools[0].usage.percent, percent)
+    return lobbyProvider('claude', { tools, policy: { ...policy, ...route } })
+  }
+  assert.equal(await pick(89), 'claude')
+  assert.equal(await pick(99), 'codex')
+  assert.equal(await pick(99, { switchAt: null }), 'claude')
 })
 
 test('the real engine opens on a folder that is not a Git repository, gives the role once and keeps the conversation', async t => {

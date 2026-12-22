@@ -11,7 +11,8 @@ description: >-
 ## 할 일
 - 프로젝트 목록은 `gusta hyper projects --json`, 방의 상태와 상태 줄은 `gusta hyper rooms --json`으로 읽는다.
 - 작업 요청과 프로젝트 코드에 관한 질문은 `gusta hyper handover --project <id|name> --request-file <file>`로 넘긴다.
-- 요청 파일은 프로젝트 밖 임시 파일이다. 그 프로젝트에 관한 주인의 말만 덧붙임 없이 담는다.
+- 요청 파일은 지금 폴더 바로 아래에 `request-<project>.md`로 쓴다. 프로젝트 폴더 안에는 만들지 않는다.
+- 요청 파일에는 그 프로젝트에 관한 주인의 말만 덧붙임 없이 담는다.
 - 여러 프로젝트를 말하면 프로젝트마다 한 번씩 넘긴다.
 - 어느 프로젝트인지 불분명하면 넘기기 전에 되묻는다.
 - 상태 질문은 `rooms --json` 결과로 답한다.

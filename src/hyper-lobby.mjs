@@ -21,7 +21,7 @@ export function lobbyProvider(configured, { policy, tools }) {
   const known = new Map(tools.map(entry => [entry.tool, entry]))
   const order = [...policy.tools].sort((a, b) => Number(b === configured) - Number(a === configured))
   const ready = order.filter(tool => known.get(tool)?.available)
-  return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage >= policy.switchAt)) ?? ready[0] ?? order[0]
+  return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
 }
 
 export function create({ env, root, journal, deps = {} }) {
