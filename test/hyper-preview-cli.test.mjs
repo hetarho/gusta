@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { previewCLI } from '../src/hyper-preview-cli.mjs'
+import { projectId } from '../src/hyper-contract.mjs'
+import { processAlive } from '../src/loop-control.mjs'
+import { fakeHyper } from './helpers/fake-hyper.mjs'
+import { git } from './helpers/vibe-fixture.mjs'
+
+// Serves the branch's own page.txt.
+const SERVER = `node -e "require('http').createServer((q,s)=>s.end(require('fs').readFileSync('page.txt'))).listen(process.env.PORT,'127.0.0.1')"`
+
+// A checkout on main with a branch feat/cart, beside a fake orchestrator.
+async function setup(t) {
+  const hyper = await fakeHyper(t)
+  const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-preview-cli-')))
+  const root = path.join(temporary, 'shop')
+  t.after(async () => {
+    // Every server a test announced leads a process group of its own.
+    for (const { open } of hyper.bodies) if (open) try { process.kill(-open.stop.pid, 'SIGKILL') } catch { /* It ended. */ }
+    await rm(temporary, { recursive: true, force: true })
+  })
+  await mkdir(root)
+  await git(root, 'init', '-q', '-b', 'main')
+  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'], ['core.hooksPath', '/dev/null']]) await git(root, 'config', key, value)
+  const commit = async text => { await writeFile(path.join(root, 'page.txt'), text); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', text) }
+  await commit('main page')
+  await git(root, 'checkout', '-q', '-b', 'feat/cart')
+  await commit('cart 1')
+  const run = async (...args) => {
+    let text = ''
+    await previewCLI('preview', [...args, '--target', root], { env: hyper.env, stdout: { write: chunk => { text += chunk } } })
+    return text.trimEnd()
+  }
+  return { ...hyper, root, commit, run }
+}
+const served = async ({ port }) => (await fetch(`http://127.0.0.1:${port}/`)).text()
+
+test('start serves the branch from its own worktree and prints the address; the next start moves to the new tip', async t => {
+  const { root, open, commit, run } = await setup(t)
+  assert.equal(await run('start', '--branch', 'feat/cart', '--command', SERVER), 'http://feat/cart.localhost')
+  const [first] = open.values()
+  assert.deepEqual([first.project, first.kind, first.name], [projectId(root), 'branch', 'feat/cart'])
+  assert.equal(await served(first), 'cart 1')
+  // The caller's checkout keeps its branch, and the worktree is neither in it nor in .git.
+  assert.equal(await git(root, 'branch', '--show-current'), 'feat/cart')
+  assert.equal(await git(root, 'status', '--porcelain'), '')
+  const trees = async () => (await git(root, 'worktree', 'list', '--porcelain')).split('\n').filter(line => line.startsWith('worktree '))
+  const before = await trees()
+  assert.equal(before.length, 2)
+  assert.ok(!before[1].includes(root + path.sep))
+  await commit('cart 2')
+  const again = JSON.parse(await run('start', '--branch', 'feat/cart', '--command', SERVER, '--json'))
+  assert.equal(await served(again), 'cart 2')
+  assert.equal(processAlive(first.stop.pid), false)
+  assert.deepEqual(await trees(), before)
+  assert.equal(open.size, 1)
+})
+
+test('a server that does not answer or ends is stopped, not registered, and announced with the reason', async t => {
+  const { open, bodies, run } = await setup(t)
+  const pidFile = path.join(os.tmpdir(), `gusta-preview-${process.pid}.pid`)
+  t.after(() => rm(pidFile, { force: true }))
+  const silent = `node -e "require('fs').writeFileSync(process.env.PID_FILE,String(process.pid));console.error('still compiling');setInterval(()=>{},1000)"`
+  const failure = async (command, ...rest) => {
+    let error
+    await assert.rejects(run('start', '--branch', 'feat/cart', '--command', command, ...rest), thrown => { error = thrown; return true })
+    const { failed } = bodies.at(-1)
+    assert.equal(failed.name, 'feat/cart')
+    assert.ok(error.message.includes(failed.reason))
+    return { error, reason: failed.reason }
+  }
+  const late = await failure(silent.replace('process.env.PID_FILE', `'${pidFile}'`), '--ready-timeout-ms', '1500')
+  assert.match(late.reason, /1500/)
+  assert.ok(late.error.details.includes('still compiling'))
+  assert.ok(!late.reason.includes('still compiling'), 'the notice carries no log text')
+  assert.equal(processAlive(Number(await readFile(pidFile, 'utf8'))), false)
+  const ended = await failure('echo boom >&2; exit 3')
+  assert.ok(ended.error.details.includes('boom'))
+  assert.equal(open.size, 0)
+  assert.ok(!bodies.some(body => body.open))
+})
+
+test('a refused registration stops the server and is announced', async t => {
+  const { open, bodies, refuse, run } = await setup(t)
+  refuse('no host name')
+  await assert.rejects(run('start', '--branch', 'feat/cart', '--command', SERVER), /no host name/)
+  assert.equal(bodies.at(-1).failed.reason, 'no host name')
+  assert.equal(processAlive(bodies.find(body => body.open).open.stop.pid), false)
+  assert.equal(open.size, 0)
+})
+
+test('list and stop work by id and by branch', async t => {
+  const { open, run } = await setup(t)
+  for (const wanted of ['feat/cart', 'id-feat/cart']) {
+    await run('start', '--branch', 'feat/cart', '--command', SERVER)
+    assert.equal(await run('list'), 'id-feat/cart  branch  feat/cart  http://feat/cart.localhost')
+    await run('stop', wanted)
+    assert.equal(open.size, 0)
+  }
+  assert.deepEqual(JSON.parse(await run('list', '--json')), [])
+  await assert.rejects(run('stop', 'feat/cart'), /feat\/cart/)
+})
+
+test('start refuses without a command, a known branch or a running orchestrator', async t => {
+  const { env, bodies, run, root } = await setup(t)
+  await assert.rejects(run('start', '--branch', 'feat/cart'), /coordinator|조정자/)
+  assert.deepEqual(bodies, [])
+  await assert.rejects(run('start', '--branch', 'nope', '--command', SERVER), /nope/)
+  assert.deepEqual(bodies.map(body => Object.keys(body)), [['failed']])
+  await assert.rejects(run('restart'), /start\|stop\|list/)
+  await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') } }), { code: 'HYPER_NOT_RUNNING' })
+})
