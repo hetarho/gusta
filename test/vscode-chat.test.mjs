@@ -726,8 +726,13 @@ test('Actions are restricted to fixed extension commands', async () => {
   await c.send('project', { action: 'workbench.action.closeWindow' })
   await c.send('project', { action: 'settings', path: '/other', command: 'workbench.action.closeWindow' })
   assert.deepEqual(c.actions, ['gusta.editConfig'])
+  const installs = []
+  c.vscode.commands.executeCommand = (...args) => installs.push(args)
+  await c.send('project', { action: 'install', path: '/other', provider: 'agy' })
+  assert.deepEqual(installs, [['gusta.install', local.uri.fsPath, 'claude', false]])
   c.workspace.isTrusted = false
   await c.send('project', { action: 'install' })
+  assert.equal(installs.length, 1)
   assert.deepEqual(c.actions, ['gusta.editConfig'])
   assert.equal(c.sent.length, 0)
   c.chat.dispose()

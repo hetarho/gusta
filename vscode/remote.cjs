@@ -60,12 +60,15 @@ function remoteProject(vscode, load, t) {
     term.sendText(command)
   }
 
-  async function install(root) {
-    await terminal(root, 'gusta install --dry-run')
+  async function install(root, agent, projectRoot) {
+    const target = projectRoot ? ' --project-root' : ''
+    const command = 'gusta install' + target + (['claude', 'codex', 'agy'].includes(agent) ? ' --agent ' + agent : '')
+    await terminal(root, command + ' --dry-run')
     const confirm = t('Install', '설치')
-    const chosen = await window.showInformationMessage(t('Review the remote installation plan in the GUSTA terminal. Install the skills in ' + root.path + '?',
-      '터미널에서 설치 계획을 확인하세요. ' + root.path + '에 스킬을 설치할까요?'), confirm)
-    if (chosen === confirm) await terminal(root, 'gusta install')
+    const location = projectRoot ? t('the project root for ', '프로젝트 루트 · ') + root.path : root.path
+    const chosen = await window.showInformationMessage(t('Review the remote installation plan in the GUSTA terminal. Install the skills in ' + location + '?',
+      '터미널에서 설치 계획을 확인하세요. ' + location + '에 스킬을 설치할까요?'), confirm)
+    if (chosen === confirm && workspace.isTrusted) await terminal(root, command)
   }
 
   return { board, settings, file, terminal, install }

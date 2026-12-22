@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 import extension from '../vscode/extension.cjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { readSetting } from '../src/settings.mjs'
+import { installSkills } from '../src/installer.mjs'
+import { coordinatorSkill } from '../src/orchestrator.mjs'
 
 const pkg = fileURLToPath(new URL('../', import.meta.url))
 const manifest = JSON.parse(await readFile(path.join(pkg, 'vscode/package.json'), 'utf8'))
@@ -167,6 +169,21 @@ test('VS Code confirms install and scoped settings, restores inheritance, and la
   assert.deepEqual(terminals[0].shellArgs.slice(1), ['tui', '--chat'])
 })
 
+test('chat installation repairs the selected project and coordinator after a private-only install', async t => {
+  const { root, commands, workspace, answers, temporary } = await host(t)
+  workspace.workspaceFolders.unshift(folder(temporary))
+  await installSkills({ targetRoot: root, agents: ['claude', 'codex'] })
+  const entry = async () => (await coordinatorSkill(root, 'agy', 'gusta-yammy')).skill
+  await commands['gusta.install'](root, 'agy')
+  assert.equal(await entry(), undefined)
+  answers.push('Install')
+  await commands['gusta.install'](root, 'agy')
+  assert.equal(await entry(), path.join('.agents', 'skills', 'gusta-yammy', 'SKILL.md'))
+  assert.ok((await coordinatorSkill(root, 'claude')).skill)
+  assert.ok((await coordinatorSkill(root, 'codex')).skill)
+  await assert.rejects(readFile(path.join(temporary, '.gusta-lock.json')), { code: 'ENOENT' })
+})
+
 function remoteUri(pathname) {
   return {
     scheme: 'vscode-remote', authority: 'ssh-remote+example', path: pathname,
@@ -218,6 +235,11 @@ test('locally installed sidebar uses remote URIs, never local paths, for board, 
   await commands['gusta.install']()
   assert.deepEqual(terminals.map(t => t.sent), ['gusta tui', 'gusta tui --chat', 'gusta config --global', 'gusta check',
     'gusta install --dry-run', 'gusta install --dry-run', 'gusta install'])
+  answers.push('Install')
+  await commands['gusta.install'](uri.toString(), 'agy', true)
+  assert.deepEqual(terminals.slice(-2).map(t => t.sent), ['gusta install --project-root --agent agy --dry-run', 'gusta install --project-root --agent agy'])
+  await commands['gusta.install'](uri.toString(), 'agy && exit', false)
+  assert.equal(terminals.at(-1).sent, 'gusta install --dry-run')
   for (const terminal of terminals) {
     assert.equal(terminal.cwd, uri)
     assert.equal(terminal.shellPath, undefined)

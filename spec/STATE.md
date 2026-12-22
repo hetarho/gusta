@@ -34,9 +34,9 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T007 | Install the active Chat coordinator in the chat project | ARCH | - | todo |
 | T008 | Report private per-turn plan and check updates from files | ARCH | - | todo |
 | T009 | Show plan completion and silence during long Chat turns | ARCH | T008 | todo |
+| T010 | Publish live task and verification counts | ARCH | T008 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -48,4 +48,5 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 
 ## next
+- gusta-implement-task T008
 - Implement the Chat installation and progress tasks.

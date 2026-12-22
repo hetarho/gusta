@@ -286,15 +286,23 @@ async function activate(context, vscode = require('vscode'), bundle = path.join(
   command('newChat', chat.newChat)
   command('open', withProject(terminal))
   command('terminalChat', withProject(root => terminal(root, true)))
-  command('install', withProject(async root => {
-    if (isRemote(root)) return remote.install(root)
-    const detail = await run(root, 'install', '--dry-run')
-    const install = t('Install', '설치')
-    if (await window.showWarningMessage(t('Install GUSTA skills?', 'GUSTA 스킬을 설치할까요?'), { modal: true, detail }, install) !== install) return
-    const result = await run(root, 'install')
-    refresh()
-    await window.showInformationMessage(result.split('\n')[0])
-  }))
+  command('install', async (selected, provider, projectRootInstall) => {
+    // Only the current workspace can supply a target. A palette install keeps CLI defaults.
+    const folder = selected === undefined ? null : folders().find(item => folderId(item) === selected)
+    if (selected !== undefined && !folder) return
+    const agent = folder && ['claude', 'codex', 'agy'].includes(provider) ? provider : null
+    const installIn = async root => {
+      if (isRemote(root)) return remote.install(root, agent, projectRootInstall === true)
+      const args = agent ? ['install', '--agent', agent] : ['install']
+      const detail = await run(root, ...args, '--dry-run')
+      const install = t('Install', '설치')
+      if (await window.showWarningMessage(t('Install GUSTA skills?', 'GUSTA 스킬을 설치할까요?'), { modal: true, detail }, install) !== install || !workspace.isTrusted) return
+      const result = await run(root, ...args)
+      refresh()
+      await window.showInformationMessage(result.split('\n')[0])
+    }
+    return folder ? installIn(await projectRoot(folder)) : withProject(installIn)()
+  })
   command('check', withProject(async root => isRemote(root) ? remote.terminal(root, 'gusta check') : window.showInformationMessage(await run(root, 'check'))))
   command('editEntry', async (targetRoot, key) => {
     const folder = folders().find(candidate => folderId(candidate) === targetRoot)

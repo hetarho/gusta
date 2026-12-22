@@ -30,7 +30,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
                                     대화 바로 시작 (${COORDINATORS.join(', ')})
   gusta list
   gusta validate [--allow-empty]
-  gusta install [--target <path>] [--agent <name>] [--dry-run] [--force]
+  gusta install [--target <path>] [--project-root] [--agent <name>] [--dry-run] [--force]
   gusta check [--target <path>] [--agent <name>]
   gusta agent-block [--target <path>] [--check] [--remove] [--json]
                                  CLAUDE.md/AGENTS.md의 gusta 관리 블록을 마커 사이에만 적용 (SETTINGS agent-block이 true일 때만 씀)
@@ -86,7 +86,7 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
   gusta board [--json]                    Show tasks and dependencies
   gusta work --help                       Delegate tasks, review and integrate changes
   gusta list | validate [--allow-empty]   List or validate bundled skills
-  gusta install [--agent <name>] [--dry-run] [--force]
+  gusta install [--project-root] [--agent <name>] [--dry-run] [--force]
   gusta check [--agent <name>]            Check installed skills
   gusta agent-block [--check|--remove]    Manage the instructions in CLAUDE.md and AGENTS.md
   gusta lint [--hints]                    Check project documentation
@@ -124,6 +124,7 @@ function parseOptions(args, command) {
     if (argument === '-h' || argument === '--help') options.help = true
     else if (argument === '-v' || argument === '--version') options.version = true
     else if (argument === '--dry-run') options.dryRun = true
+    else if (argument === '--project-root' && command === 'install') options.projectRoot = true
     else if (command === 'migrate' && argument === '--headers') options.headers = true
     else if (argument === '--force') options.force = true
     else if (argument === '--allow-empty') options.allowEmpty = true
@@ -360,6 +361,7 @@ async function main() {
 
   if (command === 'install') {
     const { installSkills } = await import('../src/installer.mjs')
+    if (options.projectRoot) options.targetRoot = await (await import('../src/settings.mjs')).settingsRoot(options)
     const result = await installSkills(options)
     if (!result.dryRun) await (await import('../src/project-registry.mjs')).registerProject({ targetRoot: result.targetRoot, exact: true })
     printCounts(result, t)

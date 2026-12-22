@@ -43,9 +43,13 @@ async function stageImages(images) {
 const routing = `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting via work scout and implementation and independent review via work run with --review all on work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing. Never launch subagents directly or change settings. If blocked, report the reason.`
 
 export async function yammyPlan(root, provider, t) {
-  const { skill } = await coordinatorSkill(root, provider, 'gusta-yammy')
-  if (!skill) throw new SkillPackageError(t('Use Actions → Install skills to install gusta-yammy in this project.',
-    '기능 → 스킬 설치에서 이 프로젝트에 gusta-yammy를 설치하세요.'))
+  const { skill, candidates } = await coordinatorSkill(root, provider, 'gusta-yammy')
+  if (!skill) {
+    const command = 'gusta install --agent ' + provider
+    throw new SkillPackageError(t(
+      `Missing ${candidates.join(' or ')}. Use Actions → Install skills or run ${command} at the project root, then retry.`,
+      `${candidates.join(' 또는 ')} 파일이 없습니다. 기능 → 스킬 설치를 선택하거나 프로젝트 루트에서 ${command} 명령을 실행한 뒤 다시 시도하세요.`))
+  }
   const { values } = await readSettings({ root })
   return { entry: skill, values }
 }

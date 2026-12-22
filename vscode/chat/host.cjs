@@ -75,6 +75,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.access = event.access
         state.defaultAccess = ['bypass', 'acceptEdits'].includes(event.defaultAccess) ? event.defaultAccess : undefined
         state.modelSelection = event.modelSelection === true
+        state.projectRootInstall = event.projectRootInstall === true
         state.history = event.history === true && uuid(event.conversation)
         if (state.history) state.conversation = event.conversation
         state.choices = event.choices === true
@@ -234,7 +235,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         case 'settings': return commands.executeCommand('gusta.editConfig')
         case 'globalSettings': return commands.executeCommand('gusta.editGlobalConfig')
         case 'tasks': return commands.executeCommand('gusta.showSidebar')
-        case 'install': return commands.executeCommand('gusta.install')
+        case 'install': return commands.executeCommand('gusta.install',
+          folder.uri.scheme === 'vscode-remote' ? folder.uri.toString() : folder.uri.fsPath, state.provider, state.projectRootInstall)
         case 'check': return commands.executeCommand('gusta.check')
       }
       return

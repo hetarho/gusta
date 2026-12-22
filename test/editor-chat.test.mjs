@@ -279,6 +279,28 @@ test('Yammy uses the installed entry once without sharing or replacing the ordin
   }
 })
 
+test('a nested Chat can retry Yammy after adding agy to an existing private install', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'agy')
+  const nested = path.join(root, 'nested folder')
+  await mkdir(nested)
+  await installSkills({ targetRoot: root, agents: ['codex'] })
+  const chat = await editorChat({ ...setup, targetRoot: nested, provider: 'agy', env, access: 'acceptEdits', language: 'ko' })
+  t.after(() => chat.dispose())
+  assert.equal(events[0].projectRootInstall, true)
+  const send = () => chat.receive({ type: 'send', text: '/gusta-yammy 10분' })
+  const install = (...args) => execute(process.execPath, [cli, 'install', '--project-root', '--agent', 'agy', ...args], { cwd: nested, env })
+  await install('--dry-run')
+  await send()
+  assert.match(events.at(-1).text, /\.agents.*gusta-yammy.*gusta install --agent agy/)
+  await install()
+  await send()
+  assert.equal(events.at(-1).error, false)
+  assert.equal((await calls()).length, 1)
+  await assert.rejects(readFile(path.join(nested, '.gusta-lock.json')), { code: 'ENOENT' })
+})
+
 test('an agy failure keeps the chosen coordinator and never hands the request to a local worker', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
