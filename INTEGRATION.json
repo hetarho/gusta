@@ -28,7 +28,7 @@
       "host": "hq-dev1-pve2-vm2",
       "pid": 2166395
     },
-    "phase": "checking",
+    "phase": "failed",
     "land": "main",
     "base": "749d61db1a5cf1bc450c0c51dfd05791aec5a7b0",
     "cohort": [
@@ -47,14 +47,99 @@
     "at": "2026-12-22T00:02:20.278Z",
     "deadline": "2026-12-22T01:02:10.514Z",
     "candidate": "93a384314918610a4a300065ea1fb7b37efa981d",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 197401,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "749d61db1a5cf1bc450c0c51dfd05791aec5a7b0",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "93a384314918610a4a300065ea1fb7b37efa981d",
+        "tree": "35efa019faa0f7758cc40acfe6ccf55aef119d51",
+        "log": "/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/logs/check-188a8d3e-f1c4-46b3-8c85-1286ab825de0.log",
+        "tail": [
+          "      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+          "      at async runVibeCheck (file:///home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-49364c0f-cdac-48e6-ad53-521c1df6aca1/src/vibe-check.mjs:98:5)",
+          "      at async vibeCheck (file:///home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-49364c0f-cdac-48e6-ad53-521c1df6aca1/src/vibe.mjs:945:18)",
+          "      at async TestContext.<anonymous> (file:///home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-49364c0f-cdac-48e6-ad53-521c1df6aca1/test/vibe.test.mjs:400:16)",
+          "      at async Test.run (node:internal/test_runner/test:1409:7)",
+          "      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {",
+          "    details: [ 'integration-required' ]",
+          "  }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "93a384314918610a4a300065ea1fb7b37efa981d",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 197401,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "749d61db1a5cf1bc450c0c51dfd05791aec5a7b0",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "93a384314918610a4a300065ea1fb7b37efa981d",
+            "tree": "35efa019faa0f7758cc40acfe6ccf55aef119d51",
+            "log": "/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/logs/check-188a8d3e-f1c4-46b3-8c85-1286ab825de0.log",
+            "tail": [
+              "      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+              "      at async runVibeCheck (file:///home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-49364c0f-cdac-48e6-ad53-521c1df6aca1/src/vibe-check.mjs:98:5)",
+              "      at async vibeCheck (file:///home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-49364c0f-cdac-48e6-ad53-521c1df6aca1/src/vibe.mjs:945:18)",
+              "      at async TestContext.<anonymous> (file:///home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-49364c0f-cdac-48e6-ad53-521c1df6aca1/test/vibe.test.mjs:400:16)",
+              "      at async Test.run (node:internal/test_runner/test:1409:7)",
+              "      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {",
+              "    details: [ 'integration-required' ]",
+              "  }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-22T00:05:46.054Z"
+      }
+    ],
     "path": "/home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-49364c0f-cdac-48e6-ad53-521c1df6aca1",
     "branch": "integration/49364c0f-cdac-48e6-ad53-521c1df6aca1",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": []
 }
