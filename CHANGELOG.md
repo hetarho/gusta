@@ -1,5 +1,15 @@
 # Changelog
 
+## VS Code 0.3.18
+
+Released: 2026-12-22.
+
+- An image you paste or drop stays with the message you are writing. While images are being prepared, chat says so and Send waits; a held Enter sends once. Before this, a quick send could leave an image behind and attach it to your next message.
+- Reconnecting to the same chat or switching its coordinator keeps your unsent text, images and Yammy mode. A new chat, another folder or a trust change still starts empty. When the new connection cannot take the attached images, chat asks you to remove them instead of dropping the draft.
+- **Tasks** counts only tasks that can be assigned now. Tasks held by their lane or reserved for the coordinator appear under **Not ready for assignment**. Before this, they were counted as ready.
+- In **Chat history**, Enter opens the only match of a search, and Down and Up move between the search box and the results.
+- **Choices** asks before clearing a saved selection. After you untick the last saved option, **Clear selection** is offered instead of a disabled Save.
+
 ## VS Code 0.3.17
 
 Released: 2026-12-22.
