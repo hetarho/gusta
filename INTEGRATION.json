@@ -18,6 +18,22 @@
       "verificationCommands": [],
       "landed": "46132a0371e7f86d52f8a6b12596cf3232755887",
       "reason": "session-ended"
+    },
+    "05dfc94ecfc9929e10ea8321": {
+      "id": "05dfc94ecfc9929e10ea8321",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "chat1222",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-chat1222-e5d64837",
+      "head": "f56be82c7da444477979fb5508be42f83e7fd69a",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-22T08:02:10.018Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
