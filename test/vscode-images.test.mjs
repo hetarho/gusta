@@ -34,6 +34,7 @@ function composer() {
     agentPicker: () => ({ reset() {}, open(state, save) { save({ provider: 'claude', access: state.access }) } }),
     choiceGallery: panel, chatMenus: panel, workPanel: panel,
     icon() {}, showAgent() {}, modeName() {}, localTool: () => true,
+    setInterval: () => 1, clearInterval() {},
     async createImageBitmap(file) {
       await file.decode
       return { width: 1, height: 1, close() {} }
@@ -147,7 +148,7 @@ test('switching coordinators preserves the same draft during preparation', async
   input.value = 'look here'
   paste(file)
   $('#provider').click()
-  render({ generation: 2, provider: 'claude' })
+  render({ generation: 2, draftFrom: 1, provider: 'claude' })
   enter()
   assert.equal(requests().length, 0)
   file.finish()

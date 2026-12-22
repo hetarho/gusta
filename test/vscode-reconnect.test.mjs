@@ -45,6 +45,7 @@ async function session(t, reconnectImages = imageLimits, language = 'en') {
     agentPicker: () => ({ reset() {}, open(current, save) { choose = save } }),
     choiceGallery: panel, chatMenus: panel, workPanel: panel, showAgent() {}, modeName() {},
     localTool: () => true, t: (en, ko) => language === 'ko' ? ko : en, localize() {}, icon() {},
+    setInterval: () => 1, clearInterval() {},
     createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
     FileReader: class {
       readAsDataURL(file) {
