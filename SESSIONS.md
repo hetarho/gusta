@@ -7,7 +7,13 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatset | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T06:01Z | 2026-12-22T06:01Z | T011 | gusta-session-start-chatset-43f4ad45 | a05befdca7e9 | a5bf18d1972f24ceafa56115 |
+| chatset | hq-dev1-pve2-vm2 | autopilot | 2026-12-22T06:01Z | 2026-12-22T06:03Z | - | gusta-session-start-chatset-43f4ad45 | 0c64b03a0470 | a5bf18d1972f24ceafa56115 |
+
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T011 | chatset | gusta-session-start-chatset-43f4ad45 | 0c64b03a0470 | 2026-12-22T06:03Z |
 
 ## log
+- 261222 T011 done
 - 261222 gusta-start chatset: coord gusta-coord
