@@ -3,10 +3,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import type { createStore, View } from './app/store';
 import { roomStatusLabel, t } from './i18n/strings';
+import { Accounts } from './screens/Accounts';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
 import { Lobby } from './screens/Lobby';
 import { Room } from './screens/Room';
+import { Settings } from './screens/Settings';
 import { Chat } from './chat/Chat';
 
 const EDGE_WIDTH = 24;
@@ -80,12 +82,19 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
                   <header className="conversation-heading">
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
                     <div>
-                      <h1>{room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
+                      <h1>{view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {room && <p>{roomStatusLabel(lang, room)}</p>}
                     </div>
                   </header>
-                  {view.id ? (
+                  {view.screen === 'settings' ? (
+                    <Settings lang={lang} secure={window.isSecureContext !== false} setLanguage={store.setLanguage} />
+                  ) : view.screen === 'accounts' ? (
+                    <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
+                      online={state.connection === 'online'} load={store.loadAccounts} />
+                  ) : view.id ? (
                     <Room key={view.stream} lang={lang} roomId={view.id} requestedReport={view.report} loadReport={store.loadReport}
+                      previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
+                      online={state.connection === 'online'} loadPreviews={store.loadPreviews}
                       chat={<Chat store={store} state={state} view={view} room={room} reduceMotion={Boolean(reduceMotion)} />}
                       summary={state.conversations[view.stream]?.report}
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />

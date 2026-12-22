@@ -1,0 +1,75 @@
+// Mounts the whole client on a fake transport for component specs.
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MotionGlobalConfig } from 'motion/react';
+import { vi } from 'vitest';
+import { App } from '../App';
+import { HttpError, type HyperEvent, type Transport } from '../api/transport';
+import { createStore } from '../app/store';
+import type { ChatFrame } from '../chat/reduce';
+import type { ImagePreparer } from '../features/attach/image';
+
+export const project = { id: 'sample', name: 'Sample project' };
+export const roomView = { ...project, stream: 'room:sample' };
+
+export async function mount({ answers = {}, language = 'en', storage, prepare, rooms = [{ ...project, state: 'idle', status: '' }] }: {
+  /** Replies of GET routes by path, read at request time. */
+  answers?: Record<string, unknown>;
+  language?: string;
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  prepare?: ImagePreparer;
+  rooms?: unknown[];
+} = {}) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  MotionGlobalConfig.skipAnimations = true;
+  let deliver!: (event: HyperEvent) => void;
+  let id = 0;
+  const get = vi.fn(async (path: string): Promise<unknown> => {
+    if (Object.hasOwn(answers, path)) return answers[path];
+    if (path === '/api/session') return { paired: true, language };
+    if (path === '/api/rooms') return rooms;
+    if (path === '/api/notices') return [];
+    throw new HttpError(404, null);
+  });
+  const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
+  const store = createStore({
+    get: get as Transport['get'],
+    post: post as Transport['post'],
+    events: (_streams, _after, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
+  }, storage, { prepare, clock: () => 1000 });
+  const initialHistory = window.history.state;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<App store={store} />));
+
+  const emit = (event: { stream: string; kind: HyperEvent['kind']; data: unknown }) =>
+    act(async () => deliver({ ...event, id: ++id } as HyperEvent));
+  const button = (name: string) => [...host.querySelectorAll('button')]
+    .find((element) => element.getAttribute('aria-label') === name || element.textContent === name);
+  return {
+    host, store, get, post, emit, button,
+    frame: (data: ChatFrame, stream = roomView.stream) => emit({ stream, kind: 'frame', data }),
+    open: (view = roomView as Parameters<typeof store.navigate>[0]) => act(async () => store.navigate(view)),
+    async click(name: string) {
+      const target = button(name);
+      if (!target) throw new Error(`There is no button "${name}".`);
+      await act(async () => target.click());
+    },
+    async type(selector: string, value: string) {
+      const field = host.querySelector<HTMLTextAreaElement>(selector)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    },
+    /** The frames posted so far, in order. */
+    frames: () => post.mock.calls.map(([, body]) => body),
+    async unmount() {
+      await act(async () => root.unmount());
+      host.remove();
+      window.history.replaceState(initialHistory, '');
+      vi.unstubAllGlobals();
+    },
+  };
+}
