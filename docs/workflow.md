@@ -41,7 +41,7 @@ Claude Code의 `/` 메뉴와 Codex의 `$` 목록에는 두 진입점만 보입�
 | `gusta-yammy` → `gusta-self-improve` | “알아서 해줘”·자율 개선 | 개선 조정자 | 탐색·구현·독립 검토를 예산 안에서 반복하고 사용자가 고른 안만 공동 검수에 제출 | `yammy/<tag>/<번호>` 원격 작업 사본·검토 근거 |
 | `gusta-self-improve-remote` | 알아서 찾아 고치기 — PR | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review/task/report + 개선 PR |
 | `gusta-create-toolkit` | 툴킷 만들기 | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
-| `gusta-init` | 첫 설정 | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록, 맡김이 쓸 AI 도구(`agents`) 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
+| `gusta-init` | 첫 설정 | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
 | `gusta-config` | 설정 보기·바꾸기 | 설정 안내 | 이 프로젝트의 패키지 동작 설정(`spec/SETTINGS.md`)을 표로 보여 주고, 말한 값만 바꿈 | `spec/SETTINGS.md` |
 | `gusta-update` | 패키지 업데이트 | 업데이트 담당 | npm 새 버전 확인 → 스킬 재설치 → spec/ 구조 이관(`migrate`)·FORMAT 병합 → lint → 커밋 | 설치·이관 커밋 |
 | `gusta-send-issue` | 스킬 문제 보고 | 회고자 | 이 세션에서 GUSTA 스킬·CLI가 어떻게 동작했는지 돌아보고 개선 사항을 근거와 함께 익명화해 보여 준 뒤, 확인받으면 이슈로 올림 | hetarho/gusta 이슈 1건 |
@@ -176,7 +176,7 @@ gusta vibe ab run compare --all --prompt-dir approaches --share a:c:src/normaliz
 3. 멈추는 경우는 한 줄로 끝냅니다.
    - 기획 브랜치에 더 최근의 태스크 변경이 보이면(`planAhead`) 전용 작업 공간에서 `vibe plan-sync` 후 상태를 다시 봅니다. 요청도 실행할 태스크도 없으면 남은 기획·막힌 이유를 알립니다(미룬 구상·태스크로 안 쪼갠 SSOT 변경·채택된 review가 있으면 그 목록도). 여기서 기획·태스크를 만들지 않습니다.
    - 이 checkout이 디자인 중이면 `/gusta design-mode`로 마감한 뒤 다시 실행하라고 안내합니다.
-   - 맡김이 쓸 AI 도구(SETTINGS `agents`)가 미정이면 `/gusta init`을 안내합니다. 시작 대화가 대신 구현하지 않습니다. 다른 미정 설정은 맡김을 멈추지 않습니다.
+   - 미정 설정은 맡김을 멈추지 않습니다.
 4. 시작 대화는 `vibe loop --dry-run --json`이 돌려주는 `launch`대로 loop를 시작하고 기다립니다. `launch.command`가 이번 실행의 loop 명령 줄이고 `launch.wait`가 기다리는 방법입니다: 하네스에 완료 알림을 주는 백그라운드 도구가 있으면 그것으로, 없으면 blocking 호출 한 번으로 기다립니다. sleep하며 반복 조회하지 않습니다.
 5. [`vibe loop`](autopilot.md#오래-맡기기--vibe-loop) 호스트가 실행 전 점검(`vibe preflight`: 디자인 중 여부·작업 트리·lint·검증 명령·절전 방지, push가 켜져 있으면 push 권한·CI 접근, 작업 묶음이면 헤드리스 워커의 명령 실행 권한 실측)을 하고, 태스크를 dep 순서로 단위 세션에 맡깁니다. 단위 세션이 gusta-implement-task로 구현합니다. 독립 줄기가 충분히 클 때만 [작업 묶음](parallel-work.md)으로 병렬 처리합니다.
 6. 실행 중 판단은 묻지 않고 추천안으로 정해 결정함·보고서에 남깁니다. 구현이 기획·기술 판단으로 막히면 호스트가 그 태스크를 풀 기획 단위(gusta-update-ssot + gusta-create-task)를 새 세션으로 돌려 해소하고 재개합니다 — 요청 실행이 아니면 새 기능의 기획은 하지 않습니다. 권한 확인 창도 질문이라 창이 뜰 만한 명령은 실행하지 않고 주차합니다.

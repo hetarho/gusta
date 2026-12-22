@@ -101,7 +101,7 @@ Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use 
 - **Chat inside GUSTA.** Select `claude`, `codex` or `agy` to keep follow-up questions in the same terminal. Ask in plain words: the coordinator picks the GUSTA skill and runs other agents after you confirm the scope.
 - **Follow the team.** In the Ctrl+G menu, track plans, answer an agent's question or stop a run.
 - **Open a development tool.** Choose an installed CLI from `claude`, `codex`, `agy`, `copilot`, `gemini` and `opencode`.
-- **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback use Claude Code, Codex and Antigravity (`agy`) in the order set by `agents`.
+- **Delegate work.** Every conversation can use the [same work commands](docs/cli.md#여러-에이전트에-맡기기). Automatic execution and fallback choose among Claude Code, Codex and Antigravity (`agy`) by the [`agents` policy](docs/cli.md#agents-정책): a plain sentence you can edit, or a list of tools in order.
 
 ## The name
 

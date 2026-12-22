@@ -101,7 +101,7 @@ gusta
 - **GUSTA에서 대화하기** · `claude`, `codex`, `agy` 중 하나를 고르면 같은 화면에서 후속 질문을 이어갑니다. 말로 요청하면 조정자가 GUSTA 스킬을 고르고, 범위를 확인받은 뒤 다른 에이전트를 실행합니다.
 - **팀 진행 확인** · Ctrl+G에서 실행 계획을 보고, 에이전트의 질문에 답하거나 실행을 중단하세요.
 - **개발 도구에서 열기** · `claude`, `codex`, `agy`, `copilot`, `gemini`, `opencode` 중 설치한 도구를 고릅니다.
-- **일을 맡길 도구** · 어느 대화에서든 [같은 작업 명령](docs/cli.md#여러-에이전트에-맡기기)을 씁니다. 자동 실행과 한도 전환에는 `agents`에 정한 순서로 Claude Code·Codex·Antigravity(`agy`)를 씁니다.
+- **일을 맡길 도구** · 어느 대화에서든 [같은 작업 명령](docs/cli.md#여러-에이전트에-맡기기)을 씁니다. 자동 실행과 한도 전환은 [`agents` 정책](docs/cli.md#agents-정책)대로 Claude Code·Codex·Antigravity(`agy`) 중에서 고릅니다. 정책은 자유롭게 고쳐 쓰는 문장이거나, 순서를 정한 도구 목록입니다.
 
 ## 이름
 
