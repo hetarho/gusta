@@ -1,13 +1,54 @@
 import { execFile } from 'node:child_process'
 import { parseArgs, promisify } from 'node:util'
+import { accountEnvironment, accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
-import { formatRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
-import { limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
+import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
+import { accountKey, limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
+
+// Chat keeps healthy sign-in checks between turns. A provider's authentication
+// error takes precedence until a probe observes a new sign-in.
+export function chatAccountCache(probe) {
+  const signedOut = new Map()
+  let key, catalog
+  return async function choose({ entries, policy, failed }, route) {
+    const nextKey = JSON.stringify(entries)
+    if (failed) signedOut.set(accountKey(failed.tool, failed.account), { block: failed, sawSignOut: false })
+    const eligible = ({ tool }, { label }) => policy.tools.includes(tool) &&
+      !policy.excludedAccounts?.includes(accountKey(tool, label))
+    const profiles = entry => entry.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: entry.loggedIn }]
+    async function refresh() {
+      catalog = null
+      catalog = await probe(entries)
+      key = nextKey
+      for (const entry of catalog.tools) {
+        for (const profile of profiles(entry)) {
+          const id = accountKey(entry.tool, profile.label)
+          const rejected = signedOut.get(id)
+          if (!rejected) continue
+          if (profile.loggedIn === false) rejected.sawSignOut = true
+          if (profile.loggedIn === true && rejected.sawSignOut) signedOut.delete(id)
+        }
+      }
+    }
+    const stale = !catalog || key !== nextKey || signedOut.size > 0 || catalog.tools.some(entry =>
+      entry.installed && profiles(entry).some(profile => profile.loggedIn === false && eligible(entry, profile)))
+    if (stale) await refresh()
+    const preferred = () => route(catalog, [...signedOut.values()].map(({ block }) => block))
+    let chosen = preferred()
+    if (!chosen && !stale) {
+      await refresh()
+      chosen = preferred()
+    }
+    // When authentication blocks every remaining route, let the CLI try again.
+    // The caller still applies policy and usage-limit blocks.
+    return chosen ?? (signedOut.size ? route(catalog, []) : null)
+  }
+}
 
 // What each installed AI tool can run, read without a model call: login state, models, efforts.
 // Planning (gusta-create-task) picks the cheapest sufficient option into a task's `run:`; runners
@@ -124,13 +165,33 @@ async function run(command, args, { env, cwd }) {
   }
 }
 
+const AUTH_PROBES = {
+  async claude(call) { return parseClaudeAuth(await call('claude', ['auth', 'status', '--json'])) },
+  async codex(call) { return parseCodexLogin(await call('codex', ['login', 'status'])) },
+  // Its text contains the account identity. Only inspect the exit status.
+  async agy(call) {
+    const login = await call('agy', ['login', '--status'])
+    return { loggedIn: login.code === 0 ? true : login.code === 1 && !login.timedOut ? false : null }
+  },
+}
+
+function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), entries, call = run } = {}) {
+  const selected = accountEnvironment(tool, account, env, entries)
+  const childEnv = tool === 'agy' ? agyEnvironment(selected) : selected
+  return (command, args) => call(command, args, { env: childEnv, cwd })
+}
+
+export async function accountSignIn(tool, account, options) {
+  return (await AUTH_PROBES[tool](accountRunner(tool, account, options))).loggedIn
+}
+
 const PROBES = {
   async claude(call) {
     const version = await call('claude', ['--version'])
     if (version.missing) return { installed: false }
-    const [help, auth] = await Promise.all([call('claude', ['--help']), call('claude', ['auth', 'status', '--json'])])
+    const [help, auth] = await Promise.all([call('claude', ['--help']), AUTH_PROBES.claude(call)])
     const parsed = help.code === 0 ? parseClaudeHelp(help.stdout) : { efforts: [], aliases: [] }
-    const entry = { installed: true, version: version.stdout.trim() || null, ...parseClaudeAuth(auth) }
+    const entry = { installed: true, version: version.stdout.trim() || null, ...auth }
     if (!parsed.efforts.length) return { ...entry, error: 'help-unparsed', models: [] }
     const aliases = [...new Set([...Object.keys(TIERS.claude), ...parsed.aliases])]
     // Each alias takes every --effort level; a model below a level runs at its highest one (the CLI's rule).
@@ -139,8 +200,8 @@ const PROBES = {
   async codex(call) {
     const version = await call('codex', ['--version'])
     if (version.missing) return { installed: false }
-    const [models, login] = await Promise.all([call('codex', ['debug', 'models', '--bundled']), call('codex', ['login', 'status'])])
-    const entry = { installed: true, version: version.stdout.trim() || null, ...parseCodexLogin(login) }
+    const [models, login] = await Promise.all([call('codex', ['debug', 'models', '--bundled']), AUTH_PROBES.codex(call)])
+    const entry = { installed: true, version: version.stdout.trim() || null, ...login }
     try {
       if (models.code !== 0) throw new Error('exit')
       return { ...entry, models: parseCodexModels(models.stdout) }
@@ -150,8 +211,8 @@ const PROBES = {
   async agy(call) {
     const version = await call('agy', ['--version'])
     if (version.missing) return { installed: false }
-    const [models, login] = await Promise.all([call('agy', ['models']), call('agy', ['login', '--status'])])
-    const entry = { installed: true, version: version.stdout.trim() || null, loggedIn: login.code === 0 ? true : login.code === 1 ? false : null }
+    const [models, login] = await Promise.all([call('agy', ['models']), AUTH_PROBES.agy(call)])
+    const entry = { installed: true, version: version.stdout.trim() || null, ...login }
     const parsed = models.code === 0 ? parseAgyModels(models.stdout) : []
     return parsed.length ? { ...entry, models: parsed } : { ...entry, error: 'models-unavailable', models: [] }
   },
@@ -171,7 +232,7 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))
     const status = !probe.installed ? 'not-installed' : probe.error ? 'unknown' : 'ok'
     return { tool, installed: Boolean(probe.installed), version: probe.version ?? null, loggedIn: probe.installed ? probe.loggedIn ?? null : false,
-      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), models, ...(probe.error ? { error: probe.error } : {}) }
+      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), models, ...(probe.accounts ? { accounts: probe.accounts } : {}), ...(probe.error ? { error: probe.error } : {}) }
   })
   const slots = new Map()
   for (const entry of tools.filter((item) => item.status === 'ok')) {
@@ -197,13 +258,20 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
   return { tools, options, minContext, contextUnknown, conversation, permission }
 }
 
-// gusta agents [--json]. deps.call(command, args) replaces the CLI runner; deps.agents the SETTINGS policy text;
+// gusta agents [--json]. deps.call(command, args, { env, cwd }) replaces the CLI runner; deps.agents the SETTINGS policy text;
 // deps.limits() the clone's limits.json read.
 export async function agentCatalog(options = {}, deps = {}) {
-  const env = options.env ?? process.env, cwd = options.targetRoot ?? process.cwd()
-  const call = deps.call ?? ((command, args) => run(command, args, { env: command === 'agy' ? agyEnvironment(env) : env, cwd }))
+  const entries = (deps.accounts ?? accounts)()
+  const cwd = options.targetRoot ?? process.cwd()
+  const scope = { env: options.env, cwd, entries, call: deps.call }
   const policy = deps.agents !== undefined ? resolvePolicy({ agents: deps.agents, route: deps.route }) : policyFromSettings((await readSettings(options)).settings)
-  const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => [tool, await PROBES[tool](call)])))
+  const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => {
+    const probe = await PROBES[tool](accountRunner(tool, DEFAULT_ACCOUNT, scope))
+    const named = await Promise.all(entries.filter(entry => entry.tool === tool).map(async ({ label }) => ({
+      label, loggedIn: probe.installed ? await accountSignIn(tool, label, scope) : false,
+    })))
+    return [tool, { ...probe, accounts: [{ label: DEFAULT_ACCOUNT, loggedIn: probe.installed ? probe.loggedIn ?? null : false }, ...named] }]
+  })))
   const readHeld = deps.limits ?? (async () => { const runtime = await limitsRuntime(cwd); return runtime ? readLimits(runtime) : null })
   return { schemaVersion: 1, modelRequests: 0, agents: policy.tools, policy, ...buildCatalog(probes, policy.tools, { limits: await readHeld(), now: deps.now?.() }) }
 }
@@ -211,14 +279,14 @@ export async function agentCatalog(options = {}, deps = {}) {
 const fail = (message, details) => { throw new SkillPackageError(message, details) }
 
 // Show the policy with its interpretation or, with `set`, write both settings in one change. The caller commits.
-export async function agentsPolicy({ set, tools, switchAt, ...scope } = {}) {
+export async function agentsPolicy({ set, tools, switchAt, excludedAccounts = [], ...scope } = {}) {
   const read = async (changes) => {
     const result = await vibeSettings({ ...scope, ...(changes ? { set: changes } : {}) })
     if (!result.ok) fail(`${result.file} 값이 잘못됐습니다. /gusta config로 고치세요.`, result.errors)
     return policyFromSettings(result.settings)
   }
   if (set === undefined) {
-    if (tools !== undefined || switchAt !== undefined) fail('--tools와 --switch는 --set과 함께 사용하세요.')
+    if (tools !== undefined || switchAt !== undefined || excludedAccounts.length) fail('--tools, --switch, --exclude-account는 --set과 함께 사용하세요.')
     return { schemaVersion: 1, ...await read() }
   }
   const text = set.trim()
@@ -226,12 +294,14 @@ export async function agentsPolicy({ set, tools, switchAt, ...scope } = {}) {
   let route = '-'
   if (agentList(text)) {
     if (tools !== undefined || switchAt !== undefined) fail('도구 목록은 그대로 해석하므로 --tools와 --switch를 받지 않습니다.')
+    if (excludedAccounts.length) route = formatRoute({ tools: agentList(text), switchAt: null, excludedAccounts }, text)
   } else {
     const list = agentList(tools)
     if (!list) fail(`정책 문장에는 해석이 필요합니다. --tools에 쓸 도구를 우선순위대로 적으세요 (${AGENT_TOOLS.join(',')}).`)
     if (![undefined, '-'].includes(switchAt) && !/^(100|[1-9]\d?)$/.test(switchAt)) fail('--switch는 1~100 또는 -입니다.')
-    route = formatRoute({ tools: list, switchAt: [undefined, '-'].includes(switchAt) ? null : Number(switchAt) }, text)
+    route = formatRoute({ tools: list, switchAt: [undefined, '-'].includes(switchAt) ? null : Number(switchAt), excludedAccounts }, text)
   }
+  if (route !== '-' && !parseRoute(route)) fail('--exclude-account에는 서로 다른 <tool>/<label>을 적으세요.')
   const old = await read()
   const { text: saved, ...interpretation } = await read([`agents=${text}`, `agents-route=${route}`])
   return { schemaVersion: 1, old: old.text, new: saved, interpretation }
@@ -239,15 +309,15 @@ export async function agentsPolicy({ set, tools, switchAt, ...scope } = {}) {
 
 const interpreted = ({ tools, switchAt, source }) => `해석: ${tools.join(',')} · 사용량 전환 ${switchAt === null ? '없음' : `${switchAt}%`} · ${source}`
 
-// gusta agents policy [--set <text> [--tools <list>] [--switch <n|->]] [--global | --target <path>] [--json]
+// gusta agents policy [--set <text> [--tools <list>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global | --target <path>] [--json]
 export async function agentsPolicyCLI(args) {
   let values
   try {
     const text = { type: 'string' }, flag = { type: 'boolean' }
-    values = parseArgs({ args, options: { set: text, tools: text, switch: text, target: text, global: flag, json: flag } }).values
-  } catch (error) { fail('gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->]] [--global | --target <경로>] [--json]', [error.message]) }
-  const { json, target, switch: switchAt, ...options } = values
-  const result = await agentsPolicy({ ...options, switchAt, ...(target === undefined ? {} : { targetRoot: target }) })
+    values = parseArgs({ args, options: { set: text, tools: text, switch: text, 'exclude-account': { ...text, multiple: true }, target: text, global: flag, json: flag } }).values
+  } catch (error) { fail('gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global | --target <경로>] [--json]', [error.message]) }
+  const { json, target, switch: switchAt, 'exclude-account': excludedAccounts, ...options } = values
+  const result = await agentsPolicy({ ...options, switchAt, excludedAccounts, ...(target === undefined ? {} : { targetRoot: target }) })
   if (json) return process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
   process.stdout.write(options.set === undefined ? `${result.text}\n${interpreted(result)}\n`
     : `정책: ${result.old} → ${result.new}\n${interpreted(result.interpretation)}\n`)

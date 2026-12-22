@@ -8,6 +8,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture, git, signedIn } from './helpers/vibe-fixture.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
+import { processAlive } from '../src/loop-control.mjs'
+import { projectId } from '../src/hyper-contract.mjs'
+import { fakeHyper } from './helpers/fake-hyper.mjs'
 import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
 import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain, refusesFrame } from '../src/vibe-ab-hub.mjs'
 
@@ -367,6 +370,28 @@ test('serve is ready only when the view answers, keeps a live server unless --re
   await settle()
   await assert.rejects(fetch(served.hub)); await assert.rejects(fetch(origin))
   assert.equal((await abStatus({ targetRoot: root, slug: 'probe' })).hub, null)
+})
+
+test('with a hyper orchestrator each served variant gets a preview address, and stop and keep close them', async (t) => {
+  const { root, temporary } = await project(t, 'shown')
+  const { env, open, bodies } = await fakeHyper(t)
+  await abStart({ targetRoot: root, slug: 'shown', variants: 2, basePort: 4841 })
+  const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Build it.')
+  await abRun({ targetRoot: root, slug: 'shown', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: session('a') })
+  const serve = () => abServe({ targetRoot: root, slug: 'shown', command: PLAIN, readyTimeoutMs: 20000, env })
+  const served = await serve()
+  assert.equal(served.ok, true, JSON.stringify(served))
+  assert.deepEqual(served.variants.map((entry) => entry.preview), ['http://shown-a.localhost', 'http://shown-b.localhost'])
+  assert.deepEqual([...open.values()].map(({ project, kind, name, port }) => [project, kind, name, port]).sort(),
+    served.variants.map((entry) => [projectId(root), 'variant', `shown-${entry.variant}`, Number(new URL(entry.url).port)]))
+  assert.ok(bodies.every(({ open: { stop } }) => processAlive(stop.pid)))
+  await abStop({ targetRoot: root, slug: 'shown', env })
+  assert.equal(open.size, 0)
+  await settle()
+  await serve()
+  assert.equal(open.size, 2)
+  await abKeep({ targetRoot: root, slug: 'shown', variant: 'a', env })
+  assert.equal(open.size, 0)
 })
 
 test('hub page escapes session text and frames each variant at URL plus view path', () => {
@@ -889,4 +914,28 @@ test('a dev server holding only ::1 (localhost on newer Node) keeps its port and
   assert.equal(restarted.ok, true, JSON.stringify(restarted))
   for (const { url } of restarted.variants) assert.match(url, /^http:\/\/localhost:/)
   assert.deepEqual(await Promise.all(restarted.variants.map(async ({ url }) => (await fetch(url)).text())), ['four', 'four'])
+})
+
+test('explicit account exclusions reach A/B scaffold, variant and scout jobs', async t => {
+  const { buildCatalog } = await import('../src/agent-catalog.mjs')
+  const { formatRoute } = await import('../src/agent-policy.mjs')
+  const { workScout } = await import('../src/work-scout.mjs')
+  const { root, temporary } = await project(t, 'profiles')
+  const text = 'Use the backup profile'
+  const route = formatRoute({ tools: ['claude'], switchAt: 90, excludedAccounts: ['claude/default'] }, text)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${text}\n- agents-route: ${route}\n`)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'policy')
+  const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
+    { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true },
+  ] } }, ['claude'])
+  const promptFile = path.join(temporary, 'prompt.md'); await writeFile(promptFile, 'Prepare a display.')
+  const seen = []
+  const deps = { inspect: providers, catalog, flags: noFlags }
+  const record = fake => async input => { seen.push([input.job.role, input.job.account]); return fake(input) }
+  await abStart({ targetRoot: root, slug: 'profiles', variants: 2, basePort: 4881, scaffoldPrompt: promptFile, provider: 'claude' },
+    { ...deps, execute: record(scaffolding) })
+  await abRun({ targetRoot: root, slug: 'profiles', variant: 'a', promptFile, provider: 'claude' },
+    { ...deps, execute: record(session('sample')) })
+  await workScout({ targetRoot: root, promptFile, provider: 'claude' }, { ...deps, execute: record(async () => ({ summary: 'none', proposals: [] })) })
+  assert.deepEqual(seen, [['scaffold', 'backup'], ['variant', 'backup'], ['scout', 'backup']])
 })

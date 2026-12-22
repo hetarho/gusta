@@ -18,6 +18,7 @@ import { vibeLog } from './vibe-inbox.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
 import { vibeSession } from './vibe-session.mjs'
+import { previewFields, withdraw } from './hyper-preview-sources.mjs'
 import { publishComparison, fetchComparison, dropRemote, remoteRecord, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
@@ -128,6 +129,11 @@ function stopAll(record) {
   stopProcess(record.hub?.pid)
   record.hub = null
 }
+
+// With a hyper orchestrator running, each served variant has a preview address.
+const previewName = (slug, name) => `${slug}-${name}`
+const closePreviews = (ctx, record, options) => Promise.all(Object.keys(record.variants).map((name) =>
+  withdraw({ root: ctx.main, kind: 'variant', name: previewName(record.slug, name) }, { env: options.env })))
 
 // A worktree on its own branch ab/<slug>/<name>, with the untracked files the run needs copied in. A
 // failed copy takes the worktree and branch away again: they are not in the record for stop to clean.
@@ -252,7 +258,7 @@ async function sessionOptions(ctx, options, deps) {
   const provider = route.tool
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
   const settings = (await readSettings({ root: ctx.root })).values
-  return { provider, model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
+  return { provider, ...(route.account ? { account: route.account } : {}), model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
     ...(settings['usage-measurement'] ? { measurementRuntime: ctx.runtime } : {}),
     flags: await (deps.flags ?? providerFlags)(provider, { env: options.env ?? process.env }) }
 }
@@ -263,7 +269,7 @@ async function headless(execute, session, { role, tree, prompt, log, subject, pa
   const cwd = tree.path
   const started = Date.now()
   const measurementRun = session.measurementRuntime ? usageRun(true, session.measurementRuntime) : null
-  const job = { schemaVersion: 1, role, workspace: cwd, prompt, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const job = { schemaVersion: 1, role, workspace: cwd, ...(session.account ? { account: session.account } : {}), prompt, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   await mkdir(path.dirname(log), { recursive: true })
   const promptPath = log.replace(/\.log$/, '.prompt.md')
   const { usageMeasurement, ...promptJob } = job
@@ -587,8 +593,9 @@ export async function abServe(options = {}, injected = {}) {
   const results = await Promise.all(names.map(async (name) => {
     const variant = live.variants[name], answer = await readiness(variant, deadline, deps.probe)
     const ready = Boolean(answer?.ok), { ok, ...http } = answer ?? {}
+    const preview = ready ? await previewFields({ root: ctx.main, kind: 'variant', name: previewName(slug, name), port: variant.port, stop: { pid: variant.server.pid } }, { env: options.env }) : {}
     const tail = ready ? [] : tailOf(await readFile(variant.server?.log ?? '', 'utf8').catch(() => ''))
-    return { variant: name, url: urlOf(variant), ready, ...(Object.hasOwn(changed, name) ? {} : { kept: true }), ...(answer ? { http } : {}), view: variant.runs.at(-1)?.view ?? null,
+    return { variant: name, url: urlOf(variant), ...preview, ready, ...(Object.hasOwn(changed, name) ? {} : { kept: true }), ...(answer ? { http } : {}), view: variant.runs.at(-1)?.view ?? null,
       ...(ready ? {} : { exited: !processAlive(variant.server?.pid), tail, log: variant.server?.log ?? null }) }
   }))
   await update(ctx, slug, (current) => {
@@ -650,7 +657,7 @@ async function benchRun(ctx, record, name, session, deps, { task, command, round
   const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim(), before = await untracked(cwd)
   const log = fileOf(ctx, record.slug, `${name}-bench-${round + 1}.log`), started = Date.now()
   const measurementRun = usageRun(true, dirOf(ctx, record.slug))
-  const job = { schemaVersion: 1, role: 'bench', workspace: cwd, prompt: task, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, usageMeasurement: measurementRun }
+  const job = { schemaVersion: 1, role: 'bench', workspace: cwd, ...(session.account ? { account: session.account } : {}), prompt: task, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, usageMeasurement: measurementRun }
   const file = await open(log, 'w', 0o600)
   let outcome = 'failed', error, passed = null, measurement = null
   try {
@@ -868,6 +875,7 @@ async function tidy(ctx, slug, trees, prune) {
 
 export async function abStop(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await update(ctx, slug, stopAll)
+  await closePreviews(ctx, record, options)
   const trees = made(record)
   const prune = options.remove && await pruning(ctx, options)
   let discarded = false
@@ -1056,6 +1064,7 @@ export async function abKeep(options = {}) {
   const commit = kept.tree ? (await git(ctx.root, ['commit-tree', kept.tree, '-p', record.origin, '-m', `ab ${slug}/${name} without its mock scaffold${summary ? `: ${summary}` : ''}`])).trim() : tip
   await git(ctx.root, ['branch', '--no-track', branch, commit])
   await update(ctx, slug, stopAll)
+  await closePreviews(ctx, record, options)
   let pushed = false, pushError = null
   if (remote) {
     try { await git(ctx.root, ['push', '--quiet', `--force-with-lease=${ref}:`, remote, `${commit}:${ref}`]); pushed = true }

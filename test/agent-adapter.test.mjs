@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, providerEnvironment, skillBody } from '../src/agent-adapter.mjs'
+import { addAccount } from '../src/accounts.mjs'
+import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { readLimits } from '../src/provider-limits.mjs'
 import { builtInAdapter, inspectProviders, inspectOrca, providerFlags } from '../src/work-providers.mjs'
 import { signedIn } from './helpers/vibe-fixture.mjs'
@@ -626,4 +628,37 @@ test('a session records the usage percentage its tool reports, and nothing for a
   const rejected = await session('claude', `process.stdin.resume();process.stdin.on('end',()=>{console.log(JSON.stringify(${JSON.stringify(info({ status: 'rejected', unifiedWindows: { seven_day: { utilization: 1, resetsAt: reset } } }))}));console.log(JSON.stringify({type:'result',is_error:true,result:"You've hit your weekly limit"}));process.exitCode=1})`)
   assert.deepEqual([rejected.result.failure.kind, rejected.result.failure.resetAt], ['usage-limit', new Date(reset * 1000).toISOString()])
   assert.deepEqual([rejected.store.usage.claude.percent, rejected.store.entries], [100, []])
+})
+
+test('a worker routed to a different profile replaces its coordinator’s inherited profile', async t => {
+  const fixture = await stub(t, 'claude', `const fs = require('node:fs')
+    const worker = process.argv.includes('--json-schema')
+    fs.writeFileSync(worker ? 'worker-env' : 'coordinator-env', JSON.stringify({ CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR, CODEX_HOME: process.env.CODEX_HOME }))
+    process.stdin.resume()
+    process.stdin.on('end', () => console.log(JSON.stringify({
+      type: 'result', subtype: 'success', session_id: 'coordinator-session', is_error: false, result: 'ok',
+      ...(worker ? { structured_output: { outcome: 'completed', summary: 'done' } } : {})
+    })))
+  `)
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = fixture.root
+  t.after(() => {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+  })
+
+  const first = await addAccount('claude', 'first')
+  const second = await addAccount('claude', 'second')
+  const coordinator = cliCoordinator({ root: fixture.root, provider: 'claude', account: 'first',
+    instructions: 'Coordinate.', env: { ...fixture.env, CODEX_HOME: '/unrelated' }, progress() {}, language: 'en' })
+  await coordinator.ask('Go', undefined, new AbortController().signal)
+  const readEnv = async name => JSON.parse(await readFile(path.join(fixture.root, name), 'utf8'))
+  const inherited = await readEnv('coordinator-env')
+  assert.equal(inherited.CLAUDE_CONFIG_DIR, first.dir)
+  assert.equal(inherited.CODEX_HOME, undefined)
+
+  await executeAgentAdapter({ provider: 'claude', job: { ...job(fixture.root), route: { account: 'second' } }, env: { ...fixture.env, ...inherited }, log() {} })
+  const worker = await readEnv('worker-env')
+  assert.equal(worker.CLAUDE_CONFIG_DIR, second.dir)
+  assert.equal(worker.CODEX_HOME, undefined)
 })

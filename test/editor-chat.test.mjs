@@ -11,8 +11,9 @@ import { cli, fixture, commit, execute, checkFile } from './helpers/work-fixture
 import { globalSettingsFile, readSettings, vibeSettings } from '../src/settings.mjs'
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
 import { agentsPolicy } from '../src/agent-catalog.mjs'
+import { addAccount } from '../src/accounts.mjs'
 import { installSkills } from '../src/installer.mjs'
-import { limitsRuntime, recordUsage } from '../src/provider-limits.mjs'
+import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
@@ -932,4 +933,34 @@ test('an interrupt during a Yammy turn stops the run it reported; a failed turn 
   await session.receive({ type: 'stopRun' })
   assert.equal(run.stops.length, 2)
   assert.equal(runs().at(-1).state, 'ended')
+})
+
+test('a chosen coordinator outside the worker policy uses another account after a provider limit', async t => {
+  const setup = await project(t), root = setup.targetRoot
+  await vibeSettings({ root, set: ['agents=codex'] })
+  const backup = await addAccount('claude', 'backup')
+  const bin = path.join(setup.temporary, 'bin')
+  await mkdir(bin)
+  const log = path.join(setup.temporary, 'requests')
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: true })); process.exit(0) }
+const backup = process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}
+const prompt = fs.readFileSync(0, 'utf8')
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ backup, resume: args.includes('--resume'), prompt }) + '\\n')
+if (prompt.endsWith('User: limited')) {
+  console.log(JSON.stringify({type:'rate_limit_event', rate_limit_info:{status:'rejected',rateLimitType:'five_hour',unifiedWindows:{five_hour:{utilization:1}}}}))
+  process.exitCode = 1
+} else console.log(JSON.stringify({ type:'result', subtype:'success', session_id:'fixture-session', result:'answer' }))
+`, { mode: 0o755 })
+  const chat = await editorChat({ ...setup, env: { ...setup.env, PATH: bin + path.delimiter + setup.env.PATH }, provider: 'claude' })
+  t.after(() => chat.dispose())
+  for (const text of ['before', 'limited', 'after']) await chat.receive({ type: 'send', text })
+  const [before, limited, after] = (await readFile(log, 'utf8')).trim().split('\n').map(JSON.parse)
+  assert.deepEqual([before.backup, limited.backup, limited.resume, after.backup, after.resume], [false, false, true, true, false])
+  assert.match(after.prompt, /Prior conversation.*before/)
+  const limits = await readLimits(await limitsRuntime(root))
+  assert.equal(limits.entries[0].account, 'default')
+  assert.equal(limits.usage['claude/default'].percent, 100)
 })

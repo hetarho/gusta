@@ -1,3 +1,4 @@
+import { accountEnvironment } from './accounts.mjs'
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { constants } from 'node:os'
@@ -27,7 +28,7 @@ export async function coordinatorSkill(root, provider, entry = 'gusta') {
 
 // Skill entry never calls this launcher. The terminal opens exactly one interactive
 // conversation, independent of task routing, with the user's own CLI permissions.
-export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model, coordinator }, deps = {}) {
+export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model, coordinator, account }, deps = {}) {
   const { env = process.env, launch = spawn } = deps
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
@@ -49,7 +50,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const client = SHARED_CLIENTS[provider]
   const entry = (client ?? PROVIDERS[provider]).entry
   const { skill, candidates } = await coordinatorSkill(root, provider)
-  if (embedded && !client) return { root, orchestrator: provider, skill, model }
+  if (embedded && !client) return { root, orchestrator: provider, skill, model, ...(account === undefined ? {} : { account }) }
   if (!skill) throw new SkillPackageError(`${candidates.join(' 또는 ')}이 없습니다. 프로젝트 루트에서 gusta install --agent ${provider}를 실행하세요.`)
   if (embedded) return { root, orchestrator: provider, external: true }
   if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, model, modelRequests: 0 }
@@ -58,7 +59,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     const interactive = PROVIDERS[provider]?.interactive
     const args = client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...(interactive ? [interactive] : []), prompt]
     const child = launch(provider, args, {
-      cwd: root, stdio: 'inherit', shell: false, env: { ...env, GUSTA_ORCHESTRATOR: provider },
+      cwd: root, stdio: 'inherit', shell: false, env: { ...accountEnvironment(provider, account, env), GUSTA_ORCHESTRATOR: provider },
     })
     child.once('error', (error) => reject(error.code === 'ENOENT'
       ? new SkillPackageError(`${provider} CLI를 찾을 수 없습니다. 설치와 PATH를 확인하세요.`) : error))

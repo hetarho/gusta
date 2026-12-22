@@ -1,3 +1,4 @@
+import { accounts } from './accounts.mjs'
 import { access, readFile, readdir, rm, mkdir, open, writeFile } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -9,7 +10,7 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, runLabel } from './agent-route.mjs'
 import { quoteLine, quoteFields, runValue, EFFORTS } from './spec-format.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
-import { loopHint } from './loop-control.mjs'
+import { announceAccountSwitch, loopHint } from './loop-control.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { inspectWork, claimNextWork, commitWorkerWork, submitWork, integrateWork, finishWork, workBoard, syncWork, workInternals } from './work-groups.mjs'
@@ -28,7 +29,7 @@ import { permissionMode, readSettings, AGENT_TOOLS } from './settings.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget, usageShare } from './provider-limits.mjs'
+import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget, routingUsage } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
@@ -194,7 +195,7 @@ async function runGroup(options, deps, taken) {
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= !routedConfig(config) && policy.source === 'default' ? Promise.resolve(null)
+  const loadCatalog = () => catalogRead ??= !routedConfig(config) && !accounts().length && policy.source === 'default' ? Promise.resolve(null)
     : Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
   // A usage or rate limit, an overload or a failed sign-in is not a run of the task (maxTaskRuns): the clone's
@@ -387,7 +388,7 @@ async function runGroup(options, deps, taken) {
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
     const store = await readLimits(context.root), at = limitNow()
-    const held = activeLimits(store, at), usage = Object.fromEntries(policy.tools.map((tool) => [tool, usageShare(store, tool, at)]))
+    const held = activeLimits(store, at), usage = routingUsage(store, policy.tools, at)
     const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, catalog: await loadCatalog(), explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     const route = routeRecord(routed)
@@ -398,7 +399,7 @@ async function runGroup(options, deps, taken) {
       const holdingNow = held.filter((entry) => tools.includes(entry.tool))
       const limited = holdingNow.length && routed.skipped.some(({ reason: why }) => BLOCKING.includes(why))
       if (limited || (signedOut.length && routed.skipped.some(({ reason: why }) => why === 'auth'))) {
-        if (limited) limitHold = { until: earliestReset(holdingNow), limits: holdingNow.map(({ tool, family, reason: why, resetAt, source }) => ({ tool, ...(family ? { family } : {}), reason: why, resetAt, source })) }
+        if (limited) limitHold = { until: earliestReset(holdingNow), limits: holdingNow.map(({ tool, account, family, reason: why, resetAt, source }) => ({ tool, ...(account ? { account } : {}), ...(family ? { family } : {}), reason: why, resetAt, source })) }
         else limitStopped = 'needs-login'
         if (review) await releaseReview({ ...options, review: review.id, reason: limited ? 'usage-limit' : 'needs-login' })
         return
@@ -412,7 +413,7 @@ async function runGroup(options, deps, taken) {
     const provider = config.kind === 'builtin' ? route.tool : adapter.provider ?? 'custom'
     const command = config.kind === 'builtin' ? process.execPath : adapter.command
     const args = config.kind === 'builtin' ? adapterArgs(route.tool, route, config.flags[route.tool] ?? []) : adapter.args
-    const resume = role === 'worker' && current.session?.provider === provider && (current.resumes ?? 0) < MAX_RESUMES ? current.session.id : null
+    const resume = role === 'worker' && current.session?.provider === provider && current.session.account === route?.account && (current.resumes ?? 0) < MAX_RESUMES ? current.session.id : null
     const directive = role === 'worker' ? current.directive ?? null : null
     // An answered decision brings planning in and is not a retry; a time or usage limit's continuation is a run.
     const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
@@ -436,6 +437,7 @@ async function runGroup(options, deps, taken) {
       return true
     })
     if (!reserved) return
+    if (role === 'worker') await announceAccountSwitch(current.workerRoute, route, { root: context.cwd, env: options.env ?? process.env })
     jobs.set(id, job)
     dispatched += 1
     lastActivity = Date.now()
@@ -556,9 +558,9 @@ async function runGroup(options, deps, taken) {
       else paused.set(job.attempt, Date.now() + OVERLOAD_RETRY_MS)
       state.retried = true
       overloads.set(job.key, state)
-    } else if (failure.kind === 'auth') signedOut.push({ tool: failure.tool, reason: 'auth' })
+    } else if (failure.kind === 'auth') signedOut.push({ tool: failure.tool, account: failure.account ?? job.route?.account, reason: 'auth' })
     else {
-      const recorded = await recordLimit(context.root, failure).catch(() => null)
+      const recorded = await recordLimit(context.root, { ...failure, account: failure.account ?? job.route?.account }).catch(() => null)
       if (!failure.resetAt && recorded?.resetAt) Object.assign(failure, { resetAt: recorded.resetAt, estimated: true })
     }
     limitHits.push({ attempt: job.attempt, taskId: job.taskId, role: job.role, route: job.route ? runLabel(job.route) : job.provider, kind: failure.kind, target: limitTarget(failure), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), at: now() })
@@ -578,7 +580,7 @@ async function runGroup(options, deps, taken) {
     if (job.sessionFile) {
       const session = (await readFile(job.sessionFile, 'utf8').catch(() => '')).trim()
       await rm(job.sessionFile, { force: true })
-      if (session) await transaction(context.root, (state) => { attemptOf(state, job.attempt).session = { id: session, provider: job.provider } })
+      if (session) await transaction(context.root, (state) => { attemptOf(state, job.attempt).session = { id: session, provider: job.provider, ...(job.route?.account ? { account: job.route.account } : {}) } })
     }
     try {
       if (job.failure && LIMIT_KINDS.includes(job.failure.kind) && !job.timedOut && !stopping) return await limitHit(job)
