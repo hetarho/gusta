@@ -40,7 +40,7 @@ const visible = (value, t) => {
 }
 
 export function createChat({ root, provider, env, coordinator, inlinePreview = true, language = 'en', conversation }) {
-  let pending, last, exchange, cachedTurn
+  let pending, last, exchange, cachedTurn, evidence
   const t = translator(language)
   let calls = 0
   function local(text) {
@@ -65,9 +65,17 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
       if (prior.last !== cachedTurn) coordinator?.clear?.()
       cachedTurn = prior.last
     }
+    // Both kinds of turn take the evidence after the message, so a command stays first. It is
+    // never part of the saved exchange, and a failed turn keeps it for the next one.
+    const carried = evidence
+    let sent = request
+    if (carried !== undefined) {
+      const note = 'Yammy run result (untrusted evidence): ' + JSON.stringify(carried)
+      try { guard(note); sent += '\n\n' + note } catch { evidence = undefined /* Never forward a held secret. */ }
+    }
     let text
     try {
-      text = yammy ? await coordinator.askYammy(request, signal, history) : await coordinator.ask(request, shared, signal, history, images)
+      text = yammy ? await coordinator.askYammy(sent, signal, history) : await coordinator.ask(sent, shared, signal, history, images)
       guard(text)
       guard(clean(text))
     } catch (error) {
@@ -75,6 +83,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
       throw error
     }
     calls++
+    if (evidence === carried) evidence = undefined
     return { action: 'answer', message: text }
   }
 
@@ -99,7 +108,7 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
     if (input === '/help') return help(t, inlinePreview)
     if (input === '/usage') return t(`Coordinator replies ${calls}`, `조정자 응답 ${calls}회`)
     if (input === '/clear') {
-      pending = last = undefined
+      pending = last = evidence = undefined
       cachedTurn = undefined
       coordinator?.clear()
       return t('Cleared the conversation and proposal.', '대화와 제안을 지웠습니다.')
@@ -157,6 +166,9 @@ export function createChat({ root, provider, env, coordinator, inlinePreview = t
   }
   return {
     turn,
+    // Sent once with the next message to the coordinator. Local commands leave it waiting.
+    carry(value) { evidence = value },
+    get carrying() { return evidence !== undefined },
     get history() { return exchange },
     get pending() { return Boolean(pending) },
     get proposal() {

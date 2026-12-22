@@ -186,3 +186,44 @@ test('a state path routed into the checkout cannot create files there', async t 
   assert.equal(snapshot.messages[0].text, 'memory only')
   await assert.rejects(stat(directory), { code: 'ENOENT' })
 })
+
+test('a waited run lives in its own private file and leaves the store readable by older clients', async t => {
+  const { root, file, directory } = await project(t)
+  const { env } = await fakeCoordinator(root, 'codex')
+  const conversation = await openConversation(root)
+  await connect(root, conversation, 'codex', env)('seed')
+  const store = await file()
+  const before = await readFile(store, 'utf8')
+  assert.equal(await conversation.runs(conversation.id), null)
+  const run = { tag: 'run01', works: ['fast'] }
+  await conversation.runs(conversation.id, { ...run, status: { deadline: 'now' }, summary: 'not kept' })
+  assert.deepEqual(await conversation.runs(conversation.id), run)
+  assert.deepEqual(await (await openConversation(root)).runs(conversation.id), run)
+
+  const runsFile = store.replace(/\.json$/, '.runs.json')
+  assert.deepEqual((await readdir(directory)).sort(), [path.basename(store), path.basename(runsFile)].sort())
+  assert.deepEqual(JSON.parse(await readFile(runsFile, 'utf8')), { version: 1, runs: [{ chat: conversation.id, ...run }] })
+  if (process.getuid) assert.equal((await stat(runsFile)).mode & 0o777, 0o600)
+  // The previous validator accepts exactly version 2 and these fields: a run adds none of them.
+  assert.equal(await readFile(store, 'utf8'), before)
+  await connect(root, conversation, 'codex', env)('after the run was kept')
+  const saved = JSON.parse(await readFile(store, 'utf8'))
+  assert.deepEqual([saved.version, Object.keys(saved), saved.chats.map(chat => Object.keys(chat))], [2, ['version', 'chats'], [['id', 'title', 'at', 'turns']]])
+  assert.deepEqual(saved.chats[0].turns.map(turn => Object.keys(turn)), Array(2).fill(['id', 'provider', 'request', 'answer']))
+
+  // A chat whose first answer never arrived is not in the store but keeps its id while its run is kept.
+  const unsaved = await openConversation(root, 'new')
+  await unsaved.runs(unsaved.id, run)
+  assert.equal((await openConversation(root, unsaved.id)).id, unsaved.id)
+  await unsaved.runs(unsaved.id, null)
+  assert.notEqual((await openConversation(root, unsaved.id)).id, unsaved.id)
+  assert.deepEqual(await conversation.runs(conversation.id), run)
+
+  // A damaged run file forgets locks and is replaced; the history is untouched.
+  await writeFile(runsFile, '{incomplete')
+  const reopened = await openConversation(root, conversation.id)
+  assert.equal(await reopened.runs(conversation.id), null)
+  await reopened.runs(conversation.id, run)
+  assert.deepEqual(await (await openConversation(root)).runs(conversation.id), run)
+  assert.equal((await reopened.snapshot()).messages.length, 4)
+})

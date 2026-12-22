@@ -303,6 +303,9 @@ test('a session Yammy started gets the ordinary rules once, and a stale or clear
   const { env, calls } = await fakeCoordinator(targetRoot, 'claude')
   await fakeCoordinator(targetRoot, 'codex')
   await fakeCoordinator(targetRoot, 'agy')
+  // The shared fake agy answers at once, so an interrupt would race it: make it wait like the others.
+  const agyFake = path.join(targetRoot, 'bin', 'agy')
+  await writeFile(agyFake, (await readFile(agyFake, 'utf8')).replace('if (agy) {', "if (agy && !prompt.endsWith('wait')) {"))
   await installSkills({ targetRoot })
   const policy = 'Use Claude for design and never Codex.'
   await agentsPolicy({ targetRoot, set: policy, tools: 'claude,agy', switchAt: '80' })
@@ -771,4 +774,155 @@ $&`))
   assert.equal(await answer('suggest agents claude,codex'), undefined)
   assert.doesNotMatch(JSON.stringify(events.filter(event => event.type === 'history')), /unique reason/)
   assert.doesNotMatch(JSON.stringify((await calls()).map(call => call.prompt)), /unique reason/)
+})
+
+// A Claude whose turn opens a Yammy run when asked to: it writes what the CLI reports for that turn.
+async function reportingChat(t) {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const bin = path.join(setup.temporary, 'reporting-bin')
+  const log = path.join(bin, 'prompts')
+  await mkdir(bin, { recursive: true })
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs'), path = require('node:path')
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const prompt = fs.readFileSync(0, 'utf8')
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(prompt) + '\\n')
+if (prompt.includes('User: open a run')) {
+  fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'yammy.json'), JSON.stringify({ tag: 'run01' }))
+  fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'runs.json'), JSON.stringify({ works: ['sample'] }))
+}
+if (prompt.endsWith('then wait')) setInterval(() => {}, 1000)
+// The turn watcher reads once a second: fail only after it has read the report.
+else if (prompt.endsWith('then fail')) setTimeout(() => process.exit(1), 1500)
+else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: '답변입니다.' }))
+`, { mode: 0o755 })
+  const env = { ...setup.env, PATH: bin + path.delimiter + setup.env.PATH }
+  const run = { working: true, queries: [], stops: [], summaries: 0 }
+  const status = { deadline: '2030-01-02T03:04:05.000Z', saved: 1, held: 0, step: '#2' }
+  const summary = { choice: 'yammy:run01', saved: [{ title: 'Faster start' }], held: [] }
+  const deps = {
+    pollMs: 20,
+    runState: async query => { run.queries.push(query); return { working: run.working, ...status } },
+    stopRun: async query => { run.stops.push(query); run.working = false },
+    runSummary: async () => { run.summaries++; return summary },
+  }
+  async function open(conversation) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', conversation, deps })
+    t.after(() => session.dispose())
+    return { ...session, send: text => session.receive({ type: 'send', text }) }
+  }
+  const until = async found => {
+    for (let attempt = 0; !await found(); attempt++) {
+      assert.ok(attempt < 400, 'the event never arrived')
+      await delay(20)
+    }
+  }
+  const prompts = async () => (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line))
+  const runs = () => events.filter(event => event.type === 'run')
+  const ended = () => runs().some(event => event.state === 'ended')
+  return { root, events, run, status, summary, open, until, prompts, runs, ended }
+}
+const RESULT = /Yammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/
+
+test('a run a turn started locks Chat until it ends, then its result reaches the coordinator once', async t => {
+  const { root, events, run, status, summary, open, until, prompts, runs, ended } = await reportingChat(t)
+  const session = await open()
+  assert.equal(events.find(event => event.type === 'ready').run, true)
+  await session.send('open a run')
+  assert.deepEqual(events.slice(-2).map(event => event.type), ['answer', 'run'])
+  assert.deepEqual(events.at(-1), { type: 'run', state: 'working', status })
+  assert.deepEqual(run.queries[0], { root, tag: 'run01', works: ['sample'] })
+  assert.doesNotMatch(JSON.stringify(events.filter(event => event.type === 'plan')), /run01|sample/)
+
+  for (const text of ['another request', '/board']) {
+    const from = events.length
+    await session.send(text)
+    assert.deepEqual(events.slice(from), [{ type: 'run', state: 'working', status }])
+  }
+  await session.receive({ type: 'runStatus' })
+  assert.deepEqual(events.at(-1), { type: 'run', state: 'working', status })
+  assert.equal((await prompts()).length, 1)
+
+  run.working = false
+  await until(ended)
+  assert.deepEqual(runs().at(-1), { type: 'run', state: 'ended', summary })
+  assert.equal(run.summaries, 1)
+  await session.send('/board')
+  assert.equal((await prompts()).length, 1, 'no model call while waiting')
+  await session.send('what happened?')
+  await session.send('and then?')
+  const [, carried, later] = await prompts()
+  assert.match(carried, /User: what happened\?\n\nYammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/)
+  assert.doesNotMatch(later, /Yammy run result/)
+  assert.deepEqual(saved(events), ['open a run', 'what happened?', 'and then?'])
+
+  // A run that had already ended when its turn finished shows its card and is not reported twice.
+  await session.send('open a run again')
+  assert.equal(events.at(-1).state, 'ended')
+  await session.send('next')
+  assert.doesNotMatch((await prompts()).at(-1), /Yammy run result/)
+})
+
+test('reopening a chat restores its lock, and Stop ends the run and keeps the result for the next message', async t => {
+  const { events, run, status, open, until, prompts, runs, ended } = await reportingChat(t)
+  const first = await open()
+  await first.send('open a run')
+  const conversation = events.find(event => event.type === 'ready').conversation
+  first.dispose()
+  assert.equal(run.stops.length, 0, 'closing Chat leaves the run working')
+
+  events.length = 0
+  const second = await open(conversation)
+  await until(() => runs().length)
+  assert.deepEqual(runs()[0], { type: 'run', state: 'working', status })
+  await second.send('too early')
+  assert.equal((await prompts()).length, 1)
+  await second.receive({ type: 'stopRun' })
+  assert.deepEqual(run.stops.map(({ tag, works }) => [tag, works]), [['run01', ['sample']]])
+  assert.equal(runs().at(-1).state, 'ended')
+  second.dispose()
+
+  // Nothing carried the result yet, so the card and the evidence survive another reopen.
+  events.length = 0
+  const third = await open(conversation)
+  await until(ended)
+  await third.send('continue')
+  assert.match((await prompts()).at(-1), RESULT)
+  third.dispose()
+
+  events.length = 0
+  const fourth = await open(conversation)
+  await fourth.receive({ type: 'runStatus' })
+  await fourth.send('hello')
+  assert.equal(runs().length, 0)
+  assert.doesNotMatch((await prompts()).at(-1), /Yammy run result/)
+})
+
+test('an interrupt during a Yammy turn stops the run it reported; a failed turn leaves it locked', async t => {
+  const { events, run, open, until, prompts, runs } = await reportingChat(t)
+  const session = await open()
+  const plain = session.send('think, then wait')
+  await until(async () => (await prompts()).length === 1)
+  await session.receive({ type: 'interrupt' })
+  await plain
+  assert.deepEqual([run.stops.length, runs().length], [0, 0])
+
+  const turn = session.send('open a run, then wait')
+  await until(() => events.some(event => event.type === 'plan'))
+  await session.receive({ type: 'interrupt' })
+  await turn
+  assert.equal(events.findLast(event => event.type === 'answer').error, true)
+  assert.equal(run.stops.length, 1)
+  assert.equal(runs().at(-1).state, 'ended')
+  await session.send('continue')
+  assert.match((await prompts()).at(-1), RESULT)
+
+  run.working = true
+  await session.send('open a run, then fail')
+  assert.equal(runs().at(-1).state, 'working')
+  assert.equal(run.stops.length, 1)
+  await session.receive({ type: 'stopRun' })
+  assert.equal(run.stops.length, 2)
+  assert.equal(runs().at(-1).state, 'ended')
 })

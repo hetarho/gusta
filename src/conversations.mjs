@@ -6,6 +6,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { yammyCommand } from './chat.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
+import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const STORE = 2
@@ -43,17 +44,34 @@ async function destination(directory) {
 }
 
 async function read(file) {
-  const directory = await lstat(path.dirname(file)).catch(error => { if (error.code !== 'ENOENT') throw error })
-  if (!directory) return []
-  if (!directory.isDirectory() || !privateToUser(directory)) throw new Error('Unsafe conversation directory')
-  const info = await lstat(file).catch(error => { if (error.code !== 'ENOENT') throw error })
-  if (!info) return []
-  if (!info.isFile() || info.size > 9 * 1024 * 1024 || !privateToUser(info)) throw new Error('Unsafe conversation store')
-  const data = await readJSON(file)
+  const data = await readPrivate(file, 9 * 1024 * 1024)
+  if (data === undefined) return []
   if (![1, STORE].includes(data?.version) || !Array.isArray(data.chats) || data.chats.length > 40) throw new Error('Invalid conversation store')
   const chats = data.version === 1 ? upgrade(data.chats) : data.chats
   if (!chats.every(validChat)) throw new Error('Invalid conversation store')
   return chats
+}
+
+// The Yammy run a chat waits on. It has its own file, so the store's shape never changes for it.
+const validRun = run => run && typeof run.tag === 'string' && SESSION_TAG.test(run.tag) && Array.isArray(run.works) &&
+  run.works.length <= 20 && run.works.every(name => typeof name === 'string' && name.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))
+
+async function readRuns(file) {
+  const data = await readPrivate(file, 64 * 1024)
+  if (data === undefined) return []
+  if (data?.version !== 1 || !Array.isArray(data.runs) || data.runs.length > 40 ||
+      !data.runs.every(run => validRun(run) && typeof run.chat === 'string' && uuid.test(run.chat))) throw new Error('Invalid run store')
+  return data.runs
+}
+
+async function readPrivate(file, limit) {
+  const directory = await lstat(path.dirname(file)).catch(error => { if (error.code !== 'ENOENT') throw error })
+  if (!directory) return
+  if (!directory.isDirectory() || !privateToUser(directory)) throw new Error('Unsafe conversation directory')
+  const info = await lstat(file).catch(error => { if (error.code !== 'ENOENT') throw error })
+  if (!info) return
+  if (!info.isFile() || info.size > limit || !privateToUser(info)) throw new Error('Unsafe conversation store')
+  return readJSON(file)
 }
 
 // Version 1 stored agy chats as google and kept OpenRouter chats, which no longer have a coordinator.
@@ -91,8 +109,33 @@ export async function openConversation(root, requested) {
     return chats
   }
   await refresh()
-  // An expired or foreign id always opens a blank session, never another chat.
-  const id = (requested === undefined ? chats[0] : chats.find(item => item.id === requested))?.id ?? randomUUID()
+  const runsFile = path.join(directory, key + '.runs.json')
+  let waiting = []
+  // Read a chat's run, or keep it: a run replaces it and null forgets it.
+  async function runs(chatId, run) {
+    if (!unavailable) {
+      try {
+        if (run === undefined) waiting = await readRuns(runsFile)
+        else {
+          await mkdir(directory, { recursive: true, mode: 0o700 })
+          await controlTransaction(runsFile, async () => {
+            // A damaged run file only forgets locks. Replace it.
+            const others = (await readRuns(runsFile).catch(() => [])).filter(item => item.chat !== chatId)
+            waiting = [...(run ? [{ chat: chatId, tag: run.tag, works: run.works }] : []), ...others].slice(0, 40)
+            await atomicJSON(runsFile, { version: 1, runs: waiting })
+          })
+          return
+        }
+      } catch { /* Keep the run in memory. */ }
+    }
+    if (run !== undefined) waiting = [...(run ? [{ chat: chatId, tag: run.tag, works: run.works }] : []), ...waiting.filter(item => item.chat !== chatId)]
+    const found = waiting.find(item => item.chat === chatId)
+    return found ? { tag: found.tag, works: found.works } : null
+  }
+  // An expired or foreign id always opens a blank session, never another chat. A chat whose first
+  // answer never arrived is not saved, but keeps its id while its run is remembered.
+  const id = (requested === undefined ? chats[0] : chats.find(item => item.id === requested))?.id ??
+    (typeof requested === 'string' && await runs(requested) ? requested : randomUUID())
   const current = () => chats.find(item => item.id === id)
   async function update(change) {
     // Read and replace under one short lock so the TUI and editor cannot
@@ -149,5 +192,5 @@ export async function openConversation(root, requested) {
     const turns = current()?.turns ?? []
     return { last: turns.at(-1)?.id, history: recentHistory(turns) }
   }
-  return { id, append, snapshot, context, clear: () => update(items => items.filter(item => item.id !== id)) }
+  return { id, append, snapshot, context, runs, clear: () => update(items => items.filter(item => item.id !== id)) }
 }
