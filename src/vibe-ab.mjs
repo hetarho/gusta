@@ -18,7 +18,8 @@ import { vibeLog } from './vibe-inbox.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
 import { vibeSession } from './vibe-session.mjs'
-import { previewFields, withdraw } from './hyper-preview-sources.mjs'
+import { announceFailure, previewFields, withdraw } from './hyper-preview-sources.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 import { publishComparison, fetchComparison, dropRemote, remoteRecord, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
@@ -134,6 +135,15 @@ function stopAll(record) {
 const previewName = (slug, name) => `${slug}-${name}`
 const closePreviews = (ctx, record, options) => Promise.all(Object.keys(record.variants).map((name) =>
   withdraw({ root: ctx.main, kind: 'variant', name: previewName(record.slug, name) }, { env: options.env })))
+
+// The room learns why a variant has no address. The reason leaves out the log tail: a server log can hold secrets.
+async function tellNotReady(ctx, slug, name, { exited, status }, readyMs, env) {
+  const t = translator(await readUiLanguage())
+  const reason = exited ? t('The server command ended before the screen answered.', '화면이 응답하기 전에 서버 명령이 끝났습니다.')
+    : status ? t(`The screen answered with status ${status}.`, `화면이 상태 ${status}로 응답했습니다.`)
+      : t(`The screen did not answer within ${readyMs} ms.`, `화면이 ${readyMs}ms 안에 응답하지 않았습니다.`)
+  await announceFailure({ root: ctx.main, name: previewName(slug, name), reason }, { env })
+}
 
 // A worktree on its own branch ab/<slug>/<name>, with the untracked files the run needs copied in. A
 // failed copy takes the worktree and branch away again: they are not in the record for stop to clean.
@@ -594,9 +604,12 @@ export async function abServe(options = {}, injected = {}) {
     const variant = live.variants[name], answer = await readiness(variant, deadline, deps.probe)
     const ready = Boolean(answer?.ok), { ok, ...http } = answer ?? {}
     const preview = ready ? await previewFields({ root: ctx.main, kind: 'variant', name: previewName(slug, name), port: variant.port, stop: { pid: variant.server.pid } }, { env: options.env }) : {}
+    const exited = !ready && !processAlive(variant.server?.pid)
+    // The screens are served locally either way, so an undelivered report does not fail the command.
+    if (!ready) await tellNotReady(ctx, slug, name, { exited, status: http.status }, readyMs, options.env).catch(() => {})
     const tail = ready ? [] : tailOf(await readFile(variant.server?.log ?? '', 'utf8').catch(() => ''))
     return { variant: name, url: urlOf(variant), ...preview, ready, ...(Object.hasOwn(changed, name) ? {} : { kept: true }), ...(answer ? { http } : {}), view: variant.runs.at(-1)?.view ?? null,
-      ...(ready ? {} : { exited: !processAlive(variant.server?.pid), tail, log: variant.server?.log ?? null }) }
+      ...(ready ? {} : { exited, tail, log: variant.server?.log ?? null }) }
   }))
   await update(ctx, slug, (current) => {
     for (const name of names) {

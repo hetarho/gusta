@@ -394,6 +394,27 @@ test('with a hyper orchestrator each served variant gets a preview address, and 
   assert.equal(open.size, 0)
 })
 
+test('with a hyper orchestrator a variant that never becomes ready reports its reason without the log, and a refused report changes nothing', async (t) => {
+  const { root } = await project(t, 'unready')
+  const { env, open, bodies } = await fakeHyper(t)
+  await abStart({ targetRoot: root, slug: 'unready', variants: 2, basePort: 4851 })
+  // a ends at once, b answers with an error page.
+  const command = `node -e "console.error('private detail'); if (process.env.GUSTA_AB_VARIANT === 'a') process.exit(3); require('http').createServer((q, s) => { s.statusCode = 500; s.end() }).listen(process.env.PORT)"`
+  const serve = (env) => abServe({ targetRoot: root, slug: 'unready', command, readyTimeoutMs: 20000, env })
+  const served = await serve(env)
+  assert.deepEqual(served.variants.map(({ ready, exited }) => [ready, exited]), [[false, true], [false, false]])
+  assert.ok(served.variants.every((entry) => !('preview' in entry)))
+  const failed = (name, reason) => ({ failed: { project: projectId(root), name, reason } })
+  assert.deepEqual([...bodies].sort((a, b) => a.failed.name.localeCompare(b.failed.name)),
+    [failed('unready-a', 'The server command ended before the screen answered.'), failed('unready-b', 'The screen answered with status 500.')])
+  assert.equal(open.size, 0)
+  // No orchestrator runs under this state folder.
+  const alone = await serve({ ...env, XDG_STATE_HOME: path.join(root, 'no-hyper') })
+  assert.deepEqual(alone.variants.map(({ ready }) => ready), [false, false])
+  assert.equal(bodies.length, 2)
+  await abStop({ targetRoot: root, slug: 'unready', env })
+})
+
 test('hub page escapes session text and frames each variant at URL plus view path', () => {
   assert.deepEqual(['', '/', 'settings', '/a/b', 'http://localhost:3000/x?y=1', 'the settings page'].map(viewPath), ['', '', '/settings', '/a/b', '/x?y=1', ''])
   const html = renderHub({ slug: 'hero', feedback: { notes: { a: { note: 'larger <b>', at: 'now' } }, chosen: { variant: 'b', at: 'now' } }, variants: [
