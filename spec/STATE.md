@@ -39,7 +39,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T012 | Read setting suggestions from the turn's private files | ARCH | - | todo |
+| T012 | Read setting suggestions from the turn's private files | ARCH | - | doing@261222.chatset |
 | T013 | Hold Yammy requests on unset agents and save setup choices from Chat | ARCH | T012 | todo |
 | T014 | Show the setup sheet and the setting suggestion card in Chat | ARCH | T011 T013 | todo |
 

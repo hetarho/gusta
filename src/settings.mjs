@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, isBranch } from './spec-format.mjs'
-import { AGENT_TOOLS, COORDINATORS } from './providers.mjs'
+import { AGENT_TOOLS, COORDINATORS, YAMMY_LEVELS } from './providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
@@ -13,14 +13,13 @@ import { SkillPackageError } from './errors.mjs'
 const oneOf = (...values) => ({ values: values.join('|'), accepts: (value) => values.includes(value) })
 const branchOr = (...special) => ({ values: `${special.join('|')}|<branch>`, accepts: (value) => special.includes(value) || (isBranch(value) && !['true', 'false'].includes(value)) })
 // The AI tools gusta may run, in fallback order: `claude,codex`. null = undecided or invalid.
-export { AGENT_TOOLS }
+export { AGENT_TOOLS, YAMMY_LEVELS }
 export function agentList(value) {
   if (typeof value !== 'string' || value === '?') return null
   const list = value.split(',').map((item) => item.trim())
   return list.length && list.every((item) => AGENT_TOOLS.includes(item)) && new Set(list).size === list.length ? list : null
 }
 
-export const YAMMY_LEVELS = ['performance', 'quality', 'design', 'ux', 'product']
 export const SETTINGS = {
   'prune-branches': { default: true, ...oneOf(true, false),
     note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged, and sketch/* reference branches once only done tasks cite them; false = keep them' },

@@ -41,7 +41,7 @@ test('file plans are bounded, validated, deduplicated and isolated even in the s
   await writeFile(b.file, JSON.stringify({ ...plan, completed: 0 }))
   await symlink(b.file, a.file)
   await a.refresh()
-  assert.deepEqual(a.events, [{ plan, work: null, check: null }])
+  assert.deepEqual(a.events, [{ plan, work: null, check: null, setting: null }])
   a.controller.abort()
   await unlink(a.file)
   await update(JSON.stringify({ ...plan, completed: 2 }))
@@ -51,10 +51,42 @@ test('file plans are bounded, validated, deduplicated and isolated even in the s
   assert.equal(turnReporter('work', a.env), undefined)
 })
 
+test('a setting suggestion reaches the snapshot only when its key, value and reason are valid', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const file = path.join(tracker.directory, 'setting.json')
+  const show = async text => {
+    await writeFile(file, text)
+    await tracker.refresh()
+    return tracker.events.at(-1).setting
+  }
+  const level = { key: 'yammy-level', value: 'ux', why: '사용자 흐름을 바꾸는 요청입니다' }
+  const plan = { steps: ['Inspect'], completed: 0 }
+  await writeFile(tracker.file, JSON.stringify(plan))
+  assert.deepEqual(await show(JSON.stringify({ key: 'agents', value: 'claude, codex', why: ' No tools are set ', log: 'private' })),
+    { key: 'agents', value: 'claude,codex', why: 'No tools are set' })
+  const invalid = [{ key: 'land' }, { key: 'constructor' }, { value: 'everything' }, { value: ['ux'] }, { key: 'agents', value: '?' },
+    { key: 'agents', value: '' }, { key: 'agents', value: 'claude,claude' }, { key: 'agents', value: 'claude,other' }, { why: ' ' },
+    { why: 'a'.repeat(161) }, { why: 'two\nlines' }, { why: 'bad\u202e' }, { why: undefined }, { why: 'test-private-credential-123' }]
+    .map(change => JSON.stringify({ ...level, ...change }))
+  for (const text of [...invalid, '{"key":', 'null', ' '.repeat(8193) + JSON.stringify(level)]) {
+    // A valid suggestion first, so each rejection has to clear it.
+    assert.deepEqual(await show(JSON.stringify(level)), level)
+    assert.equal(await show(text), null, text.slice(0, 80))
+  }
+  assert.deepEqual(await show(JSON.stringify(level)), level)
+  const target = path.join(tracker.directory, 'other.json')
+  await writeFile(target, JSON.stringify(level))
+  await unlink(file)
+  await symlink(target, file)
+  await tracker.refresh()
+  assert.deepEqual(tracker.events.at(-1), { plan, work: null, check: null, setting: null })
+})
+
 test('the wire projection drops invalid counts and unrelated data', () => {
   const work = { total: 3, completed: 1, running: 1, review: 1, blocked: 0 }
   const check = { tier: 'batch', index: 2, total: 4, bytes: 12, elapsed: 1000, quiet: 20 }
-  assert.deepEqual(turnProgress({ work: { ...work, command: 'private' }, check: { ...check, log: 'private' } }), { work, check, plan: null })
+  assert.deepEqual(turnProgress({ work: { ...work, command: 'private' }, check: { ...check, log: 'private' } }), { work, check, plan: null, setting: null })
   assert.deepEqual(turnProgress({ work: { ...work, total: 1 }, check: { ...check, tier: 'private' } }), turnProgress())
 })
 
@@ -95,6 +127,7 @@ else {
   const requests = await calls()
   assert.equal(requests.length, 1)
   assert.match(requests[0].prompt, /GUSTA_CHAT_PROGRESS\/plan.json/)
+  assert.match(requests[0].prompt, /GUSTA_CHAT_PROGRESS\/setting.json/)
   const readOnly = await editorChat({ ...setup, access: 'plan' })
   t.after(() => readOnly.dispose())
   await readOnly.receive({ type: 'send', text: 'test' })
@@ -119,7 +152,7 @@ test('both verification paths report live output size without forwarding command
   const env = { ...process.env, ...tracker.env, GUSTA_TIER: 'unit', RELEASE: release }
   const command = `node -e "if(process.env.GUSTA_CHAT_PROGRESS)process.exit(3);process.stdout.write('private');const timer=setInterval(()=>{if(require('fs').existsSync(process.env.RELEASE))clearInterval(timer)},30);setTimeout(()=>process.exit(1),12000).unref()"`
   for (const batch of [true, false]) {
-    const running = batch ? runVibeCheck({ targetRoot: root, tier: 'task', env, noCache: true }, command)
+    const running = batch ? runVibeCheck({ targetRoot: root, tier: 'task', diffBase: 'HEAD', env, noCache: true }, command)
       : runCheckCommand(command, { cwd: root, env, index: 2, total: 3 })
     const { check } = await until(tracker, s => s.check?.bytes === 7)
     assert.equal(check.tier, batch ? 'task' : 'unit')
