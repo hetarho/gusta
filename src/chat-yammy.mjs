@@ -4,6 +4,7 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { readJSON } from './loop-control.mjs'
+import { activeLimits, limitTarget, limitTimes } from './provider-limits.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
@@ -34,14 +35,23 @@ const held = run => [...deferred(run), ...(run?.closed && run.unfinished ? [{ it
 // Every candidate before the current one was either saved or held.
 const savedCount = run => run ? Math.max(0, run.item - 1 - deferred(run).length) + (run.saved ? 1 : 0) : 0
 
+const statuses = async (work, root, works) =>
+  (await Promise.all(works.map(name => work({ targetRoot: root, work: name, status: true }).catch(absent)))).filter(Boolean)
+// The resets a waiting work run or the receipt of a stopped one names, while they are ahead.
+function limitOf(results, now = Date.now()) {
+  const entries = results.flatMap(({ limitWait, result }) => (limitWait ?? result?.limit)?.limits ?? [])
+  return limitTimes(new Map(activeLimits({ entries }, now).map(entry => [limitTarget(entry), entry])).values(), now)
+}
+
 export async function runState({ root, tag, works = [] }, deps = {}) {
   const { record, yammy, work } = { ...cli, ...deps }
   const run = await record({ root, tag })
   const status = run ? await yammy({ targetRoot: root, step: 'status', tag }) : null
-  const active = (await Promise.all(works.map(name => work({ targetRoot: root, work: name, status: true }).catch(absent))))
-    .filter(result => result?.running)
+  const results = await statuses(work, root, works)
+  const active = results.filter(({ running }) => running)
+  const limit = limitOf(results)
   const open = Boolean(status) && !status.closed
-  const step = [...(open ? ['#' + status.item] : []),
+  const step = [...(open ? ['#' + status.item] : []), ...(limit ? ['usage limit until ' + limit] : []),
     ...active.flatMap(result => result.dispatches ?? []).map(({ taskId, role }) => `${taskId} ${role}`)].join(' · ')
   return { working: open || active.length > 0, deadline: status?.deadline ?? null,
     saved: savedCount(run), held: held(run).length, step: step.slice(0, 200) }
@@ -62,16 +72,18 @@ function line(value, guard) {
   try { guard(text); return text } catch { return '' }
 }
 
-export async function runSummary({ root, tag, env }, deps = {}) {
-  const { record, yammy, guard } = { ...cli, ...deps }
+export async function runSummary({ root, tag, works = [], env }, deps = {}) {
+  const { record, yammy, work, guard } = { ...cli, ...deps }
   const check = await guard(root, env)
   const run = await record({ root, tag })
   // The list reads the remote. An unreachable one must not hold Chat: the card says it could not list.
   const listed = await yammy({ targetRoot: root, step: 'list', tag }).catch(() => null)
+  const limit = limitOf(await statuses(work, root, works).catch(() => []))
   return {
     choice: 'yammy:' + tag,
     saved: (listed?.candidates ?? []).slice(0, LIMIT).map(({ title, level, commit }) => ({ title: line(title, check), level, commit })),
     held: held(run).slice(0, LIMIT).map(({ item, reason }) => ({ item, ...(reason ? { reason: line(reason, check) } : {}) })),
     ...(listed ? {} : { unavailable: true }),
+    ...(limit ? { limit } : {}),
   }
 }

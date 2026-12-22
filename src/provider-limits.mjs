@@ -290,9 +290,10 @@ export function resetLabel(iso, now = Date.now()) {
   const clock = `${pad(at.getHours())}:${pad(at.getMinutes())}`
   return at.toDateString() === day.toDateString() ? clock : `${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${clock}`
 }
-// "claude 15:45·codex/sol 16:10까지 한도 — 그 뒤 다시 실행하세요" for a run that stopped at its limits.
-export const limitHint = (entries, now = Date.now()) => entries.length
-  ? `${[...entries].sort((a, b) => Date.parse(a.resetAt) - Date.parse(b.resetAt)).map((entry) => `${limitTarget(entry)} ${resetLabel(entry.resetAt, now)}`).join('·')}까지 사용량 한도 — 그 뒤 다시 실행하세요`
-  : null
+// "claude 15:45·codex/sol 16:10": each limited target with its reset, the earliest first.
+export const limitTimes = (entries, now = Date.now()) => [...entries].sort((a, b) => Date.parse(a.resetAt) - Date.parse(b.resetAt))
+  .map((entry) => `${limitTarget(entry)} ${resetLabel(entry.resetAt, now)}`).join('·')
+// The hint of a run that stopped at its limits.
+export const limitHint = (entries, now = Date.now()) => entries.length ? `${limitTimes(entries, now)}까지 사용량 한도 — 그 뒤 다시 실행하세요` : null
 // A done-line note for a unit moved off a limited combination: "claude limit, resets 15:45" (~ a guess).
 export const fallbackNote = (hit, now = Date.now()) => `${limitTarget(hit)} ${hit.kind === 'usage-limit' ? 'limit' : hit.kind}${hit.resetAt ? `, resets ${hit.estimated ? '~' : ''}${resetLabel(hit.resetAt, now)}` : ''}`

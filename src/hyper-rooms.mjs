@@ -3,6 +3,7 @@ import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { policyFromSettings } from './agent-policy.mjs'
+import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, projectId } from './hyper-contract.mjs'
 import { installSkills } from './installer.mjs'
@@ -14,6 +15,7 @@ import { readUiLanguage } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'language', 'setup', 'saveSetup', 'models'])
 const STATUS_CHARS = 200
+export const REPORT = { maxBytes: 1024 * 1024 }
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 
@@ -24,8 +26,29 @@ function progressLine(text) {
 }
 // Only the fields the engine put in the band (ARCH-13).
 function runLine({ status, summary }) {
-  if (summary) return `saved ${summary.saved?.length ?? 0} · held ${summary.held?.length ?? 0}`
+  if (summary) return [`saved ${summary.saved?.length ?? 0}`, `held ${summary.held?.length ?? 0}`, summary.limit && `usage limit until ${summary.limit}`].filter(Boolean).join(' · ')
   return status ? [status.step, `saved ${status.saved ?? 0}`, `held ${status.held ?? 0}`].filter(Boolean).join(' · ') : ''
+}
+
+// The text of one Markdown file that lies directly in the project's own `spec/reports/`, links resolved.
+async function readReport(root, name, fs) {
+  const missing = () => refuse(404, 'There is no such report.')
+  const folder = path.join(root, 'spec', 'reports')
+  let handle
+  try {
+    const file = await fs.realpath(path.join(folder, name))
+    // `root` is a real path, so a linked `spec` or `reports` fails here too.
+    if (path.dirname(file) !== folder || !file.endsWith('.md')) throw refuse(400, 'The report is outside the reports folder.')
+    // Neither a link put there meanwhile nor a pipe is followed or waited for.
+    handle = await fs.open(file, nodeFs.constants.O_RDONLY | (nodeFs.constants.O_NOFOLLOW ?? 0) | (nodeFs.constants.O_NONBLOCK ?? 0))
+    const stat = await handle.stat()
+    if (!stat.isFile()) throw missing()
+    if (stat.size > REPORT.maxBytes) throw refuse(413, 'The report is too large to show.')
+    return await handle.readFile('utf8')
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG'].includes(error.code)) throw missing()
+    throw error
+  } finally { await handle?.close() }
 }
 
 export function create(context) {
@@ -34,6 +57,7 @@ export function create(context) {
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
   const rooms = new Map()
+  let disposed = false
   // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
   // choice after a restart, the newest one, can be another client's.
   const file = path.join(hyperStateDir(env), 'rooms.json')
@@ -68,11 +92,16 @@ export function create(context) {
     return found
   }
 
+  async function projectOf(id) {
+    const project = rooms.get(id)?.project ?? (await projects()).find(entry => entry.id === id)
+    if (!project) throw refuse(404, 'There is no such room.')
+    return project
+  }
+
   async function roomOf(id) {
-    const project = rooms.has(id) ? null : (await projects()).find(entry => entry.id === id)
+    const project = await projectOf(id)
     // Another request can have made the room during the lookup.
     if (rooms.has(id)) return rooms.get(id)
-    if (!project) throw refuse(404, 'There is no such room.')
     const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, session: null }
     rooms.set(id, room)
     return room
@@ -94,13 +123,15 @@ export function create(context) {
 
   function onFrame(room, session, frame) {
     if (room.session !== session) return
-    journal.append(`room:${room.project.id}`, 'frame', frame)
+    const { id, name } = room.project
+    journal.append(`room:${id}`, 'frame', frame)
     switch (frame.type) {
       case 'ready':
-        remember(room.project.id, frame.conversation)
+        remember(id, frame.conversation)
         break
       case 'start':
         room.turn = true
+        room.status = ''
         room.approval = false
         // Open questions wait behind the new turn and count again after it.
         room.seen = true
@@ -110,6 +141,11 @@ export function create(context) {
         room.turn = false
         room.approval = Boolean(frame.approval)
         room.seen = false
+        // The list shows why the turn failed, with the reset time of a limit.
+        if (frame.error) room.status = progressLine(frame.text)
+        if (frame.failure?.kind === 'auth') {
+          journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: { id, name } } })
+        }
         break
       case 'questions':
         // null: the questions that were open are answered.
@@ -211,12 +247,29 @@ export function create(context) {
       forward(room, await open(room), frame)
       return view(room)
     },
+    async report(id, name) {
+      if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
+      return { name, text: await readReport((await projectOf(id)).root, name, fs.promises) }
+    },
+    // The engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
+    // It stores the run while the turn still works. The frames show a run only after the turn.
+    async resume() {
+      await Promise.all((await projects()).map(async ({ id, root }) => {
+        const conversation = conversations.get(id)
+        if (!conversation) return
+        const chat = await openConversation(root, conversation)
+        if (!await chat.runs(chat.id)) return
+        const room = await roomOf(id)
+        if (!disposed) await open(room)
+      }).map(done => done.catch(() => { /* A room that fails to open says so on its own stream. */ })))
+    },
     async close(id) {
       const room = rooms.get(id)
       rooms.delete(id)
       if (room) drop(room)
     },
     dispose() {
+      disposed = true
       for (const room of rooms.values()) drop(room)
       rooms.clear()
     },
@@ -224,9 +277,10 @@ export function create(context) {
 }
 
 export function routes(context, service) {
-  const { rooms, roomFrame } = CONTRACT.routes
+  const { rooms, roomFrame, report } = CONTRACT.routes
   return [
     { ...rooms, handler: () => service.list() },
     { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
+    { ...report, handler: ({ params }) => service.report(params.id, params.name) },
   ]
 }

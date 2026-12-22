@@ -1,3 +1,5 @@
+import { routes } from './transport';
+
 const REPORT_DIRECTORY = 'spec/reports/';
 
 function isReportName(name: string) {
@@ -12,7 +14,7 @@ export function reportName(link?: string) {
 
 export function reportPath(roomId: string, name: string) {
   if (!isReportName(name)) return undefined;
-  return `/api/rooms/${encodeURIComponent(roomId)}/reports/${encodeURIComponent(name)}`;
+  return routes.report.path.replace(':id', encodeURIComponent(roomId)).replace(':name', encodeURIComponent(name));
 }
 
 export type ReportFile = { name: string; text: string };

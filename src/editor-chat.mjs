@@ -114,7 +114,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       current.status = status
       return changed
     }
-    const summary = await yammy.runSummary({ root, tag, env })
+    const summary = await yammy.runSummary({ root, tag, works, env })
     if (run !== current) return false
     run = { tag, works, state: 'ended', summary }
     if (seen) await conversation.runs(conversation.id, null)
@@ -259,7 +259,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     interrupted = false
     const { signal } = active
     send({ type: 'start', text: line, speaker })
-    let text, setting, error = false
+    let text, setting, failure, error = false
     try {
       text = await chat.turn(line, signal, message.expectedDecision, images)
       if (line === '/clear' || chat.history) {
@@ -270,6 +270,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       setting = await suggested()
     } catch (reason) {
       error = true
+      failure = signal.aborted ? null : reason.failure
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
       active = null
@@ -283,6 +284,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
     send({ type: 'answer', text, error, approval, canShare: chat.canShare, ...(setting ? { setting } : {}),
+      // Why the tool failed, for a client that acts on it. The message of the tool stays out.
+      ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
     if (passed) await inOrder(() => conversation.runs(conversation.id, null))
     if (!started) return

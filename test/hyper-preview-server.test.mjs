@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import net from 'node:net'
 import test from 'node:test'
+import { DEVICE_COOKIE } from '../src/hyper-pairing.mjs'
 import { createPreviewServer, previewAddress, previewHosts } from '../src/hyper-preview-server.mjs'
 
 const SETTINGS = { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' }
@@ -61,7 +62,7 @@ test('a registered label is proxied with the upstream host, origin and forwardin
   })
   const answer = await get(listen, '/form?q=1', {
     method: 'POST', body: 'hello', host: 'FEAT--shop.Preview.example.com:443',
-    headers: { origin: 'https://feat--shop.preview.example.com', forwarded: 'for=1.1.1.1', 'x-forwarded-for': '1.1.1.1', 'x-forwarded-port': '1', cookie: 'theme=dark; gusta_device=secret; __Host-gusta-device=secret; b=2' },
+    headers: { origin: 'https://feat--shop.preview.example.com', forwarded: 'for=1.1.1.1', 'x-forwarded-for': '1.1.1.1', 'x-forwarded-port': '1', cookie: `theme=dark; ${DEVICE_COOKIE}=secret; __Host-${DEVICE_COOKIE}=secret; b=2` },
   })
   assert.deepEqual([answer.status, answer.text, answer.headers.location], [302, 'moved', '/next?a=1'])
   assert.deepEqual(answer.headers['set-cookie'], ['a=1; Path=/', 'b=2'])

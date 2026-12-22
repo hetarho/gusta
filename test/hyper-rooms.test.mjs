@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { projectId } from '../src/hyper-contract.mjs'
+import { openConversation } from '../src/conversations.mjs'
+import { callLocal } from '../src/hyper-cli.mjs'
+import { projectId, SERVICES } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
-import { create, routes } from '../src/hyper-rooms.mjs'
+import * as roomsModule from '../src/hyper-rooms.mjs'
+import { createHyperServer } from '../src/hyper-server.mjs'
+
+const { create, REPORT, routes } = roomsModule
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } = {}) {
@@ -149,6 +154,26 @@ test('a restarted server opens the conversation the room had', async t => {
   create(context).dispose()
 })
 
+test('a room with a stored run opens again, unless the rooms are closed meanwhile', async t => {
+  const { id, root, context, log } = setup(t)
+  const before = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = context.env.XDG_STATE_HOME
+  t.after(() => { before === undefined ? delete process.env.XDG_STATE_HOME : process.env.XDG_STATE_HOME = before })
+  const chat = await openConversation(root)
+  mkdirSync(path.join(context.env.XDG_STATE_HOME, 'gusta/hyper'), { recursive: true })
+  writeFileSync(path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rooms.json'), JSON.stringify({ [id]: chat.id }))
+  const restarted = () => { const rooms = create(context); t.after(() => rooms.dispose()); return rooms }
+  await restarted().resume()
+  assert.equal(log.length, 0)
+  await chat.runs(chat.id, { tag: 'run01', works: [] })
+  const closing = restarted(), resumed = closing.resume()
+  closing.dispose()
+  await resumed
+  assert.equal(log.length, 0)
+  await restarted().resume()
+  assert.deepEqual(log.map(([step, { conversation }]) => [step, conversation]), [['open', chat.id]])
+})
+
 test('a message the engine does not take is reported as refused', async t => {
   const replies = [{ type: 'run', state: 'working', status: null }, { type: 'notice', text: 'too long' }]
   const { id, rooms, emit } = setup(t, { onReceive: (frame, emit) => emit(replies.shift()) })
@@ -204,4 +229,54 @@ test('closing a room disposes its engine, also while it opens, and drops late fr
   assert.equal(engines[0].disposed, true)
   assert.deepEqual(frames(), [])
   await rooms.close(id)
+})
+
+test('a paired device reads a report of the project and nothing else', { timeout: 10000 }, async t => {
+  const { id, root, context } = setup(t)
+  const reports = path.join(root, 'spec/reports')
+  mkdirSync(path.join(reports, 'folder.md'), { recursive: true })
+  writeFileSync(path.join(reports, 'run 1.md'), '# Run\n')
+  writeFileSync(path.join(reports, 'notes.txt'), 'secret')
+  writeFileSync(path.join(root, 'spec/PRIVATE.md'), 'secret')
+  writeFileSync(path.join(reports, 'large.md'), '')
+  truncateSync(path.join(reports, 'large.md'), REPORT.maxBytes + 1)
+  symlinkSync('run 1.md', path.join(reports, 'latest.md'))
+  symlinkSync('../PRIVATE.md', path.join(reports, 'out.md'))
+  symlinkSync('notes.txt', path.join(reports, 'text.md'))
+  symlinkSync(context.root, path.join(reports, 'linked'))
+
+  // The projects service of the fixture and the real rooms, behind the real server.
+  const env = { XDG_STATE_HOME: context.env.XDG_STATE_HOME }
+  const modules = { [SERVICES.projects]: { create: () => context.services.projects }, [SERVICES.rooms]: roomsModule }
+  const server = await createHyperServer({
+    env, root: context.root, settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    deps: { ...context.deps, loadModule: async specifier => modules[specifier] ?? null },
+  })
+  t.after(() => server.close())
+  const address = `http://127.0.0.1:${server.control.port}`
+  const read = async (name, headers, room = id) => {
+    const response = await fetch(`${address}/api/rooms/${room}/reports/${name}`, { headers })
+    return { status: response.status, body: await response.json() }
+  }
+  assert.equal((await read('run%201.md')).status, 401)
+  const { code } = await callLocal('/local/pair-code', {}, { env })
+  const paired = await fetch(`${address}/api/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) })
+  const headers = { cookie: paired.headers.getSetCookie()[0].split(';')[0] }
+
+  assert.deepEqual(await read('run%201.md', headers), { status: 200, body: { name: 'run 1.md', text: '# Run\n' } })
+  assert.deepEqual((await read('latest.md', headers)).body, { name: 'latest.md', text: '# Run\n' })
+  const refused = {
+    'out.md': 400, 'text.md': 400, 'notes.txt': 400, '..%2FPRIVATE.md': 400, '..%5CPRIVATE.md': 400, 'linked%2Fx.md': 400, '..md': 400, '.md': 400, 'a%00.md': 400,
+    'none.md': 404, 'folder.md': 404, 'large.md': 413,
+  }
+  for (const [name, status] of Object.entries(refused)) {
+    const { status: actual, body } = await read(name, headers)
+    assert.equal(actual, status, name)
+    assert.ok(!JSON.stringify(body).includes('secret'), name)
+  }
+  assert.equal((await read('run%201.md', headers, 'nope')).status, 404)
+  // A linked reports folder would open any folder of the machine.
+  rmSync(reports, { recursive: true })
+  symlinkSync(path.join(root, 'spec'), reports)
+  assert.equal((await read('PRIVATE.md', headers)).status, 400)
 })

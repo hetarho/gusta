@@ -349,6 +349,7 @@ export async function createHyperServer({ env = process.env, root, settings, dep
       pid: process.pid, root, control, preview: { port: Number(settings['hyper-preview-port']) },
       localToken, startedAt: new Date(clock()).toISOString(),
     }, fs, t)
+    context.services.rooms?.resume?.().catch(error => log(`The rooms with a working run did not open: ${error?.name} ${error?.code ?? ''}\n`))
     return { context, control, close }
   } catch (error) {
     await close()

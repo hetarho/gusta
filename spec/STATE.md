@@ -35,7 +35,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T042 | Core path joined end to end | HYPER | T033 T034 T035 T037 T039 T041 | todo |
 | T049 | Previews and accounts joined to the server and the client | HYPER ARCH | T042 T044 T046 T048 | todo |
 | T050 | Document the hyper orchestrator | HYPER ARCH | T049 | todo |
 
@@ -47,7 +46,7 @@ gusta-registered: true
 | vsux4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:04:12.028Z | [history](work/vsux4.json) |
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
-| hyper | 6 | 22 | 19 | 3 | 0 | 0 | 1 | 2026-12-22T17:20:36.866Z | [history](work/hyper.json) |
+| hyper | 6 | 22 | 20 | 2 | 0 | 0 | 0 | 2026-12-22T17:24:44.008Z | [history](work/hyper.json) |
 
 ## next
 - inspect work board for remaining tasks
