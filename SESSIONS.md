@@ -34,6 +34,7 @@ gusta-kind: sessions
 | T031 | work | work/hyper | b99b9ba8cdd1 | 2026-12-22T13:23Z |
 
 ## log
+- 261222 work hyper paused for handover to another machine: 1/22 integrated (T031), T029 and T030 blocked (see inbox), continue with work pull --work hyper
 - 261222 T031 integrated
 - 261222 sketch hyper-orchestrator done: ARCH r7, HYPER r2, T029-T050; prototype comparison dropped
 - 261222 gusta-create-task ARCH HYPER: T029-T050 (3 foundation, 7 lanes, 3 convergence)
@@ -53,4 +54,3 @@ gusta-kind: sessions
 - 261222 T022 done
 - 261222 T021 done
 - 261222 T020 done
-- 261222 T019 done
