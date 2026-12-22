@@ -39,7 +39,7 @@ async function identity(root) {
   return stat.dev + ':' + stat.ino
 }
 
-async function projectPaths(targetRoot, exact = false) {
+export async function projectPaths(targetRoot, exact = false) {
   const { git, targetRoot: folder } = await inspectWorkspace({ targetRoot })
   const checkout = exact ? folder : git?.root ?? folder
   // Linked checkouts share a registry entry, but only mark the one the caller opened.

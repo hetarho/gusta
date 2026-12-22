@@ -10,12 +10,17 @@ import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 
 // Emit only for account-aware routes. The server resolves the registered project identity.
 export async function announceAccountSwitch(from, to, { root, env = process.env, lobby = false, call } = {}) {
-  if ((!lobby && !env.GUSTA_HYPER) || !from?.tool || !to?.tool || (!from.account && !to.account)) return
+  if ((!lobby && !env.GUSTA_HYPER) || !from?.tool || from.tool !== to?.tool || (!from.account && !to.account)) return
   const before = from.account ?? 'default', after = to.account ?? 'default'
-  if (from.tool === to.tool && before === after) return
+  if (before === after) return
   try {
     const send = call ?? (await import('./hyper-cli.mjs')).callLocal
-    const project = lobby ? null : (await import('./hyper-contract.mjs')).projectId(root)
+    let project = null
+    if (!lobby) {
+      const { projectPaths } = await import('./project-registry.mjs')
+      const { projectId } = await import('./hyper-contract.mjs')
+      project = projectId((await projectPaths(root)).root)
+    }
     await send('/local/accounts', { tool: to.tool, from: before, to: after, project }, { env, signal: AbortSignal.timeout(1000) })
   } catch { /* A stopped or unreachable hyper server cannot interrupt the session. */ }
 }

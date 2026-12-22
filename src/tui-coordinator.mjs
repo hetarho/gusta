@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { classifyFailure, reportedUsage, BLOCKING } from './provider-limits.mjs'
 import { providerEnvironment } from './agent-adapter.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -72,7 +73,7 @@ const claudeInput = (prompt, images) => JSON.stringify({ type: 'user', message: 
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, language }) {
+export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, language, observe }) {
   const t = translator(language)
   const claude = provider === 'claude'
   const agy = provider === 'agy'
@@ -160,7 +161,12 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       timer.unref()
     }
     signal.addEventListener('abort', cancel, { once: true })
-    child.stderr.resume()
+    let stderr = '', usage
+    const terminal = new Map()
+    if (observe) {
+      child.stderr.setEncoding('utf8')
+      child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4096) })
+    } else child.stderr.resume()
     child.stdin.on('error', () => {})
     child.stdin.end(agy ? agyInput(prompt) : inline ? claudeInput(prompt, attached.images) : prompt)
     const lines = createInterface({ input: child.stdout, crlfDelay: Infinity })
@@ -169,6 +175,13 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
         let event
         try { event = JSON.parse(line) } catch { continue }
         if (!event || event.parent_tool_use_id) continue
+        if (observe) {
+          usage = reportedUsage(provider, event) ?? usage
+          if (['result', 'turn.failed', 'error'].includes(event.type)) terminal.set(event.type, event)
+          if (event.type === 'rate_limit_event' && event.rate_limit_info?.status === 'rejected') terminal.set(event.type, event)
+          if (event.type === 'system' && event.subtype === 'api_retry') terminal.set(event.subtype, event)
+          if (agy && event.event === 'result') terminal.set(event.event, event)
+        }
         const shown = partial, was = activity
         activity = chatActivity(provider, event) ?? activity
         if (agy) {
@@ -199,6 +212,11 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       const code = await closed
       signal.throwIfAborted()
       if (failure?.code === 'ENOENT') throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
+      if (observe) {
+        const limit = code !== 0 || !complete ? classifyFailure({ tool: provider, model, events: [...terminal.values()], text: stderr }) : null
+        const blocked = BLOCKING.includes(limit?.kind) ? { ...limit, message: undefined } : null
+        if (usage || blocked) await observe(usage, blocked).catch(() => {})
+      }
       // agy ends the turn at a denied command without an answer: continue that conversation once.
       if (agy && denied && !denial && id && !(typeof answer === 'string' && answer.trim())) {
         const answered = await execute('A command you tried is not allowed in this session. Answer the last request without it.', signal, yammy, id, undefined, tracker)

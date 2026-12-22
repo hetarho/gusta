@@ -1,3 +1,4 @@
+import { accounts } from './accounts.mjs'
 import { readFile, writeFile, readdir, mkdir, mkdtemp, rm, access, realpath } from 'node:fs/promises'
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
@@ -18,7 +19,7 @@ import { stateMergeArgs } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode } from './settings.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-import { readLimits, routingUsage } from './provider-limits.mjs'
+import { activeLimits, limitBlocks, readLimits, routingUsage } from './provider-limits.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { e2ePreflight } from './e2e-policy.mjs'
@@ -843,7 +844,7 @@ export function probeFailureKind({ denied = false, note = '', code } = {}) {
 // The probe's tool·model·effort: an explicit --provider as given, else the first tool of the agents
 // policy (not at a usage limit) at its cheapest combination (routeAgent probe). null: no usable tool, with the reasons.
 async function probeRoute(context, options, { policy, catalog, blocked }) {
-  if (options.provider) return { route: { tool: options.provider, model: options.model ?? null, effort: options.effort ?? null } }
+  if (options.provider && !accounts(options.provider).length && !policy.excludedAccounts?.length) return { route: { tool: options.provider, model: options.model ?? null, effort: options.effort ?? null } }
   const read = catalog ?? (() => agentCatalog({ targetRoot: context.root, env: options.env ?? process.env }, { agents: policy.tools.join(',') }))
   // A loop whose command adapter needs no catalog hands in none.
   const known = await read()
@@ -851,7 +852,7 @@ async function probeRoute(context, options, { policy, catalog, blocked }) {
   const limits = await readLimits(context.runtime), now = Date.now()
   const usage = routingUsage(limits, policy.tools, now)
   // A loop hands in the tools at a usage limit now: the probe runs on one that can answer.
-  const routed = routeAgent({ role: 'probe', policy, usage, catalog: known, blocked: blocked ? await blocked() : [] })
+  const routed = routeAgent({ role: 'probe', policy, usage, catalog: known, explicit: { tool: options.provider, model: options.model, effort: options.effort }, blocked: blocked ? await blocked() : limitBlocks(activeLimits(limits, now)) })
   return routed.chosen ? { route: routed.chosen } : { route: null, unusable: routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`) }
 }
 

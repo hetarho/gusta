@@ -53,25 +53,31 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
   }
+  let checkedKey, checked, setupRead
   async function select(env) {
-    const [{ values, settings }, choices, limits] = await Promise.all([
-      readSettings({ root }), setup({ root, env }), projectUsage({ services, deps }),
-    ])
+    const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), projectUsage({ services, deps })])
     const now = clock()
     const policy = policyFromSettings(settings)
-    if (accounts().length || policy.excludedAccounts?.length) {
-      const catalog = await (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env })
+    const entries = accounts()
+    if (entries.length || policy.excludedAccounts?.length) {
+      const key = JSON.stringify(entries)
+      if (key !== checkedKey || !checked) {
+        checkedKey = key
+        checked = (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env }).catch(error => { checked = null; throw error })
+      }
+      const catalog = await checked
       const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
       const route = routeAgent({ policy: { ...policy, tools }, catalog, usage: routingUsage(limits, tools, now),
         blocked: limitBlocks(activeLimits(limits, now)) }).chosen
       if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
       return { route, values }
     }
+    const choices = await (setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error }))
     const tools = choices.tools.map(entry => {
       const percent = usageShare(limits, entry.tool, now)
       return { ...entry, usage: percent === null ? null : { percent } }
     })
-    return { route: { tool: lobbyProvider(values.orchestrator, { ...choices, tools }) }, values }
+    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) }, values }
   }
   async function open() {
     const cleaned = { ...env }

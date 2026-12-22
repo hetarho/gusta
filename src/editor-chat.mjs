@@ -1,7 +1,3 @@
-import { accounts } from './accounts.mjs'
-import { sessionRoute } from './work-providers.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
-import { limitsRuntime } from './provider-limits.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -95,11 +91,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const select = selectRoute ?? (provider && !instructions ? async () => {
-    if (!accounts().length && !policyFromSettings((await readSettings({ root })).settings).excludedAccounts?.length) return { tool: provider, account }
-    return sessionRoute({ provider, model, env, targetRoot: root }, 'worker', { root, runtime: await limitsRuntime(root) })
-  } : undefined)
-  const chat = embeddedChat({ root, orchestrator: provider, model, account, selectRoute: select, lobby, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
+  const chat = embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }

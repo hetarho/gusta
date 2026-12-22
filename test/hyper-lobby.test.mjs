@@ -156,7 +156,7 @@ test('lobby starts a fresh native session with saved history when its account sw
   const { root } = await lobby(t)
   const { env, calls } = await fakeCoordinator(root, 'claude')
   await addAccount('claude', 'backup')
-  let percent = 10
+  let percent = 10, catalogs = 0
   let answer
   const answered = () => new Promise(resolve => { answer = resolve })
   const service = create({
@@ -167,9 +167,9 @@ test('lobby starts a fresh native session with saved history when its account sw
       limitsRuntime: async () => root,
       readLimits: async () => ({ entries: [], usage: { 'claude/default': { percent, at: new Date().toISOString() } } }),
       readSetup: async () => setup,
-      agentCatalog: async () => buildCatalog({
+      agentCatalog: async () => { catalogs++; return buildCatalog({
         claude: { installed: true, loggedIn: true, accounts: [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }] },
-      }),
+      }) },
     },
   })
   t.after(() => service.dispose())
@@ -179,6 +179,7 @@ test('lobby starts a fresh native session with saved history when its account sw
     assert.equal((await done).error, false)
     percent = 95
   }
+  assert.equal(catalogs, 1)
   const [first, second, third] = await calls()
   assert.ok(!first.args.includes('--resume'))
   assert.ok(!second.args.includes('--resume'))

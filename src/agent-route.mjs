@@ -13,7 +13,7 @@ import { AGENT_TOOLS } from './settings.mjs'
 export const ROUTE_ROLES = ['worker', 'reviewer', 'probe', 'variant', 'scout']
 export const runLabel = (route) => route?.tool ? `${route.tool}${route.account ? `[${route.account}]` : ''}${route.model ? `/${route.model}` : ''}${route.effort ? `@${route.effort}` : ''}` : '-'
 // What a report shows: the combination that ran, after the recommendation when they differ.
-export const routeLabel = (route) => route?.recommended && route.recommended !== runLabel(route) ? `${route.recommended} → ${runLabel(route)}` : runLabel(route)
+export const routeLabel = (route) => route?.recommended && route.recommended !== runLabel({ ...route, account: undefined }) ? `${route.recommended} → ${runLabel(route)}` : runLabel(route)
 // A session with no run: runs the first allowed tool at its own setting (the model and effort its user
 // configured). Its fallbacks after the other tools' own settings sit nearest this score: the balanced
 // family (tier 2) at high effort, the middle of both scales, so a limit hands over to a mid combination.

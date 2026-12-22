@@ -399,7 +399,7 @@ async function runGroup(options, deps, taken) {
       const holdingNow = held.filter((entry) => tools.includes(entry.tool))
       const limited = holdingNow.length && routed.skipped.some(({ reason: why }) => BLOCKING.includes(why))
       if (limited || (signedOut.length && routed.skipped.some(({ reason: why }) => why === 'auth'))) {
-        if (limited) limitHold = { until: earliestReset(holdingNow), limits: holdingNow.map(({ tool, family, reason: why, resetAt, source }) => ({ tool, ...(family ? { family } : {}), reason: why, resetAt, source })) }
+        if (limited) limitHold = { until: earliestReset(holdingNow), limits: holdingNow.map(({ tool, account, family, reason: why, resetAt, source }) => ({ tool, ...(account ? { account } : {}), ...(family ? { family } : {}), reason: why, resetAt, source })) }
         else limitStopped = 'needs-login'
         if (review) await releaseReview({ ...options, review: review.id, reason: limited ? 'usage-limit' : 'needs-login' })
         return

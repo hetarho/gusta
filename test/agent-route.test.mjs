@@ -195,3 +195,8 @@ test('a tool stays eligible while one of its signed-in accounts is under the rul
     blocked: [{ tool: 'claude', account: 'default' }],
   }).tool, 'codex')
 })
+
+test('a chosen account does not turn the recommended combination into a fallback', () => {
+  const route = { tool: 'claude', model: 'sonnet', effort: 'high', account: 'backup', recommended: 'claude/sonnet@high' }
+  assert.equal(routeLabel(route), 'claude[backup]/sonnet@high')
+})

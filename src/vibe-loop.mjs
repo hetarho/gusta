@@ -876,7 +876,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // wait for it with no model call, checking the stop file, configuration requests and the deadline
   // every minute. resume: route again · stopped: a stop or a request ended the run · too-late: a
   // configured deadline moved the closing window before the reset.
-  const limitView = (entry) => ({ tool: entry.tool, ...(entry.family ? { family: entry.family } : {}), reason: entry.reason, resetAt: entry.resetAt, source: entry.source })
+  const limitView = (entry) => ({ tool: entry.tool, ...(entry.account ? { account: entry.account } : {}), ...(entry.family ? { family: entry.family } : {}), reason: entry.reason, resetAt: entry.resetAt, source: entry.source })
   const waitForLimits = async (held, until, latest) => {
     limitWait = { until: new Date(until).toISOString(), limits: held.map(limitView) }
     phase = 'limit-wait'
@@ -1772,9 +1772,10 @@ export async function vibeLoop(options = {}, injected = {}) {
         limitHits.push(hit)
         dispatches.push({ ...receipt, unit: count + 1, task: selected, route, limit: failure.kind, at: hit.at, ms: deps.now() - unitStart, ...(leftover ? { leftover: { ref: leftover.ref, files: leftover.fileCount } } : {}) })
         await event('limit-hit', { ...hit, message: failure.message })
-        if (failure.kind === 'auth' && !loginParked.has(failure.tool)) {
-          loginParked.add(failure.tool)
-          await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', text: `${failure.tool} needs a login: a headless unit failed sign-in (${String(failure.message ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 120)}). Sign in, check with gusta agents, then rerun.` })
+        const loginTarget = limitTarget({ tool: failure.tool, account: failure.account })
+        if (failure.kind === 'auth' && !loginParked.has(loginTarget)) {
+          loginParked.add(loginTarget)
+          await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', text: `${loginTarget} needs a login: a headless unit failed sign-in (${String(failure.message ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 120)}). Sign in, check with gusta agents, then rerun.` })
             .catch((caught) => event('inbox-error', { error: caught.message }))
         }
         if (leftover) {
