@@ -37,9 +37,7 @@ The owner's time goes to judging results, not to sitting at a terminal.
 
 ## domains
 - [?] HYPER: mode, server lifecycle, hand-over, report collection, project clone, previews
-- [?] ARCH-1: always-on Linux server use in the support scope
-- [?] ARCH-15: accounts per tool in routing and limits
-- [?] ARCH-12: one chat per project under the hyper orchestrator; ARCH-13 run lock applies to web chat
+- [?] ARCH: always-on Linux server use in the support scope (ARCH-1) · accounts per tool in routing and limits (ARCH-15) · one chat per project under the hyper orchestrator and the run lock on web chat (ARCH-12, ARCH-13)
 
 ## open
 - Conversation structure: lobby plus one room per project (recommended) | every message relayed through the hyper orchestrator | project rooms only with no model in the hyper orchestrator
