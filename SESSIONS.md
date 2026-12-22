@@ -41,8 +41,11 @@ gusta-kind: sessions
 | T034 | work | work/hyper | 215ba0fdcdaa | 2026-12-22T14:20Z |
 | T036 | work | work/hyper | f987a7c323ea | 2026-12-22T14:30Z |
 | T037 | work | work/hyper | f987a7c323ea | 2026-12-22T14:30Z |
+| T038 | work | work/hyper | 229f55fc9e41 | 2026-12-22T14:37Z |
+| T039 | work | work/hyper | 229f55fc9e41 | 2026-12-22T14:37Z |
 
 ## log
+- 261222 T038 T039 integrated
 - 261222 T036 T037 integrated
 - 261222 T034 integrated
 - 261222 T029 integrated
@@ -62,4 +65,3 @@ gusta-kind: sessions
 - 261222 gusta-update-ssot ARCH start
 - 261222 sketch hyper-orchestrator start
 - 261222 chat1222 done: T015-T028 landed; released CLI 0.24.7 + VS Code 0.3.20 (main 952adf1, VSIX bundle fix)
-- 261222 T028 done
