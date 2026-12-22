@@ -22,6 +22,10 @@ export function Settings({ lang, secure, setLanguage }: {
         <strong>{t(lang, 'install')}</strong>
         <p>{t(lang, secure ? 'installHint' : 'installNeedsHttps')}</p>
       </section>
+      <section className="chat-card" aria-label={t(lang, 'voiceMode')}>
+        <strong>{t(lang, 'voiceMode')}</strong>
+        <p>{t(lang, 'voiceNotice')}</p>
+      </section>
     </div>
   );
 }

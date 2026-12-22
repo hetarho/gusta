@@ -8,16 +8,19 @@ import { HttpError, type HyperEvent, type Transport } from '../api/transport';
 import { createStore } from '../app/store';
 import type { ChatFrame } from '../chat/reduce';
 import type { ImagePreparer } from '../features/attach/image';
+import type { Speech } from '../features/voice/speech';
 
 export const project = { id: 'sample', name: 'Sample project' };
 export const roomView = { ...project, stream: 'room:sample' };
 
-export async function mount({ answers = {}, language = 'en', storage, prepare, rooms = [{ ...project, state: 'idle', status: '' }] }: {
+export async function mount({ answers = {}, language = 'en', storage, prepare, speech,
+  rooms = [{ ...project, state: 'idle', status: '' }] }: {
   /** Replies of GET routes by path, read at request time. */
   answers?: Record<string, unknown>;
   language?: string;
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
   prepare?: ImagePreparer;
+  speech?: Speech;
   rooms?: unknown[];
 } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -41,7 +44,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, r
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => root.render(<App store={store} />));
+  await act(async () => root.render(<App store={store} speech={speech} />));
 
   const emit = (event: { stream: string; kind: HyperEvent['kind']; data: unknown }) =>
     act(async () => deliver({ ...event, id: ++id } as HyperEvent));

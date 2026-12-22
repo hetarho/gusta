@@ -33,6 +33,9 @@ export type Conversation = {
   asked?: string;
   suggestion?: SettingSuggestion;
   setup?: SetupReply;
+  /** Turns that ended while this page was open, and the latest answer that had text to show. */
+  finished?: number;
+  reply?: { turn: number; text: string };
 };
 
 export type ChatFrame =
@@ -86,10 +89,14 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
         turn: state.turn && { ...state.turn, activity: frame.activity } };
     case 'plan':
       return { ...state, plan: frame.snapshot };
-    case 'answer':
+    case 'answer': {
+      const finished = (state.finished ?? 0) + 1;
+      const shown = Boolean(frame.text.trim()) && !frame.error;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
-        messages: !frame.text.trim() || frame.error ? state.messages : [...state.messages, { who: 'assistant', text: frame.text }] };
+        messages: shown ? [...state.messages, { who: 'assistant', text: frame.text }] : state.messages,
+        finished, reply: shown ? { turn: finished, text: frame.text } : state.reply };
+    }
     case 'questions':
       return { ...state, questions: frame.questions };
     case 'setup':
@@ -101,7 +108,8 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'notice':
       return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }] };
     case 'fatal':
-      return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text };
+      return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text,
+        finished: (state.finished ?? 0) + 1 };
     default:
       return state;
   }

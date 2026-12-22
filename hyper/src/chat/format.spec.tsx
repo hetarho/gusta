@@ -28,3 +28,8 @@ it('lets repeated Markdown markers count sequentially', () => {
   const html = renderToStaticMarkup(<>{formatText('1. First\n1. Second\n1. Third')}</>);
   expect(html).toBe('<ol><li>First</li><li>Second</li><li>Third</li></ol>');
 });
+
+it('keeps a table as written in its own paragraph, apart from a plain dash line', () => {
+  const html = renderToStaticMarkup(<>{formatText('Files:\n| a | b |\n|---|---|\n| 1 | 2 |\n\nDone\n---')}</>);
+  expect(html).toBe('<p>Files:</p><p>| a | b |\n|---|---|\n| 1 | 2 |</p><p>Done\n---</p>');
+});

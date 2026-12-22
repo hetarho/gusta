@@ -140,6 +140,17 @@ const en = {
   previewsError: 'Could not load the previews.',
   accountsError: 'Could not load the accounts.',
   noAccounts: 'No accounts.',
+  voiceMode: 'Voice mode',
+  listening: 'Listening',
+  sendsAfterPause: 'Listening. Sends after a pause.',
+  waitingReply: 'Waiting for the reply',
+  readingReply: 'Reading the reply. Tap or talk to stop.',
+  codeSkipped: 'Code block skipped.',
+  tableSkipped: 'Table skipped.',
+  voiceNeedsHttps: 'Voice mode needs HTTPS.',
+  voiceUnsupported: 'This browser has no speech recognition.',
+  voiceFailed: 'Could not listen. Check the microphone permission and try again.',
+  voiceNotice: 'Voice mode uses the browser’s speech service, which may process audio off this device.',
 };
 
 type Key = keyof typeof en;
@@ -283,6 +294,17 @@ const ko: Record<Key, string> = {
   previewsError: '미리보기를 불러오지 못했습니다.',
   accountsError: '계정을 불러오지 못했습니다.',
   noAccounts: '계정이 없습니다.',
+  voiceMode: '음성 모드',
+  listening: '듣는 중',
+  sendsAfterPause: '듣는 중입니다. 잠시 멈추면 보냅니다.',
+  waitingReply: '답변을 기다리는 중',
+  readingReply: '답변을 읽는 중입니다. 누르거나 말하면 멈춥니다.',
+  codeSkipped: '코드 블록은 건너뜁니다.',
+  tableSkipped: '표는 건너뜁니다.',
+  voiceNeedsHttps: '음성 모드를 쓰려면 HTTPS가 필요합니다.',
+  voiceUnsupported: '이 브라우저는 음성 인식을 지원하지 않습니다.',
+  voiceFailed: '음성을 들을 수 없습니다. 마이크 권한을 확인하고 다시 시도하세요.',
+  voiceNotice: '음성 모드는 브라우저의 음성 서비스를 쓰며, 이 서비스는 음성을 기기 밖에서 처리할 수 있습니다.',
 };
 
 export type Language = 'ko' | 'en';

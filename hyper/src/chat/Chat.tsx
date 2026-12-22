@@ -4,6 +4,9 @@ import { isSendBlocked, type createStore, type State, type View } from '../app/s
 import type { Room } from '../api/transport';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
+import type { Speech } from '../features/voice/speech';
+import { useVoice } from '../features/voice/useVoice';
+import { VoiceBar } from '../features/voice/VoiceBar';
 import { t } from '../i18n/strings';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
@@ -14,9 +17,9 @@ import { TurnActivity } from './TurnActivity';
 import { RunBand } from './RunBand';
 import { emptyConversation } from './reduce';
 
-export function Chat({ store, state, view, room, reduceMotion, children }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children }: {
   store: ReturnType<typeof createStore>; state: State;
-  view: View; room?: Room; reduceMotion: boolean; children?: ReactNode;
+  view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode;
 }) {
   const { lang } = state;
   const conversation = state.conversations[view.stream] ?? emptyConversation;
@@ -38,6 +41,14 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
   const suggestion = !locked && !conversation.active && !conversation.approval && state.connection === 'online'
     ? conversation.suggestion : undefined;
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
+  const voice = useVoice(secure ? speech : undefined, {
+    lang,
+    // Nothing spoken joins a message being posted, or one behind a run or the settings sheet.
+    open: !state.sending && !locked && !sheet,
+    draft: () => store.getState().drafts[view.stream] ?? '',
+    edit: fill,
+    send: () => store.send(view),
+  }, conversation);
   return (
     <>
       {children}
@@ -78,6 +89,8 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
           issue={state.imageIssues[view.stream]}
           addImages={(files) => void store.addImages(view.stream, files)}
           removeImage={(index) => store.removeImage(view.stream, index)} />}
+        <VoiceBar lang={lang} {...voice}
+          unavailable={!secure ? 'voiceNeedsHttps' : speech ? undefined : 'voiceUnsupported'} />
       </motion.div>
       {sheet && <SettingSheet lang={lang} sheet={sheet} edit={store.editSheet}
         save={() => void store.saveSheet()} close={store.closeSheet} />}

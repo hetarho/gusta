@@ -107,4 +107,9 @@
   .sheet label, .sheet textarea { @apply block w-full; }
   .sheet fieldset legend { @apply mb-1 text-muted; }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
+  .voice-bar { @apply flex flex-wrap items-center gap-2 px-3 pb-3 text-sm; }
+  .voice-bar button { @apply rounded-lg border border-edge px-3 text-accent hover:bg-edge disabled:opacity-45; }
+  .voice-bar button[aria-pressed="true"], .voice-bar .voice-speaking { @apply border-accent bg-edge; }
+  .voice-bar span { @apply text-muted; }
+  .voice-bar .voice-live::before { content: "●"; @apply mr-1 text-warning; }
 }

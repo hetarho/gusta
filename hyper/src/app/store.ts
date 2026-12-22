@@ -386,6 +386,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  /** Resolves to whether the message was posted. */
   async function send(view: View) {
     const { stream } = view;
     const draft = state.drafts[stream] ?? '';
@@ -393,16 +394,20 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const text = draft.trim();
     const conversation = state.conversations[stream];
     const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
-    if ((!text && !images.length) || state.preparing[stream] || (view.id && !room) || isSendBlocked(conversation, room)) return;
-    if (images.length && text.startsWith('/')) return setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
+    if ((!text && !images.length) || state.preparing[stream] || (view.id && !room) || isSendBlocked(conversation, room)) return false;
+    if (images.length && text.startsWith('/')) {
+      setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
+      return false;
+    }
     const frames: InputFrame[] = images.map(({ mediaType, data }, index) => ({ type: 'attach', index, mediaType, data }));
     frames.push({ type: 'send', text, ...(images.length ? { images: images.length } : {}) });
-    if (!await postFrames(view, frames)) return;
+    if (!await postFrames(view, frames)) return false;
     if (state.drafts[stream] === draft) editDraft(stream, '');
     if (images.length) {
       set({ attachments: { ...state.attachments, [stream]: (state.attachments[stream] ?? []).filter((image) => !images.includes(image)) } });
       setImageIssue(stream);
     }
+    return true;
   }
 
   function editDraft(stream: string, text: string) {
