@@ -90,7 +90,7 @@
       "host": "srv2298706",
       "pid": 278054
     },
-    "phase": "checking",
+    "phase": "failed",
     "land": "main",
     "base": "a761ec563840dc57632a82072219810d21477b63",
     "cohort": [
@@ -131,14 +131,99 @@
     "at": "2026-12-22T18:12:07.248Z",
     "deadline": "2026-12-22T19:11:59.791Z",
     "candidate": "847da107df2be0c15694c96649f65404a7f00179",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 1036423,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "a761ec563840dc57632a82072219810d21477b63",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "847da107df2be0c15694c96649f65404a7f00179",
+        "tree": "506bdc391113e05e412fcaaece6df3ab56c33a66",
+        "log": "/home/gusta/gusta/.git/gusta/v1/logs/check-f26a4a22-b75f-413d-8876-964765da7f3f.log",
+        "tail": [
+          "ℹ todo 0",
+          "ℹ duration_ms 1022987.032016",
+          "",
+          "✖ failing tests:",
+          "",
+          "test at test/vibe-yammy.test.mjs:316:1",
+          "✖ a detached work run adds its name to the turn that started it (829.85811ms)",
+          "  [Error: ENOTEMPTY: directory not empty, rmdir '/tmp/gusta-work-flow-nZHV8M/repo with spaces/.git/worktrees'] { errno: -39, code: 'ENOTEMPTY', syscall: 'rmdir', path: '/tmp/gusta-work-flow-nZHV8M/repo with spaces/.git/worktrees' }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "847da107df2be0c15694c96649f65404a7f00179",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 1036423,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "a761ec563840dc57632a82072219810d21477b63",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "847da107df2be0c15694c96649f65404a7f00179",
+            "tree": "506bdc391113e05e412fcaaece6df3ab56c33a66",
+            "log": "/home/gusta/gusta/.git/gusta/v1/logs/check-f26a4a22-b75f-413d-8876-964765da7f3f.log",
+            "tail": [
+              "ℹ todo 0",
+              "ℹ duration_ms 1022987.032016",
+              "",
+              "✖ failing tests:",
+              "",
+              "test at test/vibe-yammy.test.mjs:316:1",
+              "✖ a detached work run adds its name to the turn that started it (829.85811ms)",
+              "  [Error: ENOTEMPTY: directory not empty, rmdir '/tmp/gusta-work-flow-nZHV8M/repo with spaces/.git/worktrees'] { errno: -39, code: 'ENOTEMPTY', syscall: 'rmdir', path: '/tmp/gusta-work-flow-nZHV8M/repo with spaces/.git/worktrees' }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-22T18:29:28.958Z"
+      }
+    ],
     "path": "/home/gusta/.gusta-worktrees/gusta-ab10f5d0/integration-5628f148-2a84-422c-a1da-3f07f32745ff",
     "branch": "integration/5628f148-2a84-422c-a1da-3f07f32745ff",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
