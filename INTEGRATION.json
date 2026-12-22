@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "participants": {
+    "a615891b4fd785ff7c10a180": {
+      "id": "a615891b4fd785ff7c10a180",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "bb54fa4b",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-bb54fa4b-1c28bf68",
+      "head": "93a384314918610a4a300065ea1fb7b37efa981d",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-22T00:02:01.560Z",
+      "agentChecks": [],
+      "verificationCommands": []
+    }
+  },
+  "gate": null,
+  "history": []
+}
