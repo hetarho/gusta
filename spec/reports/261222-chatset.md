@@ -17,10 +17,11 @@ gusta-kind: report
 
 ## checks
 - phase gate 1 80086707: pass (-)
-- time: 14m — implementation 13m/4 (model 10m, task checks 2m), gate 0m, CI 0m, host 1m, phase gates 4m/1 (beside units); slowest T014 4m; input 2.9M tokens, cache read 87%
+- shared integration: landed (46132a0371e7f86d52f8a6b12596cf3232755887); full verification is not repeated automatically.
+- time: 18m — implementation 13m/4 (model 10m, task checks 2m), gate 0m, CI 0m, host 5m, phase gates 4m/1 (beside units); slowest T014 4m; input 2.9M tokens, cache read 87%
 - task checks: 10 runs, 2m
 
 ## next
 - loop stopped: needs-sketch — /gusta sketch로 태스크까지 만든 뒤 다시 실행하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-chatset-43f4ad45 at 9dc6af2ac0d540431a0a5cd6b03c480d73e70038
+- session branch on origin: gusta-session-start-chatset-43f4ad45 at 23893a014fa24c17b8b20f6ff6449bd062fced4e
