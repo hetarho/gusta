@@ -531,12 +531,14 @@ test('packaged command supplies one interactive chat over pipes and shuts down o
     events.push(event)
     if (event.type === 'hello') send({ type: 'open', cwd })
     if (event.type === 'ready') send({ type: 'send', text: '/help' })
-    if (event.type === 'answer' || event.type === 'fatal') send({ type: 'close' })
+    if (event.type === 'fatal' || (events.some(e => e.type === 'answer') && events.some(e => e.type === 'questions'))) send({ type: 'close' })
   }))
   assert.deepEqual(await exited, [0, null], stderr)
-  assert.deepEqual(events.map(e => e.type), ['hello', 'ready', 'history', 'start', 'answer'])
-  assert.match(events.at(-1).text, /\/stop/)
-  assert.doesNotMatch(events.at(-1).text, /\/scout|\/delegate/)
+  assert.deepEqual(events.filter(e => e.type !== 'questions').map(e => e.type), ['hello', 'ready', 'history', 'start', 'answer'])
+  assert.deepEqual(events.filter(e => e.type === 'questions').map(e => e.questions), [null])
+  const answer = events.find(e => e.type === 'answer')
+  assert.match(answer.text, /\/stop/)
+  assert.doesNotMatch(answer.text, /\/scout|\/delegate/)
 })
 
 test('editor monitoring keeps its own request id and does not consume a pending action or become shared evidence', async t => {
