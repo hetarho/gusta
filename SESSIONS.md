@@ -24,7 +24,6 @@ gusta-kind: sessions
 - 261222 suggest T024: 정책 변경과 함께 이어지는 /gusta-yammy 요청은 일반 메시지로 가서 Yammy 턴(askYammy)이 아님: 조정자에게 보낼 때 Yammy 턴으로 잇거나 템플릿을 바꿀지 검토
 - 261222 suggest ARCH-5: move task check `node --test test/chat-yammy.test.mjs test/conversations.test.mjs test/chat.test.mjs test/chat-progress.test.mjs test/editor-chat.test.mjs && node ./bin/gusta.mjs lint` to the final gate (ARCH batch): it averaged 108s over 2 runs
 - 261222 suggest T028: 최종 관문 수리 태스크(T027·T028)가 둘 다 Failed tests: [] 로 만들어졌다 — 로그에는 Node 테스트 러너의 '✖ <이름>' 줄이 있었지만 src/vibe-check.mjs의 실패 줄 인식이 FAIL·✕·×·not ok만 보고 ✖(U+2716)를 보지 않는다. 추천안: ✖ 줄을 실패 이름으로 인식하고 회귀 테스트를 더한다(수리 단위가 로그를 다시 뒤지지 않고, timeout 재실행도 이름을 받는다). 대안: npm test 리포터를 TAP으로 바꾼다. T028 범위 밖이라 고치지 않았다.
-- 261222 parked ARCH-1: Hyper orchestrator host baseline: run 'cat /etc/os-release' and 'uname -m' on the server, then record the distribution and CPU architecture in ARCH-1 validation-baseline
 - 261222 decided T035: T035: account-switch and sign-in events had no project while every notice needs one. Chosen: the event carries the project of the room whose session raised it, null only for the lobby session. Alternative: project-free account notices (needs a HYPER-4 change). No SSOT change.
 - 261222 decided T034: T034 and later tasks: the test files their acceptance names are added to touches. Alternative: a separate test task.
 - 261222 decided T038 T039: T038 and T039: the test files their acceptance names are added to touches. Alternative: a separate test task.
@@ -37,6 +36,7 @@ gusta-kind: sessions
 - 261222 decided T049: T049 also edits vibe-ab so a comparison variant that never becomes ready posts preview-failed. Alternative: a separate small task.
 
 ## log
+- 261222 ARCH r8 records the hyper orchestrator host baseline
 - 261222 T050 integrated
 - 261222 T049 integrated
 - 261222 T042 integrated
@@ -56,4 +56,3 @@ gusta-kind: sessions
 - 261222 work hyper paused for handover to another machine: 1/22 integrated (T031), T029 and T030 blocked (see inbox), continue with work pull --work hyper
 - 261222 T031 integrated
 - 261222 sketch hyper-orchestrator done: ARCH r7, HYPER r2, T029-T050; prototype comparison dropped
-- 261222 gusta-create-task ARCH HYPER: T029-T050 (3 foundation, 7 lanes, 3 convergence)
