@@ -30,12 +30,18 @@
       "branch": "gusta-session-start-chat1222-e5d64837",
       "head": "952adf1723d0206107e6b10a14ce812ff4479e52",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-22T11:22:22.565Z",
+      "status": "landed",
+      "at": "2026-12-22T11:22:50.598Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "18a6d4e172a24bd4a85b40f0655234e257901d93",
-      "reason": "landed and released as 0.24.7 / VS Code 0.3.20 (main 952adf1)"
+      "landed": "952adf1723d0206107e6b10a14ce812ff4479e52",
+      "reason": "landed and released as 0.24.7 / VS Code 0.3.20 (main 952adf1)",
+      "reconciled": {
+        "at": "2026-12-22T11:22:50.598Z",
+        "from": "paused",
+        "reason": "landed on main 952adf1 and released as 0.24.7 / VS Code 0.3.20",
+        "verified": false
+      }
     }
   },
   "gate": null,
