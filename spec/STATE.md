@@ -26,6 +26,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 7 | 5 | ARCH-1✎ ARCH-2✎ ARCH-5✎ ARCH-15✎ ARCH-16+ ARCH-17+ | 0 |
+| HYPER | 1 | 0 | all | 0 |
 
 ## review
 | id | st |
@@ -51,4 +52,5 @@ gusta-registered: true
 
 ## next
 - gusta-create-task ARCH
+- gusta-create-task HYPER
 - inspect work board for remaining tasks

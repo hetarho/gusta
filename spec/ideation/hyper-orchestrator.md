@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION hyper-orchestrator
-> st:ready@261222 | stage:2 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
+> st:ready@261222 | stage:3 | Run gusta as an always-on hyper orchestrator on a rented server and command every project from a phone
 
 ## vision
 The owner works away from the desk. One rented Linux server holds every project clone and the signed-in agent tools.
@@ -37,7 +37,12 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - [x] Wireframes for the web UI layout ← owner chose to continue in words
 - [x] Share the editor's Chat view with the web page ← the phone UI differs a lot in features; the owner wants a rich UI built with libraries
 - [o] The web client is a separate React app styled with Tailwind CSS and animated with Motion, free to use further UI libraries ← owner's choice
-- [o] Compare three code variants of the lobby and project room on mock data before documenting the rest ← look and motion decide this UI
+- [x] Compare three code variants of the lobby and project room before documenting ← owner dropped the comparison to implement at once
+- [o] Home is the room list with the lobby pinned first; a room opens full-screen with Chat, Previews and Report ← fastest to build and fits conversation and voice
+- [o] A device controls the server only after pairing with a one-time code from the server's terminal ← owner's choice; the private network alone would open the whole server if one device on it is compromised
+- [o] Comparisons get public addresses when served; a branch preview starts on request in the room ← owner's choice; gusta creates many branches and server memory is limited
+- [o] First version of the web client also has image attachment, setting cards and sheets, Korean and English, and home-screen install ← owner's choice
+- [o] Voice mode: a mic toggle for a spoken conversation, recognized and read aloud by the phone's browser ← owner's request; no audio reaches the server and no key or extra cost is needed
 
 ## shape
 - flow: prepare(agent installs | owner signs in) → start(`gusta` → hyper) → phone opens web UI → request → hyper picks project → project coordinator(plan | delegate) → report(done | question | stopped) → owner(reads | answers | opens preview)
@@ -47,7 +52,10 @@ The owner's time goes to judging results, not to sitting at a terminal.
 - -
 
 ## prototype
-- -
+- [o] base: React, Vite, Tailwind CSS and Motion package setup with a mock data layer and no screens → sketch/hyper-orchestrator
+- [x] a: messenger (room list home, lobby pinned) ← comparison dropped before the variants were built; the direction itself is adopted in HYPER-10
+- [x] b: briefing feed (notice cards home, rooms as sheets) ← comparison dropped before the variants were built
+- [x] c: mission control (project tile board, lobby bar) ← comparison dropped before the variants were built
 
 ## domains
 - [o] HYPER: mode, server lifecycle, hand-over, report collection, project clone, previews
@@ -55,4 +63,3 @@ The owner's time goes to judging results, not to sitting at a terminal.
 
 ## open
 - Hyper orchestrator host: which distribution and CPU architecture does the owner's server run (`/etc/os-release`, `uname -m`)
-- Prototype choice among three code variants of the lobby and project room on mock data: a messenger (room list home, lobby pinned) | b briefing feed (notice cards home, rooms as sheets) | c mission control (project tile board, lobby bar)
