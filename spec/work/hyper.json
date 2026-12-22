@@ -1,0 +1,1214 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-22T13:22:56.561Z",
+  "sourceCommit": "a761ec563840dc57632a82072219810d21477b63",
+  "group": {
+    "id": "hyper",
+    "branch": "work/hyper",
+    "status": "active",
+    "createdAt": "2026-12-22T13:17:34.553Z",
+    "limits": {
+      "workers": 6,
+      "reviewers": 2,
+      "maxPending": 12
+    },
+    "review": "risky",
+    "runner": {
+      "id": "d3d6849c-db07-403a-8b18-59c81925f74c",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-22T13:17:56.597Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    }
+  },
+  "summary": {
+    "total": 22,
+    "completed": 1,
+    "remaining": 21,
+    "running": 0,
+    "review": 1,
+    "blocked": 1,
+    "unassigned": 19
+  },
+  "tasks": [
+    {
+      "id": "T029",
+      "title": "Hyper orchestrator contract, event journal and CLI entry",
+      "dep": [],
+      "status": "reviewing"
+    },
+    {
+      "id": "T030",
+      "title": "Web client package, its build in the npm package and check wiring",
+      "dep": [],
+      "status": "blocked"
+    },
+    {
+      "id": "T032",
+      "title": "Control server, device pairing and event stream",
+      "dep": [
+        "T029",
+        "T031"
+      ],
+      "lane": "hyper-control",
+      "status": "todo"
+    },
+    {
+      "id": "T033",
+      "title": "Rooms: one Chat conversation per project",
+      "dep": [
+        "T032"
+      ],
+      "lane": "hyper-control",
+      "status": "todo"
+    },
+    {
+      "id": "T034",
+      "title": "Add, list and remove projects",
+      "dep": [
+        "T029"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T035",
+      "title": "Lobby notices without a model call",
+      "dep": [
+        "T029"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T036",
+      "title": "Skill for the hyper orchestrator role",
+      "dep": [
+        "T029"
+      ],
+      "lane": "hyper-lobby",
+      "status": "todo"
+    },
+    {
+      "id": "T037",
+      "title": "Lobby session and hand-over",
+      "dep": [
+        "T036"
+      ],
+      "lane": "hyper-lobby",
+      "status": "todo"
+    },
+    {
+      "id": "T038",
+      "title": "Preparation check and the published instruction",
+      "dep": [
+        "T029",
+        "T031"
+      ],
+      "lane": "hyper-ops",
+      "status": "todo"
+    },
+    {
+      "id": "T039",
+      "title": "User service, start and stop, and the terminal screen entry",
+      "dep": [
+        "T038"
+      ],
+      "lane": "hyper-ops",
+      "status": "todo"
+    },
+    {
+      "id": "T040",
+      "title": "Web client shell: transport, pairing and home",
+      "dep": [
+        "T029",
+        "T030"
+      ],
+      "lane": "hyper-web-core",
+      "status": "todo"
+    },
+    {
+      "id": "T041",
+      "title": "Web client lobby and room chat",
+      "dep": [
+        "T040"
+      ],
+      "lane": "hyper-web-core",
+      "status": "todo"
+    },
+    {
+      "id": "T042",
+      "title": "Core path joined end to end",
+      "dep": [
+        "T033",
+        "T034",
+        "T035",
+        "T037",
+        "T039",
+        "T041"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T043",
+      "title": "Preview plane: listener, registry and limit",
+      "dep": [
+        "T029",
+        "T031"
+      ],
+      "lane": "hyper-preview",
+      "status": "todo"
+    },
+    {
+      "id": "T044",
+      "title": "Previews from comparisons and from branches on request",
+      "dep": [
+        "T043"
+      ],
+      "lane": "hyper-preview",
+      "status": "todo"
+    },
+    {
+      "id": "T045",
+      "title": "Account registry and per-account sign-in environment",
+      "dep": [
+        "T029",
+        "T037"
+      ],
+      "lane": "hyper-accounts",
+      "status": "todo"
+    },
+    {
+      "id": "T046",
+      "title": "Route and record limits per tool and account",
+      "dep": [
+        "T045"
+      ],
+      "lane": "hyper-accounts",
+      "status": "todo"
+    },
+    {
+      "id": "T047",
+      "title": "Web client attachments, setting cards and sheet, previews, accounts, languages and install",
+      "dep": [
+        "T041"
+      ],
+      "lane": "hyper-web-more",
+      "status": "todo"
+    },
+    {
+      "id": "T048",
+      "title": "Web client voice mode",
+      "dep": [
+        "T047"
+      ],
+      "lane": "hyper-web-more",
+      "status": "todo"
+    },
+    {
+      "id": "T049",
+      "title": "Previews and accounts joined to the server and the client",
+      "dep": [
+        "T042",
+        "T044",
+        "T046",
+        "T048"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T050",
+      "title": "Document the hyper orchestrator",
+      "dep": [
+        "T049"
+      ],
+      "status": "todo"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "group": "hyper",
+      "taskId": "T029",
+      "tasks": [
+        "T029"
+      ],
+      "lane": null,
+      "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/worker-1",
+      "contributors": [
+        "d3d6849c-db07-403a-8b18-59c81925f74c/worker-1"
+      ],
+      "status": "reviewing",
+      "reason": null,
+      "createdAt": "2026-12-22T13:17:56.687Z",
+      "startCommit": "a761ec563840dc57632a82072219810d21477b63",
+      "verifiedCommit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+      "submittedBase": "a761ec563840dc57632a82072219810d21477b63",
+      "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+      "submittedAt": "2026-12-22T13:20:56.487Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "520 changed lines (limit 300)",
+          "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+          "review paths: src/hyper-contract.json"
+        ],
+        "lines": 520,
+        "files": 7
+      },
+      "dispatch": {
+        "id": "3a389380-4140-4336-a929-aa11a3ae528e",
+        "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "running",
+        "startedAt": "2026-12-22T13:20:57.235Z"
+      },
+      "review": {
+        "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
+        "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
+        "status": "reviewing",
+        "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+        "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+        "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+        "createdAt": "2026-12-22T13:20:56.926Z"
+      },
+      "steps": [
+        {
+          "taskId": "T029",
+          "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+          "at": "2026-12-22T13:20:56.399Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T13:20:56.187Z",
+              "finishedAt": "2026-12-22T13:20:56.264Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T13:20:56.187Z",
+          "finishedAt": "2026-12-22T13:20:56.264Z"
+        }
+      ]
+    },
+    {
+      "id": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "group": "hyper",
+      "taskId": "T031",
+      "tasks": [
+        "T031"
+      ],
+      "lane": null,
+      "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/worker-2",
+      "contributors": [
+        "d3d6849c-db07-403a-8b18-59c81925f74c/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-22T13:18:01.973Z",
+      "startCommit": "a761ec563840dc57632a82072219810d21477b63",
+      "verifiedCommit": "7000f734afdcf58aad5462527e5b95b934fc1779",
+      "submittedBase": "a761ec563840dc57632a82072219810d21477b63",
+      "submissionId": "2ecb819d-8b74-4e48-843e-a109f54d3c02",
+      "submittedAt": "2026-12-22T13:19:21.235Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "outside touches: test/settings.test.mjs"
+        ],
+        "lines": 65,
+        "files": 6
+      },
+      "dispatch": {
+        "id": "315de9cb-add5-4729-9a43-a300186c81dd",
+        "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "status": "finished",
+        "startedAt": "2026-12-22T13:19:21.858Z",
+        "finishedAt": "2026-12-22T13:22:56.096Z",
+        "error": null,
+        "summary": "T031’s six settings, validation, FORMAT copies and lock update match the assigned acceptance and SSOT. The worker reports 27 targeted checks passing; the coordinator owns the final gate."
+      },
+      "review": {
+        "id": "f1001f99-ee97-496c-8975-d9b0518aee2e",
+        "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T031’s six settings, validation, FORMAT copies and lock update match the assigned acceptance and SSOT. The worker reports 27 targeted checks passing; the coordinator owns the final gate.",
+        "findings": [],
+        "commit": "7000f734afdcf58aad5462527e5b95b934fc1779",
+        "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+        "submissionId": "2ecb819d-8b74-4e48-843e-a109f54d3c02",
+        "createdAt": "2026-12-22T13:19:21.560Z",
+        "finishedAt": "2026-12-22T13:22:56.093Z"
+      },
+      "steps": [
+        {
+          "taskId": "T031",
+          "commit": "7000f734afdcf58aad5462527e5b95b934fc1779",
+          "at": "2026-12-22T13:19:21.157Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-22T13:19:20.961Z",
+              "finishedAt": "2026-12-22T13:19:21.034Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-22T13:19:20.961Z",
+          "finishedAt": "2026-12-22T13:19:21.034Z"
+        }
+      ]
+    },
+    {
+      "id": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "group": "hyper",
+      "taskId": "T030",
+      "tasks": [
+        "T030"
+      ],
+      "lane": null,
+      "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3",
+      "contributors": [
+        "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3"
+      ],
+      "status": "blocked",
+      "reason": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+      "createdAt": "2026-12-22T13:18:02.610Z",
+      "startCommit": "a761ec563840dc57632a82072219810d21477b63",
+      "dispatch": {
+        "id": "ad38ffcb-5f88-48fa-aefb-60ea2440013d",
+        "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+        "role": "worker",
+        "slot": 3,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "finished",
+        "startedAt": "2026-12-22T13:18:03.182Z",
+        "finishedAt": "2026-12-22T13:19:10.571Z",
+        "error": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+        "summary": "클라이언트 패키지, 개발 전용 목 진입점, 패키징 검사와 워크플로 연결을 구현하고 태스크 결과에 기록했습니다. 타입 검사와 격리된 단위 테스트 1개가 통과했습니다. 빌드, 패키징 검사, 루트 전체 테스트 및 CI 실행은 공통 최종 관문으로 인계했습니다."
+      }
+    }
+  ],
+  "history": [
+    {
+      "sequence": 89,
+      "at": "2026-12-22T13:17:34.556Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "hyper",
+        "branch": "work/hyper",
+        "status": "preparing",
+        "createdAt": "2026-12-22T13:17:34.553Z",
+        "limits": {
+          "workers": 6,
+          "reviewers": 2,
+          "maxPending": 12
+        },
+        "review": "risky"
+      }
+    },
+    {
+      "sequence": 90,
+      "at": "2026-12-22T13:17:34.854Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 91,
+      "at": "2026-12-22T13:17:56.601Z",
+      "type": "group",
+      "group": "hyper",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-22T13:17:56.597Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 92,
+      "at": "2026-12-22T13:17:56.687Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+        "group": "hyper",
+        "taskId": "T029",
+        "tasks": [
+          "T029"
+        ],
+        "lane": null,
+        "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/worker-1",
+        "contributors": [
+          "d3d6849c-db07-403a-8b18-59c81925f74c/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T13:17:56.687Z",
+        "startCommit": "a761ec563840dc57632a82072219810d21477b63"
+      }
+    },
+    {
+      "sequence": 93,
+      "at": "2026-12-22T13:17:57.002Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 94,
+      "at": "2026-12-22T13:18:01.899Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a50ee8ef-81b2-46f8-8f5b-3ea7fd04a989",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:18:01.899Z"
+        }
+      }
+    },
+    {
+      "sequence": 95,
+      "at": "2026-12-22T13:18:01.905Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a50ee8ef-81b2-46f8-8f5b-3ea7fd04a989",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-22T13:18:01.899Z"
+        }
+      }
+    },
+    {
+      "sequence": 96,
+      "at": "2026-12-22T13:18:01.973Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+        "group": "hyper",
+        "taskId": "T031",
+        "tasks": [
+          "T031"
+        ],
+        "lane": null,
+        "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/worker-2",
+        "contributors": [
+          "d3d6849c-db07-403a-8b18-59c81925f74c/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T13:18:01.973Z",
+        "startCommit": "a761ec563840dc57632a82072219810d21477b63"
+      }
+    },
+    {
+      "sequence": 97,
+      "at": "2026-12-22T13:18:02.297Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 98,
+      "at": "2026-12-22T13:18:02.529Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5d329495-fc3f-485e-b8be-80580cabe252",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:18:02.529Z"
+        }
+      }
+    },
+    {
+      "sequence": 99,
+      "at": "2026-12-22T13:18:02.534Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5d329495-fc3f-485e-b8be-80580cabe252",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-22T13:18:02.529Z"
+        }
+      }
+    },
+    {
+      "sequence": 100,
+      "at": "2026-12-22T13:18:02.610Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+        "group": "hyper",
+        "taskId": "T030",
+        "tasks": [
+          "T030"
+        ],
+        "lane": null,
+        "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3",
+        "contributors": [
+          "d3d6849c-db07-403a-8b18-59c81925f74c/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-22T13:18:02.610Z",
+        "startCommit": "a761ec563840dc57632a82072219810d21477b63"
+      }
+    },
+    {
+      "sequence": 101,
+      "at": "2026-12-22T13:18:02.973Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 102,
+      "at": "2026-12-22T13:18:03.182Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ad38ffcb-5f88-48fa-aefb-60ea2440013d",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:18:03.182Z"
+        }
+      }
+    },
+    {
+      "sequence": 103,
+      "at": "2026-12-22T13:18:03.186Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ad38ffcb-5f88-48fa-aefb-60ea2440013d",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T13:18:03.182Z"
+        }
+      }
+    },
+    {
+      "sequence": 104,
+      "at": "2026-12-22T13:19:10.503Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 105,
+      "at": "2026-12-22T13:19:10.566Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요."
+      }
+    },
+    {
+      "sequence": 106,
+      "at": "2026-12-22T13:19:10.571Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "17a0d4cc-a1de-4bbe-af42-fbd69e18639b",
+      "taskId": "T030",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "ad38ffcb-5f88-48fa-aefb-60ea2440013d",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:18:03.182Z",
+          "finishedAt": "2026-12-22T13:19:10.571Z",
+          "error": "T030: 태스크 acceptance를 실제로 확인하고 모두 [v]로 기록하세요.",
+          "summary": "클라이언트 패키지, 개발 전용 목 진입점, 패키징 검사와 워크플로 연결을 구현하고 태스크 결과에 기록했습니다. 타입 검사와 격리된 단위 테스트 1개가 통과했습니다. 빌드, 패키징 검사, 루트 전체 테스트 및 CI 실행은 공통 최종 관문으로 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 107,
+      "at": "2026-12-22T13:19:20.593Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 108,
+      "at": "2026-12-22T13:19:20.827Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 109,
+      "at": "2026-12-22T13:19:20.844Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 110,
+      "at": "2026-12-22T13:19:21.235Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "7000f734afdcf58aad5462527e5b95b934fc1779",
+        "submittedBase": "a761ec563840dc57632a82072219810d21477b63",
+        "submissionId": "2ecb819d-8b74-4e48-843e-a109f54d3c02",
+        "submittedAt": "2026-12-22T13:19:21.235Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: test/settings.test.mjs"
+          ],
+          "lines": 65,
+          "files": 6
+        },
+        "steps": [
+          {
+            "taskId": "T031",
+            "commit": "7000f734afdcf58aad5462527e5b95b934fc1779",
+            "at": "2026-12-22T13:19:21.157Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:19:20.961Z",
+                "finishedAt": "2026-12-22T13:19:21.034Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:19:20.961Z",
+            "finishedAt": "2026-12-22T13:19:21.034Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 111,
+      "at": "2026-12-22T13:19:21.238Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "5d329495-fc3f-485e-b8be-80580cabe252",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:18:02.529Z",
+          "finishedAt": "2026-12-22T13:19:21.238Z",
+          "error": null,
+          "summary": "T031 is done and left uncommitted for the host runner.\n\n- Added `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-preview-base` and `hyper-preview-limit` to `src/settings.mjs` with their defaults and validation.\n- Documented them under `## Settings` in the FORMAT template, refreshed the installed copies and added a test case.\n- The task-tier check passed: spec lint, `gusta check`, and 27 of 27 tests in the settings, context-budget and config-cli files. The full suite is left to the final gate.\n\nLimits, also recorded in the task result:\n- `spec/FORMAT.md` is unchanged. Its Settings section has older lines the project owns, and the sync logic did not add the new ones; I did not edit it by hand.\n- Later tasks must read these keys from global settings. The registry does not reject them in a project `spec/SETTINGS.md`.\n- `hyper-preview-base` accepts a host name only, not an IP address.\n- `0.0.0.0` and `::` are refused for host values."
+        }
+      }
+    },
+    {
+      "sequence": 112,
+      "at": "2026-12-22T13:19:21.560Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "f1001f99-ee97-496c-8975-d9b0518aee2e",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "reviewing",
+          "commit": "7000f734afdcf58aad5462527e5b95b934fc1779",
+          "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+          "submissionId": "2ecb819d-8b74-4e48-843e-a109f54d3c02",
+          "createdAt": "2026-12-22T13:19:21.560Z"
+        }
+      }
+    },
+    {
+      "sequence": 113,
+      "at": "2026-12-22T13:19:21.858Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "315de9cb-add5-4729-9a43-a300186c81dd",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6-luna",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:19:21.858Z"
+        }
+      }
+    },
+    {
+      "sequence": 114,
+      "at": "2026-12-22T13:19:21.861Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "315de9cb-add5-4729-9a43-a300186c81dd",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6-luna",
+          "status": "running",
+          "startedAt": "2026-12-22T13:19:21.858Z"
+        }
+      }
+    },
+    {
+      "sequence": 115,
+      "at": "2026-12-22T13:20:55.776Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 116,
+      "at": "2026-12-22T13:20:56.047Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 117,
+      "at": "2026-12-22T13:20:56.064Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 118,
+      "at": "2026-12-22T13:20:56.487Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+        "submittedBase": "a761ec563840dc57632a82072219810d21477b63",
+        "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+        "submittedAt": "2026-12-22T13:20:56.487Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "520 changed lines (limit 300)",
+            "outside touches: test/hyper-cli.test.mjs test/hyper-journal.test.mjs",
+            "review paths: src/hyper-contract.json"
+          ],
+          "lines": 520,
+          "files": 7
+        },
+        "steps": [
+          {
+            "taskId": "T029",
+            "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+            "at": "2026-12-22T13:20:56.399Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-22T13:20:56.187Z",
+                "finishedAt": "2026-12-22T13:20:56.264Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-22T13:20:56.187Z",
+            "finishedAt": "2026-12-22T13:20:56.264Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 119,
+      "at": "2026-12-22T13:20:56.490Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "a50ee8ef-81b2-46f8-8f5b-3ea7fd04a989",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:18:01.899Z",
+          "finishedAt": "2026-12-22T13:20:56.490Z",
+          "error": null,
+          "summary": "T029 구현을 마쳤습니다. 공유 계약(`src/hyper-contract.json`, `src/hyper-contract.mjs`), 이벤트 저널, `gusta hyper` 진입점과 `callLocal`, `gusta agents accounts` 연결, 영어·한국어 도움말을 추가했습니다.\n\n검증: `vibe check --tier task`가 통과했습니다. lint, 새 테스트 10개, `test/orchestrator.test.mjs`의 도움말 사례가 포함됩니다.\n\n남은 한계:\n- `test/native.test.mjs`의 네이티브 일치 사례는 여기서 통과하지 못했습니다. Rust 도구가 없어 엔진을 빌드할 수 없으므로 작업 검사에서는 건너뛰었습니다. 배포된 0.24.3 엔진을 잠시 복사해 돌리면 도움말 비교 전에 `--version` 차이(0.24.3 대 0.24.7)로 실패합니다. 같은 엔진으로 `--help`만 따로 비교하니 두 언어 모두 JavaScript 출력과 바이트까지 같았고, 이를 근거로 해당 완료기준을 [v]로 표시했습니다. 최종 관문이나 CI가 새로 빌드한 엔진으로 이 사례를 돌려야 합니다.\n- 토큰 거절은 가짜 서버로 호출하는 쪽만 확인했습니다. 서버 쪽 거절은 T032 범위입니다.\n- `callLocal`은 태스크 지시대로 127.0.0.1만 씁니다. `hyper-bind`가 다른 주소만 열면 로컬 명령이 서버에 닿지 못하므로 T032에서 정해야 합니다.\n- `npm run check`는 실행하지 않았고 최종 관문에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 120,
+      "at": "2026-12-22T13:20:56.926Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "4dcd313d-a46f-4536-a24a-94483a1d3caa",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-2",
+          "status": "reviewing",
+          "commit": "cb99b2319857e6c16107dd0bd0f419973122949b",
+          "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+          "submissionId": "0df5d284-5705-4827-8340-3cd7c8cd22c2",
+          "createdAt": "2026-12-22T13:20:56.926Z"
+        }
+      }
+    },
+    {
+      "sequence": 121,
+      "at": "2026-12-22T13:20:57.235Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3a389380-4140-4336-a929-aa11a3ae528e",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-22T13:20:57.235Z"
+        }
+      }
+    },
+    {
+      "sequence": 122,
+      "at": "2026-12-22T13:20:57.239Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "ed857b9f-ae14-4cb7-90fa-6b76df810b2a",
+      "taskId": "T029",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3a389380-4140-4336-a929-aa11a3ae528e",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-22T13:20:57.235Z"
+        }
+      }
+    },
+    {
+      "sequence": 123,
+      "at": "2026-12-22T13:22:56.093Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "f1001f99-ee97-496c-8975-d9b0518aee2e",
+          "owner": "d3d6849c-db07-403a-8b18-59c81925f74c/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T031’s six settings, validation, FORMAT copies and lock update match the assigned acceptance and SSOT. The worker reports 27 targeted checks passing; the coordinator owns the final gate.",
+          "findings": [],
+          "commit": "7000f734afdcf58aad5462527e5b95b934fc1779",
+          "baseCommit": "a761ec563840dc57632a82072219810d21477b63",
+          "submissionId": "2ecb819d-8b74-4e48-843e-a109f54d3c02",
+          "createdAt": "2026-12-22T13:19:21.560Z",
+          "finishedAt": "2026-12-22T13:22:56.093Z"
+        }
+      }
+    },
+    {
+      "sequence": 124,
+      "at": "2026-12-22T13:22:56.096Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "315de9cb-add5-4729-9a43-a300186c81dd",
+          "runner": "d3d6849c-db07-403a-8b18-59c81925f74c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6-luna",
+          "status": "finished",
+          "startedAt": "2026-12-22T13:19:21.858Z",
+          "finishedAt": "2026-12-22T13:22:56.096Z",
+          "error": null,
+          "summary": "T031’s six settings, validation, FORMAT copies and lock update match the assigned acceptance and SSOT. The worker reports 27 targeted checks passing; the coordinator owns the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 125,
+      "at": "2026-12-22T13:22:56.114Z",
+      "type": "attempt",
+      "group": "hyper",
+      "attemptId": "0dac8ae8-0845-4c53-b57d-b106eaf47e7c",
+      "taskId": "T031",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    }
+  ]
+}

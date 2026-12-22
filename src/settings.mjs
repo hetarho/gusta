@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { homedir } from 'node:os'
+import { isIP } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, isBranch } from './spec-format.mjs'
@@ -14,6 +15,12 @@ import { SkillPackageError } from './errors.mjs'
 const oneOf = (...values) => ({ values: values.join('|'), accepts: (value) => values.includes(value) })
 const branchOr = (...special) => ({ values: `${special.join('|')}|<branch>`, accepts: (value) => special.includes(value) || (isBranch(value) && !['true', 'false'].includes(value)) })
 export { AGENT_TOOLS, YAMMY_LEVELS, agentList }
+
+// Bare host names and IP literals only: no scheme, port, path, wildcard or all-interfaces address.
+const isHostName = value => typeof value === 'string' && value.length <= 253 && !/(^|\.)\d+$/.test(value) &&
+  value.split('.').every(label => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label))
+const isHost = value => isIP(value) ? !value.includes('%') && !/^[0:.]+$/.test(value) : isHostName(value)
+const integer = (min, max) => ({ values: `integer ${min}-${max}`, accepts: value => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max })
 
 export const SETTINGS = {
   'prune-branches': { default: true, ...oneOf(true, false),
@@ -62,6 +69,17 @@ export const SETTINGS = {
     note: 'interpretation of agents, written by the CLI (gusta agents policy --set); it routes only while its digest matches agents' },
   orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
+  // The hyper orchestrator serves every project on a machine, so its server reads these from the global file.
+  'hyper-bind': { default: '127.0.0.1', values: '<IP literal or host name>', accepts: isHost,
+    note: 'address the hyper control listener binds (gusta config --global); an all-interfaces address is refused' },
+  'hyper-port': { default: '4600', ...integer(1024, 65535), note: 'port of the hyper control listener (gusta config --global)' },
+  'hyper-hosts': { default: '-', values: '-|<host>[,<host>]',
+    accepts: value => value === '-' || (typeof value === 'string' && value.split(',').every(host => isHost(host.trim()))),
+    note: 'extra host names the hyper control plane accepts, for example the private network name; - = none (gusta config --global)' },
+  'hyper-preview-port': { default: '4601', ...integer(1024, 65535), note: 'port of the hyper preview listener (gusta config --global)' },
+  'hyper-preview-base': { default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
+    note: 'public base host of preview addresses, such as preview.example.com; - = previews on the private network only (gusta config --global)' },
+  'hyper-preview-limit': { default: '6', ...integer(1, 50), note: 'previews open at once across the server; past it the longest-idle one stops first (gusta config --global)' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
