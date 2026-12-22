@@ -41,7 +41,7 @@ export function createMockTransport(engine: MockEngine): Transport {
       const publish = (event: Omit<Extract<HyperEvent, { kind: 'rooms' }>, 'id'> |
         Omit<Extract<HyperEvent, { kind: 'notice' }>, 'id'> |
         Omit<Extract<HyperEvent, { kind: 'frame' }>, 'id'>) => {
-        if (streams.includes(event.stream)) onEvent({ ...event, id: ++cursor });
+        if (!streams.length || streams.includes(event.stream)) onEvent({ ...event, id: ++cursor });
       };
       const update = () => {
         const state = engine.getState();
@@ -57,7 +57,7 @@ export function createMockTransport(engine: MockEngine): Transport {
           publish({ stream: systemStream, kind: 'rooms', data: list });
         }
         const history = (stream: string, messages: MockState['lobby']['messages']) => {
-          if (!streams.includes(stream)) return;
+          if (streams.length && !streams.includes(stream)) return;
           const serialized = JSON.stringify(messages);
           if (histories.get(stream) === serialized) return;
           histories.set(stream, serialized);

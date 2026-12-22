@@ -75,6 +75,9 @@
   .chat-actions { @apply flex flex-wrap gap-2; }
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-11 items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }
+  .lobby-notices { @apply shrink-0 border-b border-edge; }
+  .lobby-notices summary { @apply min-h-11 cursor-pointer px-3 py-3 text-sm; }
+  .notice-list { @apply max-h-[24dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply shrink-0 bg-panel; }
   .approval-preview { white-space: pre-wrap; }

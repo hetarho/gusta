@@ -1,6 +1,6 @@
 import { lobbyStream, roomStream, type Room } from '../api/transport';
 import { orderRooms } from '../app/store';
-import { t, type Language } from '../i18n/strings';
+import { roomStatusLabel, t, type Language } from '../i18n/strings';
 
 export function Home({ lang, rooms, unread, latestNotice, navigate }: {
   lang: Language;
@@ -32,7 +32,7 @@ export function Home({ lang, rooms, unread, latestNotice, navigate }: {
               <span className="room-mark" aria-hidden="true">{Array.from(room.name)[0]?.toUpperCase()}</span>
               <span className="room-text">
                 <strong>{room.name}</strong>
-                <small>{room.status || t(lang, room.state)}</small>
+                <small>{roomStatusLabel(lang, room)}</small>
               </span>
               {unread[room.id] && <span className="unread-dot" role="img" aria-label={t(lang, 'unread')} />}
               <span className="chevron" aria-hidden="true">›</span>

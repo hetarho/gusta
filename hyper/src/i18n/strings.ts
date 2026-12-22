@@ -1,4 +1,17 @@
+import type { Room } from '../api/transport';
+
 const en = {
+  runEnded: 'Run ended',
+  elapsed: 'Elapsed',
+  activityThinking: 'Thinking',
+  activityAnswering: 'Writing the answer',
+  activityReading: 'Reading files',
+  activitySearching: 'Searching',
+  activityEditing: 'Editing files',
+  activityRunning: 'Running a command',
+  activityWeb: 'Checking the web',
+  activityAgent: 'Working with an agent',
+  activityTool: 'Using a tool',
   chat: 'Chat',
   previews: 'Previews',
   preview: 'Preview',
@@ -57,6 +70,17 @@ const en = {
 
 type Key = keyof typeof en;
 const ko: Record<Key, string> = {
+  runEnded: '실행 종료',
+  elapsed: '경과 시간',
+  activityThinking: '생각하는 중',
+  activityAnswering: '답변을 쓰는 중',
+  activityReading: '파일을 읽는 중',
+  activitySearching: '찾는 중',
+  activityEditing: '파일을 고치는 중',
+  activityRunning: '명령을 실행하는 중',
+  activityWeb: '웹을 확인하는 중',
+  activityAgent: '에이전트와 작업하는 중',
+  activityTool: '도구를 쓰는 중',
   chat: '대화',
   previews: '미리보기',
   preview: '미리보기',
@@ -116,3 +140,8 @@ const ko: Record<Key, string> = {
 export type Language = 'ko' | 'en';
 export const language = (value?: string): Language => value === 'ko' ? 'ko' : 'en';
 export const t = (lang: Language, key: Key) => (lang === 'ko' ? ko : en)[key];
+
+export function roomStatusLabel(lang: Language, room: Room) {
+  if (room.state === 'question' || room.state === 'stopped') return t(lang, room.state);
+  return room.status || t(lang, room.state);
+}

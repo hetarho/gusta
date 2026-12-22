@@ -14,29 +14,32 @@ export function Lobby({ notices, lang, open }: {
 }) {
   if (!notices.length) return null;
   return (
-    <section className="notice-list" aria-label={t(lang, 'notices')}>
-      {[...notices].reverse().map(({ id, at, project, kind, summary, links }, index) => {
-        const view = project && { id: project.id, stream: roomStream(project.id), title: project.name };
-        const report = reportName(links?.report);
-        const status = noticeLabels[kind as keyof typeof noticeLabels];
-        return (
-          <article className="chat-card" key={id ?? `${at}-${index}`}>
-            <strong>{project?.name ?? t(lang, 'lobby')}</strong>
-            {status && <p>{t(lang, status)}</p>}
-            <p>{summary}</p>
-            <div className="chat-actions">
-              {view && <button onClick={() => open(view)}>
-                {t(lang, 'openRoom')}
-              </button>}
-              {view && report && <button onClick={() => open({ ...view, report })}>{t(lang, 'report')}</button>}
-              {links?.previews?.map((preview, i) => {
-                const href = safeLink(typeof preview === 'string' ? preview : preview.url);
-                return href && <a key={i} href={href}>{typeof preview === 'string' ? t(lang, 'preview') : preview.name || t(lang, 'preview')}</a>;
-              })}
-            </div>
-          </article>
-        );
-      })}
-    </section>
+    <details className="lobby-notices" open>
+      <summary>{t(lang, 'notices')}</summary>
+      <div className="notice-list">
+        {notices.map(({ id, at, project, kind, summary, links }, index) => {
+          const view = project && { id: project.id, stream: roomStream(project.id), title: project.name };
+          const report = reportName(links?.report);
+          const status = noticeLabels[kind as keyof typeof noticeLabels];
+          return (
+            <article className="chat-card" key={id ?? `${at}-${index}`}>
+              <strong>{project?.name ?? t(lang, 'lobby')}</strong>
+              {status && <p>{t(lang, status)}</p>}
+              <p>{summary}</p>
+              <div className="chat-actions">
+                {view && <button onClick={() => open(view)}>
+                  {t(lang, 'openRoom')}
+                </button>}
+                {view && report && <button onClick={() => open({ ...view, report })}>{t(lang, 'report')}</button>}
+                {links?.previews?.map((preview, i) => {
+                  const href = safeLink(typeof preview === 'string' ? preview : preview.url);
+                  return href && <a key={i} href={href} target="_blank" rel="noopener noreferrer">{typeof preview === 'string' ? t(lang, 'preview') : preview.name || t(lang, 'preview')}</a>;
+                })}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </details>
   );
 }

@@ -30,14 +30,23 @@ function ReportContent({ lang, roomId, name, load }: {
   return <article className="message"><h2>{result.file.name}</h2>{formatText(result.file.text)}</article>;
 }
 
+export function RunSummaryDetails({ summary, lang }: { summary: RunSummary; lang: Language }) {
+  return (
+    <>
+      {summary.unavailable && <p>{t(lang, 'candidatesUnavailable')}</p>}
+      {summary.saved && (!summary.unavailable || summary.saved.length > 0) && <><p>{t(lang, 'saved')} {summary.saved.length}</p>
+        <ul>{summary.saved.map(({ title }, index) => <li key={index}>{title}</li>)}</ul></>}
+      {summary.held && <p>{t(lang, 'held')} {summary.held.length}</p>}
+    </>
+  );
+}
+
 export function Report({ summary, roomId, name, load, lang }: {
   summary?: RunSummary; roomId: string; name?: string; load: ReportLoader; lang: Language;
 }) {
   return (
     <section className="chat-card">
-      {summary?.unavailable ? <p>{t(lang, 'candidatesUnavailable')}</p> : summary?.saved && <><p>{t(lang, 'saved')} {summary.saved.length}</p>
-        <ul>{summary.saved.map(({ title }, index) => <li key={index}>{title}</li>)}</ul></>}
-      {summary?.held && <p>{t(lang, 'held')} {summary.held.length}</p>}
+      {summary && <RunSummaryDetails summary={summary} lang={lang} />}
       {name && <ReportContent key={name} roomId={roomId} name={name} lang={lang} load={load} />}
       {!summary && !name && <p>{t(lang, 'noReport')}</p>}
     </section>

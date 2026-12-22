@@ -21,9 +21,9 @@ export type Notice = {
 export type Connection = 'connecting' | 'online' | 'lost';
 export type Session = { paired: boolean; language?: string };
 export type PairResult = { paired?: boolean; error?: string; triesLeft?: number; remaining?: number };
-type Payloads = { rooms: Room | Room[] | { rooms: Room[] }; notice: Notice; frame: ChatFrame };
+type Payloads = { rooms: Room | Room[] | { rooms: Room[] } | null; notice: Notice; frame: ChatFrame };
 export type HyperEvent = {
-  [Kind in keyof Payloads]: { id: number; stream: string; kind: Kind; data: Payloads[Kind] }
+  [Kind in keyof Payloads]: { id: number; at?: string; stream: string; kind: Kind; data: Payloads[Kind] }
 }[keyof Payloads] | {
   id: number; stream: string; kind: 'previews' | 'accounts' | 'connection'; data: unknown;
 };
@@ -79,7 +79,8 @@ export function createTransport({
       }
 
       function open() {
-        const query = new URLSearchParams({ streams: streams.join(','), after: String(cursor) });
+        const query = new URLSearchParams({ after: String(cursor) });
+        if (streams.length) query.set('streams', streams.join(','));
         const current = new EventStream(`${routes.events.path}?${query}`);
         source = current;
         const active = () => !disposed && source === current;

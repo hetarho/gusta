@@ -7,6 +7,8 @@ import { Composer } from './Composer';
 import { Messages } from './Messages';
 import { Plan } from './Plan';
 import { Question } from './Question';
+import { RunSummaryDetails } from './Report';
+import { TurnActivity } from './TurnActivity';
 import { RunBand } from './RunBand';
 import { emptyConversation } from './reduce';
 
@@ -33,11 +35,18 @@ export function Chat({ store, state, view, room, reduceMotion, children }: {
   const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
   return (
     <>
+      {children}
       <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
       }}>
         <Messages lang={lang} conversation={conversation} actions={{ copy, fill: draftCommand }} />
-        {children}
+        {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} />}
+        {!locked && !conversation.active && conversation.showRunSummary && conversation.report && (
+          <section className="chat-card run-summary" aria-label={t(lang, 'runEnded')}>
+            <strong>{t(lang, 'runEnded')}</strong>
+            <RunSummaryDetails summary={conversation.report} lang={lang} />
+          </section>
+        )}
         {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
         <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
           disabled={blocked || locked || conversation.active} fill={fill}

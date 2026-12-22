@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import type { createStore, View } from './app/store';
-import { t } from './i18n/strings';
+import { roomStatusLabel, t } from './i18n/strings';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
 import { Lobby } from './screens/Lobby';
@@ -81,7 +81,7 @@ export function App({ store }: { store: ReturnType<typeof createStore> }) {
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
                     <div>
                       <h1>{room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
-                      {room && <p>{room.status || t(lang, room.state)}</p>}
+                      {room && <p>{roomStatusLabel(lang, room)}</p>}
                     </div>
                   </header>
                   {view.id ? (

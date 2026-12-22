@@ -34,7 +34,7 @@ async function renderApp(test: (app: {
     get: async <T,>(path: string) => (path === '/api/session' ? { paired: true }
       : path === '/api/notices' ? [storedNotice]
         : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
-          : { rooms: [{ ...project, state: roomState, status: '' }] }) as T,
+          : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T,
     post: post as Transport['post'],
     events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   });
@@ -87,6 +87,14 @@ it('replaces the composer with the allowed run status fields and posts Stop', as
     expect(band.textContent).not.toContain('private argument');
     await act(async () => band.querySelector('button')!.click());
     expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'stopRun' });
+    await frame({ type: 'run', state: 'ended', summary: {
+      saved: [{ title: 'First proposal' }], held: [{ item: 1 }],
+    } });
+    expect(host.querySelector('.run-summary')?.textContent).toMatch(/Run ended.*Saved 1.*First proposal.*Held 1/);
+    expect(host.querySelector('textarea')).not.toBeNull();
+    await frame({ type: 'start', text: 'Next turn' });
+    expect(host.querySelector('.run-summary')).toBeNull();
+    expect(store.getState().conversations['room:sample'].report?.saved).toEqual([{ title: 'First proposal' }]);
   });
 });
 
@@ -96,6 +104,8 @@ it('displays lobby notice links and opens the notice room', async () => {
     const notices = host.querySelector('.notice-list')!;
     expect(notices.textContent).toContain('Sample projectDoneFinished a check');
     expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Preview']);
+    expect(notices.querySelector('a')?.target).toBe('_blank');
+    expect(notices.querySelector('a')?.rel).toBe('noopener noreferrer');
     expect([...notices.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
     expect(store.getState().notices[0].id).toBe(12);
     await act(async () => {
@@ -105,9 +115,16 @@ it('displays lobby notice links and opens the notice room', async () => {
         data: { project: null, kind: 'sign-in', summary: 'Sign in on the server', at: '2026-12-22T14:01:00Z' } });
     });
     expect([...notices.querySelectorAll('article')].map((card) => card.querySelector('strong')?.textContent))
-      .toEqual(['Sample project', 'Lobby']);
-    expect(notices.lastElementChild?.textContent).toContain('Sign in on the server');
-    expect(notices.previousElementSibling?.classList.contains('message-list')).toBe(true);
+      .toEqual(['Lobby', 'Sample project']);
+    expect(notices.firstElementChild?.textContent).toContain('Sign in on the server');
+    const transcript = host.querySelector('.chat-scroll')!;
+    expect(transcript.contains(notices)).toBe(false);
+    await act(async () => {
+      emit({ id: 21, stream: 'lobby', kind: 'frame', data: { type: 'start', text: 'Open a project' } });
+      emit({ id: 22, stream: 'lobby', kind: 'frame', data: { type: 'fatal', text: 'Which project?' } });
+    });
+    expect(transcript.textContent).toContain('Open a project');
+    expect(transcript.querySelector('[role="alert"]')?.textContent).toBe('Which project?');
     await act(async () => notices.querySelector('button')!.click());
     expect(store.getState().view?.id).toBe('sample');
     expect(window.history.state.hyperView.id).toBe('sample');
@@ -191,6 +208,7 @@ it('shows unavailable candidates and identifies the plan with pending questions'
     await frame({ type: 'questions', questions: { count: 2, work: 'sample-plan' } });
     expect(host.textContent).toContain('Needs an answer · 2 · sample-plan');
     await frame({ type: 'run', state: 'ended', summary: { saved: [], unavailable: true } });
+    expect(host.querySelector('.run-summary')?.textContent).toContain('Could not list the saved candidates.');
     const report = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((button) => button.textContent === 'Report')!;
     await act(async () => report.click());
     expect(host.textContent).toContain('Could not list the saved candidates.');
@@ -201,11 +219,14 @@ it('shows unavailable candidates and identifies the plan with pending questions'
 it.each(['question', 'stopped'] as const)('allows a send in a %s room', async (roomState) => {
   await renderApp(async ({ host, store, post }) => {
     const view = { ...project, stream: 'room:sample' };
+    const status = roomState === 'question' ? 'Needs an answer' : 'Stopped';
+    expect(host.querySelector('.room-list li:last-child small')?.textContent).toBe(status);
     const text = roomState === 'question' ? '/monitor sample-plan' : 'Try again';
     await act(async () => {
       store.navigate(view);
       store.editDraft(view.stream, text);
     });
+    expect(host.querySelector('.conversation-heading p')?.textContent).toBe(status);
     const send = host.querySelector<HTMLButtonElement>('.composer button')!;
     expect(send.disabled).toBe(false);
     await act(async () => send.click());
@@ -254,5 +275,27 @@ it('shows the server error in the Report view when the latest report cannot be r
       .find((button) => button.textContent === 'Report')!;
     await act(async () => tab.click());
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
+  });
+});
+
+it('shows turn activity and timing during a quiet tool call', async () => {
+  await renderApp(async ({ host, store, emit, frame }) => {
+    const now = Date.parse('2026-01-01T00:00:12Z');
+    const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      await act(async () => {
+        store.navigate({ ...project, stream: 'room:sample' });
+        emit({ id: 1, at: at(12), stream: 'room:sample', kind: 'frame', data: { type: 'start', text: 'Review' } });
+        emit({ id: 2, at: at(4), stream: 'room:sample', kind: 'frame', data: { type: 'progress', text: '', activity: 'reading' } });
+      });
+    } finally {
+      clock.mockRestore();
+    }
+    const activity = host.querySelector('.chat-scroll [role="status"]');
+    expect(activity?.textContent).toBe('Reading files');
+    expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12 sec.*Time since last output 4 sec/);
+    await frame({ type: 'answer', text: 'Finished' });
+    expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
   });
 });

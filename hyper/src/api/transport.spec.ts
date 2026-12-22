@@ -22,9 +22,10 @@ it('reopens after the last received id and reports loss and recovery', async () 
   const transport = createTransport({ request, EventStream: FakeSource as unknown as typeof EventSource, retryMs: 10 });
   const events: HyperEvent[] = [];
   const states: (Connection | 'unpaired')[] = [];
-  const stop = transport.events(['system', 'room:sample'], 7, (event) => events.push(event), (state) => states.push(state));
+  const stop = transport.events([], 7, (event) => events.push(event), (state) => states.push(state));
   const [first] = FakeSource.opened;
   expect(new URLSearchParams(first.url.split('?')[1]).get('after')).toBe('7');
+  expect(new URLSearchParams(first.url.split('?')[1]).has('streams')).toBe(false);
   first.onopen?.();
   first.onmessage?.({ data: JSON.stringify({ id: 9, stream: 'system', kind: 'connection', data: null }) });
   first.onerror?.();

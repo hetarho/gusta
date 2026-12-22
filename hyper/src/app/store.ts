@@ -1,5 +1,5 @@
 import {
-  HttpError, lobbyStream, roomStream, routes, systemStream,
+  HttpError, lobbyStream, roomStream, routes,
   type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
 } from '../api/transport';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
@@ -25,7 +25,7 @@ export type State = {
 };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
-type NoticeItem = Notice | (NoticeEvent & { at?: string });
+type NoticeItem = Notice | NoticeEvent;
 
 export function isSendBlocked(conversation?: Conversation, room?: Room) {
   return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
@@ -54,8 +54,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let generation = 0;
   let cursor = 0;
   let stopEvents: (() => void) | undefined;
-  let streamKey = '';
-  let roomRefresh: { generation: number; pending: boolean } | undefined;
+  const statusRequests = new Map<string, symbol>();
+  let roomRefresh: { generation: number; pending: boolean; reconnected: boolean } | undefined;
 
   function set(patch: Partial<State>) {
     state = { ...state, ...patch };
@@ -88,7 +88,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function disconnect() {
     stopEvents?.();
     stopEvents = undefined;
-    streamKey = '';
+    statusRequests.clear();
   }
 
   function unpair() {
@@ -102,10 +102,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function onEvent(event: HyperEvent) {
     cursor = event.id;
-    if (event.kind === 'rooms' && event.data) void refreshRooms();
+    if (event.kind === 'rooms') void refreshRooms();
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
-      const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data);
+      const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
       set({ conversations: { ...state.conversations, [stream]: conversation } });
     }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
@@ -163,12 +163,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // Journal events may predate the current room snapshot after a restart.
-  async function refreshRooms() {
+  async function refreshRooms(reconnected = false) {
     if (roomRefresh?.generation === generation) {
       roomRefresh.pending = true;
+      roomRefresh.reconnected ||= reconnected;
       return;
     }
-    const refresh = { generation, pending: false };
+    const refresh = { generation, pending: false, reconnected };
     roomRefresh = refresh;
     try {
       do {
@@ -178,7 +179,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         if (!refresh.pending) {
           set({ rooms: roomList(response) });
           updateUnread();
-          subscribeEvents();
+          if (refresh.reconnected) void refreshRunStatus();
         }
       } while (refresh.pending && refresh.generation === generation);
     } catch (error) {
@@ -189,19 +190,15 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function subscribeEvents() {
-    const streams = [lobbyStream, systemStream, ...state.rooms.map(({ id }) => roomStream(id)).sort()];
-    const key = streams.join(',');
-    if (key === streamKey) return;
-    disconnect();
-    streamKey = key;
     const current = generation;
-    stopEvents = transport.events(streams, cursor, onEvent, (connection) => {
+    stopEvents = transport.events([], cursor, onEvent, (connection) => {
       if (current !== generation) return;
       if (connection === 'unpaired') unpair();
       else {
+        if (connection === 'lost') statusRequests.clear();
         const reconnected = connection === 'online' && state.connection === 'lost';
         set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
-        if (reconnected) void refreshRooms();
+        if (reconnected) void refreshRooms(true);
       }
     });
     if (current !== generation) disconnect();
@@ -253,13 +250,35 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  const framePath = (view: View) => view.id
+    ? routes.roomFrame.path.replace(':id', encodeURIComponent(view.id)) : routes.lobbyFrame.path;
+
+  async function refreshRunStatus() {
+    const view = state.view;
+    if (!view?.id || state.connection !== 'online' || statusRequests.has(view.stream)) return;
+    const room = state.rooms.find(({ id }) => id === view.id);
+    const conversation = state.conversations[view.stream];
+    if (!room || (!conversation?.run && !(conversation?.active && room.state === 'idle'))) return;
+    const current = generation;
+    const request = Symbol();
+    statusRequests.set(view.stream, request);
+    try {
+      await transport.post(framePath(view), { type: 'runStatus' });
+    } catch (error) {
+      if (current !== generation) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else if (statusRequests.get(view.stream) === request && state.view === view) set({ sendError: true });
+    } finally {
+      if (statusRequests.get(view.stream) === request) statusRequests.delete(view.stream);
+    }
+  }
+
   async function postFrame(view: View, frame: InputFrame) {
     if (state.phase !== 'home' || state.connection !== 'online' || state.sending) return false;
     const current = generation;
-    const path = view.id ? routes.roomFrame.path.replace(':id', encodeURIComponent(view.id)) : routes.lobbyFrame.path;
     set({ sending: true, sendError: false });
     try {
-      await transport.post(path, frame);
+      await transport.post(framePath(view), frame);
       return current === generation;
     } catch (error) {
       if (current !== generation) return false;
@@ -306,6 +325,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       set({ view, sendError: false });
       updateUnread();
       if (view?.stream === lobbyStream) void loadNotices();
+      else void refreshRunStatus();
     },
   };
 }

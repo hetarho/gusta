@@ -13,18 +13,21 @@ export type Conversation = {
   messages: Message[];
   partial: string;
   active: boolean;
+  turn?: { started: number; updated: number; activity?: string };
   plan?: Plan;
   approval?: Approval | null;
   questions?: Options[] | { count: number; work?: string } | null;
   run?: { status?: RunStatus | null };
   report?: RunSummary;
+  showRunSummary?: boolean;
   error?: string;
 };
 
 export type ChatFrame =
   | { type: 'ready' }
   | { type: 'history'; messages: Message[]; updated?: boolean }
-  | { type: 'start' | 'progress' | 'notice' | 'fatal'; text: string }
+  | { type: 'start' | 'notice' | 'fatal'; text: string }
+  | { type: 'progress'; text: string; activity?: string }
   | { type: 'plan'; snapshot: Plan }
   | { type: 'answer'; text: string; error?: boolean; approval?: Approval | null }
   | { type: 'questions'; questions: Conversation['questions'] }
@@ -37,10 +40,11 @@ export type InputFrame =
 
 export const emptyConversation: Conversation = { messages: [], partial: '', active: false };
 
-export function reduceConversation(state: Conversation, frame: ChatFrame): Conversation {
+export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0): Conversation {
+  if (state.turn) state = { ...state, turn: { ...state.turn, updated: Math.max(at, state.turn.updated) } };
   switch (frame.type) {
     case 'ready':
-      return { ...state, active: false, partial: '', plan: undefined, approval: null,
+      return { ...state, active: false, turn: undefined, partial: '', plan: undefined, approval: null,
         questions: null, run: undefined, error: undefined };
     case 'history': {
       const last = state.messages.at(-1);
@@ -49,24 +53,27 @@ export function reduceConversation(state: Conversation, frame: ChatFrame): Conve
     }
     case 'start':
       return { ...state, messages: [...state.messages, { who: 'user', text: frame.text }],
-        active: true, partial: '', approval: null, plan: undefined, error: undefined };
+        active: true, turn: { started: at, updated: at }, partial: '', approval: null,
+        plan: undefined, error: undefined, showRunSummary: false };
     case 'progress':
-      return { ...state, partial: frame.text };
+      return { ...state, partial: frame.text,
+        turn: state.turn && { ...state.turn, activity: frame.activity } };
     case 'plan':
       return { ...state, plan: frame.snapshot };
     case 'answer':
-      return { ...state, partial: '', active: false, approval: frame.approval,
+      return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined,
         messages: !frame.text.trim() || frame.error ? state.messages : [...state.messages, { who: 'assistant', text: frame.text }] };
     case 'questions':
       return { ...state, questions: frame.questions };
     case 'run':
       return frame.state === 'working' ? { ...state, run: { status: frame.status } }
-        : { ...state, run: undefined, report: frame.summary ?? state.report };
+        : { ...state, run: undefined, report: frame.summary ?? state.report,
+          showRunSummary: Boolean(frame.summary) };
     case 'notice':
       return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }] };
     case 'fatal':
-      return { ...state, active: false, partial: '', approval: null, error: frame.text };
+      return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text };
     default:
       return state;
   }

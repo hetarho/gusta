@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { createStore, orderRooms } from './store';
+import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
 
 it('prioritizes questions, active work and unread results in order', () => {
@@ -79,4 +80,65 @@ it('uses the live rooms snapshot when replay contains an interrupted turn', asyn
   await store.send(view);
   expect(get.mock.calls.filter(([path]) => path === '/api/rooms')).toHaveLength(2);
   expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text: 'New request' });
+});
+
+it('refreshes Home on project add and remove and keeps the added room’s earlier frames', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  const room = { id: 'sample', name: 'Sample', state: 'working', status: '' } satisfies Room;
+  let rooms: Room[] = [];
+  const events = vi.fn<Transport['events']>((_streams, _after, onEvent) => {
+    emit = onEvent;
+    return () => {};
+  });
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : rooms) as T,
+    post: async <T,>() => ({}) as T,
+    events,
+  });
+  await store.start();
+  expect(events.mock.calls[0][0]).toEqual([]);
+  emit({ id: 1, stream: 'room:sample', kind: 'frame', data: { type: 'history', messages: [] } });
+  emit({ id: 2, stream: 'room:sample', kind: 'frame', data: { type: 'start', text: 'Handed over' } });
+  rooms = [room];
+  emit({ id: 3, stream: 'lobby', kind: 'rooms', data: null });
+  await Promise.resolve();
+  expect(store.getState().rooms).toEqual([room]);
+  expect(store.getState().conversations['room:sample'].messages[0]?.text).toBe('Handed over');
+  rooms = [];
+  emit({ id: 4, stream: 'lobby', kind: 'rooms', data: null });
+  await Promise.resolve();
+  expect(store.getState().rooms).toEqual([]);
+  expect(events).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { type: 'run', state: 'working' },
+  { type: 'start', text: 'Interrupted turn' },
+] satisfies ChatFrame[])('refreshes a replayed $type on room entry and reconnect without stopping it', async (data) => {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const room = { id: 'sample', name: 'Sample', state: 'idle', status: '' } satisfies Room;
+  const post = vi.fn(async () => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : [room]) as T,
+    post: post as Transport['post'],
+    events: (_streams, _after, onEvent, onState) => {
+      emit = onEvent;
+      connection = onState;
+      onState('online');
+      return () => {};
+    },
+  });
+  await store.start();
+  const view = { id: room.id, stream: 'room:sample' };
+  emit({ id: 1, stream: view.stream, kind: 'frame', data });
+  expect(post).not.toHaveBeenCalled();
+  store.navigate(view);
+  expect(post).toHaveBeenCalledExactlyOnceWith('/api/rooms/sample/frame', { type: 'runStatus' });
+  connection('lost');
+  connection('online');
+  await Promise.resolve();
+  expect(post.mock.calls).toEqual(Array(2).fill(['/api/rooms/sample/frame', { type: 'runStatus' }]));
+  emit({ id: 2, stream: view.stream, kind: 'frame', data: { type: 'ready' } });
+  expect(store.getState().conversations[view.stream]).toMatchObject({ active: false, run: undefined });
 });
