@@ -28,6 +28,7 @@ gusta-kind: sessions
 - 261222 decided T035: T035: account-switch and sign-in events had no project while every notice needs one. Chosen: the event carries the project of the room whose session raised it, null only for the lobby session. Alternative: project-free account notices (needs a HYPER-4 change). No SSOT change.
 - 261222 decided T034: T034 and later tasks: the test files their acceptance names are added to touches. Alternative: a separate test task.
 - 261222 decided T038 T039: T038 and T039: the test files their acceptance names are added to touches. Alternative: a separate test task.
+- 261222 decided T039: SERVICE.readyMs is 15000 ms, defined in src/hyper-service.mjs by T039. Alternative: define it in the shared contract.
 
 ## unlanded
 | id | tag | branch | commit | at |
