@@ -83,6 +83,7 @@ gusta-kind: sessions
 - 261223 decided T074: T074 touches gained src/hyper-first-run.mjs, src/hyper-service.mjs and their tests, with one acceptance line: a first run on a server where the sign-in cannot be shared still reaches start and pairing and shows the reason. Alternative: a follow-up task, leaving the first run stopped at prepare on such a server meanwhile.
 - 261223 decided T088: T088 touches gained src/hyper-previews.mjs, its test and test/hyper-e2e.test.mjs, as the worker asked: the review found the dev port could be registered as a preview and that the new port check broke the server test settings.
 - 261223 decided T075: T075 is the prepare command, its status and the check row only; connecting a project session to the rootless socket waits for a measurement on a real server. Alternative: measure launcher isolation and the socket first, then finish the task.
+- 261223 parked HYPER-18: HYPER-18 containers, follow-up after the first run on a real server: measure that a project session started through the launcher reaches the rootless Docker socket of the project user and stays isolated, then add that environment to the launcher (T066 record, T075 result). Until then prepare and status exist but no session is connected by GUSTA.
 
 ## unlanded
 | id | tag | branch | commit | at |
