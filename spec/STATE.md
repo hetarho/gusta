@@ -84,7 +84,6 @@ gusta-registered: true
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 | T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
 | T100 | The `gusta hyper request` command and the answer that returns to the room | HYPER ARCH | T069 | todo |
-| T102 | Explore: install, second profile, sign-in and identifier of agy | ARCH HYPER | T054 T101 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -97,6 +96,7 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
+- gusta-implement-task T058
 - gusta-implement-task T077
 - gusta-implement-task T053
 - gusta-implement-task T052
