@@ -134,6 +134,22 @@
       "verificationCommands": [],
       "reason": "session-ended",
       "landed": "f9873a9038810f9488c885be4a8c9c36a0bc32cd"
+    },
+    "947db37bf121e8f1fa14c7c0": {
+      "id": "947db37bf121e8f1fa14c7c0",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "ghmiss",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-ghmiss-1529a7af",
+      "head": "d1ea3586fd863d41a63e09a5f847bfe1ac96d0a7",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T08:04:38.331Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
