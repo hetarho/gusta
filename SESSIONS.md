@@ -65,8 +65,10 @@ gusta-kind: sessions
 | T082 | work | gusta-session-start-owncloud-41739e1e | c233d7b26683 | 2026-12-23T01:41Z |
 | T053 | work | gusta-session-start-owncloud-41739e1e | 99ebb222fe94 | 2026-12-23T02:06Z |
 | T052 | work | gusta-session-start-owncloud-41739e1e | 6d385add2915 | 2026-12-23T02:09Z |
+| T077 | work | gusta-session-start-owncloud-41739e1e | fc9aa53279f9 | 2026-12-23T02:10Z |
 
 ## log
+- 261223 T077 integrated
 - 261223 T052 integrated
 - 261223 T053 integrated
 - 261223 T082 integrated
@@ -86,4 +88,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot HYPER r3 HYPER-15+ HYPER-16+ default look of the web client; gusta-create-task HYPER r3 → T051
 - 261223 gusta-update-ssot HYPER start
 - 261222 ARCH r8 records the hyper orchestrator host baseline
-- 261222 T050 integrated
