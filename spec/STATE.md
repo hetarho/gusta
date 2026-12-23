@@ -25,7 +25,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 13 | 13 | - | 0 |
+| ARCH | 14 | 14 | - | 0 |
 | HYPER | 5 | 5 | - | 0 |
 
 ## review
