@@ -118,7 +118,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - 저널(`src/hyper-journal.mjs`): 모든 스트림이 append-only JSONL 위의 id 하나를 쓴다. 다시 연결한 휴대폰은 마지막 id부터 이어 받고, 재시작한 서버는 같은 파일에서 방과 알림을 되살린다. 줄바꿈이 사건의 확정이라 중간에 죽어 찢긴 꼬리는 잘라 내고, 파일을 돌려 크기를 제한한다. DB 없이 런타임 의존성 0을 지킨다.
 - `KillMode=process`(`src/hyper-service.mjs`): systemd 기본값은 서비스의 cgroup 전체를 죽인다. 서버를 멈추거나 재시작해도 방에서 시작한 실행은 살아 있어야 한다 — 실행은 보는 쪽과 함께 죽지 않는다(HYPER-9).
 - 미리보기 프록시의 호스트 재작성(`src/hyper-preview-server.mjs`): 개발 서버는 모르는 `Host`·`Origin`을 거절하므로 upstream에는 `localhost:<port>`로 보내고 원래 이름은 `x-forwarded-*`에 남긴다. 그 결과 생긴 절대 `Location`은 상대 경로로 고친다. 기기 토큰이 미리보기 서버에 넘어가지 않게 요청의 `gusta` 쿠키를 지우고, 미리보기의 쿠키가 제어 평면이나 다른 미리보기에 닿지 않게 `Set-Cookie`의 `Domain`을 지운다. 한 방문자의 요청이 다음 방문자의 요청에 섞이지 않게 요청마다 연결을 새로 연다.
-- 실행마다 만드는 계정 환경(`src/accounts.mjs` `accountEnvironment`): 계정은 프로필 폴더이고 자식 프로세스의 `CLAUDE_CONFIG_DIR`·`CODEX_HOME`으로만 고른다. 서버의 `process.env`를 바꾸지 않아 서로 다른 계정의 세션이 동시에 돌고, 자격 증명을 복사하지 않는다. 기본 계정의 자식 환경에서는 부모가 물려준 변수 중 GUSTA 관리 폴더를 가리키는 것을 뺀다(폴더는 남는다).
+- 실행마다 만드는 계정 환경(`src/accounts.mjs` `accountEnvironment`): 계정은 프로필 폴더이고 자식 프로세스에만 고른다. claude는 `CLAUDE_CONFIG_DIR`, codex는 `CODEX_HOME`, agy는 하위 명령 앞의 `--gemini_dir=<폴더>`(`accountArguments`, 키링 대신 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`)다. 그래서 도구를 띄우는 곳은 환경과 인자를 함께 넘긴다. 라벨 계정의 환경에서는 프로필의 로그인을 대신하는 `ANTHROPIC_API_KEY`·`CLAUDE_CODE_OAUTH_TOKEN`(claude), `CODEX_ACCESS_TOKEN`·`CODEX_API_KEY`(codex)를 지운다. 서버의 `process.env`를 바꾸지 않아 서로 다른 계정의 세션이 동시에 돌고, 자격 증명을 복사하지 않는다. 기본 계정의 자식 환경에서는 부모가 물려준 변수 중 GUSTA 관리 폴더를 가리키는 것을 뺀다(폴더는 남는다).
 
 ### prod·dev 제어 인스턴스와 버전 교체 탐색 (T081)
 

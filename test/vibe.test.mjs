@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { mergeState, upsertActive, activeRows } from '../src/state-doc.mjs'
 import { vibeStatus, vibeSync, vibeDeploy, vibeClaim, vibeBeat, vibeCheckpoint, vibePreflight, vibeCheck, exploreTimeboxes } from '../src/vibe.mjs'
 import { withHeavyLock } from '../src/check-cache.mjs'
+import { addAccount } from '../src/accounts.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { vibeDesign } from '../src/vibe-design.mjs'
 import { vibePrune } from '../src/prune.mjs'
@@ -564,6 +565,28 @@ test('preflight --probe는 새 worktree의 헤드리스 워커로 명령 실행 
   const granted = await vibePreflight({ targetRoot: a, probe: 'npm test', provider: 'claude', env, allowTool: ['Bash(npm test *)'] })
   assert.equal(granted.checks.find((check) => check.name === 'worker-probe').ok, true)
   assert.equal((await git(a, 'worktree', 'list')).stdout.trim().split('\n').length, 1)
+})
+
+test('preflight --probe runs a labeled agy account under its own profile', async (t) => {
+  const { a, temporary } = await machines(t)
+  const bin = path.join(temporary, 'bin')
+  await mkdir(bin)
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(temporary, 'config')
+  t.after(() => {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+  })
+  const { dir } = await addAccount('agy', 'team')
+  const record = path.join(temporary, 'probe.json')
+  await writeFile(path.join(bin, 'agy'), `#!/usr/bin/env node\nconst args = process.argv.slice(2)\nrequire('fs').writeFileSync(${JSON.stringify(record)}, JSON.stringify(args))\nconsole.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', structured_output: { ran: true, exitCode: 0, denied: false, note: 'probe' } } }))\n`, { mode: 0o755 })
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` }
+  const catalog = async () => ({ tools: [{ tool: 'agy', installed: true, status: 'ok', accounts: [{ label: 'default' }, { label: 'team' }] }],
+    options: [{ tool: 'agy', model: 'test-model', effort: 'low', score: 1, cost: 1 }] })
+  const result = await vibePreflight({ targetRoot: a, probe: 'npm test', provider: 'agy', env },
+    { catalog, blocked: async () => [{ tool: 'agy', account: 'default', reason: 'usage-limit' }] })
+  assert.equal(result.checks.find((check) => check.name === 'worker-probe').ok, true)
+  assert.equal(JSON.parse(await readFile(record, 'utf8'))[0], `--gemini_dir=${dir}`)
 })
 
 test('vibe CLI: beat·status는 JSON을, 오류도 JSON을 출력한다', async (t) => {
