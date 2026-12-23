@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { callLocal } from '../src/hyper-cli.mjs'
+import { CONTRACT, hyperStateDir, SERVICES } from '../src/hyper-contract.mjs'
+import { createJournal } from '../src/hyper-journal.mjs'
+import { openOwner } from '../src/hyper-owner.mjs'
+import * as view from '../src/hyper-owner-view.mjs'
+import { CATALOG } from '../src/hyper-screens.mjs'
+import { createHyperServer } from '../src/hyper-server.mjs'
+
+const screen = (id, part = 'text') => ({
+  format: 1, catalog: CATALOG.catalog, id, title: `Title of ${id}`,
+  parts: [{ id: 'root', part, text: id }],
+})
+
+async function folder(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-owner-view-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const env = { XDG_DATA_HOME: path.join(root, 'data'), XDG_STATE_HOME: path.join(root, 'state') }
+  const owner = await openOwner({ env })
+  const write = (file, value) => writeFile(path.join(owner.dir, file), typeof value === 'string' ? value : JSON.stringify(value))
+  const promote = async () => { await owner.commitCandidate(); await owner.promote() }
+  return { root, env, owner, write, promote }
+}
+
+// A fresh service on the same folders, as after a restart.
+async function serviceOf({ env }, instance = 'prod') {
+  const journal = createJournal({ dir: path.join(hyperStateDir(env), `events-${instance}`) })
+  const service = await view.create({ env, instance, journal })
+  return { service, journal, notices: () => journal.since(0, ['lobby']).map(event => event.data) }
+}
+
+test('the stylesheet sets checked values only and is empty without a theme', async t => {
+  const made = await folder(t)
+  const { service, notices } = await serviceOf(made, 'dev')
+  assert.equal(await service.theme(), '')
+  await made.write('theme.json', { format: 1, values: { 'color-canvas': '#123', 'color-ink': 'rgb(1 2 3 / 0.5)' } })
+  assert.equal(await service.theme(), ':root {\n  --color-canvas: #123;\n  --color-ink: rgb(1 2 3 / 0.5);\n}\n')
+  for (const values of [
+    { 'color-canvas': '#123', 'color-ink': 'red;} body{display:none' },
+    { 'color-canvas;} body{x': '#123' },
+  ]) {
+    await made.write('theme.json', { format: 1, values })
+    assert.equal(await service.theme(), '')
+  }
+  await made.write('theme.json', '{ } body { display: none }')
+  assert.equal(await service.theme(), '')
+  assert.deepEqual(notices(), [])
+})
+
+test('prod serves its commit, dev serves the working tree, and additions show name, purpose and switch', async t => {
+  const made = await folder(t)
+  await made.write('screens/daily.json', screen('daily'))
+  await made.owner.noteAddition({ name: 'daily', purpose: 'A daily view', files: ['screens/daily.json'] })
+  const prod = await serviceOf(made), dev = await serviceOf(made, 'dev')
+  assert.deepEqual(await prod.service.screens(), { screens: [], skipped: [] })
+  assert.deepEqual(await prod.service.additions(), { additions: [] })
+  assert.deepEqual((await dev.service.screens()).screens, [{ id: 'daily', title: 'Title of daily', definition: screen('daily') }])
+  await made.promote()
+  assert.deepEqual((await prod.service.screens()).screens.map(({ id }) => id), ['daily'])
+  await made.owner.switchOff('daily', 'not on this version')
+  assert.deepEqual(await dev.service.additions(), { additions: [{ name: 'daily', purpose: 'A daily view', off: true }] })
+  assert.deepEqual(await prod.service.additions(), { additions: [{ name: 'daily', purpose: 'A daily view', off: false }] })
+})
+
+test('a definition that cannot be drawn is left out and reported once while it stays the same', async t => {
+  const made = await folder(t)
+  await made.write('screens/broken.json', screen('broken', 'chart'))
+  await made.write('screens/daily.json', screen('daily'))
+  await made.promote()
+  const first = await serviceOf(made)
+  const [listed] = await Promise.all([first.service.screens(), first.service.theme(), first.service.screens()])
+  assert.deepEqual(listed.screens.map(({ id }) => id), ['daily'])
+  assert.deepEqual(listed.skipped.map(({ id }) => id), ['broken'])
+  assert.equal(first.notices().length, 1)
+  const [notice] = first.notices()
+  assert.equal(notice.kind, 'screen-skipped')
+  assert.match(notice.summary, /^broken: part "chart" at \/parts\/0\/part: expected one of: /)
+
+  // A restart reads the record. The journal keeps the first notice only.
+  const again = await serviceOf(made)
+  await again.service.screens()
+  assert.equal(again.notices().length, 1)
+
+  await made.write('screens/broken.json', screen('broken', 'graph'))
+  await made.promote()
+  await again.service.screens()
+  assert.match(again.notices()[1].summary, /"graph"/)
+  assert.equal(again.notices().length, 2)
+
+  // A torn record does not keep the service from starting.
+  await mkdir(hyperStateDir(made.env), { recursive: true })
+  await writeFile(path.join(hyperStateDir(made.env), 'owner-skipped.json'), '{"bro')
+  const torn = await serviceOf(made)
+  await torn.service.screens()
+  assert.ok(JSON.parse(await readFile(path.join(hyperStateDir(made.env), 'owner-skipped.json'), 'utf8')).broken)
+})
+
+test('a running server serves a changed reference after the local route says so', async t => {
+  const made = await folder(t)
+  const server = await createHyperServer({
+    env: made.env, root: made.root,
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    deps: { loadModule: async specifier => specifier === SERVICES.owner ? view : null, clientDist: path.join(made.root, 'dist'), log: text => assert.fail(text) },
+  })
+  t.after(() => server.close())
+  const call = async (target, options) => fetch(server.context.controlUrl + target, options)
+  const { code } = await callLocal('/local/pair-code', {}, { env: made.env })
+  const paired = await call('/api/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) })
+  const headers = { cookie: paired.headers.getSetCookie()[0].split(';')[0] }
+  const screens = async () => (await (await call(CONTRACT.routes.ownerScreens.path, { headers })).json()).screens.map(({ id }) => id)
+
+  assert.equal((await call(CONTRACT.routes.ownerScreens.path)).status, 401)
+  assert.equal((await call(CONTRACT.routes.additions.path)).status, 401)
+  assert.deepEqual(await screens(), [])
+  await made.write('screens/daily.json', screen('daily'))
+  await made.write('theme.json', { format: 1, values: { 'color-canvas': '#123' } })
+  await made.promote()
+  await callLocal(CONTRACT.localRoutes.owner, { changed: true }, { env: made.env })
+  assert.deepEqual(server.context.journal.since(0, ['system']).map(({ kind }) => kind), ['owner'])
+  assert.deepEqual(await screens(), ['daily'])
+  const sheet = await call(CONTRACT.assets.ownerTheme)
+  assert.deepEqual([sheet.status, sheet.headers.get('content-type'), sheet.headers.get('cache-control')], [200, 'text/css; charset=utf-8', 'no-cache'])
+  assert.equal(await sheet.text(), ':root {\n  --color-canvas: #123;\n}\n')
+  assert.deepEqual(await (await call(CONTRACT.routes.additions.path, { headers })).json(), { additions: [] })
+})

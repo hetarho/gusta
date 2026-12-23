@@ -454,8 +454,46 @@ async function checkFile(file) {
   return isThemeFile(document) ? validateThemeFile(document) : validateDefinition(document)
 }
 
+// The administrator's commands for the list of additions. They work on the working tree, which prod does not read.
+const ADDITIONS_STEPS = {
+  list: { usage: 'list [--json]', options: { json: { type: 'boolean' } } },
+  note: { usage: 'note --name <name> --purpose <text> --file <path>...', options: { name: { type: 'string' }, purpose: { type: 'string' }, file: { type: 'string', multiple: true } } },
+  remove: { usage: 'remove <name>', options: {} },
+}
+
+async function additionsCLI(step, args, stdout, t) {
+  const { usage, options } = ADDITIONS_STEPS[step]
+  const use = () => new SkillPackageError(t(`Use: gusta hyper screens ${usage}`, `사용법: gusta hyper screens ${usage}`))
+  let values, positionals
+  try { ({ values, positionals } = parseArgs({ args, options, allowPositionals: true })) }
+  catch (error) { throw new SkillPackageError(printable(error.message)) }
+  if (step === 'list' && positionals.length) throw use()
+  // Paths after the first one of --file arrive as positionals.
+  if (step === 'note' && !(values.name && values.purpose && values.file)) throw use()
+  if (step === 'remove' && positionals.length !== 1) throw use()
+  // Imported here: the owner module imports this one.
+  const { openOwner } = await import('./hyper-owner.mjs')
+  try {
+    const owner = await openOwner()
+    if (step === 'note') {
+      await owner.noteAddition({ name: values.name, purpose: values.purpose, files: [...values.file, ...positionals] })
+      return
+    }
+    const { additions } = await owner.read('tree')
+    if (step === 'list') {
+      stdout.write(values.json ? `${JSON.stringify({ additions })}\n` : additions.map(item => `${printable(item.name)}: ${printable(item.purpose)}${item.off ? ' (off)' : ''}\n`).join(''))
+      return
+    }
+    const [name] = positionals
+    if (!additions.some(item => item.name === name)) throw new Error(`Addition not found: ${name}`)
+    const { kept } = await owner.removeAddition(name)
+    if (kept.length) stdout.write(`Kept shared files: ${kept.map(printable).join(', ')}\n`)
+  } catch (error) { throw new SkillPackageError(printable(error.message)) }
+}
+
 export async function screensCLI(_command, [step, ...args], { stdout = process.stdout } = {}) {
   const t = translator(await readUiLanguage())
+  if (Object.hasOwn(ADDITIONS_STEPS, step ?? '')) return additionsCLI(step, args, stdout, t)
   let files = []
   try { files = parseArgs({ args, options: {}, allowPositionals: true }).positionals }
   catch (error) { throw new SkillPackageError(printable(error.message)) }

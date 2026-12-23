@@ -121,7 +121,7 @@ test('a service is created with the prod instance', async t => {
 })
 
 test('a service cannot mount outside its plane or replace a route, and a failed start leaves nothing', async t => {
-  for (const route of [{ method: 'GET', path: '/local/x' }, { method: 'GET', path: '/api/x', local: true }, { method: 'GET', path: '/project/x' }, { method: 'GET', path: '/api/x', project: true }, CONTRACT.routes.pair]) {
+  for (const route of [{ method: 'GET', path: '/local/x' }, { method: 'GET', path: '/api/x', local: true }, { method: 'GET', path: '/project/x' }, { method: 'GET', path: '/api/x', project: true }, CONTRACT.routes.pair, { method: 'GET', path: '/x.css', raw: true }, { method: 'POST', path: CONTRACT.assets.ownerTheme, raw: true }]) {
     const dir = folder(t)
     let disposed = 0
     const previews = { create: () => ({ dispose: () => { disposed++ } }), routes: () => [{ ...route, handler() {} }] }
@@ -345,6 +345,20 @@ test('client files are served without pairing, with the security headers and not
     assert.equal(response.headers['referrer-policy'], 'no-referrer')
     assert.equal(response.headers['access-control-allow-origin'], undefined)
   }
+})
+
+test('a raw route answers a client asset before pairing, with the host check and the security headers', async t => {
+  const path = CONTRACT.assets.ownerTheme
+  const owner = { create: () => ({}), routes: () => [{ method: 'GET', path, raw: true, handler: () => ({ type: 'text/css; charset=utf-8', body: 'a{}' }) }] }
+  const { call } = await start(t, { services: { owner } })
+  const sheet = await call('GET', path)
+  assert.deepEqual([sheet.status, sheet.text, sheet.headers['content-type'], sheet.headers['cache-control']], [200, 'a{}', 'text/css; charset=utf-8', 'no-cache'])
+  assert.match(sheet.headers['content-security-policy'], /default-src 'self'/)
+  assert.equal(sheet.headers['x-content-type-options'], 'nosniff')
+  assert.equal((await call('GET', path, { headers: { host: 'evil.example' } })).status, 403)
+  assert.equal((await call('POST', path, { body: {} })).status, 405)
+  // Without the route the path is a client file like any other.
+  assert.equal((await (await start(t)).call('GET', path)).status, 503)
 })
 
 test('closing disposes the services once, last first', async t => {
