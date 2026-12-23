@@ -47,7 +47,7 @@ gusta-registered: true
 | T089 | Check a change on dev, then keep, drop or undo it | HYPER ARCH | T088 | todo |
 | T090 | Upgrade: show the version, install the new one beside the running one and check it on dev | HYPER ARCH | T089 | todo |
 | T091 | Upgrade: migrate the owner's additions one by one and report each | HYPER ARCH | T090 | todo |
-| T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T091 T095 | todo |
+| T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T079 T091 T095 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
