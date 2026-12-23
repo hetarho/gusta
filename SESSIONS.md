@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T03:06Z | 2026-12-23T03:21Z | T067 | gusta-session-start-ownexpl-3100e4b5 | d0c08c78c60a | 838fd5afd1aaa383478014d7 |
+| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T03:06Z | 2026-12-23T03:30Z | - | gusta-session-start-ownexpl-3100e4b5 | e4d85679f88e | 838fd5afd1aaa383478014d7 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -108,8 +108,10 @@ gusta-kind: sessions
 | T087 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
 | T094 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
 | T097 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
+| T067 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | e4d85679f88e | 2026-12-23T03:30Z |
 
 ## log
+- 261223 T067 done
 - 261223 T086 T087 T094 T097 integrated
 - 261223 T102 done
 - 261223 T101 done
@@ -129,4 +131,3 @@ gusta-kind: sessions
 - 261223 T052 integrated
 - 261223 T053 integrated
 - 261223 T082 integrated
-- 261223 gusta-create-task ARCH r9..r10 HYPER r4..r5: T052-T100 aligned, base ARCH@10 HYPER@5, plan b095c78
