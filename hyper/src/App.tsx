@@ -131,9 +131,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   {view.screen === 'settings' ? (
                     <>
                       <div className="chat-actions shrink-0 px-3 pt-3">
-                        <button type="button" className="min-h-11 text-accent underline"
+                        <button type="button" className="text-accent underline"
                           onClick={() => openView({ stream: 'additions', screen: 'additions' })}>{t(lang, 'additions')}</button>
-                        <button type="button" className="min-h-11 text-accent underline"
+                        <button type="button" className="text-accent underline"
                           onClick={() => openView({ stream: 'memory', screen: 'memory' })}>{t(lang, 'memory')}</button>
                       </div>
                       <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
