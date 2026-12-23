@@ -42,7 +42,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T112 | Web client: a lobby notice with an update button, and the upgrade's progress and result | HYPER | T113 T107 | todo |
 | T116 | Web client: a new-conversation icon in the lobby's header, asked once in a sheet | HYPER | T115 T109 T112 T114 | todo |
-| T117 | Web client: an account's sign-in state is told apart by colour, weight and shape | HYPER ARCH | T109 T110 T114 | doing@261223.firstuse |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -56,6 +55,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T117
 - gusta-implement-task T112
 - gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains; T115 after T113, T116 after T115 T109 T112 T114, T117 after T109 T110 T114)
