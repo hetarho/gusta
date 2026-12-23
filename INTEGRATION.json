@@ -217,11 +217,12 @@
       "branch": "gusta-session-start-bind443-f0a2dbfc",
       "head": "17d7bbfbd3a9a756b983b001366b4a6b8724e573",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T12:17:52.472Z",
+      "status": "paused",
+      "at": "2026-12-23T12:17:54.731Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "690015659ac56f30ce82553488bea84d264f6295"
+      "landed": "690015659ac56f30ce82553488bea84d264f6295",
+      "reason": "session-ended"
     }
   },
   "gate": null,
