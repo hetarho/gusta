@@ -99,6 +99,7 @@ gusta-kind: sessions
 - 261223 decided T103 HYPER-8: What the Git host step shows when the GitHub client is still missing → one question that says the client is missing, with Check again and Skip for now; a re-check that still finds no client ends the step as skipped, with the check's text left on screen (alt: no question, skip by itself with the same text | install the client from that screen through the first-run CLI). Reason: the owner can install the client in another terminal and sign in within the same run, and no screen repeats.
 
 ## log
+- 261223 gusta-update-ssot HYPER r6 (HYPER-8✎) ARCH r15 (ARCH-1✎); gusta-create-task HYPER ARCH → T103
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 sketch hyper-passkey-access start
 - 261223 fix workspace: the Git owner fallback is registered by the hyper users module, so the VSIX reader imports no hyper module
@@ -118,4 +119,3 @@ gusta-kind: sessions
 - 261223 fix hyper server test: inject the account identity probe, check services by name, refresh the client fixture
 - 261223 T061 integrated
 - 261223 T059 integrated
-- 261223 T079 integrated
