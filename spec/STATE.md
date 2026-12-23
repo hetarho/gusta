@@ -16,6 +16,11 @@ gusta-registered: true
 - brief: cited  # task brief scope: domain = whole cited domains, cited = cited decisions and what they require (both carry referrers, always, flow·constraints)
 - always: ARCH-1 ARCH-3 ARCH-5
 
+## ideation
+| id | st |
+|---|---|
+| hyper-own-cloud | open@261223 |
+
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
