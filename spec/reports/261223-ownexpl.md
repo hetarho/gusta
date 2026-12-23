@@ -15,6 +15,7 @@ gusta-kind: report
 - task T054: completed · claude/sonnet@high (98a91d9ae3a2)
 - task T101: completed · claude/sonnet@high (39884229679c)
 - task T102: completed · claude/sonnet@high (f0e856ffc825)
+- task T067: completed · claude/opus@medium (e4b4371cdfb3)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -75,6 +76,7 @@ gusta-kind: report
 ## parked
 - 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
 - 261223 parked ARCH-18: Literal “Nothing else is shared between them” conflicts with the required progress exchange and service-side report/run-state reads from project-owned files. Resolve wording: allow narrowly scoped project-to-server data and project folders, or move those views to a project-channel broker; preserve service/owner file secrecy and channel isolation.
+- 261223 parked ARCH-18 T074: 프로젝트 사용자와 서비스 사용자가 공유할 범위 → 추천: 로그인 정보만 id-mapped mount로 공유하고 설정·기록은 사용자마다 따로 둔다. ARCH-18 문구를 'the same account profile folders'에서 'the same signed-in accounts'로 바꿔야 하고 agy는 로그인만 떼는 방법이 아직 없다 (alt: 폴더 전체를 공유하고 로비 세션은 프로필 설정을 끄고 시작 / 로비에 별도 계정을 두고 공유하지 않음). 이유: 폴더 전체를 공유하면 프로젝트 세션이 프로필에 심은 hook·MCP 명령이 로비 세션에서 관리자 권한으로 실행될 수 있다. 정하기 전에는 T074를 구현하지 않는다. 근거: docs/design-notes.md의 Shared account profile exploration
 
 ## checks
 - shared integration: sessions-working (-); full verification is not repeated automatically.
