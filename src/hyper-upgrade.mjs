@@ -363,8 +363,13 @@ export function routes(_context, service) {
   ]
 }
 
+// The version was published moments ago: npm asks the registry instead of trusting its cached package list.
+export function installArguments({ prefix, name, version }) {
+  return ['install', '--prefix', prefix, '--prefer-online', '--no-audit', '--no-fund', `${name}@${version}`]
+}
+
 async function installPackage({ prefix, name, version, env }) {
-  await execute('npm', ['install', '--prefix', prefix, '--prefer-offline', '--no-audit', '--no-fund', `${name}@${version}`], { cwd: prefix, env, timeout: 120_000 })
+  await execute('npm', installArguments({ prefix, name, version }), { cwd: prefix, env, timeout: 120_000 })
 }
 
 function reportText(report) {

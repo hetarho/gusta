@@ -9,7 +9,7 @@ import { checkPromotion, ownerCLI, resultFile, runVersionWatcher, transactionFil
 import { openOwner } from '../src/hyper-owner.mjs'
 import { CATALOG } from '../src/hyper-screens.mjs'
 import { getPackageInfo } from '../src/package-info.mjs'
-import { create, migrateAdditions, reportMove, routes, UPGRADE, upgradeCandidateFile, upgradeCLI, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
+import { create, installArguments, migrateAdditions, reportMove, routes, UPGRADE, upgradeCandidateFile, upgradeCLI, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function contents(dir) {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true })
@@ -596,4 +596,10 @@ test('a failure before the move ends in failed without the text of the error', a
   }
   const f = await fixture(t), server = await serve(f, { owner: { candidate: async () => { throw new Error(secret) } } })
   assert.deepEqual(await server.post(), { state: 'failed', from: '1.0.0', to: '2.0.0', step: null, reason: 'The upgrade ended with an error before its first step.' })
+})
+
+test('the upgrade install asks the registry for a version published after the package list was cached', () => {
+  const args = installArguments({ prefix: '/versions/2.0.0', name: '@example/tool', version: '2.0.0' })
+  assert.deepEqual(args, ['install', '--prefix', '/versions/2.0.0', '--prefer-online', '--no-audit', '--no-fund', '@example/tool@2.0.0'])
+  assert.equal(args.includes('--prefer-offline'), false)
 })
