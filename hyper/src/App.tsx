@@ -10,6 +10,7 @@ import { Additions } from './screens/Additions';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
 import { Lobby } from './screens/Lobby';
+import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
 import { Chat } from './chat/Chat';
@@ -120,6 +121,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       <div className="chat-actions shrink-0 px-3 pt-3">
                         <button type="button" className="min-h-11 text-accent underline"
                           onClick={() => openView({ stream: 'additions', screen: 'additions' })}>{t(lang, 'additions')}</button>
+                        <button type="button" className="min-h-11 text-accent underline"
+                          onClick={() => openView({ stream: 'memory', screen: 'memory' })}>{t(lang, 'memory')}</button>
                       </div>
                       <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
                         online={state.connection === 'online'} pairCode={store.pairCode}
@@ -129,6 +132,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   ) : view.screen === 'additions' ? (
                     <Additions lang={lang} additions={state.additions} failed={state.additionsError}
                       retry={() => void store.loadOwner()} />
+                  ) : view.screen === 'memory' ? (
+                    <Memory lang={lang} entries={state.memory} failure={state.memoryError}
+                      online={state.connection === 'online'} load={store.loadMemory} remove={store.deleteMemory} />
                   ) : view.screen === 'owner' ? (
                     screen && <Screen lang={lang} definition={screen.definition} sources={{ rooms: state.rooms }}
                       onAction={request} onLink={follow} disabled={requestBlocked} />

@@ -212,6 +212,14 @@ const en = {
   additionsError: 'Could not load the additions.',
   additionOff: 'Switched off',
   additionsRemove: 'To remove an addition, ask in the lobby.',
+  memory: 'Memory and procedures',
+  memoryFacts: 'Memory',
+  memoryProcedures: 'Procedures',
+  memoryEmpty: 'Nothing is saved yet.',
+  memoryUnavailable: 'This server has no memory view.',
+  memoryError: 'Could not load the memory.',
+  memoryDeleteQuestion: 'Delete this entry for good?',
+  delete: 'Delete',
 };
 
 type Key = keyof typeof en;
@@ -427,6 +435,14 @@ const ko: Record<Key, string> = {
   additionsError: '추가한 항목을 불러오지 못했습니다.',
   additionOff: '꺼짐',
   additionsRemove: '항목을 없애려면 로비에 요청하세요.',
+  memory: '기억과 절차',
+  memoryFacts: '기억',
+  memoryProcedures: '절차',
+  memoryEmpty: '아직 저장한 것이 없습니다.',
+  memoryUnavailable: '이 서버에는 기억 보기가 없습니다.',
+  memoryError: '기억을 불러오지 못했습니다.',
+  memoryDeleteQuestion: '이 항목을 완전히 삭제할까요?',
+  delete: '삭제',
 };
 
 export type Language = 'ko' | 'en';

@@ -10,6 +10,7 @@ import {
   applyDomainEvent, readDomain, type Domain, type DomainActions, type DomainProgress,
 } from '../api/domain';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
+import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import {
   applyRightsChange, readRights, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
@@ -25,7 +26,7 @@ import { language, type Language } from '../i18n/strings';
 
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
-  screen?: 'accounts' | 'settings' | 'additions' | 'owner';
+  screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
   /** Of an owner's screen. `id` is a room's. */
   screenId?: string;
 };
@@ -66,6 +67,9 @@ export type State = {
   ownerScreens: OwnerScreen[];
   additions: Addition[] | null;
   additionsError: boolean;
+  memory: MemoryEntry[] | null;
+  /** 'unavailable': the server has no such route. */
+  memoryError: 'unavailable' | 'failed' | null;
 };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
@@ -126,6 +130,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null,
     ownerScreens: [], additions: null, additionsError: false,
+    memory: null, memoryError: null,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -146,6 +151,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const rightsLoads = new Map<string, symbol>();
   let accountsLoad: symbol | undefined;
   let domainLoad: symbol | undefined;
+  let memoryLoad: symbol | undefined;
   let lastRequest = 0;
 
   function readLanguage(): Language | undefined {
@@ -201,7 +207,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null,
-      ownerScreens: [], additions: null, additionsError: false });
+      ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null });
   }
 
   function onEvent(event: HyperEvent) {
@@ -784,6 +790,31 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cancelSignIn: (id) => ask(() => transport.del(signInPath(routes.signInCancel.path, id))),
   };
 
+  async function loadMemory() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = memoryLoad = Symbol();
+    try {
+      const memory = readMemory(await transport.get(routes.memory.path));
+      if (current !== generation || memoryLoad !== request) return;
+      set(memory ? { memory, memoryError: null } : { memoryError: 'failed' });
+    } catch (error) {
+      if (current !== generation || memoryLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ memoryError: error instanceof HttpError && error.status === 404 ? 'unavailable' : 'failed' });
+    }
+  }
+
+  async function deleteMemory(id: string) {
+    const answer = await ask(() => transport.del(memoryPath(routes.deleteMemory.path, id)));
+    if (answer.ok) {
+      set({ memory: state.memory?.filter((entry) => entry.id !== id) ?? null });
+      // A list asked for before the delete must not bring the entry back.
+      void loadMemory();
+    }
+    return answer;
+  }
+
   async function loadAccounts() {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -802,7 +833,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
-    loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner,
+    loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     stop() { generation++; disconnect(); },
     getState: () => state,
