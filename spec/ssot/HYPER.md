@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r10 | One always-on server commands every project and administers itself from the owner's phone.
+> r11 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -18,7 +18,7 @@ gusta-first: [1, 2, 5]
   - A hand-over to a room whose turn or run works →=ARCH-13 is not sent. The lobby tells the owner that room's status. ← the owner steers working work in the room itself →=HYPER-3
 - HYPER-3 [o] The web client has a lobby and one room per project.
   - Lobby: the owner's current conversation with the hyper orchestrator →~HYPER-24. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15.
-  - Room: the project's Chat conversation with its coordinator →=ARCH-12. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
+  - Room: the project's current Chat conversation with its coordinator →=ARCH-12 →~HYPER-27. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
   - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with options, the run band and its Stop →=ARCH-13, reports and previews.
 - HYPER-4 [o] Notices reach the lobby without a model call.
   - A notice is posted when a room's turn ends, a room asks the owner a question, a project asks for rights →~HYPER-18, a run ends or stops, a session changes account →=ARCH-16, a sign-in expires or a preview fails to start.
@@ -161,14 +161,33 @@ gusta-first: [1, 2, 5]
   - Starting one calls no model →~HYPER-4.
   - Memory and procedures →~HYPER-22 are used as before. Projects, rooms, notices, approval cards and accounts do not change.
   - Starting one deletes nothing. The earlier conversation stays in the server's saved history and is not shown.
-  - No list of earlier conversations in the web client, and no new conversation in a room.
-- HYPER-25 [?] How long an earlier lobby conversation is kept: every one for good, or within the limit the saved history has on conversations per folder.
+  - No list of earlier conversations in the web client.
+- HYPER-25 [?] How long an earlier lobby or room conversation is kept: every one for good, or within the limit the saved history has on conversations per folder.
 - HYPER-26 [o] An account's sign-in state is told apart at a glance wherever the web client shows it.
   - Signed in, signed out and unknown differ in colour, weight and shape together, never in colour alone.
   - Signed in is a filled mark in the positive tone. Signed out is an outlined mark in the warning tone. Both are heavier than the text around them. Unknown is plain muted text.
   - The tones are those of the theme →=HYPER-15.
   - On a signed-out account the sign-in action is the emphasized control of its row.
   - The accounts view →~HYPER-10 and every other place that shows an account's sign-in state use the same mark.
+- HYPER-27 [o] The owner starts a new conversation in a room from the room's header.
+  - A room shows one conversation, the current one. A new conversation is empty, and its first message starts a new coordinator session →=ARCH-12 that carries nothing of the earlier conversation.
+  - The button, its place at the right end of the header, its sizes and the sheet that asks once are those of the lobby →=HYPER-24. It is there in each of the room's three views →~HYPER-10.
+  - While the room's turn or run works →=ARCH-13 no new conversation starts: the button is dimmed and gives the reason, and the server refuses the request. ← a run belongs to its conversation, and its band and Stop must stay with it
+  - Starting one calls no model →~HYPER-4 and deletes nothing. The earlier conversation stays in the project's saved history and is not shown, and the web client has no way back to it.
+  - Open questions and an approval of the earlier conversation leave the room with it, and the room no longer needs an answer for them. A waiting rights request and what is always allowed →~HYPER-18 stay.
+  - The project's files, branches, tasks, reports and previews do not change. A hand-over →~HYPER-2 and a notice →~HYPER-4 reach the room as before.
+  - Every paired device →=HYPER-5 may start one, as in the lobby. No other right is added.
+- HYPER-28 [o] The owner starts a Yammy run in a room from a button in the room's header.
+  - The button stands beside the new-conversation button →~HYPER-27, in each of the room's three views →~HYPER-10. It is a text button that reads "Yammy", with the pressing sizes of the header's other buttons.
+  - Pressing it opens a sheet of the web client with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
+  - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four. The run's deadline is that many hours after its start →=ARCH-13.
+  - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
+  - The chosen hours and scope hold for that run only. The project's settings change only through the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
+  - The text tells the run what to look at. An empty text starts the run with no focus stated.
+  - Confirming sends one `/gusta-yammy` message with the hours, the scope and the text into the room as the owner's message →=ARCH-12. The conversation shows it, and the run then works, shows its band and stops as one started by typing that message →=ARCH-13.
+  - While the room's turn or run works the button is dimmed and gives the reason, and nothing is sent. ← one conversation follows one run →=ARCH-13
+  - Every paired device →=HYPER-5 may start one, as it may send the message. No other right is added.
+  - Typing `/gusta-yammy` in the room works as before. The lobby has no Yammy button. ← the hyper orchestrator never works inside a project →=HYPER-2
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -181,6 +200,8 @@ gusta-first: [1, 2, 5]
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 - new conversation: owner(lobby header button) → confirm sheet(cancel | start) → empty lobby(turn running ⇒ refused) → next message(new session, memory and procedures as before)
+- new room conversation: owner(room header button) → confirm sheet(cancel | start) → empty room(turn or run working ⇒ refused) → next message(new session)
+- yammy: owner(room header button) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
 ## constraints
 - The control plane is never reachable through the preview listener or the public channel.
@@ -191,6 +212,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r11 261223 HYPER-3✎ HYPER-24✎ HYPER-25✎ HYPER-27+ HYPER-28+ No new conversation in a room → started from the room's header, refused while the room works, the earlier one kept and not shown. Kept time open for lobby conversations → for lobby and room conversations. A Yammy run starts from a room's header button with hours, scope and an optional text.
 - r10 261223 HYPER-2✎ HYPER-10✎ HYPER-23✎ Hand-over not sent to a locked room because a queued message would act without the result → not sent because the owner steers working work in the room. Usage shown or unknown → a percentage with its time, or the reason in words. Stop takes the send button's place → Stop beside send, send usable while a turn or a run works.
 - r9 261223 HYPER-5✎ HYPER-6✎ Control address and public preview channel on one server unstated → both work at the same time on port 443, the public channel never on an address of the private network. A connection failing on a port in use showed the firewall notice → says the port is in use and names who holds it, never the firewall.
 - r8 261223 HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ Lobby is one coordinator session → the current conversation, one session each; the owner starts a new one from the header and the earlier one stays saved. How long an earlier lobby conversation is kept is open. A warning tone only → also a positive tone. Sign-in state is told apart by colour, weight and shape.

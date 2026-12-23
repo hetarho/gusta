@@ -26,7 +26,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 19 | 19 | - | 0 |
-| HYPER | 10 | 10 | - | 1 |
+| HYPER | 11 | 11 | - | 1 |
 
 ## review
 | id | st |
@@ -40,6 +40,10 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T141 | Rooms: a control route starts a new room conversation without a model call and keeps the earlier one | HYPER ARCH | - | todo |
+| T142 | Web client: the new-conversation icon in a room's header, asked once in a sheet | HYPER | T141 | todo |
+| T143 | Yammy: a run takes its scope for that run only, and the setup reply carries the saved hours | HYPER ARCH | - | todo |
+| T144 | Web client: a Yammy button in a room's header with a sheet for hours, scope and an optional text | HYPER ARCH | T142 T143 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -53,4 +57,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T123 (then T124-T137 in dep order; T130 and T133 are explore tasks)
+- gusta-implement-task T141 (then T143, T142, T144)
