@@ -86,8 +86,13 @@ gusta-kind: sessions
 | T066 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a786d5f117c1 | 2026-12-23T02:35Z |
 | T076 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | 1e5a1dc6cfa0 | 2026-12-23T02:36Z |
 | T081 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a8ba78ae892a | 2026-12-23T02:45Z |
+| T062 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
+| T063 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
+| T071 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
+| T080 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 
 ## log
+- 261223 T062 T063 T071 T080 integrated
 - 261223 planning conflict on the T054 split resolved by the start conversation: merged the plan branch, kept the split deps, bases at ARCH@13, plan-pushed
 - 261223 fix work: configure changes workers, reviewers and max-pending of a running group
 - 261223 ARCH-18 wording fixed at r13: the server reads a project folder for state, progress and reports; the second user reads nothing else of the service user
@@ -107,4 +112,3 @@ gusta-kind: sessions
 - 261223 gusta-create-task ARCH HYPER start
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
 - 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
-- 261223 ideation hyper-own-cloud converted
