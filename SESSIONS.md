@@ -146,6 +146,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-15: '모델도 고를 수 있게' → 선택: 도구마다 맡김 세션용 모델 하나를 설정 agents-models로 고른다(시트 또는 대화에서 요청). 명시적 --model이 우선, 그다음 이 선택, 그다음 태스크 run:. 조정자 자신의 모델·probe·Yammy는 그대로(T134-T137). 대안: 역할별(워커/리뷰어/스카우트) 모델, 등급 상한만 지정.
 
 ## log
+- 261223 gusta-update-ssot ARCH r19 HYPER r10 + gusta-create-task T123-T137 (request hyper4)
 - 261223 T122 done
 - 261223 T121 done
 - 261223 T120 done
@@ -165,4 +166,3 @@ gusta-kind: sessions
 - 261223 T115 done
 - 261223 T106 done
 - 261223 T113 done
-- 261223 gusta-create-task HYPER r8: T115 (dep T113) T116 (dep T115 T109 T112 T114) T117 (dep T109 T110 T114); HYPER-25 open and parked
