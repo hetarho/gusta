@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r11 | Development and verification rules for the GUSTA kit.
+> r12 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -100,6 +100,7 @@ gusta-first: [1, 3, 5]
   - The hyper server and the lobby session run as the service user, which may use administrator rights without a password.
   - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files or the owner's folder. ← text inside a project and requests from the public must not reach administrator rights
   - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
+  - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
   - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
   - Both users use the same account profile folders →=ARCH-16. Nothing else is shared between them.
   - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
@@ -128,6 +129,7 @@ gusta-first: [1, 3, 5]
   - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r12 261223 ARCH-18✎ On Linux without the two users: sessions started under the caller → refused, except in a development run its caller declares.
 - r11 261223 ARCH-21✎ Token limited to one zone's DNS edits → the owner creates it so; the server refuses more than one zone or no DNS edit and states that it cannot see other permissions.
 - r10 261223 ARCH-18✎ ARCH-19✎ Server reached through the rights request only → through a project channel for rights requests, previews and account events. No access to another project's folder → not required. Git host credentials unplaced → the second user's alone. prod reads one commit of the whole folder → of theme, screens and the additions list; memory and procedures stay outside.
 - r9 261223 ARCH-1✎ ARCH-16✎ ARCH-17✎ ARCH-18+ ARCH-19+ ARCH-20+ ARCH-21+ Android Chrome → Android and desktop Chrome. Owner's user services → a dedicated service user's, set up with Tailscale and Cloudflare. Accounts for two tools, sign-in command printed → every tool, signed in from the terminal screen and the web client. Web client gains bundled typefaces and screen definitions.
