@@ -3,17 +3,18 @@
 //   {open: {project, kind, name, port, stop?}}  stop = {pid} (a process group leader) or {command}
 //   {close: {id} | {project, kind?, name?}}
 //   {failed: {project, name, reason}}
+// Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
 // {closed: {id, project, kind, name, reason}} with reason `closed`, `limit` or `gone`. A branch preview whose
 // branch is gone or landed is `closed`. A preview the limit stops is told in its room too.
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readdir, rm } from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
-import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { createPreviewServer, previewAddress } from './hyper-preview-server.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
@@ -66,7 +67,12 @@ async function removeTree(root, { name, port }) {
   }
 }
 
-const DEFAULTS = { branchState, removeTree, connects, kill: (pid, signal) => process.kill(pid, signal), run: promisify(exec) }
+const DEFAULTS = {
+  branchState, removeTree, connects,
+  environ: pid => readFile(`/proc/${pid}/environ`, 'utf8'),
+  kill: (pid, signal) => process.kill(pid, signal),
+  run: promisify(exec),
+}
 
 function labelFor(name, project, taken) {
   const full = `${name}--${project}`
@@ -108,12 +114,16 @@ export async function create({ env, root, settings: initial, journal, services, 
 
   const isOwnPort = port => port === listenPort || ['hyper-port', 'hyper-preview-port'].some(key => port === Number(settings[key]))
   // The group when `pid` leads one, else the process. null = neither runs, or it is not ours to signal.
-  function processOf(pid) {
-    for (const id of [-pid, pid]) try { deps.kill(id, 0); return id } catch { /* Try the next. */ }
+  // A project's own session can run as another user (ARCH-18): for its pid, "not permitted" still means alive.
+  function processOf(pid, channel) {
+    for (const id of [-pid, pid]) try { deps.kill(id, 0); return id } catch (error) { if (channel && error.code === 'EPERM') return id }
     return null
   }
   // Another program can take the port of a server that ended, and must not become public.
-  const usable = entry => !isOwnPort(entry.port) && (!entry.stop?.pid || processOf(entry.stop.pid) !== null)
+  const usable = entry => !isOwnPort(entry.port) && (!entry.stop?.pid || processOf(entry.stop.pid, entry.channel) !== null)
+  // A session of the project started it: its environment names the project.
+  const startedBy = async (pid, project) =>
+    (await deps.environ(pid).catch(() => '')).split('\0').includes(`${PROJECT_ENV.project}=${project}`)
 
   const view = ({ id, project, kind, name, port, label, openedAt, lastSeenAt }) =>
     ({ id, project, kind, name, url: previewAddress(settings, label, listenPort), port, openedAt, lastSeenAt })
@@ -126,8 +136,13 @@ export async function create({ env, root, settings: initial, journal, services, 
   }
 
   // Never signals a pid whose preview no longer answers: the number may belong to someone else by now.
-  async function stopProcess({ project, label, port, stop }) {
+  async function stopProcess({ project, label, port, stop, channel }) {
     if (!stop || !(await deps.connects(port))) return
+    // A project session names this pid, so it must not reach a process of the server's user or of another project.
+    if (channel && !(await startedBy(stop.pid, project))) {
+      process.emitWarning(`The process of preview ${label} was not stopped: it is not shown to belong to the project.`)
+      return
+    }
     if (stop.command) {
       const cwd = (await services.projects?.find(project))?.root ?? root
       try { await deps.run(stop.command, { cwd, env, timeout: PREVIEW.commandMs }) }
@@ -190,7 +205,8 @@ export async function create({ env, root, settings: initial, journal, services, 
   const service = {
     get port() { return listenPort },
 
-    async open(input) {
+    // `channel`: the project's own session asks, over the project route.
+    async open(input, { channel = false } = {}) {
       const preview = checkInput(input ?? undefined)
       if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the hyper orchestrator.`)
       if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'Previews need a host name. Set hyper-preview-base or hyper-hosts: gusta config --global')
@@ -207,6 +223,8 @@ export async function create({ env, root, settings: initial, journal, services, 
       const others = [...entries.values()]
       const same = others.findIndex(isSame)
       const [known] = same < 0 ? [] : others.splice(same, 1)
+      // Over the channel a port cannot take over, and so close, another project's preview.
+      if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves another preview.`)
       // The port answers for this preview now, so the server registered there before is gone.
       for (const entry of others.filter(entry => entry.port === preview.port)) remove(others.splice(others.indexOf(entry), 1)[0], 'gone')
       others.sort((a, b) => Date.parse(a.lastSeenAt) - Date.parse(b.lastSeenAt))
@@ -216,6 +234,7 @@ export async function create({ env, root, settings: initial, journal, services, 
         id: known?.id ?? randomBytes(6).toString('hex'),
         ...preview,
         project: project.id,
+        ...(channel && { channel }),
         label: known?.label ?? labelFor(slug(preview.name) || preview.kind, slug(project.name) || project.id, new Set(others.map(other => other.label))),
         openedAt: known?.openedAt ?? now(),
         lastSeenAt: now(),
@@ -303,17 +322,30 @@ export function routes(context, service) {
   const { previews, openPreview, closePreview } = CONTRACT.routes
   const list = ({ query }) => service.list(query.get('project') ?? undefined)
   const local = { path: CONTRACT.localRoutes.preview, local: true }
+  const channel = { path: CONTRACT.projectRoutes.preview, project: true }
+  const change = (body, options) => {
+    if (body?.open) return service.open(body.open, options)
+    if (body?.close) return service.closeMatching(body.close)
+    if (body?.failed) return service.failed(body.failed)
+    throw refusal(400, 'Send one of open, close or failed.')
+  }
+  // The project is the token's, whatever the body names. A stop command would run with the server's rights.
+  const own = (body, project) => {
+    const pid = body?.open?.stop?.pid
+    return {
+      open: body?.open && { ...body.open, project, stop: pid === undefined ? undefined : { pid } },
+      close: body?.close && { ...body.close, project },
+      failed: body?.failed && { ...body.failed, project },
+    }
+  }
   return [
     { ...previews, handler: list },
     // A stop descriptor runs or signals something on this machine, so only the local route takes one.
     { ...openPreview, handler: ({ body }) => service.open({ ...body, stop: undefined }) },
     { ...closePreview, handler: ({ params }) => service.close(params.id) },
     { ...local, method: 'GET', handler: list },
-    { ...local, method: 'POST', handler: ({ body }) => {
-      if (body?.open) return service.open(body.open)
-      if (body?.close) return service.closeMatching(body.close)
-      if (body?.failed) return service.failed(body.failed)
-      throw refusal(400, 'Send one of open, close or failed.')
-    } },
+    { ...local, method: 'POST', handler: ({ body }) => change(body) },
+    { ...channel, method: 'GET', handler: ({ project }) => service.list(project) },
+    { ...channel, method: 'POST', handler: ({ project, body }) => change(own(body, project), { channel: true }) },
   ]
 }

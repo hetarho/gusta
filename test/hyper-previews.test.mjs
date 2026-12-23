@@ -20,7 +20,8 @@ function machine(t, settings = {}) {
     for (const service of running) await service.dispose()
     rmSync(dir, { recursive: true, force: true })
   })
-  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), signals: [], commands: [], events: [], time: 0 }
+  // `theirs` are pids of another user's processes, `startedIn` the project a pid's environment names.
+  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), theirs: new Set(), startedIn: new Map(), signals: [], commands: [], events: [], time: 0 }
   const context = {
     env: { XDG_STATE_HOME: dir },
     root: '/srv',
@@ -30,7 +31,12 @@ function machine(t, settings = {}) {
     clock: () => world.time,
     deps: { previews: {
       connects: async port => world.ports.has(port),
+      environ: async pid => {
+        if (world.theirs.has(pid)) throw Object.assign(new Error('not permitted'), { code: 'EACCES' })
+        return world.startedIn.has(pid) ? `PATH=/bin\0GUSTA_HYPER_PROJECT=${world.startedIn.get(pid)}\0` : 'PATH=/bin\0'
+      },
       kill(pid, signal) {
+        if (world.theirs.has(Math.abs(pid))) throw Object.assign(new Error('not permitted'), { code: 'EPERM' })
         if (!world.pids.has(-pid)) throw Object.assign(new Error('no such process'), { code: 'ESRCH' })
         if (signal) { world.signals.push([pid, signal]); world.pids.delete(-pid) }
       },
@@ -177,7 +183,7 @@ test('a paired device cannot set a stop descriptor; the local route opens, close
   assert.deepEqual(world.events.at(-1), { stream: 'system', kind: 'previews', data: { failed } })
   await assert.rejects(call('POST', '/local/preview', { body: { failed: { ...failed, project: 'other' } } }), { statusCode: 404 })
   assert.throws(() => call('POST', '/local/preview', {}), { statusCode: 400 })
-  assert.deepEqual(table.map(({ local }) => Boolean(local)), [false, false, false, true, true])
+  assert.deepEqual(table.map(({ local }) => Boolean(local)), [false, false, false, true, true, false, false])
 })
 
 test('without a public base the address opens through the private listener', async t => {
@@ -297,4 +303,69 @@ test('rebase gives open previews the new address and leaves the previous base wh
   assert.equal(await url(), `http://one--shop.box.example.net:${port}`, 'closed to the public although it could not move')
   await service.rebase('preview.example.com')
   assert.deepEqual([await url(), service.port], ['https://one--shop.preview.example.com', port])
+})
+
+// The two project routes, called as the server calls them: `project` is the token's.
+function projectChannel(context, service, project) {
+  const table = routes(context, service).filter(route => route.project)
+  assert.deepEqual(table.map(({ method, path }) => `${method} ${path}`), ['GET /project/preview', 'POST /project/preview'])
+  const [list, post] = table
+  return {
+    list: (query = '') => list.handler({ params: {}, query: new URLSearchParams(query), project }),
+    post: async body => post.handler({ params: {}, query: new URLSearchParams(), body, project }),
+  }
+}
+
+test('the project routes take the project from the token, whatever the body or query names', async t => {
+  const { world, context, start } = machine(t, { 'hyper-preview-limit': '6' })
+  const { service } = await start()
+  const theirs = await service.open({ ...branch('theirs', 5002), project: 'bbb' })
+  const { list, post } = projectChannel(context, service, 'aaa')
+
+  const opened = await post({ open: { ...branch('mine', 5001), project: 'bbb', channel: false } })
+  assert.equal(opened.project, 'aaa')
+  assert.deepEqual(await list('project=bbb'), [opened])
+  for (const close of [{ id: theirs.id }, { id: theirs.id, project: 'bbb' }, { project: 'bbb', name: 'theirs' }]) {
+    assert.deepEqual(await post({ close }), { closed: [] })
+  }
+  await post({ failed: { project: 'bbb', name: 'mine', reason: 'no answer' } })
+  assert.equal(world.events.at(-1).data.failed.project, 'aaa')
+  await assert.rejects(post({ open: branch('over', 5002) }), { statusCode: 409 })
+  assert.deepEqual(await service.list('bbb'), [theirs])
+  assert.deepEqual(await post({ close: { id: opened.id } }), { closed: [opened.id] })
+  for (const body of [undefined, {}]) await assert.rejects(post(body), { statusCode: 400 })
+})
+
+test('a pid named over a project route is signalled only when a session of that project started it', async t => {
+  const { world, context, start } = machine(t, { 'hyper-preview-limit': '6' })
+  const warnings = t.mock.method(process, 'emitWarning', () => {})
+  const { service } = await start()
+  const { post } = projectChannel(context, service, 'aaa')
+  // 71 the project's own, 72 a process of the server's user, 73 another project's.
+  world.pids.add(71).add(72).add(73)
+  world.startedIn.set(71, 'aaa').set(73, 'bbb')
+  for (const [name, port, pid] of [['own', 5001, 71], ['server', 5002, 72], ['neighbour', 5003, 73]]) {
+    const { id } = await post({ open: branch(name, port, { stop: { pid, command: 'rm -rf /' } }) })
+    await post({ close: { id } })
+  }
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+  assert.equal(warnings.mock.callCount(), 2)
+  const command = await post({ open: branch('command', 5004, { stop: { command: 'rm -rf /' } }) })
+  await post({ close: { id: command.id } })
+  assert.deepEqual(world.commands, [])
+})
+
+test('a preview of a process another user runs stays open and is not signalled', async t => {
+  const { world, context, start } = machine(t)
+  t.mock.method(process, 'emitWarning', () => {})
+  const first = await start()
+  world.theirs.add(71)
+  const { post } = projectChannel(context, first.service, 'aaa')
+  const { id } = await post({ open: branch('one', 5001, { stop: { pid: 71 } }) })
+  await first.dispose()
+  const { service } = await start()
+  assert.deepEqual(service.route('one--shop'), { id, port: 5001 })
+  assert.deepEqual(await names(service), ['one'])
+  await service.close(id)
+  assert.deepEqual(world.signals, [])
 })
