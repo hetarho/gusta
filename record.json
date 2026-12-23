@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "tag": "ownexpl",
+  "branch": "gusta-session-start-ownexpl-3100e4b5",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261223-ownexpl.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T054",
+    "T101",
+    "T102",
+    "T067"
+  ],
+  "requiredVerificationTiers": true
+}
