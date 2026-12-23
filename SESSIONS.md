@@ -39,6 +39,7 @@ gusta-kind: sessions
 - 261222 decided T035 T046 T049: T035: the question watcher sends its first read even when empty. T046: lobby limits live in the hyper state folder and the default account keeps an owner-set profile path; alternative: memory only and strip all profile variables. T049: limit stops tell the room, a branch preview closes with its branch, a variant that never starts posts preview-failed.
 - 261222 decided T041 T042: A report link opens the report read-only inside the room, from a paired-device route limited to spec/reports/*.md. Alternative: show the path as text only. The web also allows sending in a room that needs an answer or is stopped.
 - 261222 decided T049: T049 also edits vibe-ab so a comparison variant that never becomes ready posts preview-failed. Alternative: a separate small task.
+- 261223 decided HYPER-15 T051: 사이트의 서체·모서리·선 가운데 무엇을 가져오나 → 금색 선(--rule)과 sans·mono 서체 스택만 가져온다. serif·대문자 표제 서체, 모서리 모양, 전시장 연출(벽지·조명·액자·박 그라데이션·음악)은 가져오지 않는다 — 표제 서체는 웹폰트 내려받기가 필요하고 휴대폰 채팅 가독성을 해친다 (alt: 화면 제목에만 serif | 사이트 모서리 반경 적용)
 
 ## log
 - 261223 gusta-update-ssot HYPER start
