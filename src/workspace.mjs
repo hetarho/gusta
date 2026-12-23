@@ -8,13 +8,16 @@ const execute = promisify(execFile)
 const gitEnv = () => ({ ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' })
 const SHOW_LIMIT = 4 * 1024 * 1024
 
-// Git refuses a folder of another user before it reads anything in it. On a hyper server the projects are the project
-// user's, who then runs the command (ARCH-18).
+// Git refuses a folder of another user before it reads anything in it. Whoever knows the owner of the folders registers
+// how to run a command as that owner: on a hyper server the projects are the project user's (ARCH-18, src/hyper-users.mjs).
+// Without a registration, or when it answers null, the refusal stays.
+let ownerCommand = null
+export function setOwnerCommand(wrap) { ownerCommand = wrap }
+
 async function asOwner(run, argv) {
   try { return await run(argv) } catch (error) {
-    if (process.platform !== 'linux' || !String(error.stderr).includes('dubious ownership')) throw error
-    const { asProjectUser } = await import('./hyper-users.mjs')
-    const command = await asProjectUser(['env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', ...argv])
+    if (!ownerCommand || process.platform !== 'linux' || !String(error.stderr).includes('dubious ownership')) throw error
+    const command = await ownerCommand(['env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', ...argv])
     if (!command) throw error
     return run(command)
   }

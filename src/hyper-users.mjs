@@ -10,6 +10,7 @@ import { SkillPackageError } from './errors.mjs'
 import { loadModule } from './hyper-contract.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
+import { setOwnerCommand } from './workspace.mjs'
 
 // The two users of a hyper server (ARCH-18) and the root folder that holds the project clones.
 export const HYPER_USERS = { service: 'gusta', project: 'gusta-work', root: '/srv/gusta' }
@@ -261,6 +262,8 @@ async function asUser(name, argv, { call = run, uid = process.getuid?.(), intera
 // The runtime folder lets systemctl --user reach the service user's manager.
 export const asServiceUser = (argv, options) => asUser(HYPER_USERS.service, argv, options, async (user, call) => [`XDG_RUNTIME_DIR=/run/user/${user.uid}`, `PATH=${await servicePath(user, { call })}`])
 export const asProjectUser = (argv, options) => asUser(HYPER_USERS.project, argv, options)
+// Wherever a hyper module is loaded, Git in a folder of the project user runs as that user (src/workspace.mjs).
+setOwnerCommand(argv => asProjectUser(argv))
 
 // Runs an exported function of this package in a process of its own and prints its result as JSON.
 const INVOKE = `const [file, name, input] = process.argv.slice(1)

@@ -1,6 +1,8 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+// Loading the hyper users registers the project user as the owner Git falls back to (src/workspace.mjs).
+import '../../src/hyper-users.mjs'
 
 // Git run as this process refuses every project as another user's. `sudo` to the project user, played on PATH, may run
 // it. A session started through systemd-run answers `hi`. Returns the lines of what sudo and the agent tools received.
