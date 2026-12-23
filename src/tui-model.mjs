@@ -7,6 +7,7 @@ import { installedAgents, installSkills } from './installer.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { projectPicker, recentFile, recentProjects, shortPath, updateRecent } from './tui-projects.mjs'
 import { choiceBrowser } from './tui-choices.mjs'
+import { accountsPage } from './tui-accounts.mjs'
 import { chatSession } from './tui-conversations.mjs'
 import { readUiLanguage, setUiLanguage, translator } from './ui-language.mjs'
 import { newProject, projectQuestions, validateAnswer, visionReview } from './new-project.mjs'
@@ -19,7 +20,7 @@ import { AGENT_TOOLS, toolLabel } from './providers.mjs'
 const row = (label, hint, choose, command, shortcut) => ({ label, hint, choose, command, shortcut })
 
 // Only external skill hosts take over stdin, after the terminal has been restored.
-export async function createMenu({ targetRoot, screen, projectName, onboard = false, global, file = recentFile(), env = process.env, choiceRequest } = {}) {
+export async function createMenu({ targetRoot, screen, projectName, onboard = false, global, file = recentFile(), env = process.env, choiceRequest, accountDeps } = {}) {
   const ui = { page: null, done: false, language: await readUiLanguage() }
   const t = ui.t = translator(() => ui.language)
   const scope = global => global ? t('Global', '전역') : t('Project', '프로젝트')
@@ -225,6 +226,7 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
       row(t('Open project', '프로젝트 열기'), t('Browse folders or select a recent project.', '폴더를 탐색하거나 최근 프로젝트에서 선택합니다.'), changeFolder, '/open', 'Ctrl+O'),
       row(t('New project', '새 프로젝트'), shortPath(parent), create, '/new-project'),
       row(t('Registered projects', '등록 프로젝트'), t('Open a project on this machine.', '이 기기에 등록된 프로젝트를 엽니다.'), registry, '/projects'),
+      row(t('Accounts', '계정'), t('List, add, sign in and remove the accounts of every tool.', '도구별 계정을 확인하고 추가·로그인·삭제합니다.'), () => accountsPage(ui, { ...accountDeps, back: home }), '/accounts'),
       row(t('Global setup', '최초 설정'), t('Choose language, coordinator, workers and permissions.', '언어, 조정자, 구현 도구와 권한을 고릅니다.'), () => setup(), '/setup'),
       row(t('Settings', '설정'), t('Manage project and global settings.', '프로젝트와 전역 설정을 확인하고 바꿉니다.'), () => config(!project), '/config'),
       row(t('Language', '언어'), 'English  ·  한국어', () => ui.languages(), '/language'),

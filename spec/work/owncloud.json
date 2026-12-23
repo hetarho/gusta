@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T03:59:37.044Z",
-  "sourceCommit": "79c057d94c95ae451258765d5ea1d909eaf92834",
+  "snapshotAt": "2026-12-23T04:14:49.490Z",
+  "sourceCommit": "064cb609f101224f2418dae1a1f7f87653b710a1",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -13,7 +13,7 @@
       "maxPending": 16
     },
     "review": "risky",
-    "runner": {
+    "lastRun": {
       "id": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
       "adapter": "builtin",
       "providers": {
@@ -46,60 +46,30 @@
         }
       ],
       "startedAt": "2026-12-23T03:39:41.514Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "d72d3851-ed37-4fd0-ad4b-aaa5b3dda4e0",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "claude",
-          "model": null,
-          "version": "2.1.356 (Claude Code)"
-        },
-        "reviewer": {
-          "provider": "claude",
-          "model": null,
-          "version": "2.1.356 (Claude Code)"
-        }
-      },
-      "workers": [
-        {
-          "provider": "claude",
-          "model": null,
-          "version": "2.1.356 (Claude Code)"
-        },
-        {
-          "provider": "claude",
-          "model": null,
-          "version": "2.1.356 (Claude Code)"
-        },
-        {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.179.0"
-        }
-      ],
-      "startedAt": "2026-12-23T03:38:22.923Z",
-      "stoppedAt": "2026-12-23T03:38:48.326Z",
-      "dispatched": 4,
-      "outcome": "interrupted",
+      "stoppedAt": "2026-12-23T04:14:49.087Z",
+      "dispatched": 26,
+      "outcome": "needs-attention",
       "failures": [
         {
           "attempt": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
-          "role": "worker",
-          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+          "submissionId": "81898f9c-6418-4ef6-bfe0-daa2f503aad3",
+          "commit": "82dd820ce981191c8d2136601339e0d00ac90aca",
+          "role": "integration",
+          "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
         },
         {
           "attempt": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
-          "role": "worker",
-          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+          "submissionId": "3102c056-2a70-4d76-bb17-2b2b9d924ea5",
+          "commit": "5c22f66b9eaf823abfef1eadfe1a86e042e45179",
+          "role": "integration",
+          "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
         },
         {
-          "attempt": "28deb49f-1fde-434c-9db9-84bc437a72a8",
-          "role": "worker",
-          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+          "attempt": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+          "submissionId": "79cb5e11-c826-4b5e-a9c5-de872c3aa829",
+          "commit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+          "role": "integration",
+          "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
         }
       ],
       "autopilot": true,
@@ -108,12 +78,12 @@
   },
   "summary": {
     "total": 43,
-    "completed": 22,
-    "remaining": 21,
+    "completed": 23,
+    "remaining": 20,
     "running": 0,
-    "review": 6,
+    "review": 7,
     "blocked": 0,
-    "unassigned": 15
+    "unassigned": 13
   },
   "tasks": [
     {
@@ -142,16 +112,7 @@
         "T058",
         "T059"
       ],
-      "status": "todo"
-    },
-    {
-      "id": "T061",
-      "title": "Accounts in the terminal screen and a sign-in command",
-      "dep": [
-        "T058",
-        "T059"
-      ],
-      "status": "todo"
+      "status": "approved"
     },
     {
       "id": "T064",
@@ -2728,6 +2689,7 @@
       "submittedAt": "2026-12-23T03:46:07.455Z",
       "integratedCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
       "integratedAt": "2026-12-23T03:47:47.781Z",
+      "cleanedAt": "2026-12-23T04:14:48.045Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2866,6 +2828,7 @@
       "submittedAt": "2026-12-23T03:43:48.221Z",
       "integratedCommit": "79c057d94c95ae451258765d5ea1d909eaf92834",
       "integratedAt": "2026-12-23T03:52:25.703Z",
+      "cleanedAt": "2026-12-23T04:14:48.379Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2966,6 +2929,9 @@
       "submittedBase": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
       "submissionId": "ba2e72f0-d09c-4a70-9737-b96b8b930e3f",
       "submittedAt": "2026-12-23T03:51:52.578Z",
+      "integratedCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+      "integratedAt": "2026-12-23T03:59:41.292Z",
+      "cleanedAt": "2026-12-23T04:14:48.706Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -3040,6 +3006,222 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T03:51:52.221Z",
           "finishedAt": "2026-12-23T03:51:52.389Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T03:59:37.496Z",
+          "finishedAt": "2026-12-23T03:59:40.978Z"
+        }
+      ]
+    },
+    {
+      "id": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "group": "owncloud",
+      "taskId": "T060",
+      "tasks": [
+        "T060"
+      ],
+      "lane": null,
+      "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1",
+      "contributors": [
+        "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1"
+      ],
+      "status": "approved",
+      "reason": "검증 실패: set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+      "createdAt": "2026-12-23T03:59:43.692Z",
+      "startCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+      "verifiedCommit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+      "submittedBase": "a15fce65e3063e07eb12858f417d6b85445107b7",
+      "submissionId": "79cb5e11-c826-4b5e-a9c5-de872c3aa829",
+      "submittedAt": "2026-12-23T04:04:31.717Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "outside touches: test/hyper-e2e.test.mjs",
+          "reworked after a review or integration failure",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 237,
+        "files": 5
+      },
+      "dispatch": {
+        "id": "d6c549d0-79a7-496b-8487-c71e6a26a813",
+        "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-23T04:04:33.723Z",
+        "finishedAt": "2026-12-23T04:05:56.794Z",
+        "error": null,
+        "summary": "T060(커밋 cd3f8d0, 기준 a15fce6)을 승인합니다. 이전 리뷰의 P2였던 `test/hyper-e2e.test.mjs`의 예전 알림 문구 기대값이 새 문구로 바뀌었습니다. 이 값을 쓰는 405·409·412·418행 단언도 함께 맞습니다.\n\n- **재작업 범위:** 8a95c50 이후 바뀐 것은 위 테스트 한 줄과 태스크 result뿐이고, 제품 코드는 그대로입니다.\n- **acceptance:** 계정 추가·삭제, 로그인 라우트 4개, 알림 해제와 링크가 구현돼 있습니다. 릴레이 줄이나 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **위험 사유 — touches 밖 수정:** `test/hyper-e2e.test.mjs`는 문구 변경 때문에 꼭 필요한 한 줄 수정입니다. T060 touches에는 아직 없으니 조정자가 추가해야 합니다. 같은 파일을 쓰는 T057 lane과는 `git merge-tree`에서 충돌이 없었습니다.\n- **위험 사유 — 소유자 결정 대기:** 보드의 T060 attempt에는 대기 중인 결정이 없습니다.\n- **테스트 근거:** 저는 테스트를 실행하지 않았습니다. 작업자 result에 따르면 대상 테스트는 8a95c50 이전 작업 트리에서 실행했고, 재작업 뒤에는 lint와 `node --check`만 했습니다.\n- **최종 관문에서 확인할 것:** `hyper-e2e`, 빌드, 통합, 전체 검사는 아직 실행되지 않았습니다. 실제 도구 로그인도 확인되지 않았습니다."
+      },
+      "review": {
+        "id": "c17326da-589d-4843-b89d-10aacf4df707",
+        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T060(커밋 cd3f8d0, 기준 a15fce6)을 승인합니다. 이전 리뷰의 P2였던 `test/hyper-e2e.test.mjs`의 예전 알림 문구 기대값이 새 문구로 바뀌었습니다. 이 값을 쓰는 405·409·412·418행 단언도 함께 맞습니다.\n\n- **재작업 범위:** 8a95c50 이후 바뀐 것은 위 테스트 한 줄과 태스크 result뿐이고, 제품 코드는 그대로입니다.\n- **acceptance:** 계정 추가·삭제, 로그인 라우트 4개, 알림 해제와 링크가 구현돼 있습니다. 릴레이 줄이나 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **위험 사유 — touches 밖 수정:** `test/hyper-e2e.test.mjs`는 문구 변경 때문에 꼭 필요한 한 줄 수정입니다. T060 touches에는 아직 없으니 조정자가 추가해야 합니다. 같은 파일을 쓰는 T057 lane과는 `git merge-tree`에서 충돌이 없었습니다.\n- **위험 사유 — 소유자 결정 대기:** 보드의 T060 attempt에는 대기 중인 결정이 없습니다.\n- **테스트 근거:** 저는 테스트를 실행하지 않았습니다. 작업자 result에 따르면 대상 테스트는 8a95c50 이전 작업 트리에서 실행했고, 재작업 뒤에는 lint와 `node --check`만 했습니다.\n- **최종 관문에서 확인할 것:** `hyper-e2e`, 빌드, 통합, 전체 검사는 아직 실행되지 않았습니다. 실제 도구 로그인도 확인되지 않았습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/account-sign-in.mjs:187-192, src/hyper-accounts-view.mjs:56-60 (T060)",
+            "message": "선택 개선입니다. 릴레이는 도구의 종료 코드를 보지 않고 상태 확인 결과만으로 성공을 정합니다. 도구가 만료된 자격 증명을 로그인 상태로 알리는 계정에서는, 다시 로그인에 실패해도 `signed-in`이 됩니다. 그러면 화면은 성공으로 보이고 로그인 알림이 지워집니다. 다음 거절 때 알림이 다시 올라가며 result의 limits에도 적혀 있어 승인을 막지 않습니다. 후속 작업에서 T059 릴레이가 비정상 종료를 `failed`로 처리할지 검토하세요."
+          }
+        ],
+        "commit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+        "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+        "submissionId": "79cb5e11-c826-4b5e-a9c5-de872c3aa829",
+        "createdAt": "2026-12-23T04:04:33.300Z",
+        "finishedAt": "2026-12-23T04:05:56.733Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "939d3d09-fe2a-4b17-a685-713ded6d588d",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T060(커밋 8a95c50, 기준 a15fce6)은 계정 추가·삭제·로그인 라우트와 알림 처리가 acceptance대로 구현돼 있습니다. 다만 알림 문구를 바꾼 영향으로 기존 `test/hyper-e2e.test.mjs`가 깨집니다. 이대로 통합하면 공용 최종 관문의 `npm run check`가 실패하므로 수정이 필요합니다.\n\n- **확인한 것:** diff 전체와 태스크, 관련 SSOT(ARCH-16, HYPER-13, HYPER-17, 제약), 릴레이·레지스트리·서버 라우팅, 웹 클라이언트가 읽는 응답 모양을 대조했습니다. 릴레이 줄과 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **테스트 근거:** 리뷰에서는 테스트를 실행하지 않았습니다. 작업자 로그에는 마지막 코드 수정 뒤의 대상 테스트 실행이 있습니다. `hyper-server`의 2건 실패는 설정 폴더를 격리한 재실행에서 19/19 통과했습니다.\n- **위험 사유(소유자 결정 대기):** T060 attempt에는 대기 중인 결정이 없습니다.\n- **미확인:** 실제 도구 로그인, `hyper-e2e`, 빌드·통합·전체 검사.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "test/hyper-e2e.test.mjs:377 (T060)",
+              "message": "`signInText`가 `sign in again from the accounts view`로 바뀌었는데 이 테스트는 아직 `claude: default — sign in on the server`를 기대합니다. 405·409·412·418행의 단언이 모두 이 값을 쓰므로 최종 관문의 `npm run check`가 반드시 실패합니다. 작업자도 result의 limits에 적었지만 touches 밖이라 고치지 않았습니다. 조정자에게 T060 touches에 `test/hyper-e2e.test.mjs`를 더하도록 넘기고, 377행 기대값을 `claude: default — sign in again from the accounts view`로 바꾸세요. 검증은 공용 최종 관문에서 하면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-accounts-view.mjs:59, src/account-sign-in.mjs:190-192 (T060)",
+              "message": "선택 개선입니다. 릴레이는 상태 확인 결과만으로 성공을 정합니다. 만료된 자격 증명을 도구가 여전히 로그인 상태로 알리면, 코드를 잘못 넣어 다시 로그인에 실패해도 `signed-in`이 됩니다. 그러면 화면은 성공으로 보이고 로그인 알림도 지워집니다. 다음 거절 때 알림이 다시 올라가므로 막는 결함은 아닙니다. 고치려면 T059 릴레이가 도구의 비정상 종료를 `failed`로 처리하는 방안을 후속 작업에서 검토하세요."
+            }
+          ],
+          "commit": "8a95c50c3754a4542f17c1927de0a8d18a18506d",
+          "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+          "submissionId": "98cc99e6-cec3-43e0-a7ac-1f4a65cd0f77",
+          "createdAt": "2026-12-23T04:02:13.588Z",
+          "finishedAt": "2026-12-23T04:03:53.167Z",
+          "invalidatedAt": "2026-12-23T04:03:53.333Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T060",
+          "commit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+          "at": "2026-12-23T04:04:31.610Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T04:04:31.348Z",
+              "finishedAt": "2026-12-23T04:04:31.507Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T04:04:31.348Z",
+          "finishedAt": "2026-12-23T04:04:31.507Z"
+        }
+      ]
+    },
+    {
+      "id": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "group": "owncloud",
+      "taskId": "T061",
+      "tasks": [
+        "T061"
+      ],
+      "lane": null,
+      "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-2",
+      "contributors": [
+        "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-23T03:59:44.658Z",
+      "startCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+      "verifiedCommit": "e232fcc967a1e15537a9babc830a158da962bc11",
+      "submittedBase": "a15fce65e3063e07eb12858f417d6b85445107b7",
+      "submissionId": "f9068043-392d-4bde-bf9b-9a2d2e42583c",
+      "submittedAt": "2026-12-23T04:12:28.677Z",
+      "integratedCommit": "064cb609f101224f2418dae1a1f7f87653b710a1",
+      "integratedAt": "2026-12-23T04:14:42.446Z",
+      "cleanedAt": "2026-12-23T04:14:49.029Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "405 changed lines (limit 300)"
+        ],
+        "lines": 405,
+        "files": 7
+      },
+      "dispatch": {
+        "id": "60048975-1d3d-4aa4-ad28-088520608cb3",
+        "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-23T04:12:30.815Z",
+        "finishedAt": "2026-12-23T04:14:38.524Z",
+        "error": null,
+        "summary": "T061 승인 (e232fcc, 기준 a15fce6). 네 acceptance를 코드와 테스트에서 확인했고 P1/P2는 찾지 못했다.\n\n- 계정 화면: 목록·추가·로그인·삭제가 있고, 계정 하나만 쓰는 도구에는 추가 대신 이유를 보여준다.\n- 터미널 인계: `ui.suspend`가 raw 모드, 키·resize·signal 리스너, 대체 화면을 되돌린 뒤 로그인을 실행한다. 그동안 백그라운드 redraw는 막힌다.\n- CLI: `sign-in`은 로그인되지 않으면 오류로 끝나고, `add`는 TTY에서만 로그인을 제안한다.\n- 경로 노출: 프로필 폴더 경로를 내보내는 경로는 찾지 못했다.\n- 위험 사유(405줄, 한도 300): 절반가량이 테스트이고 변경 파일은 touches와 태스크 문서 안이다.\n\n근거는 작업자의 `vibe check --tier task` 기록이다(lint, 102 통과·7 skip·0 실패, 의사 터미널 smoke). 리뷰에서는 테스트를 실행하지 않았고 최종 관문은 조정자 호스트 몫이다. 실제 도구 로그인과 Windows·macOS 터미널은 확인되지 않았다. 아래 P3 두 건은 선택 개선이다."
+      },
+      "review": {
+        "id": "db9c39b2-cad9-4594-bc16-893d678f8766",
+        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T061 승인 (e232fcc, 기준 a15fce6). 네 acceptance를 코드와 테스트에서 확인했고 P1/P2는 찾지 못했다.\n\n- 계정 화면: 목록·추가·로그인·삭제가 있고, 계정 하나만 쓰는 도구에는 추가 대신 이유를 보여준다.\n- 터미널 인계: `ui.suspend`가 raw 모드, 키·resize·signal 리스너, 대체 화면을 되돌린 뒤 로그인을 실행한다. 그동안 백그라운드 redraw는 막힌다.\n- CLI: `sign-in`은 로그인되지 않으면 오류로 끝나고, `add`는 TTY에서만 로그인을 제안한다.\n- 경로 노출: 프로필 폴더 경로를 내보내는 경로는 찾지 못했다.\n- 위험 사유(405줄, 한도 300): 절반가량이 테스트이고 변경 파일은 touches와 태스크 문서 안이다.\n\n근거는 작업자의 `vibe check --tier task` 기록이다(lint, 102 통과·7 skip·0 실패, 의사 터미널 smoke). 리뷰에서는 테스트를 실행하지 않았고 최종 관문은 조정자 호스트 몫이다. 실제 도구 로그인과 Windows·macOS 터미널은 확인되지 않았다. 아래 P3 두 건은 선택 개선이다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/tui-accounts.mjs:38",
+            "message": "T061: 계정 행이 '로그인 상태 · 식별자' 전체를 오른쪽 열(shortcut)에 넣는다. 좁은 터미널에서는 계정 이름이 잘린다. 코드 계산상 폭 60칸에 식별자가 24자면 라벨에 15칸만 남아 'Claude Code · default'의 'default'가 보이지 않고, 같은 도구의 계정을 목록에서 구분하기 어렵다. 식별자는 이미 hint에 있으므로 오른쪽 열에는 로그인 상태만 두는 것을 권한다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/accounts.mjs:96",
+            "message": "T061: `add`가 명령 문자열을 더 이상 출력하지 않아 `accountSignInCommand`는 test/account-sign-in.test.mjs에서만 쓰인다. touches 밖이라 남긴 것은 result에 기록돼 있다. 후속 태스크에서 함수와 해당 테스트 단언을 함께 지우면 된다."
+          }
+        ],
+        "commit": "e232fcc967a1e15537a9babc830a158da962bc11",
+        "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+        "submissionId": "f9068043-392d-4bde-bf9b-9a2d2e42583c",
+        "createdAt": "2026-12-23T04:12:30.393Z",
+        "finishedAt": "2026-12-23T04:14:38.458Z"
+      },
+      "steps": [
+        {
+          "taskId": "T061",
+          "commit": "e232fcc967a1e15537a9babc830a158da962bc11",
+          "at": "2026-12-23T04:12:28.542Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T04:12:28.258Z",
+              "finishedAt": "2026-12-23T04:12:28.419Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T04:12:28.258Z",
+          "finishedAt": "2026-12-23T04:12:28.419Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T04:14:39.506Z",
+          "finishedAt": "2026-12-23T04:14:42.121Z"
         }
       ]
     }
@@ -30842,6 +31024,1262 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 907,
+      "at": "2026-12-23T03:59:41.089Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T03:59:37.496Z",
+            "finishedAt": "2026-12-23T03:59:40.978Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 908,
+      "at": "2026-12-23T03:59:41.292Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+        "integratedAt": "2026-12-23T03:59:41.292Z"
+      }
+    },
+    {
+      "sequence": 909,
+      "at": "2026-12-23T03:59:43.692Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+        "group": "owncloud",
+        "taskId": "T060",
+        "tasks": [
+          "T060"
+        ],
+        "lane": null,
+        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1",
+        "contributors": [
+          "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T03:59:43.692Z",
+        "startCommit": "a15fce65e3063e07eb12858f417d6b85445107b7"
+      }
+    },
+    {
+      "sequence": 910,
+      "at": "2026-12-23T03:59:44.109Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 911,
+      "at": "2026-12-23T03:59:44.391Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d4905393-b707-4698-9575-b8d4137050d7",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:59:44.391Z"
+        }
+      }
+    },
+    {
+      "sequence": 912,
+      "at": "2026-12-23T03:59:44.463Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d4905393-b707-4698-9575-b8d4137050d7",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:59:44.391Z"
+        }
+      }
+    },
+    {
+      "sequence": 913,
+      "at": "2026-12-23T03:59:44.658Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "18a58a8d-369d-4601-a2af-057aae574c35",
+        "group": "owncloud",
+        "taskId": "T061",
+        "tasks": [
+          "T061"
+        ],
+        "lane": null,
+        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-2",
+        "contributors": [
+          "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T03:59:44.658Z",
+        "startCommit": "a15fce65e3063e07eb12858f417d6b85445107b7"
+      }
+    },
+    {
+      "sequence": 914,
+      "at": "2026-12-23T03:59:45.126Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 915,
+      "at": "2026-12-23T03:59:45.460Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3f18e717-cafa-420c-8311-82a5c38c4001",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:59:45.460Z"
+        }
+      }
+    },
+    {
+      "sequence": 916,
+      "at": "2026-12-23T03:59:45.530Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3f18e717-cafa-420c-8311-82a5c38c4001",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:59:45.460Z"
+        }
+      }
+    },
+    {
+      "sequence": 917,
+      "at": "2026-12-23T04:02:10.845Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 918,
+      "at": "2026-12-23T04:02:11.130Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 919,
+      "at": "2026-12-23T04:02:11.240Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 920,
+      "at": "2026-12-23T04:02:11.872Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "8a95c50c3754a4542f17c1927de0a8d18a18506d",
+        "submittedBase": "a15fce65e3063e07eb12858f417d6b85445107b7",
+        "submissionId": "98cc99e6-cec3-43e0-a7ac-1f4a65cd0f77",
+        "submittedAt": "2026-12-23T04:02:11.872Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 235,
+          "files": 4
+        },
+        "steps": [
+          {
+            "taskId": "T060",
+            "commit": "8a95c50c3754a4542f17c1927de0a8d18a18506d",
+            "at": "2026-12-23T04:02:11.691Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T04:02:11.368Z",
+                "finishedAt": "2026-12-23T04:02:11.571Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T04:02:11.368Z",
+            "finishedAt": "2026-12-23T04:02:11.571Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 921,
+      "at": "2026-12-23T04:02:11.934Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d4905393-b707-4698-9575-b8d4137050d7",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:59:44.391Z",
+          "finishedAt": "2026-12-23T04:02:11.934Z",
+          "error": null,
+          "summary": "T060 구현을 마쳤고 완료 기준 네 개를 모두 체크했습니다.\n\n**공동 최종 관문 전에 고칠 것:** `test/hyper-e2e.test.mjs:377`이 아직 예전 알림 문구를 기대해 실패할 것입니다. 이 파일은 태스크의 `touches` 밖이라 고치지 않았고 실행하지도 않았습니다. `claude: default — sign in on the server`를 `claude: default — sign in again from the accounts view`로 바꾸면 됩니다.\n\n**바뀐 점**\n- 계정 추가·삭제와 로그인(시작·상태·입력·취소) 경로를 `src/hyper-accounts-view.mjs`에 넣었습니다. 모델 호출은 없습니다.\n- 중계된 줄과 입력한 줄은 저널에 쓰지 않고, 중계가 끝나면 상태만 남깁니다.\n- 로그인 알림은 계정 화면에서 다시 로그인하라고 안내하고 그 화면으로 연결합니다. 중계가 `signed-in`으로 끝나면 알림 대기 상태가 풀립니다.\n- 태스크에 없던 처리 하나를 더했습니다. 계정을 삭제해도 그 계정의 로그인 알림 대기 상태를 풀고, 진행 중인 중계를 취소합니다.\n\n**검증**\n- `lint`가 통과했습니다(기존 HYPER.md 검토 후보 1건).\n- 관련 테스트 파일 6개를 돌렸습니다. 첫 실행에서는 `hyper-server` 2건이 이 기기의 한국어 UI 설정 때문에 실패했고, 설정을 격리해 다시 돌리니 19/19 통과했습니다.\n- 빌드, 통합, 전체 테스트는 공동 최종 관문에 맡깁니다.\n\n**남은 한계**\n- 실제 도구로 로그인해 보지는 않았습니다.\n- 로그인 성공 여부는 도구의 상태 조회로 판단합니다. 상태가 이미 \"로그인됨\"인 계정은 다시 로그인하다 실패해도 `signed-in`으로 끝나고 알림이 풀립니다. 다음에 거절되면 알림이 새로 올라옵니다."
+        }
+      }
+    },
+    {
+      "sequence": 922,
+      "at": "2026-12-23T04:02:13.588Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "939d3d09-fe2a-4b17-a685-713ded6d588d",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "reviewing",
+          "commit": "8a95c50c3754a4542f17c1927de0a8d18a18506d",
+          "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+          "submissionId": "98cc99e6-cec3-43e0-a7ac-1f4a65cd0f77",
+          "createdAt": "2026-12-23T04:02:13.588Z"
+        }
+      }
+    },
+    {
+      "sequence": 923,
+      "at": "2026-12-23T04:02:14.059Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0f4dc43c-77a5-4c1f-afa3-1dfc23ed685f",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T04:02:14.059Z"
+        }
+      }
+    },
+    {
+      "sequence": 924,
+      "at": "2026-12-23T04:02:14.145Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0f4dc43c-77a5-4c1f-afa3-1dfc23ed685f",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T04:02:14.059Z"
+        }
+      }
+    },
+    {
+      "sequence": 925,
+      "at": "2026-12-23T04:03:53.168Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T060(커밋 8a95c50, 기준 a15fce6)은 계정 추가·삭제·로그인 라우트와 알림 처리가 acceptance대로 구현돼 있습니다. 다만 알림 문구를 바꾼 영향으로 기존 `test/hyper-e2e.test.mjs`가 깨집니다. 이대로 통합하면 공용 최종 관문의 `npm run check`가 실패하므로 수정이 필요합니다.\n\n- **확인한 것:** diff 전체와 태스크, 관련 SSOT(ARCH-16, HYPER-13, HYPER-17, 제약), 릴레이·레지스트리·서버 라우팅, 웹 클라이언트가 읽는 응답 모양을 대조했습니다. 릴레이 줄과 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **테스트 근거:** 리뷰에서는 테스트를 실행하지 않았습니다. 작업자 로그에는 마지막 코드 수정 뒤의 대상 테스트 실행이 있습니다. `hyper-server`의 2건 실패는 설정 폴더를 격리한 재실행에서 19/19 통과했습니다.\n- **위험 사유(소유자 결정 대기):** T060 attempt에는 대기 중인 결정이 없습니다.\n- **미확인:** 실제 도구 로그인, `hyper-e2e`, 빌드·통합·전체 검사.",
+        "review": {
+          "id": "939d3d09-fe2a-4b17-a685-713ded6d588d",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T060(커밋 8a95c50, 기준 a15fce6)은 계정 추가·삭제·로그인 라우트와 알림 처리가 acceptance대로 구현돼 있습니다. 다만 알림 문구를 바꾼 영향으로 기존 `test/hyper-e2e.test.mjs`가 깨집니다. 이대로 통합하면 공용 최종 관문의 `npm run check`가 실패하므로 수정이 필요합니다.\n\n- **확인한 것:** diff 전체와 태스크, 관련 SSOT(ARCH-16, HYPER-13, HYPER-17, 제약), 릴레이·레지스트리·서버 라우팅, 웹 클라이언트가 읽는 응답 모양을 대조했습니다. 릴레이 줄과 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **테스트 근거:** 리뷰에서는 테스트를 실행하지 않았습니다. 작업자 로그에는 마지막 코드 수정 뒤의 대상 테스트 실행이 있습니다. `hyper-server`의 2건 실패는 설정 폴더를 격리한 재실행에서 19/19 통과했습니다.\n- **위험 사유(소유자 결정 대기):** T060 attempt에는 대기 중인 결정이 없습니다.\n- **미확인:** 실제 도구 로그인, `hyper-e2e`, 빌드·통합·전체 검사.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "test/hyper-e2e.test.mjs:377 (T060)",
+              "message": "`signInText`가 `sign in again from the accounts view`로 바뀌었는데 이 테스트는 아직 `claude: default — sign in on the server`를 기대합니다. 405·409·412·418행의 단언이 모두 이 값을 쓰므로 최종 관문의 `npm run check`가 반드시 실패합니다. 작업자도 result의 limits에 적었지만 touches 밖이라 고치지 않았습니다. 조정자에게 T060 touches에 `test/hyper-e2e.test.mjs`를 더하도록 넘기고, 377행 기대값을 `claude: default — sign in again from the accounts view`로 바꾸세요. 검증은 공용 최종 관문에서 하면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-accounts-view.mjs:59, src/account-sign-in.mjs:190-192 (T060)",
+              "message": "선택 개선입니다. 릴레이는 상태 확인 결과만으로 성공을 정합니다. 만료된 자격 증명을 도구가 여전히 로그인 상태로 알리면, 코드를 잘못 넣어 다시 로그인에 실패해도 `signed-in`이 됩니다. 그러면 화면은 성공으로 보이고 로그인 알림도 지워집니다. 다음 거절 때 알림이 다시 올라가므로 막는 결함은 아닙니다. 고치려면 T059 릴레이가 도구의 비정상 종료를 `failed`로 처리하는 방안을 후속 작업에서 검토하세요."
+            }
+          ],
+          "commit": "8a95c50c3754a4542f17c1927de0a8d18a18506d",
+          "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+          "submissionId": "98cc99e6-cec3-43e0-a7ac-1f4a65cd0f77",
+          "createdAt": "2026-12-23T04:02:13.588Z",
+          "finishedAt": "2026-12-23T04:03:53.167Z"
+        }
+      }
+    },
+    {
+      "sequence": 926,
+      "at": "2026-12-23T04:03:53.228Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "0f4dc43c-77a5-4c1f-afa3-1dfc23ed685f",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T04:02:14.059Z",
+          "finishedAt": "2026-12-23T04:03:53.228Z",
+          "error": null,
+          "summary": "T060(커밋 8a95c50, 기준 a15fce6)은 계정 추가·삭제·로그인 라우트와 알림 처리가 acceptance대로 구현돼 있습니다. 다만 알림 문구를 바꾼 영향으로 기존 `test/hyper-e2e.test.mjs`가 깨집니다. 이대로 통합하면 공용 최종 관문의 `npm run check`가 실패하므로 수정이 필요합니다.\n\n- **확인한 것:** diff 전체와 태스크, 관련 SSOT(ARCH-16, HYPER-13, HYPER-17, 제약), 릴레이·레지스트리·서버 라우팅, 웹 클라이언트가 읽는 응답 모양을 대조했습니다. 릴레이 줄과 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **테스트 근거:** 리뷰에서는 테스트를 실행하지 않았습니다. 작업자 로그에는 마지막 코드 수정 뒤의 대상 테스트 실행이 있습니다. `hyper-server`의 2건 실패는 설정 폴더를 격리한 재실행에서 19/19 통과했습니다.\n- **위험 사유(소유자 결정 대기):** T060 attempt에는 대기 중인 결정이 없습니다.\n- **미확인:** 실제 도구 로그인, `hyper-e2e`, 빌드·통합·전체 검사."
+        }
+      }
+    },
+    {
+      "sequence": 927,
+      "at": "2026-12-23T04:03:53.333Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "939d3d09-fe2a-4b17-a685-713ded6d588d",
+            "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T060(커밋 8a95c50, 기준 a15fce6)은 계정 추가·삭제·로그인 라우트와 알림 처리가 acceptance대로 구현돼 있습니다. 다만 알림 문구를 바꾼 영향으로 기존 `test/hyper-e2e.test.mjs`가 깨집니다. 이대로 통합하면 공용 최종 관문의 `npm run check`가 실패하므로 수정이 필요합니다.\n\n- **확인한 것:** diff 전체와 태스크, 관련 SSOT(ARCH-16, HYPER-13, HYPER-17, 제약), 릴레이·레지스트리·서버 라우팅, 웹 클라이언트가 읽는 응답 모양을 대조했습니다. 릴레이 줄과 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **테스트 근거:** 리뷰에서는 테스트를 실행하지 않았습니다. 작업자 로그에는 마지막 코드 수정 뒤의 대상 테스트 실행이 있습니다. `hyper-server`의 2건 실패는 설정 폴더를 격리한 재실행에서 19/19 통과했습니다.\n- **위험 사유(소유자 결정 대기):** T060 attempt에는 대기 중인 결정이 없습니다.\n- **미확인:** 실제 도구 로그인, `hyper-e2e`, 빌드·통합·전체 검사.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "test/hyper-e2e.test.mjs:377 (T060)",
+                "message": "`signInText`가 `sign in again from the accounts view`로 바뀌었는데 이 테스트는 아직 `claude: default — sign in on the server`를 기대합니다. 405·409·412·418행의 단언이 모두 이 값을 쓰므로 최종 관문의 `npm run check`가 반드시 실패합니다. 작업자도 result의 limits에 적었지만 touches 밖이라 고치지 않았습니다. 조정자에게 T060 touches에 `test/hyper-e2e.test.mjs`를 더하도록 넘기고, 377행 기대값을 `claude: default — sign in again from the accounts view`로 바꾸세요. 검증은 공용 최종 관문에서 하면 됩니다."
+              },
+              {
+                "priority": "P3",
+                "where": "src/hyper-accounts-view.mjs:59, src/account-sign-in.mjs:190-192 (T060)",
+                "message": "선택 개선입니다. 릴레이는 상태 확인 결과만으로 성공을 정합니다. 만료된 자격 증명을 도구가 여전히 로그인 상태로 알리면, 코드를 잘못 넣어 다시 로그인에 실패해도 `signed-in`이 됩니다. 그러면 화면은 성공으로 보이고 로그인 알림도 지워집니다. 다음 거절 때 알림이 다시 올라가므로 막는 결함은 아닙니다. 고치려면 T059 릴레이가 도구의 비정상 종료를 `failed`로 처리하는 방안을 후속 작업에서 검토하세요."
+              }
+            ],
+            "commit": "8a95c50c3754a4542f17c1927de0a8d18a18506d",
+            "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+            "submissionId": "98cc99e6-cec3-43e0-a7ac-1f4a65cd0f77",
+            "createdAt": "2026-12-23T04:02:13.588Z",
+            "finishedAt": "2026-12-23T04:03:53.167Z",
+            "invalidatedAt": "2026-12-23T04:03:53.333Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 928,
+      "at": "2026-12-23T04:03:53.607Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c25d1da9-bf30-4da8-97a3-cb028da6e57a",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T04:03:53.607Z"
+        }
+      }
+    },
+    {
+      "sequence": 929,
+      "at": "2026-12-23T04:03:53.681Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c25d1da9-bf30-4da8-97a3-cb028da6e57a",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T04:03:53.607Z"
+        }
+      }
+    },
+    {
+      "sequence": 930,
+      "at": "2026-12-23T04:04:30.905Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 931,
+      "at": "2026-12-23T04:04:31.150Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 932,
+      "at": "2026-12-23T04:04:31.245Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 933,
+      "at": "2026-12-23T04:04:31.717Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "79cb5e11-c826-4b5e-a9c5-de872c3aa829",
+        "submittedAt": "2026-12-23T04:04:31.717Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: test/hyper-e2e.test.mjs",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 237,
+          "files": 5
+        },
+        "steps": [
+          {
+            "taskId": "T060",
+            "commit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+            "at": "2026-12-23T04:04:31.610Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T04:04:31.348Z",
+                "finishedAt": "2026-12-23T04:04:31.507Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T04:04:31.348Z",
+            "finishedAt": "2026-12-23T04:04:31.507Z"
+          }
+        ],
+        "verifiedCommit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8"
+      }
+    },
+    {
+      "sequence": 934,
+      "at": "2026-12-23T04:04:31.781Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c25d1da9-bf30-4da8-97a3-cb028da6e57a",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T04:03:53.607Z",
+          "finishedAt": "2026-12-23T04:04:31.781Z",
+          "error": null,
+          "summary": "리뷰의 P2를 고쳤습니다. `test/hyper-e2e.test.mjs:377`의 기대 문구를 `claude: default — sign in again from the accounts view`로 바꿨고, 405·409·412·418행은 이 값을 그대로 씁니다. 제품 코드는 바꾸지 않았습니다.\n\n- **조정자에게:** `test/hyper-e2e.test.mjs`는 T060 `touches` 밖입니다. 태스크 머리줄은 직접 고치지 않았으니 `touches`에 추가해 주세요.\n- **검증:** `vibe check --tier task`에서 `lint`와 해당 테스트 파일의 문법 검사(`node --check`)가 통과했습니다. `hyper-e2e` 테스트 자체는 이 세션에서 실행하지 않았으므로 공동 최종 관문에서 확인해야 합니다. 빌드, 통합, 전체 테스트도 그 관문에 맡깁니다.\n- **P3(선택 개선):** 고치지 않았습니다. 만료된 자격 증명을 도구가 \"로그인됨\"으로 알리면, 다시 로그인에 실패해도 `signed-in`이 됩니다. T059 릴레이를 후속 작업에서 검토하는 것이 좋고, 이 한계는 태스크 result에 적어 두었습니다."
+        }
+      }
+    },
+    {
+      "sequence": 935,
+      "at": "2026-12-23T04:04:33.300Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "c17326da-589d-4843-b89d-10aacf4df707",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "reviewing",
+          "commit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+          "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+          "submissionId": "79cb5e11-c826-4b5e-a9c5-de872c3aa829",
+          "createdAt": "2026-12-23T04:04:33.300Z"
+        }
+      }
+    },
+    {
+      "sequence": 936,
+      "at": "2026-12-23T04:04:33.723Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d6c549d0-79a7-496b-8487-c71e6a26a813",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T04:04:33.723Z"
+        }
+      }
+    },
+    {
+      "sequence": 937,
+      "at": "2026-12-23T04:04:33.781Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d6c549d0-79a7-496b-8487-c71e6a26a813",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T04:04:33.723Z"
+        }
+      }
+    },
+    {
+      "sequence": 938,
+      "at": "2026-12-23T04:05:56.733Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "c17326da-589d-4843-b89d-10aacf4df707",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T060(커밋 cd3f8d0, 기준 a15fce6)을 승인합니다. 이전 리뷰의 P2였던 `test/hyper-e2e.test.mjs`의 예전 알림 문구 기대값이 새 문구로 바뀌었습니다. 이 값을 쓰는 405·409·412·418행 단언도 함께 맞습니다.\n\n- **재작업 범위:** 8a95c50 이후 바뀐 것은 위 테스트 한 줄과 태스크 result뿐이고, 제품 코드는 그대로입니다.\n- **acceptance:** 계정 추가·삭제, 로그인 라우트 4개, 알림 해제와 링크가 구현돼 있습니다. 릴레이 줄이나 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **위험 사유 — touches 밖 수정:** `test/hyper-e2e.test.mjs`는 문구 변경 때문에 꼭 필요한 한 줄 수정입니다. T060 touches에는 아직 없으니 조정자가 추가해야 합니다. 같은 파일을 쓰는 T057 lane과는 `git merge-tree`에서 충돌이 없었습니다.\n- **위험 사유 — 소유자 결정 대기:** 보드의 T060 attempt에는 대기 중인 결정이 없습니다.\n- **테스트 근거:** 저는 테스트를 실행하지 않았습니다. 작업자 result에 따르면 대상 테스트는 8a95c50 이전 작업 트리에서 실행했고, 재작업 뒤에는 lint와 `node --check`만 했습니다.\n- **최종 관문에서 확인할 것:** `hyper-e2e`, 빌드, 통합, 전체 검사는 아직 실행되지 않았습니다. 실제 도구 로그인도 확인되지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/account-sign-in.mjs:187-192, src/hyper-accounts-view.mjs:56-60 (T060)",
+              "message": "선택 개선입니다. 릴레이는 도구의 종료 코드를 보지 않고 상태 확인 결과만으로 성공을 정합니다. 도구가 만료된 자격 증명을 로그인 상태로 알리는 계정에서는, 다시 로그인에 실패해도 `signed-in`이 됩니다. 그러면 화면은 성공으로 보이고 로그인 알림이 지워집니다. 다음 거절 때 알림이 다시 올라가며 result의 limits에도 적혀 있어 승인을 막지 않습니다. 후속 작업에서 T059 릴레이가 비정상 종료를 `failed`로 처리할지 검토하세요."
+            }
+          ],
+          "commit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+          "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+          "submissionId": "79cb5e11-c826-4b5e-a9c5-de872c3aa829",
+          "createdAt": "2026-12-23T04:04:33.300Z",
+          "finishedAt": "2026-12-23T04:05:56.733Z"
+        }
+      }
+    },
+    {
+      "sequence": 939,
+      "at": "2026-12-23T04:05:56.794Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "d6c549d0-79a7-496b-8487-c71e6a26a813",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T04:04:33.723Z",
+          "finishedAt": "2026-12-23T04:05:56.794Z",
+          "error": null,
+          "summary": "T060(커밋 cd3f8d0, 기준 a15fce6)을 승인합니다. 이전 리뷰의 P2였던 `test/hyper-e2e.test.mjs`의 예전 알림 문구 기대값이 새 문구로 바뀌었습니다. 이 값을 쓰는 405·409·412·418행 단언도 함께 맞습니다.\n\n- **재작업 범위:** 8a95c50 이후 바뀐 것은 위 테스트 한 줄과 태스크 result뿐이고, 제품 코드는 그대로입니다.\n- **acceptance:** 계정 추가·삭제, 로그인 라우트 4개, 알림 해제와 링크가 구현돼 있습니다. 릴레이 줄이나 입력한 줄이 journal·알림·로그에 남는 경로는 찾지 못했습니다.\n- **위험 사유 — touches 밖 수정:** `test/hyper-e2e.test.mjs`는 문구 변경 때문에 꼭 필요한 한 줄 수정입니다. T060 touches에는 아직 없으니 조정자가 추가해야 합니다. 같은 파일을 쓰는 T057 lane과는 `git merge-tree`에서 충돌이 없었습니다.\n- **위험 사유 — 소유자 결정 대기:** 보드의 T060 attempt에는 대기 중인 결정이 없습니다.\n- **테스트 근거:** 저는 테스트를 실행하지 않았습니다. 작업자 result에 따르면 대상 테스트는 8a95c50 이전 작업 트리에서 실행했고, 재작업 뒤에는 lint와 `node --check`만 했습니다.\n- **최종 관문에서 확인할 것:** `hyper-e2e`, 빌드, 통합, 전체 검사는 아직 실행되지 않았습니다. 실제 도구 로그인도 확인되지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 940,
+      "at": "2026-12-23T04:05:56.916Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 941,
+      "at": "2026-12-23T04:06:09.495Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+      "taskId": "T060",
+      "previousStatus": "integrating",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "reason": "검증 실패: set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi"
+      }
+    },
+    {
+      "sequence": 942,
+      "at": "2026-12-23T04:12:27.799Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 943,
+      "at": "2026-12-23T04:12:28.038Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 944,
+      "at": "2026-12-23T04:12:28.139Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 945,
+      "at": "2026-12-23T04:12:28.677Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "e232fcc967a1e15537a9babc830a158da962bc11",
+        "submittedBase": "a15fce65e3063e07eb12858f417d6b85445107b7",
+        "submissionId": "f9068043-392d-4bde-bf9b-9a2d2e42583c",
+        "submittedAt": "2026-12-23T04:12:28.677Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "405 changed lines (limit 300)"
+          ],
+          "lines": 405,
+          "files": 7
+        },
+        "steps": [
+          {
+            "taskId": "T061",
+            "commit": "e232fcc967a1e15537a9babc830a158da962bc11",
+            "at": "2026-12-23T04:12:28.542Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T04:12:28.258Z",
+                "finishedAt": "2026-12-23T04:12:28.419Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T04:12:28.258Z",
+            "finishedAt": "2026-12-23T04:12:28.419Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 946,
+      "at": "2026-12-23T04:12:28.737Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "3f18e717-cafa-420c-8311-82a5c38c4001",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:59:45.460Z",
+          "finishedAt": "2026-12-23T04:12:28.737Z",
+          "error": null,
+          "summary": "T061 구현을 마쳤고 완료 기준 4개를 모두 체크했습니다.\n\n- 터미널 화면에 `/accounts` 페이지(`src/tui-accounts.mjs`)를 추가했습니다. 도구별 계정의 이름·식별자·로그인 상태를 보여 주고 추가·로그인·삭제를 할 수 있습니다. 로그인할 때는 화면을 벗어나 터미널을 도구에 넘겼다가 돌아옵니다.\n- `gusta agents accounts sign-in <tool> [label]`을 추가했습니다. 로그인되지 않은 채 끝나면 0이 아닌 코드로 종료합니다.\n- `accounts add`는 이제 프로필 폴더 경로를 출력하지 않고 바로 로그인할지 묻습니다. 터미널이 없으면 로그인 명령만 안내합니다.\n\n검증: `vibe check --tier task`에서 lint와 테스트 109개를 돌려 102개 통과, 7개 건너뜀, 실패 0개였습니다. 의사 터미널에서 화면 → 대신 띄운 셸 프롬프트 → 화면 복귀를 두 번 확인했고, `add`의 질문에는 n, Ctrl-D, Ctrl-C로 답해 확인했습니다.\n\n한계:\n- 실제 도구 로그인은 실행하지 않았습니다.\n- Windows와 macOS 터미널은 확인하지 않았습니다.\n- native 도움말 일치 검사는 건너뛴 테스트에 포함됩니다.\n- `src/accounts.mjs`의 `accountSignInCommand`는 touches 밖이라 남겼고, 이제 테스트에서만 씁니다.\n- 지금 도구는 모두 여러 계정을 둘 수 있어, \"계정 하나만 사용\" 표시는 주입한 registry로만 확인했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 947,
+      "at": "2026-12-23T04:12:30.393Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "db9c39b2-cad9-4594-bc16-893d678f8766",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "reviewing",
+          "commit": "e232fcc967a1e15537a9babc830a158da962bc11",
+          "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+          "submissionId": "f9068043-392d-4bde-bf9b-9a2d2e42583c",
+          "createdAt": "2026-12-23T04:12:30.393Z"
+        }
+      }
+    },
+    {
+      "sequence": 948,
+      "at": "2026-12-23T04:12:30.815Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "60048975-1d3d-4aa4-ad28-088520608cb3",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T04:12:30.815Z"
+        }
+      }
+    },
+    {
+      "sequence": 949,
+      "at": "2026-12-23T04:12:30.888Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "60048975-1d3d-4aa4-ad28-088520608cb3",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T04:12:30.815Z"
+        }
+      }
+    },
+    {
+      "sequence": 950,
+      "at": "2026-12-23T04:14:38.458Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "db9c39b2-cad9-4594-bc16-893d678f8766",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T061 승인 (e232fcc, 기준 a15fce6). 네 acceptance를 코드와 테스트에서 확인했고 P1/P2는 찾지 못했다.\n\n- 계정 화면: 목록·추가·로그인·삭제가 있고, 계정 하나만 쓰는 도구에는 추가 대신 이유를 보여준다.\n- 터미널 인계: `ui.suspend`가 raw 모드, 키·resize·signal 리스너, 대체 화면을 되돌린 뒤 로그인을 실행한다. 그동안 백그라운드 redraw는 막힌다.\n- CLI: `sign-in`은 로그인되지 않으면 오류로 끝나고, `add`는 TTY에서만 로그인을 제안한다.\n- 경로 노출: 프로필 폴더 경로를 내보내는 경로는 찾지 못했다.\n- 위험 사유(405줄, 한도 300): 절반가량이 테스트이고 변경 파일은 touches와 태스크 문서 안이다.\n\n근거는 작업자의 `vibe check --tier task` 기록이다(lint, 102 통과·7 skip·0 실패, 의사 터미널 smoke). 리뷰에서는 테스트를 실행하지 않았고 최종 관문은 조정자 호스트 몫이다. 실제 도구 로그인과 Windows·macOS 터미널은 확인되지 않았다. 아래 P3 두 건은 선택 개선이다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/tui-accounts.mjs:38",
+              "message": "T061: 계정 행이 '로그인 상태 · 식별자' 전체를 오른쪽 열(shortcut)에 넣는다. 좁은 터미널에서는 계정 이름이 잘린다. 코드 계산상 폭 60칸에 식별자가 24자면 라벨에 15칸만 남아 'Claude Code · default'의 'default'가 보이지 않고, 같은 도구의 계정을 목록에서 구분하기 어렵다. 식별자는 이미 hint에 있으므로 오른쪽 열에는 로그인 상태만 두는 것을 권한다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/accounts.mjs:96",
+              "message": "T061: `add`가 명령 문자열을 더 이상 출력하지 않아 `accountSignInCommand`는 test/account-sign-in.test.mjs에서만 쓰인다. touches 밖이라 남긴 것은 result에 기록돼 있다. 후속 태스크에서 함수와 해당 테스트 단언을 함께 지우면 된다."
+            }
+          ],
+          "commit": "e232fcc967a1e15537a9babc830a158da962bc11",
+          "baseCommit": "a15fce65e3063e07eb12858f417d6b85445107b7",
+          "submissionId": "f9068043-392d-4bde-bf9b-9a2d2e42583c",
+          "createdAt": "2026-12-23T04:12:30.393Z",
+          "finishedAt": "2026-12-23T04:14:38.458Z"
+        }
+      }
+    },
+    {
+      "sequence": 951,
+      "at": "2026-12-23T04:14:38.524Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "60048975-1d3d-4aa4-ad28-088520608cb3",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T04:12:30.815Z",
+          "finishedAt": "2026-12-23T04:14:38.524Z",
+          "error": null,
+          "summary": "T061 승인 (e232fcc, 기준 a15fce6). 네 acceptance를 코드와 테스트에서 확인했고 P1/P2는 찾지 못했다.\n\n- 계정 화면: 목록·추가·로그인·삭제가 있고, 계정 하나만 쓰는 도구에는 추가 대신 이유를 보여준다.\n- 터미널 인계: `ui.suspend`가 raw 모드, 키·resize·signal 리스너, 대체 화면을 되돌린 뒤 로그인을 실행한다. 그동안 백그라운드 redraw는 막힌다.\n- CLI: `sign-in`은 로그인되지 않으면 오류로 끝나고, `add`는 TTY에서만 로그인을 제안한다.\n- 경로 노출: 프로필 폴더 경로를 내보내는 경로는 찾지 못했다.\n- 위험 사유(405줄, 한도 300): 절반가량이 테스트이고 변경 파일은 touches와 태스크 문서 안이다.\n\n근거는 작업자의 `vibe check --tier task` 기록이다(lint, 102 통과·7 skip·0 실패, 의사 터미널 smoke). 리뷰에서는 테스트를 실행하지 않았고 최종 관문은 조정자 호스트 몫이다. 실제 도구 로그인과 Windows·macOS 터미널은 확인되지 않았다. 아래 P3 두 건은 선택 개선이다."
+        }
+      }
+    },
+    {
+      "sequence": 952,
+      "at": "2026-12-23T04:14:38.650Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 953,
+      "at": "2026-12-23T04:14:42.238Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T04:14:39.506Z",
+            "finishedAt": "2026-12-23T04:14:42.121Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 954,
+      "at": "2026-12-23T04:14:42.446Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "064cb609f101224f2418dae1a1f7f87653b710a1",
+        "integratedAt": "2026-12-23T04:14:42.446Z"
+      }
+    },
+    {
+      "sequence": 955,
+      "at": "2026-12-23T04:14:47.734Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 956,
+      "at": "2026-12-23T04:14:48.045Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T04:14:48.045Z"
+      }
+    },
+    {
+      "sequence": 957,
+      "at": "2026-12-23T04:14:48.119Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 958,
+      "at": "2026-12-23T04:14:48.379Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T04:14:48.379Z"
+      }
+    },
+    {
+      "sequence": 959,
+      "at": "2026-12-23T04:14:48.456Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 960,
+      "at": "2026-12-23T04:14:48.706Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T04:14:48.706Z"
+      }
+    },
+    {
+      "sequence": 961,
+      "at": "2026-12-23T04:14:48.779Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 962,
+      "at": "2026-12-23T04:14:49.029Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "18a58a8d-369d-4601-a2af-057aae574c35",
+      "taskId": "T061",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T04:14:49.029Z"
+      }
+    },
+    {
+      "sequence": 963,
+      "at": "2026-12-23T04:14:49.087Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.179.0"
+            }
+          ],
+          "startedAt": "2026-12-23T03:39:41.514Z",
+          "stoppedAt": "2026-12-23T04:14:49.087Z",
+          "dispatched": 26,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+              "submissionId": "81898f9c-6418-4ef6-bfe0-daa2f503aad3",
+              "commit": "82dd820ce981191c8d2136601339e0d00ac90aca",
+              "role": "integration",
+              "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
+            },
+            {
+              "attempt": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+              "submissionId": "3102c056-2a70-4d76-bb17-2b2b9d924ea5",
+              "commit": "5c22f66b9eaf823abfef1eadfe1a86e042e45179",
+              "role": "integration",
+              "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
+            },
+            {
+              "attempt": "8c78247e-e3fd-4cb9-8e7e-edb8ebb2d79d",
+              "submissionId": "79cb5e11-c826-4b5e-a9c5-de872c3aa829",
+              "commit": "cd3f8d0878d6460bc11b2e0f63f7420b7b7aa9c8",
+              "role": "integration",
+              "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]

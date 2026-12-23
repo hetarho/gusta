@@ -1,5 +1,6 @@
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { mkdir, readFile } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
 import path from 'node:path'
@@ -11,6 +12,7 @@ import { setupQuestions } from '../src/onboarding.mjs'
 import { DEFAULT_AGENTS_POLICY } from '../src/agent-policy.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
+import { SkillPackageError } from '../src/errors.mjs'
 
 // Keep background Git discovery out of unrelated interaction and cleanup tests.
 const choiceRequest = async () => ({ groups: [] })
@@ -331,4 +333,135 @@ test('hyper entry leaves the menu with the selected root', async t => {
   assert.equal(ui.hyperRoot, root)
   assert.equal(ui.done, true)
   assert.equal(ui.launch, undefined)
+})
+
+// An in-memory registry and probes: no profile folder is created and no tool runs.
+function fakeAccounts(single = 'agy') {
+  const entries = [{ tool: 'codex', label: 'team', dir: '/secret/profiles/codex-team' }]
+  const signedIn = new Set(['claude/default'])
+  return {
+    entries, signedIn,
+    registry: {
+      list: () => [...entries],
+      async add(tool, label) {
+        if (!/^[a-z0-9-]+$/.test(label)) throw new SkillPackageError('Use lower-case letters in the account label.')
+        if (label === 'broken') throw Object.assign(new Error("EACCES: mkdir '/secret/profiles/x'"), { code: 'EACCES' })
+        entries.push({ tool, label, dir: `/secret/profiles/${tool}-${label}` })
+      },
+      async remove(tool, label) { entries.splice(entries.findIndex(entry => entry.tool === tool && entry.label === label), 1) },
+      keepsProfiles: tool => tool !== single,
+    },
+    probe: async (tool, label) => signedIn.has(`${tool}/${label}`),
+    identity: async (tool, label) => signedIn.has(`${tool}/${label}`) ? `${label}@${tool}.test` : null,
+  }
+}
+
+test('the accounts page lists every account and adds, signs in and removes without showing a folder', async t => {
+  const root = await project(t)
+  const accountDeps = fakeAccounts(), requests = []
+  accountDeps.signIn = async request => {
+    requests.push(request)
+    accountDeps.signedIn.add(`${request.tool}/${request.label}`)
+    return true
+  }
+  const ui = await createMenu({ targetRoot: root, accountDeps })
+  ui.suspend = run => run()
+  assert.equal(ui.page.items[0].command, '/run')
+  const frames = []
+  const screen = () => {
+    const frame = renderMenu(ui, { columns: 120, rows: 40, color: false })
+    frames.push(frame)
+    return frame
+  }
+  const choose = async pattern => {
+    const index = ui.page.items.findIndex(item => pattern.test(item.label))
+    assert.ok(index >= 0, `missing menu row ${pattern} on ${ui.page.title}`)
+    ui.page.index = index
+    screen()
+    await keys(ui, 'return')
+  }
+  const type = async text => {
+    for (const char of text) await handleKey(ui, char, { name: char })
+    await keys(ui, 'return')
+  }
+  ui.page.filter('/accounts')
+  await keys(ui, 'return')
+  assert.equal(ui.page.index, 0)
+  assert.match(screen(), /Claude.*default\s+signed in\s+·\s+default@claude\.test/)
+  assert.match(screen(), /Codex.*team\s+signed out/)
+  assert.equal(ui.page.items.filter(item => /^Add account/.test(item.label)).length, 2)
+  const single = ui.page.items.find(item => /one account only/.test(item.label))
+  assert.match(single.hint, /cannot keep a second signed-in profile/)
+
+  await choose(/Claude.*default/)
+  assert.deepEqual(ui.page.items.map(item => item.label), ['Sign in', 'Back'])
+  await keys(ui, 'escape')
+
+  await choose(/^Add account.*Codex/)
+  await type('Bad')
+  assert.match(screen(), /Use lower-case letters/)
+  await keys(ui, 'escape')
+  await choose(/^Add account.*Codex/)
+  await type('broken')
+  assert.match(screen(), /could not be read or changed \(EACCES\)/)
+  await keys(ui, 'escape')
+  await choose(/^Add account.*Codex/)
+  await type('work')
+  assert.match(ui.page.title, /Codex.*work/)
+  assert.match(screen(), /Account added/)
+
+  await choose(/^Sign in$/)
+  assert.deepEqual(requests, [{ tool: 'codex', label: 'work' }])
+  assert.match(ui.page.items[ui.page.index].label, /Codex.*work/)
+  assert.match(screen(), /signed in\s+·\s+work@codex\.test/)
+  assert.match(screen(), /Signed in: codex\/work/)
+
+  await choose(/Codex.*work/)
+  await choose(/^Remove$/)
+  await choose(/^Cancel$/)
+  await choose(/^Remove$/)
+  await choose(/^Confirm$/)
+  assert.deepEqual(accountDeps.entries.map(entry => entry.label), ['team'])
+  assert.match(screen(), /profile folder is kept/)
+  assert.doesNotMatch(frames.join(''), /secret|profiles\//)
+  await keys(ui, 'escape')
+  assert.equal(ui.page.kind, 'home')
+})
+
+test('sign-in from the accounts page hands the terminal over and returns with the new state', async t => {
+  const root = await project(t)
+  const accountDeps = fakeAccounts()
+  accountDeps.signedIn.clear()
+  const input = new PassThrough(), output = new PassThrough()
+  input.isTTY = output.isTTY = true
+  input.setRawMode = value => { input.isRaw = value }
+  let screen = '', held
+  output.on('data', chunk => { screen += chunk })
+  const shown = async pattern => { while (!pattern.test(screen)) await once(output, 'data') }
+  const press = async (text, pattern) => {
+    screen = ''
+    input.write(text)
+    await shown(pattern)
+  }
+  accountDeps.signIn = async () => {
+    held = { raw: input.isRaw, paused: input.isPaused(), keys: input.listenerCount('keypress'), resize: output.listenerCount('resize'), left: screen.endsWith('\x1b[?1049l') }
+    screen = ''
+    accountDeps.signedIn.add('claude/default')
+    return true
+  }
+  const session = runTUI({ targetRoot: root, choiceRequest, accountDeps }, { input, output })
+  await shown(/\x1b\[\?1049h/)
+  await press('/accounts', /accounts/)
+  await press('\r', /Add account/)
+  await press('\r', /Sign in/)
+  await press('\r', /Signed in: claude\/default/)
+  assert.deepEqual(held, { raw: false, paused: true, keys: 0, resize: 0, left: true })
+  assert.ok(screen.startsWith('\x1b[?1049h'))
+  assert.equal(input.isRaw, true)
+  assert.equal(input.listenerCount('keypress'), 1)
+  input.write('\x03')
+  await session
+  assert.equal(input.isRaw, false)
+  assert.equal(input.listenerCount('keypress'), 0)
+  assert.equal(output.listenerCount('resize'), 0)
 })
