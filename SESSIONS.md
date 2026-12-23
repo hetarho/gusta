@@ -115,6 +115,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-24: earlier lobby conversation when a new one starts → kept in the server's saved history, only the current one shown (alt: delete it | list earlier conversations in the client)
 - 261223 decided HYPER-24 T116: place of the new-conversation button → an icon at the right end of the lobby's header (alt: the settings screen)
 - 261223 decided HYPER-24: where a new conversation can start → the lobby only (alt: project rooms too, which need rules for the run lock, open questions and approvals first)
+- 261223 decided HYPER-24 T116: how a button that is off gives its reason on a phone → dimmed with aria-disabled, and a press shows the reason in the sheet (alt: reason text in the header's second line | plain disabled with an accessible description only)
 
 ## unlanded
 | id | tag | branch | commit | at |
