@@ -224,7 +224,7 @@ export async function createHyperServer({ env = process.env, root, settings, dep
   refuseSecondServer(file, { fs, clock, uptime, alive, t })
 
   const journal = createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs })
-  const context = { env, root, settings, journal, services: {}, clock, deps }
+  const context = { env, root, settings, journal, services: {}, clock, deps, instance: 'prod' }
   const localToken = random(32).toString('base64url')
   const localDigest = digest(localToken)
   const names = settings['hyper-hosts'] ?? '-'

@@ -19,6 +19,7 @@ it('keeps a draft and sends nothing while disconnected, then allows an explicit 
   const store = createStore({
     get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : { rooms: [] }) as T,
     post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _id, _event, onState) => { connection = onState; return () => {}; },
   });
   const view = { stream: 'lobby' };
@@ -46,6 +47,7 @@ it('marks the latest room result seen when opening its room and returns to pairi
       rooms: [{ id: 'sample', name: 'Sample', state: 'idle', status: '' }],
     }) as T,
     post: async () => { throw new HttpError(401, null); },
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _id, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
   }, { getItem: () => '4', setItem });
   await store.start();
@@ -67,6 +69,7 @@ it('uses the live rooms snapshot when replay contains an interrupted turn', asyn
   const post = vi.fn(async () => ({}));
   const store = createStore({
     get: get as Transport['get'], post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _id, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
   });
   await store.start();
@@ -93,6 +96,7 @@ it('refreshes Home on project add and remove and keeps the added room’s earlie
   const store = createStore({
     get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : rooms) as T,
     post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
     events,
   });
   await store.start();
@@ -122,6 +126,7 @@ it.each([
   const store = createStore({
     get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : [room]) as T,
     post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _after, onEvent, onState) => {
       emit = onEvent;
       connection = onState;

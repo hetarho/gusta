@@ -8,7 +8,7 @@ import { Readable } from 'node:stream'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { callLocal, hyperCLI } from '../src/hyper-cli.mjs'
-import { CONTRACT, HYPER_COMMANDS, hyperStateDir, loadModule, projectId, SERVICES, serverFile } from '../src/hyper-contract.mjs'
+import { CONTRACT, HYPER_COMMANDS, hyperStateDir, loadModule, ownerDir, projectId, SERVICES, serverFile } from '../src/hyper-contract.mjs'
 import { execute } from './helpers/vibe-fixture.mjs'
 
 const pkg = fileURLToPath(new URL('../', import.meta.url))
@@ -27,7 +27,10 @@ test('a command whose module is not in the build says so and exits 1', async t =
   await cp(path.join(pkg, 'bin'), path.join(copy, 'bin'), { recursive: true })
   await cp(path.join(pkg, 'package.json'), path.join(copy, 'package.json'))
   const run = (...args) => execute(process.execPath, [path.join(copy, 'bin/gusta.mjs'), ...args], { cwd: copy, env: { ...process.env, GUSTA_NATIVE: '0', XDG_CONFIG_HOME: copy } })
-  await assert.rejects(run('hyper', 'pair'), { code: 1, stdout: '', stderr: 'gusta hyper pair: not available in this build\n' })
+  // One command that shipped and one that a later module brings.
+  for (const command of ['pair', 'memory']) {
+    await assert.rejects(run('hyper', command), { code: 1, stdout: '', stderr: `gusta hyper ${command}: not available in this build\n` })
+  }
   await assert.rejects(run('agents', 'accounts', 'list'), { code: 1, stderr: 'gusta agents accounts: not available in this build\n' })
   await assert.rejects(run('hyper', 'constructor'), { code: 1, stderr: /gusta hyper constructor.*serve, pair/ })
 })
@@ -41,7 +44,9 @@ test('gusta --help and gusta hyper list the commands in both languages', async t
     const line = (await run('--help')).stdout.split('\n').find(text => text.startsWith('  gusta hyper '))
     assert.match(line, words)
     const { stdout } = await run('hyper', '--help')
-    for (const command of Object.keys(HYPER_COMMANDS)) assert.match(stdout, new RegExp(`\\b${command}\\b`))
+    // `start | stop | status` share one line.
+    const listed = stdout.split('\n').filter(text => text.startsWith('  gusta hyper ')).flatMap(text => text.slice(14).split(/\s{2,}/)[0].split(' | ').map(part => part.split(' ')[0]))
+    assert.deepEqual(listed.sort(), Object.keys(HYPER_COMMANDS).sort())
   }
 })
 
@@ -63,6 +68,28 @@ test('the contract finds modules, state files and projects', async t => {
   await symlink(path.join(dir, 'project'), path.join(dir, 'link'))
   assert.match(projectId(path.join(dir, 'project')), /^[0-9a-f]{12}$/)
   assert.equal(projectId(path.join(dir, 'link')), projectId(path.join(dir, 'project')))
+})
+
+test('every route has a method and a path of its own, inside its plane', () => {
+  const { routes, localRoutes, projectRoutes, assets } = CONTRACT
+  const shapes = Object.entries(routes).map(([name, { method, path: route }]) => {
+    assert.match(method, /^(?:GET|POST|DELETE)$/, name)
+    assert.match(route, /^\/api(?:\/(?::\w+|[a-z-]+))+$/, name)
+    return `${method} ${route.replace(/:\w+/g, ':')}` // Two parameter names match the same request.
+  })
+  assert.equal(new Set(shapes).size, shapes.length)
+  for (const [plane, table] of [['/local/', localRoutes], ['/project/', projectRoutes]]) {
+    for (const route of Object.values(table)) assert.ok(route.startsWith(plane), route)
+    assert.equal(new Set(Object.values(table)).size, Object.keys(table).length)
+  }
+  // The client reads it before pairing.
+  assert.ok(!assets.ownerTheme.startsWith('/api/'))
+})
+
+test("the owner's folder follows XDG_DATA_HOME", () => {
+  const data = path.join(os.tmpdir(), 'data')
+  assert.equal(ownerDir({ XDG_DATA_HOME: data }), path.join(data, 'gusta/hyper/owner'))
+  for (const env of [{}, { XDG_DATA_HOME: 'relative' }]) assert.equal(ownerDir(env), path.join(os.homedir(), '.local/share/gusta/hyper/owner'))
 })
 
 // Stands in for http.request: records each request and answers with `reply(options)`.

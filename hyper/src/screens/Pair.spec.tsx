@@ -17,6 +17,7 @@ it('shows pairing first, reports a rejected code and enters home after success',
   const store = createStore({
     get: async <T,>(path: string) => (path === '/api/session' ? { paired: false } : []) as T,
     post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _id, _event, onState) => { onState('online'); return () => {}; },
   });
   const fillAndSubmit = async (code: string) => {

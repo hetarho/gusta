@@ -18,6 +18,15 @@ const HELP_EN = `gusta hyper — one always-on server for all your projects, use
   gusta hyper rooms                       Show the state of each project's room
   gusta hyper handover                    Hand a request to a project
   gusta hyper preview <start|stop|list>   Serve a branch preview
+  gusta hyper setup                       Set up this server step by step
+  gusta hyper request --kind <kind>       Ask the owner for administrator rights
+  gusta hyper rights                      List rights requests and record how they ended
+  gusta hyper containers                  Prepare containers for project work
+  gusta hyper domain                      Connect your own domain for previews
+  gusta hyper screens                     Check and list your own screens
+  gusta hyper owner                       Keep, drop or undo a change to your screens
+  gusta hyper upgrade                     Try a new GUSTA version beside this one
+  gusta hyper memory                      What the lobby remembers
 `
 
 const HELP_KO = `gusta hyper — 모든 프로젝트를 맡아 늘 켜 두고 휴대폰으로 쓰는 서버
@@ -33,6 +42,15 @@ const HELP_KO = `gusta hyper — 모든 프로젝트를 맡아 늘 켜 두고 �
   gusta hyper rooms                       프로젝트 방의 상태
   gusta hyper handover                    프로젝트에 요청 넘기기
   gusta hyper preview <start|stop|list>   브랜치 미리보기 열기
+  gusta hyper setup                       서버를 단계별로 설정
+  gusta hyper request --kind <kind>       소유자에게 관리자 권한 요청
+  gusta hyper rights                      권한 요청 조회·처리 결과 기록
+  gusta hyper containers                  프로젝트용 컨테이너 준비
+  gusta hyper domain                      미리보기에 내 도메인 연결
+  gusta hyper screens                     내가 더한 화면 검사·조회
+  gusta hyper owner                       화면 변경을 채택·버리기·되돌리기
+  gusta hyper upgrade                     새 GUSTA 버전을 나란히 띄워 확인
+  gusta hyper memory                      로비가 기억하는 내용
 `
 
 // Runs a command whose module may be missing from this build.
