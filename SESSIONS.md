@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T03:06Z | 2026-12-23T03:09Z | T054 | gusta-session-start-ownexpl-3100e4b5 | a3afcc68c59d | 838fd5afd1aaa383478014d7 |
+| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T03:06Z | 2026-12-23T03:09Z | - | gusta-session-start-ownexpl-3100e4b5 | a3afcc68c59d | 838fd5afd1aaa383478014d7 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -91,8 +91,10 @@ gusta-kind: sessions
 | T063 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T071 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T080 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
+| T054 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a3afcc68c59d | 2026-12-23T03:09Z |
 
 ## log
+- 261223 T054 done
 - 261223 T062 T063 T071 T080 integrated
 - 261223 planning conflict on the T054 split resolved by the start conversation: merged the plan branch, kept the split deps, bases at ARCH@13, plan-pushed
 - 261223 fix work: configure changes workers, reviewers and max-pending of a running group
@@ -112,4 +114,3 @@ gusta-kind: sessions
 - 261223 ARCH-18 r10 settles 84f216e7: project channel carries rights request, previews and account events; T099 and T073 unparked
 - 261223 gusta-create-task ARCH HYPER start
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
-- 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
