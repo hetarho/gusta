@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "tag": "notiui",
+  "branch": "gusta-session-start-notiui-baf50e2b",
+  "host": "srv2298706",
+  "report": "spec/reports/261223-notiui.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T145"
+  ],
+  "request": {
+    "digest": "067572e753d9ef7b",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
