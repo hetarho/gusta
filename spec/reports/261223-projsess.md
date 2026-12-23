@@ -8,6 +8,7 @@ gusta-kind: report
 - session -: cancelled (stop-file) · claude[default] (151291925e49)
 - planning T141 T142 T143 T144: completed · claude[default] (66b7b0675045)
 - task T141: completed · claude[default]/opus@medium (47c946fd00d9)
+- task T142: completed · claude[default]/sonnet@high (a68ef61fadec)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -147,6 +148,7 @@ gusta-kind: report
 ## checks
 - time: 2m — failed 2m/1, gate 0m, CI 0m, host 0m
 - review T141 (unit 2): approved by claude[default]/sonnet@max, 2 findings
+- review T142 (unit 3): approved by claude[default]/sonnet@high, 1 findings
 
 ## next
 - loop stopped: stop-file
