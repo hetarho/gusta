@@ -252,8 +252,8 @@
       "branch": "gusta-session-start-projsess-166cf124",
       "head": "0e7d7ff6b9f57799a53c643dc28f5d335da6b52d",
       "land": "main",
-      "status": "withdrawn",
-      "at": "2026-12-23T15:44:39.819Z",
+      "status": "working",
+      "at": "2026-12-23T15:45:52.262Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "stop-file"
