@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { isSendBlocked, type createStore, type State, type View } from '../app/store';
 import type { Room } from '../api/transport';
@@ -31,6 +31,14 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     const list = transcript.current;
     if (list && follow.current) list.scrollTop = list.scrollHeight;
   });
+  // The keyboard opening or the input box growing changes the height of the list without a new message.
+  useEffect(() => {
+    const list = transcript.current;
+    if (!list || !('ResizeObserver' in window)) return;
+    const observer = new ResizeObserver(() => { if (follow.current) list.scrollTop = list.scrollHeight; });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
   const blocked = state.connection !== 'online' || state.sending;
   const locked = room?.state === 'locked' || Boolean(conversation.run);
   const draft = state.drafts[view.stream] ?? '';
@@ -87,7 +95,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {rights && <RightsCards lang={lang} requests={rights.requests} online={state.connection === 'online'}
           answer={store.answerRights} />}
       </div>
-      <motion.div layout={!reduceMotion} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
+      {/* Only the change between the input box and the run band moves: a box that grows while typing must not stretch. */}
+      <motion.div layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
         {locked ? (
           <>
             {state.sendError && <p className="error" role="alert">

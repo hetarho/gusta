@@ -77,7 +77,9 @@ const alerts = () => [...app.host.querySelectorAll('.composer [role="alert"]')].
 
 it('shows chosen photos as thumbnails and sends them as attach frames before send{images}', async () => {
   await start();
+  expect(app.host.querySelector('.composer .attachments')).toBeNull();
   await pick([file('a.jpg', 20), file('b.png', 30, 'image/png')]);
+  expect(app.host.querySelector('.composer > .attachments')!.nextElementSibling!.tagName).toBe('TEXTAREA');
   expect(thumbnails().map((image) => image.getAttribute('src'))).toEqual([
     'data:image/jpeg;base64,image/jpeg:20', 'data:image/png;base64,image/png:30',
   ]);
@@ -87,6 +89,7 @@ it('shows chosen photos as thumbnails and sends them as attach frames before sen
     { type: 'attach', index: 1, mediaType: 'image/png', data: 'image/png:30' },
     { type: 'send', text: '', images: 2 },
   ]);
+  expect(app.host.querySelector('.composer .attachments')).toBeNull();
   expect(app.post.mock.calls.every(([path]) => path === '/api/rooms/sample/frame')).toBe(true);
   expect(thumbnails()).toEqual([]);
 });

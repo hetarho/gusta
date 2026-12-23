@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { PhotoIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 import type { Attachment, ImageIssue } from './image';
 
@@ -17,7 +18,9 @@ export function Thumbnails({ lang, images, remove }: {
       {images.map(({ mediaType, data }, index) => (
         <li key={`${index}-${data.length}`}>
           <img src={`data:${mediaType};base64,${data}`} alt={`${t(lang, 'image')} ${index + 1}`} />
-          <button type="button" aria-label={`${t(lang, 'removeImage')} ${index + 1}`} onClick={() => remove(index)}>×</button>
+          <button type="button" aria-label={`${t(lang, 'removeImage')} ${index + 1}`} onClick={() => remove(index)}>
+            <span aria-hidden="true">×</span>
+          </button>
         </li>
       ))}
     </ul>
@@ -33,7 +36,7 @@ export function AttachButton({ lang, add }: { lang: Language; add: (files: File[
         // The same photo can be picked again after it is removed.
         currentTarget.value = '';
       }} />
-      <button type="button" className="attach" onClick={() => input.current?.click()}>＋ {t(lang, 'attach')}</button>
+      <button type="button" className="tool" aria-label={t(lang, 'attach')} onClick={() => input.current?.click()}><PhotoIcon /></button>
     </>
   );
 }

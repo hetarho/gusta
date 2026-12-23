@@ -53,7 +53,7 @@ it('names the text, spacing and control sizes as tokens and widens the shell fro
   const sizes = {
     'text-body': '0.875rem', 'leading-body': '1.5', 'text-small': '0.75rem', 'text-title': '1rem', 'text-heading': '1.25rem',
     spacing: '0.25rem', 'size-header': '2.75rem', 'size-target': '2.25rem', 'size-icon': '1.125rem',
-    'space-bubble-y': '0.5rem', 'space-bubble-x': '0.75rem', 'space-tools': '0.25rem', measure: '68ch', 'shell-max': '430px',
+    'space-bubble-y': '0.5rem', 'space-bubble-x': '0.75rem', 'space-tools': '0.25rem', 'input-lines-max': '6', measure: '68ch', 'shell-max': '430px',
   };
   const block = theme.match(/@theme \{([^}]*)\}/)?.[1] ?? '';
   const stated = Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]));
@@ -87,4 +87,22 @@ it('caps message text by the line length and the shell by its width', () => {
   expect(rule('.message, .chat-card')).toContain('max-width: var(--measure)');
   expect(rule('.owner-message')).toContain('var(--measure)');
   expect(theme).toMatch(/\.shell \{\s*@apply [^;]*max-w-\(--shell-max\)/);
+});
+
+it('keeps the empty input box within 6rem and its tools at the token sizes', () => {
+  const rem = (name: string) => Number(token(name)!.match(/^([\d.]+)rem$/)![1]);
+  const box = rule('.composer');
+  expect(box).toMatch(/ border border-edge .* p-\(--space-tools\);/);
+  expect(rule('.tool')).toContain(' size-(--size-target) ');
+  expect(rule('.tool-row')).toContain('gap-(--space-tools)');
+  expect(rule('.icon')).toContain('size-(--size-icon)');
+  expect(rule('.attachments button')).toContain('size-(--size-target)');
+  const field = theme.match(/\.composer textarea \{([^}]*)\}/)![1];
+  expect(field).toContain('border-0');
+  expect(field).toContain('padding-block: calc((var(--size-target) - var(--text-body) * var(--leading-body)) / 2);');
+  expect(field).toContain('max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--text-body) * var(--leading-body));');
+  // The padding makes one line exactly a tool high, if the text itself fits in that height.
+  expect(rem('text-body') * Number(token('leading-body'))).toBeLessThanOrEqual(rem('size-target'));
+  const border = 1 / 16;
+  expect(2 * rem('size-target') + 2 * rem('space-tools') + 2 * border).toBeLessThanOrEqual(6);
 });

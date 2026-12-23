@@ -5,7 +5,7 @@ import { App } from '../App';
 import { createStore } from '../app/store';
 import { HttpError, type HyperEvent, type RoomState, type Transport } from '../api/transport';
 import type { ChatFrame } from './reduce';
-import { mount } from '../test/harness';
+import { mount, roomView } from '../test/harness';
 
 const project = { id: 'sample', name: 'Sample project' };
 
@@ -151,7 +151,7 @@ it('keeps the draft, shows the 409 status and prevents another send in a busy ro
     });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('Review in progress');
     expect(host.querySelector('textarea')?.value).toBe('Keep this');
-    expect(host.querySelector<HTMLButtonElement>('.composer button')?.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('.composer [aria-label="Send"]')?.disabled).toBe(true);
     await act(async () => store.send(view));
     expect(post).toHaveBeenCalledOnce();
   });
@@ -166,8 +166,7 @@ it('interrupts active room and lobby turns', async () => {
       });
       const heading = [...host.querySelectorAll('h1')].find(({ textContent }) =>
         textContent === ('id' in view ? project.name : 'Lobby'))!;
-      const stop = heading.closest('.conversation')!.querySelector<HTMLButtonElement>('.composer button')!;
-      expect(stop.textContent).toBe('Stop');
+      const stop = heading.closest('.conversation')!.querySelector<HTMLButtonElement>('.composer [aria-label="Stop"]')!;
       await act(async () => stop.click());
     }
     expect(post.mock.calls).toEqual([
@@ -229,7 +228,7 @@ it.each(['question', 'stopped'] as const)('allows a send in a %s room', async (r
       store.editDraft(view.stream, text);
     });
     expect(host.querySelector('.conversation-heading p')?.textContent).toBe(status);
-    const send = host.querySelector<HTMLButtonElement>('.composer button')!;
+    const send = host.querySelector<HTMLButtonElement>('.composer [aria-label="Send"]')!;
     expect(send.disabled).toBe(false);
     await act(async () => send.click());
     expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text });
@@ -354,7 +353,7 @@ it('says that a dev page is view only and disables every control that reaches a 
     await view.frame({ type: 'start', text: 'Request' }, 'lobby');
     const lobby = [...view.host.querySelectorAll('h1')].find(({ textContent }) => textContent === 'Lobby')!.closest('.conversation')!;
     expect(lobby.querySelector('.conversation-heading')!.textContent).toContain('GUSTA 1.2.0 · 1.3.0 is available');
-    expect(lobby.querySelector('.composer button')!.matches(':disabled')).toBe(true);
+    expect(lobby.querySelector('.composer [aria-label="Stop"]')!.matches(':disabled')).toBe(true);
     expect(lobby.querySelector('.notice-list button')!.matches(':disabled')).toBe(false);
 
     await view.open({ stream: 'screen:status', screen: 'owner', screenId: 'status' });
@@ -363,4 +362,111 @@ it('says that a dev page is view only and disables every control that reaches a 
   } finally {
     await view.unmount();
   }
+});
+
+const tools = (host: HTMLElement) => [...host.querySelectorAll('.composer .tool-row button')].map((element) => element.getAttribute('aria-label'));
+
+it('keeps the photo icon and the send button of the one input box in place in every state', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    const box = app.host.querySelector('.composer')!;
+    expect([...box.children].map(({ tagName, className }) => className || tagName)).toEqual(['TEXTAREA', 'tool-row']);
+    const field = box.querySelector('textarea')!;
+    expect(box.querySelector('label')).toBeNull();
+    expect([field.rows, field.placeholder, field.getAttribute('aria-label')]).toEqual([1, 'Message', 'Message']);
+    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(2);
+
+    expect(tools(app.host)).toEqual(['Attach photos', 'Send']);
+    expect(app.button('Send')!.disabled).toBe(true);
+    await app.type('#draft', 'Hello');
+    expect(tools(app.host)).toEqual(['Attach photos', 'Send']);
+    expect(app.button('Send')!.disabled).toBe(false);
+    await app.frame({ type: 'start', text: 'Hello' });
+    expect(tools(app.host)).toEqual(['Attach photos', 'Stop']);
+    expect(app.button('Stop')!.disabled).toBe(false);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('makes the text field as high as its text and one line again after a send', async () => {
+  const app = await mount();
+  // One line is 36 px and each further line adds 21 px. theme.spec.ts checks the cap in the stylesheet.
+  const height = vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+    .mockImplementation(function (this: HTMLTextAreaElement) { return 36 + 21 * (this.value.split('\n').length - 1); });
+  try {
+    await app.open();
+    const field = app.host.querySelector('textarea')!;
+    expect(field.style.height).toBe('36px');
+    await app.type('#draft', 'One\ntwo\nthree');
+    expect(field.style.height).toBe('78px');
+    await app.type('#draft', 'One\ntwo');
+    expect(field.style.height).toBe('57px');
+    await app.click('Send');
+    expect(field.value).toBe('');
+    expect(field.style.height).toBe('36px');
+  } finally {
+    height.mockRestore();
+    await app.unmount();
+  }
+});
+
+it.each([
+  ['a keyboard', false, {}, true],
+  ['a keyboard with Shift', false, { shiftKey: true }, false],
+  ['a composition', false, { isComposing: true }, false],
+  ['a composition that Safari just ended', false, { keyCode: 229 }, false],
+  ['a touch device', true, {}, false],
+])('handles Enter from %s', async (_name, coarse, init, sends) => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.type('#draft', 'Hello');
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' && coarse }));
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+    await act(async () => app.host.querySelector('textarea')!.dispatchEvent(enter));
+    // An Enter the client leaves alone breaks the line in the browser.
+    expect(enter.defaultPrevented).toBe(sends);
+    expect(app.frames()).toEqual(sends ? [{ type: 'send', text: 'Hello' }] : []);
+    if (!sends) {
+      await app.click('Send');
+      expect(app.frames()).toEqual([{ type: 'send', text: 'Hello' }]);
+    }
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('keeps the newest message in view when the height of the conversation changes', async () => {
+  const observed = new Map<Element, () => void>();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private changed: () => void) {}
+    observe(element: Element) { observed.set(element, this.changed); }
+    unobserve(element: Element) { observed.delete(element); }
+    disconnect() { for (const [element, changed] of observed) if (changed === this.changed) observed.delete(element); }
+  });
+  const app = await mount();
+  try {
+    await app.open(roomView);
+    const scroll = app.host.querySelector<HTMLElement>('.chat-scroll')!;
+    let shown = 600;
+    Object.defineProperties(scroll, { scrollHeight: { value: 1600 }, clientHeight: { get: () => shown } });
+    const scrollTo = (top: number) => act(async () => {
+      scroll.scrollTop = top;
+      scroll.dispatchEvent(new Event('scroll'));
+    });
+    await scrollTo(1000);
+    shown = 300;
+    await act(async () => observed.get(scroll)!());
+    expect(scroll.scrollTop).toBe(1600);
+    await scrollTo(200);
+    shown = 250;
+    await act(async () => observed.get(scroll)!());
+    expect(scroll.scrollTop).toBe(200);
+    await app.open({ stream: 'lobby' });
+  } finally {
+    await app.unmount();
+  }
+  expect(observed.size).toBe(0);
 });

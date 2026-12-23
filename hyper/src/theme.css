@@ -74,6 +74,7 @@
   --space-bubble-y: 0.5rem;
   --space-bubble-x: 0.75rem;
   --space-tools: 0.25rem;
+  --input-lines-max: 6;
   --measure: 68ch;
   --shell-max: 430px;
 }
@@ -113,7 +114,7 @@
   .chevron { @apply text-muted; font-size: var(--size-icon); line-height: 1; }
   .pair-panel { @apply m-auto w-full max-w-sm space-y-3 px-6 py-8; }
   .pair-panel form { @apply mt-6 flex flex-col gap-2; }
-  .pair-panel > p, .composer label { @apply text-small text-muted; }
+  .pair-panel > p { @apply text-small text-muted; }
   .primary { @apply rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-45; }
   .banner { @apply border-b border-edge px-5 py-2 text-small text-accent; }
   .error { @apply text-small text-warning; }
@@ -123,9 +124,23 @@
   .conversation-heading button { @apply w-(--size-target) rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
   .conversation-heading h1 { @apply text-title leading-tight; }
   .conversation-heading p { @apply text-small leading-tight text-muted; }
-  .composer { @apply mt-auto space-y-2 border-t border-edge p-3; }
-  .composer > div { @apply flex items-end gap-2; }
-  .composer textarea { @apply min-w-0 flex-1 resize-y; }
+  /* The corners follow the round send button at the padding's distance. */
+  .composer { @apply mx-3 mb-2 border border-edge bg-canvas p-(--space-tools); border-radius: calc(var(--size-target) / 2 + var(--space-tools)); }
+  .composer:has(textarea:focus-visible) { outline: 2px solid var(--color-accent); }
+  .composer > p { @apply px-2 py-1 text-small; }
+  /* One line is as high as a tool. The field grows to --input-lines-max lines and then scrolls. */
+  .composer textarea {
+    @apply block w-full resize-none overflow-y-auto border-0 bg-transparent px-2;
+    outline: none;
+    padding-block: calc((var(--size-target) - var(--text-body) * var(--leading-body)) / 2);
+    max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--text-body) * var(--leading-body));
+  }
+  .composer textarea::placeholder { @apply text-muted; }
+  .tool-row { @apply flex items-center gap-(--space-tools); }
+  .tool { @apply grid size-(--size-target) shrink-0 place-items-center rounded-full text-accent hover:bg-raised disabled:opacity-45; }
+  .tool-send { @apply bg-accent text-on-accent hover:bg-accent; }
+  .tool-status { @apply min-w-0 flex-1 truncate text-small text-muted; }
+  .icon { @apply size-(--size-icon); }
 }
 
 @layer components {
@@ -159,11 +174,13 @@
 
 @layer components {
   .home-actions { @apply mt-3 flex gap-2; }
-  .home-actions button, .composer .attach { @apply rounded-lg border border-edge px-3 text-small text-accent hover:bg-raised; }
-  .attachments { @apply flex flex-wrap gap-2; }
-  .attachments li { @apply relative size-20; }
+  .home-actions button { @apply rounded-lg border border-edge px-3 text-small text-accent hover:bg-raised; }
+  .attachments { @apply flex flex-wrap gap-(--space-tools) p-1; }
+  .attachments li { @apply relative; width: calc(var(--size-target) + var(--space-tools)); aspect-ratio: 1; }
   .attachments img { @apply size-full rounded-lg border border-edge object-cover; }
-  .attachments button { @apply absolute top-0 right-0 grid w-(--size-target) place-items-center rounded-lg bg-canvas/80; font-size: var(--size-icon); }
+  /* The pressing area covers most of the preview and only its corner is drawn. */
+  .attachments button { @apply absolute top-0 right-0 flex size-(--size-target) items-start justify-end; }
+  .attachments button span { @apply grid size-(--size-icon) place-items-center rounded-full bg-canvas/80 leading-none; }
   .chat-actions button[aria-pressed] { @apply border border-edge; }
   .chat-actions button[aria-pressed="true"] { @apply border-accent text-accent; }
   .preview-row { @apply space-y-1; }
