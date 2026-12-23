@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T03:47:31.860Z",
-  "sourceCommit": "59f82748577fb3a357b9c22fec76babc2dd64a6a",
+  "snapshotAt": "2026-12-23T03:52:23.880Z",
+  "sourceCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -108,12 +108,12 @@
   },
   "summary": {
     "total": 43,
-    "completed": 20,
-    "remaining": 23,
+    "completed": 21,
+    "remaining": 22,
     "running": 0,
     "review": 7,
     "blocked": 0,
-    "unassigned": 16
+    "unassigned": 15
   },
   "tasks": [
     {
@@ -123,7 +123,7 @@
         "T098"
       ],
       "lane": "hyper-setup",
-      "status": "reviewing"
+      "status": "approved"
     },
     {
       "id": "T057",
@@ -132,7 +132,7 @@
         "T056"
       ],
       "lane": "hyper-setup",
-      "status": "reviewing"
+      "status": "approved"
     },
     {
       "id": "T059",
@@ -144,7 +144,7 @@
         "T055",
         "T058"
       ],
-      "status": "todo"
+      "status": "reviewing"
     },
     {
       "id": "T060",
@@ -217,16 +217,6 @@
         "T066"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T079",
-      "title": "Connect and disconnect the preview domain: command and control routes",
-      "dep": [
-        "T053",
-        "T077",
-        "T078"
-      ],
-      "status": "reviewing"
     },
     {
       "id": "T084",
@@ -327,7 +317,7 @@
       "title": "Private network client: status, join link and HTTPS in front of the control ports",
       "dep": [],
       "lane": "hyper-setup",
-      "status": "reviewing"
+      "status": "approved"
     },
     {
       "id": "T099",
@@ -633,8 +623,8 @@
         "d72d3851-ed37-4fd0-ad4b-aaa5b3dda4e0/worker-1",
         "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1"
       ],
-      "status": "reviewing",
-      "reason": null,
+      "status": "approved",
+      "reason": "검증 실패: set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
       "createdAt": "2026-12-23T01:40:53.193Z",
       "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
       "verifiedCommit": "82dd820ce981191c8d2136601339e0d00ac90aca",
@@ -659,17 +649,45 @@
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T03:40:05.176Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T03:40:05.176Z",
+        "finishedAt": "2026-12-23T03:49:37.946Z",
+        "error": null,
+        "summary": "82dd820을 1066214 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 4건은 선택 개선(P3)입니다.\n\n직전 리뷰의 P2는 고쳐졌습니다. 넘겨받는 doctor는 /srv/gusta에서 실행되고, 그 cwd를 단위 테스트가 확인합니다. 결과에 남긴 open review notes는 alpha 단계에서 통합을 막지 않는다고 봤습니다. 범위 밖으로 표시된 파일은 T057 touches에 올라 있습니다.\n\n검증 범위: 워커 기록(단위 테스트 47개, lint 통과)을 확인했고 테스트는 다시 돌리지 않았습니다. lint는 다시 실행해 통과했고, 처음 두 P3는 파일을 바꾸지 않는 재현으로 확인했습니다. E2E와 실제 useradd·sudo·runuser·Tailscale은 실행하지 않았습니다. integration에서 실패했던 E2E의 서비스 목록 단언은 실패 로그의 실제 값에 맞게 고쳐졌지만, 실행 확인은 없습니다. 최종 관문은 코디네이터 호스트에 남깁니다.\n\n코디네이터 확인: T064·T073이 들어오기 전까지 Linux에서 start는 항상 거절됩니다. serve는 전용 사용자가 없는 기기에서 root가 아닌 계정이 GUSTA_HYPER_DEV=1로 실행할 때만 됩니다. 이 상태로는 배포하지 않기를 권합니다. 개발 실행 선언, hyper-hosts 이름 확인, 이전 서버를 옮기지 않는 것 같은 autopilot 결정은 소유자 확인을 기다립니다."
       },
       "review": {
         "id": "b7a34529-e439-4c9e-830e-cd4c0f16a980",
         "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "82dd820을 1066214 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 4건은 선택 개선(P3)입니다.\n\n직전 리뷰의 P2는 고쳐졌습니다. 넘겨받는 doctor는 /srv/gusta에서 실행되고, 그 cwd를 단위 테스트가 확인합니다. 결과에 남긴 open review notes는 alpha 단계에서 통합을 막지 않는다고 봤습니다. 범위 밖으로 표시된 파일은 T057 touches에 올라 있습니다.\n\n검증 범위: 워커 기록(단위 테스트 47개, lint 통과)을 확인했고 테스트는 다시 돌리지 않았습니다. lint는 다시 실행해 통과했고, 처음 두 P3는 파일을 바꾸지 않는 재현으로 확인했습니다. E2E와 실제 useradd·sudo·runuser·Tailscale은 실행하지 않았습니다. integration에서 실패했던 E2E의 서비스 목록 단언은 실패 로그의 실제 값에 맞게 고쳐졌지만, 실행 확인은 없습니다. 최종 관문은 코디네이터 호스트에 남깁니다.\n\n코디네이터 확인: T064·T073이 들어오기 전까지 Linux에서 start는 항상 거절됩니다. serve는 전용 사용자가 없는 기기에서 root가 아닌 계정이 GUSTA_HYPER_DEV=1로 실행할 때만 됩니다. 이 상태로는 배포하지 않기를 권합니다. 개발 실행 선언, hyper-hosts 이름 확인, 이전 서버를 옮기지 않는 것 같은 autopilot 결정은 소유자 확인을 기다립니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T057: src/hyper-service.mjs:29, src/hyper-doctor.mjs:30",
+            "message": "직전 리뷰의 doctor와 같은 경로가 start에 남아 있습니다. start는 호출자의 폴더를 서비스 사용자에게 그대로 넘기고, 점검 명령도 그 폴더를 cwd로 띄웁니다. 재현: /root에 들어갈 수 없는 계정에서 inspect를 deps.root='/root'로 실행하면, '/'일 때와 달리 git·systemd·linger·containers가 ready에서 missing으로 바뀝니다. 지금은 T073 전까지 start가 점검 전에 거절됩니다. 또 그런 폴더에서는 root 행 때문에 어차피 실패하므로, 틀리는 것은 안내 내용뿐입니다(Git·Docker를 설치하라고 나옴). T073이 start를 열기 전에 넘길 때의 cwd를 HYPER_USERS.root로 정하거나(서버 루트 결정과 일치), 점검 명령을 서비스 사용자가 들어갈 수 있는 폴더에서 실행하고 테스트를 함께 고치세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T057: src/hyper-users.mjs:277",
+            "message": "gusta 계정이 있지만 GUSTA가 만든 것이 아니면, ensureUsers 실패 안내에 두 줄이 함께 나옵니다. 하나는 계정을 GUSTA에 맡기는 명령이고, 다른 하나는 '/home/gusta exists without GUSTA's user gusta. Move it away'입니다(가짜 러너로 확인). 계정을 맡기려는 소유자가 둘째 줄을 따르면 살아 있는 계정의 홈을 옮기게 됩니다. 계정 자체가 없을 때만 홈 충돌을 보고하고, 이 경우를 테스트에 더하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T057 (T070과의 통합): src/hyper-cli.mjs:60",
+            "message": "rights가 LOCAL_COMMANDS에 없습니다. 준비된 서버에서 소유자나 root가 `gusta hyper rights list`를 실행하면, 서버가 떠 있어도 실행 중이 아니라고 나옵니다. 서비스 사용자로 도는 로비 세션은 영향이 없고, 이전 라운드에도 선택 개선으로 남긴 항목입니다. `rights: {}`를 더하고 test/hyper-cli.test.mjs의 넘김 명령 목록에도 넣으면 됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T057 → T064 인계: src/hyper-users.mjs:224",
+            "message": "서버와 넘겨받은 명령은 서비스 사용자의 언어 설정을 씁니다. 그래서 `gusta language ko`를 쓰는 소유자도, 서비스 사용자에게 따로 설정하지 않으면 pair·doctor 출력 등이 영어가 됩니다. 첫 실행(T064)에서 소유자의 언어를 서비스 사용자에게 맞추거나, 넘길 때 전달하는 방법을 정하세요."
+          }
+        ],
         "commit": "82dd820ce981191c8d2136601339e0d00ac90aca",
         "baseCommit": "1066214d8c55181862041063b2d762ec5774b07f",
         "submissionId": "81898f9c-6418-4ef6-bfe0-daa2f503aad3",
-        "createdAt": "2026-12-23T03:40:04.832Z"
+        "createdAt": "2026-12-23T03:40:04.832Z",
+        "finishedAt": "2026-12-23T03:49:37.893Z"
       },
       "reviewHistory": [
         {
@@ -2307,39 +2325,93 @@
       "reason": null,
       "createdAt": "2026-12-23T03:12:28.343Z",
       "startCommit": "4d100cf47d68a6b2a7763cf03eb92bf9544fbbbb",
-      "verifiedCommit": "4554e615e7303ea72581e81c4ce96bbda04d8e85",
-      "submittedBase": "59f82748577fb3a357b9c22fec76babc2dd64a6a",
-      "submissionId": "71db7164-40ba-4198-8f61-e29514b05c62",
-      "submittedAt": "2026-12-23T03:46:04.234Z",
+      "verifiedCommit": "c0c6c79966345ae87653d48a141822f34b057971",
+      "submittedBase": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+      "submissionId": "46c0d686-73f0-47b9-88d8-43d897bad6ec",
+      "submittedAt": "2026-12-23T03:50:16.148Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "1092 changed lines (limit 300)",
-          "outside touches: src/toolkit-manifest.mjs",
+          "1123 changed lines (limit 300)",
+          "outside touches: src/toolkit-manifest.mjs test/hyper-e2e.test.mjs",
+          "reworked after a review or integration failure",
           "autopilot decisions awaiting the owner"
         ],
-        "lines": 1092,
-        "files": 13
+        "lines": 1123,
+        "files": 14
       },
       "dispatch": {
-        "id": "d1547263-f44f-48c6-ad8a-4cdd2d524ff9",
+        "id": "dc611e0e-cd89-4970-ad07-df1f137d366c",
         "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
         "role": "reviewer",
-        "slot": 3,
+        "slot": 1,
         "provider": "claude",
         "model": "sonnet",
         "status": "running",
-        "startedAt": "2026-12-23T03:46:06.005Z"
+        "startedAt": "2026-12-23T03:50:17.949Z"
       },
       "review": {
-        "id": "5028f1a5-372c-4a41-8025-c7b689f1da83",
-        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-3",
+        "id": "10f0aee1-2d95-4501-8503-27b5b290a6ef",
+        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
         "status": "reviewing",
-        "commit": "4554e615e7303ea72581e81c4ce96bbda04d8e85",
-        "baseCommit": "59f82748577fb3a357b9c22fec76babc2dd64a6a",
-        "submissionId": "71db7164-40ba-4198-8f61-e29514b05c62",
-        "createdAt": "2026-12-23T03:46:05.610Z"
+        "commit": "c0c6c79966345ae87653d48a141822f34b057971",
+        "baseCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+        "submissionId": "46c0d686-73f0-47b9-88d8-43d897bad6ec",
+        "createdAt": "2026-12-23T03:50:17.544Z"
       },
+      "reviewHistory": [
+        {
+          "id": "5028f1a5-372c-4a41-8025-c7b689f1da83",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-3",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 4554e61(T084·T085·T093)은 수정이 필요합니다. P2가 3건입니다.\n\n- 소유자 폴더의 첫 초기화가 중간에 끊기면 서버가 다시 뜨지 않습니다.\n- `additions.json`이 깨지면 `drop`으로 되돌릴 수 없습니다.\n- 기존 `test/hyper-e2e.test.mjs`가 이 변경 뒤로 실제 홈에 소유자 저장소를 만듭니다.\n\n코드, 태스크, SSOT를 읽어 확인했습니다. 테스트는 직접 실행하지 않았고 위 결함도 실행해 재현하지 않았습니다. 워커 근거는 T084 6건, T085 104건, T093 236건 통과입니다. 전체 검사, `gusta check`, 패키징, `hyper-e2e`는 워커도 실행하지 않았으며 호스트의 최종 관문에 남아 있습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T084 src/hyper-owner.mjs:51-68",
+              "message": "첫 초기화를 마쳤는지를 `.git` 존재로 판단합니다. `git init` 뒤, `refs/gusta/prod`를 만들기 전에 끊기면(프로세스 종료, 디스크 부족, commit 실패) 다음부터는 초기화를 건너뛰고 `The owner repository has no prod commit`을 던집니다. owner·memory 서비스가 create에서 실패하므로 `gusta hyper` 서버 전체가 뜨지 않고, 손으로 `.git`을 지워야 풀립니다. 서버와 CLI가 처음에 동시에 열어도 늦은 쪽이 같은 오류를 만날 수 있습니다.\n재현: 빈 폴더에서 `git init`만 한 뒤 `openOwner({dir})`를 호출합니다.\n수정: prod ref가 없으면 남은 초기화 단계를 이어서 수행하고, 이 경우의 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T084 src/hyper-owner.mjs:242-249 (drop)",
+              "message": "`drop`은 먼저 작업 트리의 `additions.json`을 파싱하고 `removeAddition`으로 항목을 지웁니다. 후보의 `additions.json`이 잘못된 JSON이거나, 어떤 항목에 `files`가 없거나 허용되지 않는 경로가 있으면 여기서 예외가 납니다. 그러면 theme·screens·additions가 하나도 복원되지 않습니다. 되돌리기가 필요한 상태에서 되돌리기가 실패하므로 acceptance 3에 어긋납니다. 이 파일은 관리자 에이전트가 직접 고칠 수 있습니다.\n재현: `additions.json`에 `{`를 쓰고 `drop()`을 호출합니다.\n수정: 뒤의 루프가 이미 prod의 `additions.json`을 덮어쓰고 prod에 없는 파일을 지우므로, 앞의 `old`/`removeAddition` 루프는 필요 없습니다. 루프를 없애고 깨진 후보를 `drop`하는 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T085 test/hyper-e2e.test.mjs:39 (이번 diff에서 바뀌지 않은 파일)",
+              "message": "`machine()`은 `XDG_CONFIG_HOME`·`XDG_STATE_HOME`만 격리합니다. 이 테스트는 실제 서비스를 로드해 서버를 띄우므로(`serve()`와 `gusta hyper serve` 자식 프로세스), 이 lane부터는 owner·memory 서비스가 실제 `~/.local/share/gusta/hyper/owner`를 만들고 chmod합니다. 호스트 최종 관문의 전체 검사가 이 파일을 실행합니다. 그 기기에 hyper 서버가 있으면 테스트가 실제 소유자 폴더를 열고, 결과도 그 폴더 상태에 좌우됩니다. 워커가 result limits에 적었지만 touches 밖이라 고치지 않았습니다.\n수정: `saved` 목록에 `XDG_DATA_HOME`을 더하고(필요하면 touches 확장) 이 파일을 한 번 실행해 통과를 확인하세요. 이 lane의 lobby·server 변경은 이 파일로 검증된 적이 없습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T084/T085 src/hyper-owner.mjs:117-160 (additionsOf, read)",
+              "message": "`additions.json`이 깨지면 `read` 전체가 예외를 내서 theme.css, screens, additions가 모두 500이 됩니다. `commitCandidate`는 검사하지 않으므로 이 상태가 prod로 올라갈 수도 있습니다. theme·screen처럼 `skipped`로 돌려주거나 승격 전에 거절하는 것을 검토하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T085 src/hyper-owner-view.mjs:52-53",
+              "message": "거절된 `theme.json`은 빈 스타일시트만 내고 로비 알림이 없습니다. 토큰 하나가 틀려도 테마 전체가 조용히 사라집니다. 현재 acceptance 위반은 아니며 후속 태스크 후보입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T093 src/hyper-memory.mjs:23, 45-55, 93-99",
+              "message": "기획 판단이 필요해 소유자에게 넘길 항목입니다. 두 가지 모두 result limits에 적혀 있습니다.\n- 접두어 없는 API 토큰, `password: hunter2` 같은 짧은 비밀번호는 저장됩니다(ARCH-20 `An entry never holds a credential`).\n- 삭제한 항목은 소유자 저장소의 Git 이력에 본문이 남습니다(acceptance의 `removes one for good`). 검사를 통과한 비밀 값은 삭제해도 지워지지 않습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T084 관련 후속: src/hyper-service.mjs:50 (touches 밖)",
+              "message": "서비스 유닛은 `PATH`·`XDG_CONFIG_HOME`·`XDG_STATE_HOME`만 넘기고 `XDG_DATA_HOME`은 넘기지 않습니다. 이 변수를 설정한 기기에서는 `gusta hyper start`로 띄운 서버와 터미널의 `gusta hyper screens` 명령이 서로 다른 소유자 폴더를 쓰게 됩니다."
+            }
+          ],
+          "commit": "4554e615e7303ea72581e81c4ce96bbda04d8e85",
+          "baseCommit": "59f82748577fb3a357b9c22fec76babc2dd64a6a",
+          "submissionId": "71db7164-40ba-4198-8f61-e29514b05c62",
+          "createdAt": "2026-12-23T03:46:05.610Z",
+          "finishedAt": "2026-12-23T03:48:56.112Z",
+          "invalidatedAt": "2026-12-23T03:48:56.244Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T084",
@@ -2367,13 +2439,13 @@
         },
         {
           "taskId": "T093",
-          "commit": "4554e615e7303ea72581e81c4ce96bbda04d8e85",
-          "at": "2026-12-23T03:46:04.106Z",
+          "commit": "c0c6c79966345ae87653d48a141822f34b057971",
+          "at": "2026-12-23T03:50:16.042Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-23T03:46:03.845Z",
-              "finishedAt": "2026-12-23T03:46:04.004Z"
+              "startedAt": "2026-12-23T03:50:15.772Z",
+              "finishedAt": "2026-12-23T03:50:15.950Z"
             }
           ]
         }
@@ -2381,8 +2453,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-23T03:46:03.845Z",
-          "finishedAt": "2026-12-23T03:46:04.004Z"
+          "startedAt": "2026-12-23T03:50:15.772Z",
+          "finishedAt": "2026-12-23T03:50:15.950Z"
         }
       ]
     },
@@ -2565,6 +2637,8 @@
       "submittedBase": "59f82748577fb3a357b9c22fec76babc2dd64a6a",
       "submissionId": "c7447347-b64c-46b0-bbb1-5c198f3f4b05",
       "submittedAt": "2026-12-23T03:46:07.455Z",
+      "integratedCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+      "integratedAt": "2026-12-23T03:47:47.781Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2670,6 +2744,13 @@
           "startedAt": "2026-12-23T03:46:07.077Z",
           "finishedAt": "2026-12-23T03:46:07.240Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T03:47:32.306Z",
+          "finishedAt": "2026-12-23T03:47:47.506Z"
+        }
       ]
     },
     {
@@ -2686,7 +2767,7 @@
         "d72d3851-ed37-4fd0-ad4b-aaa5b3dda4e0/worker-4",
         "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-4"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-23T03:36:21.029Z",
       "startCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c",
@@ -2710,17 +2791,40 @@
         "slot": 2,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T03:43:50.143Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T03:43:50.143Z",
+        "finishedAt": "2026-12-23T03:52:23.219Z",
+        "error": null,
+        "summary": "T079(92de73f)을 승인합니다. 이제 웹 라우트와 `gusta hyper domain`으로 모델 호출 없이 미리보기 도메인을 연결하고 해제할 수 있습니다. 단계 순서, 실패 시 되돌리기, 토큰을 0600 파일에만 두는 것, 해제 뒤 옛 공개 이름 거절, 재시작 없는 listener 전환이 수용 조건에 맞습니다. alpha 기준의 P1/P2 결함은 찾지 못했습니다. 아래 P3 3건은 통합을 막지 않으며, NAT 서버를 지원할지는 소유자 판단이 필요합니다. 테스트는 다시 실행하지 않고 코드, 테스트 내용, 작업자 증거를 확인했습니다. 추가 재현은 메모리 fake로만 했습니다. 실제 Cloudflare·Caddy·443·인증서는 검증되지 않았습니다. 참고(미검증, 이번 diff 밖): 프록시가 모든 인터페이스의 443을 쓰므로, T098의 `tailscale serve`도 443을 쓰면 겹칠 수 있습니다."
       },
       "review": {
         "id": "980abc99-b9d7-4815-b61c-cf4158f6a9f5",
         "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-2",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T079(92de73f)을 승인합니다. 이제 웹 라우트와 `gusta hyper domain`으로 모델 호출 없이 미리보기 도메인을 연결하고 해제할 수 있습니다. 단계 순서, 실패 시 되돌리기, 토큰을 0600 파일에만 두는 것, 해제 뒤 옛 공개 이름 거절, 재시작 없는 listener 전환이 수용 조건에 맞습니다. alpha 기준의 P1/P2 결함은 찾지 못했습니다. 아래 P3 3건은 통합을 막지 않으며, NAT 서버를 지원할지는 소유자 판단이 필요합니다. 테스트는 다시 실행하지 않고 코드, 테스트 내용, 작업자 증거를 확인했습니다. 추가 재현은 메모리 fake로만 했습니다. 실제 Cloudflare·Caddy·443·인증서는 검증되지 않았습니다. 참고(미검증, 이번 diff 밖): 프록시가 모든 인터페이스의 443을 쓰므로, T098의 `tailscale serve`도 443을 쓰면 겹칠 수 있습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/hyper-domain.mjs:199-219 (T079)",
+            "message": "해제 중 record나 proxy 단계가 실패해도 뒤 단계의 `done`이 마지막 이벤트가 됩니다. 이미 합쳐진 웹(T080)은 마지막 이벤트의 단계와 이유만 보여 주며, 서버가 실패 단계를 마지막에 보낸다고 전제합니다. 재현: removeWildcard를 실패시키면 웹 진행 상태가 `step: token`, 이유 없음이 됩니다. 그래서 'DNS 레코드 *.<base>를 직접 지우세요' 안내를 웹에서 볼 수 없고 CLI에만 나옵니다(HYPER-13). 수정: 실패가 있으면 끝에 실패 단계와 이유를 다시 report하고, 마지막 이벤트를 확인하는 테스트를 더하세요. 이 상태는 base가 `-`라 웹에 Disconnect 버튼도 없어, 재시도는 CLI로만 됩니다(웹 후속)."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-domain.mjs:34-38 (T079)",
+            "message": "공개 주소를 서버의 네트워크 인터페이스에서만 찾습니다. 1:1 NAT 클라우드(AWS EC2·Lightsail, GCE, Azure, Oracle 등)는 인터페이스에 사설 IPv4만 있어 `address` 단계에서 실패하고 수동 설정 안내로 끝납니다. NAT IPv4에 공인 IPv6이 함께 있으면 AAAA만 만들고 `connected`가 되어, IPv4만 쓰는 방문자는 열 수 없습니다. T076이 주소를 알아내는 방법을 정하지 않아 생긴 기획 공백이며, 조정 브랜치 inbox에는 이 선택의 기록이 없습니다. `vibe inbox add`(ARCH-21)로 소유자에게 넘기세요. 후보는 클라우드 메타데이터 조회, Cloudflare에 주소 묻기(DNS API 호출과 A 레코드로 이미 서버 주소가 전달됨), 소유자 직접 입력입니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-domain.mjs:164-167, 204-206 (T079)",
+            "message": "드문 경로 2건입니다. (a) 연결 뒤 `gusta config set --global hyper-preview-base -`를 실행하고 disconnect하면 base 단계를 건너뜁니다. 상태는 `none`인데 listener는 옛 공개 base를 유지해, 서버를 다시 시작할 때까지 사설망 미리보기가 열리지 않습니다(메모리 재현). `before.base === '-'`일 때도 `rebase('-')`를 호출하세요. (b) `settings.write`는 파일을 쓴 뒤 검증에서 throw할 수 있습니다(서버 실행 중에 전역 SETTINGS의 다른 값이 잘못된 경우). 이 write는 복구용 `try` 밖이라 새 base가 남아 '이전 base 유지' 수용 조건과 어긋납니다. write도 `try` 안에 넣으세요."
+          }
+        ],
         "commit": "92de73f68ce029e7918a293d989625734541a6ba",
         "baseCommit": "1066214d8c55181862041063b2d762ec5774b07f",
         "submissionId": "0868ccf3-a386-4cc6-a759-e9a7ca3884b3",
-        "createdAt": "2026-12-23T03:43:49.733Z"
+        "createdAt": "2026-12-23T03:43:49.733Z",
+        "finishedAt": "2026-12-23T03:52:23.166Z"
       },
       "steps": [
         {
@@ -2741,6 +2845,75 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T03:43:47.804Z",
           "finishedAt": "2026-12-23T03:43:47.984Z"
+        }
+      ]
+    },
+    {
+      "id": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "group": "owncloud",
+      "taskId": "T059",
+      "tasks": [
+        "T059"
+      ],
+      "lane": null,
+      "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1",
+      "contributors": [
+        "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1"
+      ],
+      "status": "reviewing",
+      "reason": null,
+      "createdAt": "2026-12-23T03:47:50.296Z",
+      "startCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+      "verifiedCommit": "fb585f5029e1a02c6283d577ddefa5e002942bd1",
+      "submittedBase": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+      "submissionId": "ba2e72f0-d09c-4a70-9737-b96b8b930e3f",
+      "submittedAt": "2026-12-23T03:51:52.578Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "493 changed lines (limit 300)"
+        ],
+        "lines": 493,
+        "files": 3
+      },
+      "dispatch": {
+        "id": "a6e31c62-dbb6-4e6b-8dc1-4830f5b94fb1",
+        "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+        "role": "reviewer",
+        "slot": 3,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "startedAt": "2026-12-23T03:51:54.510Z"
+      },
+      "review": {
+        "id": "07df50ce-d4af-4ce3-b569-1831728d3262",
+        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-3",
+        "status": "reviewing",
+        "commit": "fb585f5029e1a02c6283d577ddefa5e002942bd1",
+        "baseCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+        "submissionId": "ba2e72f0-d09c-4a70-9737-b96b8b930e3f",
+        "createdAt": "2026-12-23T03:51:54.110Z"
+      },
+      "steps": [
+        {
+          "taskId": "T059",
+          "commit": "fb585f5029e1a02c6283d577ddefa5e002942bd1",
+          "at": "2026-12-23T03:51:52.477Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T03:51:52.221Z",
+              "finishedAt": "2026-12-23T03:51:52.389Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T03:51:52.221Z",
+          "finishedAt": "2026-12-23T03:51:52.389Z"
         }
       ]
     }
@@ -28317,6 +28490,968 @@
       "group": "owncloud",
       "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
       "taskId": "T058",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 838,
+      "at": "2026-12-23T03:47:47.590Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T03:47:32.306Z",
+            "finishedAt": "2026-12-23T03:47:47.506Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 839,
+      "at": "2026-12-23T03:47:47.781Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+        "integratedAt": "2026-12-23T03:47:47.781Z"
+      }
+    },
+    {
+      "sequence": 840,
+      "at": "2026-12-23T03:47:50.296Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+        "group": "owncloud",
+        "taskId": "T059",
+        "tasks": [
+          "T059"
+        ],
+        "lane": null,
+        "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1",
+        "contributors": [
+          "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T03:47:50.296Z",
+        "startCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1"
+      }
+    },
+    {
+      "sequence": 841,
+      "at": "2026-12-23T03:47:50.718Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 842,
+      "at": "2026-12-23T03:47:50.987Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c3c90027-b9ef-429a-9ee4-3aad89c5d2b8",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:47:50.987Z"
+        }
+      }
+    },
+    {
+      "sequence": 843,
+      "at": "2026-12-23T03:47:51.042Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c3c90027-b9ef-429a-9ee4-3aad89c5d2b8",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T03:47:50.987Z"
+        }
+      }
+    },
+    {
+      "sequence": 844,
+      "at": "2026-12-23T03:48:56.112Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "커밋 4554e61(T084·T085·T093)은 수정이 필요합니다. P2가 3건입니다.\n\n- 소유자 폴더의 첫 초기화가 중간에 끊기면 서버가 다시 뜨지 않습니다.\n- `additions.json`이 깨지면 `drop`으로 되돌릴 수 없습니다.\n- 기존 `test/hyper-e2e.test.mjs`가 이 변경 뒤로 실제 홈에 소유자 저장소를 만듭니다.\n\n코드, 태스크, SSOT를 읽어 확인했습니다. 테스트는 직접 실행하지 않았고 위 결함도 실행해 재현하지 않았습니다. 워커 근거는 T084 6건, T085 104건, T093 236건 통과입니다. 전체 검사, `gusta check`, 패키징, `hyper-e2e`는 워커도 실행하지 않았으며 호스트의 최종 관문에 남아 있습니다.",
+        "review": {
+          "id": "5028f1a5-372c-4a41-8025-c7b689f1da83",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-3",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 4554e61(T084·T085·T093)은 수정이 필요합니다. P2가 3건입니다.\n\n- 소유자 폴더의 첫 초기화가 중간에 끊기면 서버가 다시 뜨지 않습니다.\n- `additions.json`이 깨지면 `drop`으로 되돌릴 수 없습니다.\n- 기존 `test/hyper-e2e.test.mjs`가 이 변경 뒤로 실제 홈에 소유자 저장소를 만듭니다.\n\n코드, 태스크, SSOT를 읽어 확인했습니다. 테스트는 직접 실행하지 않았고 위 결함도 실행해 재현하지 않았습니다. 워커 근거는 T084 6건, T085 104건, T093 236건 통과입니다. 전체 검사, `gusta check`, 패키징, `hyper-e2e`는 워커도 실행하지 않았으며 호스트의 최종 관문에 남아 있습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T084 src/hyper-owner.mjs:51-68",
+              "message": "첫 초기화를 마쳤는지를 `.git` 존재로 판단합니다. `git init` 뒤, `refs/gusta/prod`를 만들기 전에 끊기면(프로세스 종료, 디스크 부족, commit 실패) 다음부터는 초기화를 건너뛰고 `The owner repository has no prod commit`을 던집니다. owner·memory 서비스가 create에서 실패하므로 `gusta hyper` 서버 전체가 뜨지 않고, 손으로 `.git`을 지워야 풀립니다. 서버와 CLI가 처음에 동시에 열어도 늦은 쪽이 같은 오류를 만날 수 있습니다.\n재현: 빈 폴더에서 `git init`만 한 뒤 `openOwner({dir})`를 호출합니다.\n수정: prod ref가 없으면 남은 초기화 단계를 이어서 수행하고, 이 경우의 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T084 src/hyper-owner.mjs:242-249 (drop)",
+              "message": "`drop`은 먼저 작업 트리의 `additions.json`을 파싱하고 `removeAddition`으로 항목을 지웁니다. 후보의 `additions.json`이 잘못된 JSON이거나, 어떤 항목에 `files`가 없거나 허용되지 않는 경로가 있으면 여기서 예외가 납니다. 그러면 theme·screens·additions가 하나도 복원되지 않습니다. 되돌리기가 필요한 상태에서 되돌리기가 실패하므로 acceptance 3에 어긋납니다. 이 파일은 관리자 에이전트가 직접 고칠 수 있습니다.\n재현: `additions.json`에 `{`를 쓰고 `drop()`을 호출합니다.\n수정: 뒤의 루프가 이미 prod의 `additions.json`을 덮어쓰고 prod에 없는 파일을 지우므로, 앞의 `old`/`removeAddition` 루프는 필요 없습니다. 루프를 없애고 깨진 후보를 `drop`하는 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T085 test/hyper-e2e.test.mjs:39 (이번 diff에서 바뀌지 않은 파일)",
+              "message": "`machine()`은 `XDG_CONFIG_HOME`·`XDG_STATE_HOME`만 격리합니다. 이 테스트는 실제 서비스를 로드해 서버를 띄우므로(`serve()`와 `gusta hyper serve` 자식 프로세스), 이 lane부터는 owner·memory 서비스가 실제 `~/.local/share/gusta/hyper/owner`를 만들고 chmod합니다. 호스트 최종 관문의 전체 검사가 이 파일을 실행합니다. 그 기기에 hyper 서버가 있으면 테스트가 실제 소유자 폴더를 열고, 결과도 그 폴더 상태에 좌우됩니다. 워커가 result limits에 적었지만 touches 밖이라 고치지 않았습니다.\n수정: `saved` 목록에 `XDG_DATA_HOME`을 더하고(필요하면 touches 확장) 이 파일을 한 번 실행해 통과를 확인하세요. 이 lane의 lobby·server 변경은 이 파일로 검증된 적이 없습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T084/T085 src/hyper-owner.mjs:117-160 (additionsOf, read)",
+              "message": "`additions.json`이 깨지면 `read` 전체가 예외를 내서 theme.css, screens, additions가 모두 500이 됩니다. `commitCandidate`는 검사하지 않으므로 이 상태가 prod로 올라갈 수도 있습니다. theme·screen처럼 `skipped`로 돌려주거나 승격 전에 거절하는 것을 검토하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T085 src/hyper-owner-view.mjs:52-53",
+              "message": "거절된 `theme.json`은 빈 스타일시트만 내고 로비 알림이 없습니다. 토큰 하나가 틀려도 테마 전체가 조용히 사라집니다. 현재 acceptance 위반은 아니며 후속 태스크 후보입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T093 src/hyper-memory.mjs:23, 45-55, 93-99",
+              "message": "기획 판단이 필요해 소유자에게 넘길 항목입니다. 두 가지 모두 result limits에 적혀 있습니다.\n- 접두어 없는 API 토큰, `password: hunter2` 같은 짧은 비밀번호는 저장됩니다(ARCH-20 `An entry never holds a credential`).\n- 삭제한 항목은 소유자 저장소의 Git 이력에 본문이 남습니다(acceptance의 `removes one for good`). 검사를 통과한 비밀 값은 삭제해도 지워지지 않습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T084 관련 후속: src/hyper-service.mjs:50 (touches 밖)",
+              "message": "서비스 유닛은 `PATH`·`XDG_CONFIG_HOME`·`XDG_STATE_HOME`만 넘기고 `XDG_DATA_HOME`은 넘기지 않습니다. 이 변수를 설정한 기기에서는 `gusta hyper start`로 띄운 서버와 터미널의 `gusta hyper screens` 명령이 서로 다른 소유자 폴더를 쓰게 됩니다."
+            }
+          ],
+          "commit": "4554e615e7303ea72581e81c4ce96bbda04d8e85",
+          "baseCommit": "59f82748577fb3a357b9c22fec76babc2dd64a6a",
+          "submissionId": "71db7164-40ba-4198-8f61-e29514b05c62",
+          "createdAt": "2026-12-23T03:46:05.610Z",
+          "finishedAt": "2026-12-23T03:48:56.112Z"
+        }
+      }
+    },
+    {
+      "sequence": 845,
+      "at": "2026-12-23T03:48:56.161Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "d1547263-f44f-48c6-ad8a-4cdd2d524ff9",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:46:06.005Z",
+          "finishedAt": "2026-12-23T03:48:56.161Z",
+          "error": null,
+          "summary": "커밋 4554e61(T084·T085·T093)은 수정이 필요합니다. P2가 3건입니다.\n\n- 소유자 폴더의 첫 초기화가 중간에 끊기면 서버가 다시 뜨지 않습니다.\n- `additions.json`이 깨지면 `drop`으로 되돌릴 수 없습니다.\n- 기존 `test/hyper-e2e.test.mjs`가 이 변경 뒤로 실제 홈에 소유자 저장소를 만듭니다.\n\n코드, 태스크, SSOT를 읽어 확인했습니다. 테스트는 직접 실행하지 않았고 위 결함도 실행해 재현하지 않았습니다. 워커 근거는 T084 6건, T085 104건, T093 236건 통과입니다. 전체 검사, `gusta check`, 패키징, `hyper-e2e`는 워커도 실행하지 않았으며 호스트의 최종 관문에 남아 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 846,
+      "at": "2026-12-23T03:48:56.244Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "5028f1a5-372c-4a41-8025-c7b689f1da83",
+            "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-3",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 4554e61(T084·T085·T093)은 수정이 필요합니다. P2가 3건입니다.\n\n- 소유자 폴더의 첫 초기화가 중간에 끊기면 서버가 다시 뜨지 않습니다.\n- `additions.json`이 깨지면 `drop`으로 되돌릴 수 없습니다.\n- 기존 `test/hyper-e2e.test.mjs`가 이 변경 뒤로 실제 홈에 소유자 저장소를 만듭니다.\n\n코드, 태스크, SSOT를 읽어 확인했습니다. 테스트는 직접 실행하지 않았고 위 결함도 실행해 재현하지 않았습니다. 워커 근거는 T084 6건, T085 104건, T093 236건 통과입니다. 전체 검사, `gusta check`, 패키징, `hyper-e2e`는 워커도 실행하지 않았으며 호스트의 최종 관문에 남아 있습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T084 src/hyper-owner.mjs:51-68",
+                "message": "첫 초기화를 마쳤는지를 `.git` 존재로 판단합니다. `git init` 뒤, `refs/gusta/prod`를 만들기 전에 끊기면(프로세스 종료, 디스크 부족, commit 실패) 다음부터는 초기화를 건너뛰고 `The owner repository has no prod commit`을 던집니다. owner·memory 서비스가 create에서 실패하므로 `gusta hyper` 서버 전체가 뜨지 않고, 손으로 `.git`을 지워야 풀립니다. 서버와 CLI가 처음에 동시에 열어도 늦은 쪽이 같은 오류를 만날 수 있습니다.\n재현: 빈 폴더에서 `git init`만 한 뒤 `openOwner({dir})`를 호출합니다.\n수정: prod ref가 없으면 남은 초기화 단계를 이어서 수행하고, 이 경우의 테스트를 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T084 src/hyper-owner.mjs:242-249 (drop)",
+                "message": "`drop`은 먼저 작업 트리의 `additions.json`을 파싱하고 `removeAddition`으로 항목을 지웁니다. 후보의 `additions.json`이 잘못된 JSON이거나, 어떤 항목에 `files`가 없거나 허용되지 않는 경로가 있으면 여기서 예외가 납니다. 그러면 theme·screens·additions가 하나도 복원되지 않습니다. 되돌리기가 필요한 상태에서 되돌리기가 실패하므로 acceptance 3에 어긋납니다. 이 파일은 관리자 에이전트가 직접 고칠 수 있습니다.\n재현: `additions.json`에 `{`를 쓰고 `drop()`을 호출합니다.\n수정: 뒤의 루프가 이미 prod의 `additions.json`을 덮어쓰고 prod에 없는 파일을 지우므로, 앞의 `old`/`removeAddition` 루프는 필요 없습니다. 루프를 없애고 깨진 후보를 `drop`하는 테스트를 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T085 test/hyper-e2e.test.mjs:39 (이번 diff에서 바뀌지 않은 파일)",
+                "message": "`machine()`은 `XDG_CONFIG_HOME`·`XDG_STATE_HOME`만 격리합니다. 이 테스트는 실제 서비스를 로드해 서버를 띄우므로(`serve()`와 `gusta hyper serve` 자식 프로세스), 이 lane부터는 owner·memory 서비스가 실제 `~/.local/share/gusta/hyper/owner`를 만들고 chmod합니다. 호스트 최종 관문의 전체 검사가 이 파일을 실행합니다. 그 기기에 hyper 서버가 있으면 테스트가 실제 소유자 폴더를 열고, 결과도 그 폴더 상태에 좌우됩니다. 워커가 result limits에 적었지만 touches 밖이라 고치지 않았습니다.\n수정: `saved` 목록에 `XDG_DATA_HOME`을 더하고(필요하면 touches 확장) 이 파일을 한 번 실행해 통과를 확인하세요. 이 lane의 lobby·server 변경은 이 파일로 검증된 적이 없습니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T084/T085 src/hyper-owner.mjs:117-160 (additionsOf, read)",
+                "message": "`additions.json`이 깨지면 `read` 전체가 예외를 내서 theme.css, screens, additions가 모두 500이 됩니다. `commitCandidate`는 검사하지 않으므로 이 상태가 prod로 올라갈 수도 있습니다. theme·screen처럼 `skipped`로 돌려주거나 승격 전에 거절하는 것을 검토하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T085 src/hyper-owner-view.mjs:52-53",
+                "message": "거절된 `theme.json`은 빈 스타일시트만 내고 로비 알림이 없습니다. 토큰 하나가 틀려도 테마 전체가 조용히 사라집니다. 현재 acceptance 위반은 아니며 후속 태스크 후보입니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T093 src/hyper-memory.mjs:23, 45-55, 93-99",
+                "message": "기획 판단이 필요해 소유자에게 넘길 항목입니다. 두 가지 모두 result limits에 적혀 있습니다.\n- 접두어 없는 API 토큰, `password: hunter2` 같은 짧은 비밀번호는 저장됩니다(ARCH-20 `An entry never holds a credential`).\n- 삭제한 항목은 소유자 저장소의 Git 이력에 본문이 남습니다(acceptance의 `removes one for good`). 검사를 통과한 비밀 값은 삭제해도 지워지지 않습니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T084 관련 후속: src/hyper-service.mjs:50 (touches 밖)",
+                "message": "서비스 유닛은 `PATH`·`XDG_CONFIG_HOME`·`XDG_STATE_HOME`만 넘기고 `XDG_DATA_HOME`은 넘기지 않습니다. 이 변수를 설정한 기기에서는 `gusta hyper start`로 띄운 서버와 터미널의 `gusta hyper screens` 명령이 서로 다른 소유자 폴더를 쓰게 됩니다."
+              }
+            ],
+            "commit": "4554e615e7303ea72581e81c4ce96bbda04d8e85",
+            "baseCommit": "59f82748577fb3a357b9c22fec76babc2dd64a6a",
+            "submissionId": "71db7164-40ba-4198-8f61-e29514b05c62",
+            "createdAt": "2026-12-23T03:46:05.610Z",
+            "finishedAt": "2026-12-23T03:48:56.112Z",
+            "invalidatedAt": "2026-12-23T03:48:56.244Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 847,
+      "at": "2026-12-23T03:48:56.466Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3d375585-fa32-4d3f-813f-947b93d2d6d8",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:48:56.466Z"
+        }
+      }
+    },
+    {
+      "sequence": 848,
+      "at": "2026-12-23T03:48:56.528Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3d375585-fa32-4d3f-813f-947b93d2d6d8",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:48:56.466Z"
+        }
+      }
+    },
+    {
+      "sequence": 849,
+      "at": "2026-12-23T03:49:37.893Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "b7a34529-e439-4c9e-830e-cd4c0f16a980",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "82dd820을 1066214 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 4건은 선택 개선(P3)입니다.\n\n직전 리뷰의 P2는 고쳐졌습니다. 넘겨받는 doctor는 /srv/gusta에서 실행되고, 그 cwd를 단위 테스트가 확인합니다. 결과에 남긴 open review notes는 alpha 단계에서 통합을 막지 않는다고 봤습니다. 범위 밖으로 표시된 파일은 T057 touches에 올라 있습니다.\n\n검증 범위: 워커 기록(단위 테스트 47개, lint 통과)을 확인했고 테스트는 다시 돌리지 않았습니다. lint는 다시 실행해 통과했고, 처음 두 P3는 파일을 바꾸지 않는 재현으로 확인했습니다. E2E와 실제 useradd·sudo·runuser·Tailscale은 실행하지 않았습니다. integration에서 실패했던 E2E의 서비스 목록 단언은 실패 로그의 실제 값에 맞게 고쳐졌지만, 실행 확인은 없습니다. 최종 관문은 코디네이터 호스트에 남깁니다.\n\n코디네이터 확인: T064·T073이 들어오기 전까지 Linux에서 start는 항상 거절됩니다. serve는 전용 사용자가 없는 기기에서 root가 아닌 계정이 GUSTA_HYPER_DEV=1로 실행할 때만 됩니다. 이 상태로는 배포하지 않기를 권합니다. 개발 실행 선언, hyper-hosts 이름 확인, 이전 서버를 옮기지 않는 것 같은 autopilot 결정은 소유자 확인을 기다립니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T057: src/hyper-service.mjs:29, src/hyper-doctor.mjs:30",
+              "message": "직전 리뷰의 doctor와 같은 경로가 start에 남아 있습니다. start는 호출자의 폴더를 서비스 사용자에게 그대로 넘기고, 점검 명령도 그 폴더를 cwd로 띄웁니다. 재현: /root에 들어갈 수 없는 계정에서 inspect를 deps.root='/root'로 실행하면, '/'일 때와 달리 git·systemd·linger·containers가 ready에서 missing으로 바뀝니다. 지금은 T073 전까지 start가 점검 전에 거절됩니다. 또 그런 폴더에서는 root 행 때문에 어차피 실패하므로, 틀리는 것은 안내 내용뿐입니다(Git·Docker를 설치하라고 나옴). T073이 start를 열기 전에 넘길 때의 cwd를 HYPER_USERS.root로 정하거나(서버 루트 결정과 일치), 점검 명령을 서비스 사용자가 들어갈 수 있는 폴더에서 실행하고 테스트를 함께 고치세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T057: src/hyper-users.mjs:277",
+              "message": "gusta 계정이 있지만 GUSTA가 만든 것이 아니면, ensureUsers 실패 안내에 두 줄이 함께 나옵니다. 하나는 계정을 GUSTA에 맡기는 명령이고, 다른 하나는 '/home/gusta exists without GUSTA's user gusta. Move it away'입니다(가짜 러너로 확인). 계정을 맡기려는 소유자가 둘째 줄을 따르면 살아 있는 계정의 홈을 옮기게 됩니다. 계정 자체가 없을 때만 홈 충돌을 보고하고, 이 경우를 테스트에 더하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T057 (T070과의 통합): src/hyper-cli.mjs:60",
+              "message": "rights가 LOCAL_COMMANDS에 없습니다. 준비된 서버에서 소유자나 root가 `gusta hyper rights list`를 실행하면, 서버가 떠 있어도 실행 중이 아니라고 나옵니다. 서비스 사용자로 도는 로비 세션은 영향이 없고, 이전 라운드에도 선택 개선으로 남긴 항목입니다. `rights: {}`를 더하고 test/hyper-cli.test.mjs의 넘김 명령 목록에도 넣으면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T057 → T064 인계: src/hyper-users.mjs:224",
+              "message": "서버와 넘겨받은 명령은 서비스 사용자의 언어 설정을 씁니다. 그래서 `gusta language ko`를 쓰는 소유자도, 서비스 사용자에게 따로 설정하지 않으면 pair·doctor 출력 등이 영어가 됩니다. 첫 실행(T064)에서 소유자의 언어를 서비스 사용자에게 맞추거나, 넘길 때 전달하는 방법을 정하세요."
+            }
+          ],
+          "commit": "82dd820ce981191c8d2136601339e0d00ac90aca",
+          "baseCommit": "1066214d8c55181862041063b2d762ec5774b07f",
+          "submissionId": "81898f9c-6418-4ef6-bfe0-daa2f503aad3",
+          "createdAt": "2026-12-23T03:40:04.832Z",
+          "finishedAt": "2026-12-23T03:49:37.893Z"
+        }
+      }
+    },
+    {
+      "sequence": 850,
+      "at": "2026-12-23T03:49:37.946Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "06e3c497-2774-4787-b30c-dde576f4a6bc",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:40:05.176Z",
+          "finishedAt": "2026-12-23T03:49:37.946Z",
+          "error": null,
+          "summary": "82dd820을 1066214 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 4건은 선택 개선(P3)입니다.\n\n직전 리뷰의 P2는 고쳐졌습니다. 넘겨받는 doctor는 /srv/gusta에서 실행되고, 그 cwd를 단위 테스트가 확인합니다. 결과에 남긴 open review notes는 alpha 단계에서 통합을 막지 않는다고 봤습니다. 범위 밖으로 표시된 파일은 T057 touches에 올라 있습니다.\n\n검증 범위: 워커 기록(단위 테스트 47개, lint 통과)을 확인했고 테스트는 다시 돌리지 않았습니다. lint는 다시 실행해 통과했고, 처음 두 P3는 파일을 바꾸지 않는 재현으로 확인했습니다. E2E와 실제 useradd·sudo·runuser·Tailscale은 실행하지 않았습니다. integration에서 실패했던 E2E의 서비스 목록 단언은 실패 로그의 실제 값에 맞게 고쳐졌지만, 실행 확인은 없습니다. 최종 관문은 코디네이터 호스트에 남깁니다.\n\n코디네이터 확인: T064·T073이 들어오기 전까지 Linux에서 start는 항상 거절됩니다. serve는 전용 사용자가 없는 기기에서 root가 아닌 계정이 GUSTA_HYPER_DEV=1로 실행할 때만 됩니다. 이 상태로는 배포하지 않기를 권합니다. 개발 실행 선언, hyper-hosts 이름 확인, 이전 서버를 옮기지 않는 것 같은 autopilot 결정은 소유자 확인을 기다립니다."
+        }
+      }
+    },
+    {
+      "sequence": 851,
+      "at": "2026-12-23T03:49:38.051Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 852,
+      "at": "2026-12-23T03:49:50.230Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "integrating",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "reason": "검증 실패: set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi"
+      }
+    },
+    {
+      "sequence": 853,
+      "at": "2026-12-23T03:50:15.337Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 854,
+      "at": "2026-12-23T03:50:15.551Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 855,
+      "at": "2026-12-23T03:50:15.642Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 856,
+      "at": "2026-12-23T03:50:16.148Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+        "submissionId": "46c0d686-73f0-47b9-88d8-43d897bad6ec",
+        "submittedAt": "2026-12-23T03:50:16.148Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1123 changed lines (limit 300)",
+            "outside touches: src/toolkit-manifest.mjs test/hyper-e2e.test.mjs",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 1123,
+          "files": 14
+        },
+        "steps": [
+          {
+            "taskId": "T084",
+            "commit": "89efecdc1b20604472f5bd2d60bd04284f1f4b06",
+            "at": "2026-12-23T03:20:34.313Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T03:20:33.993Z",
+                "finishedAt": "2026-12-23T03:20:34.196Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T085",
+            "commit": "0295bc840565de2a4ff8d766b67128ecd096a019",
+            "at": "2026-12-23T03:42:36.642Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T03:42:36.334Z",
+                "finishedAt": "2026-12-23T03:42:36.513Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T093",
+            "commit": "c0c6c79966345ae87653d48a141822f34b057971",
+            "at": "2026-12-23T03:50:16.042Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T03:50:15.772Z",
+                "finishedAt": "2026-12-23T03:50:15.950Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T03:50:15.772Z",
+            "finishedAt": "2026-12-23T03:50:15.950Z"
+          }
+        ],
+        "verifiedCommit": "c0c6c79966345ae87653d48a141822f34b057971"
+      }
+    },
+    {
+      "sequence": 857,
+      "at": "2026-12-23T03:50:16.206Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "3d375585-fa32-4d3f-813f-947b93d2d6d8",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:48:56.466Z",
+          "finishedAt": "2026-12-23T03:50:16.206Z",
+          "error": null,
+          "summary": "리뷰의 P2 3건을 고쳤습니다. 다만 리뷰가 요청한 `test/hyper-e2e.test.mjs` 실행은 하지 않았습니다. 변경은 커밋하지 않았고, 커밋과 제출은 러너 몫입니다.\n\n**고친 것**\n- **끊긴 첫 초기화**: `refs/gusta/prod`가 없으면 다음에 열 때 남은 초기화를 이어서 합니다. `git init`만 된 경우와 첫 커밋 뒤에 끊긴 경우를 테스트로 더했습니다.\n- **깨진 `additions.json`**: `drop`이 후보 파일을 데이터로 읽던 루프를 없애 prod 상태로 그대로 되돌립니다. 깨진 후보 3가지를 테스트로 더했습니다.\n- **e2e 격리**: `hyper-e2e.test.mjs`가 `XDG_DATA_HOME`도 격리하도록 한 줄 고쳤습니다. 문법 검사만 했습니다. 이 세션에서는 E2E 방식 테스트를 돌릴 수 없어 최종 관문에서 처음 실행됩니다. 이 lane의 lobby·server 변경도 그 파일로는 아직 검증되지 않았습니다.\n\n**검증**: `vibe check --tier task`에서 spec lint와 owner·owner-view·screens·memory 테스트 30개가 통과했습니다. 전체 스위트, `gusta check`, 패키징은 돌리지 않았습니다.\n\n**P3는 고치지 않았고 결정이나 후속 태스크가 필요합니다**\n- 접두어 없는 API 토큰이나 짧은 비밀번호는 기억에 저장되고, 삭제한 항목은 Git 이력에 남습니다. ARCH-20과 '완전 삭제' 기준을 어디까지 볼지는 소유자가 정할 일입니다.\n- 깨진 `additions.json`은 여전히 읽기를 모두 500으로 만들며, 승격(T089)에서 거절해야 합니다.\n- 서비스 유닛이 `XDG_DATA_HOME`을 넘기지 않습니다(`src/hyper-service.mjs`).\n- 거절된 `theme.json`은 로비 알림이 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 858,
+      "at": "2026-12-23T03:50:17.544Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "10f0aee1-2d95-4501-8503-27b5b290a6ef",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-1",
+          "status": "reviewing",
+          "commit": "c0c6c79966345ae87653d48a141822f34b057971",
+          "baseCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+          "submissionId": "46c0d686-73f0-47b9-88d8-43d897bad6ec",
+          "createdAt": "2026-12-23T03:50:17.544Z"
+        }
+      }
+    },
+    {
+      "sequence": 859,
+      "at": "2026-12-23T03:50:17.949Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "dc611e0e-cd89-4970-ad07-df1f137d366c",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:50:17.949Z"
+        }
+      }
+    },
+    {
+      "sequence": 860,
+      "at": "2026-12-23T03:50:18.002Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+      "taskId": "T093",
+      "tasks": [
+        "T084",
+        "T085",
+        "T093"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "dc611e0e-cd89-4970-ad07-df1f137d366c",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:50:17.949Z"
+        }
+      }
+    },
+    {
+      "sequence": 861,
+      "at": "2026-12-23T03:51:51.811Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 862,
+      "at": "2026-12-23T03:51:52.025Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 863,
+      "at": "2026-12-23T03:51:52.113Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 864,
+      "at": "2026-12-23T03:51:52.578Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "fb585f5029e1a02c6283d577ddefa5e002942bd1",
+        "submittedBase": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+        "submissionId": "ba2e72f0-d09c-4a70-9737-b96b8b930e3f",
+        "submittedAt": "2026-12-23T03:51:52.578Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "493 changed lines (limit 300)"
+          ],
+          "lines": 493,
+          "files": 3
+        },
+        "steps": [
+          {
+            "taskId": "T059",
+            "commit": "fb585f5029e1a02c6283d577ddefa5e002942bd1",
+            "at": "2026-12-23T03:51:52.477Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T03:51:52.221Z",
+                "finishedAt": "2026-12-23T03:51:52.389Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T03:51:52.221Z",
+            "finishedAt": "2026-12-23T03:51:52.389Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 865,
+      "at": "2026-12-23T03:51:52.631Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c3c90027-b9ef-429a-9ee4-3aad89c5d2b8",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:47:50.987Z",
+          "finishedAt": "2026-12-23T03:51:52.631Z",
+          "error": null,
+          "summary": "T059를 구현했습니다. 소유자가 도구의 로그인을 터미널에서 직접 하거나(`signInTerminal`), 텍스트 중계로 할 수 있습니다(`startSignIn`). 새 모듈은 `src/account-sign-in.mjs`입니다. 계정 대신 준비된 명령과 자체 probe를 받는 형태도 같은 방식으로 돕니다.\n\n- **중계**: util-linux `script`를 먼저 쓰고, 없으면 python3, socat, unbuffer 순으로 씁니다. 터미널 에코를 끄고, 도구가 스스로 되돌려 찍는 입력도 출력에서 지웁니다. 출력과 입력은 메모리에만 둡니다.\n- **명령 표**: 중계, 터미널 형태, 화면에 찍는 셸 명령은 `src/accounts.mjs`의 `SIGN_IN_ARGUMENTS` 표 하나를 씁니다.\n- **검증**: `vibe check --tier task`로 spec lint와 관련 테스트 13개를 돌려 모두 통과했습니다(Linux, 가짜 로그인 프로그램 사용).\n\n한계:\n- 실제 도구로 로그인해 보지 않았고, socat과 unbuffer 경로는 실행하지 못했습니다.\n- codex는 중계와 터미널 형태에서 `codex login --device-auth`를 쓰지만, 화면에 찍는 명령은 `codex login` 그대로입니다. touches 밖의 기존 테스트가 이 문구를 고정합니다.\n- 입출력 없이 시간이 다 된 중계는 probe를 묻지 않고 `failed`로 끝납니다.\n- 이미 로그인된 계정은 다시 로그인하다 실패해도 probe 기준으로 `signed-in`이 됩니다.\n- `script`로 중계를 취소하면 도구가 끝날 때까지 약 2초 걸리고, 그동안 같은 계정의 새 중계는 거절됩니다. 끝난 시점은 `done`으로 알 수 있습니다.\n- 빌드, 통합, 전체 테스트는 돌리지 않았고 공동 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 866,
+      "at": "2026-12-23T03:51:54.110Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "07df50ce-d4af-4ce3-b569-1831728d3262",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-3",
+          "status": "reviewing",
+          "commit": "fb585f5029e1a02c6283d577ddefa5e002942bd1",
+          "baseCommit": "8020f540412f9f4654de0f1d49b68fe9b54565e1",
+          "submissionId": "ba2e72f0-d09c-4a70-9737-b96b8b930e3f",
+          "createdAt": "2026-12-23T03:51:54.110Z"
+        }
+      }
+    },
+    {
+      "sequence": 867,
+      "at": "2026-12-23T03:51:54.510Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a6e31c62-dbb6-4e6b-8dc1-4830f5b94fb1",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:51:54.510Z"
+        }
+      }
+    },
+    {
+      "sequence": 868,
+      "at": "2026-12-23T03:51:54.570Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "c1d9073e-f08c-4175-8e92-8304c055c3e8",
+      "taskId": "T059",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a6e31c62-dbb6-4e6b-8dc1-4830f5b94fb1",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:51:54.510Z"
+        }
+      }
+    },
+    {
+      "sequence": 869,
+      "at": "2026-12-23T03:52:23.166Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "980abc99-b9d7-4815-b61c-cf4158f6a9f5",
+          "owner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T079(92de73f)을 승인합니다. 이제 웹 라우트와 `gusta hyper domain`으로 모델 호출 없이 미리보기 도메인을 연결하고 해제할 수 있습니다. 단계 순서, 실패 시 되돌리기, 토큰을 0600 파일에만 두는 것, 해제 뒤 옛 공개 이름 거절, 재시작 없는 listener 전환이 수용 조건에 맞습니다. alpha 기준의 P1/P2 결함은 찾지 못했습니다. 아래 P3 3건은 통합을 막지 않으며, NAT 서버를 지원할지는 소유자 판단이 필요합니다. 테스트는 다시 실행하지 않고 코드, 테스트 내용, 작업자 증거를 확인했습니다. 추가 재현은 메모리 fake로만 했습니다. 실제 Cloudflare·Caddy·443·인증서는 검증되지 않았습니다. 참고(미검증, 이번 diff 밖): 프록시가 모든 인터페이스의 443을 쓰므로, T098의 `tailscale serve`도 443을 쓰면 겹칠 수 있습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/hyper-domain.mjs:199-219 (T079)",
+              "message": "해제 중 record나 proxy 단계가 실패해도 뒤 단계의 `done`이 마지막 이벤트가 됩니다. 이미 합쳐진 웹(T080)은 마지막 이벤트의 단계와 이유만 보여 주며, 서버가 실패 단계를 마지막에 보낸다고 전제합니다. 재현: removeWildcard를 실패시키면 웹 진행 상태가 `step: token`, 이유 없음이 됩니다. 그래서 'DNS 레코드 *.<base>를 직접 지우세요' 안내를 웹에서 볼 수 없고 CLI에만 나옵니다(HYPER-13). 수정: 실패가 있으면 끝에 실패 단계와 이유를 다시 report하고, 마지막 이벤트를 확인하는 테스트를 더하세요. 이 상태는 base가 `-`라 웹에 Disconnect 버튼도 없어, 재시도는 CLI로만 됩니다(웹 후속)."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-domain.mjs:34-38 (T079)",
+              "message": "공개 주소를 서버의 네트워크 인터페이스에서만 찾습니다. 1:1 NAT 클라우드(AWS EC2·Lightsail, GCE, Azure, Oracle 등)는 인터페이스에 사설 IPv4만 있어 `address` 단계에서 실패하고 수동 설정 안내로 끝납니다. NAT IPv4에 공인 IPv6이 함께 있으면 AAAA만 만들고 `connected`가 되어, IPv4만 쓰는 방문자는 열 수 없습니다. T076이 주소를 알아내는 방법을 정하지 않아 생긴 기획 공백이며, 조정 브랜치 inbox에는 이 선택의 기록이 없습니다. `vibe inbox add`(ARCH-21)로 소유자에게 넘기세요. 후보는 클라우드 메타데이터 조회, Cloudflare에 주소 묻기(DNS API 호출과 A 레코드로 이미 서버 주소가 전달됨), 소유자 직접 입력입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-domain.mjs:164-167, 204-206 (T079)",
+              "message": "드문 경로 2건입니다. (a) 연결 뒤 `gusta config set --global hyper-preview-base -`를 실행하고 disconnect하면 base 단계를 건너뜁니다. 상태는 `none`인데 listener는 옛 공개 base를 유지해, 서버를 다시 시작할 때까지 사설망 미리보기가 열리지 않습니다(메모리 재현). `before.base === '-'`일 때도 `rebase('-')`를 호출하세요. (b) `settings.write`는 파일을 쓴 뒤 검증에서 throw할 수 있습니다(서버 실행 중에 전역 SETTINGS의 다른 값이 잘못된 경우). 이 write는 복구용 `try` 밖이라 새 base가 남아 '이전 base 유지' 수용 조건과 어긋납니다. write도 `try` 안에 넣으세요."
+            }
+          ],
+          "commit": "92de73f68ce029e7918a293d989625734541a6ba",
+          "baseCommit": "1066214d8c55181862041063b2d762ec5774b07f",
+          "submissionId": "0868ccf3-a386-4cc6-a759-e9a7ca3884b3",
+          "createdAt": "2026-12-23T03:43:49.733Z",
+          "finishedAt": "2026-12-23T03:52:23.166Z"
+        }
+      }
+    },
+    {
+      "sequence": 870,
+      "at": "2026-12-23T03:52:23.219Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "531a8110-347e-451f-a0dd-1cff9d72d676",
+          "runner": "5017e3bc-6ada-44f6-8230-1ed49b04fab4",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:43:50.143Z",
+          "finishedAt": "2026-12-23T03:52:23.219Z",
+          "error": null,
+          "summary": "T079(92de73f)을 승인합니다. 이제 웹 라우트와 `gusta hyper domain`으로 모델 호출 없이 미리보기 도메인을 연결하고 해제할 수 있습니다. 단계 순서, 실패 시 되돌리기, 토큰을 0600 파일에만 두는 것, 해제 뒤 옛 공개 이름 거절, 재시작 없는 listener 전환이 수용 조건에 맞습니다. alpha 기준의 P1/P2 결함은 찾지 못했습니다. 아래 P3 3건은 통합을 막지 않으며, NAT 서버를 지원할지는 소유자 판단이 필요합니다. 테스트는 다시 실행하지 않고 코드, 테스트 내용, 작업자 증거를 확인했습니다. 추가 재현은 메모리 fake로만 했습니다. 실제 Cloudflare·Caddy·443·인증서는 검증되지 않았습니다. 참고(미검증, 이번 diff 밖): 프록시가 모든 인터페이스의 443을 쓰므로, T098의 `tailscale serve`도 443을 쓰면 겹칠 수 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 871,
+      "at": "2026-12-23T03:52:23.338Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

@@ -1,0 +1,285 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { CONTRACT, ownerDir } from '../src/hyper-contract.mjs'
+import { create, domainCLI, publicAddresses, routes } from '../src/hyper-domain.mjs'
+import { create as createPreviews } from '../src/hyper-previews.mjs'
+import { machineFile } from '../src/project-registry.mjs'
+import { vibeSettings } from '../src/settings.mjs'
+
+const TOKEN = 'secret-token-0123456789-abcdefghijklmnopqrstu'
+const BASE = 'preview.example.com'
+const ZONE = { id: 'z1', name: 'example.com' }
+const TOKEN_FILE = machineFile('hyper-dns-token')
+const STEPS = ['token', 'address', 'record', 'proxy', 'certificate', 'base']
+
+// A server whose files, settings, DNS provider, proxy and previews are in memory. `answers` replaces a call.
+function machine({ base = '-', answers = {} } = {}) {
+  const world = { base, files: new Map(), writes: [], calls: [], events: [], listening: base, answers }
+  const call = (name, fallback = { ok: true }) => async (...args) => {
+    world.calls.push([name, ...args])
+    return world.answers[name] ? world.answers[name](...args) : fallback
+  }
+  const missing = () => Object.assign(new Error('missing'), { code: 'ENOENT' })
+  const fs = {
+    mkdir: async () => {},
+    readFile: async file => { if (!world.files.has(file)) throw missing(); return world.files.get(file).text },
+    writeFile: async (file, text, { mode } = {}) => { world.writes.push({ file, text, mode }); world.files.set(file, { text, mode }) },
+    rename: async (from, to) => { world.files.set(to, world.files.get(from)); world.files.delete(from); world.writes.find(write => write.file === from).file = to },
+    rm: async file => { world.files.delete(file) },
+  }
+  const context = {
+    env: { XDG_STATE_HOME: '/state', XDG_DATA_HOME: '/data' },
+    journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
+    services: { previews: { port: 4601, rebase: async next => { await world.answers.rebase?.(next); world.listening = next } } },
+    deps: { domain: {
+      fs,
+      settings: { read: async () => world.base, write: async next => { await world.answers.write?.(next); world.base = next } },
+      publicAddresses: () => world.answers.addresses ?? ['203.0.113.7'],
+      checkToken: call('checkToken', { ok: true, zone: ZONE }),
+      putWildcard: call('putWildcard'), removeWildcard: call('removeWildcard'),
+      ensureProxy: call('ensureProxy'), configure: call('configure', { ok: true, ownerOnly: 'Open TCP 443.' }),
+      waitCertificate: call('waitCertificate'), remove: call('remove'),
+    } },
+  }
+  const start = () => create(context)
+  return { world, context, start }
+}
+const called = world => world.calls.map(([name]) => name)
+const said = world => world.events.map(({ data: { step, state } }) => `${step} ${state}`)
+const settled = async service => {
+  for (let n = 0; n < 500; n++) {
+    const status = await service.status()
+    if (status.state !== 'connecting') return status
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.fail('the run did not end')
+}
+const connected = async (options) => {
+  const all = machine(options)
+  const service = all.start()
+  await service.connect({ base: BASE, token: TOKEN })
+  assert.deepEqual(await settled(service), { base: BASE, state: 'connected' })
+  return { ...all, service }
+}
+
+test('connecting runs the steps in order, reports each and gives previews their public address', async t => {
+  const { world, context, start } = machine()
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-domain-'))
+  const previews = await createPreviews({
+    ...context, env: { XDG_STATE_HOME: dir }, root: '/srv', clock: Date.now, services: {},
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': '-', 'hyper-preview-limit': '2' },
+    deps: { previews: { connects: async () => true } },
+  })
+  t.after(async () => { await previews.dispose(); rmSync(dir, { recursive: true, force: true }) })
+  context.services.previews = previews
+  const service = start()
+  assert.deepEqual(await service.status(), { base: '-', state: 'none' })
+  assert.equal((await service.connect({ base: 'Preview.Example.com.', token: ` ${TOKEN}\n` })).state, 'connecting')
+  await assert.rejects(service.connect({ base: BASE, token: TOKEN }), { statusCode: 409 })
+  assert.deepEqual(await settled(service), { base: BASE, state: 'connected' })
+  assert.deepEqual(said(world), STEPS.flatMap(step => [`${step} started`, `${step} done`]))
+  assert.ok(world.events.every(({ stream, kind, data }) => stream === 'system' && kind === 'domain' && data.action === 'connect'))
+  assert.equal(world.events.find(({ data }) => data.step === 'proxy' && data.state === 'done').data.ownerOnly, 'Open TCP 443.')
+  assert.deepEqual(called(world), ['checkToken', 'putWildcard', 'ensureProxy', 'configure', 'waitCertificate'])
+  const input = name => world.calls.find(call => call[0] === name)[1]
+  assert.deepEqual(input('putWildcard'), { token: TOKEN, zone: ZONE, base: BASE, addresses: ['203.0.113.7'] })
+  assert.deepEqual(input('configure'), { base: BASE, previewPort: previews.port, tokenFile: TOKEN_FILE })
+  assert.equal(world.base, BASE)
+  const { url } = await previews.open({ project: 'shop', kind: 'branch', name: 'one', port: 5001 })
+  assert.equal(url, `https://one--shop.${BASE}`)
+  await assert.rejects(service.connect({ base: 'other.example.com', token: TOKEN, replace: true }), { statusCode: 409 }, 'a connected domain is disconnected first')
+})
+
+test('a failing step stops the run, undoes the steps before it and keeps the previous base', async () => {
+  const no = () => ({ ok: false, reason: 'It said no.' })
+  const boom = () => { throw Object.assign(new Error(`leaks ${TOKEN}`), { code: 'EIO' }) }
+  const cases = [
+    ['token', { checkToken: no }, []],
+    ['address', { addresses: [] }, []],
+    ['record', { putWildcard: no }, ['removeWildcard']],
+    ['proxy', { ensureProxy: no }, ['removeWildcard']],
+    ['proxy', { configure: no }, ['remove', 'removeWildcard']],
+    ['certificate', { waitCertificate: boom }, ['remove', 'removeWildcard']],
+    ['base', { write: next => next === BASE && boom() }, ['remove', 'removeWildcard']],
+    ['base', { rebase: boom }, ['remove', 'removeWildcard']],
+  ]
+  for (const [step, answers, undone] of cases) {
+    const { world, start } = machine({ base: 'old.example.net', answers })
+    const service = start()
+    await service.connect({ base: BASE, token: TOKEN, replace: true })
+    assert.deepEqual(await settled(service), { base: 'old.example.net', state: 'failed' }, step)
+    const { data } = world.events.at(-1)
+    assert.deepEqual([data.step, data.state], [step, 'failed'])
+    assert.ok(data.reason.length > 5 && !data.reason.includes(TOKEN), data.reason)
+    assert.deepEqual(called(world).filter(name => name.startsWith('remove')), undone, step)
+    assert.deepEqual([world.files.size, world.listening], [0, 'old.example.net'], step)
+    assert.equal((await start().status()).state, 'manual', 'after a restart')
+  }
+})
+
+test('what could not be undone is named, and a new connect is still possible', async () => {
+  const { world, start } = machine({ answers: { configure: () => ({ ok: false, reason: 'No.' }), remove: () => ({ ok: false, reason: 'No sudo.' }), removeWildcard: () => ({ ok: false, reason: 'No DNS.' }) } })
+  const service = start()
+  await service.connect({ base: BASE, token: TOKEN })
+  await settled(service)
+  const { reason } = world.events.at(-1).data
+  for (const part of ['No.', 'No sudo.', 'No DNS.', `*.${BASE}`]) assert.ok(reason.includes(part), reason)
+  assert.equal(world.files.has(TOKEN_FILE), false)
+  assert.equal((await start().status()).state, 'failed', 'the proxy is still there after a restart')
+  world.answers = {}
+  await service.connect({ base: BASE, token: TOKEN })
+  assert.equal((await settled(service)).state, 'connected')
+})
+
+test('the token is written to its private file only and is in no event or answer', async () => {
+  const { world, context, service } = await connected()
+  const table = routes(context, service)
+  const ask = (method, route, body) => table.find(entry => entry.method === method && entry.path === route).handler({ body })
+  assert.deepEqual(await ask('GET', '/api/domain'), { base: BASE, state: 'connected' })
+  const answers = [await ask('GET', CONTRACT.localRoutes.domain), await service.status(), await ask('DELETE', '/api/domain')]
+  answers.push(await ask('POST', '/api/domain', { base: BASE, token: TOKEN }), await settled(service), await ask('POST', CONTRACT.localRoutes.domain, { disconnect: true }))
+  const holding = world.writes.filter(({ text }) => text.includes(TOKEN))
+  assert.equal(holding.length, 2)
+  // What the proxy reads.
+  for (const { file, text, mode } of holding) assert.deepEqual([file, text, mode], [TOKEN_FILE, `CF_API_TOKEN=${TOKEN}\n`, 0o600])
+  assert.ok(world.writes.every(({ file }) => !file.startsWith(ownerDir(context.env))))
+  assert.ok(!JSON.stringify([world.events, answers, world.base]).includes(TOKEN))
+  assert.deepEqual(table.map(({ local }) => Boolean(local)), [false, false, false, true, true])
+})
+
+test('disconnecting closes the previews first and removes the record, the site and the token', async () => {
+  const { world, service, start } = await connected()
+  world.calls.length = world.events.length = 0
+  world.answers.removeWildcard = () => { assert.equal(world.listening, '-'); return { ok: true } }
+  assert.deepEqual(await service.disconnect(), { base: '-', state: 'none' })
+  assert.deepEqual(world.calls.map(([name, input]) => [name, input.base]), [['removeWildcard', BASE], ['remove', undefined]])
+  assert.deepEqual([world.files.size, world.base, world.listening], [0, '-', '-'])
+  assert.deepEqual(said(world), ['base', 'record', 'proxy', 'token'].flatMap(step => [`${step} started`, `${step} done`]))
+  assert.deepEqual(await start().disconnect(), { base: '-', state: 'none' }, 'nothing left to do')
+})
+
+test('a disconnect that fails partway goes on, deletes the token and can be repeated', async () => {
+  const { world, service } = await connected()
+  world.answers = { removeWildcard: () => ({ ok: false, reason: 'Token revoked.' }), remove: () => ({ ok: false, reason: 'No sudo.' }) }
+  assert.deepEqual(await service.disconnect(), { base: '-', state: 'failed' })
+  assert.equal(world.files.has(TOKEN_FILE), false)
+  assert.ok(world.events.some(({ data }) => data.step === 'record' && data.state === 'failed' && data.reason.includes(`*.${BASE}`)))
+  world.answers = {}
+  assert.deepEqual(await service.disconnect(), { base: '-', state: 'none' })
+  assert.equal(world.files.size, 0)
+})
+
+test('a base set by hand is manual and is replaced only with the confirmation', async () => {
+  const { world, start } = machine({ base: 'old.example.net' })
+  const service = start()
+  assert.deepEqual(await service.status(), { base: 'old.example.net', state: 'manual' })
+  for (const replace of [undefined, false, 'yes']) {
+    await assert.rejects(service.connect({ base: BASE, token: TOKEN, replace }), { statusCode: 409, data: { base: 'old.example.net', state: 'manual' } })
+  }
+  await assert.rejects(service.disconnect(), { statusCode: 409 })
+  assert.deepEqual([world.calls, world.events, world.writes, world.base], [[], [], [], 'old.example.net'])
+  await service.connect({ base: BASE, token: TOKEN, replace: true })
+  assert.deepEqual(await settled(service), { base: BASE, state: 'connected' })
+})
+
+test('the base is kept in the global settings, and a change made there counts at once', async t => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-domain-')), before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = dir
+  t.after(() => {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const { context, start } = machine()
+  delete context.deps.domain.settings
+  const service = start()
+  await service.connect({ base: BASE, token: TOKEN })
+  assert.deepEqual(await settled(service), { base: BASE, state: 'connected' })
+  const text = readFileSync(path.join(dir, 'gusta', 'SETTINGS.md'), 'utf8')
+  assert.ok(text.includes(`- hyper-preview-base: ${BASE} `) && !text.includes(TOKEN))
+  assert.deepEqual(await service.disconnect(), { base: '-', state: 'none' })
+  await vibeSettings({ global: true, set: ['hyper-preview-base=old.example.net'] })
+  assert.deepEqual(await service.status(), { base: 'old.example.net', state: 'manual' })
+})
+
+test('bad input is refused before anything runs', async () => {
+  const { world, start } = machine()
+  const service = start()
+  for (const input of [undefined, { base: BASE }, { base: '-', token: TOKEN }, { base: 'localhost', token: TOKEN }, { base: 'a b.example.com', token: TOKEN }, { base: BASE, token: `${TOKEN}\nX=1` }]) {
+    await assert.rejects(service.connect(input), error => error.statusCode === 400 && !error.message.includes(TOKEN))
+  }
+  assert.deepEqual([world.calls, world.writes], [[], []])
+})
+
+test('a server that stops undoes a connection in progress', async () => {
+  const { world, start } = machine({ answers: { waitCertificate: (input, { sleep }) => sleep(60_000) } })
+  const service = start()
+  await service.connect({ base: BASE, token: TOKEN })
+  while (!called(world).includes('waitCertificate')) await new Promise(resolve => setImmediate(resolve))
+  await service.dispose()
+  assert.deepEqual([world.files.size, world.base], [0, '-'])
+  assert.deepEqual(called(world).slice(-2), ['remove', 'removeWildcard'])
+})
+
+test('only a public address of an own interface is used', () => {
+  const on = (...addresses) => publicAddresses({ lo: [{ address: '127.0.0.1', internal: true }], eth0: addresses.map(address => ({ address, internal: false })) })
+  assert.deepEqual(on('10.0.0.4', '100.64.0.9', '172.17.0.1', '192.168.1.2', '169.254.1.1', 'fe80::1', 'fd7a::1'), [])
+  assert.deepEqual(on('10.0.0.4', '203.0.113.7', '2001:db8::7'), ['203.0.113.7'])
+  assert.deepEqual(on('10.0.0.4', '2001:db8::7'), ['2001:db8::7'])
+})
+
+// Runs the command against a service through its local routes.
+async function command(args, { world, context, start }, deps = {}) {
+  const service = context.running ??= start()
+  const table = routes(context, service).filter(({ local }) => local)
+  const requests = []
+  let out = ''
+  const run = domainCLI('domain', args, {
+    callLocal: async (route, body) => {
+      requests.push([route, body])
+      return structuredClone(await table.find(({ method }) => method === (body === undefined ? 'GET' : 'POST')).handler({ body }))
+    },
+    readFile: async file => { assert.equal(file, '/tmp/token'); return `${TOKEN}\n` },
+    sleep: () => new Promise(resolve => setImmediate(resolve)),
+    write: text => { out += text },
+    ...deps,
+  })
+  const error = await run.then(() => null, error => error)
+  assert.ok(!`${out}${error?.message}`.includes(TOKEN))
+  return { out, error, requests, world }
+}
+
+test('the command connects, shows the state and disconnects through the running server', async () => {
+  const server = machine()
+  const { out, error, requests } = await command(['connect', BASE, '--token-file', '/tmp/token'], server)
+  assert.equal(error, null)
+  assert.deepEqual(requests[0], ['/local/domain', { base: BASE, token: TOKEN }])
+  for (const text of [...STEPS.map(step => `${step}: `), 'Open TCP 443.', 'Edit zone DNS', `${BASE}  connected`]) assert.ok(out.includes(text), text)
+  assert.equal(out.match(/^token: /gm).length, 1)
+  assert.equal((await command(['status'], server)).out, `${BASE}  connected\n`)
+  const ended = await command(['disconnect'], server)
+  assert.deepEqual([ended.error, ended.requests], [null, [['/local/domain', { disconnect: true }]]])
+  assert.match(ended.out, /  none\n$/)
+
+  const piped = await command(['connect', BASE, '--token-file', '-', '--replace'], server, { stdin: async () => TOKEN })
+  assert.deepEqual(piped.requests[0][1], { base: BASE, token: TOKEN, replace: true })
+})
+
+test('the command ends with an error when a step fails', async () => {
+  const { out, error } = await command(['connect', BASE, '--token-file', '/tmp/token'], machine({ answers: { checkToken: () => ({ ok: false, reason: 'Not active.' }) } }))
+  assert.match(out, /^token: .*Not active\./m)
+  assert.ok(error)
+})
+
+test('the command takes no token as an argument and does not repeat what was typed', async () => {
+  const wrong = [[], ['open'], ['connect'], ['connect', BASE], ['connect', BASE, TOKEN], ['connect', BASE, '--token', TOKEN], ['connect', BASE, `--token=${TOKEN}`, '--token-file', '/tmp/token'],
+    ['connect', BASE, TOKEN, '--token-file', '/tmp/token'], ['status', TOKEN], ['disconnect', '--token-file', '/tmp/token']]
+  for (const args of wrong) {
+    const { error, requests } = await command(args, machine())
+    assert.match(error.message, /gusta hyper domain connect <base> --token-file[\s\S]*Edit zone DNS/, args.join(' '))
+    assert.deepEqual(requests, [])
+  }
+})
