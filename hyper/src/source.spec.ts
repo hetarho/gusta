@@ -11,3 +11,31 @@ it('does not use raw HTML rendering in application source', () => {
   );
   expect(matches).toEqual([]);
 });
+
+it('loads no font or stylesheet from another host', () => {
+  const remote = [
+    /url\(\s*['"]?(?:https?:)?\/\//i,
+    /@import\s+(?:url\(\s*)?['"](?:https?:)?\/\//i,
+    /<link\b[^>]*\bhref\s*=\s*[{'"`\s]*(?:https?:)?\/\//i,
+    /\bimport\b[^;\n]*['"](?:https?:)?\/\/[^'"]*(?:\.css|font)/i,
+  ];
+  const client = new URL('../', import.meta.url);
+  const files = [
+    'index.html',
+    ...['src', 'public'].flatMap((folder) => readdirSync(new URL(`${folder}/`, client), { recursive: true, encoding: 'utf8' })
+      .map((file) => `${folder}/${file}`)),
+  ].filter((file) => /\.(?:[jt]sx?|css|html|svg|json|webmanifest)$/.test(file) && !/\.spec\./.test(file));
+  const matches = files.filter((file) => {
+    const text = readFileSync(new URL(file, client), 'utf8');
+    return remote.some((pattern) => pattern.test(text));
+  });
+  expect(matches).toEqual([]);
+});
+
+it('names font families in the theme file only', () => {
+  const root = new URL('./', import.meta.url);
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.(?:[jt]sx?|css)$/.test(file) && !/\.spec\./.test(file) && file !== 'theme.css');
+  const matches = files.filter((file) => /font-family|fontFamily|\bfont-\[/.test(readFileSync(new URL(file, root), 'utf8')));
+  expect(matches).toEqual([]);
+});
