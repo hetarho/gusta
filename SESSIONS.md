@@ -163,6 +163,7 @@ gusta-kind: sessions
 - 261223 suggest T136: saveSetup 는 yammy-level 을 항상 쓴다. 방에서 모델만 저장해도 현재 값이 프로젝트에 고정되고, 모든 프로젝트를 고르면 프로젝트 값이 전역에 덮인다. 바뀐 때만 쓰도록 src/chat-setup.mjs 와 두 sheet 에서 yammyLevel 을 선택 필드로 바꾸는 태스크를 권한다
 
 ## log
+- 261223 gusta-update-ssot HYPER start
 - 261223 T136 done
 - 261223 T132 done
 - 261223 T131 done
@@ -182,4 +183,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot ARCH r19 HYPER r10 + gusta-create-task T123-T137 (request hyper4)
 - 261223 T122 done
 - 261223 T121 done
-- 261223 T120 done
