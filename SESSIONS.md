@@ -127,6 +127,7 @@ gusta-kind: sessions
 - 261223 decided T109: 작업 실행(run)이 입력 상자를 가릴 때 음성 모드를 어떻게 할지 → 음성 모드를 끈다. 듣는 중 표시 없이 마이크가 열려 있지 않게 한다(HYPER-12). 답을 기다리던 중이면 그 답은 읽지 않는다 (alt: 실행 띠 아래에 표시를 남김 / 듣기만 멈췄다가 다시 시작). 보내기 전 대기 문구는 눌러 취소한다는 말이 보이게 바꿨다
 - 261223 suggest T110: skills/gusta-hyper/references/screens.md says only colours and typefaces change through theme values; HYPER-19 and T110 add sizes: say colours, typefaces and sizes there so that the administrator does not refuse a size request
 - 261223 decided T117: HYPER-16 T117: the catalog pairing on-accent/positive never warned, because the contrast check drew no positive fill. Added src/hyper-screens.mjs to touches and draw the positive fill like the accent fill (alt: list the pairing without a warning)
+- 261223 decided T112: HYPER-21 T112: 알림과 결과 카드가 겹칠 때 → 더 새 버전이 나오면 지난 done·failed 결과 대신 새 알림을 보인다. 업그레이드가 실제로 돌면 그 기기의 닫은 기록을 지워 결과가 다시 보인다. keep·drop 대기 카드는 닫을 수 없고 헤더 업데이트 버튼은 남아 누르면 거절 이유를 보인다 (alt: 대기 카드도 닫기 / 대기 중 버튼 숨김)
 
 ## unlanded
 | id | tag | branch | commit | at |
