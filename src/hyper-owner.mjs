@@ -48,24 +48,20 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
 
   await fs.mkdir(dir, { recursive: true, mode: 0o700 })
   await fs.chmod(dir, 0o700)
-  const fresh = !(await exists(path.join(dir, '.git')))
-  if (fresh) {
+  for (const folder of [SCREENS, 'memory', 'procedures']) await fs.mkdir(local(folder), { recursive: true, mode: 0o700 })
+  // The prod ref is made last. Without it a first start was cut short, and every step here can run again.
+  if (!((await exists(local('.git'))) && await ref(PROD).catch(() => null))) {
     await run('init', '--quiet')
     await run('config', '--local', 'user.name', 'GUSTA Owner')
     await run('config', '--local', 'user.email', 'owner@localhost.invalid')
-    await run('commit', '--quiet', '--allow-empty', '-m', 'Initialize owner repository')
-  }
-  for (const folder of [SCREENS, 'memory', 'procedures']) await fs.mkdir(local(folder), { recursive: true, mode: 0o700 })
-  if (fresh) {
+    if (!(await ref('HEAD'))) await run('commit', '--quiet', '--allow-empty', '-m', 'Initialize owner repository')
     for (const [file, value] of [[THEME, initialTheme], [ADDITIONS, initialAdditions]]) {
-      try { await fs.writeFile(local(file), json(value), { flag: 'wx', mode: 0o600 }) }
-      catch (error) { if (error.code !== 'EEXIST') throw error }
+      if (!(await exists(local(file)))) await write(file, json(value))
     }
     await run('add', '--', THEME, ADDITIONS)
-    await run('commit', '--quiet', '--only', '-m', 'Initialize owner layout', '--', THEME, ADDITIONS)
+    await run('commit', '--quiet', '--only', '--allow-empty', '-m', 'Initialize owner layout', '--', THEME, ADDITIONS)
     await setRef(PROD, text(await run('rev-parse', 'HEAD')).trim())
   }
-  if (!(await ref(PROD))) throw new Error('The owner repository has no prod commit')
 
   async function write(file, content) {
     // Readers see either the previous complete file or its replacement.
@@ -240,11 +236,8 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
     return previous
   }
   async function drop() {
+    // Nothing in the candidate is read as data: a broken one is what a drop is for.
     const prod = await snapshot('prod'), tree = await snapshot('tree')
-    const old = await additionsOf(tree), wanted = await additionsOf(prod)
-    const keep = new Set(wanted.additions.map(entry => entry.name))
-    // The explicit removal operation is the only way an entry leaves the list.
-    for (const entry of old.additions) if (!keep.has(entry.name)) await removeAddition(entry.name)
     const files = new Set([...tree.files, ...prod.files])
     for (const file of files) {
       if (!prod.files.includes(file)) await fs.rm(local(file), { force: true })

@@ -36,7 +36,7 @@ const SETTINGS = {
 // The project registry and the local calls read this machine's folders, so the test gets its own.
 function machine(t) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-hyper-')))
-  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
+  const saved = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
   for (const [key] of saved) process.env[key] = path.join(base, key)
   t.after(() => {
     for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value

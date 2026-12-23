@@ -193,3 +193,39 @@ test('drop refuses a screen folder redirected to memory', async t => {
   await assert.rejects(owner.drop(), /screen folder/)
   assert.equal(await readFile(file('memory', 'note.md'), 'utf8'), 'keep this')
 })
+
+test('a first start that was cut short is finished by the next one', async t => {
+  const { root, git } = await fixture(t)
+  const config = ['-c', 'user.name=x', '-c', 'user.email=x@localhost.invalid']
+  // Cut after `git init`, then after the first commit with the theme written and staged.
+  for (const [name, committed] of [['init-only', false], ['staged', true]]) {
+    const dir = path.join(root, name)
+    await execute('git', ['init', '--quiet', dir])
+    if (committed) {
+      await git(dir, [...config, 'commit', '--quiet', '--allow-empty', '-m', 'first'])
+      await writeJson(path.join(dir, 'theme.json'), { format: 1, values: {} })
+      await git(dir, ['add', 'theme.json'])
+    }
+    const owner = await openOwner({ dir, git })
+    assert.deepEqual(await owner.read('prod'), { theme: {}, screens: [], additions: [], skipped: [] })
+    assert.equal((await git(dir, ['status', '--porcelain'])).toString(), '')
+    assert.equal((await git(dir, ['ls-tree', '-r', '--name-only', 'refs/gusta/prod'])).toString(), 'additions.json\ntheme.json\n')
+  }
+})
+
+test('drop restores prod from a candidate whose files cannot be read', async t => {
+  const { owner, file } = await fixture(t)
+  await writeJson(file('screens', 'daily.json'), screen('daily'))
+  await owner.noteAddition({ name: 'daily', purpose: 'A daily view', files: ['screens/daily.json'] })
+  await owner.commitCandidate()
+  await owner.promote()
+  const prod = await owner.read('prod')
+  for (const broken of ['{', '{"format":1,"additions":[{"name":"x"}]}', '{"format":1,"additions":[{"name":"x","files":["memory/note.md"]}]}']) {
+    await writeFile(file('additions.json'), broken)
+    await writeFile(file('screens', 'daily.json'), '{')
+    await writeJson(file('screens', 'extra.json'), screen('extra'))
+    await owner.drop()
+    assert.deepEqual(await owner.read('tree'), prod, broken)
+    assert.equal(await absent(file('screens', 'extra.json')), true)
+  }
+})
