@@ -92,8 +92,10 @@ gusta-kind: sessions
 | T071 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T080 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T054 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a3afcc68c59d | 2026-12-23T03:09Z |
+| T083 | work | gusta-session-start-owncloud-41739e1e | 7fa001638c44 | 2026-12-23T03:11Z |
 
 ## log
+- 261223 T083 integrated
 - 261223 T054 done
 - 261223 T062 T063 T071 T080 integrated
 - 261223 planning conflict on the T054 split resolved by the start conversation: merged the plan branch, kept the split deps, bases at ARCH@13, plan-pushed
@@ -113,4 +115,3 @@ gusta-kind: sessions
 - 261223 ARCH-18 r10 settles 72f87c4f: isolation between projects is not required; one project user for all projects
 - 261223 ARCH-18 r10 settles 84f216e7: project channel carries rights request, previews and account events; T099 and T073 unparked
 - 261223 gusta-create-task ARCH HYPER start
-- 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
