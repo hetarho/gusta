@@ -195,10 +195,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-lobbynew-99059864",
-      "head": "ffa3e01cb02c12a58d6fcaa933a89e4f7d63379e",
+      "head": "574ad27635d5e4f9b5d645a4a8c99fce1983e717",
       "land": "main",
       "status": "working",
-      "at": "2026-12-23T08:47:46.247Z",
+      "at": "2026-12-23T08:57:59.645Z",
       "agentChecks": [],
       "verificationCommands": []
     }
