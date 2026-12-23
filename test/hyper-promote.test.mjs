@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
+import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
+import { ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
+import { upgradeCandidateFile, versionRoot } from '../src/hyper-upgrade.mjs'
+
+async function fixture(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-promote-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const env = { XDG_STATE_HOME: root }, state = { prod: 'old', previous: null, commit: null, theme: {}, skipped: [], unlisted: [] }
+  const operations = [], notices = []
+  let clock = 0, output = '', fails = false
+  const owner = {
+    candidate: async () => ({ ...state }),
+    commitCandidate: async () => { operations.push('commitCandidate'); state.commit = 'next'; return state.commit },
+    promote: async next => { operations.push('promote'); state.previous = state.prod; state.prod = next ?? state.commit; state.commit = null },
+    returnToPrevious: async () => { operations.push('return'); const next = state.previous; state.prod = next; state.previous = null; return next },
+    drop: async () => { operations.push('drop'); state.commit = null },
+  }
+  const settings = { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' }
+  const deps = { env, owner, settings, now: () => clock, sleep: async ms => { clock += ms }, output: text => { output += text },
+    startDev: async () => { operations.push('startDev'); await mkdir(hyperStateDir(env), { recursive: true }); await writeFile(path.join(hyperStateDir(env), 'server-dev.json'), JSON.stringify({ control: {} })); return { address: 'https://phone.example:4602' } },
+    stopDev: async () => { operations.push('stopDev') },
+    callLocal: async (route, body) => {
+      operations.push(`${route}:${Object.keys(body ?? {}).join(',')}`)
+      if (route === CONTRACT.localRoutes.status) return { rooms: [] }
+      if (body?.check) return { commit: fails && state.prod === 'next' ? 'not-ready' : state.prod, skipped: [] }
+      if (body?.returned) notices.push(body.returned)
+      return { ok: true }
+    },
+  }
+  return { state, deps, operations, notices, output: () => output, failNext: () => { fails = true }, now: () => clock }
+}
+
+test('candidate validates the owner data and status reports its dev link', async t => {
+  const f = await fixture(t)
+  for (const change of [{ theme: null }, { skipped: [{ id: 'bad', missing: [{ name: 'part', expected: 'known' }] }] }, { unlisted: ['screens/new.json'] }]) {
+    Object.assign(f.state, { theme: {}, skipped: [], unlisted: [] }, change)
+    await assert.rejects(ownerCLI('owner', ['candidate'], f.deps))
+    assert.ok(!f.operations.includes('commitCandidate'))
+  }
+  Object.assign(f.state, { theme: {}, skipped: [], unlisted: [] })
+  assert.deepEqual(await ownerCLI('owner', ['candidate'], f.deps), { state: 'candidate', commit: 'next', address: 'https://phone.example:4602' })
+  const status = await ownerCLI('owner', ['status', '--json'], f.deps)
+  assert.deepEqual(status, { prod: 'old', previous: null, candidate: 'next', dev: true, address: 'https://phone.example:4602' })
+  assert.match(f.output(), /https:\/\/phone\.example:4602/)
+})
+
+test('keep and drop move only the owner snapshot, and undo is consumed once', async t => {
+  const f = await fixture(t)
+  await ownerCLI('owner', ['candidate'], f.deps)
+  assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'kept')
+  assert.deepEqual([f.state.prod, f.state.previous, f.state.commit], ['next', 'old', null])
+  assert.ok(f.operations.includes('stopDev'))
+  assert.equal((await ownerCLI('owner', ['undo'], f.deps)).state, 'kept')
+  assert.deepEqual([f.state.prod, f.state.previous], ['old', null])
+  assert.equal((await ownerCLI('owner', ['undo'], f.deps)).state, 'none')
+  await ownerCLI('owner', ['candidate'], f.deps)
+  await ownerCLI('owner', ['drop'], f.deps)
+  assert.equal(f.state.prod, 'old')
+  assert.ok(f.operations.lastIndexOf('stopDev') < f.operations.lastIndexOf('drop'))
+})
+
+test('a failed start check automatically restores prod and reports the return', async t => {
+  const f = await fixture(t)
+  await ownerCLI('owner', ['candidate'], f.deps)
+  f.failNext()
+  const result = await ownerCLI('owner', ['keep'], f.deps)
+  assert.equal(result.state, 'returned')
+  assert.equal(f.state.prod, 'old')
+  assert.equal(f.now(), PROMOTE.startCheckMs)
+  assert.deepEqual(f.notices, ['The new state did not pass its start check.'])
+  assert.ok(f.operations.indexOf('return') < f.operations.lastIndexOf(`${CONTRACT.localRoutes.owner}:returned`))
+})
+
+test('a second move is refused while an earlier start check is running', async t => {
+  const f = await fixture(t)
+  await ownerCLI('owner', ['candidate'], f.deps)
+  let resume, entered
+  const waiting = new Promise(resolve => { resume = resolve })
+  const started = new Promise(resolve => { entered = resolve })
+  const first = ownerCLI('owner', ['keep'], { ...f.deps, checkPromotion: async () => { entered(); await waiting; return true } })
+  await started
+  for (const action of ['undo', 'drop', 'candidate']) await assert.rejects(ownerCLI('owner', [action], f.deps), /earlier owner move/)
+  resume()
+  assert.equal((await first).state, 'kept')
+})
+
+test('the owner local route exposes readiness and records a return notice', async t => {
+  const f = await fixture(t), events = []
+  const service = await createOwnerView({ env: f.deps.env, instance: 'prod', journal: { append: (...event) => events.push(event) }, deps: {
+    openOwner: async () => ({ dir: '/owner', read: async () => ({ theme: {}, screens: [], skipped: [], additions: [] }) }),
+    executeOwnerGit: async () => ({ stdout: 'one\n' }),
+  } })
+  const route = ownerRoutes({}, service).find(item => item.path === CONTRACT.localRoutes.owner)
+  assert.deepEqual(await route.handler({ body: { check: true } }), { commit: 'one', skipped: [] })
+  await route.handler({ body: { changed: true } })
+  await route.handler({ body: { returned: 'not ready' } })
+  assert.deepEqual(events, [
+    ['system', 'owner', {}],
+    ['lobby', 'notice', { project: null, kind: 'owner-returned', summary: 'Returned to the previous version: not ready', links: {} }],
+  ])
+})
+
+test('a failed screen keep leaves the earlier return point', async t => {
+  const f = await fixture(t), restored = []
+  f.state.previous = 'older'
+  await ownerCLI('owner', ['candidate'], f.deps)
+  f.failNext()
+  const result = await ownerCLI('owner', ['keep'], { ...f.deps, setPrevious: async (_owner, commit) => { restored.push(commit) } })
+  assert.equal(result.state, 'returned')
+  assert.deepEqual(restored, ['older'])
+})
+
+test('a definition prod already skipped does not fail the start check, a newly skipped one does', async t => {
+  const f = await fixture(t)
+  const skipping = ids => async (route, body) => body?.check ? { commit: f.state.prod, skipped: (ids[f.state.prod] ?? []).map(id => ({ id })) } : f.deps.callLocal(route, body)
+  await ownerCLI('owner', ['candidate'], f.deps)
+  assert.equal((await ownerCLI('owner', ['keep'], { ...f.deps, callLocal: skipping({ old: ['broken'], next: ['broken'] }) })).state, 'kept')
+  Object.assign(f.state, { prod: 'old', previous: null })
+  await ownerCLI('owner', ['candidate'], f.deps)
+  assert.equal((await ownerCLI('owner', ['keep'], { ...f.deps, callLocal: skipping({ next: ['theme'] }) })).state, 'returned')
+})
+
+async function versionFixture(t) {
+  const f = await fixture(t), base = f.deps.env.XDG_STATE_HOME
+  const env = { XDG_STATE_HOME: base, XDG_DATA_HOME: path.join(base, 'data') }, home = path.join(base, 'home')
+  const unitFile = path.join(home, '.config/systemd/user/gusta-hyper.service'), restarts = []
+  await mkdir(path.dirname(unitFile), { recursive: true })
+  await mkdir(hyperStateDir(env), { recursive: true })
+  await writeFile(unitFile, 'old unit\n')
+  await writeFile(serverFile(env), JSON.stringify({ pid: 123, root: '/srv/gusta' }))
+  const directory = path.join(versionRoot(env), '2.0.0')
+  await writeFile(upgradeCandidateFile(env), JSON.stringify({ version: '2.0.0', from: '1.0.0', directory, executable: path.join(directory, 'gusta.mjs'), baseOnly: false }))
+  const deps = { ...f.deps, env, home, root: '/tmp/elsewhere', PATH: '/bin', setPrevious: async () => {},
+    callSystem: async (_command, args) => { if (args.includes('restart')) restarts.push(args); return { code: 0, stdout: '', stderr: '' } },
+    startWatcher: options => runVersionWatcher(options), checkPromotion: async () => true,
+  }
+  const watch = () => runVersionWatcher({ env, owner: deps.owner, callSystem: deps.callSystem, callLocal: deps.callLocal, check: deps.checkPromotion, stop: deps.stopDev, setPrevious: deps.setPrevious })
+  return { ...f, env, deps, unitFile, restarts, watch }
+}
+
+test('a version keep run from another folder keeps the project root of the running server', async t => {
+  const f = await versionFixture(t)
+  assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'kept')
+  assert.match(await readFile(f.unitFile, 'utf8'), /^WorkingDirectory=\/srv\/gusta$/m)
+})
+
+test('a return that fails its own start check ends the move instead of restarting prod again', async t => {
+  const f = await versionFixture(t)
+  f.deps.checkPromotion = async () => false
+  const result = await ownerCLI('owner', ['keep'], f.deps)
+  assert.equal(result.state, 'failed')
+  assert.equal(await readFile(f.unitFile, 'utf8'), 'old unit\n')
+  assert.equal(f.notices.length, 1)
+  await assert.rejects(access(transactionFile(f.env)), { code: 'ENOENT' })
+  assert.deepEqual(await f.watch(), { state: 'idle' })
+  assert.equal(f.restarts.length, 2)
+})
+
+test('a return that keeps throwing is given up after a bounded number of reruns', async t => {
+  const f = await versionFixture(t)
+  const call = f.deps.callSystem
+  f.deps.callSystem = async (command, args) => args.includes('restart') ? (await call(command, args), { code: 1, stdout: '', stderr: 'no start' }) : call(command, args)
+  await assert.rejects(ownerCLI('owner', ['keep'], f.deps), /restart/)
+  for (let attempt = 1; attempt < PROMOTE.restoreAttempts; attempt++) await assert.rejects(f.watch(), /restart/)
+  const before = f.restarts.length
+  assert.equal((await f.watch()).state, 'failed')
+  assert.equal(f.restarts.length, before)
+  await assert.rejects(access(transactionFile(f.env)), { code: 'ENOENT' })
+})
+
+test('keep refuses the record of an upgrade that did not finish', async t => {
+  const f = await versionFixture(t)
+  await writeFile(upgradeCandidateFile(f.env), '')
+  await assert.rejects(ownerCLI('owner', ['keep'], f.deps), /did not finish.*drop/)
+  assert.equal(f.restarts.length, 0)
+  assert.equal((await ownerCLI('owner', ['status', '--json'], f.deps)).prod, 'old')
+  await ownerCLI('owner', ['drop'], f.deps)
+  await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+})

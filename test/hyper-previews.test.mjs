@@ -369,3 +369,10 @@ test('a preview of a process another user runs stays open and is not signalled',
   await service.close(id)
   assert.deepEqual(world.signals, [])
 })
+
+test('the dev control port cannot be registered as a preview', async t => {
+  const { world, start } = machine(t, { 'hyper-dev-port': '4602' })
+  world.ports.add(4602)
+  const { service } = await start()
+  await assert.rejects(service.open(branch('dev', 4602)), /belongs to the hyper orchestrator/)
+})

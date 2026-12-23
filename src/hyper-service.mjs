@@ -1,14 +1,40 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { blockingRows, inspect } from './hyper-doctor.mjs'
-import { serverFile } from './hyper-contract.mjs'
+import { ownerDir, serverFile } from './hyper-contract.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './hyper-users.mjs'
 
 export const SERVICE = { readyMs: 15000 }
 const unit = 'gusta-hyper.service'
 const quote = value => '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('\n', '\\n') + '"'
+
+export const versionRoot = env => path.join(path.dirname(path.dirname(ownerDir(env))), 'versions')
+export const stableCommand = env => path.join(path.dirname(versionRoot(env)), 'bin', 'gusta')
+
+// The version a promotion selected for prod: where the stable command leads inside the versions folder, else null.
+export async function selectedVersion(env, read = readlink) {
+  let executable
+  try { executable = await read(stableCommand(env)) }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error }
+  const [version, ...rest] = path.relative(versionRoot(env), executable).split(path.sep)
+  return version !== '..' && rest.length ? { version, executable } : null
+}
+
+// Both instances use the same unit format. Only prod is enabled across reboots.
+export async function writeHyperUnit({ name, root, home, env, PATH, executable, instance = 'prod', fs = { mkdir, writeFile } }) {
+  if (/[\r\n]/.test(root)) throw new Error('The root folder cannot contain a newline.')
+  const dir = path.join(home, '.config', 'systemd', 'user')
+  const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME, XDG_DATA_HOME: env.XDG_DATA_HOME })
+    .filter(([, value]) => value !== undefined).map(([key, value]) => `Environment=${quote(`${key}=${value}`)}\n`).join('')
+  const description = instance === 'dev' ? 'GUSTA hyper dev control plane' : instance === 'watcher' ? 'GUSTA hyper promotion recovery' : 'GUSTA hyper orchestrator'
+  const args = instance === 'dev' ? ' hyper serve --instance dev' : instance === 'watcher' ? ' hyper owner _watch' : ' hyper serve'
+  const type = instance === 'watcher' ? 'Type=oneshot\n' : ''
+  const contents = `[Unit]\nDescription=${description}\n\n[Service]\n${type}WorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(executable)}${args}\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
+  await fs.mkdir(dir, { recursive: true })
+  await fs.writeFile(path.join(dir, name), contents)
+}
 
 export async function serviceCLI(command, args = [], deps = {}) {
   if (args.length) throw new Error(`Unexpected arguments: ${args.join(' ')}`)
@@ -50,12 +76,10 @@ export async function serviceCLI(command, args = [], deps = {}) {
     const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
     const missing = blockingRows(rows)
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
-    const dir = path.join(home, '.config', 'systemd', 'user')
-    const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME })
-      .filter(([, value]) => value !== undefined).map(([key, value]) => `Environment=${quote(`${key}=${value}`)}\n`).join('')
-    const contents = `[Unit]\nDescription=GUSTA hyper orchestrator\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(HYPER_RUNTIME.gusta)} hyper serve\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
-    await fs.mkdir(dir, { recursive: true })
-    await fs.writeFile(path.join(dir, unit), contents)
+    // An upgrade the owner kept stays: the unit names that version, not the server's first copy.
+    const selected = await selectedVersion(env, deps.readlink)
+    await writeHyperUnit({ name: unit, root, home, env, PATH: selected ? `${path.dirname(stableCommand(env))}:${PATH}` : PATH,
+      executable: selected?.executable ?? HYPER_RUNTIME.gusta, fs })
     for (const argv of [['--user', 'daemon-reload'], ['--user', 'enable', '--now', unit]]) {
       const result = await call('systemctl', argv)
       if (result.code !== 0) return fail(`systemctl ${argv.join(' ')} failed: ${result.stderr}`)
