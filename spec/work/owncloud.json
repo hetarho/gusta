@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T06:04:11.157Z",
-  "sourceCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+  "snapshotAt": "2026-12-23T06:04:26.796Z",
+  "sourceCommit": "23ebc68eb752f0210201d833b0e55b5aeaf72a9d",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -114,10 +114,10 @@
   },
   "summary": {
     "total": 43,
-    "completed": 40,
-    "remaining": 3,
+    "completed": 41,
+    "remaining": 2,
     "running": 0,
-    "review": 1,
+    "review": 0,
     "blocked": 1,
     "unassigned": 1
   },
@@ -132,15 +132,6 @@
         "T099"
       ],
       "status": "blocked"
-    },
-    {
-      "id": "T075",
-      "title": "Prepare rootless containers for the project user",
-      "dep": [
-        "T057",
-        "T066"
-      ],
-      "status": "reviewing"
     },
     {
       "id": "T096",
@@ -3842,6 +3833,8 @@
       "submittedBase": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
       "submissionId": "e9b0db1f-70fc-466e-8014-9c406f545617",
       "submittedAt": "2026-12-23T05:59:09.998Z",
+      "integratedCommit": "23ebc68eb752f0210201d833b0e55b5aeaf72a9d",
+      "integratedAt": "2026-12-23T06:04:22.912Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -4029,6 +4022,13 @@
           "startedAt": "2026-12-23T05:59:09.531Z",
           "finishedAt": "2026-12-23T05:59:09.694Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T06:04:11.631Z",
+          "finishedAt": "2026-12-23T06:04:22.378Z"
+        }
       ]
     },
     {
@@ -4074,7 +4074,7 @@
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3",
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-23T05:56:56.481Z",
       "startCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4",
@@ -4098,17 +4098,50 @@
         "slot": 2,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T06:02:14.178Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T06:02:14.178Z",
+        "finishedAt": "2026-12-23T06:04:25.754Z",
+        "error": null,
+        "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다."
       },
       "review": {
         "id": "731f0c00-7c9c-4553-a2fa-45539a2a8b27",
         "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/hyper-doctor.mjs:74",
+            "message": "T075: Docker CLI가 있어도 `dockerd-rootless-setuptool.sh`가 PATH에 없으면 `container-runtime`이 `missing`이 됩니다. 이 줄은 `blockingRows`에 들어가므로 첫 실행의 시작 단계와 `gusta hyper start`가 거절됩니다. base에서는 `docker --version`만 되면 통과했습니다.\n\n재현 조건은 `test/hyper-doctor.test.mjs`의 `which dockerd-rootless-setuptool.sh` 실패 사례와 같습니다.\n\nUbuntu·Debian의 `docker.io` 패키지는 이 스크립트를 `/usr/share/docker.io/contrib/`에 두는 것으로 알고 있습니다. 이 기기는 docker-ce라서 확인하지 못했고, Ubuntu 26.04도 측정하지 않았습니다. 그런 서버에서는 docker-ce로 바꾸려면 기존 패키지를 지워야 하는데, 준비 지시문은 소프트웨어 삭제를 금지합니다. 그래서 자동으로 풀리지 않을 수 있습니다.\n\n후속 제안: 시작을 막는 조건은 Docker CLI 부재로 한정하세요. rootless 도구 부재는 시작을 막지 않는 설치 항목이나 `containers` 줄에서 알리면 됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-cli.mjs:62",
+            "message": "T075: `containers`는 `LOCAL_COMMANDS`에 없어 주인 계정에서 실행하면 서비스 사용자에게 넘어가지 않습니다. sudo에 비밀번호가 필요한 계정에서는 `sudo -n`이 실패합니다. 그러면 `status`는 준비된 데몬도 없다고 보고하고 `prepare`는 실패합니다. 로비(서비스 사용자)가 실행하는 주 경로는 영향이 없습니다. 이 파일은 touches 밖이므로 후속으로 남깁니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-prepare.mjs:21",
+            "message": "T075: 지시문의 `containers: Docker...` 줄은 이제 쓰이지 않고, 새 id `container-runtime`은 'any other id' 규칙으로만 처리됩니다. 이 규칙 아래의 '시스템 패키지 관리자 우선' 지시는 줄의 next 문구(Docker 공식 저장소)와 어긋납니다. `test/hyper-prepare`·`test/hyper-first-run`의 `containers: missing` 픽스처도 doctor가 더는 내지 않는 상태입니다. 후속에서 id와 패키지 이름을 맞추세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-doctor.mjs:78",
+            "message": "T075: `containers` 줄은 플랫폼을 가리지 않습니다. macOS 개발 실행의 doctor는 Docker가 있어도 `owner-only`와 'Create the project user first', `containers prepare` 안내를 냅니다. Linux가 아니면 이 줄을 생략하거나 지원하지 않는다고 표시하는 편이 맞습니다."
+          },
+          {
+            "priority": "P3",
+            "where": "test/hyper-containers.test.mjs:28",
+            "message": "T075: status 테스트는 `ready`와 `socket`만 확인합니다. `missing` 목록의 내용과 `containersCLI`의 출력·종료 코드는 검증하지 않습니다. acceptance의 '무엇이 빠졌는지 보고'를 고정하려면 준비 전 상태의 `missing` 값을 단언하는 것이 좋습니다."
+          }
+        ],
         "commit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
         "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
         "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
-        "createdAt": "2026-12-23T06:02:13.676Z"
+        "createdAt": "2026-12-23T06:02:13.676Z",
+        "finishedAt": "2026-12-23T06:04:25.659Z"
       },
       "reviewHistory": [
         {
@@ -42112,6 +42145,142 @@
         "T090",
         "T091"
       ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1229,
+      "at": "2026-12-23T06:04:22.560Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T06:04:11.631Z",
+            "finishedAt": "2026-12-23T06:04:22.378Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1230,
+      "at": "2026-12-23T06:04:22.912Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "23ebc68eb752f0210201d833b0e55b5aeaf72a9d",
+        "integratedAt": "2026-12-23T06:04:22.912Z"
+      }
+    },
+    {
+      "sequence": 1231,
+      "at": "2026-12-23T06:04:25.659Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "731f0c00-7c9c-4553-a2fa-45539a2a8b27",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/hyper-doctor.mjs:74",
+              "message": "T075: Docker CLI가 있어도 `dockerd-rootless-setuptool.sh`가 PATH에 없으면 `container-runtime`이 `missing`이 됩니다. 이 줄은 `blockingRows`에 들어가므로 첫 실행의 시작 단계와 `gusta hyper start`가 거절됩니다. base에서는 `docker --version`만 되면 통과했습니다.\n\n재현 조건은 `test/hyper-doctor.test.mjs`의 `which dockerd-rootless-setuptool.sh` 실패 사례와 같습니다.\n\nUbuntu·Debian의 `docker.io` 패키지는 이 스크립트를 `/usr/share/docker.io/contrib/`에 두는 것으로 알고 있습니다. 이 기기는 docker-ce라서 확인하지 못했고, Ubuntu 26.04도 측정하지 않았습니다. 그런 서버에서는 docker-ce로 바꾸려면 기존 패키지를 지워야 하는데, 준비 지시문은 소프트웨어 삭제를 금지합니다. 그래서 자동으로 풀리지 않을 수 있습니다.\n\n후속 제안: 시작을 막는 조건은 Docker CLI 부재로 한정하세요. rootless 도구 부재는 시작을 막지 않는 설치 항목이나 `containers` 줄에서 알리면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-cli.mjs:62",
+              "message": "T075: `containers`는 `LOCAL_COMMANDS`에 없어 주인 계정에서 실행하면 서비스 사용자에게 넘어가지 않습니다. sudo에 비밀번호가 필요한 계정에서는 `sudo -n`이 실패합니다. 그러면 `status`는 준비된 데몬도 없다고 보고하고 `prepare`는 실패합니다. 로비(서비스 사용자)가 실행하는 주 경로는 영향이 없습니다. 이 파일은 touches 밖이므로 후속으로 남깁니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-prepare.mjs:21",
+              "message": "T075: 지시문의 `containers: Docker...` 줄은 이제 쓰이지 않고, 새 id `container-runtime`은 'any other id' 규칙으로만 처리됩니다. 이 규칙 아래의 '시스템 패키지 관리자 우선' 지시는 줄의 next 문구(Docker 공식 저장소)와 어긋납니다. `test/hyper-prepare`·`test/hyper-first-run`의 `containers: missing` 픽스처도 doctor가 더는 내지 않는 상태입니다. 후속에서 id와 패키지 이름을 맞추세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-doctor.mjs:78",
+              "message": "T075: `containers` 줄은 플랫폼을 가리지 않습니다. macOS 개발 실행의 doctor는 Docker가 있어도 `owner-only`와 'Create the project user first', `containers prepare` 안내를 냅니다. Linux가 아니면 이 줄을 생략하거나 지원하지 않는다고 표시하는 편이 맞습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "test/hyper-containers.test.mjs:28",
+              "message": "T075: status 테스트는 `ready`와 `socket`만 확인합니다. `missing` 목록의 내용과 `containersCLI`의 출력·종료 코드는 검증하지 않습니다. acceptance의 '무엇이 빠졌는지 보고'를 고정하려면 준비 전 상태의 `missing` 값을 단언하는 것이 좋습니다."
+            }
+          ],
+          "commit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
+          "createdAt": "2026-12-23T06:02:13.676Z",
+          "finishedAt": "2026-12-23T06:04:25.659Z"
+        }
+      }
+    },
+    {
+      "sequence": 1232,
+      "at": "2026-12-23T06:04:25.754Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "4c587756-217c-4419-9c76-4336ee7b75e6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:02:14.178Z",
+          "finishedAt": "2026-12-23T06:04:25.754Z",
+          "error": null,
+          "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1233,
+      "at": "2026-12-23T06:04:25.947Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
