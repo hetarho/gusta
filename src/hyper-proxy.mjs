@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { BlockList, isIP } from 'node:net'
 import { tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
@@ -53,7 +53,7 @@ function context(deps = {}) {
     const result = await run('sudo', ['-n', ...args])
     if (result.code !== 0) throw new Refusal(t(`This step failed: ${args.join(' ')}`, `이 단계가 실패했습니다: ${args.join(' ')}`))
   }
-  return { run, t, admin, fs: deps.fs ?? { access, mkdtemp, rm, writeFile } }
+  return { run, t, admin, fs: deps.fs ?? { access, mkdtemp, readFile, rm, writeFile } }
 }
 
 async function answered(work) {
@@ -231,40 +231,74 @@ const hostName = base => String(base).toLowerCase().replace(/\.$/, '')
 const isHostName = name => name.length <= 251 && name.includes('.') && name.split('.').every(label => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
 
 // `bind` comes from listenAddresses.
-export function configure({ base, previewPort, tokenFile, bind = [] }, deps = {}) {
+export function configure(input, deps = {}) {
   const ctx = context(deps)
-  const { run, t, admin } = ctx
+  return answered(() => install(input, ctx, deps))
+}
+
+// The written configuration again with the addresses worked out now. `bind` is a function, so a server
+// without a configuration file asks for none. Unchanged text writes nothing and sends no command.
+export function refresh({ base, previewPort, tokenFile, bind }, deps = {}) {
+  const ctx = context(deps)
   return answered(async () => {
-    const name = hostName(base)
-    if (!isHostName(name)) throw new Refusal(t('The preview base is not a host name.', '미리보기 기준 이름이 호스트 이름이 아닙니다.'))
-    if (!Number.isInteger(previewPort) || previewPort < 1 || previewPort > 65535) throw new Refusal(t('The preview port is not a port number.', '미리보기 포트가 포트 번호가 아닙니다.'))
-    if (!path.isAbsolute(tokenFile) || /[\x00-\x1f\x7f]/.test(tokenFile)) throw new Refusal(t('The token file needs an absolute path.', '토큰 파일은 절대 경로여야 합니다.'))
-    if (!bind.every(address => isIP(address))) throw new Refusal(t('A listening address is not an IP address.', '수신 주소가 IP 주소가 아닙니다.'))
-    const binary = await findBinary(run)
-    if (!binary) throw new Refusal(t('The proxy is not installed.', '프록시가 설치되어 있지 않습니다.'))
-    if ((await run('grep', tokenCheck(tokenFile))).code !== 0)
-      throw new Refusal(t('The token file does not hold a token in the form the proxy accepts.', '토큰 파일에 프록시가 받는 형식의 토큰이 없습니다.'))
+    let previous
+    try { previous = await ctx.fs.readFile(CONFIG, 'utf8') } catch (error) {
+      if (error.code === 'ENOENT') return { ok: true, changed: false }
+      throw error
+    }
+    const addresses = await bind()
+    if (configText(hostName(base), previewPort, addresses) === previous) return { ok: true, changed: false }
+    const result = await install({ base, previewPort, tokenFile, bind: addresses }, ctx, deps, previous)
+    return result.ok ? { ok: true, changed: true } : result
+  })
+}
+
+// `previous` is the text to go back to when the proxy does not start with the new one.
+async function install({ base, previewPort, tokenFile, bind = [] }, ctx, deps, previous) {
+  const { run, t, admin } = ctx
+  const name = hostName(base)
+  if (!isHostName(name)) throw new Refusal(t('The preview base is not a host name.', '미리보기 기준 이름이 호스트 이름이 아닙니다.'))
+  if (!Number.isInteger(previewPort) || previewPort < 1 || previewPort > 65535) throw new Refusal(t('The preview port is not a port number.', '미리보기 포트가 포트 번호가 아닙니다.'))
+  if (!path.isAbsolute(tokenFile) || /[\x00-\x1f\x7f]/.test(tokenFile)) throw new Refusal(t('The token file needs an absolute path.', '토큰 파일은 절대 경로여야 합니다.'))
+  if (!bind.every(address => isIP(address))) throw new Refusal(t('A listening address is not an IP address.', '수신 주소가 IP 주소가 아닙니다.'))
+  const binary = await findBinary(run)
+  if (!binary) throw new Refusal(t('The proxy is not installed.', '프록시가 설치되어 있지 않습니다.'))
+  if ((await run('grep', tokenCheck(tokenFile))).code !== 0)
+    throw new Refusal(t('The token file does not hold a token in the form the proxy accepts.', '토큰 파일에 프록시가 받는 형식의 토큰이 없습니다.'))
+  const configFile = content => ({ file: CONFIG, content, mode: '0644' })
+  let restarting = false
+  try {
     await place(ctx, [
-      { file: CONFIG, content: configText(name, previewPort, bind), mode: '0644' },
+      configFile(configText(name, previewPort, bind)),
       { file: UNIT_FILE, content: unitText({ binary, tokenFile, user: deps.user ?? userInfo().username }), mode: '0644' },
     ])
     await admin('systemctl', 'daemon-reload')
     await admin('systemctl', 'enable', UNIT)
-    try { await admin('systemctl', 'restart', UNIT) } catch (error) {
-      if (!(error instanceof Refusal)) throw error
-      const failure = await proxyFailure(ctx, error.message)
-      // Otherwise the unit would keep restarting and come back at the next boot.
-      await admin('systemctl', 'disable', '--now', UNIT)
-      return failure
+    restarting = true
+    await admin('systemctl', 'restart', UNIT)
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    const failure = restarting ? await proxyFailure(ctx, error.message) : { ok: false, reason: error.message }
+    // The previous text goes back, so the next start compares against what the proxy runs. A proxy that
+    // served before stays enabled only if it serves with that text again.
+    if (previous !== undefined) {
+      try {
+        await place(ctx, [configFile(previous)])
+        if (restarting) await admin('systemctl', 'restart', UNIT)
+        return failure
+      } catch (again) { if (!(again instanceof Refusal)) throw again }
     }
-    return {
-      ok: true,
-      ownerOnly: t(
-        'If your server provider has a firewall, open TCP 443 there (and UDP 443 for HTTP/3). GUSTA cannot do this from the server.',
-        '서버 업체에 방화벽이 있으면 거기서 TCP 443(HTTP/3은 UDP 443도)을 여세요. 서버 안에서는 GUSTA가 할 수 없습니다.',
-      ),
-    }
-  })
+    // Otherwise the unit would keep restarting and come back at the next boot.
+    if (restarting) await admin('systemctl', 'disable', '--now', UNIT)
+    return failure
+  }
+  return {
+    ok: true,
+    ownerOnly: t(
+      'If your server provider has a firewall, open TCP 443 there (and UDP 443 for HTTP/3). GUSTA cannot do this from the server.',
+      '서버 업체에 방화벽이 있으면 거기서 TCP 443(HTTP/3은 UDP 443도)을 여세요. 서버 안에서는 GUSTA가 할 수 없습니다.',
+    ),
+  }
 }
 
 export async function waitCertificate({ base }, deps = {}) {

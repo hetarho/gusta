@@ -3,6 +3,8 @@
 // Events on stream `system`, kind `domain`: {action: 'connect' | 'disconnect', step, state, reason?, ownerOnly?}
 // with state `started`, `done` or `failed`. `ownerOnly` is what only the owner can do, outside this server.
 // That of a `done` step counts only if the run succeeds: a `failed` step says all the owner is to do.
+// A start with a connected domain writes the proxy's listening addresses again if they changed. It says nothing
+// unless it fails: kind `domain-refresh`, {action: 'refresh', step: 'proxy', state: 'failed', reason}.
 // The DNS token goes to its own file and to the DNS module, nowhere else.
 import { randomUUID } from 'node:crypto'
 import nodeFs from 'node:fs/promises'
@@ -16,7 +18,7 @@ import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { checkToken, DNS_PROVIDERS, putWildcard, removeWildcard } from './hyper-dns.mjs'
 import { networkAddresses } from './hyper-network.mjs'
-import { configure, ensureProxy, listenAddresses, remove, TOKEN_VARIABLE, waitCertificate } from './hyper-proxy.mjs'
+import { configure, ensureProxy, listenAddresses, refresh, remove, TOKEN_VARIABLE, waitCertificate } from './hyper-proxy.mjs'
 import { machineFile } from './project-registry.mjs'
 import { effectiveSettings, readGlobalSettings, SETTINGS, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -48,7 +50,7 @@ const globalBase = {
   },
 }
 
-const DEFAULTS = { fs: nodeFs, settings: globalBase, networkInterfaces, networkAddresses, publicAddresses, checkToken, putWildcard, removeWildcard, ensureProxy, configure, waitCertificate, remove }
+const DEFAULTS = { fs: nodeFs, settings: globalBase, networkInterfaces, networkAddresses, publicAddresses, checkToken, putWildcard, removeWildcard, ensureProxy, configure, refresh, waitCertificate, remove }
 
 /** @param {import('./hyper-contract.mjs').HyperContext} context */
 export function create({ env, journal, services, deps: injected }) {
@@ -124,10 +126,26 @@ export function create({ env, journal, services, deps: injected }) {
       const job = await prepare(translator(await readUiLanguage()))
       failed = false
       steps = []
-      running = job()
+      running = running.then(job)
         .catch(error => { failed = true; process.emitWarning(`The preview domain run stopped (${error?.code ?? error?.name}).`) })
         .finally(() => { busy = null })
     } catch (error) { busy = null; throw error }
+  }
+
+  const listening = async interfaces => listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
+
+  // The server's addresses can change, or it can join the private network, after a domain was connected.
+  async function runRefresh() {
+    const outside = { language: await readUiLanguage() }
+    const { ok, reason } = await attempt(async () => {
+      const { saved, state } = await stored()
+      if (state !== 'connected') return
+      return deps.refresh({
+        base: saved.base, previewPort: services.previews.port, tokenFile, bind: () => listening(deps.networkInterfaces()),
+      }, outside)
+    }, translator(outside.language))
+    // Not kind `domain`: the web client would show the connected domain as failed.
+    if (!ok) journal.append('system', 'domain-refresh', { action: 'refresh', step: 'proxy', state: 'failed', reason })
   }
 
   async function runConnect({ base, token, before }, t) {
@@ -162,7 +180,7 @@ export function create({ env, journal, services, deps: injected }) {
         const installed = await deps.ensureProxy(outside)
         if (!installed.ok) return installed
         stage = 2
-        const bind = listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
+        const bind = await listening(interfaces)
         return deps.configure({ base, previewPort: services.previews.port, tokenFile, bind }, outside)
       },
       certificate: () => deps.waitCertificate({ base }, abortable),
@@ -272,6 +290,9 @@ export function create({ env, journal, services, deps: injected }) {
       await running
     },
   }
+  // Once per start, on the chain the other runs use: they wait for it and so does dispose.
+  if (services.previews) running = runRefresh()
+    .catch(error => process.emitWarning(`The preview proxy was not refreshed (${error?.code ?? error?.name}).`))
   return service
 }
 

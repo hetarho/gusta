@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T120 | Proxy listening addresses are worked out again at server start | ARCH HYPER | T118 | todo |
+| T120 | Proxy listening addresses are worked out again at server start | ARCH HYPER | T118 | doing@261223.bind443 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

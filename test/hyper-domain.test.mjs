@@ -43,6 +43,7 @@ function machine({ base = '-', answers = {} } = {}) {
       checkToken: call('checkToken', { ok: true, zone: ZONE }),
       putWildcard: call('putWildcard'), removeWildcard: call('removeWildcard'),
       ensureProxy: call('ensureProxy'), configure: call('configure', { ok: true, ownerOnly: 'Open TCP 443.' }),
+      refresh: call('refresh', { ok: true, changed: false }),
       waitCertificate: call('waitCertificate'), remove: call('remove'),
     } },
   }
@@ -100,6 +101,68 @@ test('on a private network the proxy gets the other addresses, from one question
   assert.deepEqual(world.calls.find(([name]) => name === 'configure')[1].bind, ['127.0.0.1', '203.0.113.7'])
   // Every call of the run: none of them touches the control address.
   assert.deepEqual(called(world), ['checkToken', 'networkInterfaces', 'putWildcard', 'ensureProxy', 'networkAddresses', 'configure', 'waitCertificate'])
+})
+
+// The next server start on the same machine, after `connected`.
+async function restarted(all) {
+  all.world.calls.length = 0
+  all.world.events.length = 0
+  all.world.writes.length = 0
+  const service = all.start()
+  await service.dispose()
+  return service
+}
+
+test('a server start with a connected domain refreshes the proxy, and other runs wait for it', async () => {
+  const all = await connected({ answers: { networkAddresses: () => ['100.101.102.103'] } })
+  let finish
+  all.world.answers.refresh = async ({ bind }) => {
+    assert.deepEqual(await bind(), ['127.0.0.1', '203.0.113.7'])
+    await new Promise(resolve => { finish = resolve })
+    return { ok: true, changed: true }
+  }
+  all.world.calls.length = 0
+  all.world.events.length = 0
+  const service = all.start()
+  while (!finish) await new Promise(resolve => setImmediate(resolve))
+  const [, input] = all.world.calls.find(([name]) => name === 'refresh')
+  assert.deepEqual([input.base, input.previewPort, input.tokenFile], [BASE, 4601, TOKEN_FILE])
+  const disconnecting = service.disconnect()
+  for (let n = 0; n < 20; n++) await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(called(all.world), ['refresh', 'networkInterfaces', 'networkAddresses'])
+  finish()
+  assert.deepEqual(await disconnecting, { base: '-', state: 'none' })
+  assert.ok(all.world.events.every(({ kind }) => kind === 'domain'), 'a successful refresh reports nothing')
+})
+
+test('a server start without a connected domain or with a base set by hand reads and writes nothing', async () => {
+  for (const base of ['-', 'old.example.net']) {
+    const all = machine({ base })
+    await restarted(all)
+    assert.deepEqual([all.world.calls, all.world.writes, all.world.events], [[], [], []], base)
+  }
+  // A connection whose base was since changed by hand is not this server's to refresh.
+  const all = await connected()
+  all.world.base = 'old.example.net'
+  await restarted(all)
+  assert.deepEqual([all.world.calls, all.world.writes, all.world.events], [[], [], []])
+})
+
+test('a refresh that fails keeps the connection and reports one event', async () => {
+  const boom = () => { throw Object.assign(new Error(`leaks ${TOKEN}`), { code: 'EIO' }) }
+  for (const [refresh, expected] of [[() => ({ ok: false, reason: 'No sudo.' }), /^No sudo\.$/], [boom, /EIO/]]) {
+    const all = await connected()
+    all.world.answers.refresh = refresh
+    const files = [...all.world.files]
+    const service = await restarted(all)
+    assert.deepEqual(all.world.events.map(({ stream, kind }) => [stream, kind]), [['system', 'domain-refresh']])
+    const { reason, ...event } = all.world.events[0].data
+    assert.deepEqual(event, { action: 'refresh', step: 'proxy', state: 'failed' })
+    assert.ok(expected.test(reason) && !reason.includes(TOKEN), reason)
+    assert.deepEqual(called(all.world), ['refresh'])
+    assert.deepEqual([[...all.world.files], all.world.writes, all.world.base], [files, [], BASE])
+    assert.deepEqual(await service.status(), { base: BASE, state: 'connected' })
+  }
 })
 
 test('a failing step stops the run, undoes the steps before it and keeps the previous base', async () => {

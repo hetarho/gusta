@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { ARTIFACT, PROXY, configure, ensureProxy, listenAddresses, remove, waitCertificate } from '../src/hyper-proxy.mjs'
+import { ARTIFACT, PROXY, configure, ensureProxy, listenAddresses, refresh, remove, waitCertificate } from '../src/hyper-proxy.mjs'
 
 const TOKEN = 'made-up-token-0123456789-0123456789-abcd'
 const MANAGED = '/usr/local/lib/gusta-preview-proxy/caddy'
@@ -42,6 +42,7 @@ function machine({ binaries = {}, downloaded = GOOD, journal = '', fail, listing
     fs: {
       access: async file => { if (![...files.keys()].some(known => known === file || known.startsWith(`${file}/`))) missing() },
       mkdtemp: async prefix => `${prefix}1`,
+      readFile: async file => files.has(file) ? files.get(file) : missing(),
       writeFile: async (file, content) => { files.set(file, content) },
       rm: async dir => { for (const file of files.keys()) if (file.startsWith(`${dir}/`)) files.delete(file) },
     },
@@ -184,6 +185,65 @@ test('on the private network the proxy listens on the other addresses only; with
   assert.equal(await written([]), await written(undefined))
 })
 
+const IN_USE_LINE = 'Error: loading initial config: http app module: start: listening on :443: listen tcp 203.0.113.7:443: bind: address already in use\n'
+
+// A connected server: the proxy installed and configured for `bind`, its commands forgotten.
+async function serving(bind, { fail, ...options } = {}) {
+  let failing = false
+  const m = machine({ binaries: { [OWNER]: GOOD }, ...options, fail: line => failing && fail?.(line) })
+  assert.equal((await configure({ ...input, bind }, m.deps)).ok, true)
+  failing = true
+  m.commands.length = 0
+  m.writes = []
+  const write = m.deps.fs.writeFile
+  m.deps.fs.writeFile = async (file, content) => { m.writes.push(path.basename(file)); await write(file, content) }
+  return m
+}
+const worked = addresses => async () => addresses
+const systemctl = m => m.commands.filter(line => line.includes('systemctl')).map(line => line.replace('sudo -n systemctl ', ''))
+const UNIT_NAME = 'gusta-preview-proxy.service'
+const APPLIED = ['daemon-reload', `enable ${UNIT_NAME}`, `restart ${UNIT_NAME}`]
+
+test('a refresh with other addresses writes the configuration and restarts the proxy once', async () => {
+  const m = await serving([])
+  assert.deepEqual(await refresh({ ...input, bind: worked(['127.0.0.1', '203.0.113.7']) }, m.deps), { ok: true, changed: true })
+  assert.match(m.files.get(CONFIG), /default_bind 127\.0\.0\.1 203\.0\.113\.7\n/)
+  assert.deepEqual(systemctl(m), APPLIED)
+})
+
+test('a refresh with the same addresses writes nothing, and without a configuration asks for no address', async () => {
+  const same = await serving(['127.0.0.1', '203.0.113.7'])
+  assert.deepEqual(await refresh({ ...input, bind: worked(['127.0.0.1', '203.0.113.7']) }, same.deps), { ok: true, changed: false })
+  assert.deepEqual([same.writes, same.commands], [[], []])
+  const none = machine({ binaries: { [OWNER]: GOOD } })
+  assert.deepEqual(await refresh({ ...input, bind: () => assert.fail('asked') }, none.deps), { ok: true, changed: false })
+  assert.deepEqual([none.files.has(CONFIG), none.commands], [false, []])
+})
+
+test('a refresh that fails puts the previous text back and keeps the proxy enabled only if it restarts', async () => {
+  const bind = worked(['127.0.0.1', '203.0.113.7'])
+  for (const [broken, after] of [
+    // The restart with the new text fails, the one with the previous text works.
+    [n => n === 1, [...APPLIED, `restart ${UNIT_NAME}`]],
+    [() => true, [...APPLIED, `restart ${UNIT_NAME}`, `disable --now ${UNIT_NAME}`]],
+  ]) {
+    let restarts = 0
+    const m = await serving([], { journal: IN_USE_LINE, fail: line => line.startsWith('systemctl restart') && broken(++restarts) })
+    const previous = m.files.get(CONFIG)
+    const result = await refresh({ ...input, bind }, m.deps)
+    assert.equal(result.ok, false)
+    assert.match(result.reason, /443/)
+    assert.equal(m.files.get(CONFIG), previous)
+    assert.deepEqual(systemctl(m), after)
+  }
+  // A step before the restart fails: the running proxy is left alone and the next start tries again.
+  const early = await serving([], { fail: line => line === 'systemctl daemon-reload' })
+  const previous = early.files.get(CONFIG)
+  assert.equal((await refresh({ ...input, bind }, early.deps)).ok, false)
+  assert.equal(early.files.get(CONFIG), previous)
+  assert.deepEqual(systemctl(early), ['daemon-reload'])
+})
+
 test('values that could add another site or upstream are refused before anything is written', async () => {
   for (const bad of [{ base: 'a.example.com {\n}\nb.example.com' }, { base: 'example.com, *.example.net' }, { previewPort: '18081 127.0.0.1:4600' }, { previewPort: 0 }, { tokenFile: '/x\nUser=root' }, { bind: ['127.0.0.1', '::1]\n}'] }, { bind: ['example.com'] }]) {
     const m = machine({ binaries: { [OWNER]: GOOD } })
@@ -237,7 +297,6 @@ test('the certificate wait ends with the probe or with the last error line at th
   assert.equal(m.deps.now() - start, PROXY.certificateMs)
 })
 
-const IN_USE_LINE = 'Error: loading initial config: http app module: start: listening on :443: listen tcp 203.0.113.7:443: bind: address already in use\n'
 // Both failure paths: the proxy does not start, and the certificate does not come.
 async function failures(options) {
   const m = machine({ binaries: { [OWNER]: GOOD }, ...options, fail: line => line.startsWith('systemctl restart') })
