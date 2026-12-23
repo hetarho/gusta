@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CONTRACT, hyperStateDir, ownerDir, serverFile } from './hyper-contract.mjs'
+import { networkCommand } from './hyper-network.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { SERVICE, writeHyperUnit } from './hyper-service.mjs'
 import { run, servicePath } from './hyper-users.mjs'
@@ -46,6 +47,8 @@ export function validateHyperPorts(settings) {
   const seen = new Map()
   for (const key of keys) {
     const port = Number(settings[key] ?? SETTINGS[key].default)
+    // 0 asks for any free port, so two of them never collide.
+    if (port === 0) continue
     if (seen.has(port)) throw new Error(`${key} and ${seen.get(port)} must differ. Change ${key}: gusta config set --global ${key} <port>`)
     seen.set(port, key)
   }
@@ -173,15 +176,31 @@ export async function startDev(deps = {}) {
     if (result.code !== 0) throw new Error(`systemctl ${args.join(' ')} failed: ${result.stderr}`)
   }
   if (!await (deps.waitForDev ?? waitForDev)({ env, port: Number(settings['hyper-dev-port'] ?? SETTINGS['hyper-dev-port'].default), now: deps.now, sleep: deps.sleep, readFile: deps.readFile, request: deps.request })) {
+    await unserveDev({ ...deps, settings }, call)
     await call('systemctl', ['--user', 'stop', unit])
     throw new Error('The dev control plane did not become ready; check systemctl --user status gusta-hyper-dev.service.')
   }
   return { address: devAddress(settings) }
 }
 
+// The private HTTPS mapping outlives its server, and would then open whatever takes the port next (HYPER-5).
+async function unserveDev(deps, call) {
+  try {
+    const settings = await settingsFor(deps)
+    const port = Number(settings['hyper-dev-port'] ?? SETTINGS['hyper-dev-port'].default)
+    const sudo = (deps.uid ?? process.getuid?.()) !== 0
+    const result = await call(...networkCommand(['serve', `--https=${port}`, 'off'], { sudo, seconds: 8 }))
+    if (result.code !== 0 && !result.missing) throw new Error(result.stderr)
+  } catch {
+    process.emitWarning('The private HTTPS mapping of the dev port may remain: check tailscale serve status.')
+  }
+}
+
 export async function stopDev(deps = {}) {
   const env = deps.env ?? process.env
   const call = deps.call ?? ((cmd, args) => run(cmd, args, { env, timeout: 10000 }))
+  await unserveDev(deps, call)
   const result = await call('systemctl', ['--user', 'stop', unit])
-  if (result.code !== 0) throw new Error(`Could not stop dev: ${result.stderr}`)
+  // 5: the unit was never loaded, as after a start that was cut short. There is nothing to stop.
+  if (result.code !== 0 && result.code !== 5) throw new Error(`Could not stop dev: ${result.stderr}`)
 }

@@ -130,7 +130,8 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
     const offFiles = new Set(additions.additions.filter(entry => entry.off).flatMap(entry => Array.isArray(entry.files) ? entry.files.map(additionFile) : []))
     const skipped = [], screens = []
     let theme = {}
-    if (source.files.includes(THEME)) {
+    // A switched-off theme is neither applied nor checked, like a switched-off screen.
+    if (source.files.includes(THEME) && !(offFiles.has(THEME) && !activeFiles.has(THEME))) {
       const parsed = parseScreenFile(await source.get(THEME))
       let errors = parsed.missing ?? []
       if (!errors.length) {

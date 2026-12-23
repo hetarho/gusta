@@ -1,14 +1,26 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { inspect } from './hyper-doctor.mjs'
-import { serverFile } from './hyper-contract.mjs'
+import { ownerDir, serverFile } from './hyper-contract.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './hyper-users.mjs'
 
 export const SERVICE = { readyMs: 15000 }
 const unit = 'gusta-hyper.service'
 const quote = value => '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('\n', '\\n') + '"'
+
+export const versionRoot = env => path.join(path.dirname(path.dirname(ownerDir(env))), 'versions')
+export const stableCommand = env => path.join(path.dirname(versionRoot(env)), 'bin', 'gusta')
+
+// The version a promotion selected for prod: where the stable command leads inside the versions folder, else null.
+export async function selectedVersion(env, read = readlink) {
+  let executable
+  try { executable = await read(stableCommand(env)) }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error }
+  const [version, ...rest] = path.relative(versionRoot(env), executable).split(path.sep)
+  return version !== '..' && rest.length ? { version, executable } : null
+}
 
 // Both instances use the same unit format. Only prod is enabled across reboots.
 export async function writeHyperUnit({ name, root, home, env, PATH, executable, instance = 'prod', fs = { mkdir, writeFile } }) {
@@ -64,7 +76,10 @@ export async function serviceCLI(command, args = [], deps = {}) {
     const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
     const missing = rows.filter(row => row.status === 'missing')
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
-    await writeHyperUnit({ name: unit, root, home, env, PATH, executable: HYPER_RUNTIME.gusta, fs })
+    // An upgrade the owner kept stays: the unit names that version, not the server's first copy.
+    const selected = await selectedVersion(env, deps.readlink)
+    await writeHyperUnit({ name: unit, root, home, env, PATH: selected ? `${path.dirname(stableCommand(env))}:${PATH}` : PATH,
+      executable: selected?.executable ?? HYPER_RUNTIME.gusta, fs })
     for (const argv of [['--user', 'daemon-reload'], ['--user', 'enable', '--now', unit]]) {
       const result = await call('systemctl', argv)
       if (result.code !== 0) return fail(`systemctl ${argv.join(' ')} failed: ${result.stderr}`)

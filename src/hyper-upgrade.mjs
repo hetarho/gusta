@@ -1,16 +1,19 @@
 // Side-by-side version installation. The running version and the owner's repository stay untouched.
 import { execFile } from 'node:child_process'
 import * as fs from 'node:fs/promises'
+import { homedir, uptime } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { checkUpdate, newer } from './cli-update.mjs'
 import { MIGRATIONS } from './hyper-catalog-migrations.mjs'
-import { CONTRACT, hyperStateDir, ownerDir } from './hyper-contract.mjs'
-import { startDev } from './hyper-dev.mjs'
+import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
+import { startDev, stopDev } from './hyper-dev.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { CATALOG, parseScreenFile, validateDefinition, validateTheme } from './hyper-screens.mjs'
+import { selectedVersion, stableCommand, versionRoot } from './hyper-service.mjs'
 import { handToServiceUser } from './hyper-users.mjs'
+import { processAlive } from './loop-control.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
 export const UPGRADE = { checkMs: 6 * 60 * 60_000 }
@@ -18,31 +21,78 @@ const execute = promisify(execFile)
 export const upgradeCandidateFile = env => path.join(hyperStateDir(env), 'upgrade-candidate.json')
 export const upgradeReportFile = env => path.join(hyperStateDir(env), 'upgrade-report.json')
 export const upgradeBackupFile = env => path.join(hyperStateDir(env), 'upgrade-backup.json')
-export const versionRoot = env => path.join(path.dirname(path.dirname(ownerDir(env))), 'versions')
+export const previousVersionFile = env => path.join(hyperStateDir(env), 'owner-previous-version.json')
+export { versionRoot }
 const versionOK = value => value === '0.0.0' || newer(value, '0.0.0')
 
-export async function readUpgradeCandidate(env, files = fs) {
-  let candidate
-  try { candidate = JSON.parse(await files.readFile(upgradeCandidateFile(env), 'utf8')) }
+async function readIfPresent(files, file) {
+  try { return await files.readFile(file, 'utf8') }
   catch (error) { if (error.code === 'ENOENT') return null; throw error }
+}
+
+// Readers see the previous record or the whole new one, never a part of it.
+export async function writeRecord(file, value, files = fs) {
+  const temp = `${file}.${process.pid}.tmp`
+  try {
+    await files.writeFile(temp, `${JSON.stringify(value)}\n`, { mode: 0o600 })
+    await files.rename(temp, file)
+  } finally { await files.rm(temp, { force: true }) }
+}
+
+// `baseOnly` is true until the start that wrote the record has finished.
+export async function readUpgradeCandidate(env, files = fs) {
+  const content = await readIfPresent(files, upgradeCandidateFile(env))
+  if (content === null) return null
+  let candidate
+  // A record cut short names nothing. Drop, or the next start, clears it.
+  try { candidate = JSON.parse(content) } catch { return { baseOnly: true } }
   if (!versionOK(candidate?.version) || candidate.directory !== path.join(versionRoot(env), candidate.version)
       || typeof candidate.executable !== 'string' || !candidate.executable.startsWith(candidate.directory + path.sep)) throw new Error('The version candidate record is invalid.')
   return candidate
 }
 
+async function removeInstallFolders(env, files) {
+  let names
+  try { names = await files.readdir(versionRoot(env)) }
+  catch (error) { if (error.code === 'ENOENT') return; throw error }
+  for (const name of names.filter(name => name.startsWith('.install-'))) await files.rm(path.join(versionRoot(env), name), { recursive: true, force: true })
+}
+
 export async function discardUpgradeCandidate(env, files = fs, owner = null) {
   const candidate = await readUpgradeCandidate(env, files)
   if (!candidate) return false
-  try {
-    const backup = JSON.parse(await files.readFile(upgradeBackupFile(env), 'utf8'))
+  const backup = await readIfPresent(files, upgradeBackupFile(env))
+  if (backup !== null) {
     if (!owner?.restoreMigration) throw new Error('The owner migration backup cannot be restored.')
-    await owner.restoreMigration(backup)
+    await owner.restoreMigration(JSON.parse(backup))
     await owner.clearCandidate()
     await files.rm(upgradeBackupFile(env), { force: true })
-  } catch (error) { if (error.code !== 'ENOENT') throw error }
-  await files.rm(candidate.directory, { recursive: true, force: true })
+  }
+  await removeInstallFolders(env, files)
+  if (candidate.directory) await files.rm(candidate.directory, { recursive: true, force: true })
   await files.rm(upgradeCandidateFile(env), { force: true })
   return true
+}
+
+// The running version and the one an undo returns to are never replaced.
+async function versionInUse(directory, env, files, home) {
+  const used = [
+    await readIfPresent(files, previousVersionFile(env)),
+    await readIfPresent(files, path.join(home, '.config', 'systemd', 'user', 'gusta-hyper.service')),
+  ]
+  try { used.push(await files.readlink(stableCommand(env))) }
+  catch (error) { if (error.code !== 'ENOENT') throw error }
+  return used.some(text => text?.includes(directory + path.sep))
+}
+
+async function devRunning(env, files, alive = processAlive) {
+  let record
+  try { record = JSON.parse(await readIfPresent(files, path.join(hyperStateDir(env), 'server-dev.json'))) } catch (error) {
+    if (error instanceof SyntaxError) return false
+    throw error
+  }
+  // A record from before the last boot is stale, even when its pid is in use again.
+  return alive(record?.pid) && !(Date.parse(record.startedAt) < Date.now() - uptime() * 1000)
 }
 
 const migrationError = (kind, name, expected) => ({ kind, name: String(name), where: '', expected })
@@ -51,7 +101,8 @@ const migrationError = (kind, name, expected) => ({ kind, name: String(name), wh
 export async function migrateAdditions({ owner, catalog = CATALOG, migrations = MIGRATIONS }) {
   const data = await owner.migrationData()
   const themeFile = data.files['theme.json']
-  let disabled = [], themeMissing = []
+  const beforeDisabled = [...new Set(data.disabledThemeTokens ?? [])].sort()
+  let disabled = beforeDisabled, themeMissing = []
   if (themeFile) {
     const parsed = parseScreenFile(themeFile)
     if (parsed.missing) themeMissing = parsed.missing
@@ -66,7 +117,6 @@ export async function migrateAdditions({ owner, catalog = CATALOG, migrations = 
       themeMissing = validateTheme(enabled, { ...catalog, themeTokens: [...catalog.themeTokens, ...fallback] }).errors
     }
   }
-  const beforeDisabled = [...new Set(data.disabledThemeTokens ?? [])].sort()
   const themeChanged = JSON.stringify(beforeDisabled) !== JSON.stringify(disabled)
   const themeNotes = [...disabled.map(name => `Disabled theme token ${name}.`), ...beforeDisabled.filter(name => !disabled.includes(name)).map(name => `Restored theme token ${name}.`)]
   const plans = []
@@ -116,7 +166,7 @@ export async function migrateAdditions({ owner, catalog = CATALOG, migrations = 
   }
   let wrote = false
   const report = []
-  if (!themeMissing.length && themeChanged) { await owner.setDisabledThemeTokens(disabled); wrote = true }
+  if (themeChanged) { await owner.setDisabledThemeTokens(disabled); wrote = true }
   for (const plan of plans) {
     const { entry, missing, notes, changes } = plan
     if (missing.length) {
@@ -188,26 +238,39 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
   }
   const info = await (deps.getPackageInfo ?? getPackageInfo)()
   const service = await create({ env, clock: deps.now, deps: { getPackageInfo: async () => info, readLatest: deps.readLatest, registryRequest: deps.registryRequest } })
+  // This command may run from an older copy than the version prod was upgraded to.
+  const current = (await selectedVersion(env, files.readlink))?.version ?? info.version
   if (action === 'status') {
-    const status = await service.version()
+    const status = { ...await service.version(), current }
     output(`Current: ${status.current}\nNewest: ${status.latest ?? 'unavailable'}\n`)
     return status
   }
   const version = rest[1] ?? (await service.version()).latest
-  if (!versionOK(version) || !newer(version, info.version)) throw new Error('Choose a newer published version as major.minor.patch.')
-  const { withMove } = await import('./hyper-promote.mjs')
+  if (!versionOK(version) || !newer(version, current)) throw new Error('Choose a newer published version as major.minor.patch.')
+  const { transactionFile, withMove } = await import('./hyper-promote.mjs')
   return withMove(env, files, async () => {
-    const candidateFile = upgradeCandidateFile(env), versions = versionRoot(env)
+    if (await readIfPresent(files, transactionFile(env)) !== null) throw new Error('An earlier owner move awaits recovery.')
+    const owner = deps.owner ?? await openOwner({ env })
+    const stop = () => (deps.stopDev ?? stopDev)({ ...deps, env })
+    const earlier = await readUpgradeCandidate(env, files)
+    if (earlier && !earlier.baseOnly) throw new Error('A version candidate is already being checked.')
+    if (earlier) {
+      await stop()
+      await discardUpgradeCandidate(env, files, owner)
+    }
+    if ((await owner.candidate()).commit) throw new Error('Keep or drop the existing owner candidate before upgrading.')
+    if (await devRunning(env, files, deps.alive)) throw new Error('A dev instance is already being checked. Keep or drop it first.')
+    const candidateFile = upgradeCandidateFile(env), versions = versionRoot(env), destination = path.join(versions, version)
+    if (await versionInUse(destination, env, files, deps.home ?? homedir())) throw new Error(`Version ${version} is still in use as the running or return version.`)
     await files.mkdir(path.dirname(candidateFile), { recursive: true, mode: 0o700 })
     await files.mkdir(versions, { recursive: true, mode: 0o700 })
-    try {
-      await files.access(path.join(hyperStateDir(env), 'server-dev.json'))
-      throw new Error('A dev instance is already being checked. Keep or drop it first.')
-    } catch (error) { if (error.code !== 'ENOENT') throw error }
-    let lock
-    try { lock = await files.open(candidateFile, 'wx', 0o600) }
-    catch (error) { if (error.code === 'EEXIST') throw new Error('A version candidate is already being checked.'); throw error }
-    let temporary, installed, started = false
+    // Without a record, a backup or an install folder is left over.
+    await files.rm(upgradeBackupFile(env), { force: true })
+    await removeInstallFolders(env, files)
+    const executable = path.join(destination, 'node_modules', ...info.name.split('/'), 'bin', 'gusta.mjs')
+    const candidate = { version, from: current, executable, directory: destination, baseOnly: true }
+    await writeRecord(candidateFile, candidate, files)
+    let temporary, installed = false
     try {
       temporary = await files.mkdtemp(path.join(versions, '.install-'))
       await (deps.installPackage ?? installPackage)({ prefix: temporary, name: info.name, version, env })
@@ -215,42 +278,34 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
       const metadata = JSON.parse(await files.readFile(path.join(packageDir, 'package.json'), 'utf8'))
       if (metadata.name !== info.name || metadata.version !== version) throw new Error('The installed package has the wrong name or version.')
       await files.access(path.join(packageDir, 'bin', 'gusta.mjs'))
-      const destination = path.join(versions, version)
-      await files.mkdir(destination, { mode: 0o700 })
-      installed = destination
+      await files.rm(destination, { recursive: true, force: true })
       await files.rename(temporary, destination)
-      temporary = null
-      const executable = path.join(destination, 'node_modules', ...info.name.split('/'), 'bin', 'gusta.mjs')
-      const candidate = { version, from: info.version, executable, directory: destination, baseOnly: true }
-      await lock.writeFile(`${JSON.stringify(candidate)}\n`)
-      await lock.close(); lock = null
+      installed = true
       const dev = await (deps.startDev ?? startDev)({ ...deps, env, executable })
-      started = true
-      const owner = deps.owner ?? await openOwner({ env })
-      const existing = await owner.candidate()
-      if (existing.commit) throw new Error('Keep or drop the existing owner candidate before upgrading.')
       const before = await owner.migrationData()
-      await files.writeFile(upgradeBackupFile(env), `${JSON.stringify(before.backup)}\n`, { flag: 'wx', mode: 0o600 })
+      await writeRecord(upgradeBackupFile(env), before.backup, files)
       const target = deps.loadMigration ? await deps.loadMigration(executable) : await import(pathToFileURL(path.join(path.dirname(path.dirname(executable)), 'src/hyper-upgrade.mjs')).href)
       if (typeof target.migrateAdditions !== 'function') throw new Error('The new version cannot migrate owner additions.')
       const migration = await target.migrateAdditions({ owner })
-      const report = { from: info.version, to: version, at: new Date((deps.now ?? Date.now)()).toISOString(), additions: migration.additions }
+      const report = { from: current, to: version, at: new Date((deps.now ?? Date.now)()).toISOString(), additions: migration.additions }
       await files.writeFile(upgradeReportFile(env), `${JSON.stringify(report)}\n`, { mode: 0o600 })
-      if (migration.changed) await owner.commitCandidate()
+      // Kept in the record: a returned promotion removes the candidate ref, and a second keep needs it.
+      if (migration.changed) candidate.commit = await owner.commitCandidate()
       else await files.rm(upgradeBackupFile(env), { force: true })
       candidate.baseOnly = false
-      const candidateTemp = `${candidateFile}.${process.pid}.tmp`
-      try { await files.writeFile(candidateTemp, `${JSON.stringify(candidate)}\n`, { mode: 0o600 }); await files.rename(candidateTemp, candidateFile) }
-      finally { await files.rm(candidateTemp, { force: true }) }
+      await writeRecord(candidateFile, candidate, files)
       output(`${reportText(report)}Check ${dev.address}\n`)
       return { ...candidate, address: dev.address, report }
     } catch (error) {
-      if (lock) await lock.close()
-      if (!started) {
-        if (temporary) await files.rm(temporary, { recursive: true, force: true })
-        if (installed) await files.rm(installed, { recursive: true, force: true })
-        await files.rm(candidateFile, { force: true })
-      }
+      try {
+        if (installed) {
+          await stop()
+          await discardUpgradeCandidate(env, files, owner)
+        } else {
+          if (temporary) await files.rm(temporary, { recursive: true, force: true })
+          await files.rm(candidateFile, { force: true })
+        }
+      } catch { error.message += ' Cleanup did not finish: run gusta hyper owner drop.' }
       throw error
     }
   })

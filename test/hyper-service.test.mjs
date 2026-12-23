@@ -9,7 +9,7 @@ import * as users from '../src/hyper-users.mjs'
 function fixture() {
   let output = '', file = '', active = false, clock = 0
   const calls = []
-  const deps = { root: '/work space', home: '/home/test', platform: 'linux', uid: 990, load: async () => ({ projectLauncher() {} }), env: { PATH: '/bin:/home/test/my bin', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
+  const deps = { root: '/work space', home: '/home/test', platform: 'linux', uid: 990, load: async () => ({ projectLauncher() {} }), env: { PATH: '/bin:/home/test/my bin', XDG_DATA_HOME: '/data path', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
     call: async (cmd, args) => { calls.push([cmd, ...args]); const last = args.at(-1), ok = stdout => ({ code: 0, stdout, stderr: '' })
       if (cmd === 'getent') return ok(last === 'gusta' ? 'gusta:x:990:990::/home/gusta:/bin/bash' : 'gusta-work:x:991:991::/home/gusta-work:/bin/bash')
@@ -38,6 +38,10 @@ test('dev uses its own temporary unit and refuses collisions before starting', a
   assert.deepEqual(calls, [['systemctl', '--user', 'daemon-reload'], ['systemctl', '--user', 'start', 'gusta-hyper-dev.service']])
   await stopDev(deps)
   assert.deepEqual(calls.at(-1), ['systemctl', '--user', 'stop', 'gusta-hyper-dev.service'])
+  // The private HTTPS mapping goes before the server does.
+  assert.ok(calls.at(-2).join(' ').endsWith('tailscale serve --https=4602 off'))
+  await stopDev({ ...deps, call: async () => ({ code: 5, stderr: 'not loaded' }) })
+  await assert.rejects(stopDev({ ...deps, call: async (command) => ({ code: command === 'systemctl' ? 1 : 0, stderr: 'refused' }) }), /Could not stop dev/)
   await assert.rejects(startDev({ ...deps, waitForDev: async () => false }), /did not become ready/)
   assert.deepEqual(calls.at(-1), ['systemctl', '--user', 'stop', 'gusta-hyper-dev.service'])
   for (const [a, b] of [['hyper-port', 'hyper-dev-port'], ['hyper-port', 'hyper-preview-port'], ['hyper-dev-port', 'hyper-preview-port']]) {
@@ -174,4 +178,11 @@ test('foreground server prevents unit creation and newline root is rejected', as
     assert.match(f.output(), /cannot contain a newline/)
     assert.equal(process.exitCode, 1)
   } finally { process.exitCode = before }
+})
+
+test('start keeps the version an upgrade selected', async () => {
+  const f = fixture(), selected = '/data path/gusta/versions/2.0.0/bin/gusta.mjs'
+  await serviceCLI('start', [], { ...f.deps, readlink: async link => { assert.equal(link, '/data path/gusta/bin/gusta'); return selected } })
+  assert.match(f.file(), /ExecStart="\/data path\/gusta\/versions\/2\.0\.0\/bin\/gusta\.mjs" hyper serve\n/)
+  assert.match(f.file(), /Environment="PATH=\/data path\/gusta\/bin:\/opt\/gusta-hyper\/bin:/)
 })

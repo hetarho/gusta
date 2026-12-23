@@ -10,18 +10,17 @@ import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, hyperStateDir, serverFile } from './hyper-contract.mjs'
 import { devAddress, startDev, stopDev } from './hyper-dev.mjs'
 import { openOwner } from './hyper-owner.mjs'
-import { writeHyperUnit } from './hyper-service.mjs'
-import { discardUpgradeCandidate, readUpgradeCandidate, upgradeBackupFile, upgradeCandidateFile, versionRoot } from './hyper-upgrade.mjs'
+import { stableCommand, writeHyperUnit } from './hyper-service.mjs'
+import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, upgradeBackupFile, upgradeCandidateFile, writeRecord } from './hyper-upgrade.mjs'
 import { handToServiceUser, run, servicePath } from './hyper-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 
-export const PROMOTE = { startCheckMs: 60_000, pollMs: 1000 }
+export const PROMOTE = { startCheckMs: 60_000, pollMs: 1000, restoreAttempts: 3 }
 const WATCHER = 'gusta-hyper-promote.service'
 const PROD_UNIT = 'gusta-hyper.service'
-const transactionFile = env => path.join(hyperStateDir(env), 'owner-transaction.json')
+export const transactionFile = env => path.join(hyperStateDir(env), 'owner-transaction.json')
 const resultFile = env => path.join(hyperStateDir(env), 'owner-transaction-result.json')
-const previousVersionFile = env => path.join(hyperStateDir(env), 'owner-previous-version.json')
 const execute = promisify(execFile)
 
 async function setPreviousRef(owner, commit) {
@@ -29,13 +28,7 @@ async function setPreviousRef(owner, commit) {
   await execute('git', args)
 }
 
-async function writeRecord(file, value, files) {
-  const temp = `${file}.${process.pid}.tmp`
-  try {
-    await files.writeFile(temp, `${JSON.stringify(value)}\n`, { mode: 0o600 })
-    await files.rename(temp, file)
-  } finally { await files.rm(temp, { force: true }) }
-}
+const skippedIds = result => (result?.skipped ?? []).map(item => item.id)
 
 async function systemctl(call, args) {
   const result = await call('systemctl', ['--user', ...args])
@@ -64,8 +57,19 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
     if (current !== tx.fromCommit && current !== tx.toCommit) throw new Error('The production owner commit changed during promotion.')
     await owner.promote(commit)
   }
-  let success = false
-  if (tx.phase !== 'restoring') {
+  // The transaction ends before anything else may fail, so a rerun of the unit never restarts prod for it again.
+  const finish = async result => {
+    await writeRecord(resultFile(env), result, files)
+    await files.rm(transactionFile(env), { force: true })
+    try { await stop({ env }) } catch { process.emitWarning('Dev could not be stopped: check systemctl --user status gusta-hyper-dev.service.') }
+    return result
+  }
+  const notify = async reason => {
+    try { await call(CONTRACT.localRoutes.owner, { returned: reason }, { env }) }
+    catch { process.emitWarning('The lobby notice of the return could not be posted.') }
+  }
+  let success = tx.phase === 'kept'
+  if (!success && tx.phase !== 'restoring') {
     try {
       await persist('switching')
       await setCommit(tx.toCommit)
@@ -73,10 +77,10 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
       await files.writeFile(tx.unitFile, tx.toUnit)
       await restart()
       await persist('checking')
-      success = await check({ commit: tx.toCommit, version: tx.toVersion, previousPid: tx.previousPid, call, env, now, sleep })
+      success = await check({ commit: tx.toCommit, version: tx.toVersion, previousPid: tx.previousPid, known: tx.toSkipped, call, env, now, sleep })
     } catch { success = false }
+    if (success) await persist('kept')
   }
-  let result
   if (success) {
     if (tx.undo) { await setPrevious(owner, null); await files.rm(previousVersionFile(env), { force: true }) }
     else {
@@ -85,49 +89,59 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
       await writeRecord(previousVersionFile(env), tx, files)
     }
     await files.rm(upgradeCandidateFile(env), { force: true })
-    result = { state: 'kept', commit: tx.toCommit, version: tx.toVersion, message: `Kept version ${tx.toVersion}.` }
-  } else {
-    await persist('restoring')
-    await setCommit(tx.fromCommit)
-    await setPrevious(owner, tx.fromPrevious ?? null)
-    await replaceLink(files, tx.stable, tx.fromLink)
-    await files.writeFile(tx.unitFile, tx.fromUnit)
-    await restart()
-    const restored = await check({ commit: tx.fromCommit, version: tx.fromVersion, call, env, now, sleep })
-    if (!restored) throw new Error('The previous version was restored, but prod is still unavailable.')
-    await call(CONTRACT.localRoutes.owner, { returned: 'The new version did not pass its start check.' }, { env })
-    result = { state: 'returned', commit: tx.fromCommit, version: tx.fromVersion, message: 'The start check failed; prod returned to the previous version.' }
+    return finish({ state: 'kept', commit: tx.toCommit, version: tx.toVersion, message: `Kept version ${tx.toVersion}.` })
   }
-  await stop({ env })
-  await writeRecord(resultFile(env), result, files)
-  await files.rm(transactionFile(env), { force: true })
-  return result
+  const stuck = { state: 'failed', commit: tx.fromCommit, version: tx.fromVersion, message: 'The start check failed and prod has not passed it after the return. Check systemctl --user status gusta-hyper.service.' }
+  tx.restores = (tx.restores ?? 0) + 1
+  if (tx.restores > PROMOTE.restoreAttempts) return finish(stuck)
+  await persist('restoring')
+  await setCommit(tx.fromCommit)
+  await setPrevious(owner, tx.fromPrevious ?? null)
+  await replaceLink(files, tx.stable, tx.fromLink)
+  await files.writeFile(tx.unitFile, tx.fromUnit)
+  await restart()
+  if (!await check({ commit: tx.fromCommit, version: tx.fromVersion, known: tx.fromSkipped, call, env, now, sleep })) {
+    await notify('The new version did not pass its start check, and the previous one has not passed it yet.')
+    return finish(stuck)
+  }
+  await notify('The new version did not pass its start check.')
+  return finish({ state: 'returned', commit: tx.fromCommit, version: tx.fromVersion, message: 'The start check failed; prod returned to the previous version.' })
 }
 
 async function versionMove({ candidate, previous, undo, owner, env, files, call, deps }) {
-  const home = deps.home ?? homedir(), root = deps.root ?? process.cwd()
+  const home = deps.home ?? homedir()
   const callSystem = deps.callSystem ?? ((command, args) => run(command, args, { env, timeout: PROMOTE.startCheckMs * 3 + 30_000 }))
   const PATH = deps.PATH ?? await servicePath({ uid: deps.uid ?? process.getuid?.(), home }, { call: callSystem })
   const unitFile = path.join(home, '.config', 'systemd', 'user', PROD_UNIT)
   const fromUnit = await files.readFile(unitFile, 'utf8')
-  const stable = path.join(path.dirname(versionRoot(env)), 'bin', 'gusta')
+  const stable = stableCommand(env)
   let fromLink = null
   try { fromLink = await files.readlink(stable) } catch (error) { if (error.code !== 'ENOENT') throw error }
   const state = await owner.candidate()
-  const previousPid = JSON.parse(await files.readFile(serverFile(env), 'utf8')).pid
+  const running = JSON.parse(await files.readFile(serverFile(env), 'utf8'))
+  const previousPid = running.pid
   if (!Number.isInteger(previousPid) || previousPid <= 0) throw new Error('The running production server cannot be identified.')
-  let toUnit, toLink, toVersion, toCommit
+  // Prod keeps its project root, whatever folder this command was run from.
+  const root = running.root ?? fromUnit.match(/^WorkingDirectory=(.*)$/m)?.[1].replaceAll('%%', '%')
+  if (!root) throw new Error('The project root of the running production server is unknown.')
+  // What prod serves now: no start check asks more than this.
+  let served
+  try { served = await call(CONTRACT.localRoutes.owner, { check: true, version: true }, { env }) } catch { /* Prod does not answer. */ }
+  const fromSkipped = skippedIds(served)
+  let toUnit, toLink, toVersion, toCommit, toSkipped
   if (undo) {
     toUnit = previous.fromUnit; toLink = previous.fromLink; toVersion = previous.fromVersion; toCommit = previous.fromCommit
+    toSkipped = previous.fromSkipped ?? []
   } else {
-    toLink = candidate.executable; toVersion = candidate.version; toCommit = state.commit ?? state.prod
+    toLink = candidate.executable; toVersion = candidate.version; toCommit = candidate.commit ?? state.commit ?? state.prod
+    toSkipped = fromSkipped
     await writeHyperUnit({ name: PROD_UNIT, root, home, env, PATH: `${path.dirname(stable)}:${PATH}`, executable: toLink, fs: { mkdir: async () => {}, writeFile: async (_file, text) => { toUnit = text } } })
   }
   await writeHyperUnit({ name: WATCHER, root, home, env, PATH, executable: fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), instance: 'watcher', fs: files })
   await systemctl(callSystem, ['daemon-reload'])
   await systemctl(callSystem, ['enable', WATCHER])
   const tx = { phase: 'prepared', undo, unitFile, stable, fromUnit, toUnit, fromLink, toLink, fromCommit: state.prod, toCommit,
-    fromPrevious: state.previous, fromVersion: undo ? previous.toVersion : candidate.from, toVersion, previousPid }
+    fromPrevious: state.previous, fromVersion: served?.version ?? (undo ? previous.toVersion : candidate.from), toVersion, fromSkipped, toSkipped, previousPid }
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)
   if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
@@ -142,8 +156,9 @@ async function settingsFor(deps) {
   return Object.fromEntries(settings.map(({ key, value }) => [key, value]))
 }
 
-// The local control plane must actually answer and serve the expected owner commit.
-export async function checkPromotion({ commit, version, previousPid, readFile = fs.readFile, call, env, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+// The local control plane must actually answer and serve the expected owner commit, and skip nothing that was not
+// skipped before the move (`known`).
+export async function checkPromotion({ commit, version, previousPid, known = [], readFile = fs.readFile, call, env, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   const deadline = now() + PROMOTE.startCheckMs
   do {
     try {
@@ -154,7 +169,7 @@ export async function checkPromotion({ commit, version, previousPid, readFile = 
       }
       await call(CONTRACT.localRoutes.status, undefined, options)
       const result = await call(CONTRACT.localRoutes.owner, { check: true, ...(version && { version: true }) }, options)
-      if (result?.commit === commit && (!version || result.version === version) && Array.isArray(result.skipped) && result.skipped.length === 0) return true
+      if (result?.commit === commit && (!version || result.version === version) && Array.isArray(result.skipped) && skippedIds(result).every(id => known.includes(id))) return true
     } catch { /* A restarting or not-yet-ready server is checked again until the deadline. */ }
     if (now() >= deadline) break
     await sleep(Math.min(PROMOTE.pollMs, deadline - now()))
@@ -209,10 +224,13 @@ async function moveOwner({ owner, env, call, settings, deps, undo }) {
   const before = await owner.candidate()
   const target = undo ? before.previous : before.commit
   if (!target) return { state: 'none', message: undo ? 'There is nothing to undo.' : 'There is no candidate to keep.' }
+  let served
+  try { served = await call(CONTRACT.localRoutes.owner, { check: true }, { env }) } catch { /* Prod does not answer. */ }
+  const known = skippedIds(served)
   if (undo) await owner.returnToPrevious()
   else await owner.promote()
   try { await call(CONTRACT.localRoutes.owner, { changed: true }, { env }) } catch { /* Readiness below decides. */ }
-  const checked = await (deps.checkPromotion ?? checkPromotion)({ commit: target, call, env, now: deps.now, sleep: deps.sleep })
+  const checked = await (deps.checkPromotion ?? checkPromotion)({ commit: target, known, call, env, now: deps.now, sleep: deps.sleep })
   if (checked) {
     if (!undo) {
       await (deps.stopDev ?? stopDev)({ ...deps, env, settings })
@@ -221,9 +239,13 @@ async function moveOwner({ owner, env, call, settings, deps, undo }) {
     return { state: 'kept', commit: target, message: undo ? `Returned to ${target}.` : `Kept ${target}.` }
   }
   if (undo) await owner.promote(before.prod)
-  else await owner.returnToPrevious()
+  else {
+    await owner.returnToPrevious()
+    // The return point of the last kept change stays.
+    if (before.previous) await (deps.setPrevious ?? setPreviousRef)(owner, before.previous)
+  }
   try { await call(CONTRACT.localRoutes.owner, { changed: true }, { env }) } catch { /* The old server may still be returning. */ }
-  const restored = await (deps.checkPromotion ?? checkPromotion)({ commit: before.prod, call, env, now: deps.now, sleep: deps.sleep })
+  const restored = await (deps.checkPromotion ?? checkPromotion)({ commit: before.prod, known, call, env, now: deps.now, sleep: deps.sleep })
   if (!restored) throw new Error('The previous owner commit was restored, but prod is still unavailable.')
   await call(CONTRACT.localRoutes.owner, { returned: 'The new state did not pass its start check.' }, { env })
   if (!undo) await (deps.stopDev ?? stopDev)({ ...deps, env, settings })
@@ -295,6 +317,7 @@ export async function ownerCLI(_command, args = [], deps = {}) {
       let previous = null
       try { previous = JSON.parse(await files.readFile(previousVersionFile(env), 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
       if (action === 'undo' && candidate) throw new Error('Keep or drop the version candidate before undoing.')
+      if (action === 'keep' && candidate?.baseOnly) throw new Error('The upgrade did not finish. Run gusta hyper owner drop, then start the upgrade again.')
       if (action === 'keep' && candidate || action === 'undo' && previous) return versionMove({ candidate, previous, undo: action === 'undo', owner, env, files, call, deps })
       return moveOwner({ owner, env, call, settings, deps, undo: action === 'undo' })
     })
