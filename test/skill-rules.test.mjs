@@ -9,7 +9,7 @@ const HEADING = '## 공통 규칙 (모든 spec 스킬)'
 const EXCEPTIONS = { 1: ['gusta-create-architecture', 'gusta-sketch'] }
 // Skills that write no spec documents carry no common rules: the router only picks a skill, the four meta skills
 // work on this skill set itself, the toolkit author reads a project to write a package outside it, and the
-// hyper assigner only hands a request to a project.
+// hyper lobby hands requests to projects and administers the server.
 const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-config', 'gusta-init', 'gusta-update', 'gusta-create-toolkit', 'gusta-hyper']
 
 async function commonRules() {
