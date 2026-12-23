@@ -13,6 +13,7 @@ import { Lobby } from './screens/Lobby';
 import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
+import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { Chat } from './chat/Chat';
 import type { Speech } from './features/voice/speech';
 
@@ -81,7 +82,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
 
   // A disabled fieldset disables every control inside it: on dev nothing there starts or continues a session.
   const viewOnly = (chat: ReactNode) => state.dev ? <fieldset disabled className="contents">{chat}</fieldset> : chat;
-  const { version } = state;
+  const { version, upgrade } = state;
+  const offered = offeredVersion(version, upgrade, state.dev);
 
   return (
     <main className="shell">
@@ -120,13 +122,16 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       <h1>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {room && <p>{roomStatusLabel(lang, room)}</p>}
                       {view.stream === lobbyStream && version && (
-                        <p>
-                          {fill(t(lang, 'versionRunning'), { version: version.running })}
-                          {version.latest && version.latest !== version.running
-                            && ` · ${fill(t(lang, 'versionNewer'), { version: version.latest })}`}
-                        </p>
+                        <p>{fill(t(lang, 'versionRunning'), { version: version.running })}</p>
                       )}
                     </div>
+                    {view.stream === lobbyStream && offered && (
+                      // The heading's own buttons are square: this one is as wide as its words.
+                      <button type="button" className="w-auto px-2 text-small" onClick={() => void store.startUpgrade()}
+                        disabled={state.upgradeStarting || state.connection !== 'online'}>
+                        {fill(t(lang, 'upgradeTo'), { version: offered })}
+                      </button>
+                    )}
                   </header>
                   {view.screen === 'settings' ? (
                     <>
@@ -164,7 +169,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   ) : (
                     <>
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
-                      <Lobby lang={lang} notices={state.notices} open={openView} />
+                      <Lobby lang={lang} notices={state.notices} open={openView} upgrade={{
+                        upgrade, version, dev: state.dev, closed: state.upgradeClosed, refusal: state.upgradeRefusal,
+                        starting: state.upgradeStarting, online: state.connection === 'online',
+                        start: store.startUpgrade, close: store.closeUpgrade }} />
                       {viewOnly(<Chat store={store} state={state} view={view} speech={speech} secure={secure}
                         reduceMotion={Boolean(reduceMotion)} />)}
                     </>

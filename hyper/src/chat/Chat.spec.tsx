@@ -328,7 +328,7 @@ it('shows the version and labels the new lobby notices with where each leads', a
 it('says that a dev page is view only and disables every control that reaches a session', async () => {
   const view = await mount({ answers: {
     '/api/session': { paired: true, instance: 'dev' },
-    '/api/version': { running: '1.2.0', latest: '1.3.0' },
+    '/api/version': { current: '1.2.0', latest: '1.3.0' },
     '/api/notices': [{ id: 1, project, kind: 'done', summary: 'Finished' }],
     '/api/owner/screens': { screens: [{ id: 'status', title: 'Status', definition: {
       format: 1, catalog: 1, id: 'status', title: 'Status', actions: { check: { request: 'Check' } },
@@ -352,7 +352,7 @@ it('says that a dev page is view only and disables every control that reaches a 
     await view.open({ stream: 'lobby' });
     await view.frame({ type: 'start', text: 'Request' }, 'lobby');
     const lobby = [...view.host.querySelectorAll('h1')].find(({ textContent }) => textContent === 'Lobby')!.closest('.conversation')!;
-    expect(lobby.querySelector('.conversation-heading')!.textContent).toContain('GUSTA 1.2.0 · 1.3.0 is available');
+    expect(lobby.querySelector('.conversation-heading')!.textContent).toContain('GUSTA 1.2.0');
     expect(lobby.querySelector('.composer [aria-label="Stop"]')!.matches(':disabled')).toBe(true);
     expect(lobby.querySelector('.notice-list button')!.matches(':disabled')).toBe(false);
 

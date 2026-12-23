@@ -400,7 +400,7 @@ it('sends no request while the lobby is answering or the connection is lost', as
 });
 
 it('reads the running version when the lobby opens and has none without an answer', async () => {
-  const owner: Record<string, unknown> = { '/api/version': { running: '1.2.0', latest: null } };
+  const owner: Record<string, unknown> = { '/api/version': { current: '1.2.0', latest: null } };
   const { store, get } = await ownerStore(owner);
   const open = async () => {
     store.navigate({ stream: 'lobby' });
@@ -408,14 +408,76 @@ it('reads the running version when the lobby opens and has none without an answe
     return store.getState().version;
   };
   expect(await open()).toEqual({ running: '1.2.0', latest: null });
-  owner['/api/version'] = { running: '1.2.0', latest: '1.3.0' };
+  owner['/api/version'] = { current: '1.2.0', latest: '1.3.0' };
   expect(await open()).toEqual({ running: '1.2.0', latest: '1.3.0' });
   delete owner['/api/version'];
   expect(await open()).toBeNull();
-  owner['/api/version'] = { running: '1.2.0' };
+  owner['/api/version'] = { current: '1.2.0' };
   await open();
   get.mockImplementation(async () => { throw new HttpError(500, null); });
   expect(await open()).toBeNull();
+});
+
+const running = { state: 'running', from: '1.2.0', to: '1.3.0', step: 'install' };
+
+it('replaces the upgrade state with each event, lets the server have the last word and reads the version when done', async () => {
+  const owner: Record<string, unknown> = {
+    '/api/version': { current: '1.2.0', latest: '1.3.0' }, '/api/upgrade': running,
+  };
+  const { store, emit, get } = await ownerStore(owner);
+  const event = (data: object) => emit({ stream: 'system', kind: 'upgrade', data });
+  expect(store.getState()).toMatchObject({ version: { running: '1.2.0' }, upgrade: { state: 'running', step: 'install' } });
+
+  for (const step of ['dev', 'migrate']) {
+    owner['/api/upgrade'] = { ...running, step };
+    await event({ ...running, step });
+    expect(store.getState().upgrade?.step).toBe(step);
+  }
+
+  owner['/api/upgrade'] = { ...running, state: 'done', step: null };
+  owner['/api/version'] = { current: '1.3.0', latest: '1.3.0' };
+  await event({ ...running, state: 'done', step: null });
+  expect(store.getState()).toMatchObject({ upgrade: { state: 'done' }, version: { running: '1.3.0' } });
+
+  // A replayed step of that upgrade does not outlast the server's answer.
+  await event(running);
+  expect(store.getState().upgrade?.state).toBe('done');
+  // What names no state is no news.
+  const reads = get.mock.calls.length;
+  await event({ state: 'other' });
+  expect(store.getState().upgrade?.state).toBe('done');
+  expect(get.mock.calls).toHaveLength(reads);
+});
+
+it('reads the upgrade and the version again after a lost connection, and keeps the move while it is lost', async () => {
+  const moving = { ...running, state: 'moving', step: null };
+  const owner: Record<string, unknown> = {
+    '/api/version': { current: '1.2.0', latest: '1.3.0' }, '/api/upgrade': moving,
+  };
+  const { store, connection } = await ownerStore(owner);
+  expect(store.getState().upgrade?.state).toBe('moving');
+
+  connection('lost');
+  await settled();
+  expect(store.getState().upgrade?.state).toBe('moving');
+  owner['/api/upgrade'] = { ...moving, state: 'done' };
+  owner['/api/version'] = { current: '1.3.0', latest: null };
+  connection('connecting');
+  connection('online');
+  await settled();
+  expect(store.getState()).toMatchObject({ upgrade: { state: 'done', to: '1.3.0' }, version: { running: '1.3.0' } });
+});
+
+it('forgets a closed version once an upgrade runs, but not for a replayed step', async () => {
+  const owner: Record<string, unknown> = { '/api/upgrade': { ...running, state: 'failed', step: null, reason: 'No disk' } };
+  const { store, emit } = await ownerStore(owner);
+  store.closeUpgrade('1.3.0');
+  await emit({ stream: 'system', kind: 'upgrade', data: running });
+  expect(store.getState().upgradeClosed).toBe('1.3.0');
+
+  owner['/api/upgrade'] = running;
+  await emit({ stream: 'system', kind: 'upgrade', data: running });
+  expect(store.getState().upgradeClosed).toBe('');
 });
 
 it('posts no frame on the dev instance', async () => {

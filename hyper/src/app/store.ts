@@ -73,9 +73,47 @@ export type State = {
   /** The page shows the dev instance: it starts and continues no session (ARCH-19). */
   dev: boolean;
   version: Version | null;
+  upgrade: UpgradeState | null;
+  upgradeStarting: boolean;
+  /** Why the last start was refused. '' when the server gave no reason. */
+  upgradeRefusal: string | null;
+  /** The version whose upgrade notice the owner closed on this device. */
+  upgradeClosed: string;
 };
 /** `latest` is null when the server does not know it. */
 export type Version = { running: string; latest: string | null };
+
+const upgradeStates = ['idle', 'running', 'waiting', 'moving', 'done', 'failed'] as const;
+const additionResults = ['kept', 'changed', 'not-possible'] as const;
+export type AdditionReport = { name: string; result: typeof additionResults[number]; lines: string[] };
+/** The server's upgrade state. A field the server leaves out is ''. */
+export type UpgradeState = {
+  state: typeof upgradeStates[number]; from: string; to: string; step: string; reason: string; address: string;
+  additions: AdditionReport[];
+};
+
+const textOf = (value: unknown) => typeof value === 'string' ? value : '';
+const readReport = ({ name, result, changes, missing }: Record<string, unknown>): AdditionReport | undefined => {
+  const known = additionResults.find((entry) => entry === result);
+  if (typeof name !== 'string' || !known) return undefined;
+  const lines = [changes].flat().map(textOf);
+  for (const item of [missing].flat()) {
+    const { name: part, expected } = (item ?? {}) as Record<string, unknown>;
+    lines.push([textOf(part), textOf(expected)].filter(Boolean).join(': '));
+  }
+  return { name, result: known, lines: lines.filter(Boolean) };
+};
+
+export function readUpgrade(data: unknown): UpgradeState | undefined {
+  const { state, from, to, step, reason, address, report } = (data ?? {}) as Record<string, unknown>;
+  const known = upgradeStates.find((entry) => entry === state);
+  return known ? {
+    state: known, from: textOf(from), to: textOf(to), step: textOf(step), reason: textOf(reason), address: textOf(address),
+    additions: readList(report, 'additions', readReport) ?? [],
+  } : undefined;
+}
+
+export const upgrading = (upgrade: UpgradeState | null) => upgrade?.state === 'running' || upgrade?.state === 'moving';
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
 type NoticeItem = Notice | NoticeEvent;
@@ -108,6 +146,7 @@ function refusalText(error: HttpError) {
 }
 
 const LANGUAGE_KEY = 'hyper:language';
+const UPGRADE_CLOSED_KEY = 'hyper:upgrade-closed';
 // A decision that matches no approval only makes the engine drop the images an unfinished send left staged.
 const DROP_STAGED: InputFrame = { type: 'decision', id: '', approve: false };
 const roomPrefix = roomStream('');
@@ -136,6 +175,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     domain: null, domainError: false, domainProgress: null,
     ownerScreens: [], additions: null, additionsError: false,
     memory: null, memoryError: null, dev: false, version: null,
+    upgrade: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -158,6 +198,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let domainLoad: symbol | undefined;
   let memoryLoad: symbol | undefined;
   let versionLoad: symbol | undefined;
+  let upgradeRefresh: { generation: number; pending: boolean } | undefined;
   let lastRequest = 0;
 
   function readLanguage(): Language | undefined {
@@ -165,6 +206,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const value = storage?.getItem(LANGUAGE_KEY);
       return value === 'ko' || value === 'en' ? value : undefined;
     } catch { return undefined; }
+  }
+
+  function readUpgradeClosed() {
+    try { return storage?.getItem(UPGRADE_CLOSED_KEY) ?? ''; } catch { return ''; }
   }
 
   function set(patch: Partial<State>) {
@@ -213,7 +258,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null,
-      ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null });
+      ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
+      upgrade: null, upgradeStarting: false, upgradeRefusal: null });
   }
 
   function onEvent(event: HyperEvent) {
@@ -224,6 +270,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'rights') onRights(event.data);
     if (event.kind === 'domain') onDomain(event.data);
     if (event.kind === 'owner') void loadOwner();
+    // The transport's event type does not name this kind of the contract.
+    if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
@@ -367,8 +415,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           for (const stream of told.keys()) told.set(stream, undefined);
           void refreshRooms(true);
           void loadOwner();
-          // The server can have restarted as another version.
-          if (state.view?.stream === lobbyStream) void loadVersion();
+          // The server can have restarted as another version, and an upgrade can have ended meanwhile.
+          void loadVersion();
+          void loadUpgrade();
           if (state.view?.id) void loadRights(state.view.id);
         }
       }
@@ -383,6 +432,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       set({ phase: 'home', rooms: roomList(response), connection: 'connecting' });
       subscribeEvents();
       void loadOwner();
+      void loadVersion();
+      void loadUpgrade();
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -798,6 +849,70 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cancelSignIn: (id) => ask(() => transport.del(signInPath(routes.signInCancel.path, id))),
   };
 
+  function closeUpgrade(version: string) {
+    try { storage?.setItem(UPGRADE_CLOSED_KEY, version); } catch { /* Keep the choice for this page. */ }
+    set({ upgradeClosed: version, upgradeRefusal: null });
+  }
+
+  function setUpgrade(upgrade: UpgradeState | null) {
+    const ended = upgrade?.state === 'done' && state.upgrade?.state !== 'done';
+    set({ upgrade, ...(upgrading(upgrade) ? { upgradeRefusal: null } : {}) });
+    // The server now runs another version.
+    if (ended) void loadVersion();
+  }
+
+  // Events that arrive during a read, replayed ones too, share one more read: the last word is the server's.
+  async function loadUpgrade() {
+    if (state.phase !== 'home') return;
+    if (upgradeRefresh?.generation === generation) {
+      upgradeRefresh.pending = true;
+      return;
+    }
+    const refresh = { generation, pending: false };
+    upgradeRefresh = refresh;
+    try {
+      do {
+        refresh.pending = false;
+        const upgrade = readUpgrade(await transport.get(routes.upgrade.path));
+        if (refresh.generation !== generation) return;
+        if (refresh.pending || !upgrade) continue;
+        // An upgrade that runs now, however it was started, shows its result even for a closed version.
+        // Only a read says so: a replayed event can be of an upgrade long over.
+        if (upgrading(upgrade) && state.upgradeClosed) closeUpgrade('');
+        setUpgrade(upgrade);
+      } while (refresh.pending && refresh.generation === generation);
+    } catch (error) {
+      // A lost connection keeps the last state: the server restarts during a move.
+      if (refresh.generation !== generation || !(error instanceof HttpError)) return;
+      if (error.status === 401) unpair();
+      else if (error.status === 404) setUpgrade(null);
+    } finally {
+      if (upgradeRefresh === refresh) upgradeRefresh = undefined;
+    }
+  }
+
+  function onUpgrade(data: unknown) {
+    const upgrade = readUpgrade(data);
+    if (!upgrade) return;
+    setUpgrade(upgrade);
+    void loadUpgrade();
+  }
+
+  async function startUpgrade() {
+    if (state.phase !== 'home' || state.dev || state.upgradeStarting) return;
+    const current = generation;
+    set({ upgradeStarting: true, upgradeRefusal: null });
+    const answer = await ask(() => transport.post(routes.startUpgrade.path, {}));
+    if (current !== generation) return;
+    set({ upgradeStarting: false, upgradeRefusal: answer.ok ? null : answer.refusal });
+    if (answer.ok) {
+      closeUpgrade('');
+      const upgrade = readUpgrade(answer.data);
+      if (upgrade) setUpgrade(upgrade);
+    }
+    void loadUpgrade();
+  }
+
   // No line for a server without the route, or one that cannot answer.
   async function loadVersion() {
     if (state.phase !== 'home') return;
@@ -805,7 +920,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const request = versionLoad = Symbol();
     const latestRequest = () => current === generation && versionLoad === request;
     try {
-      const { running, latest } = (await transport.get<Partial<Version> | null>(routes.version.path)) ?? {};
+      const { current: running, latest } = (await transport.get<{ current?: unknown; latest?: unknown } | null>(routes.version.path)) ?? {};
       if (!latestRequest()) return;
       set({ version: typeof running === 'string' && running
         ? { running, latest: typeof latest === 'string' && latest ? latest : null } : null });
@@ -860,6 +975,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
+    startUpgrade, closeUpgrade,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     stop() { generation++; disconnect(); },
     getState: () => state,
