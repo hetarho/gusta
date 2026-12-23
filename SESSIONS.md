@@ -103,8 +103,13 @@ gusta-kind: sessions
 | T072 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 | T101 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | cfbf1a59c9e6 | 2026-12-23T03:14Z |
 | T102 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | d7c064fbe355 | 2026-12-23T03:21Z |
+| T086 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
+| T087 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
+| T094 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
+| T097 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
 
 ## log
+- 261223 T086 T087 T094 T097 integrated
 - 261223 T102 done
 - 261223 T101 done
 - 261223 T068 T069 T100 T070 T072 integrated
@@ -124,4 +129,3 @@ gusta-kind: sessions
 - 261223 T053 integrated
 - 261223 T082 integrated
 - 261223 gusta-create-task ARCH r9..r10 HYPER r4..r5: T052-T100 aligned, base ARCH@10 HYPER@5, plan b095c78
-- 261223 ARCH-18 r10 and HYPER-7 r5 settle 4c6b7074: Git host credentials belong to the project user; T056 T057 T059 T065 T066 T073 updated
