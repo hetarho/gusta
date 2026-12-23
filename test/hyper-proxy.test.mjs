@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { PROXY, configure, ensureProxy, remove, waitCertificate } from '../src/hyper-proxy.mjs'
+import { ARTIFACT, PROXY, configure, ensureProxy, remove, waitCertificate } from '../src/hyper-proxy.mjs'
 
 const TOKEN = 'made-up-token-0123456789-0123456789-abcd'
 const MANAGED = '/usr/local/lib/gusta-preview-proxy/caddy'
@@ -11,8 +12,15 @@ const CONFIG = '/etc/gusta-preview-proxy/Caddyfile'
 const UNIT = '/etc/systemd/system/gusta-preview-proxy.service'
 const TOKEN_FILE = '/home/gusta/.config/gusta/hyper-dns-token'
 const GOOD = { modules: 'http.handlers.reverse_proxy\ndns.providers.cloudflare\n', version: 'v2.11.9 h1:x\n', build: 'dep\tgithub.com/caddy-dns/cloudflare\tv0.2.4\th1:y\n' }
-const bytes = Buffer.from('proxy binary')
-const artifact = { sha256: createHash('sha256').update(bytes).digest('hex'), version: 'v2.11.9', moduleVersion: 'v0.2.4' }
+const BUILDS = { x64: Buffer.from('proxy binary for x64'), arm64: Buffer.from('proxy binary for arm64') }
+const bytes = BUILDS.x64
+const sha256 = content => createHash('sha256').update(content).digest('hex')
+const pinned = digest => ({
+  caddy: 'v2.11.9', module: 'github.com/caddy-dns/cloudflare', moduleVersion: 'v0.2.4',
+  release: 'preview-proxy-9', base: 'https://downloads.example.com/releases/download',
+  assets: Object.fromEntries(Object.entries(BUILDS).map(([arch, content]) => [arch, { name: `proxy-linux-${arch}`, sha256: digest(content) }])),
+})
+const artifact = pinned(sha256)
 const input = { base: 'preview.example.com', previewPort: 18081, tokenFile: TOKEN_FILE }
 
 // A machine in memory: files by path, the commands sent and what each present binary answers.
@@ -26,7 +34,11 @@ function machine({ binaries = {}, downloaded = GOOD, journal = '', fail } = {}) 
   const deps = {
     artifact, platform: 'linux', arch: 'x64', user: 'gusta',
     now: () => clock, sleep: async ms => { clock += ms },
-    fetch: async url => { fetched.push(url); return new Response(bytes) },
+    fetch: async (url, options) => {
+      assert.equal(options.redirect, 'follow')
+      fetched.push(url)
+      return new Response(BUILDS[url.split('-').at(-1)])
+    },
     fs: {
       access: async file => { if (![...files.keys()].some(known => known === file || known.startsWith(`${file}/`))) missing() },
       mkdtemp: async prefix => `${prefix}1`,
@@ -60,14 +72,24 @@ function machine({ binaries = {}, downloaded = GOOD, journal = '', fail } = {}) 
   return { deps, files, commands, fetched, changes: () => commands.filter(line => line.startsWith('sudo') && !line.includes('journalctl')) }
 }
 
+test('the default artifact is the pin file, with one asset per architecture', () => {
+  assert.deepEqual(ARTIFACT, JSON.parse(readFileSync(new URL('../src/hyper-proxy-artifact.json', import.meta.url), 'utf8')))
+  assert.deepEqual(Object.keys(ARTIFACT), ['caddy', 'module', 'moduleVersion', 'go', 'release', 'base', 'assets'])
+  assert.deepEqual(Object.keys(ARTIFACT.assets), ['x64', 'arm64'])
+  // Recording a digest changes its value and nothing else, so both states pass here.
+  for (const asset of Object.values(ARTIFACT.assets)) assert.match(String(asset.sha256), /^(null|[0-9a-f]{64})$/)
+})
+
 test('a missing proxy or module is downloaded, checked and installed; a complete one is left alone', async () => {
-  for (const binaries of [{}, { [OWNER]: { ...GOOD, modules: 'http.handlers.reverse_proxy\n' } }]) {
-    const m = machine({ binaries })
-    assert.deepEqual(await ensureProxy(m.deps), { ok: true })
-    assert.deepEqual(m.fetched, ['https://caddyserver.com/api/download?os=linux&arch=amd64&p=github.com%2Fcaddy-dns%2Fcloudflare'])
-    assert.equal(m.changes().length, 1)
-    assert.match(m.changes()[0], new RegExp(`^sudo -n install -D -o root -g root -m 0755 \\S+ ${MANAGED}$`))
-    assert.deepEqual(m.files.get(MANAGED), bytes)
+  for (const arch of ['x64', 'arm64']) {
+    for (const binaries of [{}, { [OWNER]: { ...GOOD, modules: 'http.handlers.reverse_proxy\n' } }]) {
+      const m = machine({ binaries })
+      assert.deepEqual(await ensureProxy({ ...m.deps, arch }), { ok: true })
+      assert.deepEqual(m.fetched, [`https://downloads.example.com/releases/download/preview-proxy-9/proxy-linux-${arch}`])
+      assert.equal(m.changes().length, 1)
+      assert.match(m.changes()[0], new RegExp(`^sudo -n install -D -o root -g root -m 0755 \\S+ ${MANAGED}$`))
+      assert.deepEqual(m.files.get(MANAGED), BUILDS[arch])
+    }
   }
   const m = machine({ binaries: { [OWNER]: GOOD } })
   assert.deepEqual(await ensureProxy(m.deps), { ok: true })
@@ -76,26 +98,39 @@ test('a missing proxy or module is downloaded, checked and installed; a complete
 
 test('a download that fails the check is never run or kept', async () => {
   const wrong = machine()
-  const result = await ensureProxy({ ...wrong.deps, artifact: { ...artifact, sha256: '0'.repeat(64) } })
+  const result = await ensureProxy({ ...wrong.deps, artifact: pinned(() => '0'.repeat(64)) })
   assert.equal(result.ok, false)
   assert.match(result.ownerOnly, /\/usr\/local\/bin\/caddy/)
   assert.deepEqual(wrong.changes(), [])
-  assert.equal(wrong.commands.some(line => line.endsWith(' version')), false)
+  assert.equal(wrong.commands.some(line => line.startsWith(`${MANAGED} version`) || line.startsWith(`${MANAGED} build-info`)), false)
+  assert.equal(wrong.files.has(MANAGED), false)
 
-  for (const downloaded of [{ ...GOOD, version: 'v2.0.0 h1:x\n' }, { ...GOOD, build: '' }, { ...GOOD, modules: '' }]) {
+  for (const downloaded of [{ ...GOOD, version: 'v2.0.0 h1:x\n' }, { ...GOOD, build: GOOD.build.replace('v0.2.4', 'v0.0.1') }, { ...GOOD, build: '' }, { ...GOOD, modules: '' }]) {
     const m = machine({ downloaded })
-    assert.equal((await ensureProxy(m.deps)).ok, false)
+    const refused = await ensureProxy(m.deps)
+    assert.equal(refused.ok, false)
+    assert.match(refused.ownerOnly, /\/usr\/local\/bin\/caddy/)
+    assert.equal(m.changes().at(-1), `sudo -n rm -f ${MANAGED}`)
     assert.equal(m.files.has(MANAGED), false)
   }
 })
 
-test('without a trusted digest nothing is downloaded and the owner is told what to do', async () => {
-  const m = machine()
-  const result = await ensureProxy({ ...m.deps, artifact: undefined })
-  assert.equal(result.ok, false)
-  assert.match(result.reason, /no trusted digest/)
-  assert.match(result.ownerOnly, /\/usr\/local\/bin\/caddy/)
-  assert.deepEqual([m.fetched, m.changes()], [[], []])
+test('without a recorded digest or a named architecture nothing is requested and the owner is told what to do', async () => {
+  const unrecorded = pinned(() => null)
+  for (const [deps, reason] of [
+    [{ artifact: unrecorded, arch: 'x64' }, /no trusted digest for x64/],
+    [{ artifact: unrecorded, arch: 'arm64' }, /no trusted digest for arm64/],
+    [{ arch: 'riscv64' }, /Linux x64 and arm64 only/],
+    [{ artifact: undefined, arch: 'riscv64' }, /Linux x64 and arm64 only/],
+    [{ platform: 'darwin' }, /Linux x64 and arm64 only/],
+  ]) {
+    const m = machine()
+    const result = await ensureProxy({ ...m.deps, ...deps })
+    assert.equal(result.ok, false)
+    assert.match(result.reason, reason)
+    assert.match(result.ownerOnly, /\/usr\/local\/bin\/caddy/)
+    assert.deepEqual([m.fetched, m.changes()], [[], []])
+  }
 })
 
 test('the configuration is one wildcard site that forwards to the preview listener only', async () => {

@@ -370,7 +370,8 @@ function grounds(colors) {
   // A sheet covers a screen, with the images on it, with the scrim and lies on it.
   const sheets = [...screens, ...images].map(screen => lay('color-panel', lay('color-scrim', screen))).flatMap(filled)
   const all = [page, ...screens, ...sheets]
-  return [...all, ...all.map(ground => lay('color-accent', ground)), ...removers]
+  // The emphasized button and the signed-in mark are filled, wherever they are.
+  return [...all, ...['color-accent', 'color-positive'].flatMap(fill => all.map(ground => lay(fill, ground))), ...removers]
 }
 
 function contrastWarnings(values, catalog) {
@@ -388,6 +389,13 @@ function contrastWarnings(values, catalog) {
   })))).filter(({ contrast }) => contrast < MIN_CONTRAST)
 }
 
+// The value goes into the stylesheet as written, so only a bare number with the token's unit passes.
+function isSize(value, { unit = '', min, max }) {
+  if (typeof value !== 'string' || !new RegExp(`^\\d+(\\.\\d+)?${unit}$`).test(value)) return false
+  const number = Number.parseFloat(value)
+  return number >= min && number <= max
+}
+
 /**
  * `values` maps a token name without `--` to its value. The client's defaults stand for the tokens it leaves out.
  * @returns {{ok: boolean, errors: Missing[], warnings: {text: string, surface: string, contrast: number}[]}}
@@ -401,6 +409,8 @@ export function validateTheme(values, catalog = CATALOG) {
     if (!token) add('token', name, where, `one of: ${catalog.themeTokens.map(entry => entry.name).join(', ')}`)
     else if (token.type === 'color' && !parseColor(value)) add('value', value, where, 'a colour: #rgb, #rrggbb, #rrggbbaa or rgb(r g b / a)')
     else if (token.type === 'typeface' && !isTypeface(value, catalog.typefaces)) add('value', value, where, `a comma list of: ${catalog.typefaces.join(', ')}`)
+    else if (token.type === 'size' && !isSize(value, token)) add('value', value, where, `text from "${token.min}${token.unit}" to "${token.max}${token.unit}": a decimal number and ${token.unit}, nothing else`)
+    else if (token.type === 'ratio' && !isSize(value, token)) add('value', value, where, `text from "${token.min}" to "${token.max}": a decimal number with no unit`)
   }
   return { ok: errors.length === 0, errors, warnings: errors.length ? [] : contrastWarnings(values, catalog) }
 }

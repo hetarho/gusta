@@ -1,0 +1,163 @@
+name: Preview Proxy
+
+# Builds the proxy that `gusta hyper domain` downloads and publishes it as one release of this repository.
+# Every version, the release tag and the asset names come from src/hyper-proxy-artifact.json.
+#
+# The pin's Go version is the newest patch of the Go line that go.mod of github.com/caddyserver/caddy names at
+# the pinned tag, checked against the tag list of github.com/golang/go (read 2026-12-23). Read both again when
+# the pinned Caddy version moves.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - src/hyper-proxy-artifact.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-proxy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      release: ${{ steps.pin.outputs.release }}
+      x64: ${{ steps.pin.outputs.x64 }}
+      arm64: ${{ steps.pin.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Read the pin file
+        id: pin
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          const pin = JSON.parse(readFileSync('src/hyper-proxy-artifact.json', 'utf8'))
+          const values = {
+            caddy: pin.caddy, module: pin.module, module_version: pin.moduleVersion, go: pin.go,
+            release: pin.release, x64: pin.assets.x64.name, arm64: pin.assets.arm64.name,
+          }
+          for (const [key, value] of Object.entries(values)) {
+            if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(value ?? '')) throw new Error(`The pin file has no usable ${key}.`)
+            appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`)
+          }
+          NODE
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ steps.pin.outputs.go }}
+          cache: false
+      # No xcaddy, so no unpinned tool takes part. Minimal version selection and the Go checksum database give
+      # the same dependency set on every run.
+      - name: Build both binaries, the SHA-256 list and the licence notices
+        env:
+          CADDY: ${{ steps.pin.outputs.caddy }}
+          MODULE: ${{ steps.pin.outputs.module }}
+          MODULE_VERSION: ${{ steps.pin.outputs.module_version }}
+          X64: ${{ steps.pin.outputs.x64 }}
+          ARM64: ${{ steps.pin.outputs.arm64 }}
+          CGO_ENABLED: '0'
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/dist"
+          mkdir "$out" "$RUNNER_TEMP/proxy"
+          cd "$RUNNER_TEMP/proxy"
+          cat > main.go <<MAIN
+          package main
+
+          import (
+            caddycmd "github.com/caddyserver/caddy/v2/cmd"
+            _ "github.com/caddyserver/caddy/v2/modules/standard"
+            _ "$MODULE"
+          )
+
+          func main() { caddycmd.Main() }
+          MAIN
+          go mod init gusta-preview-proxy
+          go get "github.com/caddyserver/caddy/v2@$CADDY" "$MODULE@$MODULE_VERSION"
+          go mod tidy
+          for target in "amd64 $X64" "arm64 $ARM64"; do
+            read -r goarch name <<< "$target"
+            GOOS=linux GOARCH="$goarch" go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$out/$name" .
+          done
+
+          # The checks the server makes before it keeps a downloaded binary.
+          test "$("$out/$X64" version | cut -d' ' -f1)" = "$CADDY"
+          "$out/$X64" list-modules | grep -x 'dns.providers.cloudflare' > /dev/null
+          "$out/$X64" build-info |
+            awk -v path="$MODULE" -v version="$MODULE_VERSION" '$1 == "dep" && $2 == path && $3 == version { found = 1 } END { exit !found }'
+
+          # Every module in either binary: Caddy first, the DNS provider's module second, Go itself last.
+          go version -m "$out/$X64" "$out/$ARM64" |
+            awk -v dns="$MODULE" '$1 == "dep" { rank = $2 == "github.com/caddyserver/caddy/v2" ? 1 : $2 == dns ? 2 : 3; print rank, $2 "@" $3 }' |
+            sort -u -k1,1n -k2,2 | cut -d' ' -f2 > modules.txt
+          notice() {
+            printf '==== %s ====\n\n' "$1"
+            shift
+            for file in "$@"; do cat "$file"; printf '\n'; done
+          }
+          while read -r module; do
+            directory=$(go list -m -f '{{.Dir}}' "$module")
+            mapfile -t files < <(find "$directory" -maxdepth 1 -type f ! -name '*.go' \
+              \( -iname 'licen[cs]e*' -o -iname 'copying*' -o -iname 'copyright*' -o -iname 'notice*' \) | sort)
+            if (( ${#files[@]} == 0 )); then
+              echo "::error::No licence file in $module"
+              exit 1
+            fi
+            notice "$module" "${files[@]}"
+          done < modules.txt > "$out/LICENSES.txt"
+          notice "Go standard library $(go env GOVERSION)" "$(go env GOROOT)/LICENSE" >> "$out/LICENSES.txt"
+
+          cd "$out"
+          sha256sum "$X64" "$ARM64" > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: upload
+        with:
+          name: preview-proxy-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    # A manual run on another branch only builds.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The write job never checks out the repository or builds code.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: dist
+          merge-multiple: true
+          digest-mismatch: error
+      # A published release is never changed. A later run only shows that the build still gives the same files.
+      - name: Publish the release, or compare with the one that exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.build.outputs.release }}
+          X64: ${{ needs.build.outputs.x64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+        run: |
+          set -euo pipefail
+          cd dist
+          if gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output ../published
+            diff ../published SHA256SUMS
+            echo "Release $RELEASE already lists these SHA-256 values. Nothing was uploaded."
+            exit 0
+          fi
+          gh release create "$RELEASE" "$X64" "$ARM64" SHA256SUMS LICENSES.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Preview proxy ($RELEASE)" \
+            --notes "Caddy with the DNS provider's module, for gusta hyper. LICENSES.txt holds the licence notices." \
+            --latest=false

@@ -4,6 +4,7 @@ import { AddAccount } from '../features/accounts/AddAccount';
 import type { SignInEnd } from '../features/accounts/relay';
 import { RemoveAccount } from '../features/accounts/RemoveAccount';
 import { SignInPanel } from '../features/accounts/SignInPanel';
+import { SignInState } from '../features/accounts/SignInState';
 import { t, type Language } from '../i18n/strings';
 
 const keyOf = ({ tool, label }: AccountRef) => `${tool}/${label}`;
@@ -80,14 +81,15 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
               <li className="chat-card" key={key}>
                 <p><strong>{toolName(tool)}</strong> {label}</p>
                 {identifier && <p>{identifier}</p>}
-                <p>{t(lang, loggedIn === null ? 'signInUnknown' : loggedIn ? 'signedIn' : 'signedOut')} · {usage === null
+                <p><SignInState lang={lang} state={loggedIn === null ? 'unknown' : loggedIn ? 'in' : 'out'} /> · {usage === null
                   ? t(lang, 'usageUnknown') : `${t(lang, 'usage')} ${Math.round(usage)}%`}</p>
                 {usage !== null && <progress aria-label={`${t(lang, 'usage')} ${name}`} value={usage} max={100} />}
                 {result?.key === key && (
                   <p className={result.error ? 'error' : undefined} role={result.error ? 'alert' : 'status'}>{result.text}</p>
                 )}
                 <div className="chat-actions">
-                  <button type="button" aria-label={`${t(lang, 'signInStart')} ${name}`} disabled={!online || starting}
+                  <button type="button" className={loggedIn === false ? 'primary' : undefined}
+                    aria-label={`${t(lang, 'signInStart')} ${name}`} disabled={!online || starting}
                     onClick={() => void signIn(account)}>{t(lang, 'signInStart')}</button>
                   <button type="button" aria-label={`${t(lang, 'remove')} ${name}`} disabled={!online}
                     onClick={() => setRemoving(account)}>{t(lang, 'remove')}</button>

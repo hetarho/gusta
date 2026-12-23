@@ -16,6 +16,14 @@ const exec = promisify(execFile)
 const CALLER_GIT_ENV = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME']
 // Lists public key names only; no credential file is read.
 const SSH_KEY = ['sh', '-c', 'ls "$HOME"/.ssh/*.pub']
+// GitHub's client, as https://cli.github.com/manual/gh_auth_login and .../gh_auth_setup-git describe it (read 2026-12-23).
+// `--web` prints a one-time code and an address that open on any device. Without a browser here it goes on waiting.
+// The second command makes Git use that sign-in.
+export const GIT_HOST = {
+  present: ['gh', '--version'],
+  signIn: ['gh', 'auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web'],
+  useInGit: ['gh', 'auth', 'setup-git', '--hostname', 'github.com'],
+}
 async function run(command, args, { env, cwd }) {
   try {
     const { stdout, stderr } = await exec(command, args, { env, cwd, timeout: 10000 })
@@ -35,7 +43,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const settings = deps.settings ?? Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
   const language = deps.language ?? await readUiLanguage(), t = translator(language)
   const rows = []
-  const row = (id, status, en, ko) => rows.push({ id, status, next: t(en, ko) })
+  const row = (id, status, en, ko, more) => rows.push({ id, status, next: t(en, ko), ...more })
   const nodeOK = Number((deps.nodeVersion ?? process.versions.node).split('.')[0]) >= 20
   row('node', nodeOK ? 'ready' : 'missing', nodeOK ? 'Node.js is ready.' : 'Install Node.js 20 or newer.', nodeOK ? 'Node.js가 준비되었습니다.' : 'Node.js 20 이상을 설치하세요.')
   const git = await call('git', ['--version'])
@@ -78,8 +86,9 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   try { containers = await (deps.containerStatus ?? containerStatus)({ call, users, uid }) }
   catch (error) { containers = { ready: false, missing: [error.message] } }
   const detail = containers.missing.join(', ')
-  row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`)
-  await gitAuthRow({ call, platform, users, uid, row })
+  // Preparing containers is due only after an approved container request (HYPER-18).
+  row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`, containers.ready ? {} : { later: true })
+  await gitRows({ call, platform, users, uid, row })
   row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'hyper-hosts 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
   return rows
 }
@@ -118,23 +127,44 @@ async function networkRow({ call, hosts, row, resolve, interfaces }) {
 }
 
 // Git host credentials belong to the project user; only a platform without that user probes the caller.
-async function gitAuthRow({ call, platform, users, uid, row }) {
+async function gitRows({ call, platform, users, uid, row }) {
   const linux = platform === 'linux'
   const asProject = async (argv, options) => linux ? await users?.asProjectUser?.(argv, { call, uid, ...options }) ?? null : argv
-  const succeeds = async argv => {
+  const probe = async argv => {
     const command = await asProject(argv)
-    return command !== null && (await call(command[0], command.slice(1))).code === 0
+    return command && call(command[0], command.slice(1))
   }
+  const succeeds = async argv => (await probe(argv))?.code === 0
   const clean = linux ? ['env', ...CALLER_GIT_ENV.flatMap(name => ['-u', name])] : []
-  if (await succeeds([...clean, 'gh', 'auth', 'status']) || await succeeds(SSH_KEY)) return row('git-auth', 'ready', 'The Git host sign-in for project work is ready.', '프로젝트 작업용 Git 호스트 로그인이 준비되었습니다.')
+  const signedIn = await succeeds([...clean, 'gh', 'auth', 'status']) || await succeeds(SSH_KEY)
+  // The caller answers without that user, or when sudo asks for a password first: the client is a system package.
+  let version = await probe([...clean, ...GIT_HOST.present])
+  if (!version || (version.code !== 0 && version.stderr.startsWith('sudo:'))) version = await call(GIT_HOST.present[0], GIT_HOST.present.slice(1))
+  const client = version.code === 0
+  if (client) row('git-client', 'ready', 'The GitHub client is installed.', 'GitHub 클라이언트가 설치되어 있습니다.')
+  else if (signedIn) row('git-client', 'ready', 'Not needed: the project user has an SSH key.', '필요하지 않습니다. 프로젝트 사용자에게 SSH 키가 있습니다.')
+  else row('git-client', 'missing', "Install the GitHub client gh from the system package, or from GitHub's official package source when the system has none.", 'GitHub 클라이언트 gh를 시스템 패키지로 설치하세요. 시스템에 패키지가 없으면 GitHub 공식 패키지 저장소에서 설치하세요.')
+  if (signedIn) return row('git-auth', 'ready', 'The Git host sign-in for project work is ready.', '프로젝트 작업용 Git 호스트 로그인이 준비되었습니다.')
   const project = users?.HYPER_USERS?.project
+  if (!client) {
+    const [en, ko] = !linux ? ['this user', '이 사용자'] : project ? [`the user ${project}`, `${project} 사용자`] : ['the project user', '프로젝트 사용자']
+    return row('git-auth', 'owner-only', `Owner: install the GitHub client (gh), then run gusta hyper doctor again for the sign-in command, or give ${en} an SSH key.`, `소유자: GitHub 클라이언트(gh)를 설치한 뒤 gusta hyper doctor를 다시 실행해 로그인 명령을 확인하거나 ${ko}에게 SSH 키를 만드세요.`)
+  }
   const login = (await asProject(['gh', 'auth', 'login'], { interactive: true }))?.join(' ') ?? (project ? `sudo -H -u ${project} -- gh auth login` : null)
   if (login) return row('git-auth', 'owner-only', `Owner: sign in to the Git host with ${login}, or give that user an SSH key.`, `소유자: ${login} 명령으로 Git 호스트에 로그인하거나 그 사용자에게 SSH 키를 만드세요.`)
   return row('git-auth', 'owner-only', 'Owner: run gusta hyper to create the project user, then gusta hyper doctor shows the sign-in command.', '소유자: gusta hyper로 프로젝트 사용자를 만든 뒤 gusta hyper doctor가 보여 주는 로그인 명령을 실행하세요.')
 }
 
-// The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions lack an account.
-export const blockingRows = rows => rows.filter(row => row.status === 'missing' && row.id !== 'account-profiles')
+// The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions
+// lack an account. Without the Git host's client the server works too: that sign-in can be skipped.
+export const blockingRows = rows => agentRows(rows).filter(row => row.id !== 'git-client')
+// The rows the first run has the agent install.
+export const agentRows = rows => rows.filter(row => row.status === 'missing' && row.id !== 'account-profiles')
+// The rows the owner must act on now: the owner-only ones that are due, and the missing ones the agent never gets.
+export function openOwnerRows(rows) {
+  const agents = agentRows(rows)
+  return rows.filter(row => row.status === 'owner-only' ? !row.later : row.status === 'missing' && !agents.includes(row))
+}
 
 export async function doctorCLI(_command, args, deps = {}) {
   const { values } = parseArgs({ args, options: { json: { type: 'boolean' } } })

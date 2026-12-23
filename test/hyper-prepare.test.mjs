@@ -48,6 +48,7 @@ test('the instruction forbids owner-only steps and writing a credential', () => 
   assert.match(never, /owner-only step: signing in to an agent tool or a Git host, joining or approving the private network/)
   assert.match(never, /Writing a credential[^\n]*not to the root folder, a project folder, the spec, a report/)
   assert.match(PREPARE_INSTRUCTION, /sudo -n/)
+  assert.match(PREPARE_INSTRUCTION, /- git-client: [^\n]*gh, from the system package[^\n]*official package source[^\n]*Install it only\. The owner signs in later\./)
   assert.match(PREPARE_INSTRUCTION, /\/opt\/gusta-hyper\/bin\/gusta hyper doctor --json/)
 })
 
@@ -69,4 +70,8 @@ test('the step starts a session only for something missing, and only the check e
   const { result } = await run(missing, [row('containers', 'missing')])
   assert.equal(result.state, 'failed')
   assert.match(result.text, /missing: containers — Install containers\./)
+  // The Git host client is the agent's to install, and a turn that leaves it missing does not stop the run.
+  const client = await run([row('git-client', 'missing')], [row('git-client', 'missing')])
+  assert.deepEqual([client.sessions, client.shown[0], client.result.state], [1, 'claude installs: git-client', 'done'])
+  assert.match(client.result.text, /missing: git-client — Install git-client\./)
 })

@@ -10,7 +10,7 @@ import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { serverFile } from './hyper-contract.mjs'
-import { blockingRows, inspect } from './hyper-doctor.mjs'
+import { GIT_HOST, agentRows, blockingRows, inspect, openOwnerRows } from './hyper-doctor.mjs'
 import { networkStatus, serveHttps, startJoin } from './hyper-network.mjs'
 import { pairingCLI } from './hyper-pairing.mjs'
 import { INSTALL, prepare } from './hyper-prepare.mjs'
@@ -21,14 +21,6 @@ import { SETTINGS, effectiveSettings, readGlobalSettings, vibeSettings } from '.
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 export const FIRST_RUN = { pollMs: 3000 }
-// GitHub's client, as https://cli.github.com/manual/gh_auth_login and .../gh_auth_setup-git describe it (read 2026-12-23).
-// `--web` prints a one-time code and an address that open on any device. Without a browser here it goes on waiting.
-// The second command makes Git use that sign-in.
-export const GIT_HOST = {
-  present: ['gh', '--version'],
-  signIn: ['gh', 'auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web'],
-  useInGit: ['gh', 'auth', 'setup-git', '--hostname', 'github.com'],
-}
 const INSTALL_MS = 20 * 60_000
 const UNIT = 'gusta-hyper.service' // as src/hyper-service.mjs names it
 const STATES = { waiting: ['waiting', '대기'], running: ['running', '진행 중'], done: ['done', '완료'], owner: ['owner-only', '소유자 차례'], failed: ['failed', '실패'] }
@@ -37,6 +29,7 @@ const said = result => (result.stderr || result.stdout || `exit code ${result.co
 
 // The steps in order. `run(context)` returns {state, note?, text?}: `done`, `owner` (text: what to open or enter),
 // `failed` (text: why), or `handed-over` when another process did the rest. Only `done` lets the next step run.
+// `open` replaces `text` when the run reaches its end: the lines it adds to the owner steps still open there.
 // `context.ownerTurn(text)` shows a running step as owner-only while the owner acts in this terminal or elsewhere.
 // `context.show(text)` writes below the list.
 export const FIRST_RUN_STEPS = [
@@ -153,21 +146,22 @@ async function signInStep(context) {
 async function prepareStep(context) {
   const { t, deps, root, env, language, moreTools } = context
   // The check has a row agent-<tool> for each installed tool.
-  // A missing row that stops nothing is for the owner to read. The agent never gets it.
-  let notes
   const lacking = async () => {
-    const rows = await context.inspect(), blocking = blockingRows(rows)
-    notes = rows.filter(row => row.status === 'missing' && !blocking.includes(row)).map(rowLine)
-    return [...blocking, ...moreTools.map(tool => `agent-${tool}`).filter(id => !rows.some(row => row.id === id))
+    const rows = await context.inspect()
+    return [...agentRows(rows), ...moreTools.map(tool => `agent-${tool}`).filter(id => !rows.some(row => row.id === id))
       .map(id => ({ id, status: 'missing', next: t('Install this agent tool.', '이 에이전트 도구를 설치하세요.') }))]
   }
   const missing = await lacking()
-  if (!missing.length) return { state: 'done', ...(notes.length ? { text: notes.join('\n') } : {}) }
-  context.show(t(`${context.tool} installs: ${missing.map(({ id }) => id).join(', ')}`, `${context.tool}이(가) 설치합니다: ${missing.map(({ id }) => id).join(', ')}`))
-  const { report } = await (deps.prepare ?? prepare)({ root, tool: context.tool, missing: missing.map(({ id }) => id),
+  if (!missing.length) return { state: 'done' }
+  const asked = missing.map(({ id }) => id)
+  context.show(t(`${context.tool} installs: ${asked.join(', ')}`, `${context.tool}이(가) 설치합니다: ${asked.join(', ')}`))
+  const { report } = await (deps.prepare ?? prepare)({ root, tool: context.tool, missing: asked,
     emit: line => context.show(`  · ${line}`), deps: { env, language, editorChat: deps.editorChat } })
-  const left = await lacking()
-  return { state: left.length ? 'failed' : 'done', text: [report, ...left.map(rowLine), ...notes].filter(Boolean).join('\n') }
+  const left = await lacking(), still = new Set(left.map(({ id }) => id))
+  const installed = asked.filter(id => !still.has(id)).join(', ')
+  // The agent's words explain only what it was asked for and did not install. A missing Git host client stops nothing.
+  const text = [installed && t(`Installed: ${installed}`, `설치함: ${installed}`), ...left.map(rowLine), asked.some(id => still.has(id)) && report].filter(Boolean).join('\n')
+  return { state: blockingRows(left).length ? 'failed' : 'done', text }
 }
 
 async function networkStep(context) {
@@ -217,18 +211,27 @@ async function gitHostStep(context) {
   const ready = async () => (await row())?.status === 'ready'
   const asProject = argv => asProjectUser(argv, { call, uid })
   const runs = async argv => { const command = await asProject(argv); return command ? call(command[0], command.slice(1)) : { code: 1, stdout: '', stderr: '' } }
-  const skipped = { state: 'done', note: t('skipped', '건너뜀') }
+  // At the end of the run the check's git-auth row lists a skipped sign-in.
+  const skipped = current => ({ state: 'done', note: t('skipped', '건너뜀'), text: current.next, open: [] })
+  const offer = (question, action) => context.choose(question, [action, t('Skip for now', '지금은 건너뛰기')])
+  let checked = false
   for (let current; (current = await row()) && current.status !== 'ready';) {
-    const client = (await runs(GIT_HOST.present)).code === 0
-    const question = client ? t('Sign in to GitHub for project work? The code it shows opens on any device.', '프로젝트 작업에 쓸 GitHub에 로그인할까요? 표시되는 코드는 아무 기기에서나 입력할 수 있습니다.') : current.next
-    const answer = await context.choose(question, [client ? t('Sign in', '로그인') : t('Check again', '다시 확인'), t('Skip for now', '지금은 건너뛰기')])
-    if (answer !== 0) return { ...skipped, text: current.next }
-    if (!client) continue
+    if ((await runs(GIT_HOST.present)).code !== 0) {
+      // Asked once: a second look that finds no client ends the step.
+      if (checked || await offer(t('The GitHub client (gh) is not installed, so the sign-in cannot run here. Install it in another terminal and check again, or skip.',
+        'GitHub 클라이언트(gh)가 설치되어 있지 않아 여기서 로그인할 수 없습니다. 다른 터미널에서 설치한 뒤 다시 확인하거나 건너뛰세요.'), t('Check again', '다시 확인')) !== 0) return skipped(current)
+      checked = true
+      continue
+    }
+    if (await offer(t('Sign in to GitHub for project work? The code it shows opens on any device.', '프로젝트 작업에 쓸 GitHub에 로그인할까요? 표시되는 코드는 아무 기기에서나 입력할 수 있습니다.'), t('Sign in', '로그인')) !== 0) return skipped(current)
     if (!await (deps.signIn ?? signInTerminal)({ command: { argv: await asProject(GIT_HOST.signIn), env }, probe: ready })) continue
     const linked = await runs(GIT_HOST.useInGit)
-    if (linked.code !== 0) return { state: 'done', text: t(
-      `Git does not use the GitHub sign-in yet: ${said(linked)}\nRun: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`,
-      `Git이 아직 GitHub 로그인을 쓰지 않습니다: ${said(linked)}\n실행할 명령: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`) }
+    if (linked.code !== 0) {
+      const text = t(
+        `Git does not use the GitHub sign-in yet: ${said(linked)}\nRun: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`,
+        `Git이 아직 GitHub 로그인을 쓰지 않습니다: ${said(linked)}\n실행할 명령: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`)
+      return { state: 'done', text, open: [text] } // no row of the check tells this
+    }
   }
   return { state: 'done' }
 }
@@ -241,7 +244,8 @@ async function moreSignInsStep(context) {
   }
   if (!skipped.length) return { state: 'done' }
   const command = tool => `sudo -H -u ${HYPER_USERS.service} -- env PATH=${env.PATH} gusta agents accounts sign-in ${tool}`
-  return { state: 'done', note: t(`not signed in: ${skipped.join(', ')}`, `로그인 안 됨: ${skipped.join(', ')}`), text: [t('Sign in later with:', '나중에 로그인하는 명령:'), ...skipped.map(command)].join('\n') }
+  const open = [t('Sign in later with:', '나중에 로그인하는 명령:'), ...skipped.map(command)]
+  return { state: 'done', note: t(`not signed in: ${skipped.join(', ')}`, `로그인 안 됨: ${skipped.join(', ')}`), text: open.join('\n'), open }
 }
 
 async function startStep(context) {
@@ -292,7 +296,7 @@ function progress(steps, { output, t }) {
 }
 
 async function runSteps(steps, context) {
-  const { output } = context, list = progress(steps, context), texts = []
+  const { output } = context, list = progress(steps, context), results = []
   context.erase = list.erase
   for (const step of steps) {
     context.show = text => {
@@ -310,10 +314,21 @@ async function runSteps(steps, context) {
     catch (error) { result = { state: 'failed', text: error.message } }
     if (result.state === 'handed-over') return
     list.set(step, result.state, result.note)
-    if (result.text) texts.push(result.text)
+    results.push(result)
     if (result.state !== 'done') { process.exitCode = 1; break }
   }
+  const texts = (results.at(-1)?.state === 'done' ? await endScreen(results, context) : results.map(({ text }) => text)).filter(Boolean)
   if (texts.length) output.write(`\n${texts.join('\n\n')}\n`)
+}
+
+// A finished run ends with one list of the owner steps still open, read from the check now, above what the last step
+// says: the pairing code stays at the bottom of the screen.
+async function endScreen(results, { t, inspect: check }) {
+  // A check that fails here must not take the pairing code with it.
+  const rows = await check().then(found => openOwnerRows(found).map(rowLine), error => [error.message])
+  const earlier = results.slice(0, -1), open = [...rows, ...earlier.flatMap(result => result.open ?? [])]
+  return [...earlier.map(result => result.open ? '' : result.text),
+    open.length ? [t('Still to do', '남은 할 일'), ...open].join('\n') : '', results.at(-1).text]
 }
 
 // Arrow keys and Enter, or a digit. Returns the index, or null when the owner leaves with Esc or Ctrl-C.

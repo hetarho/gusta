@@ -32,6 +32,26 @@ it('lists each account with its identifier, sign-in state and usage, and follows
   expect(rows()).toEqual([['Codex second', 'Signed in · Usage 5%']]);
 });
 
+it('marks each sign-in state by its word and state, and emphasizes sign-in on a signed-out account only', async () => {
+  const view = await mountAccounts({ accounts: [
+    { tool: 'claude', label: 'default', loggedIn: true, usage: null },
+    { tool: 'claude', label: 'work', loggedIn: false, usage: null },
+    { tool: 'agy', label: 'default', loggedIn: null, usage: null },
+  ] });
+  app = view;
+  const found = [...app.host.querySelectorAll('.chat-scroll li')];
+  expect(found.map((row) => {
+    const mark = row.querySelector('.sign-in-state')!;
+    return [mark.getAttribute('data-state'), mark.textContent];
+  })).toEqual([['in', 'Signed in'], ['out', 'Signed out'], ['unknown', 'Sign-in unknown']]);
+  expect(found.map((row) => [...row.querySelectorAll('.chat-actions button')]
+    .map((button) => [button.textContent, button.classList.contains('primary')]))).toEqual([
+    [['Sign in', false], ['Remove', false]],
+    [['Sign in', true], ['Remove', false]],
+    [['Sign in', false], ['Remove', false]],
+  ]);
+});
+
 it('says when the accounts cannot be read', async () => {
   const view = await mount();
   app = view;

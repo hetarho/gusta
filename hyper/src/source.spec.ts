@@ -40,6 +40,23 @@ it('names font families in the theme file only', () => {
   expect(matches).toEqual([]);
 });
 
+it('states text and control sizes in the theme file only', () => {
+  const forbidden = [
+    /\btext-(?:xs|sm|base|lg|[2-9]?xl)(?![\w-])/, // Tailwind's own text sizes
+    /(?<![\w-])(?:min-|max-)?(?:h|w|size)-(?!0(?![\d.]))\d+(?:\.\d+)?(?![\w-])/, // the spacing scale; 0 is a flex shrink helper
+    /-\[[^\]]*\d(?:px|rem)\b[^\]]*\]/, // arbitrary values
+    /\bstyle=\{\{[^}]*\b(?:fontSize|lineHeight|(?:min|max)(?:Width|Height)|width|height)\b|\.style\.(?:fontSize|lineHeight|(?:min|max)(?:Width|Height)|width|height)\s*=(?!=)/,
+  ];
+  const root = new URL('./', import.meta.url);
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.(?:tsx?|css)$/.test(file) && !/\.spec\./.test(file) && file !== 'theme.css');
+  const matches = files.filter((file) => {
+    const text = readFileSync(new URL(file, root), 'utf8');
+    return forbidden.some((pattern) => pattern.test(text));
+  });
+  expect(matches).toEqual([]);
+});
+
 it('keeps the owner screen renderer away from the store, the transport and stated colours', () => {
   const root = new URL('./owner/', import.meta.url);
   const files = readdirSync(root).filter((file) => /\.tsx?$/.test(file) && !/\.spec\./.test(file));

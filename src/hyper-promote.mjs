@@ -11,7 +11,7 @@ import { CONTRACT, hyperStateDir, serverFile } from './hyper-contract.mjs'
 import { devAddress, startDev, stopDev } from './hyper-dev.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { stableCommand, writeHyperUnit } from './hyper-service.mjs'
-import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, upgradeBackupFile, upgradeCandidateFile, writeRecord } from './hyper-upgrade.mjs'
+import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, readUpgradeRun, recordReporter, reportMove, teller, upgradeBackupFile, upgradeCandidateFile, UpgradeRefusal, writeRecord } from './hyper-upgrade.mjs'
 import { handToServiceUser, run, servicePath } from './hyper-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
@@ -20,7 +20,7 @@ export const PROMOTE = { startCheckMs: 60_000, pollMs: 1000, restoreAttempts: 3 
 const WATCHER = 'gusta-hyper-promote.service'
 const PROD_UNIT = 'gusta-hyper.service'
 export const transactionFile = env => path.join(hyperStateDir(env), 'owner-transaction.json')
-const resultFile = env => path.join(hyperStateDir(env), 'owner-transaction-result.json')
+export const resultFile = env => path.join(hyperStateDir(env), 'owner-transaction-result.json')
 const execute = promisify(execFile)
 
 async function setPreviousRef(owner, commit) {
@@ -144,9 +144,22 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
     fromPrevious: state.previous, fromVersion: served?.version ?? (undo ? previous.toVersion : candidate.from), toVersion, fromSkipped, toSkipped, previousPid }
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)
-  if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
-  else await systemctl(callSystem, ['start', WATCHER])
+  try {
+    if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    else await systemctl(callSystem, ['start', WATCHER])
+  } catch (error) {
+    // A watcher that never began changed nothing. Its transaction must not run at the next boot or before a drop.
+    let left = null
+    try { left = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) } catch (problem) { if (problem.code !== 'ENOENT') throw problem }
+    if (left?.phase === 'prepared') await files.rm(transactionFile(env), { force: true })
+    throw error
+  }
   return JSON.parse(await files.readFile(resultFile(env), 'utf8'))
+}
+
+// The caller holds withMove.
+export function keepVersion({ candidate, owner, env, files = fs, deps = {} }) {
+  return versionMove({ candidate, undo: false, owner, env, files, call: deps.callLocal ?? callLocal, deps })
 }
 
 async function settingsFor(deps) {
@@ -190,13 +203,13 @@ export async function withMove(env, files, fn) {
       try { record = JSON.parse(await files.readFile(file, 'utf8')) } catch { /* A creator may still be writing it. */ }
       const alive = record && Number.isInteger(record.pid) && Date.parse(record.startedAt) >= Date.now() - uptime() * 1000 && processAlive(record.pid)
       const recentIncomplete = !record && Date.now() - (await files.stat(file)).mtimeMs < PROMOTE.startCheckMs
-      if (recentIncomplete || alive) throw new Error('An earlier owner move is still being checked.')
-      try { await files.access(transactionFile(env)); throw new Error('An earlier owner move awaits recovery.') }
+      if (recentIncomplete || alive) throw new UpgradeRefusal('An earlier owner move is still being checked.')
+      try { await files.access(transactionFile(env)); throw new UpgradeRefusal('An earlier owner move awaits recovery.') }
       catch (problem) { if (problem.code !== 'ENOENT') throw problem }
       await files.rm(file, { force: true })
     }
   }
-  if (!handle) throw new Error('An earlier owner move is still being checked.')
+  if (!handle) throw new UpgradeRefusal('An earlier owner move is still being checked.')
   const token = randomUUID()
   try {
     await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), token }))
@@ -278,6 +291,7 @@ export async function ownerCLI(_command, args = [], deps = {}) {
   }
   const settings = await settingsFor(deps)
   const output = deps.output ?? (text => process.stdout.write(text))
+  const tell = teller(deps.report ?? recordReporter({ env, files, call }))
   let result
   if (action === 'status') {
     const state = await owner.candidate()
@@ -307,8 +321,10 @@ export async function ownerCLI(_command, args = [], deps = {}) {
     result = await withMove(env, files, async () => {
       const versionCandidate = await readUpgradeCandidate(env, files)
       await (deps.stopDev ?? stopDev)({ ...deps, env, settings })
-      if (versionCandidate) await discardUpgradeCandidate(env, files, owner)
-      else await owner.drop()
+      if (versionCandidate) {
+        await discardUpgradeCandidate(env, files, owner)
+        await tell({ state: 'idle' })
+      } else await owner.drop()
       return { state: 'dropped', message: 'The candidate was dropped.' }
     })
   } else {
@@ -318,7 +334,12 @@ export async function ownerCLI(_command, args = [], deps = {}) {
       try { previous = JSON.parse(await files.readFile(previousVersionFile(env), 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
       if (action === 'undo' && candidate) throw new Error('Keep or drop the version candidate before undoing.')
       if (action === 'keep' && candidate?.baseOnly) throw new Error('The upgrade did not finish. Run gusta hyper owner drop, then start the upgrade again.')
-      if (action === 'keep' && candidate || action === 'undo' && previous) return versionMove({ candidate, previous, undo: action === 'undo', owner, env, files, call, deps })
+      if (action === 'keep' && candidate) {
+        const { version: to, from } = candidate, run = await readUpgradeRun(env, files)
+        const { report, address } = run?.to === to ? run : {}
+        return reportMove({ tell, env, files, from, to, report, address }, () => keepVersion({ candidate, owner, env, files, deps }))
+      }
+      if (action === 'undo' && previous) return versionMove({ previous, undo: true, owner, env, files, call, deps })
       return moveOwner({ owner, env, call, settings, deps, undo: action === 'undo' })
     })
   }

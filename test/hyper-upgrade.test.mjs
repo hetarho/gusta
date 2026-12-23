@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
-import { access, mkdir, mkdtemp, readFile, readdir, readlink, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, readdir, readlink, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { CONTRACT, hyperStateDir, ownerDir, serverFile } from '../src/hyper-contract.mjs'
 import { createDevOwner } from '../src/hyper-dev.mjs'
-import { checkPromotion, ownerCLI, runVersionWatcher } from '../src/hyper-promote.mjs'
+import { checkPromotion, ownerCLI, resultFile, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
 import { openOwner } from '../src/hyper-owner.mjs'
 import { CATALOG } from '../src/hyper-screens.mjs'
 import { getPackageInfo } from '../src/package-info.mjs'
-import { create, migrateAdditions, routes, UPGRADE, upgradeCandidateFile, upgradeCLI, versionRoot } from '../src/hyper-upgrade.mjs'
+import { create, migrateAdditions, reportMove, routes, UPGRADE, upgradeCandidateFile, upgradeCLI, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function contents(dir) {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true })
@@ -32,6 +32,7 @@ async function fixture(t) {
     home: path.join(root, 'home'), stopDev: async () => {},
     owner: { candidate: async () => ({ commit: null }), migrationData: async () => ({ backup: {} }) },
     loadMigration: async () => ({ migrateAdditions: async () => ({ additions: [], changed: false }) }),
+    keepVersion: async () => ({ state: 'kept', message: 'Kept.' }),
     startDev: async options => { calls.push(options.executable); baseThemes.push(await (await createDevOwner({ env })).theme()); return { address: 'https://phone.example:4602' } },
     installPackage: async ({ prefix, name, version }) => {
       const packageDir = path.join(prefix, 'node_modules', ...name.split('/'))
@@ -155,7 +156,9 @@ async function promotionFixture(t) {
     returnToPrevious: async () => { state.prod = state.previous; state.previous = null; return state.prod },
     drop: async () => { actions.push('owner-drop') },
   }
-  const deps = { ...f.deps, owner, home, root: f.dir, PATH: '/bin', settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
+  // A changed addition: the candidate waits for ownerCLI.
+  const loadMigration = async () => ({ migrateAdditions: async () => ({ additions: [{ name: 'sample', result: 'changed', changes: ['Updated.'] }], changed: false }) })
+  const deps = { ...f.deps, keepVersion: undefined, loadMigration, owner, home, root: f.dir, PATH: '/bin', settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
     callSystem: async (command, args) => { actions.push([command, ...args]); return { code: 0, stdout: '', stderr: '' } },
     callLocal: async (_route, body) => { if (body?.returned) notices.push(body.returned); return {} },
     startWatcher: options => runVersionWatcher(options),
@@ -235,11 +238,79 @@ test('an undone version can be checked again, while the running and return versi
 test('a second keep after a returned version still carries the migrated additions', async t => {
   const f = await promotionFixture(t)
   Object.assign(f.owner, { commitCandidate: async () => 'migrated-commit' })
-  await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], { ...f.deps, loadMigration: async () => ({ migrateAdditions: async () => ({ additions: [], changed: true }) }) })
+  await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], { ...f.deps, loadMigration: async () => ({ migrateAdditions: async () => ({ additions: [{ name: 'sample', result: 'changed' }], changed: true }) }) })
   f.deps.checkPromotion = async ({ version }) => version === '1.0.0'
   assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'returned')
   f.deps.checkPromotion = async () => true
   assert.equal((await ownerCLI('owner', ['keep'], f.deps)).commit, 'migrated-commit')
+})
+
+const migrated = (...results) => async () => ({ migrateAdditions: async () => ({ additions: results.map((result, index) => ({ name: `item-${index}`, result })), changed: false }) })
+const start = deps => upgradeCLI('upgrade', ['start', '--to', '2.0.0'], deps)
+
+test('an upgrade moves to prod by itself when there is no addition or every one was kept', async t => {
+  for (const results of [[], ['kept', 'kept']]) {
+    const f = await promotionFixture(t), text = []
+    const result = await start({ ...f.deps, loadMigration: migrated(...results), output: line => text.push(line),
+      callSystem: async (command, args) => { if (args.includes('restart')) { assert.equal(f.calls.length, 1); assert.match(text.join(''), /Prod moves to 2\.0\.0 now/) } return f.deps.callSystem(command, args) } })
+    assert.equal(result.moved, true)
+    assert.match(await readFile(f.unitFile, 'utf8'), /2\.0\.0.*bin\/gusta\.mjs/)
+    assert.doesNotMatch(text.join(''), /Check /)
+    await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+    // The same return point as a keep.
+    assert.equal((await ownerCLI('owner', ['undo'], f.deps)).version, '1.0.0')
+    assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+  }
+})
+
+test('an upgrade with a changed or impossible addition waits on dev', async t => {
+  for (const results of [['kept', 'changed'], ['not-possible']]) {
+    const f = await promotionFixture(t)
+    let text = ''
+    const result = await start({ ...f.deps, loadMigration: migrated(...results), output: line => { text += line }, keepVersion: async () => assert.fail('moved') })
+    assert.equal(result.moved, false)
+    assert.match(text, /Check https:\/\/phone\.example:4602\n$/)
+    assert.doesNotMatch(text, /Prod moves/)
+    assert.equal(JSON.parse(await readFile(upgradeCandidateFile(f.env), 'utf8')).baseOnly, false)
+  }
+})
+
+test('a failure before the move never moves prod', async t => {
+  for (const step of ['installPackage', 'startDev', 'loadMigration']) {
+    const f = await promotionFixture(t)
+    const deps = { ...f.deps, loadMigration: migrated(), keepVersion: async () => assert.fail('moved'), [step]: async () => { throw new Error(`${step} failed`) } }
+    f.owner.restoreMigration = f.owner.clearCandidate = async () => {}
+    await assert.rejects(start(deps), new RegExp(`${step} failed`))
+    assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+    await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+  }
+})
+
+test('a move that cannot start reports why and leaves the candidate to keep or drop', async t => {
+  for (const [action, state] of [['keep', 'kept'], ['drop', 'dropped']]) {
+    const f = await promotionFixture(t)
+    let text = ''
+    const result = await start({ ...f.deps, loadMigration: migrated(), output: line => { text += line }, startWatcher: undefined,
+      callSystem: async (_command, args) => args.includes('start') ? { code: 1, stdout: '', stderr: 'no user manager' } : { code: 0, stdout: '', stderr: '' } })
+    assert.equal(result.moved, false)
+    assert.match(text, /The move to prod failed: .*no user manager/)
+    assert.equal(f.state.prod, 'old-commit')
+    assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+    await access(result.executable)
+    assert.equal((await ownerCLI('owner', [action], f.deps)).state, state)
+    assert.equal((await readFile(f.unitFile, 'utf8')) === f.unit, action === 'drop')
+  }
+})
+
+test('prod that does not start after the upgrade moved it returns by itself', async t => {
+  const f = await promotionFixture(t)
+  let text = ''
+  const result = await start({ ...f.deps, loadMigration: migrated('kept'), output: line => { text += line }, checkPromotion: async ({ version }) => version === '1.0.0' })
+  assert.equal(result.moved, false)
+  assert.match(text, /prod returned to the previous version\.\nThe candidate waits/)
+  assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+  assert.equal(f.notices.length, 1)
+  await access(upgradeCandidateFile(f.env))
 })
 
 test('dropping a base-only version removes only the candidate installation', async t => {
@@ -375,4 +446,154 @@ test('a theme that cannot be migrated is switched off, its removed token disable
   assert.deepEqual(JSON.parse(await readFile(path.join(f.dir, 'additions.json'), 'utf8')).disabledThemeTokens, ['font-mono'])
   const { theme, skipped } = await owner.read('tree')
   assert.deepEqual({ theme, skipped }, { theme: {}, skipped: [] })
+})
+
+const readRun = async env => JSON.parse(await readFile(upgradeRunFile(env), 'utf8'))
+const shown = ({ pid, at, ...state }) => state
+
+// The server's service over a fixture, with the events it appends and a wait for a state.
+async function serve(f, { version = '1.0.0', latest = '2.0.0', instance = 'prod', ...deps } = {}) {
+  const events = [], waits = []
+  const journal = { append: (stream, kind, data) => {
+    events.push([stream, kind, structuredClone(data)])
+    for (const wait of waits) if (wait.name === data.state) wait.resolve(data)
+  } }
+  const service = await create({ env: f.env, root: f.dir, instance, journal, clock: () => 0,
+    deps: { getPackageInfo: async () => ({ ...f.info, version }), readLatest: async () => latest, upgrade: { ...f.deps, ...deps } } })
+  const list = routes({}, service)
+  const call = ({ method, path: url }) => list.find(route => route.method === method && route.path === url).handler({})
+  return { events, get: () => call(CONTRACT.routes.upgrade), post: () => call(CONTRACT.routes.startUpgrade), ping: () => call({ method: 'GET', path: CONTRACT.localRoutes.upgrade }),
+    reached: name => new Promise(resolve => waits.push({ name, resolve })) }
+}
+const states = events => events.map(([, , data]) => data.state === 'running' ? data.step : data.state)
+const putRun = async (f, record) => { await mkdir(hyperStateDir(f.env), { recursive: true }); await writeFile(upgradeRunFile(f.env), JSON.stringify(record)) }
+
+test('the start route answers at once, reports each step as one event and one record, and refuses a second start', async t => {
+  const f = await fixture(t), records = []
+  let install
+  const gate = new Promise(resolve => { install = resolve })
+  const note = work => async options => { records.push((await readRun(f.env)).step ?? (await readRun(f.env)).state); return work(options) }
+  const server = await serve(f, { installPackage: note(async options => { await gate; return f.deps.installPackage(options) }), startDev: note(f.deps.startDev),
+    loadMigration: note(migrated('changed')), keepVersion: async () => assert.fail('moved') })
+  assert.deepEqual(CONTRACT.eventKinds.filter(kind => kind === 'upgrade'), ['upgrade'])
+  assert.deepEqual(await server.get(), { state: 'idle', from: null, to: null, step: null })
+  assert.deepEqual(server.events, [])
+  const waiting = server.reached('waiting')
+  const [first, second] = await Promise.allSettled([server.post(), server.post()])
+  assert.deepEqual(first.value, { state: 'running', from: '1.0.0', to: '2.0.0', step: 'install' })
+  assert.equal(second.reason.statusCode, 409)
+  await assert.rejects(server.post(), { statusCode: 409, message: 'An upgrade is already running.' })
+  install()
+  await waiting
+  assert.deepEqual(records, ['install', 'dev', 'migrate'])
+  assert.deepEqual(states(server.events), ['install', 'dev', 'migrate', 'waiting'])
+  assert.ok(server.events.every(([stream, kind]) => stream === 'system' && kind === 'upgrade'))
+  const state = await server.get()
+  assert.equal(state.address, 'https://phone.example:4602')
+  assert.equal(state.report.additions[0].result, 'changed')
+  assert.deepEqual(state, server.events.at(-1)[2])
+  assert.deepEqual(shown(await readRun(f.env)), state)
+  assert.equal((await stat(upgradeRunFile(f.env))).mode & 0o777, 0o600)
+  await new Promise(resolve => setImmediate(resolve))
+  await assert.rejects(server.post(), { statusCode: 409, message: /2\.0\.0 waits on dev/ })
+  assert.equal(server.events.length, 4)
+})
+
+test('the start route refuses on dev, without a newer version and while a move or a candidate is open', async t => {
+  const f = await fixture(t), never = { installPackage: async () => assert.fail('installed') }
+  await assert.rejects((await serve(f, { instance: 'dev', ...never })).post(), { statusCode: 409, message: /dev instance/ })
+  for (const latest of [null, '1.0.0']) await assert.rejects((await serve(f, { latest, ...never })).post(), { statusCode: 409, message: /no newer published version/ })
+  const screens = await serve(f, { ...never, owner: { candidate: async () => ({ commit: 'screen' }) } })
+  // A refusal changes no state, and the next press is judged again.
+  for (let press = 0; press < 2; press++) await assert.rejects(screens.post(), { statusCode: 409, message: /Keep or drop the existing/ })
+  assert.deepEqual(screens.events, [])
+  await assert.rejects(access(upgradeRunFile(f.env)), { code: 'ENOENT' })
+  await putRun(f, { state: 'moving', from: '1.0.0', to: '2.0.0', pid: 7, at: new Date().toISOString() })
+  await assert.rejects((await serve(f, { ...never, alive: () => true })).post(), { statusCode: 409, message: /already running/ })
+})
+
+test('a terminal upgrade writes the same states and the server turns each into one event', async t => {
+  // Another pid for the server: the command is a process of its own.
+  const f = await fixture(t), server = await serve(f, { pid: -1, alive: () => true })
+  await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], { ...f.deps, loadMigration: migrated('changed'), callLocal: async route => { assert.equal(route, CONTRACT.localRoutes.upgrade); return server.ping() } })
+  assert.deepEqual(states(server.events), ['install', 'dev', 'migrate', 'waiting'])
+  assert.deepEqual(shown(await readRun(f.env)), server.events.at(-1)[2])
+  await ownerCLI('owner', ['drop'], { ...f.deps, settings: {}, callLocal: async () => { throw new Error('no answer') } })
+  assert.equal((await readRun(f.env)).state, 'idle')
+  await server.get()
+  await server.get()
+  assert.deepEqual(states(server.events).slice(4), ['idle'])
+})
+
+test('a move is recorded before prod restarts, and the next server tells its result once', async t => {
+  const f = await promotionFixture(t), server = await serve(f, { ...f.deps, loadMigration: migrated('kept'), startWatcher: () => new Promise(() => {}) })
+  const moving = server.reached('moving')
+  await server.post()
+  await moving
+  assert.equal((await readRun(f.env)).state, 'moving')
+  const next = await serve(f, { version: '2.0.0' })
+  assert.deepEqual(states(next.events), ['done'])
+  const { report, ...result } = await next.get()
+  assert.deepEqual(result, { state: 'done', from: '1.0.0', to: '2.0.0', step: null })
+  assert.equal(report.to, '2.0.0')
+  assert.equal(next.events.length, 1)
+  assert.deepEqual((await serve(f, { version: '2.0.0' })).events, [])
+})
+
+test('a server of the previous version tells the failed move, also after the new one had started', async t => {
+  const reason = 'prod did not start on 2.0.0 and returned to 1.0.0'
+  for (const state of ['moving', 'done']) for (const evidence of ['transaction', 'result']) {
+    const f = await fixture(t)
+    await putRun(f, { state, from: '1.0.0', to: '2.0.0', pid: 7, at: new Date().toISOString() })
+    if (evidence === 'transaction') await writeFile(transactionFile(f.env), JSON.stringify({ phase: 'restoring', undo: false, toVersion: '2.0.0' }))
+    else await writeFile(resultFile(f.env), JSON.stringify({ state: 'returned', version: '1.0.0' }))
+    const server = await serve(f, { alive: () => false })
+    assert.deepEqual(await server.get(), { state: 'failed', from: '1.0.0', to: '2.0.0', step: null, reason })
+    assert.equal(server.events.length, 1)
+    assert.equal((await readRun(f.env)).state, 'failed')
+  }
+})
+
+test('a move starts without the result an earlier move left', async t => {
+  const f = await fixture(t), seen = []
+  await mkdir(hyperStateDir(f.env), { recursive: true })
+  await writeFile(resultFile(f.env), JSON.stringify({ state: 'returned', version: '1.0.0' }))
+  const tell = async ({ state }) => { seen.push([state, await access(resultFile(f.env)).then(() => 'result', () => 'none')]) }
+  await reportMove({ tell, env: f.env, from: '1.0.0', to: '2.0.0', report: null }, async () => ({ state: 'kept' }))
+  assert.deepEqual(seen, [['moving', 'none'], ['done', 'none']])
+})
+
+test('a move still being checked stays moving, and an undone version leaves no result', async t => {
+  const f = await fixture(t), run = { from: '1.0.0', to: '2.0.0', pid: 7, at: new Date().toISOString() }
+  await putRun(f, { state: 'moving', ...run })
+  await writeFile(transactionFile(f.env), JSON.stringify({ phase: 'switching', undo: false, toVersion: '2.0.0' }))
+  assert.equal((await (await serve(f, { alive: () => false })).get()).state, 'moving')
+  await putRun(f, { state: 'done', ...run })
+  await writeFile(transactionFile(f.env), JSON.stringify({ phase: 'checking', undo: true, toVersion: '1.0.0' }))
+  assert.equal((await (await serve(f)).get()).state, 'idle')
+})
+
+test('an upgrade whose process ended is failed at the next start and can be started again', async t => {
+  const f = await fixture(t)
+  await putRun(f, { state: 'running', step: 'dev', from: '1.0.0', to: '2.0.0', pid: process.pid, at: new Date().toISOString() })
+  const server = await serve(f, { loadMigration: migrated('changed') })
+  assert.match((await server.get()).reason, /stopped in the step dev/)
+  const waiting = server.reached('waiting')
+  assert.equal((await server.post()).state, 'running')
+  await waiting
+})
+
+test('a failure before the move ends in failed without the text of the error', async t => {
+  const secret = 'token abc123 in /home/owner/.npmrc'
+  for (const [key, step] of [['installPackage', 'install'], ['startDev', 'dev'], ['loadMigration', 'migrate']]) {
+    const f = await fixture(t)
+    Object.assign(f.deps.owner, { restoreMigration: async () => {}, clearCandidate: async () => {} })
+    const server = await serve(f, { keepVersion: async () => assert.fail('moved'), [key]: async () => { throw Object.assign(new Error(secret), { code: 'E401' }) } })
+    const failed = server.reached('failed')
+    await server.post()
+    assert.equal((await failed).reason, `The upgrade ended with an error in the step ${step} (E401).`)
+    assert.doesNotMatch(await readFile(upgradeRunFile(f.env), 'utf8'), /abc123|npmrc/)
+  }
+  const f = await fixture(t), server = await serve(f, { owner: { candidate: async () => { throw new Error(secret) } } })
+  assert.deepEqual(await server.post(), { state: 'failed', from: '1.0.0', to: '2.0.0', step: null, reason: 'The upgrade ended with an error before its first step.' })
 })

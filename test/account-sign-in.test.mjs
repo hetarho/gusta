@@ -52,6 +52,15 @@ async function until(relay, pattern) {
   assert.fail(`no line matches ${pattern}: ${JSON.stringify(relay.read())}`)
 }
 
+// The wrapper ends what is left of the program as it exits, so the program can be seen a moment longer.
+async function gone(pid) {
+  for (let tries = 0; tries < 500; tries++) {
+    try { process.kill(pid, 0) } catch (error) { return assert.equal(error.code, 'ESRCH') }
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  assert.fail(`the program ${pid} is still running`)
+}
+
 function fakeChild() {
   const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), signals: [] })
   child.kill = signal => { child.signals.push(signal) }
@@ -189,7 +198,7 @@ test('a cancelled relay ends the program and frees the account', posix, async t 
   process.kill(pid, 0)
   assert.throws(() => startSignIn({ tool: 'claude' }, { probe }), /already running/)
   assert.equal(await relay.cancel(), 'cancelled')
-  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+  await gone(pid)
   const again = startSignIn({ tool: 'claude' }, { probe })
   assert.notEqual(again.id, relay.id)
   again.write('wrong-code')

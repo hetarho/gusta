@@ -41,7 +41,7 @@ export function Memory({ lang, entries, failure, online, load, remove }: {
               {rows.map((entry) => (
                 <li className="chat-card" key={entry.id}>
                   <details>
-                    <summary className="min-h-11 cursor-pointer py-2">
+                    <summary className="min-h-(--size-target) cursor-pointer py-2">
                       <strong>{entry.title}</strong>
                       <span className="block text-muted">{savedOn(lang, entry.at)}</span>
                     </summary>

@@ -202,12 +202,38 @@ test('the parts form one tree within the limits', () => {
 test('the catalog holds the tokens, defaults and typefaces of the client\'s theme file', async () => {
   const theme = await readFile(new URL('../hyper/src/theme.css', import.meta.url), 'utf8')
   const block = theme.match(/@theme \{([^}]*)\}/)[1]
-  const tokens = [...block.matchAll(/--((?:color|font)-[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
+  const tokens = [...block.matchAll(/--((?:color|font|text|leading|size|space)-[\w-]+|spacing):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
   assert.ok(tokens.length)
   // The contrast check knows this one see-through surface besides the tokens.
   assert.deepEqual(theme.match(/\bbg-[\w-]+\/\d+/g), ['bg-canvas/80'])
   assert.deepEqual(CATALOG.themeTokens.map(token => [token.name, token.default]), tokens)
   assert.deepEqual(validateTheme(Object.fromEntries(tokens)), { ok: true, errors: [], warnings: [] })
+  // A rem token runs from 0.75 to 1.5 times its default and `spacing` to 1.25 times. Text stays at 0.75rem or more
+  // and a touch target at 1.5rem or more.
+  for (const { name, type, unit, default: fallback, min, max } of CATALOG.themeTokens) {
+    if (name.startsWith('color-') || name.startsWith('font-')) continue
+    if (name.startsWith('leading-')) { assert.deepEqual([type, unit, min, max], ['ratio', undefined, 1.2, 2], name); continue }
+    const size = Number.parseFloat(fallback)
+    const floor = name.startsWith('text-') ? 0.75 : name === 'size-target' ? 1.5 : 0
+    assert.deepEqual([type, unit, min, max], ['size', 'rem', Math.max(size * 0.75, floor), size * (name === 'spacing' ? 1.25 : 1.5)], name)
+  }
+})
+
+test('a size value is a number in the token\'s unit within its range', () => {
+  for (const { name, type, unit = '', min, max } of CATALOG.themeTokens.filter(token => token.type === 'size' || token.type === 'ratio')) {
+    for (const value of [`${min}${unit}`, `${max}${unit}`]) assert.equal(validateTheme({ [name]: value }).ok, true, `${name}: ${value}`)
+    const other = type === 'ratio' ? `${min}rem` : `${min}px`
+    const bare = type === 'ratio' ? `${min}%` : `${min}`
+    for (const value of [other, bare, `${min - 0.001}${unit}`, `${max + 0.001}${unit}`, `-${min}${unit}`, `+${min}${unit}`, `${min}e0${unit}`, ` ${min}${unit}`, `${min}${unit}\n`, `${min}${unit};`, `calc(${min}${unit})`, 'var(--spacing)', `large${unit}`, '', min, null]) {
+      const { ok, errors } = validateTheme({ [name]: value })
+      assert.equal(ok, false, `${name}: ${value}`)
+      assert.deepEqual(errors.map(error => [error.kind, error.where]), [['value', `/values/${name}`]])
+      assert.ok(errors[0].expected.startsWith(`text from "${min}${unit}" to "${max}${unit}"`), errors[0].expected)
+    }
+  }
+  assert.equal(validateTheme({ 'text-body': '1rem', 'leading-body': '1.4' }).ok, true)
+  // Colours are judged as before beside a size value.
+  assert.deepEqual(validateTheme({ 'color-ink': '#444', 'text-body': '1rem' }).warnings, validateTheme({ 'color-ink': '#444' }).warnings)
 })
 
 test('theme values are the client\'s tokens with a colour or a known typeface stack', () => {
@@ -216,7 +242,7 @@ test('theme values are the client\'s tokens with a colour or a known typeface st
   for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 255.5 / 1)', 'rgb(1. 2 3 / 1)', 'rgb(1 2 3 / 1.1)', 'rgb(1 2 3 / 2)', 'rgb(101% 0% 0% / 1)', 'rgb(1 2 3 / 101%)', 'rgb(1 2 3 / %)', 'rgb(-1 2 3 / 1)', 'rgb(1 2 3 / -0.1)', 'rgb(123 / 1)', 'rgb(1 2 3 4 / 1)', 'rgb(1 2 3 1)', 'rgb(1 2 3 / 1 /)', 'rgb(1 2 3e / 1)', 'rgb(1 2 5 % / 1)', 'rgb(1 2 3e9 / 1)', 'rgb()', 'rgb (1 2 3 / 1)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
   for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif', "'Pretendard Variable', cursive", 'SANS-SERIF', '"sf mono",\tNoto  Sans\nkr', 'fantasy']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
   for (const stack of ['', 'Papyrus', '"SF Mono', "'SF Mono", `'SF Mono"`, "'Papyrus'", 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
-  for (const token of ['text-body', '--color-ink', 'color-new', '__proto__']) {
+  for (const token of ['measure', 'shell-max', 'input-lines-max', '--color-ink', 'color-new', '__proto__']) {
     assert.deepEqual(validateTheme(JSON.parse(`{"${token}":"#000"}`)).errors.map(({ kind, name, where }) => [kind, name, where]), [['token', token, `/values/${token}`]])
   }
   assert.equal(validateTheme(undefined).ok, false)
@@ -225,10 +251,12 @@ test('theme values are the client\'s tokens with a colour or a known typeface st
 test('text that is hard to read passes with a warning', () => {
   const pairs = values => { const { ok, warnings } = validateTheme(values); assert.equal(ok, true); return warnings.map(({ text, surface }) => `${text} on ${surface}`) }
   assert.deepEqual(pairs({ 'color-ink': '#444' }), ['color-canvas', 'color-panel', 'color-raised'].map(surface => `color-ink on ${surface}`))
-  assert.deepEqual(pairs({ 'color-on-accent': '#fff' }), ['color-on-accent on color-accent'])
+  assert.deepEqual(pairs({ 'color-on-accent': '#fff' }), ['color-on-accent on color-accent', 'color-on-accent on color-positive'])
+  // The signed-in mark is judged both as text on the surfaces and as the fill under the dark text.
+  assert.deepEqual(pairs({ 'color-positive': '#444' }), [...['canvas', 'panel', 'raised'].map(name => `color-positive on color-${name}`), 'color-on-accent on color-positive'])
   // #767676 on white is 4.54:1 and #777 is 4.48:1.
-  assert.deepEqual(pairs({ 'color-accent': '#767676', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), [])
-  assert.deepEqual(pairs({ 'color-accent': '#777', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), ['color-on-accent on color-accent'])
+  assert.deepEqual(pairs({ 'color-accent': '#767676', 'color-on-accent': '#fff' }).filter(pair => pair === 'color-on-accent on color-accent'), [])
+  assert.deepEqual(pairs({ 'color-accent': '#777', 'color-on-accent': '#fff' }).filter(pair => pair === 'color-on-accent on color-accent'), ['color-on-accent on color-accent'])
   // A see-through canvas is laid over black once: #444 on it is about 2.47:1.
   const canvas = validateTheme({ 'color-canvas': '#ffffff80', 'color-muted': '#444' }).warnings.find(({ text, surface }) => text === 'color-muted' && surface === 'color-canvas')
   assert.equal(canvas.contrast.toFixed(2), '2.47')
@@ -238,19 +266,19 @@ test('text that is hard to read passes with a warning', () => {
   assert.ok(pairs({ 'color-canvas': '#00000080', 'color-panel': '#fff', 'color-ink': '#808080' }).includes('color-ink on color-canvas'))
   // Shell, conversation, message and chip add up: white on the chip is about 4.14:1, though each layer alone is dark.
   const glass = Object.fromEntries(['canvas', 'panel', 'raised'].map(name => [`color-${name}`, '#ffffff20']))
-  const white = Object.fromEntries(['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, '#fff']))
+  const white = Object.fromEntries(['ink', 'muted', 'accent', 'warning', 'positive'].map(name => [`color-${name}`, '#fff']))
   const chip = validateTheme({ ...glass, ...white, 'color-on-accent': '#000' }).warnings.find(({ text, surface }) => text === 'color-ink' && surface === 'color-raised')
   assert.ok(chip.contrast <= 4.15, String(chip.contrast))
   // Percentages and capitals weigh the same as the plain numbers.
   assert.deepEqual(validateTheme({ 'color-ink': 'RGB(20% 20% 20% / 50%)' }).warnings, validateTheme({ 'color-ink': 'rgb(51 51 51 / 0.5)' }).warnings)
   assert.deepEqual(validateTheme({ 'color-ink': 'rgb(+51\t+5.1e1 +20% / +5e-1)' }).warnings, validateTheme({ 'color-ink': 'rgb(51 51 51 / 0.5)' }).warnings)
   // The button on an attached image: 80% of a white canvas over a black image is #ccc. Only ink is drawn there.
-  const grey = Object.fromEntries(['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, '#757575']))
+  const grey = Object.fromEntries(['ink', 'muted', 'accent', 'warning', 'positive'].map(name => [`color-${name}`, '#757575']))
   const onImage = validateTheme({ 'color-canvas': '#fff', 'color-panel': '#000', 'color-raised': '#000', ...grey, 'color-on-accent': '#000' }).warnings
   assert.deepEqual(onImage.map(({ text, surface, contrast }) => [text, surface, contrast.toFixed(2)]), [['color-ink', 'color-canvas', '2.87']])
   // A see-through sheet and scrim over a white image leave white text on white, in every fill of the sheet that lets it through.
   const clear = validateTheme({ 'color-canvas': '#000', 'color-raised': '#000', 'color-panel': 'rgb(0 0 0 / 0)', 'color-scrim': 'rgb(0 0 0 / 0)', ...white, 'color-on-accent': '#000' }).warnings
-  assert.deepEqual(clear.map(({ text, surface, contrast }) => [text, surface, contrast.toFixed(2)]), ['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, 'color-panel', '1.00']))
+  assert.deepEqual(clear.map(({ text, surface, contrast }) => [text, surface, contrast.toFixed(2)]), ['ink', 'muted', 'accent', 'warning', 'positive'].map(name => [`color-${name}`, 'color-panel', '1.00']))
   // No image at either end is the worst here: a grey one matches the text.
   assert.equal(validateTheme({ 'color-canvas': 'rgb(0 0 0 / 0)', 'color-panel': '#000', 'color-raised': '#000', 'color-ink': '#808080' }).warnings[0].contrast.toFixed(2), '1.00')
   // Nearly see-through text is as dark as its surface.
@@ -267,7 +295,7 @@ test('gusta hyper screens check prints ok or the missing list per file and exits
   const theme = await file('theme.json', { format: 1, values: { 'color-on-accent': '#fff' } })
   const passed = await run('check', good, theme)
   assert.deepEqual([passed.code, passed.stderr], [0, ''])
-  assert.match(passed.stdout, /^ok {2}good\.json\nok {2}theme\.json\n {2}- warning: color-on-accent on color-accent has a contrast of 1\.\d\d:1, below 4\.5:1\n$/)
+  assert.match(passed.stdout, /^ok {2}good\.json\nok {2}theme\.json\n {2}- warning: color-on-accent on color-accent has a contrast of 1\.\d\d:1, below 4\.5:1\n {2}- warning: color-on-accent on color-positive has a contrast of 1\.\d\d:1, below 4\.5:1\n$/)
 
   const odd = await run('check', await file('odd.json', changed(definition => { definition['a\u001b[2Jb'] = 1 })))
   assert.match(odd.stdout, /property "a \[2Jb" at \/a \[2Jb: /)

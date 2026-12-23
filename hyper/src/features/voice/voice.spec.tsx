@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mount } from '../../test/harness';
@@ -59,6 +60,10 @@ const draft = () => app!.host.querySelector<HTMLTextAreaElement>('#draft')!.valu
 const pressed = () => app!.button('Voice mode')!.getAttribute('aria-pressed');
 const indicated = () => Boolean(app!.host.querySelector('.voice-live'));
 const reading = 'Reading the reply. Tap or talk to stop.';
+const pausing = 'Sends after a pause. Tap to cancel.';
+const middle = () => app!.host.querySelector('.tool-status')!;
+/** The buttons of the tool row that are tools, by name: the middle's own button is not one. */
+const tools = () => [...app!.host.querySelectorAll('.tool-row > button')].map((element) => element.getAttribute('aria-label'));
 
 it('shows what is heard in the composer and sends it after a pause without speech', async () => {
   const fake = await open();
@@ -83,7 +88,7 @@ it('shows what is heard in the composer and sends it after a pause without speec
   expect(app!.frames()).toEqual([{ type: 'send', text: 'check the build and report' }]);
   expect(draft()).toBe('');
   expect(fake.hearing()).toBe(0);
-  expect(app!.host.querySelector('.voice-bar')!.textContent).toContain('Waiting for the reply');
+  expect(middle().textContent).toBe('Waiting for the reply');
 });
 
 it('sends nothing when the pause is cancelled or the composer is edited', async () => {
@@ -93,7 +98,7 @@ it('sends nothing when the pause is cancelled or the composer is edited', async 
   await fake.hear('delete the branch');
   expect(draft()).toBe('Please delete the branch');
   const cancelled = fake.sessions[0];
-  await app!.click('Cancel');
+  await app!.click(pausing);
   expect(draft()).toBe('Please');
   // A new session: the cancelled words cannot come back.
   expect(cancelled.live).toBe(false);
@@ -278,7 +283,7 @@ it('is off in each conversation until turned on there, and ends when it leaves t
   await app!.open({ stream: 'lobby' });
   await wait(0);
   expect(fake.hearing()).toBe(0);
-  const toggle = [...app!.host.querySelectorAll<HTMLButtonElement>('.voice-bar button')].at(-1)!;
+  const toggle = [...app!.host.querySelectorAll<HTMLButtonElement>('button[aria-label="Voice mode"]')].at(-1)!;
   expect(toggle.getAttribute('aria-pressed')).toBe('false');
   await act(async () => toggle.click());
   await fake.hear('which project is failing');
@@ -286,14 +291,17 @@ it('is off in each conversation until turned on there, and ends when it leaves t
   expect(app!.post.mock.calls).toEqual([['/api/lobby/frame', { type: 'send', text: 'which project is failing' }]]);
 });
 
-it('takes no words while a run holds the composer', async () => {
+it('ends voice mode when a run takes the composer’s place, so nothing listens unseen', async () => {
   const fake = await open();
   await app!.click('Voice mode');
-  await app!.frame({ type: 'run', state: 'working' });
   await fake.hear('change something');
+  await app!.frame({ type: 'run', state: 'working' });
+  expect(fake.hearing()).toBe(0);
   await wait(VOICE.pauseMs);
   await app!.frame({ type: 'run', state: 'ended' });
-  expect(draft()).toBe('');
+  expect(pressed()).toBe('false');
+  // The words heard before the run stay in the composer, unsent.
+  expect(draft()).toBe('change something');
   expect(app!.post).not.toHaveBeenCalledWith('/api/rooms/sample/frame', expect.objectContaining({ type: 'send' }));
 });
 
@@ -305,9 +313,9 @@ it('says when it cannot listen', async () => {
   await fake.end('not-allowed');
   expect(fake.hearing()).toBe(0);
   expect(pressed()).toBe('false');
-  expect(app!.host.querySelector('.voice-bar [role="alert"]')!.textContent).toContain('microphone permission');
+  expect(middle().querySelector('[role="alert"]')!.textContent).toContain('microphone permission');
   await app!.click('Voice mode');
-  expect(app!.host.querySelector('.voice-bar [role="alert"]')).toBeNull();
+  expect(middle().querySelector('[role="alert"]')).toBeNull();
 });
 
 it.each([
@@ -318,10 +326,58 @@ it.each([
   app = await mount({ speech: supported ? fake.speech : undefined });
   vi.stubGlobal('isSecureContext', secure);
   await app.open();
-  expect((app.button('Voice mode') as HTMLButtonElement).disabled).toBe(true);
-  expect(app.host.querySelector('.voice-bar')!.textContent).toContain(reason);
+  const toggle = app.button('Voice mode') as HTMLButtonElement;
+  expect(toggle.disabled).toBe(true);
+  expect(middle().textContent).toBe(reason);
+  expect(document.getElementById(toggle.getAttribute('aria-describedby')!)!.textContent).toBe(reason);
   await app.click('Voice mode');
   expect(fake.sessions).toEqual([]);
+});
+
+it('keeps one mic icon beside the photo icon and says what it does in one line between the tools', async () => {
+  const fake = await open();
+  const toggle = app!.button('Voice mode')!;
+  expect(toggle.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(toggle.textContent).toBe('');
+  expect(toggle.getAttribute('aria-describedby')).toBeNull();
+  const shows = (text: string, element: 'status' | 'button' | 'alert', send = 'Send') => {
+    expect(tools()).toEqual(['Attach photos', 'Voice mode', send]);
+    expect(app!.button('Voice mode')).toBe(toggle);
+    expect(middle().children).toHaveLength(1);
+    const line = middle().firstElementChild!;
+    expect(line.textContent).toBe(text);
+    expect(line.getAttribute('role') ?? line.tagName.toLowerCase()).toBe(element);
+    expect(app!.host.querySelector('.voice-bar')).toBeNull();
+  };
+
+  shows('', 'status');
+  await app!.click('Voice mode');
+  expect(pressed()).toBe('true');
+  shows('Listening', 'status');
+  await fake.hear('check the build');
+  shows(pausing, 'button');
+  await app!.click(pausing);
+  shows('Listening', 'status');
+  await fake.hear('check the build');
+  await wait(VOICE.pauseMs);
+  shows('Waiting for the reply', 'status');
+  await app!.frame({ type: 'start', text: 'check the build' });
+  shows('Waiting for the reply', 'status', 'Stop');
+  await app!.frame({ type: 'answer', text: 'It passed.' });
+  shows(reading, 'button');
+  await app!.click(reading);
+  shows('Listening', 'status');
+  await fake.end('not-allowed');
+  shows('Could not listen. Check the microphone permission and try again.', 'alert');
+  expect(app!.post).toHaveBeenCalledOnce();
+});
+
+it('cuts the line between the tools instead of wrapping it', () => {
+  const theme = readFileSync('src/theme.css', 'utf8');
+  // `truncate` is one line with an ellipsis: white-space: nowrap, overflow hidden, text-overflow.
+  for (const selector of ['.tool-status', '.voice-status']) {
+    expect(theme).toMatch(new RegExp(`^ *\\${selector} \\{ @apply [^;]*\\btruncate\\b`, 'm'));
+  }
 });
 
 it('says in the settings that the speech service may process audio off the device', async () => {

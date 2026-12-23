@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- The root font size follows the text size setting of the device and the browser, so every rem size does.
+         Source: MDN compatibility data (@mdn/browser-compat-data 8.1.14, html.elements.meta.name.text-scale, Chrome 146 on
+         desktop and Android), https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/meta/name/text-scale and
+         https://drafts.csswg.org/css-fonts-5/#text-scale-meta -->
+    <meta name="text-scale" content="scale" />
     <title>GUSTA</title>
     <meta name="theme-color" content="#2e231c" />
     <link rel="manifest" href="/manifest.webmanifest" />

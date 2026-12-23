@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, symlink, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { blockingRows, inspect } from '../src/hyper-doctor.mjs'
+import { agentRows, blockingRows, inspect, openOwnerRows } from '../src/hyper-doctor.mjs'
 import * as realUsers from '../src/hyper-users.mjs'
 
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
@@ -12,14 +12,15 @@ const settings = { agents: 'claude,codex,agy', 'agents-route': '-', 'hyper-hosts
 const asProject = 'runuser -u gusta-work --'
 const clean = 'env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_CONFIG_DIR -u XDG_CONFIG_HOME'
 const ghProbe = `${asProject} ${clean} gh auth status`
+const clientProbe = `${asProject} ${clean} gh --version`
 const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
 const usersWhen = exists => ({ ...realUsers, profilesProblem: async () => null, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
-const answers = { 'git --version': ok(), 'docker --version': ok(), 'which dockerd-rootless-setuptool.sh': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), [ghProbe]: no(), [sshProbe]: no(2) }
+const answers = { 'git --version': ok(), 'docker --version': ok(), 'which dockerd-rootless-setuptool.sh': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), [ghProbe]: no(), [sshProbe]: no(2), [clientProbe]: ok('gh version 2.83.0') }
 const commands = []
 const probe = (more = {}) => async (cmd, args) => {
   const key = [cmd, ...args].join(' ')
   commands.push(key)
-  assert.ok(Object.hasOwn(answers, key), `unexpected probe ${key}`)
+  assert.ok(Object.hasOwn(answers, key) || Object.hasOwn(more, key), `unexpected probe ${key}`)
   return more[key] ?? answers[key]
 }
 const deps = { containerStatus: async () => ({ ready: true, missing: [] }), settings, language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', root: '/tmp', access: async () => {}, call: probe(), users: usersWhen(true) }
@@ -64,7 +65,7 @@ test('user rows are ready only with both users and are Linux only', async () => 
     assert.equal(rows['project-user'].status, 'missing')
     assert.match(rows['project-user'].next, text)
   }
-  const unbuilt = await rowsWith({ users: null })
+  const unbuilt = await rowsWith({ users: null }, { 'gh --version': ok() })
   assert.deepEqual([unbuilt['service-user'].status, unbuilt['project-user'].status, unbuilt['git-auth'].status], ['missing', 'missing', 'owner-only'])
   const mac = await inspect({ deps: { ...deps, platform: 'darwin', call: async () => no() } })
   assert.equal(mac.some(row => ['service-user', 'project-user'].includes(row.id)), false)
@@ -129,7 +130,7 @@ test('private network and container rows follow their probes', async () => {
     assert.match(own.next, text)
   }
   assert.ok((await rowsWith())['hyper-hosts'].next.includes('run sudo -H -u gusta -- /opt/gusta-hyper/bin/gusta config set --global hyper-hosts <name>'))
-  assert.ok((await rowsWith({ users: null }))['hyper-hosts'].next.includes('run gusta config set --global hyper-hosts <name>'))
+  assert.ok((await rowsWith({ users: null }, { 'gh --version': ok() }))['hyper-hosts'].next.includes('run gusta config set --global hyper-hosts <name>'))
   const waiting = await status(ok(JSON.stringify({ BackendState: 'NeedsLogin', AuthURL: link })))
   assert.equal(waiting.status, 'owner-only')
   assert.ok(waiting.next.includes(link))
@@ -152,27 +153,86 @@ test('a missing container runtime is installed by the first run, unprepared cont
   assert.equal(mac['container-runtime'].status, 'ready')
 })
 
+test('unprepared containers are marked as not due, and only the JSON output shows the mark', async t => {
+  const { doctorCLI } = await import('../src/hyper-doctor.mjs')
+  const unprepared = { ...deps, containerStatus: async () => ({ ready: false, missing: ['rootless Docker daemon'] }) }
+  const rows = await inspect({ deps: unprepared })
+  const containers = rows.find(row => row.id === 'containers')
+  assert.deepEqual([containers.status, containers.later], ['owner-only', true])
+  assert.equal(Object.hasOwn((await rowsWith()).containers, 'later'), false)
+  // Open for the owner: the other owner-only rows, and the missing row the agent never gets.
+  const open = openOwnerRows(rows).map(row => row.id)
+  assert.deepEqual([open.includes('containers'), open.includes('git-auth'), open.includes('hyper-hosts')], [false, true, true])
+  assert.deepEqual(openOwnerRows([{ id: 'account-profiles', status: 'missing' }, { id: 'git', status: 'missing' }, { id: 'node', status: 'ready' }]).map(row => row.id), ['account-profiles'])
+  const previous = process.exitCode
+  let output = ''
+  const write = t.mock.method(process.stdout, 'write', chunk => { output += chunk; return true })
+  try {
+    await doctorCLI('doctor', [], unprepared)
+    assert.ok(output.includes(`owner-only: containers — ${containers.next}\n`))
+    assert.doesNotMatch(output, /later:|not due/)
+    output = ''
+    await doctorCLI('doctor', ['--json'], unprepared)
+    assert.equal(JSON.parse(output).find(row => row.id === 'containers').later, true)
+  } finally { write.mock.restore(); process.exitCode = previous }
+})
+
 test('git-auth is ready only by a probe run as the project user', async () => {
   for (const answered of [{ [ghProbe]: ok() }, { [sshProbe]: ok('/home/gusta-work/.ssh/id_ed25519.pub') }]) assert.equal((await rowsWith({}, answered))['git-auth'].status, 'ready')
   commands.length = 0
   const signedOut = (await rowsWith())['git-auth']
   assert.equal(signedOut.status, 'owner-only')
   assert.ok(signedOut.next.includes(`${asProject} gh auth login`))
-  assert.deepEqual(commands.filter(command => /\bgh\b|\.ssh/.test(command)), [ghProbe, sshProbe])
+  assert.deepEqual(commands.filter(command => /\bgh\b|\.ssh/.test(command)), [ghProbe, sshProbe, clientProbe])
 
-  const typed = await inspect({ deps: { ...deps, users: { ...realUsers, profilesProblem: async () => null }, call: async (cmd, args) => cmd === 'sudo' ? no() : probe()(cmd, args) } })
+  // An owner whom sudo asks for a password: the probes as the project user do not run, and the caller finds the client.
+  const asked = { ...no(), stderr: 'sudo: a password is required' }
+  const typed = await inspect({ deps: { ...deps, users: { ...realUsers, profilesProblem: async () => null }, call: async (cmd, args) => cmd === 'sudo' ? asked : cmd === 'gh' ? ok() : probe()(cmd, args) } })
+  assert.equal(typed.find(row => row.id === 'git-client').status, 'ready')
   assert.ok(typed.find(row => row.id === 'git-auth').next.includes('with sudo -H -u gusta-work -- gh auth login,'))
 
   commands.length = 0
-  const noUser = (await rowsWith({ users: usersWhen(false) }))['git-auth']
+  const noUser = (await rowsWith({ users: usersWhen(false) }, { 'gh --version': ok() }))['git-auth']
   assert.equal(noUser.status, 'owner-only')
   assert.ok(noUser.next.includes('sudo -H -u gusta-work -- gh auth login'))
-  assert.equal(commands.some(command => /\bgh\b|\.ssh/.test(command)), false)
+  assert.deepEqual(commands.filter(command => /\bgh\b|\.ssh/.test(command)), ['gh --version'])
 
   const seen = []
   const mac = await inspect({ deps: { ...deps, platform: 'darwin', call: async (cmd, args) => { seen.push([cmd, ...args].join(' ')); return cmd === 'gh' ? ok() : no() }, catalog: catalogOf() } })
   assert.equal(mac.find(row => row.id === 'git-auth').status, 'ready')
   assert.ok(seen.includes('gh auth status'))
+})
+
+test('git-client is missing only without the client and without a ready sign-in', async () => {
+  const absent = { [clientProbe]: no(127) }
+  const rows = Object.values(await rowsWith({}, absent))
+  const ids = rows.map(row => row.id)
+  assert.equal(ids.indexOf('git-client'), ids.indexOf('git-auth') - 1)
+  const client = rows.find(row => row.id === 'git-client')
+  assert.equal(client.status, 'missing')
+  assert.match(client.next, /Install the GitHub client gh from the system package/)
+  // The server starts without it, and the first run has the agent install it.
+  assert.deepEqual([blockingRows(rows), agentRows(rows).map(row => row.id)], [[], ['git-client']])
+  assert.deepEqual(agentRows([{ id: 'account-profiles', status: 'missing' }, { id: 'git', status: 'missing' }]).map(row => row.id), ['git'])
+
+  assert.equal((await rowsWith())['git-client'].status, 'ready')
+  const keyed = await rowsWith({}, { ...absent, [sshProbe]: ok('/home/gusta-work/.ssh/id_ed25519.pub') })
+  assert.deepEqual([keyed['git-client'].status, keyed['git-auth'].status], ['ready', 'ready'])
+  assert.match(keyed['git-client'].next, /SSH key/)
+})
+
+test('without the client git-auth names what can be done and no command of the client', async () => {
+  const auth = (await rowsWith({}, { [clientProbe]: no(127) }))['git-auth']
+  assert.equal(auth.status, 'owner-only')
+  assert.match(auth.next, /install the GitHub client \(gh\).*give the user gusta-work an SSH key/)
+  assert.doesNotMatch(auth.next, /gh auth|sudo/)
+  const korean = (await rowsWith({ language: 'ko' }, { [clientProbe]: no(127) }))['git-auth']
+  assert.match(korean.next, /gusta-work 사용자에게 SSH 키/)
+  assert.doesNotMatch(korean.next, /gh auth|sudo/)
+  const mac = await inspect({ deps: { ...deps, platform: 'darwin', call: async () => no(), catalog: catalogOf() } })
+  assert.match(mac.find(row => row.id === 'git-auth').next, /give this user an SSH key/)
+  // With the client the sign-in command is named as before.
+  assert.ok((await rowsWith())['git-auth'].next.includes(`with ${asProject} gh auth login, or give that user an SSH key.`))
 })
 
 test('missing prerequisites are reported', async () => {

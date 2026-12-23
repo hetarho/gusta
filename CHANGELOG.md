@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.25.1
+
+Released: 2026-12-23.
+
+- The chat input of the hyper web client is one rounded box: the text on top, growing from one line to six, and a low row of small tools under it (photos, voice mode, send). Each tool keeps its place whatever the state (send turns into stop while a turn runs), and an empty box takes about 82 CSS px where the old input area took about 200.
+- Text, bubbles, the header and buttons of the web client are smaller, and the client asks Chrome to follow the device's text size setting. Every size is a theme token, so the lobby can change one on your server within a fixed range.
+- The lobby shows a notice with an update button when a newer GUSTA version exists, and a button in its header stays after you close the notice. The update moves to prod by itself when you have no additions or every one migrates unchanged, and waits for keep or drop when one changed. `gusta hyper upgrade start` does the same.
+- The lobby has a new-conversation button. The next message starts a fresh agent session without the earlier conversation, which stays saved on the server. Memory, procedures, projects, rooms and notices are untouched.
+- The accounts screen marks a signed-in and a signed-out account by colour, shape and weight, and emphasizes sign-in on a signed-out account only.
+- Connecting a preview domain needs no binary placed by hand on Linux x64 and arm64. The server downloads the proxy this repository builds from pinned versions of Caddy and the Cloudflare DNS module ([release preview-proxy-1](https://github.com/hetarho/gusta/releases/tag/preview-proxy-1)) and runs it only when its SHA-256 matches the one in the package. A binary you placed yourself is still used.
+- The first run has its agent install the GitHub client. While the client is missing, the Git host step and `gusta hyper doctor` say so, name installing it or an SSH key, and show no command that needs it. The server starts without it.
+- The first run ends with what was installed and one "Still to do" list read from the check at that moment, in place of the installing agent's report.
+- The web client shows the running GUSTA version. It read a field the server does not send.
+- An upgrade is no longer shown as failed after an earlier one returned to the previous version.
+- The first run, pairing a phone over the private network and a preview domain on Cloudflare ran on a real server with 0.25.0 (Ubuntu 26.04). The changes of this version passed their tests and were not looked at in a browser, and the update button was not run against a real upgrade.
+
 ## 0.25.0
 
 Released: 2026-12-23.
