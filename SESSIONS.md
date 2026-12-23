@@ -94,6 +94,7 @@ gusta-kind: sessions
 - 261223 decided T073: T073 touches gain editor-chat, embedded-chat, workspace and four test files: the review found the launcher did not reach every coordinator call, Git refused project folders owned by the project user, and sign-in and model probes ran inside the project folder; the fixes live in those files.
 - 261223 parked T073: On a server with the two users, saving settings from a project room cannot write spec/SETTINGS.md (the server runs as the service user and the folder is the project user's). Read from code, not run. Fix after the first real run: write through the project user.
 - 261223 decided HYPER-8: Who installs the GitHub client on a first run → the signed-in first-run agent, from the system package, together with the other missing requirements (alt: the first-run CLI runs the install command itself). Reason: Git, the private network client and the container runtime already go this way, and the CLI keeps no install commands per distribution.
+- 261223 decided HYPER-8: Does a missing GitHub client or Git host sign-in stop the server from starting → no: the step can be skipped, and a project user with an SSH key is ready without the client (alt: refuse the start until the client is installed). Reason: an installation that failed must not keep the server down, and projects are added later.
 
 ## log
 - 261223 gusta-update-ssot HYPER ARCH start
