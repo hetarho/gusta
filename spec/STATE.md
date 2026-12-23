@@ -74,7 +74,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 43 | 19 | 24 | 0 | 3 | 3 | 2026-12-23T03:36:16.353Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 19 | 24 | 0 | 3 | 5 | 2026-12-23T03:37:26.433Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
