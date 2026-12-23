@@ -1,20 +1,24 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { AttachButton, imageIssueText, Thumbnails } from '../features/attach/Attachments';
 import type { Attachment, ImageIssue } from '../features/attach/image';
 import { t, type Language } from '../i18n/strings';
 import { SendIcon, StopIcon } from './icons';
 
-export function Composer({ lang, draft, disabled, error, edit, send, stop, stopDisabled,
-  images, preparing, issue, addImages, removeImage, tools, status }: {
+export function Composer({ lang, draft, disabled, error, edit, send, stop, stopDisabled, stopReason,
+  images, preparing, issue, addImages, removeImage, tools, status, statusShown }: {
   lang: Language; draft: string; disabled: boolean; error: boolean | string;
-  edit: (text: string) => void; send: () => void; stop?: () => void; stopDisabled: boolean;
+  edit: (text: string) => void; send: () => void; stop: () => void; stopDisabled: boolean;
+  /** Why Stop is dimmed. The tool row's middle line shows it unless `statusShown`. */
+  stopReason?: string;
   images: Attachment[]; preparing: boolean; issue?: ImageIssue;
   addImages: (files: File[]) => void; removeImage: (index: number) => void;
   /** Further icon buttons beside the photo icon. */
   tools?: ReactNode;
   /** One line in the middle of the tool row. */
   status?: ReactNode;
+  statusShown?: boolean;
 }) {
+  const reasonId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   // The field is as high as its text, also when voice or a card writes the draft. The stylesheet caps it.
   useLayoutEffect(() => {
@@ -43,9 +47,15 @@ export function Composer({ lang, draft, disabled, error, edit, send, stop, stopD
       <div className="tool-row">
         <AttachButton lang={lang} add={addImages} />
         {tools}
-        <div className="tool-status">{status}</div>
-        {stop ? <button className="tool tool-send" type="button" aria-label={t(lang, 'stop')} disabled={stopDisabled} onClick={stop}><StopIcon /></button>
-          : <button className="tool tool-send" aria-label={t(lang, 'send')} disabled={blocked}><SendIcon /></button>}
+        <div className="tool-status">
+          {status}
+          {stopReason && !statusShown && <span id={reasonId} className="tool-reason">{stopReason}</span>}
+        </div>
+        {/* Voice has the line: the reason stays Stop's description. */}
+        {stopReason && statusShown && <span id={reasonId} className="sr-only">{stopReason}</span>}
+        <button className="tool" type="button" aria-label={t(lang, 'stop')} aria-describedby={stopReason ? reasonId : undefined}
+          disabled={stopDisabled} onClick={stop}><StopIcon /></button>
+        <button className="tool tool-send" aria-label={t(lang, 'send')} disabled={blocked}><SendIcon /></button>
       </div>
     </form>
   );

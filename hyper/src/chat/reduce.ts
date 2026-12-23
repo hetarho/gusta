@@ -7,6 +7,8 @@ export type Plan = {
   check?: { index?: number; total?: number; elapsed?: number; quiet?: number };
 };
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
+export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean };
+export type Waiting = { id: string; text: string };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };
@@ -25,7 +27,11 @@ export type Conversation = {
   plan?: Plan;
   approval?: Approval | null;
   questions?: Options[] | { count: number; work?: string } | null;
-  run?: { status?: RunStatus | null };
+  run?: Run;
+  /** The server keeps a message sent during a turn or a run (ARCH-13). */
+  canWait?: boolean;
+  /** Messages sent during a turn and not yet delivered, in the order sent. */
+  waiting?: Waiting[];
   report?: RunSummary;
   showRunSummary?: boolean;
   error?: string;
@@ -39,7 +45,9 @@ export type Conversation = {
 };
 
 export type ChatFrame =
-  | { type: 'ready'; images?: ImageLimit }
+  | { type: 'ready'; images?: ImageLimit; waiting?: boolean }
+  /** With `text` a message starts to wait; then it is `withdrawn` or `delivered`. */
+  | { type: 'waiting'; id: string; text?: string; withdrawn?: boolean; delivered?: boolean }
   | { type: 'history'; messages: Message[]; updated?: boolean }
   | { type: 'start'; text: string; speaker?: string | null }
   | { type: 'notice' | 'fatal'; text: string }
@@ -48,13 +56,14 @@ export type ChatFrame =
   | { type: 'answer'; text: string; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'> }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
-  | { type: 'run'; state: string; status?: RunStatus | null; summary?: RunSummary };
+  | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
 
 export type InputFrame =
   | { type: 'send'; text: string; images?: number }
   | { type: 'attach'; index: number; mediaType: string; data: string }
   | { type: 'decision'; id: string; approve: boolean }
-  | { type: 'stopRun' | 'runStatus' | 'interrupt' }
+  | { type: 'stopRun' | 'runStatus' | 'interrupt' | 'dismissRun' }
+  | { type: 'withdraw'; id: string }
   | { type: 'language'; language: 'en' | 'ko' }
   | { type: 'setup'; request: number }
   | { type: 'saveSetup'; request: number; yammyLevel: string; global: boolean };
@@ -73,7 +82,9 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'ready':
       return { ...state, active: false, turn: undefined, partial: '', plan: undefined, approval: null,
         questions: null, run: undefined, error: undefined, images: frame.images ?? state.images,
-        asked: undefined, suggestion: undefined, setup: undefined };
+        asked: undefined, suggestion: undefined, setup: undefined,
+        // Waiting messages live in the engine: a new one holds none.
+        canWait: frame.waiting === true, waiting: undefined };
     case 'history': {
       const last = state.messages.at(-1);
       if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
@@ -84,6 +95,11 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
         active: true, turn: { started: at, updated: at }, partial: '', approval: null,
         plan: undefined, error: undefined, showRunSummary: false,
         asked: frame.speaker ? frame.text : undefined, suggestion: undefined };
+    case 'waiting': {
+      const others = (state.waiting ?? []).filter(({ id }) => id !== frame.id);
+      // A delivered message leaves the list: the `start` that follows shows it as a normal one.
+      return { ...state, waiting: frame.text === undefined ? others : [...others, { id: frame.id, text: frame.text }] };
+    }
     case 'progress':
       return { ...state, partial: frame.text,
         turn: state.turn && { ...state.turn, activity: frame.activity } };
@@ -102,13 +118,14 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'setup':
       return { ...state, setup: { request: frame.request, result: frame.result, error: frame.error, saved: frame.saved } };
     case 'run':
-      return frame.state === 'working' ? { ...state, run: { status: frame.status } }
+      return frame.state === 'working'
+        ? { ...state, run: { status: frame.status, unreadable: frame.unreadable, stopFailed: frame.stopFailed } }
         : { ...state, run: undefined, report: frame.summary ?? state.report,
           showRunSummary: Boolean(frame.summary) };
     case 'notice':
       return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }] };
     case 'fatal':
-      return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text,
+      return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text, waiting: undefined,
         finished: (state.finished ?? 0) + 1 };
     default:
       return state;

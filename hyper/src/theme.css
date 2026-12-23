@@ -141,6 +141,7 @@
   .tool { @apply grid size-(--size-target) shrink-0 place-items-center rounded-full text-accent hover:bg-raised disabled:opacity-45; }
   .tool-send { @apply bg-accent text-on-accent hover:bg-accent; }
   .tool-status { @apply min-w-0 flex-1 truncate text-small text-muted; }
+  .tool-reason { @apply block truncate px-1 text-center; }
   .icon { @apply size-(--size-icon); }
   .tool[aria-pressed="true"] { @apply bg-raised inset-ring inset-ring-accent; }
   /* One line between the tools. A button while pressing it does something, with its focus ring inside the clip. */
@@ -180,7 +181,11 @@
   .chat-input { @apply shrink-0 bg-panel; }
   .approval-preview { white-space: pre-wrap; }
   .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-small; }
+  .run-band [role="status"] { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
   .run-band p { @apply text-muted; }
+  .run-band button { @apply min-w-(--size-target) justify-center; }
+  .waiting-mark { @apply flex items-center justify-end gap-2 text-small text-muted; }
+  .waiting-mark button { @apply min-w-(--size-target) rounded-lg px-2 text-accent; }
 }
 
 @layer components {

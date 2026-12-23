@@ -340,10 +340,11 @@ it('keeps one mic icon beside the photo icon and says what it does in one line b
   expect(toggle.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(toggle.textContent).toBe('');
   expect(toggle.getAttribute('aria-describedby')).toBeNull();
-  const shows = (text: string, element: 'status' | 'button' | 'alert', send = 'Send') => {
-    expect(tools()).toEqual(['Attach photos', 'Voice mode', send]);
+  const shows = (text: string, element: 'status' | 'button' | 'alert') => {
+    expect(tools()).toEqual(['Attach photos', 'Voice mode', 'Stop', 'Send']);
     expect(app!.button('Voice mode')).toBe(toggle);
-    expect(middle().children).toHaveLength(1);
+    // The reason Stop is dimmed takes the line only while voice says nothing in it.
+    expect(middle().children).toHaveLength(text ? 1 : 2);
     const line = middle().firstElementChild!;
     expect(line.textContent).toBe(text);
     expect(line.getAttribute('role') ?? line.tagName.toLowerCase()).toBe(element);
@@ -362,7 +363,7 @@ it('keeps one mic icon beside the photo icon and says what it does in one line b
   await wait(VOICE.pauseMs);
   shows('Waiting for the reply', 'status');
   await app!.frame({ type: 'start', text: 'check the build' });
-  shows('Waiting for the reply', 'status', 'Stop');
+  shows('Waiting for the reply', 'status');
   await app!.frame({ type: 'answer', text: 'It passed.' });
   shows(reading, 'button');
   await app!.click(reading);

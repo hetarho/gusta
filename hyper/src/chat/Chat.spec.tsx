@@ -367,7 +367,8 @@ it('says that a dev page is view only and disables every control that reaches a 
 const tools = (host: HTMLElement) => [...host.querySelectorAll('.composer .tool-row button')].map((element) => element.getAttribute('aria-label'));
 
 it('keeps the photo icon and the send button of the one input box in place in every state', async () => {
-  const app = await mount();
+  // With speech recognition the middle line is free for the reason Stop is dimmed.
+  const app = await mount({ speech: { recognizer: { listen: () => () => {} }, speaker: { speak: () => () => {} } } });
   try {
     await app.open();
     const box = app.host.querySelector('.composer')!;
@@ -375,17 +376,27 @@ it('keeps the photo icon and the send button of the one input box in place in ev
     const field = box.querySelector('textarea')!;
     expect(box.querySelector('label')).toBeNull();
     expect([field.rows, field.placeholder, field.getAttribute('aria-label')]).toEqual([1, 'Message', 'Message']);
-    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(3);
+    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(4);
     expect(app.host.querySelector('.voice-bar')).toBeNull();
 
-    expect(tools(app.host)).toEqual(['Attach photos', 'Voice mode', 'Send']);
-    expect(app.button('Send')!.disabled).toBe(true);
+    const row = ['Attach photos', 'Voice mode', 'Stop', 'Send'];
+    const stop = app.button('Stop')!;
+    const send = app.button('Send')!;
+    const reason = () => document.getElementById(stop.getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(tools(app.host)).toEqual(row);
+    expect([stop.disabled, send.disabled]).toEqual([true, true]);
+    expect(reason()).toBe('No response to stop');
+    expect(box.querySelector('.tool-status')!.textContent).toBe('No response to stop');
     await app.type('#draft', 'Hello');
-    expect(tools(app.host)).toEqual(['Attach photos', 'Voice mode', 'Send']);
-    expect(app.button('Send')!.disabled).toBe(false);
+    expect(tools(app.host)).toEqual(row);
+    expect([stop.disabled, send.disabled]).toEqual([true, false]);
     await app.frame({ type: 'start', text: 'Hello' });
-    expect(tools(app.host)).toEqual(['Attach photos', 'Voice mode', 'Stop']);
-    expect(app.button('Stop')!.disabled).toBe(false);
+    expect(tools(app.host)).toEqual(row);
+    expect([app.button('Stop'), app.button('Send')]).toEqual([stop, send]);
+    // This server does not keep a message waiting, so send waits for the answer.
+    expect([stop.disabled, send.disabled]).toEqual([false, true]);
+    expect(reason()).toBeUndefined();
+    expect(box.querySelector('.tool-status')!.textContent).toBe('');
   } finally {
     await app.unmount();
   }
@@ -470,4 +481,111 @@ it('keeps the newest message in view when the height of the conversation changes
     await app.unmount();
   }
   expect(observed.size).toBe(0);
+});
+
+it('keeps the input box usable during a turn and shows a waiting message that can be withdrawn', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'start', text: 'First request' });
+    await app.type('#draft', 'Second request');
+    expect([app.button('Stop')!.disabled, app.button('Send')!.disabled]).toEqual([false, false]);
+    await app.click('Send');
+    expect(app.frames()).toEqual([{ type: 'send', text: 'Second request' }]);
+    expect(app.host.querySelector('textarea')!.value).toBe('');
+
+    await app.frame({ type: 'waiting', id: 'w1', text: 'Second request' });
+    const waiting = app.host.querySelector('.chat-scroll .waiting-message')!;
+    expect(waiting.textContent).toBe('Second requestWaitingWithdraw');
+    await app.click('Withdraw');
+    expect(app.frames().at(-1)).toEqual({ type: 'withdraw', id: 'w1' });
+    await app.frame({ type: 'waiting', id: 'w1', withdrawn: true });
+    expect(app.host.querySelector('.waiting-message')).toBeNull();
+    expect(app.host.querySelector('.chat-scroll')!.textContent).not.toContain('Second request');
+  } finally {
+    await app.unmount();
+  }
+});
+
+it.each([
+  ['a command', '/monitor sample-plan', 'Commands cannot wait. Send this after the response ends.'],
+  ['a message past the total limit', 'x'.repeat(23_999), 'Waiting messages can contain up to 24,000 characters in total.'],
+])('keeps %s in the box during a turn instead of posting it', async (_name, text, reason) => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'start', text: 'Request' });
+    await app.frame({ type: 'waiting', id: 'w1', text: 'Earlier' });
+    await app.type('#draft', text);
+    await app.click('Send');
+    expect(app.post).not.toHaveBeenCalled();
+    expect(app.host.querySelector('textarea')!.value).toBe(text);
+    expect(app.host.querySelector('.composer [role="alert"]')!.textContent).toBe(reason);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('keeps the photos of a message sent during a turn', async () => {
+  const app = await mount({ prepare: async () => ({ image: { mediaType: 'image/png', data: 'AAAA' } }) });
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await act(async () => app.store.addImages(roomView.stream, [new Blob(['x'])]));
+    await app.frame({ type: 'start', text: 'Request' });
+    await app.click('Send');
+    expect(app.post).not.toHaveBeenCalled();
+    expect(app.host.querySelector('.composer [role="alert"]')!.textContent)
+      .toBe('Photos cannot wait. Send them after the response ends.');
+    expect(app.host.querySelectorAll('.attachments li')).toHaveLength(1);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('draws the run band above an input box that stays usable while the run works', async () => {
+  const app = await mount({ rooms: [{ ...project, state: 'locked', status: '' }] });
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', status: { step: 'Compare options' } });
+    const input = app.host.querySelector('.chat-input')!;
+    expect([...input.children].map(({ className }) => className)).toEqual(['run-band', 'composer']);
+    const band = input.querySelector('.run-band')!;
+    expect([...band.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Stop']);
+    expect(app.host.querySelector('textarea')!.disabled).toBe(false);
+    await app.type('#draft', 'How far is it?');
+    expect(app.button('Send')!.disabled).toBe(false);
+    await app.click('Send');
+    expect(app.frames()).toEqual([{ type: 'send', text: 'How far is it?' }]);
+    // A proposal can still be cancelled: an open one refuses every message.
+    await app.frame({ type: 'answer', text: '', approval: { id: 'a1', action: 'Deploy' } });
+    expect([...app.host.querySelectorAll<HTMLButtonElement>('.chat-scroll .chat-card button')].map((b) => b.disabled))
+      .not.toContain(true);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it.each([
+  ['cannot be read', { unreadable: { reason: 'ENOENT: no run record' } }, 'ENOENT: no run record'],
+  ['could not be stopped', { status: { step: 'Compare options' }, stopFailed: true }, 'Compare options'],
+])('offers to close the band of a run that %s', async (_name, run, shown) => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', ...run });
+    const band = app.host.querySelector('.run-band')!;
+    expect(band.querySelector('[role="status"] p')!.textContent).toBe(shown);
+    await app.click('Close');
+    expect(app.frames()).toEqual([{ type: 'dismissRun' }]);
+    await app.frame({ type: 'run', state: 'dismissed' });
+    expect(app.host.querySelector('.run-band')).toBeNull();
+    expect(app.host.querySelector('.run-summary')).toBeNull();
+  } finally {
+    await app.unmount();
+  }
 });

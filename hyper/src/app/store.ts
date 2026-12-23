@@ -22,7 +22,7 @@ import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
 } from '../features/attach/image';
 import { canSave, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
-import { language, type Language } from '../i18n/strings';
+import { language, t, type Language } from '../i18n/strings';
 
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
@@ -125,7 +125,20 @@ function readPairCode(data: unknown): PairCode | undefined {
 }
 
 export function isSendBlocked(conversation?: Conversation, room?: Room) {
+  // A server that keeps messages waiting takes them during a turn and a run (ARCH-13).
+  if (conversation?.canWait) return false;
   return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
+}
+
+// What the engine would refuse with a notice instead of keeping it waiting. Unposted, the draft and photos stay.
+function refusedToWait(conversation: Conversation | undefined, room: Room | undefined, text: string, images = 0) {
+  if (!conversation?.canWait) return undefined;
+  const turn = conversation.active || room?.state === 'working';
+  const waiting = conversation.waiting ?? [];
+  if (!turn && !waiting.length) return undefined;
+  if (images) return 'waitImages';
+  if (text.startsWith('/')) return turn ? 'waitCommand' : undefined;
+  return [...waiting.map((message) => message.text), text].join('\n\n').length > MESSAGE_LENGTH ? 'waitTooLong' : undefined;
 }
 
 /** The entries `read` accepts, or undefined when the reply holds no such list. */
@@ -565,6 +578,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
       return false;
     }
+    const refusal = refusedToWait(conversation, room, text, images.length);
+    if (refusal) {
+      set({ sendError: t(state.lang, refusal) });
+      return false;
+    }
     const frames: InputFrame[] = images.map(({ mediaType, data }, index) => ({ type: 'attach', index, mediaType, data }));
     frames.push({ type: 'send', text, ...(images.length ? { images: images.length } : {}) });
     if (!await postFrames(view, frames)) return false;
@@ -579,7 +597,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // The request of a button on an owner's screen: the same message as if the owner typed it in the lobby.
   async function sendRequest(text: string) {
     if (state.dev || isSendBlocked(state.conversations[lobbyStream])) return false;
-    if (await postFrames({ stream: lobbyStream }, [{ type: 'send', text }])) return true;
+    if (!refusedToWait(state.conversations[lobbyStream], undefined, text)
+      && await postFrames({ stream: lobbyStream }, [{ type: 'send', text }])) return true;
     if (state.phase === 'home') restoreDraft(lobbyStream, text);
     return false;
   }
@@ -670,7 +689,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function runAgain(stream: string, message: string) {
     dismissSuggestion(stream);
     const view = { stream, ...(stream === lobbyStream ? {} : { id: stream.slice(roomPrefix.length) }) };
-    if (await postFrames(view, [{ type: 'send', text: message }])) return;
+    const room = state.rooms.find(({ id }) => id === view.id);
+    if (!refusedToWait(state.conversations[stream], room, message) && await postFrames(view, [{ type: 'send', text: message }])) return;
     restoreDraft(stream, message);
     if (state.sheet?.stream === stream) set({ sheet: { ...state.sheet, error: 'requestReturned' } });
   }
@@ -694,7 +714,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function onSheetFrame(frame: ChatFrame, conversation: Conversation) {
     const sheet = state.sheet;
     if (!sheet) return;
-    // A turn or a run started elsewhere takes the composer, so the sheet gives the request back.
+    // A turn or a run started elsewhere comes first: the sheet gives the request back.
     const taken = frame.type === 'start' || (frame.type === 'run' && frame.state === 'working');
     if (taken && (sheet.phase === 'loading' || sheet.phase === 'editing')) return closeSheet();
     if (frame.type !== 'setup' || !conversation.setup) return;

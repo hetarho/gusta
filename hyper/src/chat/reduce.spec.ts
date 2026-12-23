@@ -32,3 +32,33 @@ it('clears turn and decision state on engine restart', () => {
   expect(preview.messages).toEqual([]);
   expect(reduceConversation(preview, { type: 'ready' }).approval).toBeNull();
 });
+
+it('holds waiting messages until each is withdrawn or delivered', () => {
+  const waiting: ChatFrame[] = [
+    { type: 'ready', waiting: true },
+    { type: 'start', text: 'First' },
+    { type: 'waiting', id: 'a', text: 'Second' },
+    { type: 'waiting', id: 'b', text: 'Third' },
+  ];
+  const during = waiting.reduce(reduceConversation, emptyConversation);
+  expect(during.waiting).toEqual([{ id: 'a', text: 'Second' }, { id: 'b', text: 'Third' }]);
+  expect(during.messages).toEqual([{ who: 'user', text: 'First' }]);
+  expect(reduceConversation(during, { type: 'waiting', id: 'a', withdrawn: true }).waiting).toEqual([{ id: 'b', text: 'Third' }]);
+
+  const frames: ChatFrame[] = [
+    { type: 'waiting', id: 'a', withdrawn: true },
+    { type: 'answer', text: 'Done' },
+    { type: 'waiting', id: 'b', delivered: true },
+    { type: 'start', text: 'Third' },
+  ];
+  const after = frames.reduce(reduceConversation, during);
+  expect(after.waiting).toEqual([]);
+  expect(after.messages.map(({ who, text }) => `${who}: ${text}`)).toEqual(['user: First', 'assistant: Done', 'user: Third']);
+});
+
+it('forgets the waiting messages with their engine and reads the capability from each', () => {
+  const held = ([{ type: 'ready', waiting: true }, { type: 'waiting', id: 'a', text: 'Second' }] as ChatFrame[])
+    .reduce(reduceConversation, emptyConversation);
+  expect(reduceConversation(held, { type: 'fatal', text: 'Gone' }).waiting).toBeUndefined();
+  expect(reduceConversation(held, { type: 'ready' })).toMatchObject({ canWait: false, waiting: undefined });
+});
