@@ -249,6 +249,10 @@ export async function createHyperServer({ env = process.env, root, settings, dep
     const channel = under(pathname, '/project')
     if (!api && !channel && !under(pathname, '/local')) {
       if (!reads) throw refuse(405, 'Only GET is allowed here.')
+      if (method === 'GET' && pathname === CONTRACT.assets.ownerTheme && context.services.owner) {
+        const result = { type: 'text/css; charset=utf-8', body: await context.services.owner.theme() }
+        return send(res, 200, result.body, { 'content-type': result.type, 'cache-control': 'no-cache' })
+      }
       return sendStatic(res, pathname, path.resolve(clientDist), fs)
     }
 
