@@ -120,6 +120,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-26 HYPER-15 T117: sign-in state colours → signed in takes a new positive token, a calm green #a9c99a, and signed out the existing warning token (alt: the gold accent for signed in)
 - 261223 decided HYPER-26 T117: sign-in state shape and weight → a filled mark against an outlined mark, both semibold, unknown as plain muted text, the same mark in the agents sheet (alt: a leading dot or icon)
 - 261223 parked HYPER-25: data retention of earlier lobby conversations: the saved history keeps the newest 40 conversations of a folder, so the 41st new lobby conversation drops the oldest. T115 leaves that limit as it is. Needs the owner's choice: keep every one | keep the limit | let the owner delete them
+- 261223 suggest HYPER-24: a list of earlier lobby conversations that reopens one, and a new conversation in a project room
 
 ## unlanded
 | id | tag | branch | commit | at |
