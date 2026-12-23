@@ -37,10 +37,11 @@ gusta-kind: report
 - 261223 parked HYPER-16: 소유자가 자기 서버에서 gusta로 모양을 바꾸는 경로가 아직 없다: npm 패키지는 빌드된 hyper/dist만 싣고 서버는 그 폴더만 제공하며, 패키지를 갱신하면 덮어쓴다. 제안: 서버 루트의 소유자 모양 파일(토큰 CSS 변수 덮어쓰기)을 제어 평면이 함께 제공하고 gusta가 그 파일을 쓴다 — 빌드 없이 바뀌고 갱신 뒤에도 남는다. 대안: GUSTA 저장소를 프로젝트로 추가해 클라이언트를 다시 빌드·교체. 정하려면 /gusta sketch로 HYPER를 개정한다
 
 ## checks
-- time: 10m — planning 8m/1 (model 8m, task checks 0m), implementation 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T051 8m; input 3.5M tokens, cache read 95%
+- shared integration: landed (935f2d198bf37228f282bc4f74242c81c7c6af4b); full verification is not repeated automatically.
+- time: 14m — planning 8m/1 (model 8m, task checks 0m), implementation 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 5m; slowest T051 8m; input 3.5M tokens, cache read 95%
 - task checks: 2 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-hyprlook-1ae21c01 at b49dc1513f95a7ec0fd3a73be734692d8a4aae1b
+- session branch on origin: gusta-session-start-hyprlook-1ae21c01 at 935f2d198bf37228f282bc4f74242c81c7c6af4b
