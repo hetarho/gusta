@@ -91,11 +91,12 @@
       "branch": "gusta-session-start-hyprlook-1ae21c01",
       "head": "2ce426a177be67600ad7a0ee74c13ef7503e6e3b",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T00:20:28.926Z",
+      "status": "paused",
+      "at": "2026-12-23T00:20:31.416Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "935f2d198bf37228f282bc4f74242c81c7c6af4b"
+      "landed": "935f2d198bf37228f282bc4f74242c81c7c6af4b",
+      "reason": "session-ended"
     }
   },
   "gate": null,
