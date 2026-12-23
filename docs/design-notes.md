@@ -261,6 +261,83 @@ agy는 Claude·Codex와 같은 자리의 에이전트 CLI다: 발견·자동 배
 - 대화 정리: 끝난 헤드리스 작업의 대화(약 480 KB)는 `agy conversations clean -y <id>`로 지운다. 워커 대화는 다음 실행이 이어 쓰므로 남긴다. 조정자 대화는 사용자의 대화라 남긴다.
 - MCP 격리는 확인하지 못했다. agy에서 Claude의 `--strict-mcp-config`에 해당하는 옵션을 찾지 못했으므로 `headless-mcp: isolate`는 agy 세션의 MCP 서버를 막는다고 보장하지 않는다. 확인할 때까지 설정 키를 만들지 않는다.
 
+## Project-user launch exploration
+
+Started 2026-12-23 02:33 UTC, timebox 3h. This is a design and evidence record, not a claim that the two-user boundary works. Source reviewed at `a786d5f117c1bb459beb45b77b8ab52ec41c24d6`. No root, second user, real authentication, container daemon, cross-user signals or server restart was exercised. On the local Linux 5.15 host with systemd 249, `unshare --user --map-root-user id` returned namespace uid 0 (not host root); `systemd-run --user --wait --pipe /usr/bin/id` returned the calling uid and exit 0. These do not establish cross-user behavior.
+
+1. **Launch and stop.** `sudo -n -u` can switch with piped stdio given sudo policy, but sudo's environment depends on policy; use an explicit `env -i` after the switch. A process group and `sudo -n -u ... kill` cannot guarantee termination of descendants that call `setsid`. `setpriv` only changes IDs when the caller already has the necessary privilege; it is not a privilege broker. A system transient service with `--uid` and `--pipe` gives a manager-owned cgroup, and `systemctl stop` with `KillMode=control-group` can terminate it; `--pipe` can have different-UID descriptor reopening restrictions. System manager authorization, pipe behavior and stopping an escaped process **not measured**. See [systemd-run](https://www.freedesktop.org/software/systemd/man/249/systemd-run.html), [systemd.kill](https://www.freedesktop.org/software/systemd/man/249/systemd.kill.html), and [sudoers environment](https://www.sudo.ws/docs/man/sudoers.man/). A service-user command to a manager must be a fixed executable with validated server-generated unit identifiers, never a project-supplied command or privileged shell. A separate project-user unit is needed for detached work; prove it is outside the turn's cgroup before claiming survival. Neither a PID nor a project-supplied stop command is sufficient authority to run a service-user shell.
+
+2. **Files and Git.** `chat-progress.mjs` creates a private `mkdtemp` directory, reads bounded files written there and removes it; it is presently service-owned and not writable by another UID. `hyper-rooms.mjs` reads bounded reports under `spec/reports`, and installs skills before opening Chat; `hyper-projects.mjs` installs skills and writes the service-side registry. Project-owned folders with an explicit read-only service access mechanism are required; permissions, progress exchange, symlink resistance and run-state access across real UIDs **not measured**. Avoid service writes to project-controlled paths: create progress on the project side and expose validated bounded data via the channel, or use a carefully isolated shared directory. Never recursively chown a project-controlled tree or follow its links with privilege. The literal ARCH-18 'Nothing else is shared' conflicts with required progress/report/run-state sharing; parked for wording resolution. One project user can read and write other projects that it owns: there is no cross-project filesystem isolation.
+
+The server currently runs `config --get core.sshCommand` in the root and `clone` there; on add-by-name it runs `rev-parse --show-toplevel`, `rev-parse --absolute-git-dir`, and `rev-parse --git-common-dir` in the project. `hyper-previews.mjs` additionally runs `for-each-ref` for branch and land state, workspace inspection and `worktree remove --force` during cleanup. `inspectWorkspace` runs `rev-parse` (work-tree status, top-level, absolute Git dir, common dir, HEAD and fallback verification), `symbolic-ref`, `worktree list`, and operation-state checks with `cat-file --batch-check` and `rev-parse --git-path`/`--verify`. `hyper-preview-cli.mjs` runs `check-ref-format`, `for-each-ref`, `rev-parse`, `checkout`, `worktree prune` and `worktree add` inside a project or preview. All project Git, including indirect `workspace.mjs` inspection, fetch and push, must run as the project user; audit all callers, not just `runGit`. Do not add `safe.directory=*` to bypass ownership checks. Project-controlled Git configuration and hooks are untrusted, so do not run Git as the service user in the project.
+
+3. **Credentials and cloning.** First-run terminal: execute `gh auth login --hostname github.com --git-protocol https` as the project user, select the browser/device-code flow and enter the displayed code on the owner's device; no browser is needed on the server. Then run `gh auth setup-git --hostname github.com` as that user. [gh login](https://cli.github.com/manual/gh_auth_login) stores credentials in the user's credential store, falling back to its user config file if unavailable; [setup-git](https://cli.github.com/manual/gh_auth_setup-git) configures the HTTPS credential helper. Do not pass `GH_TOKEN`, service-user helper configuration, `SSH_AUTH_SOCK` or `core.sshCommand` from the root. For SSH use the project user's `~/.ssh/id_ed25519` and register its public key with the host; protect the private key and verify host keys. `gh auth status` as that user or presence of its public key is the specified readiness probe, not proof of repository access; do not read credential files. Service user must end with no Git-host credential; existing credentials and cleanup are **not measured** and need owner-authorized handling.
+
+The project user creates a temporary clone beneath a project-user-writable root and installs skills as itself; rename on success, then the service registers the validated final path in its own registry. On failure register nothing and clean only the freshly created temporary directory as its owner. The service should not read arbitrary project files to install skills. Project root ownership, read-only service access, race-safe path validation and clone credentials with two users are **not measured**. Existing root-owned, service-owned or linked repositories need explicit refusal or a separately authorized migration, not a privileged recursive ownership change.
+
+4. **Channel.** The planned contract gives exactly `GUSTA_HYPER_PROJECT_TOKEN`, `GUSTA_HYPER_CONTROL`, `GUSTA_HYPER_PROJECT`; pass those values and no local token or service state/owner path. `GUSTA_HYPER`, provider account selection, `HOME`, `PATH`, locale and progress transport are separate non-channel inputs. Current `hyper-preview-sources.mjs` uses `callLocal` for list/open/close/failure, and `hyper-preview-cli.mjs` also reads `serverFile` for a port; both must move to scoped preview channel operations. `loop-control.mjs` dynamically calls `callLocal` for account events and must move them to that channel. The other current `callLocal` users are `hyper-projects.mjs` (project list/add/remove), `hyper-handover.mjs` (rooms/handover), `hyper-pairing.mjs` (pair/devices) and `hyper-service.mjs` (devices/status): these are service/lobby operations and must not be callable by a project session. Rights requests are a future channel operation. A token must bind server-side to one project, constrain operations and never let request text become a service-user command. Current `hyper-previews.mjs` accepts `stop.command` and executes it as the server; remove that authority before exposing project preview requests. A single shared project UID can read peer project processes/environments on some systems; per-project token confidentiality against another project under the same UID is **not measured** and must not be assumed.
+
+5. **Rootless containers.** Use rootless Docker as already selected. Administrator setup requires `newuidmap`/`newgidmap`, non-overlapping subordinate UID/GID ranges, allowed unprivileged namespaces, rootless Docker prerequisites and `loginctl enable-linger` for the project user; install/start the user daemon as that user, never add it to the system Docker group. A session needs the project user's `XDG_RUNTIME_DIR=/run/user/<uid>` and `DOCKER_HOST=unix:///run/user/<uid>/docker.sock`, with a live lingering user manager. This extends the proposed environment only when containers are enabled; it carries no service socket. [Docker setup](https://docs.docker.com/engine/security/rootless/) and [tips](https://docs.docker.com/engine/security/rootless/tips/) describe requirements. Socket reachability through the proposed launcher and reboot persistence are **not measured**. A system-wide Docker socket or daemon-control group is not a fallback.
+
+6. **Restart.** Current preview launch is detached, but the server's ability to signal another UID, preserve an independent run and reconnect its status is **not measured**. Proposed detached project-user systemd user units must be outside the turn cgroup and persist via linger; the server must reconstruct state without trusting stale PIDs. Stopping the server closes previews but not detached work. Verify both distinctions; do not claim a detached `spawn` alone guarantees survival when the parent service's cgroup is stopped.
+
+### Disposable-server checks (not run)
+
+Only on a disposable system with the two already-provisioned accounts `gusta` and `gusta-work`, an administrator, a project-user-writable `/srv/gusta`, systemd and a test Git remote. These commands change that server; never run them on this exploration host. Replace the test remote with a disposable repository. Confirm the expected UID, clean environment and two-way pipe; then check that the unit's cgroup is actually empty after stop, including a child that calls `setsid`:
+
+```sh
+sudo -n -u gusta /usr/bin/sudo -n /usr/bin/systemd-run --unit=gusta-explore-turn --uid=gusta-work --property=KillMode=control-group --pipe --wait /usr/bin/env -i HOME=/home/gusta-work PATH=/usr/bin:/bin /bin/sh -c 'id; read x; printf "received=%s\n" "$x"' <<<'probe'
+sudo -n -u gusta /usr/bin/sudo -n /usr/bin/systemd-run --unit=gusta-explore-stop --uid=gusta-work --property=KillMode=control-group /usr/bin/setsid /bin/sleep 300
+sudo systemctl stop gusta-explore-stop.service
+sudo systemctl show gusta-explore-stop.service -p ActiveState -p ControlGroup
+```
+
+Check ownership, Git, reports and access without printing credential values; `gh` sign-in is interactive and requires an owner to complete it on another device:
+
+```sh
+sudo -n -u gusta-work env -i HOME=/home/gusta-work PATH=/usr/bin:/bin gh auth login --hostname github.com --git-protocol https
+sudo -n -u gusta-work env -i HOME=/home/gusta-work PATH=/usr/bin:/bin gh auth setup-git --hostname github.com
+sudo -n -u gusta-work env -i HOME=/home/gusta-work PATH=/usr/bin:/bin gh auth status --hostname github.com
+sudo -n -u gusta-work env -i HOME=/home/gusta-work PATH=/usr/bin:/bin git clone -- https://github.com/EXAMPLE/DISPOSABLE.git /srv/gusta/disposable
+sudo -n -u gusta-work git -C /srv/gusta/disposable rev-parse --show-toplevel
+sudo -n -u gusta-work git -C /srv/gusta/disposable fetch --dry-run
+sudo -n -u gusta-work git -C /srv/gusta/disposable push --dry-run
+sudo -n -u gusta test -r /srv/gusta/disposable/spec/reports/example.md
+sudo -n -u gusta-work test ! -r /home/gusta/.local/state/gusta/hyper/server.json
+sudo -n -u gusta-work sudo -n -u gusta /usr/bin/id
+```
+
+The last command must fail; check sudo configuration explicitly too. The report must be created by the project user first; use the actual configured service state path for the denial check. Probe channel authorization from each project with disposable tokens: same-project rights/preview/account operations succeed and other-project, local and control routes fail; do not print tokens. Exact HTTP invocations depend on the unimplemented route contracts, so cross-project channel validation is **not measured**.
+
+Container and restart checks, after installing the distribution's rootless Docker and uidmap packages. First inspect `getent subuid gusta-work` and `getent subgid gusta-work`, choose a range that does not overlap any allocation in `/etc/subuid` or `/etc/subgid`, and only if absent provision it (the example range below must first be verified free):
+
+```sh
+sudo usermod --add-subuids 200000-265535 --add-subgids 200000-265535 gusta-work
+getent subuid gusta-work
+getent subgid gusta-work
+```
+
+Then:
+
+```sh
+sudo loginctl enable-linger gusta-work
+sudo -n -u gusta-work env XDG_RUNTIME_DIR=/run/user/$(id -u gusta-work) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u gusta-work)/bus dockerd-rootless-setuptool.sh install
+sudo -n -u gusta-work env XDG_RUNTIME_DIR=/run/user/$(id -u gusta-work) DOCKER_HOST=unix:///run/user/$(id -u gusta-work)/docker.sock docker info
+sudo -n -u gusta-work env XDG_RUNTIME_DIR=/run/user/$(id -u gusta-work) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u gusta-work)/bus systemd-run --user --unit=gusta-explore-detached /usr/bin/sleep 300
+sudo systemctl restart user@$(id -u gusta).service
+sudo -n -u gusta-work env XDG_RUNTIME_DIR=/run/user/$(id -u gusta-work) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u gusta-work)/bus systemctl --user is-active gusta-explore-detached.service
+```
+
+Also stop and start the actual hyper service on that disposable host and inspect its restored run and closed previews; this is separate from restarting the service user's manager. Reboot and check rootless Docker and the detached unit when its duration is long enough. Subid allocation, daemon installation, reboot and actual hyper service names vary with provisioning and are **not measured**.
+
+### Launch design for implementation
+
+Candidate launcher, **not measured across users**: server spawns `sudo -n systemd-run --unit=<server-generated-id> --uid=gusta-work --property=KillMode=control-group --pipe --wait /usr/bin/env -i HOME=/home/gusta-work PATH=<trusted-path> ... <provider> <args>` with Node pipes and an argument vector, no shell. The ellipsis is nonsecret configuration only: never put the project token in command arguments or a systemd unit property, which can expose it. A protected credential/descriptor handoff into a project-user wrapper that sets the environment is still **not measured** and needs a concrete design before implementation. Construct only validated fixed systemd options; use a project working directory via a validated unit property. Stop that turn's server-generated unit through the manager, not via project-provided PID or command; detached runs require their own user units. Manager authorization, pipe descriptor behavior, signal handling and group escape must be verified first. T073 explicitly blocks when launcher, clone or ownership is unmeasured; this record does not waive that condition.
+
+Environment is an allowlist: project `HOME`, trusted `PATH`, locale, selected shared account profile variables, `GUSTA_HYPER=1`, and the three project-channel variables above; add project-owned progress transport and rootless Docker variables only after their isolation is proved. No ambient service environment, state path, local token, owner path, Git credential helper or SSH agent. Profile sharing must implement ARCH-16 without disclosing any other service files. Project user owns the root's project folders and runs clone, skills installation and every project Git operation; the service validates and registers paths, and only reads explicitly authorized bounded data. These ownership/clone mechanics are **not measured**.
+
+Implementation file map: `src/hyper-launch.mjs`, `src/tui-coordinator.mjs`, `src/hyper-rooms.mjs`, `src/hyper-projects.mjs`; additionally `src/chat-progress.mjs`, `src/hyper-previews.mjs`, `src/hyper-preview-cli.mjs`, `src/hyper-preview-sources.mjs`, `src/workspace.mjs`, `src/loop-control.mjs` and channel/account modules require coordinated changes by their owning tasks. Tests belong with those modules. In particular, T073's current touches do not include progress or preview service changes; do not treat those as already solved.
+
 ## Web sign-in pseudo-terminal relay exploration
 
 Started 2026-12-23 02:32 UTC, timebox 90 minutes; completed the stand-in checks early. On the measured Linux x86_64 host, util-linux `script` 2.37.2 (Ubuntu package `bsdutils`) was driven by Node `child_process.spawn` with stdin/stdout pipes. The chosen invocation is `script -q -e -c 'stty cols 80 rows 24; exec python3 /tmp/standin.py' /dev/null`; substitute a safely constructed command for the stand-in, never interpolate untrusted input into the shell string. `-e` returns the command's exit status, `-q` suppresses script's start/end messages, and `/dev/null` discards the typescript. This is a measured prototype, not production code.
