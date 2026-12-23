@@ -150,6 +150,7 @@ gusta-kind: sessions
 - 261223 decided T133 ARCH-15: Chat 조정자가 탐색을 맡기지 않는다(대화 5개·요청 턴 10개에서 work scout 0회, 직접 소스를 읽은 턴 3개) → 선택: 읽기 전용 탐색 하나는 승인 없이 띄우고, 둘 이상의 탐색·구현·리뷰는 지금처럼 범위를 밝히고 승인을 기다린다. 이유: ARCH-15의 '필요할 때 띄운다'와 맞고 비용은 세션 하나로 묶인다. 대안: 모든 탐색에 승인 유지, 구현까지 승인 없이 시작.
 - 261223 suggest T133: skills/gusta-start/references/session.md 19행과 src/loop-control.mjs LAUNCH_WAIT가 loop를 도구의 백그라운드 명령으로 띄우게 하고 --detach는 알림이 올 때만 쓰게 한다. Chat 턴의 도구 프로세스가 끝나면 그렇게 띄운 loop도 죽는다. 측정: Chat에서 시작한 loop 4회 중 --detach 없는 3회에서 1회가 시작 80초 뒤 supervisor exited로 끝나 다음 대화가 다시 시작했다. 제안: Chat 조정자(GUSTA_CHAT_PROGRESS가 있는 턴)는 loop를 항상 --detach로 띄우게 한다.
 - 261223 suggest T133: 서버에 프로젝트를 추가할 때(src/hyper-projects.mjs) 프로젝트 사용자의 Git 사용자 정보를 확인하지 않아, 맡기기 직전에 막힌다. 측정: 일을 맡긴 대화 4개 중 2개가 user.name·user.email 없이 시작했다. 하나는 vibe session open이 거절돼 답을 한 번 더 기다렸고(구현 시작이 한 턴 늦어짐), 다른 하나는 조정자가 임시 작성자 이름을 만들어 썼다. 제안: 프로젝트 추가나 방을 열 때 작성자 정보를 확인하고 소유자에게 한 번 묻는다.
+- 261223 decided T134 ARCH-15: T134: 맡김 세션 모델 선택을 어디에 적용할지 → 선택: 라우터를 부르는 loop·work run·일회성 세션 호출부 3곳까지 touches를 넓혀 도구를 고정한 실행에도 적용하고, 고른 도구 순서는 바꾸지 않는다. 지원 에포트가 모두 run:보다 높으면 가장 낮은 것을 쓴다. 대안: 라우터만 고치고 호출부는 후속 태스크로 분리(도구를 고정한 실행에서 설정이 무시됨).
 
 ## unlanded
 | id | tag | branch | commit | at |
