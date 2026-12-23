@@ -81,6 +81,7 @@ gusta-kind: sessions
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
 - 261223 decided T096: T096 no longer waits for T073 and T075: the guide is written beside them from their task files, to finish the run sooner. Alternative: keep the guide last.
 - 261223 decided T074: T074 touches gained src/hyper-first-run.mjs, src/hyper-service.mjs and their tests, with one acceptance line: a first run on a server where the sign-in cannot be shared still reaches start and pairing and shows the reason. Alternative: a follow-up task, leaving the first run stopped at prepare on such a server meanwhile.
+- 261223 decided T088: T088 touches gained src/hyper-previews.mjs, its test and test/hyper-e2e.test.mjs, as the worker asked: the review found the dev port could be registered as a preview and that the new port check broke the server test settings.
 
 ## unlanded
 | id | tag | branch | commit | at |
