@@ -2,12 +2,14 @@ import { execFile } from 'node:child_process'
 import { lookup } from 'node:dns/promises'
 import { access } from 'node:fs/promises'
 import { constants } from 'node:fs'
+import path from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { promisify, parseArgs } from 'node:util'
 import { agentCatalog } from './agent-catalog.mjs'
 import { CLIENT_DIST, loadModule } from './hyper-contract.mjs'
 import { networkStatus } from './hyper-network.mjs'
 import { containerStatus } from './hyper-containers.mjs'
+import { HYPER_RUNTIME, HYPER_USERS } from './hyper-users.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -31,6 +33,21 @@ async function run(command, args, { env, cwd }) {
   } catch (error) {
     return { code: typeof error.code === 'number' ? error.code : 1, missing: error.code === 'ENOENT', stdout: error.stdout ?? '', stderr: error.stderr ?? '' }
   }
+}
+
+// Calls the package version reader of the version that `executable` starts (null: the server's first copy) as the
+// project user, through `access` (projectAccess). Throws why it cannot. Without the two users nothing is checked.
+export async function checkProjectRuntime({ access, executable, version, ...options }) {
+  const from = executable ? path.dirname(path.dirname(executable)) : path.join(path.dirname(HYPER_RUNTIME.bin), 'gusta')
+  const users = await access({ ...options, from })
+  if (!users) return false
+  const refuse = why => { throw new Error(`${HYPER_USERS.project} cannot load the running version from ${users.copy}: ${why.replaceAll(/\s+/g, ' ').slice(0, 300)}`) }
+  let found
+  try { found = (await users.invoke('./package-info.mjs', 'getPackageInfo'))?.version }
+  catch (error) { refuse(error.message) }
+  // The answer is the project user's data: it is only compared.
+  if (version && found !== version) refuse(`the copy is not version ${version}.`)
+  return true
 }
 
 // External probes are injectable; no command here starts an agent session.
@@ -73,6 +90,8 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   if (accounts?.service && accounts.project && !accounts.problems.length) {
     const problem = await users.profilesProblem({ call, uid })
     row('account-profiles', problem ? 'missing' : 'ready', problem?.en ?? 'Project sessions can use the signed-in accounts.', problem?.ko ?? '프로젝트 세션이 로그인된 계정을 쓸 수 있습니다.')
+    // Only the service user reaches the project user as the server does; `gusta hyper doctor` is handed to it.
+    if (uid === accounts.service.uid) await runtimeRow({ env, deps, call, uid, platform, users, row })
   }
   const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-' ? settings['hyper-hosts'].split(',').map(name => name.trim()).filter(Boolean) : null
   // The server reads the settings of the service user, not those of the owner who types this.
@@ -91,6 +110,20 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   await gitRows({ call, platform, users, uid, row })
   row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'hyper-hosts 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
   return rows
+}
+
+async function runtimeRow({ env, deps, call, uid, platform, users, row }) {
+  // This command may run from the first copy, so the version the server runs is read from its stable command.
+  const { selectedVersion } = await import('./hyper-service.mjs')
+  try {
+    const selected = await selectedVersion(env, deps.readlink)
+    const checked = await checkProjectRuntime({ access: deps.projectAccess ?? users.projectAccess, executable: selected?.executable ?? null, version: selected?.version,
+      env, uid, platform, ...((deps.call ?? deps.run) && { call }) })
+    if (checked) row('project-runtime', 'ready', 'The project user can load the running version.', '프로젝트 사용자가 실행 중인 버전을 읽을 수 있습니다.')
+  } catch (error) {
+    row('project-runtime', 'missing', `${error.message} Run gusta hyper stop, then gusta hyper start: the start renews the copy.`,
+      `프로젝트 사용자가 실행 중인 버전을 읽지 못합니다. gusta hyper stop 다음 gusta hyper start를 실행하면 사본을 갱신합니다. ${error.message}`)
+  }
 }
 
 function userRows({ found, users, row }) {
@@ -158,8 +191,10 @@ async function gitRows({ call, platform, users, uid, row }) {
 // The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions
 // lack an account. Without the Git host's client the server works too: that sign-in can be skipped.
 export const blockingRows = rows => agentRows(rows).filter(row => row.id !== 'git-client')
-// The rows the first run has the agent install.
-export const agentRows = rows => rows.filter(row => row.status === 'missing' && row.id !== 'account-profiles')
+// The rows the first run has the agent install. The other two are the server's own to settle, and the start of the
+// server renews its copy, so neither stops it.
+const NOT_INSTALLED = ['account-profiles', 'project-runtime']
+export const agentRows = rows => rows.filter(row => row.status === 'missing' && !NOT_INSTALLED.includes(row.id))
 // The rows the owner must act on now: the owner-only ones that are due, and the missing ones the agent never gets.
 export function openOwnerRows(rows) {
   const agents = agentRows(rows)

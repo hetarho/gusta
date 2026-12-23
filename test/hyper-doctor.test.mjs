@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, symlink, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { agentRows, blockingRows, inspect, openOwnerRows } from '../src/hyper-doctor.mjs'
+import { versionRoot } from '../src/hyper-service.mjs'
 import * as realUsers from '../src/hyper-users.mjs'
 
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
@@ -233,6 +234,28 @@ test('without the client git-auth names what can be done and no command of the c
   assert.match(mac.find(row => row.id === 'git-auth').next, /give this user an SSH key/)
   // With the client the sign-in command is named as before.
   assert.ok((await rowsWith())['git-auth'].next.includes(`with ${asProject} gh auth login, or give that user an SSH key.`))
+})
+
+test('project-runtime is missing when the project user cannot load the running version', async () => {
+  const asked = [], installed = path.join(versionRoot(process.env), '2.0.0', 'node_modules', 'gusta')
+  const access = invoke => async ({ from }) => ({ copy: '/opt/gusta-hyper-running', invoke: async (module, name) => { asked.push([from, module, name]); return invoke() } })
+  const rowsAs = async (projectAccess, readlink) => Object.values(await rowsWith({ uid: 990, projectAccess, readlink, users: usersWhen(true) },
+    { 'loginctl show-user 990 --property=Linger --value': ok('yes\n') }))
+  const none = async () => { throw Object.assign(new Error('no link'), { code: 'ENOENT' }) }
+  const upgraded = async () => path.join(installed, 'bin', 'gusta.mjs')
+  const row = rows => rows.find(row => row.id === 'project-runtime')
+  const good = await rowsAs(access(() => ({ version: '2.0.0' })), upgraded)
+  assert.equal(row(good).status, 'ready')
+  assert.deepEqual(asked.pop(), [installed, './package-info.mjs', 'getPackageInfo'])
+  const refused = await rowsAs(access(() => { throw new Error('Cannot find module') }), none)
+  assert.equal(row(refused).status, 'missing')
+  assert.match(row(refused).next, /gusta-work cannot load the running version from \/opt\/gusta-hyper-running: Cannot find module/)
+  assert.deepEqual(asked.pop(), ['/opt/gusta-hyper/gusta', './package-info.mjs', 'getPackageInfo'])
+  // The start of the server renews the copy, so this row neither stops it nor goes to the agent, and the owner sees it.
+  assert.deepEqual([blockingRows(refused).includes(row(refused)), agentRows(refused).includes(row(refused)), openOwnerRows(refused).includes(row(refused))], [false, false, true])
+  assert.equal(row(await rowsAs(async () => null, none)), undefined)
+  // Another account cannot ask as the server does.
+  assert.equal((await rowsWith({ projectAccess: () => assert.fail('not the service user') }))['project-runtime'], undefined)
 })
 
 test('missing prerequisites are reported', async () => {

@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
-import { keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
+import { checkPromotion, keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
 import { readUpgradeCandidate, upgradeCandidateFile, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function fixture(t) {
@@ -135,7 +135,7 @@ async function versionFixture(t) {
   await writeFile(unitFile, 'old unit\n')
   await writeFile(serverFile(env), JSON.stringify({ pid: 123, root: '/srv/gusta' }))
   const directory = path.join(versionRoot(env), '2.0.0')
-  await writeFile(upgradeCandidateFile(env), JSON.stringify({ version: '2.0.0', from: '1.0.0', directory, executable: path.join(directory, 'gusta.mjs'), baseOnly: false }))
+  await writeFile(upgradeCandidateFile(env), JSON.stringify({ version: '2.0.0', from: '1.0.0', directory, executable: path.join(directory, 'bin', 'gusta.mjs'), baseOnly: false }))
   const deps = { ...f.deps, env, home, root: '/tmp/elsewhere', PATH: '/bin', setPrevious: async () => {},
     callSystem: async (_command, args) => { if (args.includes('restart')) restarts.push(args); return { code: 0, stdout: '', stderr: '' } },
     startWatcher: options => runVersionWatcher(options), checkPromotion: async () => true,
@@ -158,6 +158,54 @@ test('the exported keep step returns prod by itself when the new version does no
   assert.equal(f.state.prod, 'old')
   assert.equal(await readFile(f.unitFile, 'utf8'), 'old unit\n')
   assert.equal(f.restarts.length, 2)
+})
+
+// The real start check against a prod that answers as the version its unit names.
+function answering(f, loads) {
+  let pid = 123
+  const restart = f.deps.callSystem
+  f.deps.callSystem = async (command, args) => { if (args.includes('restart')) await writeFile(serverFile(f.env), JSON.stringify({ pid: ++pid, root: '/srv/gusta' })); return restart(command, args) }
+  const version = async () => await readFile(f.unitFile, 'utf8') === 'old unit\n' ? '1.0.0' : '2.0.0'
+  const call = f.deps.callLocal
+  f.deps.callLocal = async (route, body, options) => ({ ...await call(route, body, options), ...(body?.version && { version: await version() }) })
+  const asked = []
+  f.deps.checkPromotion = checkPromotion
+  f.deps.projectAccess = async ({ from }) => ({ copy: '/opt/gusta-hyper-running', invoke: async (module, name) => {
+    asked.push([from, module, name])
+    return loads(await version())
+  } })
+  return asked
+}
+
+test('a new version the project user cannot load returns prod to the previous version', async t => {
+  const f = await versionFixture(t)
+  const asked = answering(f, version => { if (version === '2.0.0') throw new Error('Cannot find module\n  package-info.mjs'); return { version } })
+  const result = await ownerCLI('owner', ['keep'], f.deps)
+  const reason = 'gusta-work cannot load the running version from /opt/gusta-hyper-running: Cannot find module package-info.mjs'
+  assert.equal(result.state, 'returned')
+  assert.equal(result.message, `The start check failed; prod returned to the previous version. ${reason}`)
+  assert.deepEqual(f.notices, [`The new version did not pass its start check. ${reason}`])
+  assert.equal(await readFile(f.unitFile, 'utf8'), 'old unit\n')
+  assert.equal(f.restarts.length, 2)
+  // Each check asks the copy of the version it starts: the candidate's, then the first copy's for the way back.
+  assert.deepEqual(asked[0], [path.join(versionRoot(f.env), '2.0.0'), './package-info.mjs', 'getPackageInfo'])
+  assert.deepEqual(asked.at(-1), ['/opt/gusta-hyper/gusta', './package-info.mjs', 'getPackageInfo'])
+})
+
+test('the start check asks the project user only where there is one, and refuses a copy of another version', async () => {
+  const check = (projectAccess, more = {}) => {
+    let clock = 0
+    const reasons = []
+    return checkPromotion({ commit: 'one', version: '2.0.0', executable: '/versions/2.0.0/bin/gusta.mjs', env: {}, projectAccess, now: () => clock, sleep: async ms => { clock += ms },
+      call: async (_route, body) => body?.check ? { commit: 'one', version: '2.0.0', skipped: [] } : {}, refused: why => reasons.push(why), ...more }).then(passed => ({ passed, reasons }))
+  }
+  // Outside Linux and in a declared development run.
+  assert.deepEqual(await check(async () => null), { passed: true, reasons: [] })
+  const users = version => async () => ({ copy: '/copy', invoke: async () => ({ version }) })
+  assert.deepEqual(await check(users('2.0.0')), { passed: true, reasons: [] })
+  assert.deepEqual(await check(users('1.0.0')), { passed: false, reasons: ['gusta-work cannot load the running version from /copy: the copy is not version 2.0.0.'] })
+  // A move of the owner's snapshot starts no version.
+  assert.deepEqual(await check(() => assert.fail('no version moved'), { executable: undefined }), { passed: true, reasons: [] })
 })
 
 test('a return that fails its own start check ends the move instead of restarting prod again', async t => {

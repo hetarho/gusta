@@ -9,10 +9,11 @@ import { promisify } from 'node:util'
 import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, hyperStateDir, serverFile } from './hyper-contract.mjs'
 import { devAddress, startDev, stopDev } from './hyper-dev.mjs'
+import { checkProjectRuntime } from './hyper-doctor.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { stableCommand, writeHyperUnit } from './hyper-service.mjs'
 import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, readUpgradeRun, recordReporter, reportMove, teller, upgradeBackupFile, upgradeCandidateFile, UpgradeRefusal, writeRecord } from './hyper-upgrade.mjs'
-import { handToServiceUser, run, servicePath } from './hyper-users.mjs'
+import { handToServiceUser, projectAccess, run, servicePath } from './hyper-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 
@@ -44,7 +45,7 @@ async function replaceLink(files, file, target) {
 }
 
 // The transaction is durable before the independent user unit is started; replay is safe after a restart.
-export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, now, sleep, stop = stopDev, setPrevious = setPreviousRef }) {
+export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, projectAccess: access, now, sleep, stop = stopDev, setPrevious = setPreviousRef }) {
   let tx
   try { tx = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) }
   catch (error) { if (error.code === 'ENOENT') return { state: 'idle' }; throw error }
@@ -77,7 +78,8 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
       await files.writeFile(tx.unitFile, tx.toUnit)
       await restart()
       await persist('checking')
-      success = await check({ commit: tx.toCommit, version: tx.toVersion, previousPid: tx.previousPid, known: tx.toSkipped, call, env, now, sleep })
+      success = await check({ commit: tx.toCommit, version: tx.toVersion, executable: tx.toLink, previousPid: tx.previousPid, known: tx.toSkipped,
+        call, env, now, sleep, projectAccess: access, refused: why => { tx.reason = why } })
     } catch { success = false }
     if (success) await persist('kept')
   }
@@ -100,12 +102,14 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
   await replaceLink(files, tx.stable, tx.fromLink)
   await files.writeFile(tx.unitFile, tx.fromUnit)
   await restart()
-  if (!await check({ commit: tx.fromCommit, version: tx.fromVersion, known: tx.fromSkipped, call, env, now, sleep })) {
-    await notify('The new version did not pass its start check, and the previous one has not passed it yet.')
+  const why = tx.reason ? ` ${tx.reason}` : ''
+  let still = ''
+  if (!await check({ commit: tx.fromCommit, version: tx.fromVersion, executable: tx.fromLink, known: tx.fromSkipped, call, env, now, sleep, projectAccess: access, refused: text => { still = ` ${text}` } })) {
+    await notify(`The new version did not pass its start check, and the previous one has not passed it yet.${why}${still}`)
     return finish(stuck)
   }
-  await notify('The new version did not pass its start check.')
-  return finish({ state: 'returned', commit: tx.fromCommit, version: tx.fromVersion, message: 'The start check failed; prod returned to the previous version.' })
+  await notify(`The new version did not pass its start check.${why}`)
+  return finish({ state: 'returned', commit: tx.fromCommit, version: tx.fromVersion, message: `The start check failed; prod returned to the previous version.${why}` })
 }
 
 async function versionMove({ candidate, previous, undo, owner, env, files, call, deps }) {
@@ -145,7 +149,7 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)
   try {
-    if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
     else await systemctl(callSystem, ['start', WATCHER])
   } catch (error) {
     // A watcher that never began changed nothing. Its transaction must not run at the next boot or before a drop.
@@ -169,10 +173,15 @@ async function settingsFor(deps) {
   return Object.fromEntries(settings.map(({ key, value }) => [key, value]))
 }
 
+// No call of the start check may outlast it.
+const boundedAccess = options => projectAccess({ ...options, call: (command, args, more) => run(command, args, { ...more, timeout: Math.min(more?.timeout ?? PROMOTE.startCheckMs, PROMOTE.startCheckMs) }) })
+
 // The local control plane must actually answer and serve the expected owner commit, and skip nothing that was not
-// skipped before the move (`known`).
-export async function checkPromotion({ commit, version, previousPid, known = [], readFile = fs.readFile, call, env, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+// skipped before the move (`known`). A move to another version also gives `executable`, what starts it: the project
+// user must be able to load it (ARCH-19). `refused` hears why that user could not.
+export async function checkPromotion({ commit, version, executable, previousPid, known = [], readFile = fs.readFile, call, env, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), projectAccess: access = boundedAccess, refused }) {
   const deadline = now() + PROMOTE.startCheckMs
+  let why
   do {
     try {
       const options = { env, signal: AbortSignal.timeout(Math.max(1, deadline - now())) }
@@ -182,11 +191,18 @@ export async function checkPromotion({ commit, version, previousPid, known = [],
       }
       await call(CONTRACT.localRoutes.status, undefined, options)
       const result = await call(CONTRACT.localRoutes.owner, { check: true, ...(version && { version: true }) }, options)
-      if (result?.commit === commit && (!version || result.version === version) && Array.isArray(result.skipped) && skippedIds(result).every(id => known.includes(id))) return true
+      if (result?.commit === commit && (!version || result.version === version) && Array.isArray(result.skipped) && skippedIds(result).every(id => known.includes(id))) {
+        if (executable !== undefined) {
+          try { await checkProjectRuntime({ access, executable, version, env }) }
+          catch (error) { why = error.message; throw error }
+        }
+        return true
+      }
     } catch { /* A restarting or not-yet-ready server is checked again until the deadline. */ }
     if (now() >= deadline) break
     await sleep(Math.min(PROMOTE.pollMs, deadline - now()))
   } while (true)
+  if (why) refused?.(why)
   return false
 }
 
@@ -278,14 +294,14 @@ export async function ownerCLI(_command, args = [], deps = {}) {
   const owner = deps.owner ?? await openOwner({ env })
   if (action === '_watch') {
     const callSystem = deps.callSystem ?? ((command, argv) => run(command, argv, { env, timeout: PROMOTE.startCheckMs + 30_000 }))
-    return runVersionWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    return runVersionWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
   }
   if (action !== 'status') {
     let pending = false
     try { await files.access(transactionFile(env)); pending = true } catch (error) { if (error.code !== 'ENOENT') throw error }
     if (pending) {
       const callSystem = deps.callSystem ?? ((command, argv) => run(command, argv, { env, timeout: PROMOTE.startCheckMs * 3 + 30_000 }))
-      if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+      if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
       else await systemctl(callSystem, ['start', WATCHER])
     }
   }
