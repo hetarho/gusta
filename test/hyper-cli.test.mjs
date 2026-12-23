@@ -74,7 +74,9 @@ test('local commands re-run as the service user from any other account', async (
         const { result, handed } = await typed(command, { uid })
         assert.equal(result, undefined)
         assert.equal(process.exitCode, 3)
-        const [[sent, args]] = handed
+        const [[sent, args, { cwd }]] = handed
+        // The other commands may name a file or folder relative to the caller's own.
+        assert.equal(cwd, command === 'doctor' ? '/srv/gusta' : undefined)
         assert.deepEqual([handed.length, sent, args[args.indexOf('--') - 1], args.includes('-n')], [1, program, 'gusta', false])
         assert.deepEqual(args.slice(-4), ['hyper', command, 'x', '--json'])
       }

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
-import { developmentRun, handToServiceUser, inspectUsers, serveRefusal } from './hyper-users.mjs'
+import { HYPER_USERS, developmentRun, handToServiceUser, inspectUsers, serveRefusal } from './hyper-users.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const HELP_EN = `gusta hyper — one always-on server for all your projects, used from your phone
@@ -60,7 +60,8 @@ const HELP_KO = `gusta hyper — 모든 프로젝트를 맡아 늘 켜 두고 �
 const LOCAL_COMMANDS = {
   pair: {}, devices: {}, projects: {}, add: {}, remove: {}, rooms: {},
   handover: { fileOption: '--request-file' },
-  doctor: { withoutCopy: true },
+  // It checks the server, not the caller's folder, which the service user may be unable to enter.
+  doctor: { withoutCopy: true, cwd: HYPER_USERS.root },
 }
 
 // How `gusta hyper preview` runs on this account: {refused: message}, {handOver: true} to the service user,
