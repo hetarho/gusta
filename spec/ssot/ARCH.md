@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r10 | Development and verification rules for the GUSTA kit.
+> r11 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -122,11 +122,13 @@ gusta-first: [1, 3, 5]
 - ARCH-21 [o] The public preview channel is a reverse proxy the hyper orchestrator installs in front of the preview listener.
   - The proxy is Caddy with the DNS provider's module. It terminates HTTPS on port 443 with one wildcard certificate for the preview base and forwards by host name to the preview listener on loopback. ← one program issues, renews and proxies, and the server keeps no runtime dependency →=ARCH-17
   - The certificate is issued and renewed through the DNS provider's API. ← a wildcard keeps preview names out of public issuance logs and has no per-name issuance limit
-  - The DNS API token is limited to DNS edits of the one zone. It is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
+  - The owner creates the DNS API token limited to DNS edits of the one zone. The server refuses a token that sees more than one zone or cannot edit DNS. It cannot see a token's other permissions: the connection screen and the command say so and name the provider's DNS-edit token template.
+  - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
   - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, configures the proxy, waits for the certificate and sets the preview base.
   - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r11 261223 ARCH-21✎ Token limited to one zone's DNS edits → the owner creates it so; the server refuses more than one zone or no DNS edit and states that it cannot see other permissions.
 - r10 261223 ARCH-18✎ ARCH-19✎ Server reached through the rights request only → through a project channel for rights requests, previews and account events. No access to another project's folder → not required. Git host credentials unplaced → the second user's alone. prod reads one commit of the whole folder → of theme, screens and the additions list; memory and procedures stay outside.
 - r9 261223 ARCH-1✎ ARCH-16✎ ARCH-17✎ ARCH-18+ ARCH-19+ ARCH-20+ ARCH-21+ Android Chrome → Android and desktop Chrome. Owner's user services → a dedicated service user's, set up with Tailscale and Cloudflare. Accounts for two tools, sign-in command printed → every tool, signed in from the terminal screen and the web client. Web client gains bundled typefaces and screen definitions.
 - r8 261222 ARCH-1✎ Hyper orchestrator host baseline: unresolved → Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1, Git 2.53.0.
