@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T052 | Bundle the web client's typefaces and set reading sizes | HYPER ARCH | - | todo |
 | T054 | Explore: install, second profile, sign-in and identifier of each agent tool | ARCH HYPER | - | todo |
 | T055 | Explore: relay an interactive sign-in through a system pseudo-terminal | ARCH | - | todo |
 | T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
@@ -97,8 +96,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 4 | 49 | 2 | 47 | 0 | 2 | 3 | 2026-12-23T02:06:24.406Z | [history](work/owncloud.json) |
+| owncloud | 4 | 49 | 3 | 46 | 9 | 1 | 3 | 2026-12-23T02:09:32.332Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
-- gusta-implement-task T052

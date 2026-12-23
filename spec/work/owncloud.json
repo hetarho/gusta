@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T02:06:24.406Z",
-  "sourceCommit": "b508c0aac97cea91ff42941dcc8df931dba3f843",
+  "snapshotAt": "2026-12-23T02:09:32.332Z",
+  "sourceCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -90,20 +90,14 @@
   },
   "summary": {
     "total": 49,
-    "completed": 2,
-    "remaining": 47,
-    "running": 0,
-    "review": 2,
+    "completed": 3,
+    "remaining": 46,
+    "running": 9,
+    "review": 1,
     "blocked": 3,
-    "unassigned": 42
+    "unassigned": 33
   },
   "tasks": [
-    {
-      "id": "T052",
-      "title": "Bundle the web client's typefaces and set reading sizes",
-      "dep": [],
-      "status": "ready"
-    },
     {
       "id": "T054",
       "title": "Explore: install, second profile, sign-in and identifier of each agent tool",
@@ -178,7 +172,7 @@
         "T053"
       ],
       "lane": "hyper-web-ops",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T063",
@@ -187,7 +181,7 @@
         "T053"
       ],
       "lane": "hyper-web-ops",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T064",
@@ -231,7 +225,7 @@
         "T053"
       ],
       "lane": "hyper-rights",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T069",
@@ -240,7 +234,7 @@
         "T068"
       ],
       "lane": "hyper-rights",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T070",
@@ -249,7 +243,7 @@
         "T100"
       ],
       "lane": "hyper-rights",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T071",
@@ -258,7 +252,7 @@
         "T053"
       ],
       "lane": "hyper-web-ops",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T072",
@@ -267,7 +261,7 @@
         "T070"
       ],
       "lane": "hyper-rights",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T073",
@@ -336,7 +330,7 @@
         "T053"
       ],
       "lane": "hyper-web-ops",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T081",
@@ -506,7 +500,7 @@
         "T069"
       ],
       "lane": "hyper-rights",
-      "status": "todo"
+      "status": "doing"
     }
   ],
   "attempts": [
@@ -531,6 +525,8 @@
       "submittedBase": "b508c0aac97cea91ff42941dcc8df931dba3f843",
       "submissionId": "f16523b5-0ef2-43bd-9ac9-b66153299287",
       "submittedAt": "2026-12-23T02:04:54.612Z",
+      "integratedCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
+      "integratedAt": "2026-12-23T02:06:38.818Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -637,6 +633,13 @@
           "startedAt": "2026-12-23T02:04:54.271Z",
           "finishedAt": "2026-12-23T02:04:54.452Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T02:06:24.890Z",
+          "finishedAt": "2026-12-23T02:06:38.571Z"
+        }
       ]
     },
     {
@@ -653,7 +656,7 @@
         "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-1",
         "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-2"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-23T01:40:52.649Z",
       "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
@@ -672,17 +675,30 @@
         "files": 7
       },
       "dispatch": {
-        "id": "c07a85d4-2a79-4b1c-b531-bf5258b5dfc8",
+        "id": "2d507b0d-4a14-4f23-af41-2f81d2ff8394",
         "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
-        "role": "worker",
-        "slot": 2,
-        "provider": "claude",
-        "model": "sonnet",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6-luna",
         "status": "finished",
-        "startedAt": "2026-12-23T02:04:44.953Z",
-        "finishedAt": "2026-12-23T02:04:56.853Z",
+        "startedAt": "2026-12-23T02:06:42.772Z",
+        "finishedAt": "2026-12-23T02:09:31.871Z",
         "error": null,
-        "summary": "조정자 지시대로 T052 result의 limits 문구 한 줄만 고쳤습니다. \"소유자 승인 전\" 표현을 빼고 조정자가 전한 사실을 적었습니다.\n\n- 소유자는 휴대폰과 데스크톱에서 읽기 좋은 오픈소스 서체를 요청했고, 선택은 GUSTA에 맡겼습니다.\n- 선택한 서체와 읽기 크기는 inbox `f1c2c2ab`에 기록돼 있어 나중에 테마로 바꿀 수 있습니다.\n- `decided` 항목은 통합을 막지 않습니다.\n\nspec lint는 통과했습니다. hyper 코드는 리뷰된 커밋 `7790e838` 이후 바뀌지 않아 앞의 검사 결과를 그대로 씁니다. 다시 제출과 통합은 호스트와 조정자에게 넘깁니다."
+        "summary": "T052’s implementation satisfies the reviewed acceptance and SSOT. The prior task check applies because the Hyper files match that tested candidate; the coordinator decision resolves the remaining choice. Final verification stays with the coordinator host."
+      },
+      "review": {
+        "id": "7f111026-7457-424c-bece-64ae4728518d",
+        "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T052’s implementation satisfies the reviewed acceptance and SSOT. The prior task check applies because the Hyper files match that tested candidate; the coordinator decision resolves the remaining choice. Final verification stays with the coordinator host.",
+        "findings": [],
+        "commit": "0cdf5adc4cf661fdc244e51df445fdd929407763",
+        "baseCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
+        "submissionId": "db34d3dc-07b8-480d-b696-b82828f8350a",
+        "createdAt": "2026-12-23T02:06:42.486Z",
+        "finishedAt": "2026-12-23T02:09:31.861Z"
       },
       "reviewHistory": [
         {
@@ -1100,6 +1116,80 @@
           "finishedAt": "2026-12-23T02:05:24.514Z"
         }
       ]
+    },
+    {
+      "id": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "group": "owncloud",
+      "taskId": "T069",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "lane": "hyper-rights",
+      "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-1",
+      "contributors": [
+        "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-1"
+      ],
+      "status": "doing",
+      "reason": null,
+      "createdAt": "2026-12-23T02:06:41.084Z",
+      "startCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
+      "dispatch": {
+        "id": "a54968c0-f4c3-4613-a47b-f3181f6f6729",
+        "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-23T02:09:15.096Z"
+      },
+      "steps": [
+        {
+          "taskId": "T068",
+          "commit": "c49b92d94c3299a435a79ec582228b61247bcf07",
+          "at": "2026-12-23T02:09:14.954Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T02:09:14.709Z",
+              "finishedAt": "2026-12-23T02:09:14.867Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "group": "owncloud",
+      "taskId": "T062",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "lane": "hyper-web-ops",
+      "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-2",
+      "contributors": [
+        "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-23T02:06:41.759Z",
+      "startCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
+      "dispatch": {
+        "id": "1e68864c-8692-421c-b0e0-32af2c0c46c1",
+        "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "startedAt": "2026-12-23T02:06:42.319Z"
+      }
     }
   ],
   "history": [
@@ -5867,6 +5957,581 @@
       "group": "owncloud",
       "attemptId": "14576f57-853f-480c-97f3-ee10a52a35ec",
       "taskId": "T053",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 194,
+      "at": "2026-12-23T02:06:38.701Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "14576f57-853f-480c-97f3-ee10a52a35ec",
+      "taskId": "T053",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T02:06:24.890Z",
+            "finishedAt": "2026-12-23T02:06:38.571Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 195,
+      "at": "2026-12-23T02:06:38.818Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "14576f57-853f-480c-97f3-ee10a52a35ec",
+      "taskId": "T053",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
+        "integratedAt": "2026-12-23T02:06:38.818Z"
+      }
+    },
+    {
+      "sequence": 196,
+      "at": "2026-12-23T02:06:41.084Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T068",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+        "group": "owncloud",
+        "taskId": "T068",
+        "tasks": [
+          "T068",
+          "T069",
+          "T100",
+          "T070",
+          "T072"
+        ],
+        "lane": "hyper-rights",
+        "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-1",
+        "contributors": [
+          "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T02:06:41.084Z",
+        "startCommit": "99ebb222fe94f389151913c53430acf20ff6e146"
+      }
+    },
+    {
+      "sequence": 197,
+      "at": "2026-12-23T02:06:41.478Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T068",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 198,
+      "at": "2026-12-23T02:06:41.675Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T068",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "19a79e72-1401-4657-b816-c14a107d982a",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T02:06:41.675Z"
+        }
+      }
+    },
+    {
+      "sequence": 199,
+      "at": "2026-12-23T02:06:41.692Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T068",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "19a79e72-1401-4657-b816-c14a107d982a",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T02:06:41.675Z"
+        }
+      }
+    },
+    {
+      "sequence": 200,
+      "at": "2026-12-23T02:06:41.759Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T062",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+        "group": "owncloud",
+        "taskId": "T062",
+        "tasks": [
+          "T062",
+          "T063",
+          "T071",
+          "T080"
+        ],
+        "lane": "hyper-web-ops",
+        "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-2",
+        "contributors": [
+          "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T02:06:41.759Z",
+        "startCommit": "99ebb222fe94f389151913c53430acf20ff6e146"
+      }
+    },
+    {
+      "sequence": 201,
+      "at": "2026-12-23T02:06:42.142Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T062",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 202,
+      "at": "2026-12-23T02:06:42.319Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T062",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1e68864c-8692-421c-b0e0-32af2c0c46c1",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T02:06:42.319Z"
+        }
+      }
+    },
+    {
+      "sequence": 203,
+      "at": "2026-12-23T02:06:42.338Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T062",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1e68864c-8692-421c-b0e0-32af2c0c46c1",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T02:06:42.319Z"
+        }
+      }
+    },
+    {
+      "sequence": 204,
+      "at": "2026-12-23T02:06:42.486Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "7f111026-7457-424c-bece-64ae4728518d",
+          "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/reviewer-1",
+          "status": "reviewing",
+          "commit": "0cdf5adc4cf661fdc244e51df445fdd929407763",
+          "baseCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
+          "submissionId": "db34d3dc-07b8-480d-b696-b82828f8350a",
+          "createdAt": "2026-12-23T02:06:42.486Z"
+        }
+      }
+    },
+    {
+      "sequence": 205,
+      "at": "2026-12-23T02:06:42.772Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2d507b0d-4a14-4f23-af41-2f81d2ff8394",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6-luna",
+          "status": "starting",
+          "startedAt": "2026-12-23T02:06:42.772Z"
+        }
+      }
+    },
+    {
+      "sequence": 206,
+      "at": "2026-12-23T02:06:42.787Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2d507b0d-4a14-4f23-af41-2f81d2ff8394",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6-luna",
+          "status": "running",
+          "startedAt": "2026-12-23T02:06:42.772Z"
+        }
+      }
+    },
+    {
+      "sequence": 207,
+      "at": "2026-12-23T02:09:14.431Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T068",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 208,
+      "at": "2026-12-23T02:09:14.596Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T068",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 209,
+      "at": "2026-12-23T02:09:14.623Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T068",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 210,
+      "at": "2026-12-23T02:09:14.960Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T069",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T069",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T068",
+            "commit": "c49b92d94c3299a435a79ec582228b61247bcf07",
+            "at": "2026-12-23T02:09:14.954Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T02:09:14.709Z",
+                "finishedAt": "2026-12-23T02:09:14.867Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 211,
+      "at": "2026-12-23T02:09:14.970Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T069",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "19a79e72-1401-4657-b816-c14a107d982a",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T02:06:41.675Z",
+          "finishedAt": "2026-12-23T02:09:14.970Z",
+          "error": null,
+          "summary": "T068을 구현했습니다. 프로젝트의 권한 요청을 서버에 저장하고, 소유자가 방에서 한 번 허용·항상 허용·거절로 답할 수 있습니다. 항상 허용 목록은 프로젝트별로 기억하고 거둘 수 있습니다.\n\n- `src/hyper-rights.mjs`(새 파일): 요청·답·철회·목록·`settled`·`settle`과 세 라우트. 상태 파일은 0600이고, 저장에 성공한 변경만 반영합니다. 끝난 요청은 프로젝트마다 50개까지 보관합니다.\n- `src/hyper-rooms.mjs`: `rooms.flag(id, 'rights', boolean)`을 더했습니다. 대기 중인 요청이 있으면 방은 `question`이 되고, 요청이 없어지면 원래 상태로 돌아갑니다.\n- `src/hyper-notices.mjs`: 대기를 시작한 요청만 로비 알림을 한 번 올립니다.\n\n검사: `vibe check --tier task`로 lint와 rights·rooms·notices·server 테스트 48개가 통과했습니다. 전체 스위트와 `npm run check`는 돌리지 않았고 최종 관문에 넘깁니다.\n\n알아 둘 점:\n- run이 방을 잠근 동안에도 대기 중인 요청이 있으면 `question`으로 보입니다(HYPER-18). 메시지 전송은 여전히 거절됩니다.\n- 항상 허용을 거둘 때는 이벤트가 없어, 열려 있는 다른 기기에는 다음 로드 때 반영됩니다.\n- 프로젝트를 제거해도 요청과 항상 허용 목록은 남아, 같은 경로에 다시 추가한 프로젝트에 적용됩니다.\n- 프로젝트별 대기 요청 수에는 제한이 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 212,
+      "at": "2026-12-23T02:09:15.096Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T069",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a54968c0-f4c3-4613-a47b-f3181f6f6729",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T02:09:15.096Z"
+        }
+      }
+    },
+    {
+      "sequence": 213,
+      "at": "2026-12-23T02:09:15.120Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T069",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a54968c0-f4c3-4613-a47b-f3181f6f6729",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T02:09:15.096Z"
+        }
+      }
+    },
+    {
+      "sequence": 214,
+      "at": "2026-12-23T02:09:31.861Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "7f111026-7457-424c-bece-64ae4728518d",
+          "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T052’s implementation satisfies the reviewed acceptance and SSOT. The prior task check applies because the Hyper files match that tested candidate; the coordinator decision resolves the remaining choice. Final verification stays with the coordinator host.",
+          "findings": [],
+          "commit": "0cdf5adc4cf661fdc244e51df445fdd929407763",
+          "baseCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
+          "submissionId": "db34d3dc-07b8-480d-b696-b82828f8350a",
+          "createdAt": "2026-12-23T02:06:42.486Z",
+          "finishedAt": "2026-12-23T02:09:31.861Z"
+        }
+      }
+    },
+    {
+      "sequence": 215,
+      "at": "2026-12-23T02:09:31.871Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "2d507b0d-4a14-4f23-af41-2f81d2ff8394",
+          "runner": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6-luna",
+          "status": "finished",
+          "startedAt": "2026-12-23T02:06:42.772Z",
+          "finishedAt": "2026-12-23T02:09:31.871Z",
+          "error": null,
+          "summary": "T052’s implementation satisfies the reviewed acceptance and SSOT. The prior task check applies because the Hyper files match that tested candidate; the coordinator decision resolves the remaining choice. Final verification stays with the coordinator host."
+        }
+      }
+    },
+    {
+      "sequence": 216,
+      "at": "2026-12-23T02:09:31.899Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
