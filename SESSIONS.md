@@ -154,6 +154,7 @@ gusta-kind: sessions
 - 261223 suggest T137: T137 touches와 T136 touches가 모델 선택 값을 나르는 파일을 빠뜨렸다: VS Code는 vscode/chat/host.cjs(setup 결과·saveSetup 프레임이 models·model을 버린다)와 view/setup.js, 웹은 hyper/src/app/store.ts(saveSetup 프레임)와 chat/reduce.ts(타입). 착수 전에 touches를 넓힌다. 필드 계약은 T135 result.
 - 261223 decided ARCH-13: 턴 진행 중 보낸 슬래시 명령(/gusta-yammy·/share 포함) 처리 → 선택: 대기시키지 않고 이유를 알림으로 말하며 거절, 일반 메시지만 대기한다. 승인 대기 중인 제안이 있으면 대기 메시지는 결정 뒤에 전달한다(T125). 대안: 명령만 따로 순서대로 실행. 이유: 대기 메시지는 한 메시지로 합쳐 전달하므로 합치면 명령으로 인식되지 않는다.
 - 261223 decided ARCH-13: 실행 중 열린 제안 처리 → 선택: 승인만 거절하고 취소는 받는다. Stop이 실패한 실행에도 띠 닫기를 허용하며 run 프레임에 stopFailed로 알린다. 턴 중 새 실행이 보고되면 기존 실행이 끝났는지 다시 읽고, 아직 실행 중이면 기존 것을 유지하고 알린다(T126). 대안: 취소도 거절. 이유: 열린 제안은 모든 메시지를 막아 대화가 다시 잠긴다.
+- 261223 decided HYPER-23: T128: 중지가 흐린 이유를 어디에 보이나 → 도구 줄 가운데 한 줄에 "중지할 응답이 없습니다", 음성 상태·음성 불가 이유가 있을 때는 그것이 우선하고 중지 이유는 버튼 설명(스크린리더)으로만 남긴다 (alt: 이유를 화면에 보이지 않고 접근성 설명만 | 누를 때만 표시). 이유: HYPER-23이 꺼진 이유를 그 줄에 두고 줄은 하나다
 
 ## unlanded
 | id | tag | branch | commit | at |
