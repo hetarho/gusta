@@ -164,6 +164,7 @@ gusta-kind: sessions
 
 ## log
 - 261223 gusta-update-ssot HYPER start
+- 261223 gusta-update-ssot HYPER start
 - 261223 T136 done
 - 261223 T132 done
 - 261223 T131 done
@@ -182,4 +183,3 @@ gusta-kind: sessions
 - 261223 T123 done
 - 261223 gusta-update-ssot ARCH r19 HYPER r10 + gusta-create-task T123-T137 (request hyper4)
 - 261223 T122 done
-- 261223 T121 done
