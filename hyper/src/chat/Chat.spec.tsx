@@ -5,6 +5,7 @@ import { App } from '../App';
 import { createStore } from '../app/store';
 import { HttpError, type HyperEvent, type RoomState, type Transport } from '../api/transport';
 import type { ChatFrame } from './reduce';
+import { mount } from '../test/harness';
 
 const project = { id: 'sample', name: 'Sample project' };
 
@@ -36,6 +37,7 @@ async function renderApp(test: (app: {
         : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
           : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T,
     post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   });
   const initialHistory = window.history.state;
@@ -298,4 +300,67 @@ it('shows turn activity and timing during a quiet tool call', async () => {
     await frame({ type: 'answer', text: 'Finished' });
     expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
   });
+});
+
+it('shows the version and labels the new lobby notices with where each leads', async () => {
+  await renderApp(async ({ host, store, emit }) => {
+    await act(async () => store.navigate({ stream: 'lobby' }));
+    const notice = (id: number, kind: string, data: object = {}) => ({ id, stream: 'lobby', kind: 'notice' as const,
+      data: { project: null, kind, summary: kind, at: `2026-12-23T10:00:0${id % 10}Z`, ...data } });
+    await act(async () => {
+      emit(notice(31, 'rights', { project }));
+      emit(notice(32, 'sign-in', { links: { accounts: true } }));
+      emit(notice(33, 'screen-skipped'));
+      emit(notice(34, 'owner-returned'));
+    });
+    const cards = [...host.querySelectorAll('.notice-list article')].slice(0, 4);
+    expect(cards.map((card) => [...card.querySelectorAll('p')][0]!.textContent))
+      .toEqual(['Returned to the previous state', 'Screen left out', 'Sign-in required', 'Rights request']);
+    await act(async () => cards[3]!.querySelector('button')!.click());
+    expect(store.getState().view?.id).toBe('sample');
+    await act(async () => store.navigate({ stream: 'lobby' }));
+    const accounts = [...host.querySelectorAll<HTMLButtonElement>('.notice-list button')]
+      .find(({ textContent }) => textContent === 'Accounts')!;
+    await act(async () => accounts.click());
+    expect(store.getState().view?.screen).toBe('accounts');
+  });
+});
+
+it('says that a dev page is view only and disables every control that reaches a session', async () => {
+  const view = await mount({ answers: {
+    '/api/session': { paired: true, instance: 'dev' },
+    '/api/version': { running: '1.2.0', latest: '1.3.0' },
+    '/api/notices': [{ id: 1, project, kind: 'done', summary: 'Finished' }],
+    '/api/owner/screens': { screens: [{ id: 'status', title: 'Status', definition: {
+      format: 1, catalog: 1, id: 'status', title: 'Status', actions: { check: { request: 'Check' } },
+      parts: [{ id: 'root', part: 'button', label: 'Check', action: 'check' }],
+    } }] },
+  } });
+  const disabled = (selector: string) => [...view.host.querySelectorAll(selector)].map((element) => element.matches(':disabled'));
+  try {
+    expect(view.host.querySelector('.banner')!.textContent).toContain('keep or drop');
+    await view.open({ stream: 'room:sample', id: 'sample' });
+    await view.frame({ type: 'answer', text: 'Choose', approval: { id: 'a1', action: 'Deploy' } });
+    await view.frame({ type: 'questions', questions: [{ text: 'Which?', options: [{ label: 'One' }] }] });
+    const controls = disabled('.chat-card button, .composer button, .composer textarea');
+    expect(controls.length).toBeGreaterThanOrEqual(6);
+    expect(controls).not.toContain(false);
+    await view.click('One');
+    expect(view.store.getState().drafts['room:sample']).toBeUndefined();
+    await view.frame({ type: 'run', state: 'working' });
+    expect(disabled('.run-band button')).toEqual([true]);
+
+    await view.open({ stream: 'lobby' });
+    await view.frame({ type: 'start', text: 'Request' }, 'lobby');
+    const lobby = [...view.host.querySelectorAll('h1')].find(({ textContent }) => textContent === 'Lobby')!.closest('.conversation')!;
+    expect(lobby.querySelector('.conversation-heading')!.textContent).toContain('GUSTA 1.2.0 · 1.3.0 is available');
+    expect(lobby.querySelector('.composer button')!.matches(':disabled')).toBe(true);
+    expect(lobby.querySelector('.notice-list button')!.matches(':disabled')).toBe(false);
+
+    await view.open({ stream: 'screen:status', screen: 'owner', screenId: 'status' });
+    expect(view.button('Check')!.disabled).toBe(true);
+    expect(view.post).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+  }
 });

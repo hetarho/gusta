@@ -34,9 +34,15 @@ const worksOf = value => Array.isArray(value?.works) && value.works.length <= wo
 
 // A turn has its own private directory on the project machine. The coordinator writes plan.json
 // and setting.json, its CLI commands yammy.json and runs.json. Simultaneous checks each own one other file.
-export async function watchTurn({ root, env, signal, notify, interval = 1000 }) {
+// `launcher` starts the coordinator as another user, who gets the directory for the turn.
+export async function watchTurn({ root, env, signal, notify, launcher, interval = 1000 }) {
   const guard = await agentGuard(root, env)
   const directory = await mkdtemp(path.join(tmpdir(), 'gusta-turn-'))
+  const discard = async () => {
+    await launcher?.take(directory)
+    await rm(directory, { recursive: true, force: true }).catch(() => {})
+  }
+  try { await launcher?.give(directory) } catch (error) { await discard(); throw error }
   let closed = false, pending, last = turnProgress()
   async function poll() {
     const entries = await readdir(directory)
@@ -84,10 +90,13 @@ export async function watchTurn({ root, env, signal, notify, interval = 1000 }) 
       clearInterval(timer)
       closed = true
       await pending
-      await rm(directory, { recursive: true, force: true }).catch(() => {})
+      await discard()
     },
   }
 }
+
+// The directory itself is closed to others. Its group is the server's when the two run as different users.
+const REPORT_MODE = 0o640
 
 function turnDirectory(env) {
   const directory = env.GUSTA_CHAT_PROGRESS
@@ -101,7 +110,7 @@ export function turnReporter(kind, env = process.env) {
   if (!directory) return
   const file = path.join(directory, kind + '-' + randomUUID() + '.json')
   let fd
-  try { fd = openSync(file, 'wx', 0o600) } catch { return }
+  try { fd = openSync(file, 'wx', REPORT_MODE) } catch { return }
   return {
     update(data) {
       try {
@@ -121,7 +130,7 @@ export function turnReporter(kind, env = process.env) {
 async function keep(directory, name, value) {
   const draft = path.join(directory, randomUUID() + '.tmp')
   try {
-    await writeFile(draft, JSON.stringify(value), { flag: 'wx', mode: 0o600 })
+    await writeFile(draft, JSON.stringify(value), { flag: 'wx', mode: REPORT_MODE })
     await rename(draft, path.join(directory, name))
   } catch { await rm(draft, { force: true }).catch(() => {}) }
 }

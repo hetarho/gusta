@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { openConversation } from '../src/conversations.mjs'
+import { editorChat } from '../src/editor-chat.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
-import { projectId, SERVICES } from '../src/hyper-contract.mjs'
+import { PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import * as noticesModule from '../src/hyper-notices.mjs'
+import * as rightsModule from '../src/hyper-rights.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
+import { projectAccess } from '../src/hyper-users.mjs'
+import { cliCoordinator } from '../src/tui-coordinator.mjs'
+import { refusedGit } from './helpers/project-user.mjs'
 
 const { create, REPORT, routes } = roomsModule
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
-function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } = {}) {
+// The rooms run under this account, as in a declared development run. `projectAccess` replaces that.
+function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const root = path.join(base, 'app')
@@ -27,12 +35,13 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } 
   const journal = createJournal({ dir: path.join(base, 'events') })
   const log = [], received = [], engines = []
   const context = {
-    root: base, journal, settings: {}, clock: Date.now,
+    root: base, journal, settings: {}, clock: Date.now, controlUrl: 'http://127.0.0.1:4600',
     env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
     services: { projects: { list: async () => [{ id, name: 'app', root }] } },
     deps: {
+      projectAccess, sharedSignIns,
       installSkills: async options => { log.push(['install', options]) },
-      editorChat: async options => {
+      editorChat: engine ?? (async options => {
         log.push(['open', options])
         const engine = { emit: options.emit, disposed: false }
         engines.push(engine)
@@ -46,7 +55,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } 
           },
           dispose: () => { engine.disposed = true },
         }
-      },
+      }),
     },
   }
   const rooms = create(context)
@@ -73,7 +82,8 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
 
   assert.equal(log.length, 1)
   const { targetRoot, provider, access, env } = log[0][1]
-  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1' } })
+  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600' } })
+  assert.equal(rooms.projectOfToken(env[PROJECT_ENV.token]), id)
 })
 
 test('unknown rooms and frames the client may not send are refused', async t => {
@@ -140,6 +150,33 @@ test('an approval still waits after the questions beside it are answered', async
   assert.equal(received.length, 1)
 })
 
+test('a waiting rights request needs an answer in every state of the room and gives that state back', async t => {
+  const { id, rooms, received, log, states, emit } = setup(t)
+  await rooms.flag(id, 'rights', true)
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '' }])
+  assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'question', status: '' })
+  assert.deepEqual([received, log], [[], []])
+  // The owner can still write, and seeing the room answers nothing.
+  assert.equal((await rooms.receive(id, { type: 'send', text: 'hi' })).state, 'question')
+  const steps = [
+    [{ type: 'progress', text: 'x' }, 'working'],
+    [{ type: 'answer', approval: null }, 'idle'],
+    [{ type: 'run', state: 'working', status: null }, 'locked'],
+    [{ type: 'fatal', text: 'gone' }, 'stopped'],
+  ]
+  for (const [frame, state] of steps) {
+    emit(frame)
+    assert.equal(rooms.state(id), 'question', frame.type)
+    await rooms.flag(id, 'rights', false)
+    assert.equal(rooms.state(id), state)
+    await rooms.flag(id, 'rights', true)
+  }
+  assert.deepEqual(states(), ['question', ...steps.flatMap(([, state]) => [state, 'question'])])
+  await rooms.close(id)
+  assert.equal(rooms.state(id), 'question')
+  await rooms.flag('nope', 'rights', true)
+})
+
 test('a restarted server opens the conversation the room had', async t => {
   const { id, rooms, context, log } = setup(t)
   await rooms.receive(id, { type: 'models' })
@@ -152,6 +189,88 @@ test('a restarted server opens the conversation the room had', async t => {
   assert.equal(statSync(file).mode & 0o777, 0o600)
   writeFileSync(file, '{')
   create(context).dispose()
+})
+
+test('a project keeps its tokens over restarts until it is removed, and only digests are stored', async t => {
+  const { id, context, rooms, log } = setup(t)
+  const file = path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/project-tokens.json')
+  const token = () => log.at(-1)[1].env[PROJECT_ENV.token]
+  const open = service => service.receive(id, { type: 'models' })
+  const restart = async () => { const again = create(context); t.after(() => again.dispose()); await open(again); return again }
+  await open(rooms)
+  const first = token()
+  assert.match(first, /^[\w-]{43}$/)
+  // A second session of the same server gets the same token.
+  log.at(-1)[1].emit({ type: 'fatal', text: 'x' })
+  await open(rooms)
+  assert.deepEqual([log.length, token()], [2, first])
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  for (const wrong of ['', 'x', first.slice(1), readFileSync(file, 'utf8').match(/[\da-f]{64}/)[0]]) assert.equal(rooms.projectOfToken(wrong), undefined)
+
+  rooms.dispose()
+  let again = await restart()
+  assert.notEqual(token(), first)
+  assert.deepEqual([first, token()].map(again.projectOfToken), [id, id])
+  assert.ok(![first, token()].some(value => readFileSync(file, 'utf8').includes(value)))
+  const second = token()
+  // A run that outlived many servers keeps its channel.
+  for (let count = 0; count < 30; count += 1) again = await restart()
+  assert.deepEqual([first, second].map(again.projectOfToken), [id, id])
+
+  const last = token()
+  await again.close(id)
+  assert.deepEqual([first, second, last].map(again.projectOfToken), [undefined, undefined, undefined])
+  assert.equal(create(context).projectOfToken(last), undefined)
+  // Added again, the project gets a new token.
+  await open(again)
+  assert.notEqual(token(), last)
+  assert.equal(again.projectOfToken(token()), id)
+})
+
+test('a room that is closed before its engine opens gets no token', async t => {
+  const { id, rooms, context, log } = setup(t, { skills: false })
+  let release
+  context.deps.installSkills = () => new Promise(resolve => { release = resolve })
+  const service = create(context)
+  t.after(() => service.dispose())
+  const pending = service.receive(id, { type: 'models' })
+  while (!release) await new Promise(resolve => setImmediate(resolve))
+  await service.close(id)
+  release()
+  await assert.rejects(pending, { statusCode: 409 })
+  assert.deepEqual([log, readdirSync(context.root).includes('state')], [[], false])
+})
+
+test('behind the real server the token is in the session alone', { timeout: 10000 }, async t => {
+  const { id, context, log } = setup(t)
+  const env = { XDG_STATE_HOME: context.env.XDG_STATE_HOME }, logs = []
+  const modules = {
+    [SERVICES.projects]: { create: () => ({ ...context.services.projects, find: async () => (await context.services.projects.list())[0] }) },
+    [SERVICES.rooms]: roomsModule, [SERVICES.notices]: noticesModule, [SERVICES.rights]: rightsModule,
+  }
+  const server = await createHyperServer({
+    env, root: context.root, settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    deps: { ...context.deps, loadModule: async specifier => modules[specifier] ?? null, log: text => logs.push(text) },
+  })
+  t.after(() => server.close())
+  const { rooms, notices } = server.context.services
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const session = log[0][1].env, token = session[PROJECT_ENV.token]
+  assert.equal(session[PROJECT_ENV.control], `http://127.0.0.1:${server.control.port}`)
+  const call = async (query = '', options = {}) => {
+    const response = await fetch(`${session[PROJECT_ENV.control]}/project/rights${query}`, { ...options, headers: { 'x-gusta-project': token, 'content-type': 'application/json' } })
+    return { status: response.status, body: await response.json() }
+  }
+  const asked = await call('', { method: 'POST', body: JSON.stringify({ project: 'other', kind: 'containers', reason: 'why' }) })
+  assert.deepEqual([asked.status, asked.body.project, asked.body.state], [200, id, 'waiting'])
+  assert.deepEqual(await call(`?id=${asked.body.id}`), asked)
+  assert.equal((await call('?id=nope')).status, 404)
+
+  assert.equal((await notices.list()).length, 1)
+  const files = readdirSync(context.env.XDG_STATE_HOME, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath ?? entry.path, entry.name))
+  assert.ok(files.includes(serverFile(env)) && files.some(file => file.endsWith('.jsonl')) && files.some(file => file.endsWith('project-tokens.json')))
+  for (const file of files) assert.ok(!readFileSync(file, 'utf8').includes(token), file)
+  assert.ok(!logs.join('').includes(token))
 })
 
 test('a room with a stored run opens again, unless the rooms are closed meanwhile', async t => {
@@ -187,6 +306,22 @@ test('two messages at once start one turn', async t => {
   const results = await Promise.all([rooms.send(id, 'a'), rooms.send(id, 'b')])
   assert.deepEqual(results.map(({ ok }) => ok), [true, false])
   assert.deepEqual([received.length, log.length], [1, 1])
+})
+
+test('only a turn the owner stopped is marked as stopped', async t => {
+  const { id, rooms, frames, emit } = setup(t)
+  const turn = async stop => {
+    await rooms.receive(id, { type: 'send', text: 'hi' })
+    if (stop) await rooms.receive(id, { type: stop })
+    emit({ type: 'answer', text: 'x', error: true })
+  }
+  await turn('interrupt')
+  await turn()
+  await turn('stopRun')
+  // A Stop with no turn going marks no later one.
+  await rooms.receive(id, { type: 'interrupt' })
+  await turn()
+  assert.deepEqual(frames().filter(({ type }) => type === 'answer').map(({ stopped }) => stopped), [true, undefined, true, undefined])
 })
 
 test('missing coordinator skills are installed before the engine opens', async t => {
@@ -279,4 +414,97 @@ test('a paired device reads a report of the project and nothing else', { timeout
   rmSync(reports, { recursive: true })
   symlinkSync(path.join(root, 'spec'), reports)
   assert.equal((await read('PRIVATE.md', headers)).status, 400)
+})
+
+// The project user of a server with the two users. No command runs.
+function projectUser(t, answers = {}) {
+  const shared = mkdtempSync(path.join(os.tmpdir(), 'gusta-shared-'))
+  t.after(() => rmSync(shared, { recursive: true, force: true }))
+  for (const name of ['work', 'profiles/claude-default', 'profiles/codex-default']) mkdirSync(path.join(shared, name), { recursive: true })
+  const invoked = []
+  const users = {
+    project: { uid: process.getuid?.(), home: '/home/gusta-work' }, path: async () => '/usr/bin',
+    admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
+    invoke: async (module, name, ...args) => { invoked.push([module, name, ...args]); return answers[name] },
+  }
+  return { invoked, options: { projectAccess: async () => users, sharedSignIns: { base: shared } } }
+}
+
+test('with the two users a room starts its coordinator as the project user and works in the project through it', { skip: process.platform === 'win32' }, async t => {
+  const { invoked, options } = projectUser(t, { runState: { working: false } })
+  const { id, root, rooms, log } = setup(t, { skills: false, ...options })
+  await rooms.receive(id, { type: 'models' })
+  assert.deepEqual(invoked, [['./installer.mjs', 'installSkills', { targetRoot: root, agents: ['claude'] }]])
+  assert.equal(log.length, 1, 'the server installs nothing itself')
+  const { launcher, env, deps, limitsDirectory } = log[0][1]
+  assert.ok(!limitsDirectory.startsWith(root + path.sep))
+
+  const spawned = []
+  const spawn = (command, args) => { spawned.push([command, ...args]); throw new Error('no process in this test') }
+  await assert.rejects(cliCoordinator({ root, provider: 'claude', instructions: 'Role.', env, launcher, spawn, progress() {}, user: 'gusta' }).ask('hi', undefined, new AbortController().signal), /no process/)
+  assert.deepEqual(spawned[0].slice(0, 3), ['sudo', '-n', 'systemd-run'])
+  assert.ok(spawned[0].includes('--uid=gusta-work') && spawned[0].includes(`--working-directory=${root}`))
+  assert.ok(!spawned[0].join(' ').includes(env[PROJECT_ENV.token]))
+
+  assert.deepEqual(await deps.runState({ root, tag: 'run01', works: [] }), { working: false })
+  await deps.runSummary({ root, tag: 'run01', works: [], env })
+  assert.deepEqual(invoked.slice(1), [['./chat-yammy.mjs', 'runState', { root, tag: 'run01', works: [] }], ['./chat-yammy.mjs', 'runSummary', { root, tag: 'run01', works: [] }]])
+})
+
+test('a project room offers no tool whose sign-in the lobby keeps', { skip: process.platform === 'win32' }, async t => {
+  const agy = setup(t, { orchestrator: 'agy', ...projectUser(t).options })
+  await assert.rejects(agy.rooms.receive(agy.id, { type: 'models' }), /agy works only in the lobby.*claude or codex/)
+  assert.deepEqual(agy.log, [])
+  const unset = setup(t, { orchestrator: 'off', ...projectUser(t).options })
+  writeFileSync(path.join(unset.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- agents: agy,claude\n')
+  await unset.rooms.receive(unset.id, { type: 'models' })
+  assert.equal(unset.log[0][1].provider, 'claude')
+})
+
+test('without the two users a room starts under the caller elsewhere and in a declared development run only', async t => {
+  const call = async () => ({ code: 2, stdout: '', stderr: '' }) // This machine knows neither account.
+  const started = async (platform, dev) => {
+    const { id, rooms, log } = setup(t, { projectAccess: ({ env }) => projectAccess({ env: { ...env, ...dev }, platform, uid: 1000, call }) })
+    await rooms.receive(id, { type: 'models' }).catch(error => assert.match(error.message, /No project session starts.*Run gusta hyper/))
+    return log.filter(([what, options]) => what === 'open' && !options.launcher).length
+  }
+  const dev = { GUSTA_HYPER_DEV: '1' }
+  assert.deepEqual([await started('darwin'), await started('linux', dev), await started('linux')], [1, 1, 0])
+})
+
+test('a report the server may not open is read as the project user', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async t => {
+  const { invoked, options } = projectUser(t, { readReport: 'private' })
+  const { id, root, rooms } = setup(t, options)
+  mkdirSync(path.join(root, 'spec/reports'))
+  writeFileSync(path.join(root, 'spec/reports/open.md'), 'shared')
+  writeFileSync(path.join(root, 'spec/reports/closed.md'), 'x', { mode: 0o000 })
+  assert.deepEqual([(await rooms.report(id, 'open.md')).text, (await rooms.report(id, 'closed.md')).text], ['shared', 'private'])
+  assert.deepEqual(invoked, [['./hyper-rooms.mjs', 'readReport', root, 'closed.md']])
+})
+
+test('the real engine starts the coordinator through systemd-run and runs no tool and no Git of its own in the project', { skip: process.platform !== 'linux' }, async t => {
+  const { id, root, context, rooms, frames } = setup(t, { ...projectUser(t).options, engine: editorChat })
+  execFileSync('git', ['init', '-q', root])
+  const received = refusedGit(t)
+  context.env.PATH = process.env.PATH
+  const until = async type => {
+    for (let n = 0; n < 400; n++) {
+      const frame = frames().find(frame => frame.type === type)
+      if (frame) return frame
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    assert.fail(`no ${type} frame: ${JSON.stringify(frames())}`)
+  }
+  await rooms.receive(id, { type: 'send', text: 'hello' })
+  assert.equal((await until('answer')).text, 'hi')
+  const session = received().find(line => line.startsWith('sudo -n systemd-run '))
+  assert.match(session, new RegExp(`--uid=gusta-work .*--working-directory=${root} .*/usr/bin/env claude --print`))
+  await rooms.receive(id, { type: 'models' })
+  await until('models')
+  await rooms.receive(id, { type: 'setup', request: 1 })
+  assert.ok((await until('setup')).result)
+  const tools = received().filter(line => /^(claude|codex|agy) in /.test(line))
+  assert.ok(tools.length)
+  assert.deepEqual([...new Set(tools.map(line => line.split(' in ')[1]))], [path.join(context.env.XDG_STATE_HOME, 'gusta/hyper')])
+  assert.ok(received().some(line => line.startsWith(`sudo -n -H -u gusta-work -- env LC_ALL=C GIT_OPTIONAL_LOCKS=0 git -C ${root} rev-parse`)))
 })

@@ -107,12 +107,12 @@ function refuseSocket(socket, status, text) {
 
 /**
  * @param {object} options
+ * @param {object} options.settings its `hyper-preview-base` may be a getter; `rebind` follows a change
  * @param {{route: (label: string) => {id: string, port: number} | undefined, touch: (id: string) => void}} options.previews
  */
 export function createPreviewServer({ previews, settings, deps = {} }) {
-  const hosts = previewHosts(settings)
-  const base = publicBase(settings)
-  const proto = base ? 'https' : 'http'
+  // `settings` is read at each use: the public base can change while the listener runs.
+  const proto = () => publicBase(settings) ? 'https' : 'http'
   const live = new Map() // preview id -> open responses and tunnels
 
   function track(id, stream) {
@@ -128,7 +128,7 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
     if (!req.url.startsWith('/') || reserved(req.url)) return undefined
     const host = (req.headers.host ?? '').toLowerCase().replace(/:\d*$/, '').replace(/\.$/, '')
     const dot = host.indexOf('.')
-    return dot > 0 && hosts.includes(host.slice(dot + 1)) ? previews.route(host.slice(0, dot)) : undefined
+    return dot > 0 && previewHosts(settings).includes(host.slice(dot + 1)) ? previews.route(host.slice(0, dot)) : undefined
   }
 
   // One connection per request, so nothing a visitor sends can reach the next visitor's request.
@@ -139,7 +139,7 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
     if (!preview) return refuse(res, 404, NO_PREVIEW)
     previews.touch(preview.id)
     track(preview.id, res)
-    const upstream = connect(req, preview.port, requestHeaders(req, preview.port, proto))
+    const upstream = connect(req, preview.port, requestHeaders(req, preview.port, proto()))
     upstream.on('response', answer => {
       // A status such as 099 parses but cannot be sent on. Nor can every reason phrase, so it stays behind.
       try { res.writeHead(answer.statusCode, responseHeaders(answer, preview.port)) }
@@ -158,7 +158,7 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
     if (!preview) return refuseSocket(socket, 404, NO_PREVIEW)
     previews.touch(preview.id)
     track(preview.id, socket)
-    const headers = { ...requestHeaders(req, preview.port, proto), connection: 'Upgrade', upgrade: 'websocket' }
+    const headers = { ...requestHeaders(req, preview.port, proto()), connection: 'Upgrade', upgrade: 'websocket' }
     delete headers['content-length']
     delete headers['transfer-encoding']
     const upstream = connect(req, preview.port, headers)
@@ -185,34 +185,58 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
     upstream.end()
   }
 
-  const server = http.createServer(onRequest).on('upgrade', onUpgrade)
-  // Past the default count Node drops headers silently. The size limit still bounds a request.
-  server.maxHeadersCount = 0
+  let current // {server, host} that accepts visitors
+
+  // With a public base the owner's channel forwards to loopback.
+  async function bindHost() {
+    const host = publicBase(settings) ? LOOPBACK : (await (deps.lookup ?? lookup)(settings['hyper-bind'])).address
+    if (isIn(allInterfaces, host)) throw new SkillPackageError(`hyper-bind resolves to ${host}, which is every interface. Set one address: gusta config --global`)
+    return host
+  }
+
+  async function start(host, port) {
+    const server = http.createServer(onRequest).on('upgrade', onUpgrade)
+    // Past the default count Node drops headers silently. The size limit still bounds a request.
+    server.maxHeadersCount = 0
+    await new Promise((resolve, reject) => {
+      server.once('error', reject).listen(port, host, () => {
+        server.off('error', reject)
+        resolve()
+      })
+    })
+    return { server, host }
+  }
+
+  async function stop({ server }) {
+    const closed = new Promise(resolve => server.close(resolve))
+    dropAll()
+    server.closeAllConnections()
+    await closed
+  }
 
   // Ends what a visitor still has open on a preview that is closed.
   function drop(id) {
     for (const stream of live.get(id) ?? []) stream.destroy()
   }
+  const dropAll = () => { for (const id of [...live.keys()]) drop(id) }
 
   return {
     drop,
-    // Resolves to the port. With a public base the owner's channel forwards to loopback.
+    // Resolves to the port.
     async listen() {
-      const host = base ? LOOPBACK : (await (deps.lookup ?? lookup)(settings['hyper-bind'])).address
-      if (isIn(allInterfaces, host)) throw new SkillPackageError(`hyper-bind resolves to ${host}, which is every interface. Set one address: gusta config --global`)
-      await new Promise((resolve, reject) => {
-        server.once('error', reject).listen(Number(settings['hyper-preview-port']), host, () => {
-          server.off('error', reject)
-          resolve()
-        })
-      })
-      return server.address().port
+      current = await start(await bindHost(), Number(settings['hyper-preview-port']))
+      return current.server.address().port
     },
-    async close() {
-      const closed = new Promise(resolve => server.close(resolve))
-      for (const id of [...live.keys()]) drop(id)
-      server.closeAllConnections()
-      await closed
+    // After the public base changed: ends what visitors have open and moves to the address the base needs,
+    // on the same port. When that fails the listener stays where it is.
+    async rebind() {
+      dropAll()
+      const host = await bindHost()
+      if (host === current.host) return
+      const old = current
+      current = await start(host, old.server.address().port)
+      await stop(old)
     },
+    async close() { if (current) await stop(current) },
   }
 }

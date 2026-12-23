@@ -63,6 +63,22 @@ test('journal frames and service events produce notices without spawning', async
 })
 
 
+test('only a rights request that starts waiting posts a notice', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: 'now', stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const service = create({ journal, services: { projects: { find: async id => ({ id, name: 'A', root: '/project' }) } } })
+  const request = { id: 'r', project: 'a', kind: 'system-package', reason: '\r\nNeeds ffmpeg\r\nfor the tests' }
+  for (const state of ['waiting', 'allowed', 'done', 'failed', 'refused']) journal.append('room:a', 'rights', { ...request, state })
+  assert.deepEqual((await service.list()).map(({ data }) => data), [
+    { project: { id: 'a', name: 'A' }, kind: 'rights', summary: 'system-package: Needs ffmpeg', links: { room: '/rooms/a' }, at: 'now' },
+  ])
+  await service.dispose()
+})
+
 test('restores question snapshots and deduplicates run endings by choice', async () => {
   const events = [], listeners = new Set()
   const journal = {
@@ -128,6 +144,35 @@ test('empty reconnect snapshot clears stale questions and falling counts do not 
 })
 
 
+test('a sign-in from the accounts view or a removal ends the standing sign-in notice, also after a restart', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: 'now', stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  // No status and no usage ever shows a new sign-in here, so only the events end a rejection.
+  const context = { journal, services: { accounts: { signInState: async () => ({ loggedIn: null, usedAt: NaN }) } } }
+  const account = data => journal.append('system', 'accounts', data)
+  const reject = () => account({ signIn: { tool: 'codex', account: 'team', project: null } })
+  let service = create(context)
+  const count = async () => (await service.list()).filter(e => e.data.kind === 'sign-in').length
+  reject(); reject()
+  assert.equal(await count(), 1)
+  account({ signedIn: { tool: 'codex', account: 'team' } })
+  reject(); reject()
+  assert.equal(await count(), 2)
+  account({ removed: { tool: 'codex', label: 'team' } })
+  reject()
+  assert.equal(await count(), 3)
+  account({ signedIn: { tool: 'codex', account: 'team' } })
+  await service.dispose()
+  service = create(context)
+  reject()
+  assert.equal(await count(), 4)
+  await service.dispose()
+})
+
 // Real rooms, lobby and notices over one journal. `editorChat` replaces the engine; without it the real one
 // runs `claude` from the fixture, which fails the way the message asks for.
 function composed(t, { editorChat, resetsAt } = {}) {
@@ -147,7 +192,7 @@ process.exitCode = 1
 `, { mode: 0o755 })
   const project = { id: 'a', name: 'app', root }
   const context = {
-    root: base, settings: {}, clock: Date.now, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
+    root: base, settings: {}, clock: Date.now, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GUSTA_HYPER_DEV: '1' },
     journal: createJournal({ dir: path.join(base, 'events') }),
     services: { projects: { list: async () => [project], find: async id => id === 'a' ? project : undefined } },
     deps: { ...(editorChat && { editorChat }), readSetup: async () => ({ policy: { tools: ['claude'], switchAt: null }, tools: [{ tool: 'claude', available: true, usage: null }] }) },
@@ -172,10 +217,10 @@ test('an engine answer that reports a rejected sign-in posts a sign-in notice th
   await answer('room:a', () => rooms.send('a', 'expired'))
   await answer('lobby', () => lobby.receive({ type: 'send', text: 'expired' }))
   const posted = (await notices.list()).filter(({ data }) => data.kind === 'sign-in').map(({ data: { project, summary, links } }) => ({ project, summary, links }))
-  const summary = 'claude: default — sign in on the server'
+  const summary = 'claude: default — sign in again from the accounts view'
   assert.deepEqual(posted, [
-    { project: { id: 'a', name: 'app' }, summary, links: { room: '/rooms/a' } },
-    { project: null, summary, links: { room: null } },
+    { project: { id: 'a', name: 'app' }, summary, links: { room: '/rooms/a', accounts: true } },
+    { project: null, summary, links: { room: null, accounts: true } },
   ])
   assert.doesNotMatch(JSON.stringify(context.journal.since(0)), /private detail/)
 })

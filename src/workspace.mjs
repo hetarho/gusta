@@ -8,10 +8,21 @@ const execute = promisify(execFile)
 const gitEnv = () => ({ ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' })
 const SHOW_LIMIT = 4 * 1024 * 1024
 
+// Git refuses a folder of another user before it reads anything in it. On a hyper server the projects are the project
+// user's, who then runs the command (ARCH-18).
+async function asOwner(run, argv) {
+  try { return await run(argv) } catch (error) {
+    if (process.platform !== 'linux' || !String(error.stderr).includes('dubious ownership')) throw error
+    const { asProjectUser } = await import('./hyper-users.mjs')
+    const command = await asProjectUser(['env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', ...argv])
+    if (!command) throw error
+    return run(command)
+  }
+}
+
 export async function git(cwd, args, allowedCodes = []) {
   try {
-    const { stdout } = await execute('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: SHOW_LIMIT, env: gitEnv() })
-    return stdout
+    return await asOwner(async ([program, ...rest]) => (await execute(program, rest, { encoding: 'utf8', maxBuffer: SHOW_LIMIT, env: gitEnv() })).stdout, ['git', '-C', cwd, ...args])
   } catch (error) {
     if (allowedCodes.includes(error.code)) return null
     throw error
@@ -20,12 +31,12 @@ export async function git(cwd, args, allowedCodes = []) {
 
 // Git with `input` on stdin; stdout as bytes, since object sizes are byte counts.
 export function gitInput(cwd, args, input) {
-  return new Promise((resolve, reject) => {
-    const child = execFile('git', ['-C', cwd, ...args], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, env: gitEnv() },
-      (error, stdout) => error ? reject(error) : resolve(stdout))
+  return asOwner(([program, ...rest]) => new Promise((resolve, reject) => {
+    const child = execFile(program, rest, { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, env: gitEnv() },
+      (error, stdout, stderr) => error ? reject(Object.assign(error, { stderr })) : resolve(stdout))
     child.stdin.on('error', () => {})
     child.stdin.end(input)
-  })
+  }), ['git', '-C', cwd, ...args])
 }
 
 // `git cat-file --batch` output for `count` requests, in order: { type, size, content } for an

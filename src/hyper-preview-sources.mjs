@@ -1,6 +1,9 @@
 // How the commands that serve a screen reach the preview registry of a running hyper orchestrator.
+import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
-import { CONTRACT, projectId } from './hyper-contract.mjs'
+import { CONTRACT, PROJECT_ENV, projectId } from './hyper-contract.mjs'
+import { callProject } from './hyper-project-channel.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 
 const TIMEOUT_MS = 15_000
 const ROUTE = CONTRACT.localRoutes.preview
@@ -8,10 +11,23 @@ const ROUTE = CONTRACT.localRoutes.preview
 // A preview belongs to the project's main checkout, whichever worktree serves it.
 export const mainRoot = workspace => workspace.git.worktrees.find(tree => !tree.bare)?.path ?? workspace.git.root
 
-const send = (body, { env, path = ROUTE } = {}) => callLocal(path, body, { env, signal: AbortSignal.timeout(TIMEOUT_MS) })
+// The token names the project on the project route.
+const unnamed = body => Object.fromEntries(Object.entries(body).map(([step, { project, ...rest }]) => [step, rest]))
+
+// A project session uses its project channel only (ARCH-18). Any other caller uses the local route.
+async function send(body, { env = process.env, request, query = '' } = {}) {
+  const options = { env, request, signal: AbortSignal.timeout(TIMEOUT_MS) }
+  if (!env[PROJECT_ENV.token]) return callLocal(ROUTE + query, body, options)
+  try { return await callProject(CONTRACT.projectRoutes.preview, body && unnamed(body), options) }
+  catch (error) {
+    if (error.code !== 'ECONNREFUSED') throw error
+    const t = translator(await readUiLanguage())
+    throw Object.assign(new SkillPackageError(t('No hyper orchestrator answers on the project channel.', '프로젝트 채널에서 응답하는 hyper orchestrator가 없습니다.')), { code: 'HYPER_NOT_RUNNING' })
+  }
+}
 
 // Every open preview of the project. Throws when no hyper orchestrator runs.
-export const previewsOf = (root, options) => send(undefined, { ...options, path: `${ROUTE}?project=${projectId(root)}` })
+export const previewsOf = (root, options) => send(undefined, { ...options, query: `?project=${projectId(root)}` })
 
 // Registers a served screen and returns it with its `url`, or null when no hyper orchestrator runs.
 export async function announce({ root, kind, name, port, stop }, options) {

@@ -4,6 +4,8 @@ import { isSendBlocked, type createStore, type State, type View } from '../app/s
 import type { Room } from '../api/transport';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
+import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
+import { RightsCards } from '../features/rights/RightsCards';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceBar } from '../features/voice/VoiceBar';
@@ -41,6 +43,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const suggestion = !locked && !conversation.active && !conversation.approval && state.connection === 'online'
     ? conversation.suggestion : undefined;
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
+  const rights = view.id ? state.rights[view.id] : undefined;
   const voice = useVoice(secure ? speech : undefined, {
     lang,
     // Nothing spoken joins a message being posted or goes behind a run.
@@ -54,6 +57,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   return (
     <>
       {children}
+      {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
+        online={state.connection === 'online'} withdraw={store.withdrawRights} />}
       <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
       }}>
@@ -71,6 +76,16 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
           disabled={blocked || locked || conversation.active} fill={fill}
           decide={(id, approve) => void store.postFrame(view, { type: 'decision', id, approve })} />
+        {view.id && state.rightsErrors[view.id] && (
+          <section className="chat-card">
+            <p className="error" aria-live="polite">{t(lang, 'rightsError')}</p>
+            <div className="chat-actions">
+              <button type="button" onClick={() => void store.loadRights(view.id!)}>{t(lang, 'retry')}</button>
+            </div>
+          </section>
+        )}
+        {rights && <RightsCards lang={lang} requests={rights.requests} online={state.connection === 'online'}
+          answer={store.answerRights} />}
       </div>
       <motion.div layout={!reduceMotion} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
         {locked ? (

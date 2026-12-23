@@ -77,6 +77,7 @@ export const SETTINGS = {
     accepts: value => value === '-' || (typeof value === 'string' && value.split(',').every(host => isHost(host.trim()))),
     note: 'extra host names the hyper control plane accepts, for example the private network name; - = none (gusta config --global)' },
   'hyper-preview-port': { default: '4601', ...integer(1024, 65535), note: 'port of the hyper preview listener (gusta config --global)' },
+  'hyper-dev-port': { default: '4602', ...integer(1024, 65535), note: 'port of the hyper dev control listener, which serves a change being checked (gusta config --global)' },
   'hyper-preview-base': { default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
     note: 'public base host of preview addresses, such as preview.example.com; - = previews on the private network only (gusta config --global)' },
   'hyper-preview-limit': { default: '6', ...integer(1, 50), note: 'previews open at once across the server; past it the longest-idle one stops first (gusta config --global)' },

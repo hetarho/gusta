@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute } from './helpers/vibe-fixture.mjs'
+import { addAccount } from '../src/accounts.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
+import { terminalSession } from '../src/orchestrator.mjs'
 import { installSkills } from '../src/installer.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 
@@ -133,4 +136,26 @@ test('shared skills can be added to an existing installation without opting in o
   await writeFile(target, 'local entry')
   await assert.rejects(run(['install']), /충돌/)
   assert.equal(await readFile(target, 'utf8'), 'local entry')
+})
+
+test('a terminal session given a labeled agy account launches under its own profile', async t => {
+  const { root, run, env } = await setup(t)
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME
+  t.after(() => {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+  })
+  await run(['install', '--agent', 'agy'])
+  await vibeSettings({ root, set: ['orchestrator=agy'] })
+  const { dir } = await addAccount('agy', 'team')
+  const launched = []
+  const launch = (command, args) => {
+    launched.push([command, ...args])
+    const child = new EventEmitter()
+    setImmediate(() => child.emit('exit', 0))
+    return child
+  }
+  for (const account of ['team', undefined]) await terminalSession({ targetRoot: root, account }, { env: {}, launch })
+  assert.deepEqual(launched, [['agy', `--gemini_dir=${dir}`, '--prompt-interactive', '/gusta'], ['agy', '--prompt-interactive', '/gusta']])
 })

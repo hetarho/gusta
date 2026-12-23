@@ -14,7 +14,8 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 import { callLocal, hyperCLI } from '../src/hyper-cli.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
-import { CLIENT_DIST, CONTRACT, hyperStateDir, projectId, serverFile } from '../src/hyper-contract.mjs'
+import { CLIENT_DIST, CONTRACT, SERVICES, hyperStateDir, projectId, serverFile } from '../src/hyper-contract.mjs'
+import { PROTOCOL } from '../src/hyper-dev.mjs'
 import { announce, announceFailure, withdraw } from '../src/hyper-preview-sources.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { announceAccountSwitch, announceSignedIn } from '../src/loop-control.mjs'
@@ -36,7 +37,7 @@ const SETTINGS = {
 // The project registry and the local calls read this machine's folders, so the test gets its own.
 function machine(t) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-hyper-')))
-  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
+  const saved = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
   for (const [key] of saved) process.env[key] = path.join(base, key)
   t.after(() => {
     for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
@@ -79,8 +80,9 @@ function fakeEngine() {
   return world
 }
 
+// The projects run under this account: a declared development run.
 async function serve(t, { root, deps, cookie, env = process.env }) {
-  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), ...deps } })
+  const server = await createHyperServer({ env: { ...env, GUSTA_HYPER_DEV: '1' }, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, ...deps } })
   t.after(() => server.close())
   const address = `http://127.0.0.1:${server.control.port}`
   const call = async (method, target, body) => {
@@ -131,7 +133,9 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   const engine = fakeEngine()
   const deps = { editorChat: engine.editorChat }
   const first = await serve(t, { root, deps })
-  assert.deepEqual(Object.keys(first.server.context.services), ['projects', 'rooms', 'notices', 'lobby', 'previews', 'accounts'])
+  // Every service module this build has is loaded, in SERVICES order.
+  const built = Object.keys(SERVICES).filter(name => existsSync(new URL(`../src/${SERVICES[name]}`, import.meta.url)))
+  assert.deepEqual(Object.keys(first.server.context.services), built)
   assert.equal((await first.call('GET', '/api/rooms')).status, 401)
   const cookie = await first.pair()
   const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })
@@ -247,7 +251,7 @@ test('gusta hyper serve serves the built client and the session', { timeout: 200
   })))
   mkdirSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta'), { recursive: true })
   writeFileSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta/SETTINGS.md'), `# SETTINGS\n\n- hyper-port: ${free[0]}\n- hyper-preview-port: ${free[1]}\n`)
-  const child = spawn(process.execPath, [CLI, 'hyper', 'serve'], { cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [CLI, 'hyper', 'serve'], { cwd: root, env: { ...process.env, GUSTA_HYPER_DEV: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
   const ended = new Promise(resolve => child.once('exit', resolve))
   t.after(async () => { child.kill('SIGKILL'); await ended })
   let output = ''
@@ -264,7 +268,7 @@ test('gusta hyper serve serves the built client and the session', { timeout: 200
   assert.equal(address, `http://127.0.0.1:${free[0]}`)
   const page = await fetch(address)
   assert.deepEqual([page.status, await page.text()], [200, readFileSync(INDEX, 'utf8')])
-  assert.deepEqual(await (await fetch(`${address}/api/session`)).json(), { paired: false, language: 'en' })
+  assert.deepEqual(await (await fetch(`${address}/api/session`)).json(), { paired: false, language: 'en', instance: 'prod', protocol: PROTOCOL })
   child.kill('SIGTERM')
   assert.equal(await ended, 0, output)
   assert.equal(existsSync(serverFile()), false)
@@ -316,9 +320,15 @@ test('previews and an account switch cross the local routes to the client, and t
   assert.deepEqual(await get(previewPort, '/', host), { status: 200, text: 'the screen' })
   // No label resolves on the control port, and no control path is served on the preview port.
   for (const target of ['/', '/api/session']) assert.equal((await get(controlPort, target, `${hostname}:${controlPort}`)).status, 403)
-  const control = [...Object.values(CONTRACT.routes), ...Object.values(CONTRACT.localRoutes).map(path => ({ path }))].map(route => route.path.replace(/:\w+/g, id))
-  for (const target of control) {
-    for (const name of [host, `127.0.0.1:${previewPort}`, `localhost:${previewPort}`]) assert.equal((await get(previewPort, target, name)).status, 404, `${name}${target}`)
+  const { routes, localRoutes, projectRoutes, assets } = CONTRACT
+  const others = [`127.0.0.1:${previewPort}`, `localhost:${previewPort}`]
+  for (const target of [...Object.values(routes).map(route => route.path.replace(/:\w+/g, id)), ...Object.values(localRoutes)]) {
+    for (const name of [host, ...others]) assert.equal((await get(previewPort, target, name)).status, 404, `${name}${target}`)
+  }
+  // These paths are the previewed app's own under its host name, so the app answers and the control plane does not.
+  for (const target of [...Object.values(projectRoutes), ...Object.values(assets)]) {
+    assert.deepEqual(await get(previewPort, target, host), { status: 200, text: 'the screen' })
+    for (const name of others) assert.equal((await get(previewPort, target, name)).status, 404, `${name}${target}`)
   }
   assert.equal((await get(previewPort, '/', `127.0.0.1:${controlPort}`)).status, 404)
 
@@ -331,7 +341,7 @@ test('previews and an account switch cross the local routes to the client, and t
   assert.deepEqual(switched.project, { id, name: 'app' })
   const accounts = (await call('GET', '/api/accounts')).body
   assert.deepEqual(accounts.filter(({ tool }) => tool === 'claude'), [
-    { tool: 'claude', label: 'default', loggedIn: true, usage: null }, { tool: 'claude', label: 'backup', loggedIn: true, usage: 41.6 },
+    { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6 },
   ])
 
   await withdraw({ root: app, id: opened.id })
@@ -368,7 +378,7 @@ test('a rejected sign-in is one notice for its account, wherever it is met, unti
   const rejections = () => journal.since(0, ['system']).filter(({ kind, data }) => kind === 'accounts' && data.signIn).length
   const signIns = async () => (await services.notices.list()).filter(({ data }) => data.kind === 'sign-in').map(({ data }) => [data.project?.id ?? null, data.summary])
   const room = () => call('POST', `/api/rooms/${id}/frame`, { type: 'send', text: 'hello' })
-  const told = [id, 'claude: default — sign in on the server']
+  const told = [id, 'claude: default — sign in again from the accounts view']
 
   assert.equal((await room()).status, 200)
   assert.equal((await call('POST', '/api/lobby/frame', { type: 'send', text: 'hello' })).status, 204)

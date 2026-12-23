@@ -118,7 +118,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - 저널(`src/hyper-journal.mjs`): 모든 스트림이 append-only JSONL 위의 id 하나를 쓴다. 다시 연결한 휴대폰은 마지막 id부터 이어 받고, 재시작한 서버는 같은 파일에서 방과 알림을 되살린다. 줄바꿈이 사건의 확정이라 중간에 죽어 찢긴 꼬리는 잘라 내고, 파일을 돌려 크기를 제한한다. DB 없이 런타임 의존성 0을 지킨다.
 - `KillMode=process`(`src/hyper-service.mjs`): systemd 기본값은 서비스의 cgroup 전체를 죽인다. 서버를 멈추거나 재시작해도 방에서 시작한 실행은 살아 있어야 한다 — 실행은 보는 쪽과 함께 죽지 않는다(HYPER-9).
 - 미리보기 프록시의 호스트 재작성(`src/hyper-preview-server.mjs`): 개발 서버는 모르는 `Host`·`Origin`을 거절하므로 upstream에는 `localhost:<port>`로 보내고 원래 이름은 `x-forwarded-*`에 남긴다. 그 결과 생긴 절대 `Location`은 상대 경로로 고친다. 기기 토큰이 미리보기 서버에 넘어가지 않게 요청의 `gusta` 쿠키를 지우고, 미리보기의 쿠키가 제어 평면이나 다른 미리보기에 닿지 않게 `Set-Cookie`의 `Domain`을 지운다. 한 방문자의 요청이 다음 방문자의 요청에 섞이지 않게 요청마다 연결을 새로 연다.
-- 실행마다 만드는 계정 환경(`src/accounts.mjs` `accountEnvironment`): 계정은 프로필 폴더이고 자식 프로세스의 `CLAUDE_CONFIG_DIR`·`CODEX_HOME`으로만 고른다. 서버의 `process.env`를 바꾸지 않아 서로 다른 계정의 세션이 동시에 돌고, 자격 증명을 복사하지 않는다. 기본 계정의 자식 환경에서는 부모가 물려준 변수 중 GUSTA 관리 폴더를 가리키는 것을 뺀다(폴더는 남는다).
+- 실행마다 만드는 계정 환경(`src/accounts.mjs` `accountEnvironment`): 계정은 프로필 폴더이고 자식 프로세스에만 고른다. claude는 `CLAUDE_CONFIG_DIR`, codex는 `CODEX_HOME`, agy는 하위 명령 앞의 `--gemini_dir=<폴더>`(`accountArguments`, 키링 대신 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`)다. 그래서 도구를 띄우는 곳은 환경과 인자를 함께 넘긴다. 라벨 계정의 환경에서는 프로필의 로그인을 대신하는 `ANTHROPIC_API_KEY`·`CLAUDE_CODE_OAUTH_TOKEN`(claude), `CODEX_ACCESS_TOKEN`·`CODEX_API_KEY`(codex)를 지운다. 서버의 `process.env`를 바꾸지 않아 서로 다른 계정의 세션이 동시에 돌고, 자격 증명을 복사하지 않는다. 기본 계정의 자식 환경에서는 부모가 물려준 변수 중 GUSTA 관리 폴더를 가리키는 것을 뺀다(폴더는 남는다).
 
 ### prod·dev 제어 인스턴스와 버전 교체 탐색 (T081)
 
@@ -403,13 +403,55 @@ sudo -n -u gusta-work env XDG_RUNTIME_DIR=/run/user/$(id -u gusta-work) DBUS_SES
 
 Also stop and start the actual hyper service on that disposable host and inspect its restored run and closed previews; this is separate from restarting the service user's manager. Reboot and check rootless Docker and the detached unit when its duration is long enough. Subid allocation, daemon installation, reboot and actual hyper service names vary with provisioning and are **not measured**.
 
+### Real-server measurements (2026-12-23)
+
+Measured 2026-12-23 06:00–06:30 UTC on a freshly installed rented server: Ubuntu 26.04.1, kernel 7.0, systemd 259, util-linux 2.41, sudo-rs 0.2.13, Git 2.53. Two throwaway users stood in for the service user (passwordless sudo) and the project user (no rights); both were removed afterwards. No agent tool, sign-in, Git host, container daemon or hyper server ran. Each row is what was observed there, not a guarantee for another system.
+
+| Question | Command shape | Observed |
+|---|---|---|
+| Launch as the project user | service user: `sudo -n systemd-run --unit=<id> --uid=<project> --property=KillMode=process --property=UMask=0027 --property=EnvironmentFile=<file> --working-directory=<project folder> --pipe --wait --collect --quiet <command>` | ran as the project user and its group, in that folder, umask 0027; stdin and stdout passed through the pipes; exit status 0 came back |
+| Environment | the same, without `env -i` | systemd's own names (`HOME LOGNAME USER SHELL PATH LANG PWD INVOCATION_ID SYSTEMD_EXEC_PID MEMORY_PRESSURE_*`) plus the file's lines; nothing of the caller's |
+| Secret delivery | file of mode 0600 in a folder of mode 0700, both the service user's | the process got the value; `systemctl show` gives the file's path and not the value; it is in no argument list; the project user cannot read the file |
+| `$` in an argument | `systemd-run` as root, default and with `--expand-environment=no` | default rewrites `${NAME}` and `$$`; with the option both arrive unchanged |
+| Turn end | `KillMode=process`, a child started with `setsid` | the child outlives the unit (`inactive`) and stays in the unit's control group |
+| Stop | `sudo -n systemctl stop <unit>` | `KillMode=process`: the waiting client returns and the unit's other processes stay. `KillMode=control-group`: every process ends, `setsid` ones included |
+| Way up | project user: `sudo -n true`, `sudo -n -u <service> id`, read the service user's home | all refused |
+| Signals and process data | service user on a project-user process | `kill -0` not permitted; `/proc/<pid>/environ` and `cwd` unreadable; `sudo -n -u <project> kill <pid>` works |
+| Project folder | service user: `sudo -n install -d -m 2750 -o <project> -g <service> <root>/<name>`; project user: `git clone -- <url> <that folder>` | clone succeeds; files are `<project>:<service>` and group-readable, the folder keeps 2750; the service user reads and cannot write; the project user cannot create a sibling under the root (0755, the service user's) |
+| Git in a project | service user: `git -C <folder> …` | refused, `detected dubious ownership`; `sudo -n -u <project> git -C <folder> …` works |
+| Private project file | project user writes with umask 077 | the service user cannot read it; `sudo -n -u <project> cat <file>` works |
+| Progress folder | `sudo -n install -d -m 2770 -o <project> -g <service> <folder>` under a parent both can pass | the project user writes a 0640 file and the service user reads it; the service user cannot remove the folder from a parent it does not own |
+| Shared sign-in mount | `mount --bind -o nosuid,nodev,X-mount.idmap=…` with the two users' ids | each side sees its own owner; a 0600 file written on either side is readable on the other; the project user cannot list the service side |
+| Detached user unit | `loginctl enable-linger <project>`, then `systemd-run --user` as the project user | unit active |
+
+Not measured: an agent tool through the launcher, a non-zero exit status, a stop time limit, handing over and removing a progress folder inside the shared temporary folder, a server restart or reboot, a sign-in refresh through the mount, rootless Docker, Git host credentials.
+
 ### Launch design for implementation
 
-Candidate launcher, **not measured across users**: server spawns `sudo -n systemd-run --unit=<server-generated-id> --uid=gusta-work --property=KillMode=control-group --pipe --wait /usr/bin/env -i HOME=/home/gusta-work PATH=<trusted-path> ... <provider> <args>` with Node pipes and an argument vector, no shell. The ellipsis is nonsecret configuration only: never put the project token in command arguments or a systemd unit property, which can expose it. A protected credential/descriptor handoff into a project-user wrapper that sets the environment is still **not measured** and needs a concrete design before implementation. Construct only validated fixed systemd options; use a project working directory via a validated unit property. Stop that turn's server-generated unit through the manager, not via project-provided PID or command; detached runs require their own user units. Manager authorization, pipe descriptor behavior, signal handling and group escape must be verified first. T073 explicitly blocks when launcher, clone or ownership is unmeasured; this record does not waive that condition.
+The measurements above settle the launcher, the ownership and the clone.
 
-Environment is an allowlist: project `HOME`, trusted `PATH`, locale, selected shared account profile variables, `GUSTA_HYPER=1`, and the three project-channel variables above; add project-owned progress transport and rootless Docker variables only after their isolation is proved. No ambient service environment, state path, local token, owner path, Git credential helper or SSH agent. Profile sharing must implement ARCH-16 without disclosing any other service files. Project user owns the root's project folders and runs clone, skills installation and every project Git operation; the service validates and registers paths, and only reads explicitly authorized bounded data. These ownership/clone mechanics are **not measured**.
+- **Launcher.** The server spawns, with an argument vector and no shell, `sudo -n systemd-run --unit=<server-made id> --uid=<project user> --property=KillMode=process --property=UMask=0027 --property=EnvironmentFile=<file> --working-directory=<project folder> --expand-environment=no --pipe --wait --collect --quiet -- <tool> <args>`. Options are fixed and validated. There is no `env -i`.
+- **Environment.** Every value, the project token included, goes into the environment file: one `NAME="value"` line each with `\` and `"` escaped, and a value with a line break is refused. The file is 0600 in a 0700 folder of the service user and is removed when the turn ends. No value goes into an argument or a unit property.
+- **Stop.** `sudo -n systemctl stop <unit>` ends the tool's process, as the signal to the child does today. What the session started detached (a preview server, a detached run) stays after the turn ends and after the server stops, as today.
+- **Project folders.** The server makes each project's folder with the measured `install` command; the project user clones into it and installs skills there. The root stays the service user's. A failed clone leaves no folder and no registration.
+- **Worktrees.** GUSTA puts a project's worktrees in `<root>/.gusta-worktrees`, beside the project. Adding a project, by URL or by name, makes that folder with the same command and the same ownership, so a session can open worktrees there and nowhere else in the root.
+- **Reading and Git.** The server reads a project file directly when its mode allows and through the project user otherwise, with the same size bound. Every Git command inside a project runs as the project user. No `safe.directory` entry is written.
+- **Progress folder.** The server makes the turn's folder as today, then gives it to the project user with the service user's group and mode 2770. Reporters write 0640. The folder is removed through the project user.
+- **Previews.** Reading a project process's environment and signalling it go through the project user, never root.
+- **Allowlist.** Project `HOME`, trusted `PATH`, locale, the shared sign-in selection, `GUSTA_HYPER=1`, the three project-channel values and the progress folder. No ambient service environment, state path, local token, owner path, Git credential helper or SSH agent.
 
-Implementation file map: `src/hyper-launch.mjs`, `src/tui-coordinator.mjs`, `src/hyper-rooms.mjs`, `src/hyper-projects.mjs`; additionally `src/chat-progress.mjs`, `src/hyper-previews.mjs`, `src/hyper-preview-cli.mjs`, `src/hyper-preview-sources.mjs`, `src/workspace.mjs`, `src/loop-control.mjs` and channel/account modules require coordinated changes by their owning tasks. Tests belong with those modules. In particular, T073's current touches do not include progress or preview service changes; do not treat those as already solved.
+What the code adds to this design (`src/hyper-launch.mjs`, `projectAccess` in `src/hyper-users.mjs`); none of it ran with two real users:
+
+- **Tool lookup.** The command after `--` is `/usr/bin/env <tool> <args>`: systemd-run looks a bare name up in root's `PATH`, `env` in the session's. No value is an argument of `env`.
+- **The tool itself.** The service user's tools are in its closed home. Opening a room installs the room's tool in the project user's `~/.local` when that user has none, with the command of the first run.
+- **Git refused.** `src/workspace.mjs` runs Git as the server first. When Git refuses the folder for `dubious ownership`, which it does before it reads anything there, the same command runs through `asProjectUser`. Without the project user the refusal stays.
+- **Tool probes.** The server asks a tool about its accounts and models in its own state folder (`launcher.outside`). In the project's folder the tool would run with the service user's rights beside the project's own tool settings.
+- **Turn values.** Besides the allowlist a turn gets what its coordinator sets for it: `GUSTA_ORCHESTRATOR` and, in a Yammy turn, `GUSTA_YAMMY_AGENTS` and `GUSTA_YAMMY_ACCESS`.
+- **Stop before the start.** Stop removes the environment file first, so a unit that has not started yet cannot start, and repeats `systemctl stop` until it succeeds or the client ends (5 s).
+- **One function as the project user.** `projectAccess().invoke` runs an exported function of this package in a Node.js process of the project user: the skill installation, a report the server may not open, a run's state, stop and summary, a branch's state and the removal of a preview worktree. Its arguments are visible to other users, so none is a secret.
+- **Images.** Files a tool opens (codex) are given to the project user as the progress folder is.
+- **Usage limits.** The server cannot write in a project, so a room records them beside the lobby's.
+- **No launcher, no session.** `cliCoordinator` refuses to start a session with a project token as the service user when it got no launcher.
 
 ## Shared account profile exploration
 

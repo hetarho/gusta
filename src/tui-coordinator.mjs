@@ -1,17 +1,20 @@
 import { preferencePrompt } from './taste.mjs'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { classifyFailure, limitTimes, reportedUsage, BLOCKING } from './provider-limits.mjs'
 import { providerEnvironment } from './agent-adapter.mjs'
+import { accountArguments } from './accounts.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
 import { chatActivity } from './chat-activity.mjs'
 import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
+import { PROJECT_ENV } from './hyper-contract.mjs'
+import { HYPER_USERS } from './hyper-users.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { readSettings } from './settings.mjs'
 import { translator } from './ui-language.mjs'
@@ -50,6 +53,8 @@ const editSettings = `${settingRule} Run gusta as node ${JSON.stringify(cli)}. I
 
 // A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.
 const hyperPreview = "This conversation runs under the hyper orchestrator. To show a branch preview, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
+// The project's sessions hold no administrator rights there (ARCH-18).
+const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta hyper request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
 // A coordinator with its own role text hands work over with `gusta hyper` and runs nothing else.
 const roleCommands = `Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, say that this conversation needs the GUSTA setting permission-mode=bypass.`
 
@@ -73,8 +78,11 @@ const claudeInput = (prompt, images) => JSON.stringify({ type: 'user', message: 
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, language, observe }) {
+// `launcher` (src/hyper-launch.mjs) starts every turn as the project user of a hyper server.
+export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, language, observe, launcher, spawn: launch = spawn, user }) {
   const t = translator(language)
+  // The service user has administrator rights, and a project session must never get them (ARCH-18).
+  if (!launcher && env[PROJECT_ENV.token] && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
   const claude = provider === 'claude'
   const agy = provider === 'agy'
   const writes = access === 'bypass' || access === 'acceptEdits'
@@ -97,7 +105,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands + '\n'
     const preferences = await preferencePrompt(root, { interactive: true })
     const rules = bypass ? direct + '\n' + routing : writes ? direct + ' ' + editOnly + ' ' + editSettings : agy ? plan + ' ' + readOnlyNote : plan
-    return preferences + rules + '\n' + guide + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' : '')
+    return preferences + rules + '\n' + guide + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     const opening = briefed ? '' : await firstTurn()
@@ -109,17 +117,20 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
   async function withImages(prompt, signal, images) {
     const staged = await stageImages(images)
     try {
+      // Claude takes the images inline and opens no file.
+      if (!claude) await launcher?.give(staged.folder, staged.files)
       const labels = images.map((image, index) => `[Image ${index + 1}]`)
       const note = agy
         ? '\nThe user attached images. Open each with your file viewing tool before answering: ' + labels.map((label, index) => label + ' ' + staged.files[index]).join(', ')
         : '\nThe user attached ' + labels.join(' ') + ' to this message.'
       return await run(prompt + note, signal, undefined, undefined, { ...staged, images })
     } finally {
+      if (!claude) await launcher?.take(staged.folder)
       await rm(staged.folder, { recursive: true, force: true })
     }
   }
   async function run(prompt, signal, yammy, denial, attached) {
-    const tracker = writes && onPlan ? await watchTurn({ root, env, signal, notify: onPlan }).catch(() => null) : null
+    const tracker = writes && onPlan ? await watchTurn({ root, env, signal, notify: onPlan, launcher }).catch(() => null) : null
     try {
       const instructions = tracker && !session ? planInstruction + '\n' + settingInstruction + '\n' : ''
       const result = await execute(instructions + prompt, signal, yammy, denial, attached, tracker)
@@ -140,15 +151,18 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
           'exec', ...(resume ? ['resume', resume] : []), ...(attached?.files.flatMap(file => ['--image', file]) ?? []),
           ...(bypass ? ['--dangerously-bypass-approvals-and-sandbox'] : []),
           '--skip-git-repo-check', '--json', ...selection, '-']
-    const childEnv = providerEnvironment(provider, env, null, null, account)
-    if (tracker) childEnv.GUSTA_CHAT_PROGRESS = tracker.directory
-    else delete childEnv.GUSTA_CHAT_PROGRESS
-    if (yammy) {
-      childEnv.GUSTA_ORCHESTRATOR = provider
-      childEnv.GUSTA_YAMMY_AGENTS = yammy.agents
-      childEnv.GUSTA_YAMMY_ACCESS = yammy.access
+    const turn = {
+      ...(tracker && { GUSTA_CHAT_PROGRESS: tracker.directory }),
+      ...(yammy && { GUSTA_ORCHESTRATOR: provider, GUSTA_YAMMY_AGENTS: yammy.agents, GUSTA_YAMMY_ACCESS: yammy.access }),
     }
-    const child = spawn(provider, args, { cwd: root, env: childEnv, stdio: 'pipe', shell: false, windowsHide: true })
+    const stdio = { stdio: 'pipe', shell: false, windowsHide: true }
+    const { GUSTA_CHAT_PROGRESS, ...outer } = env
+    const launched = await launcher?.prepare({ tool: provider, account, args, cwd: root, values: { GUSTA_ORCHESTRATOR: provider, ...turn } })
+    if (signal.aborted) launched?.release()
+    signal.throwIfAborted()
+    const child = launched
+      ? launch(launched.command, launched.args, { env: launched.env, ...stdio })
+      : launch(provider, [...accountArguments(provider, account), ...args], { cwd: root, env: { ...providerEnvironment(provider, outer, null, null, account), ...turn }, ...stdio })
     let failure, answer = '', partial = '', activity, id, complete = false, denied = false
     const closed = new Promise(resolve => {
       child.once('error', error => { failure = error })
@@ -156,6 +170,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
     })
     let timer
     const cancel = () => {
+      if (launched) return void launched.stop(closed)
       child.kill('SIGTERM')
       timer = setTimeout(() => child.kill('SIGKILL'), 1500)
       timer.unref()
@@ -211,7 +226,8 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       }
       const code = await closed
       signal.throwIfAborted()
-      if (failure?.code === 'ENOENT') throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
+      // The launcher's `env` exits with 127 when the project user has no such tool.
+      if (failure?.code === 'ENOENT' || (launched && code === 127)) throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
       if (observe) {
         const limit = code !== 0 || !complete ? classifyFailure({ tool: provider, model, events: [...terminal.values()], text: stderr }) : null
         observed = limit?.kind === 'auth' || BLOCKING.includes(limit?.kind) ? { ...limit, message: undefined } : null
@@ -236,6 +252,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
     } finally {
       signal.removeEventListener('abort', cancel)
       clearTimeout(timer)
+      launched?.release()
     }
   }
   // With its own role, /gusta-yammy is a request like any other: the role decides who gets it.

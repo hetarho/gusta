@@ -1,12 +1,16 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
-import type { createStore, View } from './app/store';
-import { roomStatusLabel, t } from './i18n/strings';
+import { lobbyStream, roomStream } from './api/transport';
+import { isSendBlocked, ownerView, type createStore, type View } from './app/store';
+import { fill, roomStatusLabel, t } from './i18n/strings';
+import { Screen } from './owner/Screen';
 import { Accounts } from './screens/Accounts';
+import { Additions } from './screens/Additions';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
 import { Lobby } from './screens/Lobby';
+import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
 import { Chat } from './chat/Chat';
@@ -24,6 +28,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // Installing and voice mode need HTTPS.
   const secure = window.isSecureContext !== false;
   const room = view?.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
+  const screen = view?.screenId ? state.ownerScreens.find(({ id }) => id === view.screenId) : undefined;
+  // A button of an owner's screen waits like the lobby's own send button.
+  const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(state.conversations[lobbyStream]);
 
   useEffect(() => {
     void store.start();
@@ -50,7 +57,31 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   }
 
 
+  function request(text: string) {
+    if (requestBlocked) return;
+    openView({ stream: lobbyStream });
+    void store.sendRequest(text);
+  }
+
+  // A link names a target of the catalog. A room or a screen that is not there is not opened.
+  function follow(target: string) {
+    const [kind, id] = target.split(':');
+    if (kind === 'lobby') openView({ stream: lobbyStream });
+    else if (kind === 'accounts' || kind === 'settings') openView({ stream: kind, screen: kind });
+    else if (kind === 'room') {
+      const found = state.rooms.find((entry) => entry.id === id);
+      if (found) openView({ stream: roomStream(found.id), id: found.id, title: found.name });
+    } else if (kind === 'screen') {
+      const found = state.ownerScreens.find((entry) => entry.id === id);
+      if (found) openView(ownerView(found));
+    }
+  }
+
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  // A disabled fieldset disables every control inside it: on dev nothing there starts or continues a session.
+  const viewOnly = (chat: ReactNode) => state.dev ? <fieldset disabled className="contents">{chat}</fieldset> : chat;
+  const { version } = state;
 
   return (
     <main className="shell">
@@ -65,6 +96,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       {state.phase === 'home' && (
         <>
           {state.connection !== 'online' && <p className="banner" role="status">{t(lang, state.connection)}</p>}
+          {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
           <div className="navigation">
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (
@@ -85,33 +117,62 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   <header className="conversation-heading">
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
                     <div>
-                      <h1>{view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
+                      <h1>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {room && <p>{roomStatusLabel(lang, room)}</p>}
+                      {view.stream === lobbyStream && version && (
+                        <p>
+                          {fill(t(lang, 'versionRunning'), { version: version.running })}
+                          {version.latest && version.latest !== version.running
+                            && ` · ${fill(t(lang, 'versionNewer'), { version: version.latest })}`}
+                        </p>
+                      )}
                     </div>
                   </header>
                   {view.screen === 'settings' ? (
-                    <Settings lang={lang} secure={secure} setLanguage={store.setLanguage} />
+                    <>
+                      <div className="chat-actions shrink-0 px-3 pt-3">
+                        <button type="button" className="min-h-11 text-accent underline"
+                          onClick={() => openView({ stream: 'additions', screen: 'additions' })}>{t(lang, 'additions')}</button>
+                        <button type="button" className="min-h-11 text-accent underline"
+                          onClick={() => openView({ stream: 'memory', screen: 'memory' })}>{t(lang, 'memory')}</button>
+                      </div>
+                      <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
+                        online={state.connection === 'online'} pairCode={store.pairCode}
+                        domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
+                          actions: store.domainActions }} />
+                    </>
+                  ) : view.screen === 'additions' ? (
+                    <Additions lang={lang} additions={state.additions} failed={state.additionsError}
+                      retry={() => void store.loadOwner()} />
+                  ) : view.screen === 'memory' ? (
+                    <Memory lang={lang} entries={state.memory} failure={state.memoryError}
+                      online={state.connection === 'online'} load={store.loadMemory} remove={store.deleteMemory} />
+                  ) : view.screen === 'owner' ? (
+                    screen && <Screen lang={lang} definition={screen.definition} sources={{ rooms: state.rooms }}
+                      onAction={request} onLink={follow} disabled={requestBlocked} />
                   ) : view.screen === 'accounts' ? (
                     <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
-                      online={state.connection === 'online'} load={store.loadAccounts} />
+                      online={state.connection === 'online'} load={store.loadAccounts} actions={store.accountActions} />
                   ) : view.id ? (
                     <Room key={view.stream} lang={lang} roomId={view.id} requestedReport={view.report} loadReport={store.loadReport}
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
-                      chat={<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
-                        reduceMotion={Boolean(reduceMotion)} />}
+                      chat={viewOnly(<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
+                        reduceMotion={Boolean(reduceMotion)} />)}
                       summary={state.conversations[view.stream]?.report}
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
-                    <Chat store={store} state={state} view={view} speech={speech} secure={secure}
-                      reduceMotion={Boolean(reduceMotion)}>
+                    <>
+                      {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
                       <Lobby lang={lang} notices={state.notices} open={openView} />
-                    </Chat>
+                      {viewOnly(<Chat store={store} state={state} view={view} speech={speech} secure={secure}
+                        reduceMotion={Boolean(reduceMotion)} />)}
+                    </>
                   )}
                 </motion.section>
               ) : (
                 <motion.div key="home" className="room-index">
-                  <Home lang={lang} rooms={state.rooms} latestNotice={state.latestNotice}
+                  <Home lang={lang} rooms={state.rooms} screens={state.ownerScreens} latestNotice={state.latestNotice}
                     unread={state.unread} navigate={openView} />
                 </motion.div>
               )}

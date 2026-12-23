@@ -24,6 +24,9 @@
     "paths": {
       "@contract": [
         "../src/hyper-contract.json"
+      ],
+      "@catalog": [
+        "../src/hyper-catalog.json"
       ]
     }
   },

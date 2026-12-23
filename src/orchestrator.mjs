@@ -1,4 +1,4 @@
-import { accountEnvironment } from './accounts.mjs'
+import { accountArguments, accountEnvironment } from './accounts.mjs'
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { constants } from 'node:os'
@@ -57,7 +57,7 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const prompt = request ? `${entry} ${request}` : entry
   const exitCode = await new Promise((resolve, reject) => {
     const interactive = PROVIDERS[provider]?.interactive
-    const args = client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...(interactive ? [interactive] : []), prompt]
+    const args = [...accountArguments(provider, account), ...(client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...(interactive ? [interactive] : []), prompt])]
     const child = launch(provider, args, {
       cwd: root, stdio: 'inherit', shell: false, env: { ...accountEnvironment(provider, account, env), GUSTA_ORCHESTRATOR: provider },
     })

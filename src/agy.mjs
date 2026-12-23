@@ -73,10 +73,10 @@ export function parseAgyModels(text) {
 }
 
 // A finished headless job's saved conversation (about 480 KB) is removed. Failures are ignored.
-export async function cleanAgyConversation(id, env = process.env) {
+export async function cleanAgyConversation(id, env = process.env, profileArgs = []) {
   if (!id) return
   try {
-    const call = execute('agy', ['conversations', 'clean', '-y', id], { env: agyEnvironment(env), timeout: 15000, windowsHide: true })
+    const call = execute('agy', [...profileArgs, 'conversations', 'clean', '-y', id], { env: agyEnvironment(env), timeout: 15000, windowsHide: true })
     call.child?.stdin?.end()
     await call
   } catch {}

@@ -1,4 +1,5 @@
 // One room per project: the Chat engine of the project, its frames in the journal and the state they imply.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -6,7 +7,9 @@ import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
-import { CONTRACT, hyperStateDir, projectId } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
+import { projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
+import { projectAccess } from './hyper-users.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
@@ -18,6 +21,7 @@ const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopR
 const STATUS_CHARS = 200
 export const REPORT = { maxBytes: 1024 * 1024 }
 
+const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 
 // Progress carries the text so far, so its last line is the newest.
@@ -32,7 +36,7 @@ function runLine({ status, summary }) {
 }
 
 // The text of one Markdown file that lies directly in the project's own `spec/reports/`, links resolved.
-async function readReport(root, name, fs) {
+export async function readReport(root, name, fs = nodeFs.promises) {
   const missing = () => refuse(404, 'There is no such report.')
   const folder = path.join(root, 'spec', 'reports')
   let handle
@@ -57,29 +61,61 @@ export function create(context) {
   const openChat = deps.editorChat ?? editorChat
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
+  // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
+  const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
+  // Ids of the projects with something waiting outside the engine. It outlasts the engine and the open room.
+  const flags = { rights: new Set() }
   let disposed = false
   // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
   // choice after a restart, the newest one, can be another client's.
   const file = path.join(hyperStateDir(env), 'rooms.json')
-  const conversations = new Map(Object.entries(load()))
+  const conversations = new Map(Object.entries(load(file)))
+  // Project id → digests of its tokens. Only the session holds a token, so a restarted server mints another,
+  // and a run that outlived an earlier one keeps its own (HYPER-9). All stay until the project is removed:
+  // the server cannot tell which session still holds one.
+  const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
+  let digests = new Map(Object.entries(load(tokenFile)))
+  const tokens = new Map() // project id → the token this server minted
 
-  // A missing or damaged file only loses the choice of conversation.
-  function load() {
+  // A missing or damaged file only loses the choice of conversation, or the channel of a run that outlived the server.
+  function load(file) {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')) ?? {} } catch (error) {
       if (error.code === 'ENOENT' || error instanceof SyntaxError) return {}
       throw error
     }
   }
 
+  function save(file, entries) {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(entries)) + '\n', { mode: 0o600 })
+    fs.renameSync(`${file}.tmp`, file)
+  }
+
+  // A change counts only once it is stored.
+  function saveDigests(next) {
+    save(tokenFile, next)
+    digests = next
+  }
+
+  function tokenOf(id) {
+    if (!tokens.has(id)) {
+      const token = (deps.randomBytes ?? randomBytes)(32).toString('base64url')
+      saveDigests(new Map(digests).set(id, [...digests.get(id) ?? [], digest(token).toString('hex')]))
+      tokens.set(id, token)
+    }
+    return tokens.get(id)
+  }
+
+  function endTokens(id) {
+    if (digests.has(id)) saveDigests(new Map([...digests].filter(([project]) => project !== id)))
+    tokens.delete(id)
+  }
+
   function remember(id, conversation) {
     if (!conversation || conversations.get(id) === conversation) return
     conversations.set(id, conversation)
-    try {
-      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-      fs.writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(conversations)) + '\n', { mode: 0o600 })
-      fs.renameSync(`${file}.tmp`, file)
-    } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
+    try { save(file, conversations) } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
   }
 
   async function projects() {
@@ -103,12 +139,23 @@ export function create(context) {
     const project = await projectOf(id)
     // Another request can have made the room during the lookup.
     if (rooms.has(id)) return rooms.get(id)
-    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, session: null }
+    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, session: null }
     rooms.set(id, room)
+    settle(room)
     return room
   }
 
-  function settle(room, state = room.locked ? 'locked' : (room.approval || room.questions) && !room.seen ? 'question' : room.turn ? 'working' : 'idle') {
+  function stateOf(room) {
+    // The owner's answer is needed even while a turn or a run works: its session waits for it (HYPER-18).
+    if (flags.rights.has(room.project.id)) return 'question'
+    if (room.stopped) return 'stopped'
+    if (room.locked) return 'locked'
+    if ((room.approval || room.questions) && !room.seen) return 'question'
+    return room.turn ? 'working' : 'idle'
+  }
+
+  function settle(room) {
+    const state = stateOf(room)
     if (state === room.state) return
     room.state = state
     const { id, name } = room.project
@@ -125,13 +172,15 @@ export function create(context) {
   function onFrame(room, session, frame) {
     if (room.session !== session) return
     const { id, name } = room.project
-    journal.append(`room:${id}`, 'frame', frame)
+    // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
+    journal.append(`room:${id}`, 'frame', frame.type === 'answer' && frame.error && room.interrupted ? { ...frame, stopped: true } : frame)
     switch (frame.type) {
       case 'ready':
         remember(id, frame.conversation)
         break
       case 'start':
         room.turn = true
+        room.interrupted = false
         room.status = ''
         room.approval = false
         // Open questions wait behind the new turn and count again after it.
@@ -173,7 +222,8 @@ export function create(context) {
         break
       case 'fatal':
         drop(room)
-        return settle(room, 'stopped')
+        room.stopped = true
+        break
     }
     settle(room)
   }
@@ -181,18 +231,37 @@ export function create(context) {
   const failed = (room, session, error) => onFrame(room, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
 
   async function start(room, session) {
-    const { root } = room.project
+    const { id, root } = room.project
+    const users = await access()
     const { settings, values } = await readSettings({ root })
+    const { tools } = policyFromSettings(settings)
     // Without an explicit tool the engine opens read-only.
-    const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : policyFromSettings(settings).tools[0]
+    const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : (users && tools.find(tool => projectTools.includes(tool))) ?? tools[0]
+    if (users) refuseLobbyTool(provider)
     session.provider = provider
     if (!(await coordinatorSkill(root, provider)).skill) {
-      await install({ targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] })
+      const options = { targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] }
+      await (users ? users.invoke('./installer.mjs', 'installSkills', options) : install(options))
     }
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
+    const language = await readUiLanguage()
+    // The project can have been removed meanwhile. It gets no token then.
+    if (room.session !== session) throw new Error('The room was closed.')
+    const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl }
+    const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
+    const launcher = projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns })
+    await launcher?.ensure(provider)
+    // The records and processes of a run are the project user's. Its environment holds the token and stays here.
+    const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     session.engine = await openChat({
-      targetRoot: root, env: { ...rest, GUSTA_HYPER: '1' }, provider, access: values['permission-mode'],
-      language: await readUiLanguage(), conversation: conversations.get(room.project.id), emit: frame => onFrame(room, session, frame),
+      targetRoot: root, env: roomEnv, provider, access: values['permission-mode'],
+      language, conversation: conversations.get(id), emit: frame => onFrame(room, session, frame),
+      ...(users && {
+        launcher,
+        deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
+        // The server cannot write in the project, so the limits go where the lobby keeps its own.
+        limitsDirectory: path.join(hyperStateDir(env), 'lobby'),
+      }),
     })
     // The room was closed meanwhile.
     if (room.session !== session) session.engine.dispose()
@@ -203,6 +272,7 @@ export function create(context) {
   async function open(room) {
     if (!room.session) {
       const session = room.session = {}
+      room.stopped = false
       session.ready = start(room, session)
       session.ready.catch(error => failed(room, session, error))
     }
@@ -212,6 +282,8 @@ export function create(context) {
     return session
   }
 
+  // A room that is not open has only what waits outside the engine.
+  const closed = id => ({ state: flags.rights.has(id) ? 'question' : 'idle', status: '' })
   const view = ({ state, status }) => ({ state, status })
 
   function forward(room, session, frame) {
@@ -235,9 +307,9 @@ export function create(context) {
 
   return {
     async list() {
-      return (await projects()).map(({ id, name }) => ({ id, name, ...view(rooms.get(id) ?? { state: 'idle', status: '' }) }))
+      return (await projects()).map(({ id, name }) => ({ id, name, ...view(rooms.get(id) ?? closed(id)) }))
     },
-    state: id => rooms.get(id)?.state ?? 'idle',
+    state: id => (rooms.get(id) ?? closed(id)).state,
     async send(id, text) {
       const room = await roomOf(id)
       if (room.state === 'idle') await open(room)
@@ -253,8 +325,10 @@ export function create(context) {
         if (!ok) throw refuse(409, 'The room did not take the message.', now)
         return now
       }
+      const session = await open(room)
+      if (room.turn && ['interrupt', 'stopRun'].includes(frame.type)) room.interrupted = true
       // A decision runs a whole turn. Its frames report the result.
-      forward(room, await open(room), frame)
+      forward(room, session, frame)
       return view(room)
     },
     // The room's engine went on with another account of its tool.
@@ -262,11 +336,25 @@ export function create(context) {
       const session = rooms.get(id)?.session
       if (session) session.account = account
     },
+    // Whether something of this name waits for the owner in the room. It opens no engine.
+    async flag(id, name, on) {
+      flags[name][on ? 'add' : 'delete'](id)
+      try { settle(await roomOf(id)) } catch (error) {
+        // The project is not registered now. The flag counts when it is again.
+        if (error.statusCode !== 404) throw error
+      }
+    },
     // A line in the room from the server itself. It opens no engine.
     tell(id, text) { journal.append(`room:${id}`, 'frame', { type: 'notice', text }) },
     async report(id, name) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
-      return { name, text: await readReport((await projectOf(id)).root, name, fs.promises) }
+      const { root } = await projectOf(id)
+      const text = await readReport(root, name, fs.promises).catch(async error => {
+        const users = error.code === 'EACCES' ? await access() : null
+        if (!users) throw error
+        return users.invoke('./hyper-rooms.mjs', 'readReport', root, name)
+      })
+      return { name, text }
     },
     // The engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
     // It stores the run while the turn still works. The frames show a run only after the turn.
@@ -280,10 +368,20 @@ export function create(context) {
         if (!disposed) await open(room)
       }).map(done => done.catch(() => { /* A room that fails to open says so on its own stream. */ })))
     },
+    // The id of the project whose session holds this token, or undefined.
+    projectOfToken(token) {
+      const given = digest(token)
+      return [...digests].find(([, known]) => known.some(hex => timingSafeEqual(Buffer.from(hex, 'hex'), given)))?.[0]
+    },
+    // The project is removed, so its tokens, grants and open requests end too.
     async close(id) {
       const room = rooms.get(id)
       rooms.delete(id)
       if (room) drop(room)
+      endTokens(id)
+      await context.services.rights?.forget(id)
+      // Ending a waiting request looks the still listed project up again.
+      rooms.delete(id)
     },
     dispose() {
       disposed = true

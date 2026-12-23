@@ -48,6 +48,10 @@ export function createMockTransport(engine: MockEngine): Transport {
       else if (type !== 'language') throw new HttpError(404, null);
       return {} as T;
     },
+    // The mock keeps nothing that a route deletes.
+    async del() {
+      throw new HttpError(engine.getState().connection.state === 'online' ? 404 : 503, null);
+    },
     events(streams, afterId, onEvent, onState) {
       let previousRooms = '';
       const histories = new Map<string, string>();
