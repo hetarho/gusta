@@ -57,7 +57,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('client', client ? 'ready' : 'missing', client ? 'The built client is present.' : 'Install a GUSTA package containing the built hyper client.', client ? '빌드된 클라이언트가 있습니다.' : '빌드된 hyper 클라이언트가 포함된 GUSTA 패키지를 설치하세요.')
   const writable = await available(root, constants.W_OK)
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
-  if (platform === 'linux') await userRows({ call, names: users?.HYPER_USERS, row })
+  if (platform === 'linux') await userRows({ call, users, row })
   await networkRow({ call, row })
   const containers = (await call('docker', ['--version'])).code === 0
   row('containers', containers ? 'ready' : 'missing', containers ? 'A container runtime is installed.' : 'Install Docker.', containers ? '컨테이너 런타임이 설치되어 있습니다.' : 'Docker를 설치하세요.')
@@ -67,10 +67,14 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   return rows
 }
 
-async function userRows({ call, names, row }) {
-  const absent = []
-  if (names) for (const name of [names.service, names.project]) if ((await call('getent', ['passwd', name])).code !== 0) absent.push(name)
-  const ready = Boolean(names) && !absent.length
+async function userRows({ call, users, row }) {
+  const found = await users?.inspectUsers({ call })
+  if (found?.problems.length) {
+    for (const id of ['service-user', 'project-user']) row(id, 'missing', found.problems.map(problem => problem.en).join(' '), found.problems.map(problem => problem.ko).join(' '))
+    return
+  }
+  const absent = found ? ['service', 'project'].filter(role => !found[role]).map(role => users.HYPER_USERS[role]) : []
+  const ready = Boolean(found) && !absent.length
   const which = absent.length ? ` (${absent.join(', ')})` : ''
   for (const id of ['service-user', 'project-user']) row(id, ready ? 'ready' : 'missing', ready ? 'Both users of the server exist.' : `Run gusta hyper to create the users of the server${which}.`, ready ? '서버의 두 사용자가 있습니다.' : `gusta hyper를 실행해 서버 사용자를 만드세요${which}.`)
 }
@@ -82,7 +86,7 @@ async function networkRow({ call, row }) {
   if (state === 'needs-approval') return link
     ? add('owner-only', `Owner: approve the join of this server: ${link}`, `소유자: 이 서버의 참여를 승인하세요: ${link}`)
     : add('owner-only', 'Owner: run sudo tailscale up and open the link it prints.', '소유자: sudo tailscale up을 실행하고 출력된 링크를 여세요.')
-  if (state === 'absent') return add('missing', 'Install Tailscale.', 'Tailscale을 설치하세요.')
+  if (state === 'absent') return add('missing', 'Install Tailscale. With another private network set up by hand, set hyper-hosts instead.', 'Tailscale을 설치하세요. 다른 사설망을 직접 설정했다면 대신 hyper-hosts를 설정하세요.')
   const why = message.replaceAll(/\s+/g, ' ')
   return add('missing', `Connect the private network with sudo tailscale up. ${why}`, `sudo tailscale up으로 사설 네트워크를 연결하세요. ${why}`)
 }
@@ -90,7 +94,7 @@ async function networkRow({ call, row }) {
 // Git host credentials belong to the project user; only a platform without that user probes the caller.
 async function gitAuthRow({ call, platform, users, uid, row }) {
   const linux = platform === 'linux'
-  const asProject = async argv => linux ? await users?.asProjectUser?.(argv, { call, uid }) ?? null : argv
+  const asProject = async (argv, options) => linux ? await users?.asProjectUser?.(argv, { call, uid, ...options }) ?? null : argv
   const succeeds = async argv => {
     const command = await asProject(argv)
     return command !== null && (await call(command[0], command.slice(1))).code === 0
@@ -98,7 +102,7 @@ async function gitAuthRow({ call, platform, users, uid, row }) {
   const clean = linux ? ['env', ...CALLER_GIT_ENV.flatMap(name => ['-u', name])] : []
   if (await succeeds([...clean, 'gh', 'auth', 'status']) || await succeeds(SSH_KEY)) return row('git-auth', 'ready', 'The Git host sign-in for project work is ready.', '프로젝트 작업용 Git 호스트 로그인이 준비되었습니다.')
   const project = users?.HYPER_USERS?.project
-  const login = (await asProject(['gh', 'auth', 'login']))?.join(' ') ?? (project ? `sudo -H -u ${project} -- gh auth login` : null)
+  const login = (await asProject(['gh', 'auth', 'login'], { interactive: true }))?.join(' ') ?? (project ? `sudo -H -u ${project} -- gh auth login` : null)
   if (login) return row('git-auth', 'owner-only', `Owner: sign in to the Git host with ${login}, or give that user an SSH key.`, `소유자: ${login} 명령으로 Git 호스트에 로그인하거나 그 사용자에게 SSH 키를 만드세요.`)
   return row('git-auth', 'owner-only', 'Owner: run gusta hyper to create the project user, then gusta hyper doctor shows the sign-in command.', '소유자: gusta hyper로 프로젝트 사용자를 만든 뒤 gusta hyper doctor가 보여 주는 로그인 명령을 실행하세요.')
 }

@@ -67,15 +67,25 @@ export async function networkStatus({ call = run } = {}) {
   return { state: 'stopped', message: `Private network client state: ${backend ?? 'unknown'}` }
 }
 
+// The link a join printed, kept per runner while the client's status does not carry it: pass the same `call` again.
+const printedLinks = new WeakMap()
+
 // Starts the join unless the machine has joined or a link already waits for the owner.
 export async function startJoin({ call = run, uid = process.getuid?.() } = {}) {
   const before = await networkStatus({ call })
-  if (['absent', 'failed', 'joined'].includes(before.state) || before.link) return before
+  if (['absent', 'failed', 'joined'].includes(before.state) || before.link) {
+    if (before.state !== 'failed') printedLinks.delete(call)
+    return before
+  }
+  if (before.state === 'needs-approval' && printedLinks.has(call)) return { ...before, link: printedLinks.get(call) }
   const up = await ask(call, tailscale.join, { sudo: uid !== 0 })
   const after = await networkStatus({ call })
   if (after.state === 'joined' || after.link) return after
   const link = `${up.stderr}\n${up.stdout}`.match(tailscale.joinLink)?.[1]
-  if (link) return { state: 'needs-approval', link }
+  if (link) {
+    printedLinks.set(call, link)
+    return { state: 'needs-approval', link }
+  }
   return up.code === 0 ? after : failed(said(up))
 }
 

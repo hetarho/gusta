@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { inspect } from '../src/hyper-doctor.mjs'
+import * as realUsers from '../src/hyper-users.mjs'
 
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
 const no = (code = 1) => ({ code, stdout: '', stderr: '' })
@@ -12,8 +13,8 @@ const asProject = 'runuser -u gusta-work --'
 const clean = 'env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_CONFIG_DIR -u XDG_CONFIG_HOME'
 const ghProbe = `${asProject} ${clean} gh auth status`
 const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
-const usersWhen = exists => ({ HYPER_USERS: { service: 'gusta', project: 'gusta-work' }, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
-const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta'), 'getent passwd gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), 'docker --version': ok('Docker'), [ghProbe]: no(), [sshProbe]: no(2) }
+const usersWhen = exists => ({ ...realUsers, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
+const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990:gusta-hyper-service:/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991:gusta-hyper-project:/home/gusta-work:/bin/bash'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), 'docker --version': ok('Docker'), [ghProbe]: no(), [sshProbe]: no(2) }
 const commands = []
 const probe = (more = {}) => async (cmd, args) => {
   const key = [cmd, ...args].join(' ')
@@ -55,6 +56,14 @@ test('user rows are ready only with both users and are Linux only', async () => 
     assert.deepEqual([rows['service-user'].status, rows['project-user'].status], ['missing', 'missing'])
     assert.ok(rows['project-user'].next.includes(`(${name})`))
   }
+  for (const [key, answer, text] of [
+    ['getent passwd gusta', ok('gusta:x:1000:1000:Someone:/home/gusta:/bin/bash'), /GUSTA did not create it/],
+    ['id -Gn gusta-work', ok('gusta-work docker'), /Remove it from: docker/],
+  ]) {
+    const rows = await rowsWith({}, { [key]: answer })
+    assert.equal(rows['project-user'].status, 'missing')
+    assert.match(rows['project-user'].next, text)
+  }
   const unbuilt = await rowsWith({ users: null })
   assert.deepEqual([unbuilt['service-user'].status, unbuilt['project-user'].status, unbuilt['git-auth'].status], ['missing', 'missing', 'owner-only'])
   const mac = await inspect({ deps: { ...deps, platform: 'darwin', call: async () => no() } })
@@ -85,6 +94,9 @@ test('git-auth is ready only by a probe run as the project user', async () => {
   assert.equal(signedOut.status, 'owner-only')
   assert.ok(signedOut.next.includes(`${asProject} gh auth login`))
   assert.deepEqual(commands.filter(command => /\bgh\b|\.ssh/.test(command)), [ghProbe, sshProbe])
+
+  const typed = await inspect({ deps: { ...deps, users: realUsers, call: async (cmd, args) => cmd === 'sudo' ? no() : probe()(cmd, args) } })
+  assert.ok(typed.find(row => row.id === 'git-auth').next.includes('with sudo -H -u gusta-work -- gh auth login,'))
 
   commands.length = 0
   const noUser = (await rowsWith({ users: usersWhen(false) }))['git-auth']
