@@ -61,6 +61,10 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
   const accounts = platform === 'linux' ? await users?.inspectUsers({ call }) : null
   if (platform === 'linux') userRows({ found: accounts, users, row })
+  if (accounts?.service && accounts.project && !accounts.problems.length) {
+    const problem = await users.profilesProblem({ call, uid })
+    row('account-profiles', problem ? 'missing' : 'ready', problem?.en ?? 'Project sessions can use the signed-in accounts.', problem?.ko ?? '프로젝트 세션이 로그인된 계정을 쓸 수 있습니다.')
+  }
   const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-' ? settings['hyper-hosts'].split(',').map(name => name.trim()).filter(Boolean) : null
   // The server reads the settings of the service user, not those of the owner who types this.
   const setHosts = `${accounts?.service ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta}` : 'gusta'} config set --global hyper-hosts <name>`

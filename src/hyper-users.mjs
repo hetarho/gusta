@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { DEFAULT_ACCOUNT, SHARED_SIGN_INS, sharedSignIn } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { loadModule } from './hyper-contract.mjs'
 import { getPackageInfo } from './package-info.mjs'
+import { AGENT_TOOLS } from './providers.mjs'
 
 // The two users of a hyper server (ARCH-18) and the root folder that holds the project clones.
 export const HYPER_USERS = { service: 'gusta', project: 'gusta-work', root: '/srv/gusta' }
@@ -54,6 +56,70 @@ chown -R 0:0 "$new"; chmod -R u+rwX,go+rX,go-w "$new"; chmod 0755 "$new/bin/node
 if [ -e ${COPY} ]; then mv -T ${COPY} "$work/old"; fi
 if ! mv -T "$new" ${COPY}; then if [ -e "$work/old" ]; then mv -T "$work/old" ${COPY}; fi; refuse "Could not put the new copy in place."; fi
 rm -rf "$work"`
+// The accounts that both users share (docs/design-notes.md "Shared account profile exploration"). Every script takes them
+// as groups of three arguments: tool, label and the service user's profile folder, empty for `default`.
+const MOUNT_UNIT = '/etc/systemd/system/gusta-accounts.service'
+// Runs as the service user. A sign-in made before is moved, never copied, and no script here opens one.
+// codex replaces the link when it signs in after a sign-out; that file is the newer sign-in of the same account.
+const SERVICE_SIGN_INS = `set -e; umask 077; folder=$1; shift
+while [ $# -gt 0 ]; do tool=$1; to=$folder/$1-$2; from=$3; shift 3
+  case $tool in claude) file=.credentials.json;; *) file=auth.json;; esac
+  [ -n "$from" ] || from=$HOME/.$tool
+  mkdir -p "$to" "$from"
+  if [ -f "$from/$file" ] && [ ! -L "$from/$file" ]; then
+    if [ "$tool" = codex ] || [ ! -e "$to/$file" ]; then mv -f "$from/$file" "$to/$file"; fi
+  fi
+  if [ "$tool" = codex ] && [ ! -L "$from/$file" ]; then ln -s "$to/$file" "$from/$file"; fi
+done`
+// Runs as the project user. With `check` it changes nothing.
+const PROJECT_SIGN_INS = `umask 077; mode=$1; folder=$2; shift 2
+refuse() { echo "$1" >&2; exit 1; }
+while [ $# -gt 0 ]; do tool=$1; label=$2; to=$folder/$1-$2; shift 3
+  if ! { [ -d "$to" ] && [ -r "$to" ] && [ -w "$to" ] && [ -x "$to" ]; }; then refuse "$to cannot be used by $(id -un)."; fi
+  if [ "$label" = ${DEFAULT_ACCOUNT} ]; then own=$HOME/.$tool; else own=$HOME/.config/gusta/account-profiles/$tool-$label; fi
+  if [ "$mode" = set ]; then mkdir -p "$own" || exit 1; fi
+  if [ "$tool" = codex ] && [ "$(readlink "$own/auth.json")" != "$to/auth.json" ]; then
+    [ "$mode" = set ] || refuse "$own/auth.json does not lead to the shared sign-in."
+    if [ -L "$own/auth.json" ]; then rm "$own/auth.json"; fi
+    [ ! -e "$own/auth.json" ] || refuse "$own holds a sign-in of its own. Move $own/auth.json away."
+    ln -s "$to/auth.json" "$own/auth.json" || exit 1
+  fi
+done`
+// Prints one entry of the shared location that is not a sign-in file: the project user can write there, and a link or a
+// settings file must never reach a tool of the service user. `.tmp` and `.lock` are what the tools make while they write.
+const STRANGER = folder => `find "${folder}" -mindepth 1 "(" -type l -o ! -type d ! -name ".credentials.json*" ! -name "auth.json*" ! -name "*.lock" ! -name ".tmp*" ")" -print -quit`
+const STRANGE = 'is not a sign-in file, and the shared folder holds nothing else. Find out who made it and move it away.'
+// Runs as root. Arguments: the shared location, the mount unit, both scripts above, then the accounts.
+// Both users see each file as their own, because a tool replaces its sign-in with a file that only the writer can read.
+// Until the mount is proved, a failure takes back what this run made.
+const SHARE_SCRIPT = `set -e; umask 077; base=$1; unit=$2; for_service=$3; for_project=$4; shift 4
+service=${HYPER_USERS.service}; project=${HYPER_USERS.project}; profiles=$base/profiles; work=$base/work; made=; mounted=
+refuse() { echo "$1" >&2; exit 1; }
+undo() { if [ -n "$mounted" ]; then umount "$work" || true; fi; if [ -n "$made" ]; then rm -f "$unit"; fi; for one in $made; do rmdir "$one" || true; done; }
+trap undo EXIT
+as() { user=$1; shift; (cd / && runuser -u "$user" -- env -i HOME="$(getent passwd "$user" | cut -d: -f6)" PATH=/usr/local/bin:/usr/bin:/bin "$@"); }
+ids() { stat -c "%u:%g" "$1"; }
+inner="$(id -u $service):$(id -g $service)"; outer="$(id -u $project):$(id -g $project)"
+mapped() { [ "$(ids "$work")" = "$outer" ] && [ "$(stat -c "%d:%i" "$work")" = "$(stat -c "%d:%i" "$profiles")" ]; }
+for one in "$base" "$profiles" "$work"; do
+  [ ! -L "$one" ] || refuse "$one is a link. Move it away."
+  if [ ! -d "$one" ]; then mkdir "$one"; made="$one $made"; if [ "$one" = "$profiles" ]; then chown "$inner" "$one"; else chmod 0755 "$one"; fi; fi
+done
+[ "$(ids "$profiles")" = "$inner" ] || refuse "$profiles does not belong to $service. Move it away."
+odd=$(${STRANGER('$profiles')})
+[ -z "$odd" ] || refuse "$odd ${STRANGE}"
+map="nosuid,nodev,X-mount.idmap=u:\${inner%:*}:\${outer%:*}:1 g:\${inner#*:}:\${outer#*:}:1"
+if ! mapped; then
+  if mountpoint -q "$work"; then umount "$work"; fi
+  mount --bind -o "$map" "$profiles" "$work"; mounted=1
+  mapped || refuse "This server cannot map the owner of a mount. It needs Linux 5.12 and util-linux 2.39 or newer."
+fi
+printf "%s\\n" "[Unit]" "Description=Shared agent sign-ins of the GUSTA hyper server" "ConditionPathIsMountPoint=!$work" "RequiresMountsFor=$base" "Before=user@\${inner%:*}.service" "" \\
+  "[Service]" "Type=oneshot" "RemainAfterExit=yes" "ExecStart=mount --bind -o \\"$map\\" $profiles $work" "" "[Install]" "WantedBy=multi-user.target" > "$unit"
+chmod 0644 "$unit"; systemctl daemon-reload; systemctl enable "$(basename "$unit")"
+made=; mounted=
+as $service sh -c "$for_service" sh "$profiles" "$@"
+as $project sh -c "$for_project" sh set "$work" "$@"`
 // A minimal server may lack sudo, and the first run needs nothing but Node.js and GUSTA (HYPER-8).
 const INSTALL_SUDO = `if command -v apt-get; then apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo
 elif command -v dnf; then dnf install -y sudo
@@ -241,9 +307,53 @@ async function packageBuild(files) {
   return hash.digest('hex').slice(0, 12)
 }
 
+// The accounts to share: `default` of each tool that can, and what the service user's registry adds.
+async function accountsToShare({ call, uid }) {
+  const user = await findUser(HYPER_USERS.service, call)
+  const tools = AGENT_TOOLS.filter(sharedSignIn), entries = tools.map(tool => ({ tool, label: DEFAULT_ACCOUNT, dir: '' }))
+  if (!user?.managed) return entries
+  const [command, ...args] = await asServiceUser(['cat', `${user.home}/.config/gusta/accounts`], { call, uid })
+  const { code, stdout } = await call(command, args)
+  // Without a labeled account there is no registry.
+  return code === 0 ? [...entries, ...JSON.parse(stdout).filter(({ tool }) => tools.includes(tool))] : entries
+}
+const triples = entries => entries.flatMap(({ tool, label, dir }) => [tool, label, dir])
+
+// Why project sessions cannot use the signed-in accounts, with the command that settles it, or null. Changes nothing.
+export async function profilesProblem({ call = run, uid = process.getuid?.() } = {}) {
+  const { service, project } = await inspectUsers({ call })
+  const problem = why => ({
+    en: `Project sessions cannot use the signed-in accounts: ${why} Run gusta hyper to set them up.`,
+    ko: `프로젝트 세션이 로그인된 계정을 쓸 수 없습니다: ${why} gusta hyper를 실행해 설정하세요.`,
+  })
+  const [base, profiles, work] = await statOf(['', '/profiles', '/work'].map(name => SHARED_SIGN_INS + name), call) ?? []
+  if (!(base?.uid === 0 && base.mode === '41ed' && profiles?.uid === service?.uid && work?.folder && work.uid === project?.uid)) {
+    const [, major, minor] = (await call('mount', ['--version'])).stdout?.match(/util-linux (\d+)\.(\d+)/)?.map(Number) ?? []
+    return problem(major < 2 || (major === 2 && minor < 39) ? `util-linux ${major}.${minor} cannot map the owner of a mount; it needs 2.39 or newer. Update it first.` : `${SHARED_SIGN_INS}/work is not mounted for ${HYPER_USERS.project}.`)
+  }
+  const [find, ...options] = await asServiceUser(['sh', '-c', STRANGER(`${SHARED_SIGN_INS}/profiles`)], { call, uid })
+  const strange = await call(find, options)
+  if (strange.code !== 0 || strange.stdout.trim()) return problem(strange.stdout.trim() ? `${strange.stdout.trim()} ${STRANGE}` : said(strange))
+  const [command, ...args] = await asProjectUser(['sh', '-c', PROJECT_SIGN_INS, 'sh', 'check', `${SHARED_SIGN_INS}/work`, ...triples(await accountsToShare({ call, uid }))], { call, uid })
+  const result = await call(command, args)
+  return result.code === 0 ? null : problem(said(result).replaceAll(/\s+/g, ' '))
+}
+
+// Shares the sign-in of every account between the two users and keeps their profiles apart.
+// Returns {ran}, {ownerOnly} without administrator rights, or {failed, ran}. The lobby keeps working after a failure.
+export async function ensureProfiles({ call = run, uid = process.getuid?.() } = {}) {
+  const { service, project } = await inspectUsers({ call })
+  if (service && project && !await profilesProblem({ call, uid })) return { ran: [] }
+  const argv = ['sh', '-c', SHARE_SCRIPT, 'sh', SHARED_SIGN_INS, MOUNT_UNIT, SERVICE_SIGN_INS, PROJECT_SIGN_INS, ...triples(await accountsToShare({ call, uid }))]
+  if (uid !== 0 && (await call('sudo', ['-n', 'true'])).code !== 0) return { ownerOnly: [commandLine(['sudo', ...argv])] }
+  const [command, ...args] = uid === 0 ? argv : ['sudo', '-n', ...argv]
+  const result = await call(command, args, SLOW)
+  return result.code === 0 ? { ran: [`share the sign-ins in ${SHARED_SIGN_INS}`] } : { failed: said(result), ran: [] }
+}
+
 // Creates what is missing: sudo when root runs this, both users, the service user's administrator rights and lingering, the root folder and the
-// server's own copy of Node.js and GUSTA, which it also replaces when this build differs.
-// Returns {ran: [command lines]}, {ownerOnly: [command lines]} without administrator rights, or {failed: message, ran}
+// server's own copy of Node.js and GUSTA, which it also replaces when this build differs, and the shared sign-ins.
+// Returns {ran: [command lines]}, with `unshared: reason` when only the shared sign-ins failed, {ownerOnly: [command lines]} without administrator rights, or {failed: message, ran}
 // for a failed command or something the owner has to settle. An account, folder or sudoers file of someone else is never changed.
 export async function ensureUsers({ call = run, fs = { mkdtemp, writeFile, rm }, uid = process.getuid?.(), build = packageBuild } = {}) {
   const { service, project, root } = HYPER_USERS
@@ -315,7 +425,7 @@ export async function ensureUsers({ call = run, fs = { mkdtemp, writeFile, rm },
     })
   }
 
-  if (!admin) return { ownerOnly: steps.map(({ line }) => line) }
+  if (!admin) return { ownerOnly: [...steps.map(({ line }) => line), ...(await ensureProfiles({ call, uid })).ownerOnly ?? []] }
   const ran = []
   async function execute(argv, name = commandLine(argv)) {
     const result = await privileged(argv, SLOW)
@@ -324,7 +434,8 @@ export async function ensureUsers({ call = run, fs = { mkdtemp, writeFile, rm },
   }
   try { for (const { act } of steps) await act() }
   catch (error) { return { failed: error.message, ran } }
-  return { ran }
+  const shared = await ensureProfiles({ call, uid })
+  return { ran: [...ran, ...shared.ran], ...(shared.failed ? { unshared: shared.failed } : {}) }
 }
 
 const said = result => (result.stderr || result.stdout || `exit code ${result.code}`).trim()

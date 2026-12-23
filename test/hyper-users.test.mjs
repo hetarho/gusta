@@ -1,18 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { HYPER_USERS, asProjectUser, asServiceUser, ensureUsers, handToServiceUser, servicePath, serveRefusal } from '../src/hyper-users.mjs'
+import { HYPER_USERS, asProjectUser, asServiceUser, ensureProfiles, ensureUsers, handToServiceUser, profilesProblem, servicePath, serveRefusal } from '../src/hyper-users.mjs'
 
 const line = 'gusta ALL=(ALL) NOPASSWD:ALL'
 const no = (stderr = '', code = 1) => ({ code, stdout: '', stderr })
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
 
 // A machine that remembers what the commands changed. No command runs.
-function machine({ users = [], sudo = true, badSudoers = false, records = users, groups = 'gusta-work', projectId = 991, rules = 'User gusta-work is not allowed to run sudo on box.', broken = false, root = null, sudoers = null, paths = {}, copy = null, open = '', tools = true } = {}) {
-  const state = { users: new Set(users), modes: {}, records: new Set(records), sudoers, linger: false, root, copy, tools, files: {}, removed: [] }
+function machine({ users = [], sudo = true, badSudoers = false, records = users, groups = 'gusta-work', projectId = 991, rules = 'User gusta-work is not allowed to run sudo on box.', broken = false, root = null, sudoers = null, paths = {}, copy = null, open = '', tools = true, unmapped = false, stranger = '', registry = null, unusable = '' } = {}) {
+  const state = { users: new Set(users), modes: {}, records: new Set(records), sudoers, linger: false, root, copy, tools, files: {}, removed: [], shared: false }
   const commands = []
   const ids = { gusta: 990, 'gusta-work': projectId }
   // Owner id and raw mode of a path, undefined when it is missing.
@@ -24,6 +24,7 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (file === '/etc/gusta-hyper') return state.records.size ? '0 41ed' : undefined
     if (file.startsWith('/etc/gusta-hyper/')) return state.records.has(name) ? '0 81a4' : undefined
     if (file === '/opt/gusta-hyper') return state.copy ? '0 41ed' : undefined
+    if (file.startsWith('/var/lib/gusta-accounts')) return state.shared ? { 'gusta-accounts': '0 41ed', profiles: '990 41c0', work: '991 41c0' }[name] : undefined
     if (file === HYPER_USERS.root) return state.root ?? undefined
     return state.users.has(name) ? `${ids[name]} ${state.modes[file] ?? '41ed'}` : undefined
   }
@@ -37,6 +38,10 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (args[1]?.includes('install -y sudo')) { state.tools = true; return ok() }
     if (command === 'env' && args.includes('-l')) return state.tools ? ok(rules) : no('env: sudo: No such file')
     if (args.at(-1) === '--version') return broken ? no('no such library') : ok('1\n')
+    if (args.at(-1)?.startsWith('find "/var/lib/gusta-accounts/profiles"')) return ok(stranger)
+    if (args.includes('check')) { state.checked = args.slice(args.indexOf('check') + 2); return unusable ? no(unusable) : ok() }
+    if (args[3] === '/var/lib/gusta-accounts') { state.shareArgs = args; if (unmapped || stranger) return no(unmapped ? 'This server cannot map' : `${stranger} is not a sign-in file`); state.shared = true; return ok() }
+    if (args.at(-1)?.endsWith('/gusta/accounts')) return registry ? ok(JSON.stringify(registry)) : no()
     if (command === 'sh' && args.length === 2) { state.records.add(args[1].split('/').at(-1)); return ok() }
     if (command === 'sh') { state.copy = args[6]; state.copyArgs = args; return ok() }
     const last = args.at(-1)
@@ -74,15 +79,16 @@ const created = [
   'install -d -o gusta -g gusta -m 0755 /srv/gusta',
   'copy Node.js and GUSTA to /opt/gusta-hyper',
 ]
-const changing = commands => commands.filter(command => /^(sudo -n )?(useradd|usermod|chmod|visudo|install|loginctl enable-linger|sh -c)\b/.test(command) && !command.includes('sh -c command -v'))
+const share = 'share the sign-ins in /var/lib/gusta-accounts'
+const changing = commands => commands.filter(command => /^(sudo -n )?(useradd|usermod|chmod|visudo|install|loginctl enable-linger|sh -c)\b/.test(command) && !/sh -c (command -v|find )/.test(command))
 
 test('ensureUsers creates everything once, as root and through sudo', async () => {
   for (const [uid, prefix] of [[0, ''], [1000, 'sudo -n ']]) {
     const m = machine()
-    assert.deepEqual(await ensureUsers({ ...m, uid }), { ran: created })
+    assert.deepEqual(await ensureUsers({ ...m, uid }), { ran: [...created, share] })
     const plain = command => command.replaceAll("'", '')
-    assert.deepEqual(changing(m.commands).slice(0, -1), created.slice(0, -1).map(command => prefix + plain(command)))
-    assert.ok(changing(m.commands).at(-1).startsWith(`${prefix}sh -c set -e`))
+    assert.deepEqual(changing(m.commands).slice(0, -2), created.slice(0, -1).map(command => prefix + plain(command)))
+    for (const command of changing(m.commands).slice(-2)) assert.ok(command.startsWith(`${prefix}sh -c set -e`))
     assert.equal(m.state.sudoers, `${line}\n`)
     assert.deepEqual(m.state.removed, ['/tmp/draft'])
     m.commands.length = 0
@@ -105,17 +111,18 @@ test('without administrator rights the owner gets the commands and nothing chang
   const { ownerOnly } = await ensureUsers({ ...m, uid: 1000 })
   assert.deepEqual(changing(m.commands), [])
   assert.deepEqual(m.state.files, {})
-  assert.deepEqual(ownerOnly.slice(0, -1), [
+  assert.deepEqual(ownerOnly.slice(0, -2), [
     ...created.slice(0, 6).map(command => `sudo ${command}`),
     "sudo env LC_ALL=C sudo -l -U gusta-work | grep 'is not allowed to run sudo'",
     `sudo test -e /etc/sudoers.d/gusta-hyper || { echo '${line}' | sudo visudo -cf - && echo '${line}' | sudo install -m 0440 /dev/stdin /etc/sudoers.d/gusta-hyper; }`,
     ...created.slice(8, -1).map(command => `sudo ${command}`),
   ])
   // Pasted into a shell, the line gives sudo the same words as the command GUSTA would run.
-  const words = execFileSync('sh', ['-c', `sudo() { printf '%s\\0' "$@"; }\n${ownerOnly.at(-1)}`], { encoding: 'utf8' }).split('\0').slice(0, -1)
+  const words = execFileSync('sh', ['-c', `sudo() { printf '%s\\0' "$@"; }\n${ownerOnly.at(-2)}`], { encoding: 'utf8' }).split('\0').slice(0, -1)
   const own = machine()
   await ensureUsers({ ...own, uid: 0 })
   assert.deepEqual(words, ['sh', ...own.state.copyArgs])
+  assert.ok(ownerOnly.at(-1).startsWith("sudo sh -c 'set -e"))
 })
 
 test('an account GUSTA did not create or that has rights is reported and never changed', async () => {
@@ -165,7 +172,7 @@ test('rights that wait for a new project user stop the preparation before the se
 
 test('root on a server without sudo installs it before anything else', async () => {
   const m = machine({ tools: false })
-  assert.deepEqual(await ensureUsers({ ...m, uid: 0 }), { ran: ['install sudo', ...created] })
+  assert.deepEqual(await ensureUsers({ ...m, uid: 0 }), { ran: ['install sudo', ...created, share] })
   const again = machine({ tools: false, users: ['gusta', 'gusta-work'], rules: 'User gusta-work may run the following commands on box:' })
   const result = await ensureUsers({ ...again, uid: 0 })
   assert.match(result.failed, /gusta-work has sudo rights/)
@@ -280,4 +287,88 @@ test('commands run as the other user with that user\'s home and none of the call
     [{ '/usr/local/bin': '0 41ff', '/usr/sbin': '991 41ed' }, '/opt/gusta-hyper/bin:/home/gusta/.local/bin:/usr/local/sbin:/usr/bin'],
     [{ '/usr/local': '0 41fd', '/home/gusta': '991 41ed' }, '/opt/gusta-hyper/bin:/usr/sbin:/usr/bin'],
   ]) assert.equal(await servicePath({ uid: 990, home: '/home/gusta' }, { call: machine({ users: ['gusta'], paths }).call }), expected)
+})
+
+test('accounts are shared when both users exist, and a server that cannot share them keeps its lobby', async () => {
+  const users = ['gusta', 'gusta-work'], defaults = ['claude', 'default', '', 'codex', 'default', '']
+  const registry = [{ tool: 'codex', label: 'team', dir: '/home/gusta/team' }, { tool: 'agy', label: 'team', dir: '/home/gusta/agy' }]
+  const m = machine({ users, registry })
+  assert.deepEqual(await ensureProfiles({ call: m.call, uid: 990 }), { ran: [share] })
+  // agy keeps its sign-in in its profile, so it is not among the shared accounts.
+  assert.deepEqual(m.state.shareArgs.slice(-9), [...defaults, 'codex', 'team', '/home/gusta/team'])
+  assert.deepEqual(await ensureProfiles({ call: m.call, uid: 990 }), { ran: [] })
+  assert.equal(await profilesProblem({ call: m.call, uid: 990 }), null)
+  assert.deepEqual(m.state.checked, m.state.shareArgs.slice(-9))
+
+  const old = machine({ unmapped: true })
+  assert.deepEqual(await ensureUsers({ ...old, uid: 0 }), { ran: created, unshared: 'This server cannot map' })
+  assert.match((await profilesProblem({ call: old.call, uid: 0 })).en, /work is not mounted for gusta-work\. Run gusta hyper/)
+  // Found later in a location that is set up.
+  const planted = machine({ users, stranger: '/var/lib/gusta-accounts/profiles/claude-default/settings.json' })
+  planted.state.shared = true
+  assert.match((await ensureProfiles({ call: planted.call, uid: 0 })).failed, /settings\.json is not a sign-in file/)
+  assert.match((await profilesProblem({ call: planted.call, uid: 0 })).en, /settings\.json is not a sign-in file/)
+})
+
+test('the share script moves each sign-in once and undoes a mount that maps nothing', async t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gusta-share-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const base = path.join(dir, 'shared'), tools = path.join(dir, 'tools'), team = path.join(dir, 'team profile'), unit = path.join(dir, 'gusta-accounts.service')
+  const [service, project] = ['gusta', 'gusta-work'].map(name => path.join(dir, name))
+  for (const folder of [tools, team, path.join(service, '.claude'), path.join(service, '.codex'), project]) mkdirSync(folder, { recursive: true })
+  const tool = (name, text) => { writeFileSync(path.join(tools, name), `#!/bin/sh\n${text}\n`); chmodSync(path.join(tools, name), 0o700) }
+  // Stands in for root, the two users and the mount: `mounted` is a link to the folder behind it.
+  tool('chown', ''); tool('systemctl', `echo "$@" >> "${dir}/systemctl"`)
+  tool('id', 'case $2 in gusta) echo 990;; *) echo 991;; esac')
+  tool('getent', `echo "$2:x:1:1::${dir}/$2:/bin/sh"`)
+  tool('runuser', 'shift 3; exec "$@"')
+  tool('mountpoint', '[ -L "$2" ]')
+  tool('mount', `echo "$3" > "${dir}/options"; rmdir "$5"; ln -s "$4" "$5"`)
+  tool('umount', 'rm "$1"; mkdir "$1"')
+  const mapping = answer => tool('stat', `case "$2 $3" in *%d*) echo 1:1;; */work) ${answer};; *) echo 990:990;; esac`)
+  const m = machine({ users: ['gusta', 'gusta-work'] })
+  await ensureProfiles({ call: m.call, uid: 0 })
+  const [flag, script, name, , , forService, forProject] = m.state.shareArgs
+  const accounts = ['claude', 'default', '', 'codex', 'default', '', 'codex', 'team', team]
+  const share = () => execFileSync('sh', [flag, script, name, base, unit, forService, forProject, ...accounts], { env: { ...process.env, PATH: `${tools}:${process.env.PATH}` }, stdio: 'pipe' })
+  const reboot = () => execFileSync(path.join(tools, 'umount'), [path.join(base, 'work')])
+  writeFileSync(path.join(service, '.claude', '.credentials.json'), 'one')
+  writeFileSync(path.join(service, '.claude', 'settings.json'), '{}')
+  writeFileSync(path.join(team, 'auth.json'), 'two')
+
+  mapping('echo 990:990')
+  assert.throws(share, /cannot map the owner of a mount/)
+  assert.deepEqual([existsSync(base), existsSync(unit), readFileSync(path.join(service, '.claude', '.credentials.json'), 'utf8')], [false, false, 'one'])
+
+  mapping(`[ -L "${base}/work" ] && echo 991:991 || echo 0:0`)
+  share()
+  const shared = file => readFileSync(path.join(base, 'profiles', file), 'utf8')
+  assert.deepEqual([shared('claude-default/.credentials.json'), shared('codex-team/auth.json')], ['one', 'two'])
+  assert.deepEqual(readdirSync(path.join(service, '.claude')), ['settings.json'])
+  assert.deepEqual(readdirSync(path.join(base, 'profiles', 'claude-default')), ['.credentials.json'])
+  // Each user reaches the same sign-in through a profile of its own, also before the first sign-in.
+  assert.equal(readFileSync(path.join(team, 'auth.json'), 'utf8'), 'two')
+  assert.equal(readFileSync(path.join(project, '.config/gusta/account-profiles/codex-team/auth.json'), 'utf8'), 'two')
+  for (const home of [service, project]) assert.ok(lstatSync(path.join(home, '.codex', 'auth.json')).isSymbolicLink())
+  assert.equal(readFileSync(path.join(dir, 'options'), 'utf8'), 'nosuid,nodev,X-mount.idmap=u:990:991:1 g:990:991:1\n')
+  assert.match(readFileSync(unit, 'utf8'), /ExecStart=mount --bind -o "nosuid,nodev,X-mount\.idmap=u:990:991:1 g:990:991:1" \S+\/profiles \S+\/work\n/)
+  assert.match(readFileSync(path.join(dir, 'systemctl'), 'utf8'), /enable gusta-accounts\.service/)
+
+  const check = () => execFileSync('sh', ['-c', forProject, 'sh', 'check', path.join(base, 'work'), ...accounts], { env: { ...process.env, HOME: project }, stdio: 'pipe' })
+  check()
+  rmSync(path.join(project, '.codex', 'auth.json'))
+  assert.throws(check, /does not lead to the shared sign-in/)
+  reboot()
+  assert.throws(check, /claude-default cannot be used by/)
+  share()
+  check()
+  assert.equal(shared('claude-default/.credentials.json'), 'one')
+
+  const planted = path.join(base, 'profiles', 'claude-default')
+  for (const [plant, file] of [[() => writeFileSync(path.join(planted, 'settings.json'), '{}'), 'settings.json'], [() => symlinkSync(team, path.join(planted, 'link.lock')), 'link.lock']]) {
+    reboot(); plant()
+    assert.throws(share, new RegExp(`${file} is not a sign-in file`))
+    rmSync(path.join(planted, file))
+    share()
+  }
 })

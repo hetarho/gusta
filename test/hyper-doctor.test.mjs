@@ -13,7 +13,7 @@ const asProject = 'runuser -u gusta-work --'
 const clean = 'env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_CONFIG_DIR -u XDG_CONFIG_HOME'
 const ghProbe = `${asProject} ${clean} gh auth status`
 const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
-const usersWhen = exists => ({ ...realUsers, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
+const usersWhen = exists => ({ ...realUsers, profilesProblem: async () => null, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
 const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), 'docker --version': ok('Docker'), [ghProbe]: no(), [sshProbe]: no(2) }
 const commands = []
 const probe = (more = {}) => async (cmd, args) => {
@@ -70,6 +70,36 @@ test('user rows are ready only with both users and are Linux only', async () => 
   assert.equal(mac.some(row => ['service-user', 'project-user'].includes(row.id)), false)
 })
 
+test('account-profiles tells why project sessions cannot use the accounts and what settles it', async () => {
+  assert.equal((await rowsWith())['account-profiles'].status, 'ready')
+  const shared = 'stat -c %u %f /var/lib/gusta-accounts /var/lib/gusta-accounts/profiles /var/lib/gusta-accounts/work'
+  const rowWhen = async (stat, { mount = 'mount from util-linux 2.41', stranger = '', project = ok() } = {}) => {
+    const call = async (cmd, args) => {
+      const key = [cmd, ...args].join(' ')
+      if (key === shared) return stat
+      if (key === 'mount --version') return ok(mount)
+      if (key.includes('gusta-accounts/profiles" -mindepth')) return ok(stranger)
+      if (key.includes('sh check /var/lib/gusta-accounts/work claude default')) return project
+      return cmd === 'sudo' || key.startsWith('stat -c %u %f %n') ? no() : probe()(cmd, args)
+    }
+    return (await rowsWith({ call, users: { ...usersWhen(true), profilesProblem: realUsers.profilesProblem } }))['account-profiles']
+  }
+  const good = ok('0 41ed\n990 41c0\n991 41c0')
+  assert.equal((await rowWhen(good)).status, 'ready')
+  for (const [answer, text] of [
+    [[no()], /work is not mounted for gusta-work\. Run gusta hyper/],
+    [[ok('0 41ed\n990 41c0\n0 41ed')], /is not mounted/],
+    [[no(), { mount: 'mount from util-linux 2.37.2 (libmount)' }], /util-linux 2\.37 cannot map .* Run gusta hyper/],
+    [[good, { stranger: '/x/settings.json' }], /settings\.json is not a sign-in file/],
+    [[good, { project: { ...no(), stderr: 'codex-team cannot be used by gusta-work.' } }], /codex-team cannot be used by gusta-work\. Run gusta hyper/],
+  ]) {
+    const row = await rowWhen(...answer)
+    assert.equal(row.status, 'missing')
+    assert.match(row.next, text)
+  }
+  assert.equal((await rowsWith({}, { 'getent passwd gusta-work': no(2) }))['account-profiles'], undefined)
+})
+
 test('private network and container rows follow their probes', async () => {
   const link = 'https://login.tailscale.com/a/0123456789abcdef'
   const status = answer => rowsWith({}, { 'tailscale status --json': answer }).then(rows => rows['private-network'])
@@ -110,7 +140,7 @@ test('git-auth is ready only by a probe run as the project user', async () => {
   assert.ok(signedOut.next.includes(`${asProject} gh auth login`))
   assert.deepEqual(commands.filter(command => /\bgh\b|\.ssh/.test(command)), [ghProbe, sshProbe])
 
-  const typed = await inspect({ deps: { ...deps, users: realUsers, call: async (cmd, args) => cmd === 'sudo' ? no() : probe()(cmd, args) } })
+  const typed = await inspect({ deps: { ...deps, users: { ...realUsers, profilesProblem: async () => null }, call: async (cmd, args) => cmd === 'sudo' ? no() : probe()(cmd, args) } })
   assert.ok(typed.find(row => row.id === 'git-auth').next.includes('with sudo -H -u gusta-work -- gh auth login,'))
 
   commands.length = 0
