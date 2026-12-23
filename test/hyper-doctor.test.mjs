@@ -74,9 +74,19 @@ test('private network and container rows follow their probes', async () => {
   const link = 'https://login.tailscale.com/a/0123456789abcdef'
   const status = answer => rowsWith({}, { 'tailscale status --json': answer }).then(rows => rows['private-network'])
   assert.equal((await status({ ...no(), missing: true })).status, 'missing')
-  const own = (await rowsWith({ settings: { ...settings, 'hyper-hosts': 'box.example.test' } }, { 'tailscale status --json': { ...no(), missing: true } }))['private-network']
-  assert.equal(own.status, 'ready')
-  assert.match(own.next, /own private network/)
+  const interfaces = () => ({ lo: [{ address: '127.0.0.1', internal: true }], wg0: [{ address: '10.8.0.1', internal: false }, { address: 'fd00::1', internal: false }] })
+  const addresses = { 'box.example.test': '10.8.0.1', 'six.example.test': 'fd00::1', 'old.example.test': '10.9.9.9', localhost: '127.0.0.1' }
+  const resolve = async name => { if (!addresses[name]) throw new Error('ENOTFOUND'); return [{ address: addresses[name] }] }
+  for (const [names, expected, text] of [
+    ['box.example.test', 'ready', /own private network/],
+    ['gone.example.test, six.example.test', 'ready', /own private network/],
+    ['old.example.test,gone.example.test', 'owner-only', /\(old\.example\.test, gone\.example\.test\)/],
+    ['localhost', 'owner-only', /Check the names/],
+  ]) {
+    const own = (await rowsWith({ settings: { ...settings, 'hyper-hosts': names }, resolve, interfaces }, { 'tailscale status --json': { ...no(), missing: true } }))['private-network']
+    assert.equal(own.status, expected, names)
+    assert.match(own.next, text)
+  }
   assert.ok((await rowsWith())['hyper-hosts'].next.includes('run sudo -H -u gusta -- /opt/gusta-hyper/bin/gusta config set --global hyper-hosts <name>'))
   assert.ok((await rowsWith({ users: null }))['hyper-hosts'].next.includes('run gusta config set --global hyper-hosts <name>'))
   const waiting = await status(ok(JSON.stringify({ BackendState: 'NeedsLogin', AuthURL: link })))
