@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { signInTerminal } from '../src/account-sign-in.mjs'
-import { accounts, accountArguments, accountEnvironment } from '../src/accounts.mjs'
+import { accounts, accountArguments, accountEnvironment, addAccount, projectSignInPlace, removeAccount, sharedSignIn, signInPlace } from '../src/accounts.mjs'
 import { accountsCLI } from '../src/accounts-cli.mjs'
+import { accountIdentity, accountSignIn } from '../src/agent-catalog.mjs'
 import { machineFile } from '../src/project-registry.mjs'
 
 async function isolate(t) {
@@ -131,4 +132,80 @@ test('accounts CLI sign-in runs the tool’s sign-in, fails while signed out and
 
   await writeFile(machineFile('accounts'), `[{"dir":"${dir}",`)
   await assert.rejects(cli('list'), error => !error.message.includes(dir) && /could not be read/.test(error.message))
+})
+
+// A shared location as each user meets it. The mapped mount shows the same folders, so `work` is a link to them here.
+async function sharedLocation(t) {
+  const base = await mkdtemp(path.join(os.tmpdir(), 'gusta-shared-'))
+  t.after(() => rm(base, { recursive: true, force: true }))
+  await mkdir(path.join(base, 'profiles'))
+  await symlink('profiles', path.join(base, 'work'))
+  const owners = { [base]: 0, [path.join(base, 'profiles')]: 990, [path.join(base, 'work')]: 991 }
+  const place = (uid, mounted = true) => signInPlace({ uid, base, stat: file => ({ uid: file.endsWith('work') && !mounted ? 0 : owners[file], isDirectory: () => true }) })
+  const share = async (...names) => { for (const name of names) await mkdir(path.join(base, 'profiles', name), { recursive: true }) }
+  return { base, place, share }
+}
+
+test('both users of a server select the same sign-in and keep profiles of their own', { skip: process.platform === 'win32' }, async t => {
+  await isolate(t)
+  const { base, place, share } = await sharedLocation(t)
+  const service = place(990), project = place(991)
+  assert.deepEqual([place(1000), place(0), place(991, false)], [null, null, null])
+  const added = async (tool, label) => { let shared = 0; const entry = await addAccount(tool, label, { place: service, share: async () => { shared++; await share(`${tool}-${label}`) } }); return [entry, shared] }
+  await share('claude-default', 'codex-default')
+  const [claude, first] = await added('claude', 'team'), [codex] = await added('codex', 'team')
+  assert.equal(first, 1)
+  assert.equal((await added('agy', 'team'))[1], 0)
+
+  const env = { PATH: '/bin', CLAUDE_SECURESTORAGE_CONFIG_DIR: '/of/the/parent' }
+  const select = (tool, label, from) => { const { PATH, ...rest } = accountEnvironment(tool, label, env, accounts(undefined, from), from); return rest }
+  assert.deepEqual(select('claude', 'default', service), { CLAUDE_SECURESTORAGE_CONFIG_DIR: `${base}/profiles/claude-default` })
+  assert.deepEqual(select('claude', 'default', project), { CLAUDE_SECURESTORAGE_CONFIG_DIR: `${base}/work/claude-default` })
+  assert.deepEqual(select('claude', 'team', service), { CLAUDE_CONFIG_DIR: claude.dir, CLAUDE_SECURESTORAGE_CONFIG_DIR: `${base}/profiles/claude-team` })
+  assert.deepEqual(select('codex', 'team', service), { CODEX_HOME: codex.dir })
+  // The project user has no registry: the account folders name its accounts, and agy is not among them.
+  assert.deepEqual(accounts(undefined, project).map(({ tool, label }) => `${tool}/${label}`).sort(), ['claude/team', 'codex/team'])
+  const own = machineFile('account-profiles')
+  assert.deepEqual(select('claude', 'team', project), { CLAUDE_CONFIG_DIR: `${own}/claude-team`, CLAUDE_SECURESTORAGE_CONFIG_DIR: `${base}/work/claude-team` })
+  assert.deepEqual(select('codex', 'team', project), { CODEX_HOME: `${own}/codex-team` })
+  assert.throws(() => select('agy', 'team', project), /not registered/)
+  await assert.rejects(addAccount('codex', 'other', { place: project }), /by the owner/)
+  await assert.rejects(removeAccount('codex', 'team', { place: project }), /by the owner/)
+
+  // The service user prepares the same selection for a project session that it starts.
+  const stat = uid => () => ({ uid })
+  const prepared = projectSignInPlace({ uid: 991, home: '/home/gusta-work' }, { base, stat: stat(991) })
+  assert.deepEqual(accountEnvironment('claude', 'team', {}, accounts(undefined, service), prepared), { CLAUDE_CONFIG_DIR: '/home/gusta-work/.config/gusta/account-profiles/claude-team', CLAUDE_SECURESTORAGE_CONFIG_DIR: `${base}/work/claude-team` })
+  assert.equal(projectSignInPlace({ uid: 991, home: '/home/gusta-work' }, { base, stat: stat(0) }), null)
+
+  // The project user can write there, and the lobby must not follow a link of its making.
+  await symlink('/elsewhere', path.join(base, 'profiles', 'claude-team', '.credentials.json'))
+  assert.throws(() => select('claude', 'team', service), /holds a link/)
+  // That account alone counts as signed out, and its tool is not asked.
+  const asked = [], scope = { env: {}, entries: accounts(undefined, service), place: service, call: async (command, args, { env }) => { asked.push(env.CLAUDE_SECURESTORAGE_CONFIG_DIR); return { code: 0, stdout: '{"loggedIn":true}', stderr: '' } } }
+  assert.deepEqual([await accountSignIn('claude', 'team', scope), await accountIdentity('claude', 'team', scope), await accountSignIn('claude', 'default', scope)], [false, null, true])
+  assert.deepEqual(asked, [`${base}/profiles/claude-default`])
+
+  // A removed account leaves nothing that a project session can read. Its sign-in stays in the kept profile.
+  const shared = path.join(base, 'profiles', 'codex-team', 'auth.json')
+  await writeFile(shared, 'kept')
+  await symlink(shared, path.join(codex.dir, 'auth.json'))
+  await removeAccount('codex', 'team', { place: service })
+  await removeAccount('claude', 'team', { place: service })
+  assert.deepEqual(accounts(undefined, project), [])
+  assert.deepEqual((await readdir(path.join(base, 'profiles'))).sort(), ['claude-default', 'codex-default'])
+  assert.ok((await lstat(path.join(codex.dir, 'auth.json'))).isFile())
+  assert.equal(await readFile(path.join(codex.dir, 'auth.json'), 'utf8'), 'kept')
+  assert.deepEqual(await readdir(claude.dir), [])
+})
+
+test('an account without a shared folder signs in through its profile, and agy serves the lobby only', async t => {
+  await isolate(t)
+  const { place } = await sharedLocation(t)
+  assert.deepEqual(accountEnvironment('claude', 'default', { PATH: '/bin' }, [], place(990)), { PATH: '/bin' })
+  assert.deepEqual(['claude', 'codex', 'agy'].map(sharedSignIn), [true, true, false])
+  const list = async from => { let output = ''; await accountsCLI(['list'], { write: text => { output += text }, probe: async () => true, identity: async () => null, place: from }); return output }
+  assert.match(await list(place(990)), /^agy\tdefault\tsigned in\t\tlobby only: project sessions cannot use it$/m)
+  assert.equal((await list(place(990))).match(/lobby only/g).length, 1)
+  assert.doesNotMatch(await list(null), /lobby only/)
 })

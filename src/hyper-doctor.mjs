@@ -39,7 +39,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('node', nodeOK ? 'ready' : 'missing', nodeOK ? 'Node.js is ready.' : 'Install Node.js 20 or newer.', nodeOK ? 'Node.js가 준비되었습니다.' : 'Node.js 20 이상을 설치하세요.')
   const git = await call('git', ['--version'])
   row('git', git.code === 0 ? 'ready' : 'missing', git.code === 0 ? 'Git is ready.' : 'Install Git.', git.code === 0 ? 'Git이 준비되었습니다.' : 'Git을 설치하세요.')
-  const agents = await catalog({ env, targetRoot: root }, { ...(deps.call ? { call: deps.call } : {}), agents: settings.agents, route: settings['agents-route'], limits: async () => null })
+  const agents = await catalog({ env, targetRoot: root }, { ...(deps.call ? { call: deps.call } : {}), ...(deps.place ? { place: deps.place } : {}), agents: settings.agents, route: settings['agents-route'], limits: async () => null })
   const installed = agents.tools.filter(agent => agent.installed)
   const signedIn = agent => agent.loggedIn === true || agent.accounts?.some(account => account.loggedIn === true)
   const anySignedIn = installed.some(signedIn)
@@ -61,6 +61,10 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
   const accounts = platform === 'linux' ? await users?.inspectUsers({ call }) : null
   if (platform === 'linux') userRows({ found: accounts, users, row })
+  if (accounts?.service && accounts.project && !accounts.problems.length) {
+    const problem = await users.profilesProblem({ call, uid })
+    row('account-profiles', problem ? 'missing' : 'ready', problem?.en ?? 'Project sessions can use the signed-in accounts.', problem?.ko ?? '프로젝트 세션이 로그인된 계정을 쓸 수 있습니다.')
+  }
   const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-' ? settings['hyper-hosts'].split(',').map(name => name.trim()).filter(Boolean) : null
   // The server reads the settings of the service user, not those of the owner who types this.
   const setHosts = `${accounts?.service ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta}` : 'gusta'} config set --global hyper-hosts <name>`
@@ -120,6 +124,9 @@ async function gitAuthRow({ call, platform, users, uid, row }) {
   if (login) return row('git-auth', 'owner-only', `Owner: sign in to the Git host with ${login}, or give that user an SSH key.`, `소유자: ${login} 명령으로 Git 호스트에 로그인하거나 그 사용자에게 SSH 키를 만드세요.`)
   return row('git-auth', 'owner-only', 'Owner: run gusta hyper to create the project user, then gusta hyper doctor shows the sign-in command.', '소유자: gusta hyper로 프로젝트 사용자를 만든 뒤 gusta hyper doctor가 보여 주는 로그인 명령을 실행하세요.')
 }
+
+// The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions lack an account.
+export const blockingRows = rows => rows.filter(row => row.status === 'missing' && row.id !== 'account-profiles')
 
 export async function doctorCLI(_command, args, deps = {}) {
   const { values } = parseArgs({ args, options: { json: { type: 'boolean' } } })

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { parseArgs, promisify } from 'node:util'
-import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, unsafeSignIn } from './accounts.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
@@ -185,14 +185,24 @@ const AUTH_PROBES = {
   },
 }
 
-function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), entries, call = run } = {}) {
-  const selected = accountEnvironment(tool, account, env, entries)
+function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), entries, call = run, place } = {}) {
+  let selected, refused = false
+  try { selected = accountEnvironment(tool, account, env, entries, place) }
+  catch (error) {
+    if (!unsafeSignIn(error)) throw error
+    // The tool still tells its version and models. Nothing asks it for this sign-in.
+    refused = true
+    selected = accountEnvironment(tool, account, env, entries, null)
+  }
   const childEnv = tool === 'agy' ? agyEnvironment(selected) : selected
-  return (command, args, extra = {}) => call(command, [...accountArguments(tool, account, entries), ...args], { env: childEnv, cwd, ...extra })
+  const runner = (command, args, extra = {}) => call(command, [...accountArguments(tool, account, entries), ...args], { env: childEnv, cwd, ...extra })
+  return Object.assign(runner, { refused })
 }
 
+const signInOf = async (tool, runner) => runner.refused ? { loggedIn: false } : AUTH_PROBES[tool](runner)
+
 export async function accountSignIn(tool, account, options) {
-  return (await AUTH_PROBES[tool](accountRunner(tool, account, options))).loggedIn
+  return (await signInOf(tool, accountRunner(tool, account, options))).loggedIn
 }
 
 // The app-server response with this id, from the complete lines of its output.
@@ -201,6 +211,7 @@ const reply = (output, id) => output.split('\n').slice(0, -1).map(line => { try 
 export async function accountIdentity(tool, account, options) {
   try {
     const call = accountRunner(tool, account, options)
+    if (call.refused) return null
     let result, value
     if (tool === 'claude') {
       result = await call('claude', ['auth', 'status', '--json'])
@@ -226,7 +237,7 @@ const PROBES = {
   async claude(call) {
     const version = await call('claude', ['--version'])
     if (version.missing) return { installed: false }
-    const [help, auth] = await Promise.all([call('claude', ['--help']), AUTH_PROBES.claude(call)])
+    const [help, auth] = await Promise.all([call('claude', ['--help']), signInOf('claude', call)])
     const parsed = help.code === 0 ? parseClaudeHelp(help.stdout) : { efforts: [], aliases: [] }
     const entry = { installed: true, version: version.stdout.trim() || null, ...auth }
     if (!parsed.efforts.length) return { ...entry, error: 'help-unparsed', models: [] }
@@ -237,7 +248,7 @@ const PROBES = {
   async codex(call) {
     const version = await call('codex', ['--version'])
     if (version.missing) return { installed: false }
-    const [models, login] = await Promise.all([call('codex', ['debug', 'models', '--bundled']), AUTH_PROBES.codex(call)])
+    const [models, login] = await Promise.all([call('codex', ['debug', 'models', '--bundled']), signInOf('codex', call)])
     const entry = { installed: true, version: version.stdout.trim() || null, ...login }
     try {
       if (models.code !== 0) throw new Error('exit')
@@ -248,7 +259,7 @@ const PROBES = {
   async agy(call) {
     const version = await call('agy', ['--version'])
     if (version.missing) return { installed: false }
-    const [models, login] = await Promise.all([call('agy', ['models']), AUTH_PROBES.agy(call)])
+    const [models, login] = await Promise.all([call('agy', ['models']), signInOf('agy', call)])
     const entry = { installed: true, version: version.stdout.trim() || null, ...login }
     const parsed = models.code === 0 ? parseAgyModels(models.stdout) : []
     return parsed.length ? { ...entry, models: parsed } : { ...entry, error: 'models-unavailable', models: [] }
@@ -300,7 +311,7 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
 export async function agentCatalog(options = {}, deps = {}) {
   const entries = (deps.accounts ?? accounts)()
   const cwd = options.targetRoot ?? process.cwd()
-  const scope = { env: options.env, cwd, entries, call: deps.call }
+  const scope = { env: options.env, cwd, entries, call: deps.call, place: deps.place }
   const policy = deps.agents !== undefined ? resolvePolicy({ agents: deps.agents, route: deps.route }) : policyFromSettings((await readSettings(options)).settings)
   const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => {
     const probe = await PROBES[tool](accountRunner(tool, DEFAULT_ACCOUNT, scope))

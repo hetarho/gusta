@@ -1,7 +1,7 @@
 import { mkdir, readFile, readlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { inspect } from './hyper-doctor.mjs'
+import { blockingRows, inspect } from './hyper-doctor.mjs'
 import { ownerDir, serverFile } from './hyper-contract.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './hyper-users.mjs'
@@ -74,7 +74,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
     // The caller's PATH may name folders that project work can write to, so the check and the unit use a fixed one.
     const home = deps.home ?? homedir(), PATH = await servicePath({ uid: deps.uid ?? process.getuid(), home }, { call })
     const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
-    const missing = rows.filter(row => row.status === 'missing')
+    const missing = blockingRows(rows)
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
     // An upgrade the owner kept stays: the unit names that version, not the server's first copy.
     const selected = await selectedVersion(env, deps.readlink)
