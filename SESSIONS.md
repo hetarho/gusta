@@ -124,8 +124,13 @@ gusta-kind: sessions
 | T064 | work | gusta-session-start-owncloud-41739e1e | 87cb1ad0cdbb | 2026-12-23T05:20Z |
 | T065 | work | gusta-session-start-owncloud-41739e1e | 87cb1ad0cdbb | 2026-12-23T05:20Z |
 | T074 | work | gusta-session-start-owncloud-41739e1e | 6122cab68e9b | 2026-12-23T05:56Z |
+| T088 | work | gusta-session-start-owncloud-41739e1e | 23ebc68eb752 | 2026-12-23T06:04Z |
+| T089 | work | gusta-session-start-owncloud-41739e1e | 23ebc68eb752 | 2026-12-23T06:04Z |
+| T090 | work | gusta-session-start-owncloud-41739e1e | 23ebc68eb752 | 2026-12-23T06:04Z |
+| T091 | work | gusta-session-start-owncloud-41739e1e | 23ebc68eb752 | 2026-12-23T06:04Z |
 
 ## log
+- 261223 T088 T089 T090 T091 integrated
 - 261223 T074 integrated
 - 261223 T064 T065 integrated
 - 261223 ARCH-18 T074: owner chose one sign-in per account, only the sign-in shared
@@ -145,4 +150,3 @@ gusta-kind: sessions
 - 261223 T102 done
 - 261223 T101 done
 - 261223 T068 T069 T100 T070 T072 integrated
-- 261223 T083 integrated
