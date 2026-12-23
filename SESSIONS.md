@@ -97,6 +97,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-8: Does a missing GitHub client or Git host sign-in stop the server from starting → no: the step can be skipped, and a project user with an SSH key is ready without the client (alt: refuse the start until the client is installed). Reason: an installation that failed must not keep the server down, and projects are added later.
 - 261223 decided ARCH-1: Which Git hosts the first run's sign-in supports → GitHub alone, as before, now written into the support scope of ARCH-1; another Git host is set up by hand with an SSH key (alt: add clients of other Git hosts | leave the Git host out of ARCH-1). Reason: the code signs in through the GitHub client only, and support scope lives in ARCH-1.
 - 261223 decided T103 HYPER-8: What the Git host step shows when the GitHub client is still missing → one question that says the client is missing, with Check again and Skip for now; a re-check that still finds no client ends the step as skipped, with the check's text left on screen (alt: no question, skip by itself with the same text | install the client from that screen through the first-run CLI). Reason: the owner can install the client in another terminal and sign in within the same run, and no screen repeats.
+- 261223 decided T103: sudo가 암호를 요구해 프로젝트 사용자로 gh --version을 못 돌릴 때 → 호출자로 확인한다 (alt: missing으로 보고). 이유: gh는 시스템 패키지라 호출자도 보며, 설치된 클라이언트를 없다고 하면 안 된다
 
 ## log
 - 261223 gusta-update-ssot HYPER r6 (HYPER-8✎) ARCH r15 (ARCH-1✎); gusta-create-task HYPER ARCH → T103
