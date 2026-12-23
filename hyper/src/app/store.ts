@@ -6,6 +6,9 @@ import {
   accountPath, readAccounts, readSignInChunk, signInPath,
   type Account, type AccountActions, type AccountRef, type Answer,
 } from '../api/accounts';
+import {
+  applyDomainEvent, readDomain, type Domain, type DomainActions, type DomainProgress,
+} from '../api/domain';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import {
@@ -48,6 +51,9 @@ export type State = {
   /** By project id, for the rooms this page opened. */
   rights: Record<string, RoomRights>;
   rightsErrors: Record<string, boolean>;
+  domain: Domain | null;
+  domainError: boolean;
+  domainProgress: DomainProgress | null;
 };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
@@ -96,6 +102,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
+    domain: null, domainError: false, domainProgress: null,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -114,6 +121,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
   let accountsLoad: symbol | undefined;
+  let domainLoad: symbol | undefined;
   let lastRequest = 0;
 
   function readLanguage(): Language | undefined {
@@ -163,11 +171,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cursor = 0;
     results.clear();
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
-    accountsLoad = undefined;
+    accountsLoad = domainLoad = undefined;
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {} });
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {},
+      domain: null, domainError: false, domainProgress: null });
   }
 
   function onEvent(event: HyperEvent) {
@@ -176,6 +185,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'previews') onPreviews(event.data);
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
+    if (event.kind === 'domain') onDomain(event.data);
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
@@ -628,6 +638,39 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return reply;
   }
 
+  async function loadDomain() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = domainLoad = Symbol();
+    try {
+      const domain = readDomain(await transport.get(routes.domain.path));
+      if (current !== generation || domainLoad !== request) return;
+      set(domain ? { domain, domainError: false } : { domainError: true });
+    } catch (error) {
+      if (current !== generation || domainLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ domainError: true });
+    }
+  }
+
+  function onDomain(data: unknown) {
+    // Kept before the settings are opened too: only the events tell the step and the owner's part.
+    set({ domainProgress: applyDomainEvent(state.domainProgress, data) });
+    if (domainLoad) void loadDomain();
+  }
+
+  async function changeDomain(request: () => Promise<unknown>) {
+    const answer = await ask(request);
+    if (answer.ok) void loadDomain();
+    return answer;
+  }
+
+  const domainActions: DomainActions = {
+    load: () => { void loadDomain(); },
+    connect: (request) => changeDomain(() => transport.post(routes.connectDomain.path, request)),
+    disconnect: () => changeDomain(() => transport.del(routes.disconnectDomain.path)),
+  };
+
   // One request of a view. Its answer goes to the view that asked and is not kept here.
   async function ask<T = unknown>(request: () => Promise<unknown>, read = (data: unknown) => (data ?? null) as T | undefined): Promise<Answer<T>> {
     const none = { ok: false, refusal: '', status: 0 } as const;
@@ -680,7 +723,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
-    loadRights, answerRights, withdrawRights,
+    loadRights, answerRights, withdrawRights, domainActions,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     stop() { generation++; disconnect(); },
     getState: () => state,

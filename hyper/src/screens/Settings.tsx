@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Answer } from '../api/accounts';
 import type { PairCode } from '../app/store';
+import { DomainSection, type DomainProps } from '../features/domain/DomainSection';
 import { fill, t, type Language } from '../i18n/strings';
 
 // Each language is offered under its own name.
@@ -62,8 +63,8 @@ function PairDevice({ lang, online, pairCode }: PairProps) {
   );
 }
 
-export function Settings({ lang, secure, setLanguage, online, pairCode }: PairProps & {
-  secure: boolean; setLanguage: (lang: Language) => void;
+export function Settings({ lang, secure, setLanguage, online, pairCode, domain }: PairProps & {
+  secure: boolean; setLanguage: (lang: Language) => void; domain: DomainProps;
 }) {
   return (
     <div className="chat-scroll">
@@ -78,6 +79,7 @@ export function Settings({ lang, secure, setLanguage, online, pairCode }: PairPr
         </div>
       </section>
       <PairDevice lang={lang} online={online} pairCode={pairCode} />
+      <DomainSection lang={lang} online={online} {...domain} />
       <section className="chat-card" aria-label={t(lang, 'install')}>
         <strong>{t(lang, 'install')}</strong>
         <p>{t(lang, secure ? 'installHint' : 'installNeedsHttps')}</p>

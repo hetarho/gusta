@@ -91,7 +91,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   </header>
                   {view.screen === 'settings' ? (
                     <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
-                      online={state.connection === 'online'} pairCode={store.pairCode} />
+                      online={state.connection === 'online'} pairCode={store.pairCode}
+                      domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
+                        actions: store.domainActions }} />
                   ) : view.screen === 'accounts' ? (
                     <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
                       online={state.connection === 'online'} load={store.loadAccounts} actions={store.accountActions} />
