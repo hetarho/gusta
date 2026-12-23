@@ -133,8 +133,10 @@ gusta-kind: sessions
 | T090 | work | gusta-session-start-owncloud-41739e1e | 23ebc68eb752 | 2026-12-23T06:04Z |
 | T091 | work | gusta-session-start-owncloud-41739e1e | 23ebc68eb752 | 2026-12-23T06:04Z |
 | T075 | work | gusta-session-start-owncloud-41739e1e | 8bccb573eacd | 2026-12-23T06:04Z |
+| T096 | work | gusta-session-start-owncloud-41739e1e | e95c9eb7678e | 2026-12-23T06:35Z |
 
 ## log
+- 261223 T096 integrated
 - 261223 T075 integrated
 - 261223 T088 T089 T090 T091 integrated
 - 261223 T074 integrated
@@ -154,4 +156,3 @@ gusta-kind: sessions
 - 261223 T067 done
 - 261223 T086 T087 T094 T097 integrated
 - 261223 T102 done
-- 261223 T101 done
