@@ -84,7 +84,7 @@ test('put updates its own records, drops the stale ones and leaves the rest', as
   ])
   const same = fake({ records })
   await putWildcard({ token: TOKEN, zone, base, addresses: ['192.0.2.1', '2001:db8::1'] }, same.deps)
-  assert.deepEqual(same.writes(), [])
+  assert.deepEqual(same.writes().map(({ method, body }) => [method, body.content]), [['PATCH', '192.0.2.1'], ['PATCH', '2001:db8::1']])
   const proxied = fake({ records: [mine('a', 'A', '192.0.2.1', { proxied: true })] })
   await putWildcard({ token: TOKEN, zone, base, addresses: ['192.0.2.1'] }, proxied.deps)
   assert.deepEqual(proxied.writes().map(({ method, body }) => [method, body.proxied]), [['PATCH', false]])
@@ -131,7 +131,7 @@ test('records on later pages are updated, removed and seen as conflicts', async 
 
   const updated = paged([first, later])
   assert.deepEqual(await put(updated.deps), { ok: true })
-  assert.deepEqual(sentTo(updated.writes), ['DELETE /a'])
+  assert.deepEqual(sentTo(updated.writes), ['PATCH /b', 'DELETE /a'])
 
   const foreign = paged([first, [...later, hand]])
   assert.match((await put(foreign.deps)).reason, /did not make/)
@@ -173,6 +173,9 @@ test('network failures and provider errors are short results without the token',
 })
 
 test('a permission error on the records says how to limit the token', async () => {
+  const records = [mine('a', 'A', '192.0.2.1')]
+  const readOnly = fake({ records, on: request => request.method !== 'GET' && refuse(403, 10000) })
+  assert.equal((await putWildcard({ token: TOKEN, zone, base, addresses: ['192.0.2.1'] }, readOnly.deps)).ok, false)
   const many = (await checkToken({ token: TOKEN, base }, fake({ zones: [zone, zone] }).deps)).reason
   const write = fake({ on: request => request.method === 'POST' && refuse(403, 10000) })
   assert.deepEqual(await putWildcard({ token: TOKEN, zone, base, addresses: ['192.0.2.1'] }, write.deps), { ok: false, reason: many })

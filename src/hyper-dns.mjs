@@ -136,9 +136,8 @@ export function putWildcard({ token, zone, base, addresses }, deps) {
       const kept = []
       for (const record of ours.filter(record => record.type === type)) (wanted.delete(record.content) ? kept : spare).push(record)
       const body = content => ({ type, name, content, proxied: false, ttl: 1, comment: MARK })
-      for (const record of kept) {
-        if (record.proxied !== false || record.ttl !== 1) await write('PATCH', `${route}/${encodeURIComponent(record.id)}`, body(record.content))
-      }
+      // Written even when unchanged: only a write shows that the token may edit DNS.
+      for (const record of kept) await write('PATCH', `${route}/${encodeURIComponent(record.id)}`, body(record.content))
       for (const content of wanted) {
         const record = spare.shift()
         if (record) await write('PATCH', `${route}/${encodeURIComponent(record.id)}`, body(content))
