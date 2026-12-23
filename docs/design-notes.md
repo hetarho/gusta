@@ -1,5 +1,17 @@
 # 설계 노트
 
+## Agent tool profile exploration (in progress)
+
+Started 2026-12-23 02:29 UTC; timebox 2 hours. Observed versions: Claude 2.1.356, Codex 0.179.0, agy 1.6.2. No credentials or identifier values were recorded.
+
+| Tool | Unattended installation | Profile selector | Sign-in without local browser | Identifier | Unattended as root |
+| --- | --- | --- | --- | --- | --- |
+| claude | Public [setup](https://code.claude.com/docs/en/setup): `npm install -g @anthropic-ai/claude-code@latest` with a user-writable npm prefix; npm and network required. | Public [settings](https://code.claude.com/docs/en/settings): `CLAUDE_CONFIG_DIR`; separate sign-ins not tested. | Help: `claude auth login`; exact prompt and TTY requirements not measured; inspect in a disposable profile without completing sign-in. | Run: `claude auth status --json` includes `email` on this signed-in machine; value suppressed. | Not measured; run `claude -p --dangerously-skip-permissions` as root in an isolated environment without a model call if possible. |
+| codex | Not measured; consult official install documentation for a user-writable npm prefix. | Existing `src/accounts.mjs`: `CODEX_HOME`; separate sign-ins not tested. Help's `--profile` selects configuration, not necessarily an account. | Public [authentication](https://developers.openai.com/codex/auth/): `codex login --device-auth` prints a link and one-time code to enter on another device, subject to account settings; TTY requirement not measured. | Run: `codex login status` exits 0 when signed in but no identifier field established; investigate supported status or app-server account API without reading credentials. | Not measured; inspect and run `codex exec` as root in an isolated environment without a model call if possible. |
+| agy | Public [quickstart](https://antigravity.google/docs/getting-started/?tab=cli): `curl -fsSL https://antigravity.google/cli/install.sh | bash`, user-local binary; requires network, curl and bash. Installer not run. | No selector found in `agy --help`; treat as one account pending further investigation. | `agy login --help`: `agy login --no-browser` prints URL and asks for pasted authorization code; TTY requirement not measured. | `agy login --status` exits 0 when signed in; identifier field not measured. Inspect supported status output without recording account values. | Not measured; inspect and run `agy --no-server` as root in an isolated environment without a model call if possible. |
+
+Run here: current-profile status commands for all three exited 0; output was suppressed except Claude JSON field names. With temporary empty profile directories and API credential environment variables cleared, corresponding status commands exited 1. Changing HOME for agy is an isolation experiment, not evidence of a supported profile selector. No login or logout was performed.
+
 CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 읽지 않는다 — 해당 모듈·절차를 바꿀 때만 그 절을 읽는다. 정본은 코드와 테스트이며, 이 문서와 다르면 코드가 맞고 이 문서를 고친다.
 
 ## 모듈
