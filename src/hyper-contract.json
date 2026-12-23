@@ -13,6 +13,7 @@
     "pair": { "method": "POST", "path": "/api/pair" },
     "rooms": { "method": "GET", "path": "/api/rooms" },
     "roomFrame": { "method": "POST", "path": "/api/rooms/:id/frame" },
+    "newRoomConversation": { "method": "POST", "path": "/api/rooms/:id/conversation" },
     "report": { "method": "GET", "path": "/api/rooms/:id/reports/:name" },
     "lobbyFrame": { "method": "POST", "path": "/api/lobby/frame" },
     "newLobbyConversation": { "method": "POST", "path": "/api/lobby/conversation" },

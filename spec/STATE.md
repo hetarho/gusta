@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T141 | Rooms: a control route starts a new room conversation without a model call and keeps the earlier one | HYPER ARCH | - | todo |
+| T141 | Rooms: a control route starts a new room conversation without a model call and keeps the earlier one | HYPER ARCH | - | doing@261223.projsess |
 | T142 | Web client: the new-conversation icon in a room's header, asked once in a sheet | HYPER | T141 | todo |
 | T143 | Yammy: a run takes its scope for that run only, and the setup reply carries the saved hours | HYPER ARCH | - | todo |
 | T144 | Web client: a Yammy button in a room's header with a sheet for hours, scope and an optional text | HYPER ARCH | T142 T143 | todo |

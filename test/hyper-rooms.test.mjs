@@ -14,6 +14,7 @@ import * as rightsModule from '../src/hyper-rights.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { projectAccess } from '../src/hyper-users.mjs'
+import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
 
@@ -552,4 +553,201 @@ test('the real engine starts the coordinator through systemd-run and runs no too
   assert.ok(tools.length)
   assert.deepEqual([...new Set(tools.map(line => line.split(' in ')[1]))], [path.join(context.env.XDG_STATE_HOME, 'gusta/hyper')])
   assert.ok(received().some(line => line.startsWith(`sudo -n -H -u gusta-work -- env LC_ALL=C GIT_OPTIONAL_LOCKS=0 git -C ${root} rev-parse`)))
+})
+
+// The route as the control plane calls it.
+const startOver = (context, rooms, id) => routes(context, rooms).find(({ path }) => path === '/api/rooms/:id/conversation').handler({ params: { id } })
+const chosen = (context, id) => JSON.parse(readFileSync(path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rooms.json'), 'utf8'))[id]
+const emptied = [{ type: 'ready' }, { type: 'history', messages: [] }]
+
+test('a new conversation empties the room without a turn, and the next message opens another engine', async t => {
+  const { id, context, rooms, log, received, engines, frames, emit } = setup(t)
+  await assert.rejects(startOver(context, rooms, 'nope'), { statusCode: 404 })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  emit({ type: 'ready', conversation: 'c1', images: { count: 2 } })
+  emit({ type: 'progress', text: 'reading' })
+  emit({ type: 'answer', text: 'done' })
+  const count = frames().length
+  assert.equal(await startOver(context, rooms, id), undefined)
+  assert.deepEqual(frames().slice(count), [{ type: 'ready', images: { count: 2 } }, emptied[1]])
+  assert.deepEqual([engines.length, engines[0].disposed, received.filter(({ type }) => type === 'send').length], [1, true, 1])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: '' }])
+  // Late frames of the earlier engine stay out.
+  engines[0].emit({ type: 'start' })
+  assert.equal(frames().length, count + 2)
+
+  assert.deepEqual(await rooms.send(id, 'two'), { ok: true, state: 'working', status: '' })
+  emit({ type: 'answer', text: 'done' })
+  assert.equal((await rooms.receive(id, { type: 'send', text: 'three' })).state, 'working')
+  const [before, after] = log.map(([, options]) => options)
+  assert.equal(log.length, 2)
+  assert.match(after.conversation, /^[0-9a-f-]{36}$/)
+  assert.notEqual(after.conversation, 'c1')
+  assert.equal(after.env[PROJECT_ENV.token], before.env[PROJECT_ENV.token])
+  assert.equal(rooms.projectOfToken(before.env[PROJECT_ENV.token]), id)
+})
+
+test('no new conversation starts while a turn or a run works or a message is on its way', async t => {
+  const config = process.env.XDG_CONFIG_HOME
+  t.after(() => { config === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = config })
+  let release
+  const { id, context, rooms, engines, frames, emit } = setup(t, { onReceive: (frame, emit) => {
+    if (frame.type !== 'send') return
+    if (frame.text === 'slow') return new Promise(resolve => { release = resolve })
+    emit({ type: 'start', text: frame.text })
+  } })
+  process.env.XDG_CONFIG_HOME = path.join(context.root, 'config')
+  const refused = async (data, message) => {
+    const count = frames().length
+    await assert.rejects(startOver(context, rooms, id), { statusCode: 409, message, data })
+    assert.deepEqual([frames().length, engines.length, engines[0].disposed, chosen(context, id)], [count, 1, false, 'c1'])
+  }
+  const english = 'The room is working. Start a new conversation when it is done.'
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  emit({ type: 'progress', text: 'reading' })
+  await refused({ state: 'working', status: 'reading' }, english)
+  emit({ type: 'answer', text: 'done' })
+  emit({ type: 'run', state: 'working', status: { step: '#2', saved: 1, held: 0 } })
+  await setUiLanguage('ko')
+  await refused({ state: 'locked', status: '#2 · saved 1 · held 0' }, '작업방이 작업 중입니다. 작업이 끝난 뒤 새 대화를 시작하세요.')
+  await setUiLanguage('en')
+  emit({ type: 'run', state: 'ended', summary: {} })
+  const sending = rooms.receive(id, { type: 'send', text: 'slow' }).catch(error => error)
+  while (!release) await new Promise(resolve => setImmediate(resolve))
+  await refused({ state: 'idle', status: 'saved 0 · held 0' }, english)
+  release()
+  assert.equal((await sending).statusCode, 409)
+  await startOver(context, rooms, id)
+  assert.equal(engines[0].disposed, true)
+})
+
+test('a run whose first state arrives late still refuses a new conversation', async t => {
+  // As the real engine does: the state of a stored run follows the opening, and `runStatus` is answered after it.
+  const { id, context, rooms, frames, engines, log } = setup(t, { onReceive: async (frame, emit) => {
+    if (frame.type !== 'runStatus') return
+    await new Promise(resolve => setImmediate(resolve))
+    emit({ type: 'run', state: 'working', status: null })
+  } })
+  await assert.rejects(startOver(context, rooms, id), { statusCode: 409, data: { state: 'locked', status: '' } })
+  assert.deepEqual(frames().map(({ type }) => type), ['ready', 'run'])
+  assert.deepEqual([log.length, engines[0].disposed], [1, false])
+})
+
+test('a message sent together with a new conversation is never lost', async t => {
+  for (const order of ['message first', 'new conversation first']) {
+    const { id, context, rooms, received, engines } = setup(t)
+    await rooms.receive(id, { type: 'models' })
+    const calls = [() => rooms.receive(id, { type: 'send', text: 'hello' }), () => startOver(context, rooms, id)]
+    if (order !== 'message first') calls.reverse()
+    const results = await Promise.allSettled(calls.map(call => call()))
+    const [message, fresh] = order === 'message first' ? results : results.reverse()
+    assert.equal(message.status, 'fulfilled', order)
+    assert.equal(received.filter(({ type }) => type === 'send').length, 1, order)
+    assert.deepEqual(engines.map(({ disposed }) => disposed), fresh.status === 'fulfilled' ? [true, false] : [false], order)
+  }
+})
+
+test('a new conversation leaves questions and an approval behind and keeps a waiting rights request', async t => {
+  const { id, context, rooms, states, emit } = setup(t)
+  await rooms.receive(id, { type: 'models' })
+  emit({ type: 'answer', approval: { id: 'a' } })
+  emit({ type: 'questions', questions: { count: 1 } })
+  await startOver(context, rooms, id)
+  assert.deepEqual([rooms.state(id), (await rooms.list())[0].state, states()], ['idle', 'idle', ['question', 'idle']])
+  await rooms.receive(id, { type: 'models' })
+  emit({ type: 'questions', questions: { count: 1 } })
+  await rooms.flag(id, 'rights', true)
+  await startOver(context, rooms, id)
+  assert.equal(rooms.state(id), 'question')
+  await rooms.flag(id, 'rights', false)
+  assert.equal(rooms.state(id), 'idle')
+})
+
+test('a new conversation keeps what is always allowed', async t => {
+  const { id, context, rooms, emit } = setup(t)
+  const file = path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rights.json')
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ always: { [id]: ['containers'] }, requests: [] }))
+  context.services.rooms = rooms
+  const rights = context.services.rights = await rightsModule.create(context)
+  t.after(() => rights.dispose?.())
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  emit({ type: 'answer', text: 'done' })
+  const stored = readFileSync(file, 'utf8')
+  await startOver(context, rooms, id)
+  assert.deepEqual([(await rights.list(id)).always, readFileSync(file, 'utf8')], [['containers'], stored])
+})
+
+test('a room that cannot open starts a new conversation', async t => {
+  let fail = true
+  const { id, context, rooms, frames, log } = setup(t, { onOpen: () => { if (fail) throw new Error('no start') } })
+  await assert.rejects(rooms.receive(id, { type: 'models' }), { statusCode: 409 })
+  await startOver(context, rooms, id)
+  assert.deepEqual([rooms.state(id), frames().slice(-2)], ['idle', emptied])
+  fail = false
+  await rooms.receive(id, { type: 'models' })
+  assert.match(log.at(-1)[1].conversation, /^[0-9a-f-]{36}$/)
+})
+
+// The real engine keeps its conversations under this process's state folder. Each message is one CLI process that answers `hi`.
+function realRoom(t) {
+  const room = setup(t, { ...projectUser(t).options, engine: editorChat })
+  const { id, root, context, rooms, frames } = room
+  execFileSync('git', ['init', '-q', root])
+  const received = refusedGit(t), before = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = context.env.XDG_STATE_HOME
+  t.after(() => { before === undefined ? delete process.env.XDG_STATE_HOME : process.env.XDG_STATE_HOME = before })
+  context.env.PATH = process.env.PATH
+  const answers = () => frames().filter(({ type }) => type === 'answer')
+  return { ...room, sessions: () => received().filter(line => line.startsWith('sudo -n systemd-run ')),
+    restart() { rooms.dispose(); const again = create(context); t.after(() => again.dispose()); return again },
+    conversations: () => frames().filter(({ type, conversation }) => type === 'ready' && conversation).map(({ conversation }) => conversation),
+    texts: async chat => (await (await openConversation(root, chat)).snapshot()).messages.filter(({ who }) => who === 'user').map(({ text }) => text),
+    async ask(service, text) {
+      const count = answers().length
+      await service.receive(id, { type: 'send', text })
+      for (let n = 0; answers().length === count; n++) {
+        assert.ok(n < 400, 'no answer')
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      assert.equal(answers().at(-1).error, false, answers().at(-1).text)
+    } }
+}
+
+test('the real engine carries nothing into a new conversation, keeps the earlier one stored and stays on the new one over restarts', { skip: process.platform !== 'linux' }, async t => {
+  const { id, context, rooms, restart, ask, sessions, conversations, texts } = realRoom(t)
+  await ask(rooms, 'add login')
+  await startOver(context, rooms, id)
+  assert.equal(sessions().length, 1)
+  const second = restart()
+  await ask(second, 'what is running')
+  const [earlier, ...later] = conversations()
+  const current = later.at(-1)
+  assert.notEqual(current, earlier)
+  assert.ok(!sessions()[1].includes('--resume'))
+  assert.deepEqual([await texts(earlier), await texts(current)], [['add login'], ['what is running']])
+  second.dispose()
+  await ask(restart(), 'and now')
+  assert.equal(conversations().at(-1), current)
+  assert.deepEqual([await texts(earlier), await texts(current)], [['add login'], ['what is running', 'and now']])
+})
+
+test('after a restart a room whose stored run still works refuses a new conversation', { skip: process.platform !== 'linux' }, async t => {
+  const working = projectUser(t, { runState: { working: true, step: '#1', saved: 0, held: 0 } })
+  const { id, root, context, rooms, frames } = setup(t, { ...working.options, engine: editorChat })
+  execFileSync('git', ['init', '-q', root])
+  refusedGit(t)
+  const before = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = context.env.XDG_STATE_HOME
+  t.after(() => { before === undefined ? delete process.env.XDG_STATE_HOME : process.env.XDG_STATE_HOME = before })
+  context.env.PATH = process.env.PATH
+  await rooms.receive(id, { type: 'models' })
+  const conversation = chosen(context, id)
+  await (await openConversation(root, conversation)).runs(conversation, { tag: 'run01', works: [] })
+  rooms.dispose()
+  const again = create(context)
+  t.after(() => again.dispose())
+  await assert.rejects(startOver(context, again, id), { statusCode: 409, data: { state: 'locked', status: '#1 · saved 0 · held 0' } })
+  assert.equal(chosen(context, id), conversation)
+  assert.ok(!frames().some(({ type }) => type === 'start'))
 })

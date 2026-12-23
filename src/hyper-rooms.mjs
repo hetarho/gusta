@@ -1,5 +1,5 @@
 // One room per project: the Chat engine of the project, its frames in the journal and the state they imply.
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -15,7 +15,7 @@ import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
 import { AGENT_TOOLS, PROVIDERS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
-import { readUiLanguage } from './ui-language.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
 const STATUS_CHARS = 200
@@ -139,7 +139,7 @@ export function create(context) {
     const project = await projectOf(id)
     // Another request can have made the room during the lookup.
     if (rooms.has(id)) return rooms.get(id)
-    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, session: null }
+    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, session: null, ready: { type: 'ready' } }
     rooms.set(id, room)
     settle(room)
     return room
@@ -175,9 +175,13 @@ export function create(context) {
     // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
     journal.append(`room:${id}`, 'frame', frame.type === 'answer' && frame.error && room.interrupted ? { ...frame, stopped: true } : frame)
     switch (frame.type) {
-      case 'ready':
-        remember(id, frame.conversation)
+      case 'ready': {
+        // What the engine said it can do, for the frames of a new conversation.
+        const { conversation, ...rest } = frame
+        room.ready = rest
+        remember(id, conversation)
         break
+      }
       case 'start':
         room.turn = true
         room.interrupted = false
@@ -273,6 +277,7 @@ export function create(context) {
   }
 
   // Resolves to the room's live session. Callers that arrive during the start share it.
+  // A new conversation can replace it before the caller goes on: `replaced` says to open again.
   async function open(room) {
     if (!room.session) {
       const session = room.session = {}
@@ -282,7 +287,7 @@ export function create(context) {
     }
     const { session } = room
     try { await session.ready } catch (error) { throw refuse(409, error.message, view(room)) }
-    if (room.session !== session) throw refuse(409, 'The room was closed.', view(room))
+    if (room.session !== session && !session.replaced) throw refuse(409, 'The room was closed.', view(room))
     return session
   }
 
@@ -318,7 +323,9 @@ export function create(context) {
     async send(id, text) {
       const room = await roomOf(id)
       if (room.state !== 'idle') return { ok: false, ...view(room) }
-      const session = await open(room)
+      let session
+      do session = await open(room)
+      while (session.replaced)
       // Opening can stop the room or show a question. A run that still works shows when the engine refuses.
       if (room.state !== 'idle' || works(room, session)) return { ok: false, ...view(room) }
       return deliver(room, session, { type: 'send', text })
@@ -326,7 +333,9 @@ export function create(context) {
     async receive(id, frame) {
       if (!CLIENT_FRAMES.has(frame?.type)) throw refuse(400, 'The room does not take this frame.')
       const room = await roomOf(id)
-      const session = await open(room)
+      let session
+      do session = await open(room)
+      while (session.replaced)
       // A working room answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
       if (frame.type === 'send' && !works(room, session)) {
         const { ok, ...now } = await deliver(room, session, frame)
@@ -337,6 +346,29 @@ export function create(context) {
       // A decision runs a whole turn. Its frames report the result.
       forward(room, session, frame)
       return view(room)
+    },
+    // Puts the room on a new, empty conversation. The earlier one stays in the store (HYPER-27).
+    async newConversation(id) {
+      const room = await roomOf(id)
+      let session
+      do {
+        // A room that cannot open does not work: a new conversation is the way out of it.
+        session = await open(room).catch(() => null)
+        // The first state of a run follows the opening, or the turn that started the run. This frame is answered after it.
+        if (session && !works(room, session)) await forward(room, session, { type: 'runStatus' }).catch(() => {})
+        if (rooms.get(id) !== room) throw refuse(404, 'There is no such room.')
+      } while (room.session && room.session !== session)
+      if (room.session && works(room, session)) {
+        const now = view(room), t = translator(await readUiLanguage())
+        throw refuse(409, t('The room is working. Start a new conversation when it is done.', '작업방이 작업 중입니다. 작업이 끝난 뒤 새 대화를 시작하세요.'), now)
+      }
+      if (session) session.replaced = true
+      drop(room)
+      Object.assign(room, { stopped: false, status: '' })
+      remember(id, randomUUID())
+      // The frames an opening engine sends first. The next message opens it.
+      for (const frame of [room.ready, { type: 'history', messages: [] }]) journal.append(`room:${id}`, 'frame', frame)
+      settle(room)
     },
     // The room's engine went on with another account of its tool.
     routed(id, account) {
@@ -399,10 +431,11 @@ export function create(context) {
 }
 
 export function routes(context, service) {
-  const { rooms, roomFrame, report } = CONTRACT.routes
+  const { rooms, roomFrame, newRoomConversation, report } = CONTRACT.routes
   return [
     { ...rooms, handler: () => service.list() },
     { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
+    { ...newRoomConversation, handler: ({ params }) => service.newConversation(params.id) },
     { ...report, handler: ({ params }) => service.report(params.id, params.name) },
   ]
 }
