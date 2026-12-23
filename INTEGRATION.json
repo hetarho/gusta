@@ -97,7 +97,59 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "d6786026-5b51-4228-b5c8-f44ff36f6f22",
+    "owner": "hyprlook",
+    "ownerId": "70801b86c5bbcdc1c4b629da",
+    "agentExpiry": "exclude",
+    "via": "merge",
+    "executor": {
+      "host": "hq-dev1-pve2-vm2",
+      "pid": 2790289
+    },
+    "phase": "preparing",
+    "land": "main",
+    "base": "29890dc74c3501a0ab68922a9cc915c537395086",
+    "cohort": [
+      {
+        "id": "70801b86c5bbcdc1c4b629da",
+        "tag": "hyprlook",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-hyprlook-1ae21c01",
+        "head": "935f2d198bf37228f282bc4f74242c81c7c6af4b",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "deferred": [
+      {
+        "id": "a5bf18d1972f24ceafa56115",
+        "tag": "chatset",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-chatset-43f4ad45",
+        "status": "paused",
+        "at": "2026-12-22T06:18:51.822Z",
+        "reason": "session-ended"
+      },
+      {
+        "id": "c27e0ab5b03719491a228ee8",
+        "tag": "c1441b04",
+        "host": "ihaelam-ui-MacBookPro",
+        "branch": "work/hyper",
+        "status": "working",
+        "at": "2026-12-22T13:17:35.825Z",
+        "reason": "no-signal"
+      }
+    ],
+    "at": "2026-12-23T00:16:20.202Z",
+    "deadline": "2026-12-23T08:06:31.592Z",
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "5628f148-2a84-422c-a1da-3f07f32745ff",
