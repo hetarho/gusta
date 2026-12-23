@@ -105,8 +105,12 @@ gusta-kind: sessions
 | T059 | work | gusta-session-start-owncloud-41739e1e | a15fce65e306 | 2026-12-23T03:59Z |
 | T061 | work | gusta-session-start-owncloud-41739e1e | 064cb609f101 | 2026-12-23T04:14Z |
 | T060 | work | gusta-session-start-owncloud-41739e1e | cec975f1a148 | 2026-12-23T04:44Z |
+| T084 | work | gusta-session-start-owncloud-41739e1e | cc6e184ad837 | 2026-12-23T04:48Z |
+| T085 | work | gusta-session-start-owncloud-41739e1e | cc6e184ad837 | 2026-12-23T04:48Z |
+| T093 | work | gusta-session-start-owncloud-41739e1e | cc6e184ad837 | 2026-12-23T04:48Z |
 
 ## log
+- 261223 T084 T085 T093 integrated
 - 261223 T060 integrated
 - 261223 fix hyper server test: inject the account identity probe, check services by name, refresh the client fixture
 - 261223 T061 integrated
@@ -126,4 +130,3 @@ gusta-kind: sessions
 - 261223 fix work: configure changes workers, reviewers and max-pending of a running group
 - 261223 ARCH-18 wording fixed at r13: the server reads a project folder for state, progress and reports; the second user reads nothing else of the service user
 - 261223 T081 done
-- 261223 T076 done
