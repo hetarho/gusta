@@ -125,8 +125,8 @@
       "branch": "gusta-session-start-ownexpl-3100e4b5",
       "head": "a37eb86007e569e2d7dd68cecf354bb4cba97bbc",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T03:30:25.132Z",
+      "status": "ready",
+      "at": "2026-12-23T03:30:29.808Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
