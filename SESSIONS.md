@@ -69,6 +69,7 @@ gusta-kind: sessions
 - 261223 decided T054: Split the exploration by tool: T054 covers claude, T101 codex, and T102 agy; consumers wait for all three instead of one oversized exploration.
 - 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
 - 261223 decided ARCH-16: 웹 터미널 래퍼 선택 → util-linux script (alt: python3 pty | socat | unbuffer); 기본 에코와 종료 전파 범위는 구현에서 검증
+- 261223 decided T066: Which launcher design? → propose sudo to a transient systemd service under the project user, with a clean allowlisted environment and separately managed detached work (alt: sudo plus process groups | direct setpriv). Real cross-user pipes, cgroup termination and restart are not measured and remain implementation prerequisites.
 
 ## unlanded
 | id | tag | branch | commit | at |
