@@ -168,13 +168,15 @@ export function create(context) {
   function onFrame(room, session, frame) {
     if (room.session !== session) return
     const { id, name } = room.project
-    journal.append(`room:${id}`, 'frame', frame)
+    // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
+    journal.append(`room:${id}`, 'frame', frame.type === 'answer' && frame.error && room.interrupted ? { ...frame, stopped: true } : frame)
     switch (frame.type) {
       case 'ready':
         remember(id, frame.conversation)
         break
       case 'start':
         room.turn = true
+        room.interrupted = false
         room.status = ''
         room.approval = false
         // Open questions wait behind the new turn and count again after it.
@@ -304,8 +306,10 @@ export function create(context) {
         if (!ok) throw refuse(409, 'The room did not take the message.', now)
         return now
       }
+      const session = await open(room)
+      if (room.turn && ['interrupt', 'stopRun'].includes(frame.type)) room.interrupted = true
       // A decision runs a whole turn. Its frames report the result.
-      forward(room, await open(room), frame)
+      forward(room, session, frame)
       return view(room)
     },
     // The room's engine went on with another account of its tool.

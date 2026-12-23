@@ -8,7 +8,8 @@ import { REQUEST, rightsMessage } from './hyper-request-cli.mjs'
 
 // `keep`: finished requests that stay for display, per project. One whose end no session has heard stays too.
 // `startMs`: how often a started service looks whether the server accepts requests yet.
-export const RIGHTS = { reasonChars: 500, wordsChars: 500, resultChars: 2000, keep: 50, startMs: 1000 }
+// `retryMs`: how long an answer waits after each failed turn of the room before it is sent again.
+export const RIGHTS = { reasonChars: 500, wordsChars: 500, resultChars: 2000, keep: 50, startMs: 1000, retryMs: [60_000, 600_000, 3_600_000] }
 const CUT_OFF = 'The administrator was cut off while working on this request, so it is not given again. Check what was already done before asking again.'
 const REMOVED = 'The project was removed.'
 
@@ -61,6 +62,7 @@ export async function create(context) {
   const timers = new Map() // request id → the time its command has left to read the end
   const due = new Set() // ids that the room has to be told
   const telling = new Set() // project ids with a message on its way
+  const retries = new Map() // project id → the timer of its next try after a failed turn
   let handing = false, disposed = false, starting
 
   function load() {
@@ -137,37 +139,63 @@ export async function create(context) {
     due.delete(id)
   }
 
-  // The messages that a turn of the room began with and ended. Both events are journaled, so this holds after
-  // a restart too. A turn that a server stop or a failed engine cut has no end.
-  function answered(project) {
-    const ended = new Set()
+  // How the turns of the room went, by the message each began with. It is read from the journal, so it holds
+  // after a restart too. `had`: messages with a turn that ended well or that the owner stopped. `failed`: the
+  // failed turns of each message since the room's last good one. A cut turn has no end and counts as neither.
+  function turns(project) {
+    const had = new Set(), failed = new Map()
     let began = null
-    for (const { kind, data } of journal.since(0, [`room:${project}`])) {
+    for (const { at, kind, data } of journal.since(0, [`room:${project}`])) {
       if (kind !== 'frame') continue
       if (data?.type === 'start') began = data.text
-      else if (data?.type === 'answer') ended.add(began)
+      else if (data?.type === 'answer') {
+        if (!data.error) failed.clear()
+        if (!data.error || data.stopped) had.add(began)
+        else failed.set(began, { count: (failed.get(began)?.count ?? 0) + 1, at, resetAt: data.failure?.resetAt })
+      }
       if (data?.type === 'answer' || data?.type === 'fatal') began = null
     }
-    return ended
+    return { had, failed }
   }
 
-  // One message at a time. It is heard once a turn with it has ended. Until then it is sent again whenever
-  // the room is idle, also after a restart.
+  // Infinity: the tries are used up, so the message waits for a turn of the room that ends well.
+  function pause(failure) {
+    if (!failure) return 0
+    const delay = RIGHTS.retryMs[failure.count - 1]
+    if (delay === undefined) return Infinity
+    return Math.max(0, Date.parse(failure.at) + delay - clock(), (Date.parse(failure.resetAt) || 0) - clock())
+  }
+
+  function tellLater(project, ms) {
+    clearTimeout(retries.get(project))
+    // A longer timer than this fires at once. `tell` looks again and sets the rest.
+    const timer = setTimeout(() => tell(project), Math.min(ms, 2 ** 31 - 1))
+    timer.unref?.()
+    retries.set(project, timer)
+  }
+
+  // One message at a time. It is heard once a turn with it ended well. Until then it is sent again when the
+  // room is idle: at once after a cut turn, and after a pause when the turn failed.
   async function tell(project) {
     const waiting = requests.filter(entry => entry.project === project && due.has(entry.id))
     if (!waiting.length || !services.rooms || telling.has(project)) return
     telling.add(project)
     let request
     try {
-      const had = answered(project)
+      const { had, failed } = turns(project)
       for (request of waiting) {
         // The engine trims what it takes.
-        if (had.has(rightsMessage(request).trim())) heard(request.id)
-        else {
-          // A room with a turn going takes no other message.
-          await services.rooms.send(project, rightsMessage(request))
-          break
+        const text = rightsMessage(request).trim()
+        if (had.has(text)) {
+          heard(request.id)
+          continue
         }
+        const wait = pause(failed.get(text))
+        if (wait === Infinity) continue
+        if (wait) tellLater(project, wait)
+        // A room with a turn going takes no other message.
+        else await services.rooms.send(project, rightsMessage(request))
+        break
       }
     } catch (error) {
       // The project is removed, so there is no session left to tell.
@@ -331,8 +359,9 @@ export async function create(context) {
       disposed = true
       clearTimeout(starting)
       unsubscribe()
-      for (const timer of timers.values()) clearTimeout(timer)
+      for (const timer of [...timers.values(), ...retries.values()]) clearTimeout(timer)
       timers.clear()
+      retries.clear()
       due.clear()
     },
     /** @returns {Promise<RightsRequest>} `allowed` at once when the owner always allows the kind for this project */

@@ -301,6 +301,22 @@ test('two messages at once start one turn', async t => {
   assert.deepEqual([received.length, log.length], [1, 1])
 })
 
+test('only a turn the owner stopped is marked as stopped', async t => {
+  const { id, rooms, frames, emit } = setup(t)
+  const turn = async stop => {
+    await rooms.receive(id, { type: 'send', text: 'hi' })
+    if (stop) await rooms.receive(id, { type: stop })
+    emit({ type: 'answer', text: 'x', error: true })
+  }
+  await turn('interrupt')
+  await turn()
+  await turn('stopRun')
+  // A Stop with no turn going marks no later one.
+  await rooms.receive(id, { type: 'interrupt' })
+  await turn()
+  assert.deepEqual(frames().filter(({ type }) => type === 'answer').map(({ stopped }) => stopped), [true, undefined, true, undefined])
+})
+
 test('missing coordinator skills are installed before the engine opens', async t => {
   const { id, root, rooms, log } = setup(t, { skills: false })
   await rooms.receive(id, { type: 'models' })

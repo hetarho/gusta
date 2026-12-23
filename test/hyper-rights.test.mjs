@@ -33,11 +33,11 @@ function memoryFs() {
   }
 }
 
-function memoryJournal() {
+function memoryJournal(clock) {
   const events = [], listeners = new Set()
   return {
     append(stream, kind, data = null) {
-      const event = { id: events.length + 1, at: 'now', stream, kind, data }
+      const event = { id: events.length + 1, at: clock ? new Date(clock()).toISOString() : 'now', stream, kind, data }
       events.push(event)
       for (const fn of listeners) fn(event)
       return event.id
@@ -251,8 +251,9 @@ test('over the project channel a session asks for its own project and reads its 
   await assert.rejects(post.handler({ project: 'a' }), { statusCode: 400 })
 })
 
-// A rooms service that refuses while `busy`, and a clock the test moves.
-async function channel(t, fs = memoryFs(), journal = memoryJournal()) {
+// A rooms service that refuses while `busy`, and a clock the test moves. A restart shares it.
+let now = Date.parse('2026-01-01T00:00:00Z')
+async function channel(t, fs = memoryFs(), journal = memoryJournal(() => now)) {
   t.mock.timers.reset()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const sent = []
@@ -269,10 +270,10 @@ async function channel(t, fs = memoryFs(), journal = memoryJournal()) {
     journal.append(`room:${rooms.turn}`, 'frame', frame)
     rooms.turn = null
   }
-  const rights = await create({ env: { XDG_STATE_HOME: STATE }, journal, services: { rooms }, deps: { fs } })
+  const rights = await create({ env: { XDG_STATE_HOME: STATE }, journal, clock: () => now, services: { rooms }, deps: { fs } })
   t.after(() => rights.dispose())
   const settleAll = () => new Promise(resolve => setImmediate(resolve))
-  const pass = async (ms = 2 * REQUEST.pollMs) => { t.mock.timers.tick(ms); await settleAll() }
+  const pass = async (ms = 2 * REQUEST.pollMs) => { now += ms; t.mock.timers.tick(ms); await settleAll() }
   // Ends the turn of the room, if it has one.
   const idle = async (id = 'a') => {
     if (rooms.turn === id) end()
@@ -409,7 +410,7 @@ test('a message whose turn ended is not sent again when the server stopped befor
   assert.deepEqual([second.sent, JSON.parse(first.fs.files.get(FILE).text).untold], [[], []])
 })
 
-test('a message whose turn a stop or a failed engine cut is sent again until a turn with it ends', async t => {
+test('a message whose turn a server stop or a failed engine cut is sent again until a turn with it ends', async t => {
   const first = await channel(t)
   const id = await first.ask()
   await first.finish(id, 'done', 'Installed.')
@@ -424,13 +425,89 @@ test('a message whose turn a stop or a failed engine cut is sent again until a t
   second.end({ type: 'fatal', text: 'the tool stopped' })
   await second.idle()
   assert.deepEqual(second.sent, [message, message])
-  // A turn that ends, well or not, was the session's to handle.
-  second.end({ type: 'answer', text: 'limit', error: true })
   await second.idle()
   second.rights.dispose()
   const third = await channel(t, first.fs, first.journal)
   await third.pass()
   assert.deepEqual(third.sent, [])
+})
+
+const FAILED = { type: 'answer', text: 'usage limit', error: true }
+
+// A request whose end is on its way into the room.
+async function sending(t, fs, journal) {
+  const service = await channel(t, fs, journal)
+  const id = await service.ask()
+  await service.finish(id, 'done', 'Installed.')
+  await service.pass()
+  return { ...service, id, message: ['a', `Rights request ${id} (containers): done — Installed.`] }
+}
+
+// The room's turn ends as `frame` says, and the room is idle again.
+async function fail(service, frame = FAILED) {
+  service.end(frame)
+  await service.idle()
+}
+
+test('a failed turn is no receipt: the message is sent again after a pause, a few times, then after a good turn', async t => {
+  const service = await sending(t)
+  const { rooms, sent, pass, idle, journal, message } = service
+  for (const [index, delay] of RIGHTS.retryMs.entries()) {
+    await fail(service)
+    await idle()
+    await pass(delay - 1)
+    assert.equal(sent.length, index + 1)
+    await pass(1)
+    assert.equal(sent.length, index + 2)
+  }
+  await fail(service)
+  await pass(24 * 3_600_000)
+  await idle()
+  assert.equal(sent.length, RIGHTS.retryMs.length + 1)
+  // The owner's turn ends well, so the tool works again.
+  journal.append('room:a', 'frame', { type: 'start', text: 'hello' })
+  journal.append('room:a', 'frame', { type: 'answer', text: 'hi' })
+  await idle()
+  assert.deepEqual(sent, Array(RIGHTS.retryMs.length + 2).fill(message))
+  rooms.busy = true
+  await fail(service, { type: 'answer', text: 'done' })
+  assert.deepEqual(JSON.parse(service.fs.files.get(FILE).text).untold, [])
+})
+
+test('a failed turn that names when the limit resets is not tried before then', async t => {
+  const service = await sending(t)
+  const resetAt = new Date(now + 5 * RIGHTS.retryMs[0]).toISOString()
+  await fail(service, { ...FAILED, failure: { kind: 'usage-limit', resetAt } })
+  await service.pass(5 * RIGHTS.retryMs[0] - 1)
+  assert.equal(service.sent.length, 1)
+  await service.pass(1)
+  assert.equal(service.sent.length, 2)
+})
+
+test('a restart after a failed turn waits out the rest of the pause and sends again', async t => {
+  const first = await sending(t)
+  await fail(first)
+  first.rights.dispose()
+  const second = await channel(t, first.fs, first.journal)
+  await second.pass()
+  assert.deepEqual(second.sent, [])
+  await second.pass(RIGHTS.retryMs[0])
+  assert.deepEqual(second.sent, [first.message])
+  // The server stops after the second failure was journaled and before anything looked at it.
+  second.end(FAILED)
+  second.rights.dispose()
+  const third = await channel(t, first.fs, first.journal)
+  await third.pass()
+  assert.deepEqual(third.sent, [])
+  await third.pass(RIGHTS.retryMs[1])
+  assert.deepEqual(third.sent, [first.message])
+})
+
+test('a turn the owner stopped is not sent again', async t => {
+  const first = await sending(t)
+  await fail(first, { ...FAILED, stopped: true })
+  await first.pass(24 * 3_600_000)
+  assert.deepEqual([first.sent.length, JSON.parse(first.fs.files.get(FILE).text).untold], [1, []])
 })
 
 test('a message whose turn ended is not sent again when that could not be written', async t => {
