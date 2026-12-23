@@ -49,14 +49,41 @@ it.each([['font-sans', 'pretendard'], ['font-mono', 'jetbrains-mono']])('draws -
   expect(text).toContain('SIL OPEN FONT LICENSE Version 1.1');
 });
 
-it('sets the reading sizes as tokens and widens the shell from 768 px', () => {
-  expect(['text-body', 'leading-body', 'measure', 'shell-max'].map(token)).toEqual(['1rem', '1.6', '68ch', '430px']);
+it('names the text, spacing and control sizes as tokens and widens the shell from 768 px', () => {
+  const sizes = {
+    'text-body': '0.875rem', 'leading-body': '1.5', 'text-small': '0.75rem', 'text-title': '1rem', 'text-heading': '1.25rem',
+    spacing: '0.25rem', 'size-header': '2.75rem', 'size-target': '2.25rem', 'size-icon': '1.125rem',
+    'space-bubble-y': '0.5rem', 'space-bubble-x': '0.75rem', 'space-tools': '0.25rem', measure: '68ch', 'shell-max': '430px',
+  };
+  const block = theme.match(/@theme \{([^}]*)\}/)?.[1] ?? '';
+  const stated = Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]));
+  expect(stated).toMatchObject(sizes);
   expect(theme).toMatch(/@media \(width >= 768px\) \{ :root \{ --shell-max: 760px; \} \}/);
-  expect(theme).toMatch(/body \{ @apply [^;]*\btext-body leading-body\b/);
+  expect(theme).not.toMatch(/(?:html|:root)\s*\{[^}]*font-size:/);
+});
+
+const rule = (selector: string) => theme.split('\n').find((line) => line.trimStart().startsWith(`${selector} {`)) ?? '';
+
+it.each([
+  ['body', ['text-body', 'leading-body']],
+  ['button, input, textarea', ['min-height: var(--size-target);']],
+  ['input, textarea, select', ['font-size: var(--text-body);']],
+  ['.conversation-heading', ['min-height: var(--size-header);']],
+  ['.conversation-heading h1', ['text-title']],
+  ['.conversation-heading p', ['text-small']],
+  ['.conversation-heading button', ['w-(--size-target)', 'var(--size-icon)']],
+  ['.message, .chat-card', ['px-(--space-bubble-x)', 'py-(--space-bubble-y)']],
+])('sizes %s from the tokens', (selector, parts) => {
+  for (const part of parts) expect(rule(selector)).toContain(part);
+});
+
+it('states no text or control size of its own and keeps no px floor', () => {
+  expect(theme).not.toMatch(/(?<![\w-])text-(?:xs|sm|base|lg|[2-9]?xl)(?![\w-])/);
+  expect(theme).not.toMatch(/(?<![\w-])(?:min-h|w|h|size)-11(?![\w-])/);
+  expect(theme).not.toMatch(/(?<![\w-])(?:min-height|height|font-size):[^;}]*\dpx/);
 });
 
 it('caps message text by the line length and the shell by its width', () => {
-  const rule = (selector: string) => theme.split('\n').find((line) => line.trimStart().startsWith(`${selector} {`)) ?? '';
   expect(rule('.message, .chat-card')).toContain('max-width: var(--measure)');
   expect(rule('.owner-message')).toContain('var(--measure)');
   expect(theme).toMatch(/\.shell \{\s*@apply [^;]*max-w-\(--shell-max\)/);

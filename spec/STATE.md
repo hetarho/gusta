@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T107 | Web client: size tokens and a smaller default scale that follows the device's text size | HYPER ARCH | - | todo |
+| T107 | Web client: size tokens and a smaller default scale that follows the device's text size | HYPER ARCH | - | doing@261223.firstuse |
 | T108 | Web client: one rounded input box with a text field that grows and a tool row of icons | HYPER ARCH | T107 | todo |
 | T109 | Web client: voice mode is an icon in the tool row and its status takes the row's middle | HYPER | T108 | todo |
 | T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |

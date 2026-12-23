@@ -1,4 +1,5 @@
-/* The default look follows the default theme of the GUSTA site. Every colour and typeface is a token here. */
+/* The default look follows the default theme of the GUSTA site. Every colour, typeface, text size, spacing and
+   control size is a token here. Sizes are rem, so they follow the text size setting of the device and the browser. */
 /* The bundled faces (SIL OFL 1.1, texts in public/fonts). Vite copies the files into the build.
    JetBrains Mono has no cyrillic-ext face: Vite would inline a file that small as a data: URL, which the server refuses. */
 @font-face {
@@ -61,8 +62,18 @@
   --color-scrim: rgb(0 0 0 / 0.6);
   --font-sans: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, "SF Mono", Menlo, Consolas, "D2Coding", monospace;
-  --text-body: 1rem;
-  --leading-body: 1.6;
+  --text-body: 0.875rem;
+  --leading-body: 1.5;
+  --text-small: 0.75rem;
+  --text-title: 1rem;
+  --text-heading: 1.25rem;
+  --spacing: 0.25rem;
+  --size-header: 2.75rem;
+  --size-target: 2.25rem;
+  --size-icon: 1.125rem;
+  --space-bubble-y: 0.5rem;
+  --space-bubble-x: 0.75rem;
+  --space-tools: 0.25rem;
   --measure: 68ch;
   --shell-max: 430px;
 }
@@ -71,12 +82,11 @@
   html { color-scheme: dark; }
   @media (width >= 768px) { :root { --shell-max: 760px; } }
   body { @apply bg-canvas text-ink font-sans text-body leading-body antialiased; }
-  button, input, textarea { min-height: 44px; }
-  /* A phone zooms into a focused input whose text is under 16 px. */
-  input, textarea, select { font-size: max(16px, var(--text-body)); }
+  button, input, textarea { min-height: var(--size-target); }
+  input, textarea, select { font-size: var(--text-body); }
   button:not(:disabled) { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  h1 { @apply text-2xl font-semibold tracking-tight; }
+  h1 { @apply text-heading font-semibold tracking-tight; }
   input, textarea { @apply rounded-lg border border-edge bg-canvas px-3 py-2; }
 }
 
@@ -88,31 +98,31 @@
   .navigation { @apply relative flex min-h-0 flex-1 flex-col; }
   .room-index { @apply min-h-0 flex-1 overflow-y-auto; }
   .page-heading { @apply px-5 pt-7 pb-4; }
-  .page-heading p { @apply mb-1 text-sm text-muted; }
+  .page-heading p { @apply mb-1 text-small text-muted; }
   .room-list { @apply m-0 list-none space-y-1 px-3 pb-4; }
   .room-row {
     @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-raised focus-visible:bg-raised;
   }
   .lobby-row { @apply mb-2 border border-edge; }
-  .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-raised text-sm font-semibold text-ink; }
+  .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-raised text-small font-semibold text-ink; }
   .lobby-row .room-mark { @apply text-accent; }
   .room-text { @apply min-w-0 flex-1; }
   .room-text strong { @apply block truncate font-semibold; }
-  .room-text small { @apply block truncate text-sm text-muted; }
+  .room-text small { @apply block truncate text-small text-muted; }
   .unread-dot { @apply size-2 shrink-0 rounded-full bg-accent; }
-  .chevron { @apply text-xl text-muted; }
+  .chevron { @apply text-muted; font-size: var(--size-icon); line-height: 1; }
   .pair-panel { @apply m-auto w-full max-w-sm space-y-3 px-6 py-8; }
   .pair-panel form { @apply mt-6 flex flex-col gap-2; }
-  .pair-panel > p, .composer label { @apply text-sm text-muted; }
+  .pair-panel > p, .composer label { @apply text-small text-muted; }
   .primary { @apply rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-45; }
-  .banner { @apply border-b border-edge px-5 py-2 text-sm text-accent; }
-  .error { @apply text-sm text-warning; }
+  .banner { @apply border-b border-edge px-5 py-2 text-small text-accent; }
+  .error { @apply text-small text-warning; }
   .error span { @apply block; }
   .conversation { @apply z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
-  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-edge px-3 py-2; }
-  .conversation-heading button { @apply w-11 rounded-lg text-3xl text-accent hover:bg-raised; }
-  .conversation-heading h1 { @apply text-lg; }
-  .conversation-heading p { @apply text-sm text-muted; }
+  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-edge px-2 py-0.5; min-height: var(--size-header); }
+  .conversation-heading button { @apply w-(--size-target) rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
+  .conversation-heading h1 { @apply text-title leading-tight; }
+  .conversation-heading p { @apply text-small leading-tight text-muted; }
   .composer { @apply mt-auto space-y-2 border-t border-edge p-3; }
   .composer > div { @apply flex items-end gap-2; }
   .composer textarea { @apply min-w-0 flex-1 resize-y; }
@@ -120,10 +130,10 @@
 
 @layer components {
   .room-tabs { @apply flex shrink-0 gap-2 border-b border-edge px-3; }
-  .room-tabs button { @apply flex-1 border-b-2 border-transparent text-sm text-muted; }
+  .room-tabs button { @apply flex-1 border-b-2 border-transparent text-small text-muted; }
   .room-tabs button[aria-pressed="true"] { @apply border-accent text-accent; }
-  .message-list { @apply space-y-3 px-3 pt-3; }
-  .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-3 py-2; overflow-wrap: anywhere; max-width: var(--measure); }
+  .message-list { @apply space-y-2 px-3 pt-2; }
+  .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-(--space-bubble-x) py-(--space-bubble-y); overflow-wrap: anywhere; max-width: var(--measure); }
   .message { @apply space-y-2 bg-canvas; }
   .owner-message { @apply ml-auto w-fit bg-raised; max-width: min(90%, var(--measure)); }
   .message p { white-space: pre-wrap; }
@@ -131,45 +141,45 @@
   .message ol, .chat-card ol { @apply list-decimal pl-5; }
   .message ul, .chat-card ul { @apply list-disc pl-5; }
   .code-chip { @apply rounded bg-raised px-1 text-accent; }
-  .chat-card { @apply mx-3 mt-3 space-y-1 text-sm; }
+  .chat-card { @apply mx-3 mt-2 space-y-1 text-small; }
   .chat-card progress { @apply block w-full; }
   .chat-card [aria-current="step"] { @apply text-accent; }
   .chat-actions { @apply flex flex-wrap gap-2; }
-  .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-11 items-center rounded-lg px-2; }
+  .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }
   .lobby-notices { @apply shrink-0 border-b border-edge; }
-  .lobby-notices summary { @apply min-h-11 cursor-pointer px-3 py-3 text-sm; }
+  .lobby-notices summary { @apply min-h-(--size-target) cursor-pointer px-3 py-2 text-small; }
   .notice-list { @apply max-h-[24dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply shrink-0 bg-panel; }
   .approval-preview { white-space: pre-wrap; }
-  .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-sm; }
+  .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-small; }
   .run-band p { @apply text-muted; }
 }
 
 @layer components {
   .home-actions { @apply mt-3 flex gap-2; }
-  .home-actions button, .composer .attach { @apply rounded-lg border border-edge px-3 text-sm text-accent hover:bg-raised; }
+  .home-actions button, .composer .attach { @apply rounded-lg border border-edge px-3 text-small text-accent hover:bg-raised; }
   .attachments { @apply flex flex-wrap gap-2; }
   .attachments li { @apply relative size-20; }
   .attachments img { @apply size-full rounded-lg border border-edge object-cover; }
-  .attachments button { @apply absolute top-0 right-0 grid w-11 place-items-center rounded-lg bg-canvas/80 text-lg; }
+  .attachments button { @apply absolute top-0 right-0 grid w-(--size-target) place-items-center rounded-lg bg-canvas/80; font-size: var(--size-icon); }
   .chat-actions button[aria-pressed] { @apply border border-edge; }
   .chat-actions button[aria-pressed="true"] { @apply border-accent text-accent; }
   .preview-row { @apply space-y-1; }
   .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
   .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center bg-scrim; }
   .sheet {
-    @apply max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto rounded-t-2xl border border-edge bg-panel p-4 text-sm;
+    @apply max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto rounded-t-2xl border border-edge bg-panel p-4 text-small;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
-  .sheet h2 { @apply text-lg font-semibold; }
+  .sheet h2 { @apply text-title font-semibold; }
   .sheet form, .sheet label, .interpretation, .setup-tools { @apply space-y-1; }
   .sheet form { @apply space-y-3; }
   .sheet label, .sheet textarea { @apply block w-full; }
   .sheet fieldset legend { @apply mb-1 text-muted; }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
-  .voice-bar { @apply flex flex-wrap items-center gap-2 px-3 pb-3 text-sm; }
+  .voice-bar { @apply flex flex-wrap items-center gap-2 px-3 pb-3 text-small; }
   .voice-bar button { @apply rounded-lg border border-edge px-3 text-accent hover:bg-raised disabled:opacity-45; }
   .voice-bar button[aria-pressed="true"], .voice-bar .voice-speaking { @apply border-accent bg-raised; }
   .voice-bar span { @apply text-muted; }

@@ -32,3 +32,9 @@ it('ships a web app manifest that installs to the home screen', () => {
   expect(html).toContain('<link rel="manifest" href="./manifest.webmanifest" />');
   expect(html).toContain(`<meta name="theme-color" content="${token('panel')}" />`);
 });
+
+it('lets the text size setting of the device and the browser scale the page', () => {
+  const html = built('index.html').toString('utf8');
+  expect(html).toContain('<meta name="text-scale" content="scale" />');
+  expect(html).toContain('interactive-widget=resizes-content');
+});
