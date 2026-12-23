@@ -132,6 +132,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-6 T119: What the port-in-use reason carries and how it is collected → listening addresses on port 443 from ss without sudo, with the program name only where ss shows it unprivileged, at most 6 entries; a failed connect run shows only the failing step's own notice so the firewall notice is dropped (alt: sudo ss for every program name | name the private network client by guess | suppress the firewall notice for this one error only) ← no administrator diagnosis, and no connect failure is caused by the provider firewall since issuance is by DNS and the probe is loopback
 
 ## log
+- 261223 gusta-create-task ARCH r17 HYPER r9 → T118 T119 T120 (preview proxy bind outside the private network, port-in-use notice)
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T105 post-land done: Preview Proxy workflow ran on the first push, release preview-proxy-1 published, both SHA-256 values recorded in src/hyper-proxy-artifact.json (37354ef7) and shipped in 0.25.1
 - 261223 T116 done
@@ -151,4 +152,3 @@ gusta-kind: sessions
 - 261223 T111 done
 - 261223 T105 done
 - 261223 T104 done
-- 261223 gusta-update-ssot HYPER start (request lobbynew)
