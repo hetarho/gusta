@@ -137,22 +137,35 @@ export async function create(context) {
     due.delete(id)
   }
 
-  // One message at a time. A room that does not take it is asked again when it is next idle.
+  // The messages that a turn of the room began with and ended. Both events are journaled, so this holds after
+  // a restart too. A turn that a server stop or a failed engine cut has no end.
+  function answered(project) {
+    const ended = new Set()
+    let began = null
+    for (const { kind, data } of journal.since(0, [`room:${project}`])) {
+      if (kind !== 'frame') continue
+      if (data?.type === 'start') began = data.text
+      else if (data?.type === 'answer') ended.add(began)
+      if (data?.type === 'answer' || data?.type === 'fatal') began = null
+    }
+    return ended
+  }
+
+  // One message at a time. It is heard once a turn with it has ended. Until then it is sent again whenever
+  // the room is idle, also after a restart.
   async function tell(project) {
     const waiting = requests.filter(entry => entry.project === project && due.has(entry.id))
     if (!waiting.length || !services.rooms || telling.has(project)) return
     telling.add(project)
     let request
     try {
-      // The room journals a message as it takes it, before `send` answers. That event is the receipt, so a
-      // server that stopped, or could not write, before `heard` does not send the message again.
-      const taken = new Set(journal.since(0, [`room:${project}`])
-        .filter(({ kind, data }) => kind === 'frame' && data?.type === 'start').map(({ data }) => data.text))
+      const had = answered(project)
       for (request of waiting) {
         // The engine trims what it takes.
-        if (taken.has(rightsMessage(request).trim())) heard(request.id)
+        if (had.has(rightsMessage(request).trim())) heard(request.id)
         else {
-          if ((await services.rooms.send(project, rightsMessage(request))).ok) heard(request.id)
+          // A room with a turn going takes no other message.
+          await services.rooms.send(project, rightsMessage(request))
           break
         }
       }
@@ -300,8 +313,10 @@ export async function create(context) {
   return {
     list,
     forget,
-    // The session's command reads its request here. Once it has read the end, the room needs no message.
-    get(project, id) {
+    // The session's command reads its request here. A read is no receipt: the response can be lost on the way.
+    get: (project, id) => find(id, project),
+    // The command has the end, so the room needs no message.
+    confirm(project, id) {
       const request = find(id, project)
       if (FINISHED.has(request.state)) heard(id)
       return request
@@ -376,7 +391,9 @@ export function routes(context, service) {
     { ...rights, handler: ({ params }) => service.list(params.id) },
     { ...answerRights, handler: ({ params, body }) => service.answer(params.id, params.request, { answer: body?.answer, words: body?.words }) },
     { ...withdrawRights, handler: ({ params }) => service.withdraw(params.id, params.kind) },
-    { ...channel, method: 'POST', handler: ({ project, body }) => service.request({ project, kind: body?.kind, reason: body?.reason }) },
+    { ...channel, method: 'POST', handler: ({ project, body }) => body?.received === undefined
+      ? service.request({ project, kind: body?.kind, reason: body?.reason })
+      : service.confirm(project, body.received) },
     { ...channel, method: 'GET', handler: ({ project, query }) => service.get(project, query.get('id')) },
     { ...local, method: 'GET', handler: async () => ({ requests: await service.open() }) },
     { ...local, method: 'POST', handler: ({ body }) => {

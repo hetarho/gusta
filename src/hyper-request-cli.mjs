@@ -7,7 +7,7 @@ import { callProject } from './hyper-project-channel.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 // `waitMs` stays under the command time limit of the agent tools.
-export const REQUEST = { waitMs: 90_000, pollMs: 2000 }
+export const REQUEST = { waitMs: 90_000, pollMs: 2000, confirmTries: 3 }
 // No answer yet: the session ends its turn, so no model is called while the owner decides.
 const LATER = 75
 const FINISHED = new Set(['refused', 'done', 'failed'])
@@ -58,4 +58,10 @@ export async function requestCLI(command, args, deps = {}) {
   }
   write(`${rightsMessage(request)}\n`)
   exit(request.state === 'done' ? 0 : 1)
+  // The server sends the end into the room unless the command confirms that it has it.
+  for (let attempt = 0; attempt < REQUEST.confirmTries; attempt += 1) {
+    if (attempt) await sleep(REQUEST.pollMs)
+    try { return void await call(route, { received: request.id }, { env, signal: AbortSignal.timeout(REQUEST.pollMs) }) }
+    catch (error) { if (error.statusCode >= 400 && error.statusCode < 500) return }
+  }
 }

@@ -203,10 +203,10 @@ test('settled resolves when the request ends, and only an allowed request can be
 test('only finished requests past the limit are dropped, per project', async t => {
   const { rights } = await setup(t)
   const ask = async project => (await rights.request({ project, kind: 'other', reason: 'why' })).id
-  // The session's command reads each end.
+  // The session's command has each end.
   const refuse = async (project, id) => {
     await rights.answer(project, id, { answer: 'refuse' })
-    rights.get(project, id)
+    rights.confirm(project, id)
   }
   const open = await ask('a'), late = await ask('a'), other = await ask('b')
   await refuse('b', other)
@@ -242,6 +242,10 @@ test('over the project channel a session asks for its own project and reads its 
   const read = async (project, id) => get.handler({ project, query: new URLSearchParams(id && { id }) })
   await rights.answer('a', request.id, { answer: 'refuse', words: 'No.' })
   assert.deepEqual(await read('a', request.id), { ...request, state: 'refused', answer: 'refuse', words: 'No.' })
+  // The command confirms the end it has, for its own project only.
+  assert.equal((await post.handler({ project: 'a', body: { received: request.id } })).state, 'refused')
+  await assert.rejects(async () => post.handler({ project: 'b', body: { received: request.id } }), { statusCode: 404 })
+  assert.equal(rights.list('a').requests.length, 1)
   await assert.rejects(read('b', request.id), { statusCode: 404 })
   await assert.rejects(read('a'), { statusCode: 404 })
   await assert.rejects(post.handler({ project: 'a' }), { statusCode: 400 })
@@ -252,25 +256,35 @@ async function channel(t, fs = memoryFs(), journal = memoryJournal()) {
   t.mock.timers.reset()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const sent = []
-  const rooms = { busy: false, failure: null, flag() {}, async send(id, text) {
+  const rooms = { busy: false, failure: null, turn: null, flag() {}, async send(id, text) {
     if (this.failure) throw this.failure
-    if (this.busy) return { ok: false, state: 'working' }
+    if (this.busy || this.turn) return { ok: false, state: 'working' }
     sent.push([id, text])
+    this.turn = id
     // As the real room does with a message its engine takes.
     journal.append(`room:${id}`, 'frame', { type: 'start', text: text.trim() })
     return { ok: true, state: 'working' }
   } }
+  const end = (frame = { type: 'answer', text: 'ok' }) => {
+    journal.append(`room:${rooms.turn}`, 'frame', frame)
+    rooms.turn = null
+  }
   const rights = await create({ env: { XDG_STATE_HOME: STATE }, journal, services: { rooms }, deps: { fs } })
   t.after(() => rights.dispose())
   const settleAll = () => new Promise(resolve => setImmediate(resolve))
   const pass = async (ms = 2 * REQUEST.pollMs) => { t.mock.timers.tick(ms); await settleAll() }
-  const idle = async (id = 'a') => { journal.append('lobby', 'rooms', { id, state: 'idle' }); await settleAll() }
+  // Ends the turn of the room, if it has one.
+  const idle = async (id = 'a') => {
+    if (rooms.turn === id) end()
+    journal.append('lobby', 'rooms', { id, state: 'idle' })
+    await settleAll()
+  }
   const ask = async (project = 'a') => (await rights.request({ project, kind: 'containers', reason: 'why' })).id
   const finish = async (id, state, text) => {
     await rights.answer('a', id, state === 'refused' ? { answer: 'refuse', words: text } : { answer: 'once' })
     if (state !== 'refused') await rights.settle(id, { ok: state === 'done', text })
   }
-  return { fs, rights, rooms, sent, journal, pass, idle, ask, finish }
+  return { fs, rights, rooms, sent, journal, pass, end, idle, ask, finish }
 }
 
 test('a room is told how a request ended when no command read the end in time', async t => {
@@ -285,33 +299,46 @@ test('a room is told how a request ended when no command read the end in time', 
     await pass(1)
     expected.push(['a', `Rights request ${id} (containers): ${state}${text ? ` — ${text}` : ''}`])
     assert.deepEqual(sent, expected)
+    await idle()
   }
   await idle()
   await pass()
   assert.deepEqual(sent, expected)
 })
 
-test('a command that still waits reads the end and the room gets no message', async t => {
+test('a command that confirms the end it read leaves the room without a message', async t => {
   const { rights, sent, pass, idle, ask, finish } = await channel(t)
   const id = await ask()
   await finish(id, 'done', 'Installed.')
   await pass(REQUEST.pollMs)
   assert.equal(rights.get('a', id).state, 'done')
+  assert.equal(rights.confirm('a', id).state, 'done')
   await pass()
   await idle()
   assert.deepEqual(sent, [])
 })
 
-test('a read before the end, or of another project, does not count as hearing it', async t => {
+test('a confirmation before the end, or of another project, does not count', async t => {
   const { rights, sent, pass, ask, finish } = await channel(t)
   const id = await ask()
-  assert.equal(rights.get('a', id).state, 'waiting')
+  assert.equal(rights.confirm('a', id).state, 'waiting')
   await rights.answer('a', id, { answer: 'once' })
-  assert.equal(rights.get('a', id).state, 'allowed')
+  assert.equal(rights.confirm('a', id).state, 'allowed')
   await rights.settle(id, { ok: true, text: 'Installed.' })
-  assert.throws(() => rights.get('b', id), { statusCode: 404 })
+  assert.throws(() => rights.confirm('b', id), { statusCode: 404 })
   await pass()
   assert.equal(sent.length, 1)
+})
+
+test('a read whose response never reached the command still ends in the room, also after a restart', async t => {
+  const first = await channel(t)
+  const id = await first.ask()
+  await first.finish(id, 'done', 'Installed.')
+  assert.equal(first.rights.get('a', id).state, 'done')
+  first.rights.dispose()
+  const second = await channel(t, first.fs, first.journal)
+  await second.pass()
+  assert.deepEqual(second.sent, [['a', `Rights request ${id} (containers): done — Installed.`]])
 })
 
 test('a busy room is told once it is idle, one answer at a time', async t => {
@@ -341,6 +368,7 @@ test('an answer nobody heard outlives a restart and is sent once', async t => {
   const second = await channel(t, first.fs)
   await second.pass()
   assert.equal(second.sent.length, 1)
+  await second.idle()
   second.rights.dispose()
   const third = await channel(t, first.fs)
   await third.pass()
@@ -358,7 +386,8 @@ test('answers nobody heard are kept past the display limit until the room has th
   await pass()
   assert.deepEqual(rights.list('a').requests.map(({ id }) => id), ids)
   rooms.busy = false
-  for (const _ of ids) await idle()
+  // One idle more than there are answers ends the last turn.
+  for (let index = 0; index <= ids.length; index += 1) await idle()
   assert.deepEqual(sent.map(([, text]) => text), ids.map(id => `Rights request ${id} (containers): done`))
   assert.deepEqual(JSON.parse(fs.files.get(FILE).text).untold, [])
   // Once heard, the oldest go with the next change.
@@ -366,17 +395,12 @@ test('answers nobody heard are kept past the display limit until the room has th
   assert.equal(rights.list('a').requests.length, RIGHTS.keep + 1)
 })
 
-test('a message the room took is not sent again when the server stopped before recording it', async t => {
+test('a message whose turn ended is not sent again when the server stopped before recording it', async t => {
   const first = await channel(t)
-  const take = first.rooms.send.bind(first.rooms)
-  // The room takes the message, and the server stops before `send` answers.
-  first.rooms.send = async (id, text) => {
-    await take(id, text)
-    return new Promise(() => {})
-  }
   const id = await first.ask()
   await first.finish(id, 'done', 'Installed.\n')
   await first.pass()
+  first.end()
   first.rights.dispose()
   assert.deepEqual([first.sent.length, JSON.parse(first.fs.files.get(FILE).text).untold], [1, [id]])
   const second = await channel(t, first.fs, first.journal)
@@ -385,25 +409,45 @@ test('a message the room took is not sent again when the server stopped before r
   assert.deepEqual([second.sent, JSON.parse(first.fs.files.get(FILE).text).untold], [[], []])
 })
 
-test('a message the room took is not sent again when that could not be written', async t => {
+test('a message whose turn a stop or a failed engine cut is sent again until a turn with it ends', async t => {
+  const first = await channel(t)
+  const id = await first.ask()
+  await first.finish(id, 'done', 'Installed.')
+  const message = ['a', `Rights request ${id} (containers): done — Installed.`]
+  await first.pass()
+  assert.deepEqual(first.sent, [message])
+  // The server stops while the turn works.
+  first.rights.dispose()
+  const second = await channel(t, first.fs, first.journal)
+  await second.pass()
+  assert.deepEqual(second.sent, [message])
+  second.end({ type: 'fatal', text: 'the tool stopped' })
+  await second.idle()
+  assert.deepEqual(second.sent, [message, message])
+  // A turn that ends, well or not, was the session's to handle.
+  second.end({ type: 'answer', text: 'limit', error: true })
+  await second.idle()
+  second.rights.dispose()
+  const third = await channel(t, first.fs, first.journal)
+  await third.pass()
+  assert.deepEqual(third.sent, [])
+})
+
+test('a message whose turn ended is not sent again when that could not be written', async t => {
   const { fs, rooms, sent, pass, idle, ask, finish } = await channel(t)
   const ids = [await ask(), await ask()]
   rooms.busy = true
   for (const id of ids) await finish(id, 'done')
   await pass()
   rooms.busy = false
+  await idle()
   const warned = t.mock.method(process, 'emitWarning', () => {})
-  const take = rooms.send.bind(rooms)
-  rooms.send = async (id, text) => {
-    const result = await take(id, text)
-    fs.failing = true
-    return result
-  }
+  fs.failing = true
   await idle()
   assert.deepEqual([sent.length, warned.mock.callCount()], [1, 1])
-  rooms.send = take
   fs.failing = false
-  // The first is only recorded, and the second goes out in the same turn of an idle room.
+  // The first is only recorded, and the second goes out in the same idle room.
+  await idle()
   await idle()
   assert.deepEqual(sent.map(([, text]) => text), ids.map(id => `Rights request ${id} (containers): done`))
   assert.deepEqual(JSON.parse(fs.files.get(FILE).text).untold, [])
@@ -418,6 +462,7 @@ test('a room that cannot open keeps the message, and a removed project drops it'
   rooms.failure = null
   await idle()
   assert.equal(sent.length, 1)
+  await idle()
 
   rooms.failure = Object.assign(new Error('no room'), { statusCode: 404 })
   await finish(await ask(), 'done')

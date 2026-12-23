@@ -38,7 +38,7 @@ test('the request is filed, polled until it ends and printed with its exit code'
   for (const [end, code, line] of cases) {
     const command = run([{ state: 'waiting' }, { state: 'allowed' }, end])
     await command.done
-    assert.deepEqual(command.calls, [[route, { kind: 'containers', reason: ARGS[3] }], [`${route}?id=r1`, undefined], [`${route}?id=r1`, undefined]])
+    assert.deepEqual(command.calls, [[route, { kind: 'containers', reason: ARGS[3] }], [`${route}?id=r1`, undefined], [`${route}?id=r1`, undefined], [route, { received: 'r1' }]])
     assert.deepEqual([command.codes, command.text(), command.time()], [[code], line, 2 * REQUEST.pollMs])
   }
 })
@@ -59,6 +59,20 @@ test('a poll that fails on the way is tried again, and a refusal ends the comman
   assert.deepEqual(lost.codes, [0])
   const refused = run([{ state: 'waiting' }, Object.assign(new Error('gone'), { statusCode: 401 })])
   await assert.rejects(refused.done, /gone/)
+})
+
+test('the command confirms the end after it printed it, and tries again when that is lost', async () => {
+  const lost = new Error('ECONNRESET')
+  const confirms = command => command.calls.filter(([, body]) => body?.received).length
+  const once = run([{ state: 'waiting' }, { state: 'done' }, lost, { state: 'done' }])
+  await once.done
+  assert.deepEqual([once.codes, confirms(once)], [[0], 2])
+  const never = run([{ state: 'waiting' }, { state: 'failed' }, lost])
+  await never.done
+  assert.deepEqual([never.codes, confirms(never), never.text()], [[1], REQUEST.confirmTries, 'Rights request r1 (containers): failed\n'])
+  const gone = run([{ state: 'waiting' }, { state: 'done' }, Object.assign(new Error('gone'), { statusCode: 404 })])
+  await gone.done
+  assert.deepEqual([gone.codes, confirms(gone)], [[0], 1])
 })
 
 test('an unknown kind or a missing argument sends nothing', async () => {
