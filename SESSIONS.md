@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:48Z | T105 | gusta-session-start-firstuse-c114bc76 | 295e3f0551ea | 8852de900c35ece16d23e6be |
+| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:51Z | T105 | gusta-session-start-firstuse-c114bc76 | 3a365e2269a6 | 8852de900c35ece16d23e6be |
 | lobbynew | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:47Z | 2026-12-23T08:47Z | - | gusta-session-start-lobbynew-99059864 | ffa3e01cb02c | 3a3aff6a075e917bff6e9e0f |
 
 ## inbox
