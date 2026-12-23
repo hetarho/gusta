@@ -46,6 +46,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-19 ARCH-20 T084 T093: ARCH-19는 prod가 소유자 폴더의 커밋 하나를 읽는다고 하고 ARCH-20·HYPER-22는 같은 폴더의 기억이 다음 턴부터 쓰여야 한다 → 테마·화면·추가 목록만 커밋에서 읽어 승격·되돌리기 대상으로 두고, 기억·절차는 작업 트리에서 바로 읽어 승격·되돌리기 밖에 둔다 (alt: 기억을 저장할 때마다 prod 커밋을 옮긴다). ARCH-19에 이 구분을 적기를 추천
 - 261223 decided HYPER-17 HYPER-21 T091: HYPER-17은 업그레이드가 모델 호출 없는 고정 명령이라 하고 HYPER-21은 관리자가 추가분을 이관한다고 한다 → 이관은 패키지에 든 결정론적 단계를 업그레이드 명령이 실행하고 추가분마다 결과를 보고한다. 관리자는 보고를 전하고, 불가로 보고된 추가분은 소유자가 요청하면 보통의 화면 변경으로 다시 쓴다 (alt: 관리자 모델이 직접 이관). HYPER-21의 주어를 The upgrade command로 바꾸기를 추천
 - 261223 decided HYPER-15 T052: 번들 서체와 읽기 크기 → 본문 Pretendard(한글·라틴), 코드 JetBrains Mono. 둘 다 OFL 1.1이고 hyper의 devDependencies에서 빌드에 싣는다. 본문 1rem·줄 높이 1.6·글줄 68ch, 창 너비 768px부터 열 너비 760px이고 그 아래는 430px 그대로 (alt: Noto Sans KR + Noto Sans Mono / IBM Plex / 데스크톱도 430px). 가변 서체가 약 2MB라 늘어난 dist 크기를 결과에 적는다
+- 261223 decided ARCH-18 HYPER-9 T057 T064: 서비스·프로젝트 사용자 이름과 프로젝트 루트 → gusta, gusta-work, /srv/gusta (alt: 서비스 사용자 홈 아래 / 설정으로 바꿀 수 있게). 이전 버전에서 소유자 계정으로 돌리던 서버는 옮기지 않는다: gusta hyper가 전용 사용자 아래에서 프로젝트·기기·계정을 다시 설정한다고 알리고 계속할지 묻는다 (alt: 자동 이관)
 
 ## log
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
