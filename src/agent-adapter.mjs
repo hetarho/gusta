@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import os from 'node:os'
-import { accountEnvironment } from './accounts.mjs'
+import { accountArguments, accountEnvironment } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
@@ -437,7 +437,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     // event stream, the answer being the result file). resume: the session it continues.
     const launch = async (input, resume, timeoutMs) => {
       // job.headlessMcp is the host's SETTINGS value; a job without one is isolated.
-      const args = providerArguments(provider, job.role, files, model, { allowTools: WRITES.includes(job.role) ? job.allowTools ?? [] : [], resume, session: resume ? null : session, permissionMode: job.permissionMode ?? 'acceptEdits', flags, headlessMcp: job.headlessMcp ?? 'isolate', effort })
+      const args = [...accountArguments(provider, account), ...providerArguments(provider, job.role, files, model, { allowTools: WRITES.includes(job.role) ? job.allowTools ?? [] : [], resume, session: resume ? null : session, permissionMode: job.permissionMode ?? 'acceptEdits', flags, headlessMcp: job.headlessMcp ?? 'isolate', effort })]
       const child = spawn(provider, args, { cwd: job.workspace, env: childEnv, shell: false, stdio: ['pipe', 'pipe', 'pipe'] })
       let partial = '', answer = '', last = '', events = '', errorOutput = '', tooLarge = false, interrupted = false, timedOut = false, forced, agyResult = null
       // Claude keeps only the last result event (or a lone envelope line) in memory; every event
@@ -590,6 +590,6 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     }
     await rm(temporary, { recursive: true, force: true })
     // Only a worker's conversation is resumed by a later job; agy keeps every other one on disk.
-    if (agy && job.role !== 'worker') await cleanAgyConversation(sessionId, env)
+    if (agy && job.role !== 'worker') await cleanAgyConversation(sessionId, childEnv, accountArguments(provider, account))
   }
 }

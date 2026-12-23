@@ -3,6 +3,7 @@ import test from 'node:test'
 import { mkdtemp, writeFile, rm, readFile, realpath } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { addAccount } from '../src/accounts.mjs'
 import { executeAgentAdapter, providerArguments, providerEnvironment } from '../src/agent-adapter.mjs'
 import { agyArguments, parseAgyModels, READ_COMMANDS } from '../src/agy.mjs'
 import { agentCatalog } from '../src/agent-catalog.mjs'
@@ -17,10 +18,11 @@ async function fakeAgy(t) {
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 const log = entry => fs.appendFileSync(${JSON.stringify(path.join(root, 'calls.jsonl'))}, JSON.stringify(entry) + '\\n')
-if (args[0] === 'conversations') { log({ args }); process.exit(0) }
+const storage = process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE
+if (args.includes('conversations')) { log({ args, storage }); process.exit(0) }
 const input = JSON.parse(fs.readFileSync(0, 'utf8'))
 const resumed = args.includes('--conversation')
-log({ args, input, cwd: process.cwd(), keys: Object.keys(process.env).filter(k => /API_KEY|ADC|CREDENTIALS|AGY_MARK/.test(k)) })
+log({ args, storage, input, cwd: process.cwd(), keys: Object.keys(process.env).filter(k => /API_KEY|ADC|CREDENTIALS|AGY_MARK/.test(k)) })
 const id = resumed ? args[args.indexOf('--conversation') + 1] : 'conv-1'
 const say = (event, body) => console.log(JSON.stringify({ event, [event]: body }))
 say('init', { cwd: process.cwd(), tools: [], permission_mode: 'request-review' })
@@ -94,6 +96,24 @@ test('a denied command ends an agy run without its answer: the same conversation
   assert.match(second.input.message.content, /not allowed in this session and ended your run/)
   assert.deepEqual(clean.args, ['conversations', 'clean', '-y', 'conv-1'])
   assert.match(log, /sending the same session back/)
+})
+
+test('a labeled agy account runs, continues and cleans its conversation under its own profile', async (t) => {
+  const fixture = await fakeAgy(t)
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = fixture.root
+  t.after(() => {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+  })
+  const { dir } = await addAccount('agy', 'team')
+  const env = fixture.env('deny', review)
+  delete env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE
+  await executeAgentAdapter({ provider: 'agy', account: 'team', job: job(fixture.root, 'reviewer'), env, log: () => {} })
+  const calls = await fixture.calls()
+  assert.equal(calls.length, 3)
+  for (const call of calls) assert.deepEqual([call.args[0], call.storage], [`--gemini_dir=${dir}`, '1'])
+  assert.deepEqual(calls[2].args.slice(1), ['conversations', 'clean', '-y', 'conv-1'])
 })
 
 test('an agy failure is classified from its result error, and a scout returns usage in the shared shape', async (t) => {

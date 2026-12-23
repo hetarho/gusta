@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { classifyFailure, limitTimes, reportedUsage, BLOCKING } from './provider-limits.mjs'
 import { providerEnvironment } from './agent-adapter.mjs'
+import { accountArguments } from './accounts.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
@@ -150,7 +151,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       childEnv.GUSTA_YAMMY_AGENTS = yammy.agents
       childEnv.GUSTA_YAMMY_ACCESS = yammy.access
     }
-    const child = spawn(provider, args, { cwd: root, env: childEnv, stdio: 'pipe', shell: false, windowsHide: true })
+    const child = spawn(provider, [...accountArguments(provider, account), ...args], { cwd: root, env: childEnv, stdio: 'pipe', shell: false, windowsHide: true })
     let failure, answer = '', partial = '', activity, id, complete = false, denied = false
     const closed = new Promise(resolve => {
       child.once('error', error => { failure = error })

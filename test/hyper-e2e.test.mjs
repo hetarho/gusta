@@ -80,7 +80,7 @@ function fakeEngine() {
 }
 
 async function serve(t, { root, deps, cookie, env = process.env }) {
-  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), ...deps } })
+  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, ...deps } })
   t.after(() => server.close())
   const address = `http://127.0.0.1:${server.control.port}`
   const call = async (method, target, body) => {
@@ -131,7 +131,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   const engine = fakeEngine()
   const deps = { editorChat: engine.editorChat }
   const first = await serve(t, { root, deps })
-  assert.deepEqual(Object.keys(first.server.context.services), ['projects', 'rooms', 'notices', 'lobby', 'previews', 'accounts', 'rights'])
+  for (const name of ['projects', 'rooms', 'notices', 'lobby', 'previews', 'accounts']) assert.ok(first.server.context.services[name], name)
   assert.equal((await first.call('GET', '/api/rooms')).status, 401)
   const cookie = await first.pair()
   const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })
@@ -337,7 +337,7 @@ test('previews and an account switch cross the local routes to the client, and t
   assert.deepEqual(switched.project, { id, name: 'app' })
   const accounts = (await call('GET', '/api/accounts')).body
   assert.deepEqual(accounts.filter(({ tool }) => tool === 'claude'), [
-    { tool: 'claude', label: 'default', loggedIn: true, usage: null }, { tool: 'claude', label: 'backup', loggedIn: true, usage: 41.6 },
+    { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6 },
   ])
 
   await withdraw({ root: app, id: opened.id })

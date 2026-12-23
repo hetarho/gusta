@@ -197,3 +197,35 @@ test('the listener binds like the control plane, or loopback behind a public bas
   assert.deepEqual(await open({ 'hyper-bind': 'box.example.net' }, '192.0.2.1'), [])
   for (const address of ['0.0.0.0', '::', '::ffff:0.0.0.0']) await assert.rejects(open({ 'hyper-preview-base': '-' }, address), /every interface/)
 })
+
+test('a changed base moves the listener on its port and refuses the old public names, open tunnels included', async t => {
+  // Two loopback addresses stand for the private network address and the one the proxy uses.
+  const settings = { ...SETTINGS, 'hyper-bind': 'box.example.net' }
+  const upstream = http.createServer((req, res) => res.end('screen'))
+  upstream.on('upgrade', (req, socket) => { socket.on('error', () => {}); socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n') })
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const route = label => label === 'feat--shop' ? { id: 'p1', port: upstream.address().port } : undefined
+  let address = '::1'
+  const server = createPreviewServer({ settings, previews: { route, touch() {} }, deps: { lookup: async () => ({ address }) } })
+  const port = await server.listen()
+  t.after(async () => { await server.close(); upstream.closeAllConnections(); upstream.close() })
+  const status = async (host, options) => (await get(port, '/', { host, ...options })).status
+  const tunnel = raw(port, handshake('/hmr'))
+  await tunnel.until(' 101 ')
+
+  settings['hyper-preview-base'] = '-'
+  await server.rebind()
+  await tunnel.closed
+  await assert.rejects(status('feat--shop.preview.example.com'), { code: 'ECONNREFUSED' })
+  assert.equal(await status('feat--shop.preview.example.com', { hostname: address }), 404)
+  assert.equal(await status('feat--shop.box.example.net', { hostname: address }), 200)
+
+  settings['hyper-preview-base'] = 'new.example.com'
+  await server.rebind()
+  assert.deepEqual([await status('feat--shop.new.example.com'), await status('feat--shop.preview.example.com')], [200, 404])
+
+  settings['hyper-preview-base'] = '-'
+  address = '0.0.0.0'
+  await assert.rejects(server.rebind(), /every interface/)
+  assert.equal(await status('feat--shop.new.example.com'), 404, 'refused although the listener could not move')
+})
