@@ -84,6 +84,7 @@ gusta-kind: sessions
 | T081 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a8ba78ae892a | 2026-12-23T02:45Z |
 
 ## log
+- 261223 fix work: configure changes workers, reviewers and max-pending of a running group
 - 261223 ARCH-18 wording fixed at r13: the server reads a project folder for state, progress and reports; the second user reads nothing else of the service user
 - 261223 T081 done
 - 261223 T076 done
@@ -103,4 +104,3 @@ gusta-kind: sessions
 - 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
 - 261223 ideation hyper-own-cloud converted
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
-- 261223 gusta-create-task ARCH HYPER start
