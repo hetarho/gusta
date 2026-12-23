@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T105 | Preview proxy: a workflow builds the pinned binary and publishes it as a release asset | ARCH | T104 | todo |
 | T106 | First run: the end screen lists only the owner steps still open, and the installing step lists none | HYPER | - | todo |
 | T107 | Web client: size tokens and a smaller default scale that follows the device's text size | HYPER ARCH | - | todo |
 | T108 | Web client: one rounded input box with a text field that grows and a tool row of icons | HYPER ARCH | T107 | todo |
@@ -63,5 +62,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T105 T106 T107
+- gusta-implement-task T111
+- gusta-implement-task T106 T107
 - gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains)
