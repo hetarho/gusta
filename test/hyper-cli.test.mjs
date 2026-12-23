@@ -57,6 +57,16 @@ test('each command reaches the export the table names with its name and argument
   }
 })
 
+test('gusta hyper alone leads the first run, and help stays help', async t => {
+  const load = async file => ({ firstRunCLI: (...args) => [file, ...args.slice(0, 2)] })
+  assert.deepEqual(await hyperCLI([], { load }), ['./hyper-first-run.mjs', 'setup', []])
+  const printed = []
+  t.mock.method(process.stdout, 'write', text => { printed.push(text); return true })
+  try { for (const help of ['help', '-h', '--help']) assert.equal(await hyperCLI([help], { load }), undefined) }
+  finally { process.stdout.write.mock.restore() }
+  assert.equal(printed.filter(text => /gusta hyper doctor/.test(text)).length, 3)
+})
+
 test('local commands re-run as the service user from any other account', async () => {
   const before = process.exitCode
   const answers = { 'getent passwd gusta-work': 'gusta-work:x:991:991::/home/gusta-work:/bin/bash\n', 'cat /etc/gusta-hyper/gusta-work': '991\n', 'id -Gn gusta-work': 'gusta-work\n', 'getent passwd gusta': 'gusta:x:990:990::/home/gusta:/bin/bash\n', 'cat /etc/gusta-hyper/gusta': '990\n', 'cat /opt/gusta-hyper/version': 'one\n' }
