@@ -57,7 +57,7 @@ gusta-registered: true
 | T068 | Rights requests: record, answer and the always-allowed list | HYPER ARCH | T053 | todo |
 | T069 | Project channel: a token that opens only its own project's routes | ARCH HYPER | T068 | todo |
 | T070 | Hand an allowed rights request to the administrator and report its result | HYPER ARCH | T100 | todo |
-| T071 | Web client: approval cards for rights requests and the always-allowed list | HYPER ARCH | T053 | todo |
+| T071 | Web client: approval cards for rights requests and the always-allowed list | HYPER ARCH | T053 T068 | todo |
 | T072 | Lobby skill: the administrator role and approved rights requests | HYPER ARCH | T070 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
