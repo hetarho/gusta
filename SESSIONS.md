@@ -51,6 +51,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-17 T070: 로비 세션의 권한 방식 → permission-mode 설정과 무관하게 항상 bypass로 연다. 이유: 관리자는 명령으로 설치·설정하고 권한 창은 휴대폰에서 답할 수 없다. 방의 프로젝트 세션은 설정을 그대로 따른다 (alt: 로비도 permission-mode를 따른다). 보안에 닿는 선택이라 확인이 필요하다
 - 261223 decided HYPER-18 T100 T068: gusta hyper request의 대기 → 90초 기다리고 끝나지 않으면 종료 코드 75로 끝내 세션이 턴을 마치며, 답은 방 메시지로 돌아온다 (alt: 답이 올 때까지 막는다 / 세션이 폴링한다). 요청 종류는 containers·system-package·network-port·other, 답은 once·always·refuse. 사유와 소유자 말은 500자, 끝난 요청은 프로젝트마다 50개 보관
 - 261223 decided ARCH-18 T075: 프로젝트 사용자의 컨테이너 런타임 → rootless Docker (alt: Podman). 이유: 프로젝트가 docker 명령과 compose 파일을 그대로 쓴다. T066 기록이 런처로 시작한 세션에서 닿지 않는다고 재면 그 기록의 런타임으로 바꾼다
+- 261223 decided ARCH-21 HYPER-6 T077 T079: 미리보기 도메인을 연결할 때 소유자가 넣는 값 → 미리보기 기준 호스트 이름 자체와 토큰이고 zone은 토큰에서 찾는다 (alt: 도메인만 넣고 preview 하위 이름으로 고정). zone을 둘 이상 보는 토큰은 거절하고 zone 한정 토큰 만드는 법을 안내한다. 손으로 만든 와일드카드 레코드는 지우지 않고 충돌로 보고한다. 토큰은 서비스 사용자만 읽는 0600 파일에만 두고 로비 에이전트에게 주지 않는다
 
 ## log
 - 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
