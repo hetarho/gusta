@@ -17,8 +17,11 @@ if [ "$2" = systemd-run ]; then echo '{"type":"result","subtype":"success","sess
 while [ "$1" != -- ]; do shift; done; shift
 unset GIT_TEST_ASSUME_DIFFERENT_OWNER; exec "$@"`)
   for (const tool of ['claude', 'codex', 'agy']) script(tool, `echo "${tool} in $PWD" >> "${log}"; exit 1`)
-  const saved = ['PATH', 'GIT_TEST_ASSUME_DIFFERENT_OWNER'].map(key => [key, process.env[key]])
-  Object.assign(process.env, { PATH: bin + path.delimiter + process.env.PATH, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1' })
+  // The refusal must not depend on the machine: a system or global `safe.directory` lets Git in, and a hosted CI runner
+  // allows every folder that way. An empty entry given with the command clears that list.
+  const refusal = { GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.directory', GIT_CONFIG_VALUE_0: '' }
+  const saved = ['PATH', ...Object.keys(refusal)].map(key => [key, process.env[key]])
+  Object.assign(process.env, { PATH: bin + path.delimiter + process.env.PATH, ...refusal })
   writeFileSync(log, '')
   t.after(() => {
     for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
