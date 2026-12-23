@@ -100,11 +100,6 @@ gusta-kind: sessions
 - 261223 decided T103: sudo가 암호를 요구해 프로젝트 사용자로 gh --version을 못 돌릴 때 → 호출자로 확인한다 (alt: missing으로 보고). 이유: gh는 시스템 패키지라 호출자도 보며, 설치된 클라이언트를 없다고 하면 안 된다
 - 261223 decided T103: 배포판 gh가 2.45·2.46일 때 → 에이전트 지시문이 GitHub 공식 저장소를 쓰게 한다 (alt: 시스템 패키지 그대로). 이유: GitHub 설치 문서(cli/cli docs/install_linux.md, 2026-12-23)가 Debian·Ubuntu 커뮤니티 2.45·2.46은 동작하지 않는다고 적었다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T103 | ghmiss | gusta-session-start-ghmiss-1529a7af | 87a5ce55dfb5 | 2026-12-23T08:18Z |
-
 ## log
 - 261223 T103 done
 - 261223 gusta-update-ssot HYPER r6 (HYPER-8✎) ARCH r15 (ARCH-1✎); gusta-create-task HYPER ARCH → T103
