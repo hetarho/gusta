@@ -59,16 +59,16 @@ test('each command reaches the export the table names with its name and argument
 
 test('local commands re-run as the service user from any other account', async () => {
   const before = process.exitCode
-  const passwd = 'gusta:x:990:990:gusta-hyper-service:/home/gusta:/bin/bash\n'
-  const call = async (command, args) => ({ code: 0, stdout: command === 'getent' && args.at(-1) === 'gusta' ? passwd : '', stderr: '' })
+  const answers = { 'getent passwd gusta': 'gusta:x:990:990::/home/gusta:/bin/bash\n', 'cat /etc/gusta-hyper/gusta': '990\n', 'cat /opt/gusta-hyper/version': 'one\n' }
+  const call = async (command, args) => { const stdout = answers[[command, ...args].join(' ')]; return { code: stdout ? 0 : 1, stdout: stdout ?? '', stderr: '' } }
   const load = async () => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : () => 'direct' })
-  const typed = async (command, serviceUser) => {
+  const typed = async (command, serviceUser, { rest = ['x', '--json'], env = {} } = {}) => {
     const handed = []
-    const result = await hyperCLI([command, 'x', '--json'], { load, serviceUser: { call, platform: 'linux', inTerminal: async (...line) => { handed.push(line); return 3 }, ...serviceUser } })
+    const result = await hyperCLI([command, ...rest], { load, env, serviceUser: { call, load: async () => null, platform: 'linux', inTerminal: async (...line) => { handed.push(line); return 3 }, ...serviceUser } })
     return { result, handed }
   }
   try {
-    for (const command of ['pair', 'devices', 'projects', 'add', 'remove', 'rooms', 'handover']) {
+    for (const command of ['pair', 'devices', 'projects', 'add', 'remove', 'rooms', 'handover', 'doctor']) {
       for (const [uid, program] of [[0, 'runuser'], [1000, 'sudo']]) {
         process.exitCode = 0
         const { result, handed } = await typed(command, { uid })
@@ -82,7 +82,17 @@ test('local commands re-run as the service user from any other account', async (
     }
     const noUser = { uid: 1000, call: async () => ({ code: 2, stdout: '', stderr: '' }) }
     assert.deepEqual(await typed('pair', noUser), { result: 'direct', handed: [] })
-    for (const command of ['doctor', 'preview', 'serve']) assert.deepEqual(await typed(command, { uid: 1000 }), { result: 'direct', handed: [] })
+    const direct = { result: 'direct', handed: [] }
+    const noCopy = { uid: 1000, call: async (...line) => line[1][0].endsWith('/version') ? { code: 1, stdout: '', stderr: '' } : call(...line) }
+    assert.deepEqual(await typed('doctor', noCopy), direct)
+    // Serving and previews never run project code with the service user's rights.
+    assert.deepEqual(await typed('serve', { uid: 1000 }), direct)
+    for (const uid of [0, 990]) await assert.rejects(typed('serve', { uid }), /administrator rights/)
+    for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, { rest: ['start'] }), /project's room|프로젝트 방/)
+    await assert.rejects(typed('preview', { uid: 1000 }, { rest: ['list'] }), /project's room|프로젝트 방/)
+    assert.deepEqual(await typed('preview', { uid: 990 }, { rest: ['list'] }), direct)
+    assert.deepEqual(await typed('preview', { uid: 991 }, { rest: ['start'], env: { GUSTA_HYPER_PROJECT_TOKEN: 'x' } }), direct)
+    assert.deepEqual(await typed('preview', noUser, { rest: ['start'] }), direct)
   } finally { process.exitCode = before }
 })
 

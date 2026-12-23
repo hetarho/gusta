@@ -18,6 +18,8 @@ export const NETWORKS = {
     serveSeconds: 20,
     served: /Available within your tailnet/,
     httpsOff: /not enabled on your tailnet|to enable, visit|\/f\/serve|HTTPS[^\n]*(not enabled|disabled|must be enabled)/i,
+    // Every machine name the client gives out by itself.
+    ownName: /\.ts\.net$/i,
     // HYPER-5: the sub-command that opens a port to the public internet.
     publicExposure: 'funnel',
   },
@@ -49,7 +51,7 @@ async function ask(call, args, options) {
   catch (error) { return { code: 1, missing: error.code === 'ENOENT', stdout: '', stderr: error.message } }
 }
 
-// state: absent | joined (name) | needs-approval (link, when the client has one) | stopped (message) | failed (message)
+// state: absent | joined (name) | needs-approval (link, when the client has one) | stopped (message, backend) | failed (message)
 export async function networkStatus({ call = run } = {}) {
   const result = await ask(call, tailscale.status)
   if (result.missing) return { state: 'absent' }
@@ -64,7 +66,7 @@ export async function networkStatus({ call = run } = {}) {
   if (status?.AuthURL) return { state: 'needs-approval', link: status.AuthURL }
   if (backend === 'NeedsLogin') return { state: 'needs-approval' }
   if (backend === 'NeedsMachineAuth') return { state: 'needs-approval', link: tailscale.approvalPage }
-  return { state: 'stopped', message: `Private network client state: ${backend ?? 'unknown'}` }
+  return { state: 'stopped', backend, message: `Private network client state: ${backend ?? 'unknown'}` }
 }
 
 // The link a join printed, kept per runner while the client's status does not carry it: pass the same `call` again.
@@ -77,7 +79,8 @@ export async function startJoin({ call = run, uid = process.getuid?.() } = {}) {
     if (before.state !== 'failed') printedLinks.delete(call)
     return before
   }
-  if (before.state === 'needs-approval' && printedLinks.has(call)) return { ...before, link: printedLinks.get(call) }
+  // The client passes through other states while the join waits; only Stopped means that someone ended it.
+  if (before.backend !== 'Stopped' && printedLinks.has(call)) return { state: 'needs-approval', link: printedLinks.get(call) }
   const up = await ask(call, tailscale.join, { sudo: uid !== 0 })
   const after = await networkStatus({ call })
   if (after.state === 'joined' || after.link) return after

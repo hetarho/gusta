@@ -50,6 +50,10 @@ test('startJoin runs the join once without a key and returns the link', async ()
   assert.deepEqual(await startJoin({ ...fromOutput, uid: 0 }), { state: 'needs-approval', link })
   assert.deepEqual(fromOutput.commands, [status, 'tailscale up --timeout=10s', status, status])
 
+  const starting = runner(state('NeedsLogin'), printed, state('Starting'))
+  for (let time = 0; time < 2; time++) assert.deepEqual(await startJoin({ ...starting, uid: 0 }), { state: 'needs-approval', link })
+  assert.equal(starting.commands.filter(line => line.includes(' up ')).length, 1)
+
   const stopped = runner(state('Stopped'), ok(), joined)
   assert.equal((await startJoin({ ...stopped, uid: 1000 })).state, 'joined')
   assert.deepEqual(stopped.commands, [status, up, status])
