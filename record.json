@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "tag": "ghmiss",
+  "branch": "gusta-session-start-ghmiss-1529a7af",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261223-ghmiss.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T103"
+  ],
+  "request": {
+    "digest": "40afc9c63cf32143",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
