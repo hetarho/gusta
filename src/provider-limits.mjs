@@ -100,19 +100,29 @@ export function resetValue(value) {
 const textOf = (value) => typeof value === 'string' ? value : value && typeof value === 'object' ? [value.message, value.error, value.result, value.code, value.type].map(textOf).filter(Boolean).join(' ') : ''
 const familyIn = (tool, word) => word && Object.hasOwn(TIERS[tool] ?? {}, word.toLowerCase()) ? word.toLowerCase() : null
 // Claude's rate_limit_info.rateLimitType: five_hour (session) and seven_day (weekly) are the whole tool's.
-const CLAUDE_WINDOWS = { seven_day_opus: 'opus', seven_day_sonnet: 'sonnet' }
+// null: some models' window whose family the event does not name.
+const CLAUDE_WINDOWS = { seven_day_opus: 'opus', seven_day_sonnet: 'sonnet', seven_day_overage_included: null }
+// The whole-tool rows of Claude's /usage report. Its other kinds belong to one model.
+const CLAUDE_USAGE_KINDS = ['session', 'weekly_all']
+// The windows an event reports, as [percent, reset], by tool. A tool that is missing here reports no figure
+// GUSTA can read. The sources: docs/design-notes.md "Usage source exploration".
+const USAGE_WINDOWS = {
+  claude(event) {
+    if (event?.type === 'rate_limit_event') return Object.entries(event.rate_limit_info?.unifiedWindows ?? {})
+      .filter(([name]) => !Object.hasOwn(CLAUDE_WINDOWS, name)).map(([, window]) => [Number.isFinite(window?.utilization) ? window.utilization * 100 : null, window?.resetsAt])
+    const rows = event?.type === 'assistant' ? event.usage_report?.rate_limits?.limits : null
+    return Array.isArray(rows) ? rows.filter((row) => CLAUDE_USAGE_KINDS.includes(row?.kind)).map((row) => [row.percent, row.resets_at]) : []
+  },
+}
 
-// The share of its usage windows a session event reports, as { percent 0-100, resetAt }: the fullest
-// whole-tool window. Only Claude's rate_limit_event carries one (unifiedWindows.<name>.utilization,
-// 0-1); Codex exec and agy streams report token counts only, so their usage stays unknown.
+// The share of its usage windows an event reports, as { percent 0-100, resetAt }: the fullest whole-tool window.
 export function reportedUsage(tool, event, now = Date.now()) {
-  if (tool !== 'claude' || event?.type !== 'rate_limit_event') return null
   let fullest = null
-  for (const [name, window] of Object.entries(event.rate_limit_info?.unifiedWindows ?? {})) {
-    if (Object.hasOwn(CLAUDE_WINDOWS, name) || !Number.isFinite(window?.utilization) || window.utilization < 0) continue
-    const reset = resetValue(window.resetsAt)
+  for (const [share, resetsAt] of USAGE_WINDOWS[tool]?.(event) ?? []) {
+    if (!Number.isFinite(share) || share < 0) continue
+    const reset = resetValue(resetsAt)
     if (reset !== null && reset <= now) continue
-    const percent = Math.min(100, Math.round(window.utilization * 1000) / 10)
+    const percent = Math.min(100, Math.round(share * 10) / 10)
     if (!fullest || percent > fullest.percent) fullest = { percent, resetAt: reset === null ? null : new Date(reset).toISOString() }
   }
   return fullest
@@ -211,18 +221,26 @@ export function limitStore(text) {
     return storeOf(store.entries.filter(valid).map(entry => ({ ...entry, account: entry.account ?? DEFAULT_ACCOUNT })), usage)
   } catch { return storeOf([]) }
 }
+const usageSeen = (state, tool, account) => state?.usage?.[accountKey(tool, account)] ?? (account === DEFAULT_ACCOUNT ? state?.usage?.[tool] : null)
 // A tool's last reported percentage, null once its reset passed (or, with no reset, USAGE_TTL_MS after it).
 export function usageShare(state, tool, now = Date.now(), account = DEFAULT_ACCOUNT) {
-  const seen = state?.usage?.[accountKey(tool, account)] ?? (account === DEFAULT_ACCOUNT ? state?.usage?.[tool] : null)
+  const seen = usageSeen(state, tool, account)
   if (!validUsage(seen)) return null
   const until = seen.resetAt ? Date.parse(seen.resetAt) : Date.parse(seen.at) + USAGE_TTL_MS
   return until > now ? seen.percent : null
+}
+// What an account's row says: { usage: percent, usageAt } or { usage: null, usageReason }. A figure from before
+// `since`, the account's sign-in, counts as none.
+export function usageStatement(state, tool, { account = DEFAULT_ACCOUNT, now = Date.now(), since = null } = {}) {
+  const percent = usageShare(state, tool, now, account), at = usageSeen(state, tool, account)?.at
+  if (percent !== null && !(Date.parse(at) < since)) return { usage: percent, usageAt: at }
+  return { usage: null, usageReason: Object.hasOwn(USAGE_WINDOWS, tool) ? 'no-report-yet' : 'tool-reports-none' }
 }
 export function routingUsage(store, tools, now) {
   const usage = Object.fromEntries(tools.map(tool => [tool, usageShare(store, tool, now)]))
   for (const key of Object.keys(store?.usage ?? {})) {
     const [tool, account] = key.split('/')
-    if (tool === 'claude' && account) usage[key] = usageShare(store, tool, now, account)
+    if (account) usage[key] = usageShare(store, tool, now, account)
   }
   return usage
 }

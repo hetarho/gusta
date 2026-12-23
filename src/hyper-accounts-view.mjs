@@ -1,11 +1,11 @@
 import { startSignIn } from './account-sign-in.mjs'
 import { addAccount, removeAccount } from './accounts.mjs'
-import { accountIdentity, accountSignIn, agentCatalog } from './agent-catalog.mjs'
+import { accountIdentity, accountSignIn, accountUsageReport, agentCatalog } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
-import { accountUsage } from './hyper-lobby.mjs'
-import { accountKey, usageShare } from './provider-limits.mjs'
+import { accountUsage, lobbyDirectory } from './hyper-lobby.mjs'
+import { accountKey, recordUsage, usageStatement } from './provider-limits.mjs'
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 // The registry and the relay say why they refuse, and the owner reads it.
@@ -14,11 +14,33 @@ function refused(error) {
   throw refusal(error.details.some(({ code }) => code === 'sign-in-running') ? 409 : 400, error.message)
 }
 
+// When each account last signed in, and whether a rejection of it still stands, from the journal. A `signedIn` with
+// `after` answers one rejection: the sign-in happened at some time since then.
+function signIns(journal) {
+  const states = new Map()
+  for (const { id, at, kind, data } of journal?.since(0, ['system']) ?? []) {
+    if (kind !== 'accounts') continue
+    const { added, signIn, signedIn } = data ?? {}
+    if (added) states.set(accountKey(added.tool, added.label), { since: Date.parse(at) })
+    else if (signIn) {
+      const key = accountKey(signIn.tool, signIn.account)
+      states.set(key, { ...states.get(key), rejected: { id, at } })
+    } else if (signedIn) {
+      const key = accountKey(signedIn.tool, signedIn.account), rejected = states.get(key)?.rejected
+      if (signedIn.after === undefined) states.set(key, { since: Date.parse(at) })
+      else if (rejected?.id === signedIn.after) states.set(key, { since: Date.parse(rejected.at) })
+    }
+  }
+  return states
+}
+
 export function create(context) {
   const { root, env, clock = Date.now, deps = {} } = context
   const catalog = deps.agentCatalog ?? agentCatalog
   const identity = deps.accountIdentity ?? accountIdentity
   const signIn = deps.accountSignIn ?? accountSignIn
+  const usageReport = deps.accountUsageReport ?? accountUsageReport
+  const record = deps.recordUsage ?? recordUsage
   const relayOf = deps.startSignIn ?? startSignIn
   // Sign-in relays by id. An ended one keeps its state and position, never a line.
   const sessions = new Map()
@@ -91,17 +113,27 @@ export function create(context) {
       context.services.notices?.worked({ tool, account, startedAt })
     },
     // What tells, without a model call, that an account works again: the tool's own status (null = it does
-    // not say) and when a session last reported the account's usage (NaN = never).
+    // not say) and when the account's usage was last reported (NaN = never).
     async signInState(tool, account) {
       const [loggedIn, { usage }] = await Promise.all([signIn(tool, account, { env, cwd: root }).catch(() => null), accountUsage(context)])
       return { loggedIn, usedAt: Date.parse(usage[accountKey(tool, account)]?.at) }
     },
     async list() {
       const [{ tools }, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
-      const now = clock()
-      return Promise.all(tools.flatMap(({ tool, accounts }) => accounts.map(async ({ label, loggedIn }) => ({
-        tool, label, loggedIn, identifier: await identity(tool, label, { env, cwd: root }).catch(() => null), usage: tool === 'claude' ? usageShare(limits, tool, now, label) : null,
-      }))))
+      const now = clock(), at = new Date(now).toISOString(), states = signIns(context.journal)
+      const read = []
+      const rows = await Promise.all(tools.flatMap(({ tool, accounts }) => accounts.map(async ({ label, loggedIn }) => {
+        const key = accountKey(tool, label), { since, rejected } = states.get(key) ?? {}, options = { env, cwd: root }
+        // Reported usage ends a rejection (signInState), and the tool can answer from its cache: ask no rejected account.
+        const [identifier, reported] = await Promise.all([identity(tool, label, options).catch(() => null),
+          loggedIn === false || rejected ? null : usageReport(tool, label, options).catch(() => null)])
+        const seen = reported && { ...reported, at }
+        if (seen) read.push({ tool, account: label, ...seen })
+        return { tool, label, loggedIn, identifier, ...usageStatement(seen ? { usage: { [key]: seen } } : limits, tool, { account: label, now, since }) }
+      })))
+      // One at a time: each is a read and a write of the same file. The lobby routes by it. The list does not need it.
+      for (const seen of read) await record(lobbyDirectory(env), seen).catch(error => process.emitWarning(`A usage figure was not recorded: ${error.message}`))
+      return rows
     },
   }
 }

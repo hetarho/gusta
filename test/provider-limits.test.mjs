@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { routeAgent } from '../src/agent-route.mjs'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, reportedUsage, recordUsage, usageShare, limitStore } from '../src/provider-limits.mjs'
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, reportedUsage, recordUsage, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
 
 // Anonymous fixtures in the shape the tools print; times are local wall clocks built with the Date
 // constructor, so the expectations hold in any machine time zone.
@@ -133,9 +134,37 @@ test('Claude의 unifiedWindows utilization(0-1)은 가장 찬 도구 전체 창�
   assert.deepEqual(reportedUsage('claude', event({ five_hour: { utilization: 0.12, resetsAt: reset + 60 }, seven_day: { utilization: 0.34, resetsAt: reset } }), now), { percent: 34, resetAt: iso(reset * 1000) })
   // a model family's window is not the tool's; a window past its reset says nothing; over 1 is full.
   assert.deepEqual(reportedUsage('claude', event({ seven_day_opus: { utilization: 0.99, resetsAt: reset }, seven_day: { utilization: 0.5, resetsAt: past }, five_hour: { utilization: 1.2 } }), now), { percent: 100, resetAt: null })
-  for (const windows of [null, {}, { seven_day: { resetsAt: reset } }]) assert.equal(reportedUsage('claude', event(windows), now), null)
+  for (const windows of [null, {}, { seven_day: { resetsAt: reset } }, { seven_day: { utilization: null } }]) assert.equal(reportedUsage('claude', event(windows), now), null)
   assert.equal(reportedUsage('codex', { type: 'turn.completed', usage: { input_tokens: 1 } }, now), null)
   assert.equal(reportedUsage('agy', { event: 'result', result: { usage: { total_tokens: 1 } } }, now), null)
+})
+
+test('Claude figures come from both recorded sources, and a window of some models is not the tool\'s', () => {
+  const now = Date.parse('2026-12-23T00:00:00Z'), resetAt = '2026-12-28T21:00:00.000Z', resetsAt = Date.parse(resetAt) / 1000
+  assert.deepEqual(reportedUsage('claude', { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'seven_day', resetsAt,
+    unifiedWindows: { seven_day: { utilization: 0.16, resetsAt }, seven_day_overage_included: { utilization: 1, resetsAt } } } }, now), { percent: 16, resetAt })
+  const report = (...limits) => ({ type: 'assistant', message: { content: [] }, usage_report: { session: {}, rate_limits: { limits } } })
+  const row = (kind, percent, scope = null) => ({ kind, percent, resets_at: '2026-12-28T21:00:00+00:00', scope })
+  const scoped = row('weekly_scoped', 100, { model: { display_name: 'model' } })
+  assert.deepEqual(reportedUsage('claude', report(row('weekly_all', 18), scoped), now), { percent: 18, resetAt })
+  assert.deepEqual(reportedUsage('claude', report(row('weekly_all', 18), row('session', 40), scoped), now), { percent: 40, resetAt })
+  for (const event of [report(scoped), report(), { type: 'assistant', message: {} }]) assert.equal(reportedUsage('claude', event, now), null)
+})
+
+test('an account has a figure with its time or a reason, and every known figure reaches routing', () => {
+  const now = at(10, 13, 10), seen = iso(now - 60000)
+  const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: { 'claude/backup': { percent: 81, at: seen }, 'codex/team': { percent: 95, at: seen }, claude: { percent: 5, at: iso(now - USAGE_TTL_MS) } } }))
+  assert.deepEqual(usageStatement(store, 'claude', { account: 'backup', now }), { usage: 81, usageAt: seen })
+  assert.deepEqual(usageStatement(store, 'claude', { account: 'backup', now, since: now }), { usage: null, usageReason: 'no-report-yet' })
+  assert.deepEqual(usageStatement(store, 'claude', { now }), { usage: null, usageReason: 'no-report-yet' })
+  assert.deepEqual(usageStatement(store, 'codex', { account: 'team', now }), { usage: 95, usageAt: seen })
+  for (const tool of ['codex', 'agy']) assert.deepEqual(usageStatement(null, tool, { now }), { usage: null, usageReason: 'tool-reports-none' })
+
+  const usage = routingUsage(store, ['codex', 'claude'], now)
+  assert.deepEqual([usage['codex/team'], usage['claude/backup'], usage.claude, usage.codex], [95, 81, null, null])
+  const catalog = { tools: [{ tool: 'codex', installed: true, status: 'ok', accounts: ['team', 'spare'].map(label => ({ label, loggedIn: true })) }], options: [] }
+  const route = (known) => routeAgent({ policy: { tools: ['codex'], switchAt: 90 }, catalog, usage: known }).chosen.account
+  assert.deepEqual([route(usage), route({})], ['spare', 'team'])
 })
 
 test('사용량 관측: 도구마다 최신 하나를 한도 기록 옆에 두고, 리셋이 지나거나(모르면 USAGE_TTL_MS 뒤) 모른다', async () => {

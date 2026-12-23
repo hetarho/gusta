@@ -83,7 +83,7 @@ function fakeEngine() {
 
 // The projects run under this account, as in a declared development run. `projectAccess` replaces that.
 async function serve(t, { root, deps, cookie, env = process.env }) {
-  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, projectAccess: async () => null, ...deps } })
+  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, accountUsageReport: async () => null, projectAccess: async () => null, ...deps } })
   t.after(() => server.close())
   const address = `http://127.0.0.1:${server.control.port}`
   const call = async (method, target, body) => {
@@ -308,7 +308,7 @@ test('previews and an account switch cross the local routes to the client, and t
   const { server, call, pair, follow } = await serve(t, { root, deps: { editorChat: fakeEngine().editorChat, agentCatalog: twoAccounts } })
   await pair()
   const { body: { id } } = await call('POST', '/api/projects', { name: 'app' })
-  await recordUsage(path.join(hyperStateDir(), 'lobby'), { tool: 'claude', account: 'backup', percent: 41.6 })
+  const { at: usageAt } = await recordUsage(path.join(hyperStateDir(), 'lobby'), { tool: 'claude', account: 'backup', percent: 41.6 })
   const { until } = await follow(0)
   const screen = http.createServer((req, res) => res.end('the screen'))
   await new Promise(resolve => screen.listen(0, '127.0.0.1', resolve))
@@ -345,7 +345,8 @@ test('previews and an account switch cross the local routes to the client, and t
   assert.deepEqual(switched.project, { id, name: 'app' })
   const accounts = (await call('GET', '/api/accounts')).body
   assert.deepEqual(accounts.filter(({ tool }) => tool === 'claude'), [
-    { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6 },
+    { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null, usageReason: 'no-report-yet' },
+    { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6, usageAt },
   ])
 
   await withdraw({ root: app, id: opened.id })

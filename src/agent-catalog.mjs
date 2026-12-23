@@ -5,7 +5,7 @@ import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
-import { accountKey, limitsRuntime, readLimits, usageShare } from './provider-limits.mjs'
+import { accountKey, limitsRuntime, readLimits, reportedUsage, usageShare, usageStatement } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const execute = promisify(execFile)
@@ -154,8 +154,8 @@ export function parseCodexLogin(result) {
 }
 
 // `until`: keep stdin open until the output satisfies it, for a server that drops requests at EOF.
-async function run(command, args, { env, cwd, input, until }) {
-  const call = execute(command, args, { env, cwd, timeout: 10000, maxBuffer: 32 * 1024 * 1024 })
+async function run(command, args, { env, cwd, input, until, timeout = 10000 }) {
+  const call = execute(command, args, { env, cwd, timeout, maxBuffer: 32 * 1024 * 1024 })
   const stdin = call.child?.stdin
   if (until) {
     let output = ''
@@ -233,6 +233,25 @@ export async function accountIdentity(tool, account, options) {
   } catch { return null }
 }
 
+// A tool's own command that prints its usage windows and calls no model. No settings, MCP server or saved session.
+const USAGE_COMMANDS = {
+  claude: ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config'],
+}
+const USAGE_TIMEOUT_MS = 5000
+
+// The figure that command reports for one account, as reportedUsage gives it. null = no such command or no figure.
+// The tool can answer from its own cache, so a figure does not show that the sign-in still works.
+export async function accountUsageReport(tool, account, options) {
+  if (!Object.hasOwn(USAGE_COMMANDS, tool)) return null
+  try {
+    const call = accountRunner(tool, account, options)
+    if (call.refused) return null
+    const { code, stdout } = await call(tool, USAGE_COMMANDS[tool], { timeout: USAGE_TIMEOUT_MS })
+    if (code !== 0) return null
+    return stdout.split('\n').filter(Boolean).map(line => reportedUsage(tool, JSON.parse(line))).findLast(Boolean) ?? null
+  } catch { return null }
+}
+
 const PROBES = {
   async claude(call) {
     const version = await call('claude', ['--version'])
@@ -275,12 +294,16 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
     const percent = usageShare(limits, tool, now)
     return percent === null ? null : { percent, resetAt: limits.usage[tool].resetAt ?? null, at: limits.usage[tool].at }
   }
+  const reason = (tool) => { const { usageReason } = usageStatement(limits, tool, { now }); return usageReason ? { usageReason } : {} }
+  // An account's `usage` is a plain percentage for readers. Routing takes its shares from the limits record, since a
+  // caller can hold this catalog past a reset.
+  const accountRows = (tool, rows) => rows.map((row) => ({ ...row, ...usageStatement(limits, tool, { account: row.label, now }) }))
   const tools = AGENT_TOOLS.map((tool) => {
     const probe = probes[tool] ?? { installed: false }
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))
     const status = !probe.installed ? 'not-installed' : probe.error ? 'unknown' : 'ok'
     return { tool, installed: Boolean(probe.installed), version: probe.version ?? null, loggedIn: probe.installed ? probe.loggedIn ?? null : false,
-      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), models, ...(probe.accounts ? { accounts: probe.accounts } : {}), ...(probe.error ? { error: probe.error } : {}) }
+      ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), ...reason(tool), models, ...(probe.accounts ? { accounts: accountRows(tool, probe.accounts) } : {}), ...(probe.error ? { error: probe.error } : {}) }
   })
   const slots = new Map()
   for (const entry of tools.filter((item) => item.status === 'ok')) {

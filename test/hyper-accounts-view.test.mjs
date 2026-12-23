@@ -3,17 +3,21 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { startSignIn } from '../src/account-sign-in.mjs'
-import { accounts } from '../src/accounts.mjs'
+import { accounts, addAccount } from '../src/accounts.mjs'
+import { executeAgentAdapter } from '../src/agent-adapter.mjs'
 import { CONTRACT, PROJECT_ENV } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import * as noticesModule from '../src/hyper-notices.mjs'
 import { announceAccountSwitch, announceSignedIn, announceSignIn } from '../src/loop-control.mjs'
+import { readLimits } from '../src/provider-limits.mjs'
 import { git } from '../src/workspace.mjs'
 import { projectId } from '../src/hyper-contract.mjs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { create, routes } from '../src/hyper-accounts-view.mjs'
+
+const posix = { skip: process.platform === 'win32' && 'the stand-in tools and the terminal wrapper need POSIX' }
 
 test('accounts endpoint projects the public fields and leaves missing usage unknown', async () => {
   const now = Date.UTC(2026, 0, 1)
@@ -22,6 +26,7 @@ test('accounts endpoint projects the public fields and leaves missing usage unkn
     services: { projects: { list: async () => [{ root: '/project' }] } },
     deps: {
       accountIdentity: async tool => tool === 'claude' ? 'person@example.test' : null,
+      accountUsageReport: async () => null,
       limitsRuntime: async () => '/runtime',
       readLimits: async () => ({ usage: { 'claude/team': { percent: 23, at: new Date(now).toISOString() } } }),
       agentCatalog: async () => ({ tools: [
@@ -33,9 +38,89 @@ test('accounts endpoint projects the public fields and leaves missing usage unkn
   const [route] = routes(context, create(context))
   assert.deepEqual([route.method, route.path], ['GET', '/api/accounts'])
   assert.deepEqual(await route.handler(), [
-    { tool: 'claude', label: 'team', loggedIn: true, identifier: 'person@example.test', usage: 23 },
-    { tool: 'codex', label: 'default', loggedIn: null, identifier: null, usage: null },
+    { tool: 'claude', label: 'team', loggedIn: true, identifier: 'person@example.test', usage: 23, usageAt: new Date(now).toISOString() },
+    { tool: 'codex', label: 'default', loggedIn: null, identifier: null, usage: null, usageReason: 'tool-reports-none' },
   ])
+})
+
+// The view over a real journal, with every tool answer replaced.
+async function usageView(t, { rows, usage = {}, report = async () => null, ...deps }) {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-account-usage-'))
+  t.after(() => rm(temporary, { recursive: true, force: true }))
+  const world = { now: Date.UTC(2026, 0, 1), asked: [], recorded: [] }
+  const clock = () => world.now
+  world.journal = createJournal({ dir: path.join(temporary, 'events'), clock })
+  const service = create({ env: {}, root: temporary, clock, journal: world.journal, services: { projects: { list: async () => [{ root: '/project' }] } }, deps: {
+    accountIdentity: async () => null, limitsRuntime: async () => '/runtime',
+    readLimits: async directory => ({ usage: directory === '/runtime' ? usage : {} }),
+    agentCatalog: async () => ({ tools: [{ tool: 'claude', accounts: rows }] }),
+    accountUsageReport: async (tool, label) => { world.asked.push(label); return report(label) },
+    recordUsage: async (directory, seen) => { world.recorded.push([path.basename(directory), seen]) }, ...deps,
+  } })
+  world.list = async () => Object.fromEntries((await service.list()).map(({ label, usage, usageAt, usageReason }) => [label, usageReason ?? [usage, usageAt]]))
+  world.event = data => { world.now += 1000; return world.journal.append('system', 'accounts', data) }
+  return world
+}
+
+test('a session on a second account stores its figure under that label, and the view returns it', posix, async t => {
+  const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-account-session-')))
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(temporary, 'config')
+  t.after(async () => {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+    await rm(temporary, { recursive: true, force: true })
+  })
+  await git(temporary, ['init', '-q'])
+  await addAccount('claude', 'backup')
+  const window = { utilization: 0.81, resetsAt: Math.floor(Date.now() / 1000) + 86400 }
+  const events = [{ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { seven_day: window } } },
+    { type: 'result', subtype: 'success', is_error: false, structured_output: { outcome: 'completed', summary: 'ok', decision: { question: '', options: [], recommendation: '' } } }]
+  await writeFile(path.join(temporary, 'claude'), `#!${process.execPath}
+process.stdin.resume()
+process.stdin.on('end', () => { for (const event of ${JSON.stringify(events)}) console.log(JSON.stringify(event)) })
+`, { mode: 0o755 })
+  await executeAgentAdapter({ provider: 'claude', job: { schemaVersion: 1, role: 'worker', workspace: temporary, attempt: 'attempt-test', taskId: 'T001', account: 'backup' },
+    env: { ...process.env, PATH: temporary }, log: () => {} })
+  const world = await usageView(t, { rows: [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }],
+    limitsRuntime: async () => path.join(temporary, '.git', 'gusta', 'v1'), readLimits })
+  world.now = Date.now()
+  const { default: first, backup } = await world.list()
+  assert.equal(first, 'no-report-yet')
+  assert.equal(backup[0], 81)
+  assert.ok(Date.parse(backup[1]) <= Date.now())
+})
+
+test('the tool\'s own command gives a newer figure, which is recorded, and a failure falls back to the recorded one', async t => {
+  const old = { percent: 23, at: new Date(Date.UTC(2026, 0, 1) - 60000).toISOString() }
+  const world = await usageView(t, { rows: ['default', 'backup', 'out'].map(label => ({ label, loggedIn: label !== 'out' })), usage: { 'claude/default': old, 'claude/backup': old },
+    report: async label => { if (label === 'backup') throw new Error('timeout'); return { percent: 40, resetAt: null } } })
+  const at = new Date(world.now).toISOString()
+  assert.deepEqual(await world.list(), { default: [40, at], backup: [23, old.at], out: 'no-report-yet' })
+  assert.deepEqual(world.asked, ['default', 'backup'])
+  assert.deepEqual(world.recorded, [['lobby', { tool: 'claude', account: 'default', percent: 40, resetAt: null, at }]])
+})
+
+test('a figure from before the last sign-in counts as none, and a rejected account is not asked', async t => {
+  const usage = {}
+  const world = await usageView(t, { rows: [{ label: 'team', loggedIn: true }], usage })
+  const report = () => { world.now += 1000; usage['claude/team'] = { percent: 23, at: new Date(world.now).toISOString() }; return [23, usage['claude/team'].at] }
+  const account = { tool: 'claude', account: 'team' }
+  const old = report()
+  assert.deepEqual(await world.list(), { team: old })
+  world.event({ signedIn: account })
+  assert.deepEqual(await world.list(), { team: 'no-report-yet' })
+  const known = report()
+  world.asked.length = 0
+  const rejection = world.event({ signIn: { ...account, project: null } })
+  assert.deepEqual([await world.list(), world.asked], [{ team: known }, []])
+  // The figure that showed the new sign-in is newer than the rejection it answers and stays.
+  const fresh = report()
+  world.event({ signedIn: { ...account, after: rejection } })
+  assert.deepEqual([await world.list(), world.asked], [{ team: fresh }, ['team']])
+  world.event({ removed: { tool: 'claude', label: 'team' } })
+  world.event({ added: { tool: 'claude', label: 'team' } })
+  assert.deepEqual(await world.list(), { team: 'no-report-yet' })
 })
 
 test('an account switch crosses the local route and emits only labels with project identity', async () => {
@@ -134,8 +219,6 @@ test('adding and removing an account records its tool and label only and refuses
   await assert.rejects(call('removeAccount', { params: { tool: 'codex', label: 'team' } }), { statusCode: 400, message: /not registered/ })
   assert.deepEqual(events(), [{ added: { tool: 'codex', label: 'team' } }, { removed: { tool: 'codex', label: 'team' } }])
 })
-
-const posix = { skip: process.platform === 'win32' && 'the relay needs a POSIX terminal wrapper' }
 
 test('a sign-in relays lines through the routes, keeps them out of the journal and clears the notice', posix, async t => {
   const { context, notices, children, call } = await composed(t)

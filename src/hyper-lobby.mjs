@@ -32,7 +32,7 @@ export function lobbyProvider(configured, { policy, tools }) {
   return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
 }
 
-const lobbyDirectory = env => path.join(hyperStateDir(env), 'lobby')
+export const lobbyDirectory = env => path.join(hyperStateDir(env), 'lobby')
 
 export async function accountUsage({ env = process.env, services, deps = {} }) {
   const { limitsRuntime: runtime = limitsRuntime, readLimits: read = readLimits } = deps
