@@ -107,7 +107,7 @@
       "host": "hq-dev1-pve2-vm2",
       "pid": 2790289
     },
-    "phase": "preparing",
+    "phase": "checking",
     "land": "main",
     "base": "29890dc74c3501a0ab68922a9cc915c537395086",
     "cohort": [
@@ -145,10 +145,15 @@
     ],
     "at": "2026-12-23T00:16:20.202Z",
     "deadline": "2026-12-23T08:06:31.592Z",
-    "candidate": null,
+    "candidate": "935f2d198bf37228f282bc4f74242c81c7c6af4b",
     "checks": [],
     "agentChecks": [],
-    "rounds": []
+    "rounds": [],
+    "path": "/home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-d6786026-5b51-4228-b5c8-f44ff36f6f22",
+    "branch": "integration/d6786026-5b51-4228-b5c8-f44ff36f6f22",
+    "version": {
+      "skipped": "off"
+    }
   },
   "history": [
     {
