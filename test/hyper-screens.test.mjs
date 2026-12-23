@@ -70,6 +70,20 @@ test('what the catalog lacks is named with its place', () => {
   for (const value of [null, [], 'text', 1]) assert.equal(validateDefinition(value).ok, false)
 })
 
+test('a pointer is checked even when the list it reads is empty', () => {
+  const empty = pointer => (definition, part) => { definition.data.groups = []; part('task').text = { item: pointer } }
+  refuses([
+    [empty('/name')],
+    [empty(42), ['path', '42', '/parts/9/text/item']],
+    [empty('bad'), ['path', 'bad', '/parts/9/text/item']],
+    [empty('/a~2b'), ['path', '/a~2b', '/parts/9/text/item']],
+    [empty('/a~'), ['path', '/a~', '/parts/9/text/item']],
+    [(definition, part) => { definition.data['a~b'] = 'x'; part('head').text = { path: '/a~b' } }, ['path', '/a~b', '/parts/1/text/path']],
+    [(definition, part) => { definition.data['a~b'] = 'x'; part('head').text = { path: '/a~0b' } }],
+    [(_, part) => { part('first').text.path = 3 }, ['path', '3', '/parts/11/text/path']],
+  ])
+})
+
 test('a definition carries no code and no address', () => {
   refuses([
     [(_, part) => { part('ask').onClick = 'run()' }, ['property', 'onClick', '/parts/13/onClick']],
@@ -102,10 +116,10 @@ test('the parts form one tree within the limits', () => {
     [definition => { definition.parts = wide(SCREEN.maxParts + 1) }, ['limit', 'maxParts', '/parts']],
     [definition => { definition.actions.plan.request = 'x'.repeat(SCREEN.requestChars) }],
     [definition => { definition.actions.plan.request = 'x'.repeat(SCREEN.requestChars + 1) }, ['limit', 'requestChars', '/actions/plan/request']],
-    [definition => { definition.data.groups = Array(SCREEN.listItems + 1).fill({ tasks: [] }) }, ['limit', 'listItems', '/parts/7/items']],
+    [definition => { definition.data.groups = Array(201).fill({ tasks: [] }) }],
     [definition => { definition.data.long = 'x'.repeat(SCREEN.maxBytes) }, ['limit', 'maxBytes', '']],
   ])
-  assert.deepEqual([SCREEN.maxParts, SCREEN.maxBytes, SCREEN.maxDepth, SCREEN.requestChars], [200, 65536, 12, 1000])
+  assert.deepEqual(SCREEN, { maxParts: 200, maxBytes: 65536, maxDepth: 12, requestChars: 1000 })
   // Deeper than the call stack.
   assert.equal(validateDefinition({ ...screen(), data: JSON.parse('['.repeat(30000) + ']'.repeat(30000)) }).ok, false)
 })
@@ -138,6 +152,10 @@ test('text that is hard to read passes with a warning', () => {
   // #767676 on white is 4.54:1 and #777 is 4.48:1.
   assert.deepEqual(pairs({ 'color-accent': '#767676', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), [])
   assert.deepEqual(pairs({ 'color-accent': '#777', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), ['color-on-accent on color-accent'])
+  // A see-through canvas is laid over black once: #444 on it is about 2.47:1.
+  assert.ok(pairs({ 'color-canvas': '#ffffff80', 'color-ink': '#444' }).includes('color-ink on color-canvas'))
+  const [canvas] = validateTheme({ 'color-canvas': '#ffffff80', 'color-ink': '#444' }).warnings
+  assert.equal(canvas.contrast.toFixed(2), '2.47')
   // Nearly see-through text is as dark as its surface.
   assert.equal(pairs({ 'color-ink': 'rgb(255 255 255 / 0.1)' }).length, 3)
 })
@@ -160,4 +178,11 @@ test('gusta hyper screens check prints ok or the missing list per file and exits
   assert.equal(refused.code, 1)
   assert.match(refused.stdout, /^refused {2}bad\.json\n {2}- part "chart" at \/parts\/2\/part: expected one of: column, .*\nok {2}good\.json\nrefused {2}bad-theme\.json\n {2}- format "2" at \/format: .*\n {2}- token "color-new" at \/values\/color-new: .*\nrefused {2}broken\.json\n {2}- file "JSON": .*\nrefused {2}absent\.json\n {2}- file "ENOENT": .*\n$/)
   assert.equal((await run('check')).code, 1)
+
+  // The size counts as stored, and a file that cannot be summed up does not stop the ones after it.
+  const spaced = await file('spaced.json', ' '.repeat(SCREEN.maxBytes) + JSON.stringify(screen()))
+  const deep = await file('deep.json', '['.repeat(30000) + ']'.repeat(30000))
+  const rest = await run('check', spaced, deep, good)
+  assert.deepEqual([rest.code, rest.stderr], [1, ''])
+  assert.match(rest.stdout, /^refused {2}spaced\.json\n {2}- limit "maxBytes": .*\nrefused {2}deep\.json\n {2}- format ".*": expected a JSON object\nok {2}good\.json\n$/)
 })

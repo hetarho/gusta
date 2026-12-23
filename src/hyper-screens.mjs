@@ -1,6 +1,5 @@
 // Checks the owner's screen definitions and theme values against the catalog the web client draws from.
-import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { createReadStream, readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -27,7 +26,12 @@ const isText = value => typeof value === 'string' && value.trim() !== ''
 const segment = key => `/${String(key).replaceAll('~', '~0').replaceAll('/', '~1')}`
 // These texts reach a terminal and the lobby.
 const clip = value => {
-  const text = (typeof value === 'string' ? value : JSON.stringify(value) ?? String(value)).replace(/\p{C}/gu, ' ')
+  let text = value
+  if (typeof value !== 'string') {
+    try { text = JSON.stringify(value) ?? String(value) }
+    catch { text = Array.isArray(value) ? '[…]' : '{…}' } // Nested too deep to write.
+  }
+  text = text.replace(/\p{C}/gu, ' ')
   return text.length > 120 ? `${text.slice(0, 120)}…` : text
 }
 
@@ -40,9 +44,11 @@ function collector() {
   return { missing, add, fields }
 }
 
-// RFC 6901. undefined = nothing there.
+// RFC 6901.
+const isPointer = value => typeof value === 'string' && (value === '' || value[0] === '/') && !/~(?![01])/.test(value)
+
+// Takes a valid pointer. undefined = nothing there.
 function lookUp(document, pointer) {
-  if (typeof pointer !== 'string' || (pointer !== '' && pointer[0] !== '/')) return undefined
   let value = document
   for (const raw of pointer.split('/').slice(1)) {
     const key = raw.replaceAll('~1', '/').replaceAll('~0', '~')
@@ -167,6 +173,9 @@ function partChecker({ catalog, data, actions, add, fields }) {
     const known = isItem ? ['item'] : isSource ? ['source', 'path'] : ['path']
     const extra = Object.keys(binding).find(key => !known.includes(key))
     if (extra !== undefined) return { fault: ['property', extra, where + segment(extra), BINDINGS] }
+    const pointer = isItem ? 'item' : 'path'
+    // Checked on its own: an empty list has no item that would show a wrong pointer.
+    if (!isPointer(binding[pointer])) return { fault: ['path', binding[pointer], `${where}/${pointer}`, 'a JSON pointer: "" or /<name>, with ~ written as ~0 and / as ~1'] }
     if (isItem) {
       if (items === UNKNOWN) return {}
       if (!items) return { fault: ['path', binding.item, `${where}/item`, 'an item value only inside a list'] }
@@ -180,8 +189,7 @@ function partChecker({ catalog, data, actions, add, fields }) {
     const source = catalog.sources.find(({ name }) => name === binding.source)
     if (!source) return { fault: ['source', binding.source, `${where}/source`, `one of: ${catalog.sources.map(({ name }) => name).join(', ')}`] }
     const sample = [Object.fromEntries(source.fields.map(field => [field, '']))]
-    const pointer = typeof binding.path === 'string' ? binding.path.replace(/^\/(0|[1-9]\d*)(?=\/|$)/, '/0') : binding.path
-    const value = lookUp(sample, pointer)
+    const value = lookUp(sample, binding.path.replace(/^\/(0|[1-9]\d*)(?=\/|$)/, '/0'))
     return value === undefined
       ? { fault: ['path', binding.path, `${where}/path`, `"" for the whole list, or /<number>/<field> with a field of: ${source.fields.join(', ')}`] }
       : { values: [value] }
@@ -214,9 +222,7 @@ function partChecker({ catalog, data, actions, add, fields }) {
       if (!isObject(value)) return add('value', value, where, BINDINGS)
       const { values, fault } = resolve(value, where, items)
       if (fault) add(...fault)
-      else if (!values) return
-      else if (!values.every(Array.isArray)) add('value', value, where, 'a binding to a list')
-      else if (values.some(({ length }) => length > catalog.limits.listItems)) add('limit', 'listItems', where, `at most ${catalog.limits.listItems} items`)
+      else if (values && !values.every(Array.isArray)) add('value', value, where, 'a binding to a list')
     },
     action(value, where) {
       if (typeof value !== 'string' || !isObject(actions) || !Object.hasOwn(actions, value)) add('action', value, where, 'the name of an action in this definition')
@@ -274,7 +280,7 @@ function contrastWarnings(values, catalog) {
   // A see-through surface shows the canvas, and the client is dark behind that.
   const canvas = over(colors['color-canvas'], [0, 0, 0])
   return catalog.contrast.flatMap(({ text, on }) => text.flatMap(name => on.map(surface => {
-    const under = over(colors[surface], canvas)
+    const under = surface === 'color-canvas' ? canvas : over(colors[surface], canvas)
     const [low, high] = [luminance(under), luminance(over(colors[name], under))].sort((a, b) => a - b)
     return { text: name, surface, contrast: (high + 0.05) / (low + 0.05) }
   }))).filter(({ contrast }) => contrast < MIN_CONTRAST)
@@ -306,12 +312,32 @@ function validateThemeFile(document) {
   return { missing: [...missing, ...errors], warnings }
 }
 
-async function checkFile(file) {
-  let document
-  try { document = JSON.parse(await readFile(file, 'utf8')) }
-  catch (error) {
-    return { missing: [{ kind: 'file', name: error.code ?? 'JSON', where: '', expected: error.code ? 'a file that can be read' : 'valid JSON' }] }
+/**
+ * Parses the bytes of a theme or definition file. The limit is on the bytes as stored, spaces included,
+ * so whoever reads such a file goes through here.
+ * @param {Buffer} bytes
+ * @returns {{document: any, missing?: undefined} | {document?: undefined, missing: Missing[]}}
+ */
+export function parseScreenFile(bytes) {
+  const { missing, add } = collector()
+  if (bytes.length > SCREEN.maxBytes) add('limit', 'maxBytes', '', `at most ${SCREEN.maxBytes} bytes`)
+  else {
+    try { return { document: JSON.parse(bytes.toString('utf8')) } }
+    catch { add('file', 'JSON', '', 'valid JSON') }
   }
+  return { missing }
+}
+
+async function checkFile(file) {
+  const chunks = []
+  // `end` is inclusive: one byte over the limit is enough to refuse.
+  try { for await (const chunk of createReadStream(file, { end: SCREEN.maxBytes })) chunks.push(chunk) }
+  catch (error) {
+    if (!error.code) throw error
+    return { missing: [{ kind: 'file', name: error.code, where: '', expected: 'a file that can be read' }] }
+  }
+  const { document, missing } = parseScreenFile(Buffer.concat(chunks))
+  if (missing) return { missing }
   return isObject(document) && Object.hasOwn(document, 'values') ? validateThemeFile(document) : validateDefinition(document)
 }
 
