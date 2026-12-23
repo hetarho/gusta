@@ -5,8 +5,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
-import { ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
-import { upgradeCandidateFile, versionRoot } from '../src/hyper-upgrade.mjs'
+import { keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
+import { readUpgradeCandidate, upgradeCandidateFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-promote-'))
@@ -148,6 +148,16 @@ test('a version keep run from another folder keeps the project root of the runni
   const f = await versionFixture(t)
   assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'kept')
   assert.match(await readFile(f.unitFile, 'utf8'), /^WorkingDirectory=\/srv\/gusta$/m)
+})
+
+test('the exported keep step returns prod by itself when the new version does not start', async t => {
+  const f = await versionFixture(t)
+  f.deps.checkPromotion = async ({ version }) => version === '1.0.0'
+  const result = await keepVersion({ candidate: await readUpgradeCandidate(f.env), owner: f.deps.owner, env: f.env, deps: f.deps })
+  assert.equal(result.state, 'returned')
+  assert.equal(f.state.prod, 'old')
+  assert.equal(await readFile(f.unitFile, 'utf8'), 'old unit\n')
+  assert.equal(f.restarts.length, 2)
 })
 
 test('a return that fails its own start check ends the move instead of restarting prod again', async t => {

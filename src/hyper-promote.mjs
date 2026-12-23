@@ -144,9 +144,22 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
     fromPrevious: state.previous, fromVersion: served?.version ?? (undo ? previous.toVersion : candidate.from), toVersion, fromSkipped, toSkipped, previousPid }
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)
-  if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
-  else await systemctl(callSystem, ['start', WATCHER])
+  try {
+    if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    else await systemctl(callSystem, ['start', WATCHER])
+  } catch (error) {
+    // A watcher that never began changed nothing. Its transaction must not run at the next boot or before a drop.
+    let left = null
+    try { left = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) } catch (problem) { if (problem.code !== 'ENOENT') throw problem }
+    if (left?.phase === 'prepared') await files.rm(transactionFile(env), { force: true })
+    throw error
+  }
   return JSON.parse(await files.readFile(resultFile(env), 'utf8'))
+}
+
+// The caller holds withMove.
+export function keepVersion({ candidate, owner, env, files = fs, deps = {} }) {
+  return versionMove({ candidate, undo: false, owner, env, files, call: deps.callLocal ?? callLocal, deps })
 }
 
 async function settingsFor(deps) {
@@ -318,7 +331,8 @@ export async function ownerCLI(_command, args = [], deps = {}) {
       try { previous = JSON.parse(await files.readFile(previousVersionFile(env), 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
       if (action === 'undo' && candidate) throw new Error('Keep or drop the version candidate before undoing.')
       if (action === 'keep' && candidate?.baseOnly) throw new Error('The upgrade did not finish. Run gusta hyper owner drop, then start the upgrade again.')
-      if (action === 'keep' && candidate || action === 'undo' && previous) return versionMove({ candidate, previous, undo: action === 'undo', owner, env, files, call, deps })
+      if (action === 'keep' && candidate) return keepVersion({ candidate, owner, env, files, deps })
+      if (action === 'undo' && previous) return versionMove({ previous, undo: true, owner, env, files, call, deps })
       return moveOwner({ owner, env, call, settings, deps, undo: action === 'undo' })
     })
   }

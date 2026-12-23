@@ -247,7 +247,7 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
   }
   const version = rest[1] ?? (await service.version()).latest
   if (!versionOK(version) || !newer(version, current)) throw new Error('Choose a newer published version as major.minor.patch.')
-  const { transactionFile, withMove } = await import('./hyper-promote.mjs')
+  const { keepVersion, transactionFile, withMove } = await import('./hyper-promote.mjs')
   return withMove(env, files, async () => {
     if (await readIfPresent(files, transactionFile(env)) !== null) throw new Error('An earlier owner move awaits recovery.')
     const owner = deps.owner ?? await openOwner({ env })
@@ -270,7 +270,7 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
     const executable = path.join(destination, 'node_modules', ...info.name.split('/'), 'bin', 'gusta.mjs')
     const candidate = { version, from: current, executable, directory: destination, baseOnly: true }
     await writeRecord(candidateFile, candidate, files)
-    let temporary, installed = false
+    let temporary, installed = false, dev, report
     try {
       temporary = await files.mkdtemp(path.join(versions, '.install-'))
       await (deps.installPackage ?? installPackage)({ prefix: temporary, name: info.name, version, env })
@@ -281,21 +281,19 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
       await files.rm(destination, { recursive: true, force: true })
       await files.rename(temporary, destination)
       installed = true
-      const dev = await (deps.startDev ?? startDev)({ ...deps, env, executable })
+      dev = await (deps.startDev ?? startDev)({ ...deps, env, executable })
       const before = await owner.migrationData()
       await writeRecord(upgradeBackupFile(env), before.backup, files)
       const target = deps.loadMigration ? await deps.loadMigration(executable) : await import(pathToFileURL(path.join(path.dirname(path.dirname(executable)), 'src/hyper-upgrade.mjs')).href)
       if (typeof target.migrateAdditions !== 'function') throw new Error('The new version cannot migrate owner additions.')
       const migration = await target.migrateAdditions({ owner })
-      const report = { from: current, to: version, at: new Date((deps.now ?? Date.now)()).toISOString(), additions: migration.additions }
+      report = { from: current, to: version, at: new Date((deps.now ?? Date.now)()).toISOString(), additions: migration.additions }
       await files.writeFile(upgradeReportFile(env), `${JSON.stringify(report)}\n`, { mode: 0o600 })
       // Kept in the record: a returned promotion removes the candidate ref, and a second keep needs it.
       if (migration.changed) candidate.commit = await owner.commitCandidate()
       else await files.rm(upgradeBackupFile(env), { force: true })
       candidate.baseOnly = false
       await writeRecord(candidateFile, candidate, files)
-      output(`${reportText(report)}Check ${dev.address}\n`)
-      return { ...candidate, address: dev.address, report }
     } catch (error) {
       try {
         if (installed) {
@@ -307,6 +305,24 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
         }
       } catch { error.message += ' Cleanup did not finish: run gusta hyper owner drop.' }
       throw error
+    }
+    // From here a failure keeps the candidate: the version works on dev and the owner can still keep or drop it.
+    const done = { ...candidate, address: dev.address, report }
+    if (!report.additions.every(item => item.result === 'kept')) {
+      output(`${reportText(report)}Check ${dev.address}\n`)
+      return { ...done, moved: false }
+    }
+    // Said first: the restart of prod can end this command.
+    output(`${reportText(report)}Prod moves to ${version} now. If it does not start, it returns to ${current} by itself.\n`)
+    const waits = 'The candidate waits for gusta hyper owner keep or drop.'
+    try {
+      const result = await (deps.keepVersion ?? keepVersion)({ candidate, owner, env, files, deps })
+      const moved = result.state === 'kept'
+      output(`${result.message}\n${moved ? '' : `${waits}\n`}`)
+      return { ...done, moved }
+    } catch (error) {
+      output(`The move to prod failed: ${error.message}\n${waits} Check ${dev.address}\n`)
+      return { ...done, moved: false }
     }
   })
 }

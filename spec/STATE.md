@@ -45,7 +45,7 @@ gusta-registered: true
 | T108 | Web client: one rounded input box with a text field that grows and a tool row of icons | HYPER ARCH | T107 | todo |
 | T109 | Web client: voice mode is an icon in the tool row and its status takes the row's middle | HYPER | T108 | todo |
 | T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |
-| T111 | Upgrade: it moves to prod by itself when every addition is kept as is | HYPER ARCH | - | todo |
+| T111 | Upgrade: it moves to prod by itself when every addition is kept as is | HYPER ARCH | - | doing@261223.firstuse |
 | T112 | Web client: a lobby notice with an update button, and the upgrade's progress and result | HYPER | T113 T107 | todo |
 | T113 | Upgrade: a control route starts it without a model call and its state is readable, also after the restart | HYPER ARCH | T111 | todo |
 | T114 | Web client: components take their text and control sizes from the tokens, and a check keeps it so | HYPER | T107 | todo |

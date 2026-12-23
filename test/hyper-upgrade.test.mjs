@@ -32,6 +32,7 @@ async function fixture(t) {
     home: path.join(root, 'home'), stopDev: async () => {},
     owner: { candidate: async () => ({ commit: null }), migrationData: async () => ({ backup: {} }) },
     loadMigration: async () => ({ migrateAdditions: async () => ({ additions: [], changed: false }) }),
+    keepVersion: async () => ({ state: 'kept', message: 'Kept.' }),
     startDev: async options => { calls.push(options.executable); baseThemes.push(await (await createDevOwner({ env })).theme()); return { address: 'https://phone.example:4602' } },
     installPackage: async ({ prefix, name, version }) => {
       const packageDir = path.join(prefix, 'node_modules', ...name.split('/'))
@@ -155,7 +156,9 @@ async function promotionFixture(t) {
     returnToPrevious: async () => { state.prod = state.previous; state.previous = null; return state.prod },
     drop: async () => { actions.push('owner-drop') },
   }
-  const deps = { ...f.deps, owner, home, root: f.dir, PATH: '/bin', settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
+  // A changed addition: the candidate waits for ownerCLI.
+  const loadMigration = async () => ({ migrateAdditions: async () => ({ additions: [{ name: 'sample', result: 'changed', changes: ['Updated.'] }], changed: false }) })
+  const deps = { ...f.deps, keepVersion: undefined, loadMigration, owner, home, root: f.dir, PATH: '/bin', settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
     callSystem: async (command, args) => { actions.push([command, ...args]); return { code: 0, stdout: '', stderr: '' } },
     callLocal: async (_route, body) => { if (body?.returned) notices.push(body.returned); return {} },
     startWatcher: options => runVersionWatcher(options),
@@ -235,11 +238,79 @@ test('an undone version can be checked again, while the running and return versi
 test('a second keep after a returned version still carries the migrated additions', async t => {
   const f = await promotionFixture(t)
   Object.assign(f.owner, { commitCandidate: async () => 'migrated-commit' })
-  await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], { ...f.deps, loadMigration: async () => ({ migrateAdditions: async () => ({ additions: [], changed: true }) }) })
+  await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], { ...f.deps, loadMigration: async () => ({ migrateAdditions: async () => ({ additions: [{ name: 'sample', result: 'changed' }], changed: true }) }) })
   f.deps.checkPromotion = async ({ version }) => version === '1.0.0'
   assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'returned')
   f.deps.checkPromotion = async () => true
   assert.equal((await ownerCLI('owner', ['keep'], f.deps)).commit, 'migrated-commit')
+})
+
+const migrated = (...results) => async () => ({ migrateAdditions: async () => ({ additions: results.map((result, index) => ({ name: `item-${index}`, result })), changed: false }) })
+const start = deps => upgradeCLI('upgrade', ['start', '--to', '2.0.0'], deps)
+
+test('an upgrade moves to prod by itself when there is no addition or every one was kept', async t => {
+  for (const results of [[], ['kept', 'kept']]) {
+    const f = await promotionFixture(t), text = []
+    const result = await start({ ...f.deps, loadMigration: migrated(...results), output: line => text.push(line),
+      callSystem: async (command, args) => { if (args.includes('restart')) { assert.equal(f.calls.length, 1); assert.match(text.join(''), /Prod moves to 2\.0\.0 now/) } return f.deps.callSystem(command, args) } })
+    assert.equal(result.moved, true)
+    assert.match(await readFile(f.unitFile, 'utf8'), /2\.0\.0.*bin\/gusta\.mjs/)
+    assert.doesNotMatch(text.join(''), /Check /)
+    await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+    // The same return point as a keep.
+    assert.equal((await ownerCLI('owner', ['undo'], f.deps)).version, '1.0.0')
+    assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+  }
+})
+
+test('an upgrade with a changed or impossible addition waits on dev', async t => {
+  for (const results of [['kept', 'changed'], ['not-possible']]) {
+    const f = await promotionFixture(t)
+    let text = ''
+    const result = await start({ ...f.deps, loadMigration: migrated(...results), output: line => { text += line }, keepVersion: async () => assert.fail('moved') })
+    assert.equal(result.moved, false)
+    assert.match(text, /Check https:\/\/phone\.example:4602\n$/)
+    assert.doesNotMatch(text, /Prod moves/)
+    assert.equal(JSON.parse(await readFile(upgradeCandidateFile(f.env), 'utf8')).baseOnly, false)
+  }
+})
+
+test('a failure before the move never moves prod', async t => {
+  for (const step of ['installPackage', 'startDev', 'loadMigration']) {
+    const f = await promotionFixture(t)
+    const deps = { ...f.deps, loadMigration: migrated(), keepVersion: async () => assert.fail('moved'), [step]: async () => { throw new Error(`${step} failed`) } }
+    f.owner.restoreMigration = f.owner.clearCandidate = async () => {}
+    await assert.rejects(start(deps), new RegExp(`${step} failed`))
+    assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+    await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+  }
+})
+
+test('a move that cannot start reports why and leaves the candidate to keep or drop', async t => {
+  for (const [action, state] of [['keep', 'kept'], ['drop', 'dropped']]) {
+    const f = await promotionFixture(t)
+    let text = ''
+    const result = await start({ ...f.deps, loadMigration: migrated(), output: line => { text += line }, startWatcher: undefined,
+      callSystem: async (_command, args) => args.includes('start') ? { code: 1, stdout: '', stderr: 'no user manager' } : { code: 0, stdout: '', stderr: '' } })
+    assert.equal(result.moved, false)
+    assert.match(text, /The move to prod failed: .*no user manager/)
+    assert.equal(f.state.prod, 'old-commit')
+    assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+    await access(result.executable)
+    assert.equal((await ownerCLI('owner', [action], f.deps)).state, state)
+    assert.equal((await readFile(f.unitFile, 'utf8')) === f.unit, action === 'drop')
+  }
+})
+
+test('prod that does not start after the upgrade moved it returns by itself', async t => {
+  const f = await promotionFixture(t)
+  let text = ''
+  const result = await start({ ...f.deps, loadMigration: migrated('kept'), output: line => { text += line }, checkPromotion: async ({ version }) => version === '1.0.0' })
+  assert.equal(result.moved, false)
+  assert.match(text, /prod returned to the previous version\.\nThe candidate waits/)
+  assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+  assert.equal(f.notices.length, 1)
+  await access(upgradeCandidateFile(f.env))
 })
 
 test('dropping a base-only version removes only the candidate installation', async t => {
