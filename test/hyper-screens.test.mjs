@@ -101,6 +101,26 @@ test('the parts drawn are counted with every list expanded', () => {
   ])
 })
 
+test('a part may be used in several places and counts in each', () => {
+  // Each level draws the next one `width` times.
+  const fan = (width, levels, first = {}) => definition => {
+    definition.data = { none: [] }
+    definition.parts = Array.from({ length: levels + 1 }, (_, at) => ({ id: at ? `p${at}` : 'root', part: 'column', children: at < levels ? Array(width).fill(`p${at + 1}`) : [] }))
+    Object.assign(definition.parts[0], first)
+  }
+  refuses([
+    // 1 + 44 + 44 * 44 = 1981 and 1 + 45 + 45 * 45 = 2071.
+    [fan(44, 2)],
+    [fan(45, 2), ['limit', 'maxDrawn', '/parts']],
+    [fan(100, 11), ['limit', 'maxDrawn', '/parts']],
+    // Nothing is drawn here, and the check still ends.
+    [definition => { fan(100, 10)(definition); definition.parts[0] = { id: 'root', part: 'list', items: { path: '/none' }, child: 'p1' } }],
+    // A fault is told once, also when only one of the places has it.
+    [(_, part) => { part('line').color = 'red'; part('bar').children.push('line') }, ['property', 'color', '/parts/2/color']],
+    [(_, part) => { part('bar').children.push('room-name') }, ['path', '/name', '/parts/5/text/item']],
+  ])
+})
+
 test('a pointer is checked even when the list it reads is empty', () => {
   const empty = pointer => (definition, part) => { definition.data.groups = []; part('task').text = { item: pointer } }
   refuses([
@@ -138,7 +158,9 @@ test('the parts form one tree within the limits', () => {
     [definition => { definition.parts.push({ id: 'line', part: 'divider' }) }, ['id', 'line', '/parts/15/id']],
     [(_, part) => { part('bar').children.push('gone') }, ['child', 'gone', '/parts/10/children/4']],
     [(_, part) => { part('bar').children.push('root') }, ['cycle', 'root', '/parts/10/children/4']],
-    [(_, part) => { part('bar').children.push('line') }, ['child', 'line', '/parts/10/children/4']],
+    [(_, part) => { part('bar').children.push('line') }],
+    // The deepest place counts, whichever comes first.
+    [definition => { definition.parts = [...chain(SCREEN.maxDepth), { id: 'end', part: 'divider' }]; definition.parts[0].children.unshift('end'); definition.parts[SCREEN.maxDepth - 1].children = ['end'] }, ['limit', 'maxDepth', `/parts/${SCREEN.maxDepth}`]],
     [definition => { definition.parts.push({ id: 'alone', part: 'divider' }) }, ['unreachable', 'alone', '/parts/15']],
     [definition => { definition.parts = [] }, ['part', 'root', '/parts']],
     [definition => { definition.parts = chain(SCREEN.maxDepth) }],
@@ -168,8 +190,8 @@ test('theme values are the client\'s tokens with a colour or a known typeface st
   assert.deepEqual(validateTheme({}), { ok: true, errors: [], warnings: [] })
   for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
   for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 3 / 2)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
-  for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
-  for (const stack of ['', 'Papyrus', '"SF Mono', 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
+  for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif', "'Pretendard Variable', cursive", 'fantasy']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
+  for (const stack of ['', 'Papyrus', '"SF Mono', "'SF Mono", `'SF Mono"`, "'Papyrus'", 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
   for (const token of ['text-body', '--color-ink', 'color-new', '__proto__']) {
     assert.deepEqual(validateTheme(JSON.parse(`{"${token}":"#000"}`)).errors.map(({ kind, name, where }) => [kind, name, where]), [['token', token, `/values/${token}`]])
   }
@@ -187,6 +209,10 @@ test('text that is hard to read passes with a warning', () => {
   assert.ok(pairs({ 'color-canvas': '#ffffff80', 'color-ink': '#444' }).includes('color-ink on color-canvas'))
   const [canvas] = validateTheme({ 'color-canvas': '#ffffff80', 'color-ink': '#444' }).warnings
   assert.equal(canvas.contrast.toFixed(2), '2.47')
+  // A see-through surface is judged on what lies under it: raised on the panel, and a message on the panel.
+  const raised = validateTheme({ 'color-canvas': '#000', 'color-panel': '#fff', 'color-raised': '#00000080', 'color-ink': '#757575' }).warnings
+  assert.equal(raised.find(({ text, surface }) => text === 'color-ink' && surface === 'color-raised').contrast.toFixed(2), '1.15')
+  assert.ok(pairs({ 'color-canvas': '#00000080', 'color-panel': '#fff', 'color-ink': '#808080' }).includes('color-ink on color-canvas'))
   // Nearly see-through text is as dark as its surface.
   assert.equal(pairs({ 'color-ink': 'rgb(255 255 255 / 0.1)' }).length, 3)
 })

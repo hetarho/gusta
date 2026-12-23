@@ -43,8 +43,14 @@ const clip = value => {
 }
 
 function collector() {
-  const missing = []
-  const add = (kind, name, where, expected) => { missing.push({ kind, name: clip(name), where: clip(where), expected }) }
+  const missing = [], told = new Set()
+  // A part used in several places is checked in each of them, and its fault is told once.
+  const add = (kind, name, where, expected) => {
+    const entry = { kind, name: clip(name), where: clip(where), expected }
+    const key = JSON.stringify(entry)
+    if (!told.has(key)) missing.push(entry)
+    told.add(key)
+  }
   const fields = (object, known, where) => {
     for (const key of Object.keys(object)) if (!known.includes(key)) add('property', key, where + segment(key), known.length ? `one of: ${known.join(', ')}` : 'no property')
   }
@@ -119,7 +125,7 @@ export function validateDefinition(definition, catalog = CATALOG) {
     return done()
   }
   if (parts.length > limits.maxParts) add('limit', 'maxParts', '/parts', `at most ${limits.maxParts} parts`)
-  checkTree(parts, { add, checkPart: partChecker({ catalog, data, actions, add, fields }), limits })
+  checkTree(parts, { add, checkPart: partChecker({ catalog, data, actions, add, fields }), childrenOf: childPlaces(catalog), limits })
   return done()
 }
 
@@ -134,8 +140,7 @@ function checkActions(actions, { add, fields, limits }) {
   }
 }
 
-// Every part is used in exactly one place, so walking the tree takes no longer than the file is large.
-function checkTree(parts, { add, checkPart, limits }) {
+function checkTree(parts, { add, checkPart, childrenOf, limits }) {
   const byId = new Map()
   parts.forEach((part, index) => {
     const where = `/parts/${index}`
@@ -145,31 +150,66 @@ function checkTree(parts, { add, checkPart, limits }) {
     else { byId.set(part.id, { part, where }); return }
     if (isObject(part)) checkPart(part, where, NOWHERE)
   })
+  if (!byId.has('root')) add('part', 'root', '/parts', 'one part with the id root')
 
-  const used = new Set(), above = new Set()
-  let drawn = 0
-  const visit = (id, depth, scope) => {
+  // First the ids alone: each part once, however many places use it. `sound` keeps the places that lead on.
+  const sound = new Set(), reached = new Set(), above = new Set(), parentsFirst = []
+  const link = id => {
     const { part, where } = byId.get(id)
-    used.add(id)
+    reached.add(id)
     above.add(id)
-    drawn += timesDrawn(scope)
-    if (depth === limits.maxDepth + 1) add('limit', 'maxDepth', where, `at most ${limits.maxDepth} levels`)
-    for (const child of checkPart(part, where, scope)) {
+    for (const child of childrenOf(part, where)) {
       if (!byId.has(child.id)) add('child', child.id, child.where, 'the id of a part in this definition')
       else if (above.has(child.id)) add('cycle', child.id, child.where, 'a part that does not contain this one')
-      else if (used.has(child.id)) add('child', child.id, child.where, 'a part that is used in one place only')
-      else visit(child.id, depth + 1, child.scope)
+      else {
+        sound.add(child.where)
+        if (!reached.has(child.id)) link(child.id)
+      }
     }
     above.delete(id)
+    parentsFirst.unshift(id)
   }
-  if (byId.has('root')) visit('root', 1, { items: null, copies: 1 })
-  else add('part', 'root', '/parts', 'one part with the id root')
+  if (byId.has('root')) link('root')
+  const depths = new Map([['root', 1]])
+  for (const id of parentsFirst) {
+    const { part, where } = byId.get(id)
+    const depth = depths.get(id)
+    if (depth === limits.maxDepth + 1) add('limit', 'maxDepth', where, `at most ${limits.maxDepth} levels`)
+    for (const child of childrenOf(part, where)) if (sound.has(child.where)) depths.set(child.id, Math.max(depth + 1, depths.get(child.id) ?? 0))
+  }
+
+  // Then every place a part is drawn in, with the items around it. It stops at the limit. A place that draws nothing
+  // does not count towards it, so there each part is walked once.
+  const walked = new Set(), idle = new Set()
+  let drawn = 0
+  const walk = (id, scope) => {
+    const times = timesDrawn(scope)
+    drawn += times
+    if (drawn > limits.maxDrawn || (!times && idle.has(id))) return
+    if (!times) idle.add(id)
+    walked.add(id)
+    const { part, where } = byId.get(id)
+    for (const child of checkPart(part, where, scope)) {
+      if (sound.has(child.where)) walk(child.id, child.scope)
+      if (drawn > limits.maxDrawn) return
+    }
+  }
+  if (byId.has('root')) walk('root', { items: null, copies: 1 })
   for (const [id, { part, where }] of byId) {
-    if (used.has(id)) continue
-    add('unreachable', id, where, 'a part that is reached from root')
-    checkPart(part, where, NOWHERE)
+    if (!reached.has(id)) add('unreachable', id, where, 'a part that is reached from root')
+    if (!walked.has(id)) checkPart(part, where, NOWHERE)
   }
   if (drawn > limits.maxDrawn) add('limit', 'maxDrawn', '/parts', `at most ${limits.maxDrawn} parts drawn once every list is expanded`)
+}
+
+// The places of a part that name other parts.
+const childPlaces = catalog => (part, where) => {
+  const rules = typeof part.part === 'string' && Object.hasOwn(catalog.parts, part.part) ? catalog.parts[part.part] : {}
+  return Object.entries(rules).flatMap(([name, { type }]) => {
+    if (!Object.hasOwn(part, name)) return []
+    if (type === 'child') return [{ id: part[name], where: where + segment(name) }]
+    return type === 'children' && Array.isArray(part[name]) ? part[name].map((id, index) => ({ id, where: `${where}${segment(name)}/${index}` })) : []
+  })
 }
 
 // Returns checkPart(part, where, scope) → the children it names. A source is stood for by one row with its fields.
@@ -274,8 +314,8 @@ function parseColor(value) {
 }
 
 const isTypeface = (value, families) => typeof value === 'string' && value.split(',').every(name => {
-  const [, quoted, plain] = name.match(/^ *(?:(?:"([^"]*)")|([^"]*?)) *$/) ?? []
-  return families.includes(quoted ?? plain)
+  const [, double, single, plain] = name.match(/^ *(?:"([^"]*)"|'([^']*)'|([^"']*?)) *$/) ?? []
+  return families.includes(double ?? single ?? plain)
 })
 
 const over = ([r, g, b, alpha], under) => [r, g, b].map((channel, at) => channel * alpha + under[at] * (1 - alpha))
@@ -285,16 +325,29 @@ const luminance = color => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
+// What can lie under each surface, as hyper/src/theme.css nests them. It only shows through a see-through colour.
+function backdrops(colors) {
+  const page = over(colors['color-canvas'], [0, 0, 0]) // The client is dark behind its page.
+  const shell = over(colors['color-panel'], page)
+  // Messages, fields and rows lie on the shell, and chips, code and buttons lie on those.
+  const inside = ['color-canvas', 'color-panel', 'color-raised'].map(name => over(colors[name], shell))
+  const sheet = over(colors['color-scrim'], shell)
+  return name => [...(name === 'color-canvas' ? [[0, 0, 0]] : []), ...(name === 'color-panel' ? [page, sheet] : []), shell, ...inside]
+}
+
 function contrastWarnings(values, catalog) {
   const colors = Object.fromEntries(catalog.themeTokens.filter(({ type }) => type === 'color')
     .map(token => [token.name, parseColor(Object.hasOwn(values, token.name) ? values[token.name] : token.default)]))
-  // A see-through surface shows the canvas, and the client is dark behind that.
-  const canvas = over(colors['color-canvas'], [0, 0, 0])
-  return catalog.contrast.flatMap(({ text, on }) => text.flatMap(name => on.map(surface => {
-    const under = surface === 'color-canvas' ? canvas : over(colors[surface], canvas)
-    const [low, high] = [luminance(under), luminance(over(colors[name], under))].sort((a, b) => a - b)
-    return { text: name, surface, contrast: (high + 0.05) / (low + 0.05) }
-  }))).filter(({ contrast }) => contrast < MIN_CONTRAST)
+  const under = backdrops(colors)
+  const contrastOn = (text, ground) => {
+    const [low, high] = [luminance(ground), luminance(over(text, ground))].sort((a, b) => a - b)
+    return (high + 0.05) / (low + 0.05)
+  }
+  return catalog.contrast.flatMap(({ text, on }) => text.flatMap(name => on.map(surface => ({
+    text: name,
+    surface,
+    contrast: Math.min(...under(surface).map(backdrop => contrastOn(colors[name], over(colors[surface], backdrop)))), // The worst place decides.
+  })))).filter(({ contrast }) => contrast < MIN_CONTRAST)
 }
 
 /**

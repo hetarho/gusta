@@ -39,6 +39,6 @@
   "typefaces": [
     "Pretendard Variable", "-apple-system", "BlinkMacSystemFont", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic",
     "JetBrains Mono Variable", "SF Mono", "Menlo", "Consolas", "D2Coding",
-    "sans-serif", "serif", "monospace", "system-ui", "ui-sans-serif", "ui-serif", "ui-monospace", "ui-rounded"
+    "sans-serif", "serif", "monospace", "cursive", "fantasy", "math", "emoji", "fangsong", "system-ui", "ui-sans-serif", "ui-serif", "ui-monospace", "ui-rounded"
   ]
 }
