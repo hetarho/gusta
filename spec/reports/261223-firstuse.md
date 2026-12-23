@@ -17,6 +17,7 @@ gusta-kind: report
 - task T109: completed · claude/sonnet@high (f43e4de6c515)
 - task T114: completed · claude/sonnet@medium (6d02d8bc9ccc)
 - task T110: completed · claude/sonnet@high (629fedd68072)
+- task T117: completed · claude/sonnet@high (ccb4cafca8fc)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -112,6 +113,7 @@ gusta-kind: report
 - 261223 decided T106: HYPER-8: 점검 행에 없는 소유자 할 일(로그인 뒤 Git 연결 실패 명령)을 끝 화면 어디에 둘까 → Still to do 목록에 함께 둔다 (alt: 목록 밖에 따로 출력). 이유: 남은 소유자 할 일은 제목 하나 아래에 모은다
 - 261223 decided T107: 기기 글자 크기를 기본보다 작게 둔 경우의 터치 영역 → rem 토큰 그대로 함께 줄인다(기본 36 CSS px, 배율 0.85면 약 31px). 완료기준이 컨트롤 높이의 px 하한을 금지한다. HYPER-10의 36 CSS px는 기본 설정 기준으로 읽었다 (alt: 36px 하한을 두고 HYPER-10을 모든 설정에 적용)
 - 261223 decided T109: 작업 실행(run)이 입력 상자를 가릴 때 음성 모드를 어떻게 할지 → 음성 모드를 끈다. 듣는 중 표시 없이 마이크가 열려 있지 않게 한다(HYPER-12). 답을 기다리던 중이면 그 답은 읽지 않는다 (alt: 실행 띠 아래에 표시를 남김 / 듣기만 멈췄다가 다시 시작). 보내기 전 대기 문구는 눌러 취소한다는 말이 보이게 바꿨다
+- 261223 decided T117: HYPER-16 T117: the catalog pairing on-accent/positive never warned, because the contrast check drew no positive fill. Added src/hyper-screens.mjs to touches and draw the positive fill like the accent fill (alt: list the pairing without a warning)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
