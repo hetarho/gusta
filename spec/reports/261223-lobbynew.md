@@ -97,6 +97,12 @@ gusta-kind: report
 - 261223 decided HYPER-24 T115: server contract of a new lobby conversation → its own control route POST /api/lobby/conversation, and the lobby appends ready and an empty history frame itself (alt: a client frame on the lobby frame route | reopening the engine at once, which needs a signed-in account)
 - 261223 decided HYPER-26 HYPER-15 T117: sign-in state colours → signed in takes a new positive token, a calm green #a9c99a, and signed out the existing warning token (alt: the gold accent for signed in)
 - 261223 decided HYPER-26 T117: sign-in state shape and weight → a filled mark against an outlined mark, both semibold, unknown as plain muted text, the same mark in the agents sheet (alt: a leading dot or icon)
+- 261223 decided T113: 터미널로 시작한 업그레이드의 진행을 로비가 어떻게 아나 → 명령이 상태 기록을 쓴 뒤 로컬 경로 /local/upgrade로 서버에 알려 바로 이벤트를 낸다 (alt: 기록만 쓰고 다음 GET 때 이벤트). 이유: 웹 클라이언트는 이벤트로만 진행을 따라가서 알림이 없으면 화면이 멈춘 것처럼 보인다
+- 261223 decided T106: HYPER-8: 점검 행에 없는 소유자 할 일(로그인 뒤 Git 연결 실패 명령)을 끝 화면 어디에 둘까 → Still to do 목록에 함께 둔다 (alt: 목록 밖에 따로 출력). 이유: 남은 소유자 할 일은 제목 하나 아래에 모은다
+- 261223 decided T107: 기기 글자 크기를 기본보다 작게 둔 경우의 터치 영역 → rem 토큰 그대로 함께 줄인다(기본 36 CSS px, 배율 0.85면 약 31px). 완료기준이 컨트롤 높이의 px 하한을 금지한다. HYPER-10의 36 CSS px는 기본 설정 기준으로 읽었다 (alt: 36px 하한을 두고 HYPER-10을 모든 설정에 적용)
+- 261223 decided T109: 작업 실행(run)이 입력 상자를 가릴 때 음성 모드를 어떻게 할지 → 음성 모드를 끈다. 듣는 중 표시 없이 마이크가 열려 있지 않게 한다(HYPER-12). 답을 기다리던 중이면 그 답은 읽지 않는다 (alt: 실행 띠 아래에 표시를 남김 / 듣기만 멈췄다가 다시 시작). 보내기 전 대기 문구는 눌러 취소한다는 말이 보이게 바꿨다
+- 261223 decided T117: HYPER-16 T117: the catalog pairing on-accent/positive never warned, because the contrast check drew no positive fill. Added src/hyper-screens.mjs to touches and draw the positive fill like the accent fill (alt: list the pairing without a warning)
+- 261223 decided T112: HYPER-21 T112: 알림과 결과 카드가 겹칠 때 → 더 새 버전이 나오면 지난 done·failed 결과 대신 새 알림을 보인다. 업그레이드가 실제로 돌면 그 기기의 닫은 기록을 지워 결과가 다시 보인다. keep·drop 대기 카드는 닫을 수 없고 헤더 업데이트 버튼은 남아 누르면 거절 이유를 보인다 (alt: 대기 카드도 닫기 / 대기 중 버튼 숨김)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -106,10 +112,11 @@ gusta-kind: report
 - 261223 parked HYPER-25: data retention of earlier lobby conversations: the saved history keeps the newest 40 conversations of a folder, so the 41st new lobby conversation drops the oldest. T115 leaves that limit as it is. Needs the owner's choice: keep every one | keep the limit | let the owner delete them
 
 ## checks
-- time: 11m — planning 10m/1 (model 10m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T115 T116 T117 10m; input 4.3M tokens, cache read 96%
+- shared integration: landed (-); full verification is not repeated automatically.
+- time: 44m — planning 10m/1 (model 10m, task checks 0m), gate 0m, CI 0m, host 33m; slowest T115 T116 T117 10m; input 4.3M tokens, cache read 96%
 - task checks: 1 runs, 0m
 
 ## next
 - loop stopped: max-units
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-lobbynew-99059864 at 85adbfc553adb35435a0492a0affc179e7259417
+- session branch on origin: gusta-session-start-lobbynew-99059864 at 574ad27635d5e4f9b5d645a4a8c99fce1983e717
