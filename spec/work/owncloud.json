@@ -1,0 +1,1184 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-23T01:41:36.330Z",
+  "sourceCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+  "group": {
+    "id": "owncloud",
+    "branch": "gusta-session-start-owncloud-41739e1e",
+    "status": "active",
+    "createdAt": "2026-12-23T01:40:36.332Z",
+    "limits": {
+      "workers": 4,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "review": "risky",
+    "runner": {
+      "id": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-23T01:40:47.267Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    }
+  },
+  "summary": {
+    "total": 49,
+    "completed": 1,
+    "remaining": 48,
+    "running": 5,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 43
+  },
+  "tasks": [
+    {
+      "id": "T052",
+      "title": "Bundle the web client's typefaces and set reading sizes",
+      "dep": [],
+      "status": "doing"
+    },
+    {
+      "id": "T053",
+      "title": "Hyper contract: names for accounts, rights, domain, own screens, memory and instances",
+      "dep": [],
+      "status": "doing"
+    },
+    {
+      "id": "T054",
+      "title": "Explore: install, second profile, sign-in and identifier of each agent tool",
+      "dep": [],
+      "status": "todo"
+    },
+    {
+      "id": "T055",
+      "title": "Explore: relay an interactive sign-in through a system pseudo-terminal",
+      "dep": [],
+      "status": "todo"
+    },
+    {
+      "id": "T056",
+      "title": "Check rows for the first run",
+      "dep": [
+        "T098"
+      ],
+      "lane": "hyper-setup",
+      "status": "doing"
+    },
+    {
+      "id": "T057",
+      "title": "Create the service user and the project user, and run the service as the service user",
+      "dep": [
+        "T056"
+      ],
+      "lane": "hyper-setup",
+      "status": "doing"
+    },
+    {
+      "id": "T058",
+      "title": "Accounts for every agent tool, with the identifier each tool reports",
+      "dep": [
+        "T054"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T059",
+      "title": "Run a tool's own sign-in: in the terminal and as a relay",
+      "dep": [
+        "T054",
+        "T055",
+        "T058"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T060",
+      "title": "Control routes to add, remove and sign in accounts",
+      "dep": [
+        "T053",
+        "T058",
+        "T059"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T061",
+      "title": "Accounts in the terminal screen and a sign-in command",
+      "dep": [
+        "T058",
+        "T059"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T062",
+      "title": "Web client accounts view: identifier, add, remove and sign in",
+      "dep": [
+        "T053"
+      ],
+      "lane": "hyper-web-ops",
+      "status": "todo"
+    },
+    {
+      "id": "T063",
+      "title": "Pair another device from a paired one",
+      "dep": [
+        "T053"
+      ],
+      "lane": "hyper-web-ops",
+      "status": "todo"
+    },
+    {
+      "id": "T064",
+      "title": "First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code",
+      "dep": [
+        "T053",
+        "T054",
+        "T056",
+        "T057",
+        "T059"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T065",
+      "title": "First run: the signed-in agent installs the rest, and the run waits for the owner-only steps",
+      "dep": [
+        "T064",
+        "T098"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T066",
+      "title": "Explore: run project sessions and preview servers as a second user",
+      "dep": [],
+      "status": "todo"
+    },
+    {
+      "id": "T067",
+      "title": "Explore: one set of account profile folders used by two users",
+      "dep": [
+        "T054"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T068",
+      "title": "Rights requests: record, answer and the always-allowed list",
+      "dep": [
+        "T053"
+      ],
+      "lane": "hyper-rights",
+      "status": "todo"
+    },
+    {
+      "id": "T069",
+      "title": "Project channel: a token that opens only its own project's routes",
+      "dep": [
+        "T068"
+      ],
+      "lane": "hyper-rights",
+      "status": "todo"
+    },
+    {
+      "id": "T070",
+      "title": "Hand an allowed rights request to the administrator and report its result",
+      "dep": [
+        "T100"
+      ],
+      "lane": "hyper-rights",
+      "status": "todo"
+    },
+    {
+      "id": "T071",
+      "title": "Web client: approval cards for rights requests and the always-allowed list",
+      "dep": [
+        "T053"
+      ],
+      "lane": "hyper-web-ops",
+      "status": "todo"
+    },
+    {
+      "id": "T072",
+      "title": "Lobby skill: the administrator role and approved rights requests",
+      "dep": [
+        "T070"
+      ],
+      "lane": "hyper-rights",
+      "status": "todo"
+    },
+    {
+      "id": "T073",
+      "title": "Run project sessions and preview servers as the project user",
+      "dep": [
+        "T057",
+        "T066",
+        "T074",
+        "T099"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T074",
+      "title": "Share the account profile folders between the service user and the project user",
+      "dep": [
+        "T057",
+        "T058",
+        "T067"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T075",
+      "title": "Prepare rootless containers for the project user",
+      "dep": [
+        "T057",
+        "T066"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T076",
+      "title": "Explore: install and run Caddy with a DNS provider module unattended",
+      "dep": [],
+      "status": "todo"
+    },
+    {
+      "id": "T077",
+      "title": "DNS provider client for the preview domain",
+      "dep": [],
+      "status": "todo"
+    },
+    {
+      "id": "T078",
+      "title": "Preview proxy: install, configure and wait for the certificate",
+      "dep": [
+        "T076"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T079",
+      "title": "Connect and disconnect the preview domain: command and control routes",
+      "dep": [
+        "T053",
+        "T077",
+        "T078"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T080",
+      "title": "Web client: connect and disconnect the preview domain",
+      "dep": [
+        "T053"
+      ],
+      "lane": "hyper-web-ops",
+      "status": "todo"
+    },
+    {
+      "id": "T081",
+      "title": "Explore: prod and dev control planes and two GUSTA versions side by side",
+      "dep": [],
+      "status": "todo"
+    },
+    {
+      "id": "T083",
+      "title": "Screen catalog, definition format and their check",
+      "dep": [
+        "T052",
+        "T053"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T084",
+      "title": "The owner's folder: a Git repository with a prod commit, a candidate and a return point",
+      "dep": [
+        "T053",
+        "T083"
+      ],
+      "lane": "hyper-own",
+      "status": "todo"
+    },
+    {
+      "id": "T085",
+      "title": "Serve the owner's theme, screens and additions, and the commands that list them",
+      "dep": [
+        "T084"
+      ],
+      "lane": "hyper-own",
+      "status": "todo"
+    },
+    {
+      "id": "T086",
+      "title": "Web client: draw a screen definition from the catalog and apply the owner's theme",
+      "dep": [
+        "T053",
+        "T083"
+      ],
+      "lane": "hyper-web-own",
+      "status": "todo"
+    },
+    {
+      "id": "T087",
+      "title": "Web client: the owner's screens on home and the list of additions",
+      "dep": [
+        "T086"
+      ],
+      "lane": "hyper-web-own",
+      "status": "todo"
+    },
+    {
+      "id": "T088",
+      "title": "The dev instance of the control plane",
+      "dep": [
+        "T081",
+        "T082",
+        "T085",
+        "T098"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T089",
+      "title": "Check a change on dev, then keep, drop or undo it",
+      "dep": [
+        "T088"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T090",
+      "title": "Upgrade: show the version, install the new one beside the running one and check it on dev",
+      "dep": [
+        "T089"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T091",
+      "title": "Upgrade: migrate the owner's additions one by one and report each",
+      "dep": [
+        "T090"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T092",
+      "title": "Lobby skill: the owner's screens, checking on dev, additions and upgrades",
+      "dep": [
+        "T072",
+        "T089",
+        "T091"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T093",
+      "title": "The administrator's memory and procedures: store, command and routes",
+      "dep": [
+        "T085"
+      ],
+      "lane": "hyper-own",
+      "status": "todo"
+    },
+    {
+      "id": "T094",
+      "title": "Web client: read and delete memory and procedures",
+      "dep": [
+        "T053"
+      ],
+      "lane": "hyper-web-own",
+      "status": "todo"
+    },
+    {
+      "id": "T095",
+      "title": "Lobby skill: memory, procedures and proposals for its own screens",
+      "dep": [
+        "T092",
+        "T093"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T096",
+      "title": "Setup guide and README for the one-command server",
+      "dep": [
+        "T065",
+        "T073",
+        "T075",
+        "T079",
+        "T095"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T097",
+      "title": "Web client: the dev instance banner, the running version and the new notices",
+      "dep": [
+        "T087"
+      ],
+      "lane": "hyper-web-own",
+      "status": "todo"
+    },
+    {
+      "id": "T098",
+      "title": "Private network client: status, join link and HTTPS in front of the control ports",
+      "dep": [],
+      "lane": "hyper-setup",
+      "status": "doing"
+    },
+    {
+      "id": "T099",
+      "title": "Project channel: previews and account events of a project session",
+      "dep": [
+        "T100"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T100",
+      "title": "The `gusta hyper request` command and the answer that returns to the room",
+      "dep": [
+        "T069"
+      ],
+      "lane": "hyper-rights",
+      "status": "todo"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "14576f57-853f-480c-97f3-ee10a52a35ec",
+      "group": "owncloud",
+      "taskId": "T053",
+      "tasks": [
+        "T053"
+      ],
+      "lane": null,
+      "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-1",
+      "contributors": [
+        "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-23T01:40:47.330Z",
+      "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+      "dispatch": {
+        "id": "bf57b5ad-e0f7-4fcc-a423-dae08f0f8824",
+        "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-23T01:40:52.591Z"
+      }
+    },
+    {
+      "id": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "group": "owncloud",
+      "taskId": "T052",
+      "tasks": [
+        "T052"
+      ],
+      "lane": null,
+      "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-2",
+      "contributors": [
+        "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-23T01:40:52.649Z",
+      "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+      "dispatch": {
+        "id": "53da7a9c-1e40-4a0f-9f99-99915d54daa1",
+        "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "startedAt": "2026-12-23T01:40:53.144Z"
+      }
+    },
+    {
+      "id": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "group": "owncloud",
+      "taskId": "T098",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "lane": "hyper-setup",
+      "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-3",
+      "contributors": [
+        "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-3"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-23T01:40:53.193Z",
+      "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+      "dispatch": {
+        "id": "3e54c6d0-ca40-4c63-bd10-c37152352e56",
+        "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+        "role": "worker",
+        "slot": 3,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "startedAt": "2026-12-23T01:40:53.713Z"
+      }
+    },
+    {
+      "id": "933100f5-b452-447a-8a51-db766b7737fb",
+      "group": "owncloud",
+      "taskId": "T082",
+      "tasks": [
+        "T082"
+      ],
+      "lane": null,
+      "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-4",
+      "contributors": [
+        "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-4"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-23T01:40:53.765Z",
+      "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+      "verifiedCommit": "b678349f301dfdeacd3cc35b638f6819f2cdcd5a",
+      "submittedBase": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+      "submissionId": "82861af1-ff73-4c36-a36a-2ab0b91ddfaf",
+      "submittedAt": "2026-12-23T01:41:35.800Z",
+      "risk": {
+        "risky": false,
+        "reasons": [],
+        "lines": 15,
+        "files": 6
+      },
+      "dispatch": {
+        "id": "cde682af-c655-4935-938c-70702b1e19cc",
+        "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+        "role": "worker",
+        "slot": 4,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-23T01:40:54.288Z",
+        "finishedAt": "2026-12-23T01:41:35.804Z",
+        "error": null,
+        "summary": "T082 구현을 마쳤고, 커밋과 제출은 host runner에 넘깁니다.\n\n- **변경:** `hyper-dev-port` 전역 설정을 추가했습니다(기본 4602, 1024–65535). FORMAT의 Settings 절에 한 줄을 넣고 설치 사본과 `.gusta-lock.json`을 갱신했으며, 설정 테스트와 태스크의 acceptance·result를 고쳤습니다.\n- **검증:** `vibe check --tier task`로 `gusta lint`, `gusta check`, `test/settings.test.mjs`(19개)를 돌려 모두 통과했습니다. 태스크 파일을 고친 뒤 lint를 다시 돌려 정상이었습니다(기존 검토 후보 1건).\n- **한계:** `gusta config --global`의 일반 출력은 모든 키에서 키·값·출처만 보여 줍니다. 뜻은 `--json` 출력과 대화형 설정 화면에 나옵니다.\n- **문서:** `docs/hyper-setup.md`의 키 목록에는 새 키가 없습니다. touches 밖이라 고치지 않았습니다.\n- **미실행:** 전체 테스트는 공동 최종 관문에서 돌립니다."
+      },
+      "review": {
+        "id": "459d82b8-5180-4c8f-a549-d1daf59673c6",
+        "owner": "policy",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "low risk: 15 changed lines in 6 files within touches, tests changed",
+        "findings": [],
+        "commit": "b678349f301dfdeacd3cc35b638f6819f2cdcd5a",
+        "baseCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+        "submissionId": "82861af1-ff73-4c36-a36a-2ab0b91ddfaf",
+        "createdAt": "2026-12-23T01:41:35.800Z",
+        "finishedAt": "2026-12-23T01:41:35.800Z"
+      },
+      "steps": [
+        {
+          "taskId": "T082",
+          "commit": "b678349f301dfdeacd3cc35b638f6819f2cdcd5a",
+          "at": "2026-12-23T01:41:35.741Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T01:41:35.452Z",
+              "finishedAt": "2026-12-23T01:41:35.652Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T01:41:35.452Z",
+          "finishedAt": "2026-12-23T01:41:35.652Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 1,
+      "at": "2026-12-23T01:40:36.336Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "owncloud",
+        "branch": "gusta-session-start-owncloud-41739e1e",
+        "status": "preparing",
+        "createdAt": "2026-12-23T01:40:36.332Z",
+        "limits": {
+          "workers": 4,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "review": "risky"
+      }
+    },
+    {
+      "sequence": 2,
+      "at": "2026-12-23T01:40:36.356Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 3,
+      "at": "2026-12-23T01:40:47.270Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-23T01:40:47.267Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "at": "2026-12-23T01:40:47.330Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "14576f57-853f-480c-97f3-ee10a52a35ec",
+      "taskId": "T053",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "14576f57-853f-480c-97f3-ee10a52a35ec",
+        "group": "owncloud",
+        "taskId": "T053",
+        "tasks": [
+          "T053"
+        ],
+        "lane": null,
+        "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-1",
+        "contributors": [
+          "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T01:40:47.330Z",
+        "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14"
+      }
+    },
+    {
+      "sequence": 5,
+      "at": "2026-12-23T01:40:47.675Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "14576f57-853f-480c-97f3-ee10a52a35ec",
+      "taskId": "T053",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 6,
+      "at": "2026-12-23T01:40:52.591Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "14576f57-853f-480c-97f3-ee10a52a35ec",
+      "taskId": "T053",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bf57b5ad-e0f7-4fcc-a423-dae08f0f8824",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T01:40:52.591Z"
+        }
+      }
+    },
+    {
+      "sequence": 7,
+      "at": "2026-12-23T01:40:52.605Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "14576f57-853f-480c-97f3-ee10a52a35ec",
+      "taskId": "T053",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bf57b5ad-e0f7-4fcc-a423-dae08f0f8824",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T01:40:52.591Z"
+        }
+      }
+    },
+    {
+      "sequence": 8,
+      "at": "2026-12-23T01:40:52.649Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+        "group": "owncloud",
+        "taskId": "T052",
+        "tasks": [
+          "T052"
+        ],
+        "lane": null,
+        "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-2",
+        "contributors": [
+          "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T01:40:52.649Z",
+        "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14"
+      }
+    },
+    {
+      "sequence": 9,
+      "at": "2026-12-23T01:40:52.990Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 10,
+      "at": "2026-12-23T01:40:53.144Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "53da7a9c-1e40-4a0f-9f99-99915d54daa1",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T01:40:53.144Z"
+        }
+      }
+    },
+    {
+      "sequence": 11,
+      "at": "2026-12-23T01:40:53.152Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "4ee4ddfe-547b-4f57-b048-f6de5a446768",
+      "taskId": "T052",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "53da7a9c-1e40-4a0f-9f99-99915d54daa1",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T01:40:53.144Z"
+        }
+      }
+    },
+    {
+      "sequence": 12,
+      "at": "2026-12-23T01:40:53.193Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T098",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+        "group": "owncloud",
+        "taskId": "T098",
+        "tasks": [
+          "T098",
+          "T056",
+          "T057"
+        ],
+        "lane": "hyper-setup",
+        "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-3",
+        "contributors": [
+          "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T01:40:53.193Z",
+        "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14"
+      }
+    },
+    {
+      "sequence": 13,
+      "at": "2026-12-23T01:40:53.550Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T098",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 14,
+      "at": "2026-12-23T01:40:53.713Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T098",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3e54c6d0-ca40-4c63-bd10-c37152352e56",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T01:40:53.713Z"
+        }
+      }
+    },
+    {
+      "sequence": 15,
+      "at": "2026-12-23T01:40:53.721Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T098",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3e54c6d0-ca40-4c63-bd10-c37152352e56",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T01:40:53.713Z"
+        }
+      }
+    },
+    {
+      "sequence": 16,
+      "at": "2026-12-23T01:40:53.765Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "933100f5-b452-447a-8a51-db766b7737fb",
+        "group": "owncloud",
+        "taskId": "T082",
+        "tasks": [
+          "T082"
+        ],
+        "lane": null,
+        "owner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-4",
+        "contributors": [
+          "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0/worker-4"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T01:40:53.765Z",
+        "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14"
+      }
+    },
+    {
+      "sequence": 17,
+      "at": "2026-12-23T01:40:54.111Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 18,
+      "at": "2026-12-23T01:40:54.288Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "cde682af-c655-4935-938c-70702b1e19cc",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T01:40:54.288Z"
+        }
+      }
+    },
+    {
+      "sequence": 19,
+      "at": "2026-12-23T01:40:54.295Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "cde682af-c655-4935-938c-70702b1e19cc",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T01:40:54.288Z"
+        }
+      }
+    },
+    {
+      "sequence": 20,
+      "at": "2026-12-23T01:41:35.179Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 21,
+      "at": "2026-12-23T01:41:35.353Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 22,
+      "at": "2026-12-23T01:41:35.371Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 23,
+      "at": "2026-12-23T01:41:35.800Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "verifying",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "verifiedCommit": "b678349f301dfdeacd3cc35b638f6819f2cdcd5a",
+        "submittedBase": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+        "submissionId": "82861af1-ff73-4c36-a36a-2ab0b91ddfaf",
+        "submittedAt": "2026-12-23T01:41:35.800Z",
+        "risk": {
+          "risky": false,
+          "reasons": [],
+          "lines": 15,
+          "files": 6
+        },
+        "review": {
+          "id": "459d82b8-5180-4c8f-a549-d1daf59673c6",
+          "owner": "policy",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "low risk: 15 changed lines in 6 files within touches, tests changed",
+          "findings": [],
+          "commit": "b678349f301dfdeacd3cc35b638f6819f2cdcd5a",
+          "baseCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+          "submissionId": "82861af1-ff73-4c36-a36a-2ab0b91ddfaf",
+          "createdAt": "2026-12-23T01:41:35.800Z",
+          "finishedAt": "2026-12-23T01:41:35.800Z"
+        },
+        "steps": [
+          {
+            "taskId": "T082",
+            "commit": "b678349f301dfdeacd3cc35b638f6819f2cdcd5a",
+            "at": "2026-12-23T01:41:35.741Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T01:41:35.452Z",
+                "finishedAt": "2026-12-23T01:41:35.652Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T01:41:35.452Z",
+            "finishedAt": "2026-12-23T01:41:35.652Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 24,
+      "at": "2026-12-23T01:41:35.804Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "cde682af-c655-4935-938c-70702b1e19cc",
+          "runner": "bf6f89b2-7b8c-4848-8daa-27aef3cd81b0",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T01:40:54.288Z",
+          "finishedAt": "2026-12-23T01:41:35.804Z",
+          "error": null,
+          "summary": "T082 구현을 마쳤고, 커밋과 제출은 host runner에 넘깁니다.\n\n- **변경:** `hyper-dev-port` 전역 설정을 추가했습니다(기본 4602, 1024–65535). FORMAT의 Settings 절에 한 줄을 넣고 설치 사본과 `.gusta-lock.json`을 갱신했으며, 설정 테스트와 태스크의 acceptance·result를 고쳤습니다.\n- **검증:** `vibe check --tier task`로 `gusta lint`, `gusta check`, `test/settings.test.mjs`(19개)를 돌려 모두 통과했습니다. 태스크 파일을 고친 뒤 lint를 다시 돌려 정상이었습니다(기존 검토 후보 1건).\n- **한계:** `gusta config --global`의 일반 출력은 모든 키에서 키·값·출처만 보여 줍니다. 뜻은 `--json` 출력과 대화형 설정 화면에 나옵니다.\n- **문서:** `docs/hyper-setup.md`의 키 목록에는 새 키가 없습니다. touches 밖이라 고치지 않았습니다.\n- **미실행:** 전체 테스트는 공동 최종 관문에서 돌립니다."
+        }
+      }
+    },
+    {
+      "sequence": 25,
+      "at": "2026-12-23T01:41:35.821Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "933100f5-b452-447a-8a51-db766b7737fb",
+      "taskId": "T082",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    }
+  ]
+}
