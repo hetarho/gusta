@@ -40,8 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T054 | Explore: install, second profile, sign-in and identifier of claude | ARCH HYPER | - | todo |
-| T055 | Explore: relay an interactive sign-in through a system pseudo-terminal | ARCH | - | todo |
 | T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
 | T057 | Create the service user and the project user, and run the service as the service user | ARCH HYPER | T056 | todo |
 | T058 | Accounts for every agent tool, with the identifier each tool reports | ARCH HYPER | T054 T101 T102 | todo |
@@ -50,15 +48,12 @@ gusta-registered: true
 | T061 | Accounts in the terminal screen and a sign-in command | ARCH HYPER | T058 T059 | todo |
 | T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
-| T066 | Explore: run project sessions and preview servers as a second user | ARCH HYPER | - | todo |
 | T067 | Explore: one set of account profile folders used by two users | ARCH | T054 T101 T102 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
 | T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
-| T076 | Explore: install and run Caddy with a DNS provider module unattended | ARCH HYPER | - | todo |
 | T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
-| T081 | Explore: prod and dev control planes and two GUSTA versions side by side | ARCH HYPER | - | todo |
 | T084 | The owner's folder: a Git repository with a prod commit, a candidate and a return point | ARCH HYPER | T053 T083 | todo |
 | T085 | Serve the owner's theme, screens and additions, and the commands that list them | ARCH HYPER | T084 | todo |
 | T086 | Web client: draw a screen definition from the catalog and apply the owner's theme | ARCH HYPER | T053 T083 | todo |
@@ -75,7 +70,6 @@ gusta-registered: true
 | T097 | Web client: the dev instance banner, the running version and the new notices | ARCH HYPER | T087 | todo |
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 | T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
-| T101 | Explore: install, second profile, sign-in and identifier of codex | ARCH HYPER | T054 | todo |
 | T102 | Explore: install, second profile, sign-in and identifier of agy | ARCH HYPER | T054 T101 | todo |
 
 ## work
@@ -91,3 +85,5 @@ gusta-registered: true
 
 ## next
 - inspect work board for remaining tasks
+- gusta-implement-task T077
+- gusta-implement-task T053
