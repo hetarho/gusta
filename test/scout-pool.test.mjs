@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { sessionRoute } from '../src/work-providers.mjs'
 import { workScout } from '../src/work-scout.mjs'
-import { fixture } from './helpers/work-fixture.mjs'
+import { fixture, git } from './helpers/work-fixture.mjs'
 
 async function setup(t) {
   const { root, temporary } = await fixture(t)
@@ -49,4 +51,23 @@ test('a preview or a bad last slot never starts the first model', async t => {
     await assert.rejects(workScout({ ...options, ...extra }, deps))
   }
   assert.equal(stats().calls, 0)
+})
+
+test('SETTINGS agents-models reaches scouts and variants, a pinned tool included, but no Yammy session', async t => {
+  const { options, deps } = await setup(t)
+  const root = options.targetRoot
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:sonnet\n')
+  const claude = { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['low', 'high'], context: null })) }
+  const catalog = async () => buildCatalog({ claude, codex: { ...claude, models: [] } }, ['claude', 'codex'])
+  const route = async (input, role) => {
+    const { tool, model } = await sessionRoute(input, role, { root, inspect: deps.inspect, catalog })
+    return [tool, model]
+  }
+  for (const role of ['scout', 'variant']) {
+    assert.deepEqual(await route({}, role), ['claude', 'sonnet'])
+    assert.deepEqual(await route({ provider: 'claude' }, role), ['claude', 'sonnet'])
+    assert.deepEqual(await route({ provider: 'claude', model: 'opus' }, role), ['claude', 'opus'])
+  }
+  await git(root, 'checkout', '-q', '-b', 'yammy/run01/1')
+  assert.deepEqual(await route({}, 'scout'), ['claude', null])
 })

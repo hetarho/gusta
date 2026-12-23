@@ -394,18 +394,19 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
     const file = path.join(group.path, `spec/tasks/${id}.md`)
     await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', `lane:- | run:${run}`))
   }
-  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n')
+  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: codex:sol\n')
   await commit(group.path, 'plan runs')
   const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
   const CODEX = { installed: true, loggedIn: true, models: ['terra', 'sol'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000 })) }
   const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, { catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']) })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   const workers = Object.fromEntries((await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker').map(({ taskId, tool, model, effort, envEffort }) => [taskId, { tool, model, effort, envEffort }]))
+  // agents-models replaces the model of T001's run: and leaves Claude, which has no choice, as planned.
   // Codex gets -m and -c model_reasoning_effort; Claude gets --effort and the same level in its env.
-  assert.deepEqual(workers, { T001: { tool: 'codex', model: 'terra', effort: 'model_reasoning_effort=high', envEffort: null }, T002: { tool: 'claude', model: 'opus', effort: 'low', envEffort: 'low' } })
+  assert.deepEqual(workers, { T001: { tool: 'codex', model: 'sol', effort: 'model_reasoning_effort=high', envEffort: null }, T002: { tool: 'claude', model: 'opus', effort: 'low', envEffort: 'low' } })
   const attempts = Object.values((await readRuntime(runtimeRoot(await inspectWorkspace(setup)))).attempts).filter((entry) => entry.group === group.id)
   assert.deepEqual(Object.fromEntries(attempts.map((entry) => [entry.taskId, entry.workerRoute])), {
-    T001: { tool: 'codex', model: 'terra', effort: 'high', source: 'task', recommended: 'codex/terra@high' },
+    T001: { tool: 'codex', model: 'sol', effort: 'high', source: 'setting', recommended: 'codex/terra@high' },
     T002: { tool: 'claude', model: 'opus', effort: 'low', source: 'task', recommended: 'claude/opus@low' },
   })
 })

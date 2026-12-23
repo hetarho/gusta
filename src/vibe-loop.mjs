@@ -28,7 +28,7 @@ import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { permissionMode, SETTINGS, AGENT_TOOLS } from './settings.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
+import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
@@ -361,6 +361,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const mcp = settings?.['headless-mcp'] ?? null
   // The tools units may run and when one yields to the next: the resolved SETTINGS agents policy.
   const policy = settings ? policyFromSettings(context.settings.settings) : null
+  const models = settings ? modelsFromSettings(context.settings.settings) : {}
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
@@ -369,10 +370,11 @@ export async function vibeLoop(options = {}, injected = {}) {
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
   // What each installed tool can run, read once per run (no model call). A run that names its tool
-  // (--provider, a command adapter) under the default policy runs the task's run: as written instead.
+  // (--provider, a command adapter) under the default policy, with no model chosen in SETTINGS, runs the
+  // task's run: as written instead.
   // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile).
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= (options.adapter || options.provider && !accounts().length) && policy.source === 'default' ? Promise.resolve(null) : Promise.resolve(deps.catalog())
+  const loadCatalog = () => catalogRead ??= (options.adapter || options.provider && !accounts().length) && policy.source === 'default' && !Object.keys(models).length ? Promise.resolve(null) : Promise.resolve(deps.catalog())
   const explicit = { tool: options.provider ?? null, model: options.model ?? null, effort: options.effort ?? null }
   const runOf = (status, id) => (status.remaining ?? []).find((task) => task.id === id)?.run ?? null
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
@@ -392,7 +394,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const heldLimits = async () => (await limitsNow()).held
   const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id) } = {}) => {
     const { held, usage } = limits ?? await limitsNow()
-    return routeAgent({ role: 'worker', recommended, recovery: recovering, policy, usage, catalog: await loadCatalog(), explicit,
+    return routeAgent({ role: 'worker', recommended, recovery: recovering, policy, usage, catalog: await loadCatalog(), models, explicit,
       blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid: stalled.get(id) ?? [] })
   }
   let previous = await readJSON(manifest)
@@ -512,7 +514,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       // Match runOf's first row even when a damaged STATE repeats an ID.
       if (!recommendations.has(task.id)) recommendations.set(task.id, task.run ?? null)
       const routed = await routeFor(state, task.id, false, { limits, recommended: recommendations.get(task.id) })
-      routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, policy: policy.source, ...(policy.warning ? { warning: policy.warning } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
+      routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
     }
     return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopCommand(asked), wait: LAUNCH_WAIT }, modelRequests: 0 }
   }
@@ -967,7 +969,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     // The closing window belongs to the gate and its repairs: a review there would only be cut.
     if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
     const limits = options.adapter ? null : await limitsNow()
-    const routed = options.adapter ? null : await routeAgent({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, catalog: await loadCatalog(),
+    const routed = options.adapter ? null : await routeAgent({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, catalog: await loadCatalog(), models,
       explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(limits.held), ...signedOut] })
     const reviewRoute = routed ? routeRecord(routed) : null
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }

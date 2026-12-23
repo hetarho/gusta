@@ -165,3 +165,26 @@ test('내장 어댑터 단위의 한도 실패는 종료 코드 75와 failure로
   assert.deepEqual([new Date(receipt.failure.resetAt).getHours(), new Date(receipt.failure.resetAt).getMinutes()], [15, 45])
   assert.match(receipt.error, /^usage-limit: /)
 })
+
+test('SETTINGS agents-models는 단위와 리뷰어에 적용되고, 도구를 고정한 실행도 카탈로그를 읽어 확인한다', async (t) => {
+  const { root } = await setup(t, 'claude,codex')
+  const file = path.join(root, 'spec/SETTINGS.md')
+  await writeFile(file, '# SETTINGS\n- agents-models: claude:sonnet,codex:gone\n')
+  await git(root, 'commit', '-qam', 'models')
+  const catalog = () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex'])
+  const preview = async (options) => (await vibeLoop({ targetRoot: root, tag: 'mod1', dryRun: true, ...options }, { catalog, preflight: passed })).routing[0]
+  const pinned = await preview({ provider: 'claude' })
+  assert.deepEqual([pinned.run, pinned.source, pinned.warning], ['claude/sonnet', 'explicit', undefined])
+  const stale = await preview({ provider: 'codex' })
+  assert.deepEqual([stale.run, /agents-models.*codex:gone/.test(stale.warning)], ['codex', true])
+  assert.equal((await preview({ provider: 'claude', model: 'opus' })).run, 'claude/opus')
+  const seen = []
+  const unit = units(root, async () => 'complete')
+  const execute = async (options, job, ...rest) => {
+    seen.push([job.role, label(job.route)])
+    return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit.execute(options, job, ...rest)
+  }
+  const result = await vibeLoop({ targetRoot: root, tag: 'mod2', maxUnits: 1, review: 'all', reviewerProvider: 'claude' }, { ...clock().deps, catalog, preflight: passed, execute })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen, [['unit', 'claude/sonnet'], ['reviewer', 'claude/sonnet']])
+})

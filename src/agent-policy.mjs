@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { AGENT_TOOLS } from './providers.mjs'
+import { parseRun } from './spec-format.mjs'
 
 // SETTINGS `agents` is the owner's policy text. `agents-route` is the interpretation the session
 // that saved the text wrote, so routing never needs a model call. Pure: callers pass the values in.
@@ -54,6 +55,23 @@ export function resolvePolicy({ agents, route } = {}) {
   const fallback = { text, tools: [...DEFAULT_ROUTE.tools], switchAt: DEFAULT_ROUTE.switchAt }
   return text === DEFAULT_AGENTS_POLICY ? { ...fallback, source: 'default' } : { ...fallback, source: 'stale', warning: STALE }
 }
+
+// SETTINGS `agents-models`: `claude:opus,codex:sol` = the one model each tool runs in a delegated
+// session. `-` = no choice ({}). null = not a value the setting takes.
+export function parseModels(value) {
+  if (value === '-') return {}
+  if (typeof value !== 'string') return null
+  const models = {}
+  for (const item of value.split(',')) {
+    const at = item.indexOf(':'), tool = item.slice(0, at), model = item.slice(at + 1)
+    // A model name takes the same characters as in a task's run:.
+    if (at < 0 || !AGENT_TOOLS.includes(tool) || Object.hasOwn(models, tool) || !parseRun(`${tool}/${model}@low`)) return null
+    models[tool] = model
+  }
+  return models
+}
+// Read by the callers that start delegated sessions, apart from the policy that every route takes.
+export const modelsFromSettings = (entries) => parseModels(entries.find((entry) => entry.key === 'agents-models')?.value) ?? {}
 
 // entries: readSettings().settings. A route saved in another place interprets another text.
 export function policyFromSettings(entries) {

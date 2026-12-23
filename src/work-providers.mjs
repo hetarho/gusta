@@ -9,7 +9,9 @@ import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
+import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { yammyBranch } from './yammy-policy.mjs'
+import { git } from './workspace.mjs'
 import { readLimits, activeLimits, limitBlocks, routingUsage } from './provider-limits.mjs'
 
 const execute = promisify(execFile)
@@ -94,15 +96,24 @@ export async function availableProvider(options = {}, inspect = inspectProviders
   return provider
 }
 
+// The owner's model choices for a session started from this checkout. Yammy's sessions take none.
+async function delegatedModels(entries, root) {
+  const models = modelsFromSettings(entries)
+  if (!Object.keys(models).length) return models
+  const branch = (await git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1, 128]))?.trim()
+  return yammyBranch(branch) ? {} : models
+}
+
 // The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout): a tool the
 // person names (--provider) within the SETTINGS agents policy, else routeAgent's default in it: the
 // first tool at its own setting, past an incompatible CLI, one at a usage limit or over the policy's
 // switch percentage (limits.json under runtime), so every variant of one comparison gets the same.
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now } = {}) {
-  const policy = policyFromSettings((await readSettings({ root })).settings)
+  const { settings } = await readSettings({ root })
+  const policy = policyFromSettings(settings), models = await delegatedModels(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
-  if (fixed && !accounts().length && !policy.excludedAccounts?.length) {
+  if (fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed])) {
     const tool = await availableProvider(options, inspect)
     if (!policy.tools.includes(tool)) throw new SkillPackageError(`${tool}: SETTINGS agents 정책에서 제외된 도구입니다 (허용: ${policy.tools.join(',')}).`)
     return { tool, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' }
@@ -113,9 +124,10 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const held = limits ? activeLimits(limits, now()) : []
   const usage = routingUsage(limits, policy.tools, now())
   const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }))
-  const routed = routeAgent({ role, policy, usage, catalog: await read(), explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held)] })
+  const routed = routeAgent({ role, policy, usage, catalog: await read(), models, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held)] })
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
-  return { ...routed.chosen, source: routed.source }
+  if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
+  return { ...routed.chosen, source: routed.source, ...(routed.warning ? { warning: routed.warning } : {}) }
 }
 
 export async function workDoctor(options = {}) {

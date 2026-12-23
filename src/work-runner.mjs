@@ -26,7 +26,7 @@ import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { permissionMode, readSettings, AGENT_TOOLS } from './settings.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
+import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget, routingUsage } from './provider-limits.mjs'
@@ -191,11 +191,12 @@ async function runGroup(options, deps, taken) {
   const mcp = settings['headless-mcp']
   // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
   // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
-  // The catalog is read once; pinned or adapter runs under the default policy need none.
+  // The catalog is read once; pinned or adapter runs under the default policy need none
+  // unless SETTINGS chooses a model.
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= !routedConfig(config) && !accounts().length && policy.source === 'default' ? Promise.resolve(null)
+  const loadCatalog = () => catalogRead ??= !routedConfig(config) && !accounts().length && policy.source === 'default' && !Object.keys(models).length ? Promise.resolve(null)
     : Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
   // A usage or rate limit, an overload or a failed sign-in is not a run of the task (maxTaskRuns): the clone's
@@ -205,6 +206,8 @@ async function runGroup(options, deps, taken) {
   const limitNow = deps.now ?? Date.now
   const stored = groupOf(await readRuntime(context.root), options.work)
   const deadline = await yammyDeadline(context.root, stored.branch)
+  // The owner's model choices leave Yammy's sessions alone.
+  const models = deadline === null ? modelsFromSettings(read.settings) : {}, warned = new Set()
   const verify = tierChecks(options, stored, 'unit')
   const taskVerify = options.taskVerify ?? stored.verify?.task ?? []
   const groupVerify = options.groupVerify ?? stored.verify?.group ?? []
@@ -389,8 +392,12 @@ async function runGroup(options, deps, taken) {
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
     const store = await readLimits(context.root), at = limitNow()
     const held = activeLimits(store, at), usage = routingUsage(store, policy.tools, at)
-    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, catalog: await loadCatalog(), explicit: pin,
+    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, catalog: await loadCatalog(), models, explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
+    if (routed.warning && !warned.has(routed.warning)) {
+      warned.add(routed.warning)
+      process.stderr.write(`[work run] ${routed.warning}\n`)
+    }
     const route = routeRecord(routed)
     if (config.kind === 'builtin' && !route) {
       // Every allowed combination is at a usage limit: nothing starts until the first reset (the attempt

@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, isBranch } from './spec-format.mjs'
 import { AGENT_TOOLS, COORDINATORS, YAMMY_LEVELS } from './providers.mjs'
-import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, acceptsPolicy, agentList, parseRoute, policyValue } from './agent-policy.mjs'
+import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, acceptsPolicy, agentList, parseModels, parseRoute, policyValue } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
@@ -67,6 +67,8 @@ export const SETTINGS = {
     note: 'natural-language policy for the tools and models of every session gusta starts, saved with its interpretation by gusta agents policy; a comma list means only those tools, in that order' },
   'agents-route': { default: '-', values: '-|<tools> switch:<1-100 or -> text:<digest>', accepts: (value) => value === '-' || parseRoute(value) !== null,
     note: 'interpretation of agents, written by the CLI (gusta agents policy --set); it routes only while its digest matches agents' },
+  'agents-models': { default: '-', values: '-|<tool>:<model>[,<tool>:<model>]', accepts: (value) => parseModels(value) !== null,
+    note: 'one model per tool for delegated sessions (loop units, work workers and reviewers, scouts, variants), in place of the model of a task run:; an explicit --model wins; - = no choice' },
   orchestrator: { default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
   // The hyper orchestrator serves every project on a machine, so its server reads these from the global file.
