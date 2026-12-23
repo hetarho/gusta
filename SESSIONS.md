@@ -125,6 +125,7 @@ gusta-kind: sessions
 - 261223 decided T106: HYPER-8: 점검 행에 없는 소유자 할 일(로그인 뒤 Git 연결 실패 명령)을 끝 화면 어디에 둘까 → Still to do 목록에 함께 둔다 (alt: 목록 밖에 따로 출력). 이유: 남은 소유자 할 일은 제목 하나 아래에 모은다
 - 261223 decided T107: 기기 글자 크기를 기본보다 작게 둔 경우의 터치 영역 → rem 토큰 그대로 함께 줄인다(기본 36 CSS px, 배율 0.85면 약 31px). 완료기준이 컨트롤 높이의 px 하한을 금지한다. HYPER-10의 36 CSS px는 기본 설정 기준으로 읽었다 (alt: 36px 하한을 두고 HYPER-10을 모든 설정에 적용)
 - 261223 decided T109: 작업 실행(run)이 입력 상자를 가릴 때 음성 모드를 어떻게 할지 → 음성 모드를 끈다. 듣는 중 표시 없이 마이크가 열려 있지 않게 한다(HYPER-12). 답을 기다리던 중이면 그 답은 읽지 않는다 (alt: 실행 띠 아래에 표시를 남김 / 듣기만 멈췄다가 다시 시작). 보내기 전 대기 문구는 눌러 취소한다는 말이 보이게 바꿨다
+- 261223 suggest T110: skills/gusta-hyper/references/screens.md says only colours and typefaces change through theme values; HYPER-19 and T110 add sizes: say colours, typefaces and sizes there so that the administrator does not refuse a size request
 
 ## unlanded
 | id | tag | branch | commit | at |
