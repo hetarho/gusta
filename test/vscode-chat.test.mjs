@@ -870,6 +870,141 @@ test('a working Yammy run keeps only bounded status, takes Stop and refuses mess
 
 const content = node => typeof node === 'string' ? node : [node.textContent, ...node.children.map(content)].filter(Boolean).join(' ')
 
+const plain = value => JSON.parse(JSON.stringify(value))
+const first = '00000000-0000-4000-8000-000000000001', second = '00000000-0000-4000-8000-000000000002'
+// A host whose CLI announces that it keeps messages waiting.
+async function waitingController() {
+  const c = controller()
+  await c.send('ready')
+  c.emit = event => c.handlers.at(-1)(event)
+  c.emit({ type: 'ready', provider: 'claude', waiting: true })
+  return c
+}
+
+test('during a turn the host sends a message, tracks the waiting ones and takes a withdraw', async () => {
+  const c = await waitingController()
+  c.emit({ type: 'start', text: 'question', speaker: 'claude' })
+  await c.send('submit', { text: 'and this' })
+  assert.deepEqual(c.sent.at(-1)[1], { type: 'send', text: 'and this' })
+  c.emit({ type: 'waiting', id: first, text: 'and this' })
+  c.emit({ type: 'waiting', id: second, text: 'then that' })
+  for (const bad of [{ id: 'x', text: 'no id' }, { id: first, text: 'x'.repeat(24001) }]) c.emit({ type: 'waiting', ...bad })
+  assert.deepEqual(c.current().waiting, [{ id: first, text: 'and this' }, { id: second, text: 'then that' }])
+  await c.send('withdraw', { id: 'unknown' })
+  await c.send('withdraw', { id: first, extra: '/private' })
+  assert.deepEqual(c.sent.at(-1)[1], { type: 'withdraw', id: first })
+  assert.equal(c.sent.length, 2)
+  await c.send('decision', { id: 'held', approve: true })
+  assert.equal(c.sent.length, 2)
+  c.emit({ type: 'waiting', id: first, withdrawn: true })
+  assert.deepEqual(c.current().waiting, [{ id: second, text: 'then that' }])
+  c.emit({ type: 'answer', text: 'answer' })
+  c.emit({ type: 'waiting', id: second, delivered: true })
+  c.emit({ type: 'start', text: 'then that', speaker: 'claude' })
+  assert.deepEqual(c.current().waiting, [])
+  assert.equal(c.current().messages.at(-1).text, 'then that')
+  c.emit({ type: 'waiting', id: first, text: 'left over' })
+  c.emit({ type: 'fatal', text: 'gone' })
+  assert.deepEqual(c.current().waiting, [])
+  c.chat.dispose()
+})
+
+test('during a run the host keeps the band across turns, takes messages and closes an unreadable run', async () => {
+  const c = await waitingController()
+  c.emit({ type: 'run', state: 'working', status: working })
+  await c.send('dismissRun')
+  assert.equal(c.sent.length, 0)
+  await c.send('submit', { text: 'how is it going?' })
+  assert.deepEqual(c.sent.at(-1)[1], { type: 'send', text: 'how is it going?' })
+  c.emit({ type: 'start', text: 'how is it going?', speaker: 'claude' })
+  assert.deepEqual(c.current().run, { state: 'working', status: working })
+  c.emit({ type: 'answer', text: 'still working', approval: { id: 'held' } })
+  await c.send('decision', { id: 'held', approve: false })
+  assert.deepEqual(c.sent.at(-1)[1], { type: 'decision', id: 'held', approve: false })
+  c.emit({ type: 'run', state: 'working', unreadable: { reason: 'EACCES', path: '/private' } })
+  assert.deepEqual(c.current().run, { state: 'working', status: null, unreadable: { reason: 'EACCES' } })
+  await c.send('dismissRun')
+  assert.deepEqual(c.sent.at(-1)[1], { type: 'dismissRun' })
+  c.emit({ type: 'run', state: 'working', status: working, stopFailed: true })
+  assert.equal(c.current().run.stopFailed, true)
+  c.emit({ type: 'run', state: 'dismissed' })
+  assert.equal(c.current().run, null)
+  c.chat.dispose()
+})
+
+test('where messages can wait, the composer sends during a turn beside Stop and shows each one with Withdraw', () => {
+  const view = composer(), { $ } = view
+  const turn = { canWait: true, active: true, messages: [{ who: 'user', text: 'question' }], partial: '' }
+  view.render(turn)
+  assert.deepEqual([$('#composer').hidden, $('#stop').hidden, $('#submit').disabled], [false, false, true])
+  $('#stop').onclick()
+  assert.equal(view.sent.at(-1).type, 'interrupt')
+  view.type('and this')
+  assert.deepEqual([$('#submit').disabled, $('#submit').title], [false, 'Send (Enter)'])
+  $('#submit').click()
+  assert.deepEqual(view.requests(), ['and this'])
+  assert.equal(view.input.value, '')
+
+  view.render({ ...turn, waiting: [{ id: first, text: 'and this' }] })
+  const rows = $('#queued').children
+  assert.equal(rows.length, 1)
+  assert.match(content(rows[0]), /^and this Waiting Withdraw$/)
+  rows[0].children[1].children[1].click()
+  assert.deepEqual(plain(view.sent.at(-1)), { type: 'withdraw', generation: 1, id: first })
+  view.render({ ...turn, waiting: [] })
+  assert.equal($('#queued').children.length, 0)
+
+  // What the engine cannot hold stays in the composer with the reason.
+  view.type('/clear')
+  view.enter()
+  assert.deepEqual([view.input.value, view.requests().length], ['/clear', 1])
+  assert.match($('#notice').textContent, /Commands cannot wait/)
+  view.render({ ...turn, waiting: [{ id: second, text: 'x'.repeat(23999) }] })
+  view.type('too long')
+  view.enter()
+  assert.deepEqual([view.input.value, view.requests().length], ['too long', 1])
+  assert.match($('#notice').textContent, /in total/)
+
+  view.render({ canWait: true, active: false })
+  assert.equal($('#stop').hidden, true)
+})
+
+test('where messages can wait, the run band stands above the composer and offers Close for an unreadable run', () => {
+  const view = composer(), { $ } = view
+  view.render({ canWait: true, run: { state: 'working', status: working } })
+  assert.deepEqual([$('#composer').hidden, $('#runBand').hidden, $('#runClose').hidden], [false, false, true])
+  view.type('how is it going?')
+  view.enter()
+  assert.deepEqual(view.requests(), ['how is it going?'])
+  view.render({ canWait: true, run: { state: 'working', status: null, unreadable: { reason: 'EACCES' } } })
+  assert.deepEqual([$('#runStatus').textContent, $('#runClose').hidden], ['Yammy · EACCES', false])
+  $('#runClose').onclick()
+  assert.deepEqual(plain(view.sent.at(-1)), { type: 'dismissRun', generation: 1 })
+  view.render({ canWait: true, run: { state: 'working', status: working, stopFailed: true } })
+  assert.equal($('#runClose').hidden, false)
+  view.render({ canWait: true, run: { state: 'working', status: working }, approval: { id: 'held', preview: 'plan' } })
+  assert.deepEqual([$('#approval').hidden, $('#runBand').hidden], [false, false])
+})
+
+test('without the waiting capability a turn keeps the single send and Stop button', async () => {
+  const c = controller()
+  await c.send('ready')
+  c.handlers[0]({ type: 'start', text: 'question', speaker: 'claude' })
+  c.handlers[0]({ type: 'waiting', id: first, text: 'ignored' })
+  await c.send('submit', { text: 'more' })
+  assert.deepEqual([c.sent.length, c.current().waiting], [0, []])
+  c.chat.dispose()
+
+  const view = composer(), { $ } = view
+  view.render({ active: true, partial: '' })
+  view.type('more')
+  view.enter()
+  assert.deepEqual(view.requests(), [])
+  assert.deepEqual([$('#stop').hidden, $('#submit').disabled, $('#submit').title], [true, false, 'Stop (Esc)'])
+  $('#submit').click()
+  assert.equal(view.sent.at(-1).type, 'interrupt')
+})
+
 test('the run band replaces the composer and the summary card follows, also after a view reload', () => {
   const view = composer(), { $ } = view
   const run = { state: 'working', status: working }

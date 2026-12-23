@@ -38,7 +38,7 @@ function hint(text) {
 function canRunYammy() {
   return localTool(state.provider) && ['acceptEdits', 'bypass'].includes(state.access)
 }
-// While a Yammy run this chat started works, Chat takes no message.
+// A Yammy run this chat started. With an older CLI, Chat takes no message while it works.
 const runWorking = () => state.run?.state === 'working'
 function needsCoordinator() {
   return !state.provider || localTool(state.provider) && state.defaultAccess && !state.access
@@ -48,14 +48,20 @@ function clock(deadline) {
   const date = new Date(deadline ?? NaN)
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(state.language === 'ko' ? 'ko' : 'en', { hour: '2-digit', minute: '2-digit' })
 }
-// The band stands where the composer was. The card sums up an ended run under the last answer.
+// The band stands above the composer. The card sums up an ended run under the last answer.
 function showRun(offline) {
   const run = state.run
   $('#runBand').hidden = !runWorking() || offline
+  // A run that cannot be read or stopped must not hold the chat. Closing stops nothing (ARCH-13).
+  $('#runClose').hidden = !(runWorking() && (run.unreadable || run.stopFailed))
   if (runWorking()) {
-    const status = run.status, until = clock(status?.deadline)
-    const line = ['Yammy', ...status ? [until && t('until ' + until, until + '까지'), t('saved ' + status.saved, '저장 ' + status.saved),
-      t('held ' + status.held, '보류 ' + status.held), status.step] : [t('working', '실행 중')]].filter(Boolean).join(' · ')
+    const { status, unreadable } = run, until = clock(status?.deadline)
+    const words = unreadable ? [unreadable.reason || t('Unknown error', '알 수 없는 오류')]
+      : status ? [until && t('until ' + until, until + '까지'), t('saved ' + status.saved, '저장 ' + status.saved),
+        t('held ' + status.held, '보류 ' + status.held), status.step] : [t('working', '실행 중')]
+    const line = ['Yammy', ...words].filter(Boolean).join(' · ')
+    // A reason is read in full. The status stays on one line.
+    $('#runStatus').className = unreadable ? 'full' : ''
     if ($('#runStatus').textContent !== line) $('#runStatus').textContent = $('#runStatus').title = line
   }
   const card = $('#runSummary')
@@ -82,7 +88,38 @@ function showRun(offline) {
   actions.append(choices)
   card.append(element('p', t('Held: ' + held, '보류 ' + held + '개')), actions)
 }
+// Messages sent during a turn and not yet delivered, in the order sent.
+let queued = ''
+function showQueued() {
+  const list = state.waiting ?? []
+  // Redraw only for a changed list or language, so focus stays on its buttons.
+  const next = list.length ? state.language + JSON.stringify(list) : ''
+  if (queued === next) return
+  queued = next
+  const box = $('#queued')
+  box.replaceChildren()
+  for (const { id, text } of list) {
+    const row = element('article', null, 'mine queued')
+    const mark = element('div', null, 'row queuedMark')
+    const withdraw = element('button', t('Withdraw', '철회'))
+    withdraw.onclick = () => send('withdraw', { id })
+    mark.append(element('small', t('Waiting', '대기 중')), withdraw)
+    row.append(element('div', text), mark)
+    box.append(row)
+  }
+}
+// What the engine would refuse with a notice instead of keeping it waiting. Unsent, the draft and images stay.
+function cannotWait(text, images) {
+  const waiting = state.waiting ?? []
+  if (!state.canWait || !state.active && !waiting.length) return ''
+  if (images) return t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.')
+  if (text.startsWith('/')) return state.active ? t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.') : ''
+  return [...waiting.map(entry => entry.text), text].join('\n\n').length > 24000
+    ? t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.') : ''
+}
 function updateComposer() {
+  // An older CLI takes nothing during a turn: the send button is its Stop.
+  const stops = state.active && !state.canWait
   const busy = state.active || pending || state.connection !== 'ready'
   const yammy = mode === 'yammy'
   $('#yammy').ariaPressed = String(yammy)
@@ -99,11 +136,12 @@ function updateComposer() {
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
   const status = imageQueue ? t('Preparing images…', '이미지 준비 중…') : ''
   if ($('#imageStatus').textContent !== status) $('#imageStatus').textContent = status
-  $('#submit').disabled = !state.active && (busy || !!imageQueue || !yammy && !input.value.trim() && !attached.length)
+  $('#submit').disabled = !stops && (pending || state.connection !== 'ready' || !!imageQueue || !yammy && !input.value.trim() && !attached.length)
   const yammyAction = canRunYammy() ? t('Send to Yammy (Enter)', 'Yammy로 보내기 (Enter)') : t('Choose a coordinator', '조정자 선택')
-  $('#submit').title = state.active ? t('Stop (Esc)', '응답 중단 (Esc)') : yammy ? yammyAction : t('Send (Enter)', '보내기 (Enter)')
+  $('#submit').title = stops ? t('Stop (Esc)', '응답 중단 (Esc)') : yammy ? yammyAction : t('Send (Enter)', '보내기 (Enter)')
   $('#submit').setAttribute('aria-label', $('#submit').title)
-  $('#submit use').setAttribute('href', state.active ? '#square' : '#send')
+  $('#submit use').setAttribute('href', stops ? '#square' : '#send')
+  $('#stop').hidden = !(state.active && state.canWait)
   $('#share').hidden = busy || !state.provider || !state.canShare
 }
 // The waiting line names what the coordinator is doing and how long the turn has run.
@@ -382,6 +420,7 @@ function render(next) {
   setup.sync({ gate, reset, changed, keep })
   if (gate) {
     trackWaiting(false)
+    showQueued()
     $('#startup p').textContent = !state.trusted ? t('Trust this folder to use GUSTA.', '이 폴더를 신뢰하면 GUSTA를 사용할 수 있습니다.') : !state.folder ? t('Open a project folder to get started.', '대화할 프로젝트를 열어 주세요.') : t('Connecting to GUSTA…', 'GUSTA에 연결하는 중…')
     $('#action').hidden = !!state.trusted && !!state.folder
     $('#action').textContent = !state.trusted ? t('Manage Workspace Trust', '작업 영역 신뢰 관리') : state.multiple ? t('Choose project', '프로젝트 선택') : t('Open folder', '폴더 열기')
@@ -389,16 +428,17 @@ function render(next) {
   }
   pending = false
   const offline = state.connection === 'offline'
-  const running = runWorking()
-  $('#welcome').hidden = !!state.messages.length || !!state.active || offline || !!state.run
+  // With an older CLI a working run takes the composer's place.
+  const taken = runWorking() && !state.canWait
+  $('#welcome').hidden = !!state.messages.length || !!state.active || offline || !!state.run || !!state.waiting?.length
   showAgent($('#provider'), state, t('Coordinator', '조정자 선택'))
   // The coordinator button carries its access too: the picker changes both.
   if (localTool(state.provider) && state.access) $('#provider').title += ' · ' + modeName(state.access)
   $('#provider').setAttribute('aria-label', state.provider ? t('Choose a coordinator · ', '조정자 선택 · ') + $('#provider').title : t('Coordinator', '조정자 선택'))
-  if (offline || state.active || state.approval || running) $('#picker').close()
+  if (offline || state.active || state.approval || taken) $('#picker').close()
   $('#reconnect').hidden = !offline
-  $('#approval').hidden = !state.approval || running
-  $('#composer').hidden = !!state.approval || offline || running
+  $('#approval').hidden = !state.approval || taken
+  $('#composer').hidden = !!state.approval || offline || taken
   showRun(offline)
   const approval = state.approval
   if (approval && (changed || $('#approval').dataset.id !== approval.id)) {
@@ -414,6 +454,7 @@ function render(next) {
   $('#waiting strong').textContent = names[state.speaker] || 'GUSTA'
   $('#waiting .partial').textContent = state.partial
   trackWaiting(state.active, state.elapsed)
+  showQueued()
   updateComposer()
   if (stick) scrollEnd()
   if ((done || reset || !changed && state.connection === 'ready' && !state.messages.length) && !$('#chat').hidden && !$('#picker').open) input.focus()
@@ -421,8 +462,9 @@ function render(next) {
 
 function submit(text, fromInput = false, expectedDecision) {
   text = text.trim()
-  if (state.active || state.approval || pending || state.connection !== 'ready') return
-  if (runWorking()) {
+  // A server that keeps messages waiting takes the composer's message during a turn (ARCH-13).
+  if (state.active && !(state.canWait && fromInput) || state.approval || pending || state.connection !== 'ready') return
+  if (runWorking() && !state.canWait) {
     // A request from another tab waits in the composer until the run ends.
     if (!fromInput && text) restoreDraft(text)
     return hint(t('Yammy is still working. Wait for it to end or stop it.', 'Yammy가 실행 중입니다. 끝날 때까지 기다리거나 중단하세요.'))
@@ -440,6 +482,8 @@ function submit(text, fromInput = false, expectedDecision) {
   }
   if (!text && !images.length) return
   if (text.length > 24000) return hint(t('Messages can contain up to 24,000 characters.', '한 번에 24,000자까지 보낼 수 있습니다.'))
+  const refusal = cannotWait(text, images.length)
+  if (refusal) return hint(refusal)
   if (!text.startsWith('/') && needsCoordinator()) {
     $('#provider').click()
     return
@@ -511,9 +555,11 @@ $('#openBoard').onclick = () => panel.openTasks()
 for (const button of $$('[data-send]')) button.onclick = () => submit(button.dataset.send)
 $('#share').onclick = () => submit('/share ' + t('Summarize this result and suggest next steps.', '이 결과를 요약하고 다음 단계를 추천해 줘'))
 $('#runStop').onclick = () => send('stopRun')
+$('#runClose').onclick = () => send('dismissRun')
+$('#stop').onclick = () => send('interrupt')
 $('#approve').onclick = () => send('decision', { id: state.approval?.id, approve: true })
 $('#reject').onclick = () => send('decision', { id: state.approval?.id, approve: false })
-$('#submit').onclick = () => state.active ? send('interrupt') : submit(input.value, true)
+$('#submit').onclick = () => state.active && !state.canWait ? send('interrupt') : submit(input.value, true)
 input.oninput = () => { recalled = -1; hint(''); updateComposer() }
 // Paste or drop images as in the agent CLIs. They go with the next message.
 const imageFiles = list => [...(list ?? [])].filter(file => file.type.startsWith('image/'))

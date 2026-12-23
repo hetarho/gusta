@@ -32,12 +32,14 @@ function setupInfo(value, policyLength) {
 }
 
 // The Yammy run of this chat: the band's status while it works, then the card's result.
-function runInfo({ state, status, summary }) {
+function runInfo({ state, status, summary, unreadable, stopFailed }) {
   const short = text => typeof text === 'string' && text.length <= 200
   const count = number => Number.isSafeInteger(number) && number >= 0
   if (state === 'working') {
     const { deadline, saved, held, step } = status ?? {}
-    return { state, status: count(saved) && count(held) && short(step) ? { deadline: short(deadline) ? deadline : null, saved, held, step } : null }
+    return { state, status: count(saved) && count(held) && short(step) ? { deadline: short(deadline) ? deadline : null, saved, held, step } : null,
+      ...(unreadable ? { unreadable: { reason: short(unreadable.reason) ? unreadable.reason : '' } } : {}),
+      ...(stopFailed === true ? { stopFailed } : {}) }
   }
   if (state !== 'ended') return null
   const list = value => Array.isArray(value) ? value : []
@@ -63,7 +65,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   const folders = () => workspace.workspaceFolders ?? []
   let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
-    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, suggestion: null, run: null, cli: null })
+    provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, suggestion: null, run: null, cli: null,
+    canWait: false, waiting: [] })
   let state = blank()
   let updatedAt = 0
   // The last request a coordinator received: a suggestion belongs to it.
@@ -124,6 +127,9 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
           Number.isSafeInteger(event.images.bytes) && event.images.bytes > 0 && event.images.bytes <= 600 * 1024
           ? { count: event.images.count, bytes: event.images.bytes } : null
         state.project = event.name
+        // Waiting messages live in the engine: a new one holds none.
+        state.canWait = event.waiting === true
+        state.waiting = []
         break
       case 'history': {
         if (!state.history || event.conversation !== state.conversation || !Array.isArray(event.conversations)) return
@@ -158,7 +164,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.activity = ''
         state.snapshot = null
         state.suggestion = null
-        state.run = null
+        // A server that keeps messages waiting also takes them during a run: that band stays.
+        if (!state.canWait || state.run?.state !== 'working') state.run = null
         asked = event.speaker ? event.text : ''
         state.startedAt = updatedAt = Date.now()
         if (state.approval && ['/approve', '/cancel'].includes(event.text)) {
@@ -170,7 +177,22 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         } else append('user', event.text)
         state.approval = null
         break
+      // With `text` a message starts to wait. Then it is withdrawn or delivered.
+      case 'waiting': {
+        const { id, text, withdrawn, delivered } = event
+        if (!state.canWait || !uuid(id)) return
+        const others = state.waiting.filter(entry => entry.id !== id)
+        if (withdrawn === true || delivered === true) state.waiting = others
+        else if (typeof text === 'string' && text && text.length <= 24000) state.waiting = [...others, { id, text }]
+        else return
+        break
+      }
       case 'run': {
+        // The owner closed the band of a run that could not be read or stopped.
+        if (event.state === 'dismissed') {
+          state.run = null
+          break
+        }
         const run = runInfo(event)
         if (!run) return
         state.run = run
@@ -217,6 +239,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.approval = null
         state.canShare = false
         state.run = null
+        state.waiting = []
         state.error = event.text
         state.cli = event.cli ?? null
         break
@@ -340,7 +363,9 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (message.type === 'interrupt' && state.active) channel.send({ type: 'interrupt' })
     const running = state.run?.state === 'working'
     if (message.type === 'stopRun' && running) channel.send({ type: 'stopRun' })
-    if (state.active) return
+    if (message.type === 'dismissRun' && running && (state.run.unreadable || state.run.stopFailed)) channel.send({ type: 'dismissRun' })
+    if (message.type === 'withdraw' && state.waiting.some(entry => entry.id === message.id)) channel.send({ type: 'withdraw', id: message.id })
+    if (state.active && !(state.canWait && message.type === 'submit')) return
     if (['setup', 'saveSetup'].includes(message.type)) {
       const { type, request, yammyLevel, global } = message
       if (!state.setup || !Number.isSafeInteger(request)) return
@@ -348,8 +373,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       if (typeof yammyLevel !== 'string' || yammyLevel.length > 40 || typeof global !== 'boolean') return
       return channel.send({ type, request, yammyLevel, global })
     }
-    // Nothing reaches the coordinator while its Yammy run works. The render releases the view.
-    if (running && ['submit', 'decision'].includes(message.type)) return render()
+    // An older CLI takes nothing while its Yammy run works. The render releases the view.
+    if (running && !state.canWait && ['submit', 'decision'].includes(message.type)) return render()
     if (message.type === 'submit' && typeof message.text === 'string' && message.text.length <= 24000) {
       const key = message.expectedDecision
       if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))) return

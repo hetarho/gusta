@@ -106,6 +106,7 @@
         <small><span class="activity" role="status">Waiting for a response…</span><span class="elapsed" aria-hidden="true"></span></small>
         <div id="turnQuiet" hidden></div>
       </div>
+      <div id="queued" aria-label="Waiting messages" data-ko-label="대기 중인 메시지"></div>
     </section>
     <div id="notice" role="alert" hidden></div>
     <button id="offlineInstall" data-ko="CLI 전역 설치" hidden>Install global CLI</button><button id="reconnect" class="primary" hidden data-ko="새로 연결">Reconnect</button>
@@ -116,6 +117,7 @@
     </section>
     <section id="runBand" aria-label="Yammy run" data-ko-label="Yammy 실행" hidden>
       <p id="runStatus" role="status"></p>
+      <button id="runClose" data-ko="닫기" hidden>Close</button>
       <button id="runStop" data-ko="중단">Stop</button>
     </section>
     <section id="composer">
@@ -131,6 +133,7 @@
         <div class="row tools">
           <button id="provider" aria-haspopup="dialog" aria-label="Choose a coordinator" data-ko-label="조정자 선택"></button>
           <button id="yammy" title="Find improvements with Yammy" data-ko-title="Yammy로 개선안 찾기" aria-pressed="false" aria-controls="yammyInfo"><svg aria-hidden="true"><use href="#spark"/></svg>Yammy</button>
+          <button id="stop" title="Stop (Esc)" data-ko-title="응답 중단 (Esc)" aria-label="Stop (Esc)" data-ko-label="응답 중단 (Esc)" hidden><svg><use href="#square"/></svg></button>
           <button id="submit" class="primary" title="Send (Enter)" data-ko-title="보내기 (Enter)" aria-label="Send" data-ko-label="보내기"><svg><use href="#send"/></svg></button>
         </div>
       </div>

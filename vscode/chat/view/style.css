@@ -121,6 +121,13 @@ button.chip:not(:disabled):hover {color:var(--accent);background:var(--hover);bo
 #submit:disabled {background:var(--hover);color:var(--dim);opacity:1}
 #submit svg {width:17px;height:17px}
 #submit:has([href="#square"]) {background:var(--vscode-errorForeground);color:var(--surface)}
+/* Where a message can wait, Stop stands beside send during a turn. */
+#stop {margin-left:auto;padding:4px;min-width:29px;border-radius:9px;background:var(--vscode-errorForeground);color:var(--surface)}
+#stop:not(:disabled):hover {background:color-mix(in srgb,var(--vscode-errorForeground) 85%,var(--text));color:var(--surface)}
+#stop:not([hidden])+#submit {margin-left:0}
+/* A message sent during a turn waits under the answer. */
+article.queued {opacity:.75}
+.queuedMark {justify-content:flex-end;color:var(--dim)}
 @media(max-width:250px){.tools button {padding:3px}#provider {gap:2px}}
 #share {font-size:.9em;padding:5px;margin:0 0 5px;color:var(--vscode-textLink-foreground);white-space:normal}
 .hint {justify-content:space-between;padding-right:4px}
@@ -251,10 +258,11 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #suggestion .row,#runSummary .row {justify-content:flex-end;flex-wrap:wrap}
 #suggestion .row button,#runSummary .row button {white-space:normal}
 #runSummary ul {margin:0;padding-left:20px}
-/* A working Yammy run takes the composer's place. */
+/* A working Yammy run. */
 #runBand {display:flex;align-items:center;gap:8px;margin:6px 10px 10px;padding:8px 8px 8px 12px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:14px;background:var(--tint)}
 #runStatus {flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text);font-variant-numeric:tabular-nums}
-#runStop {flex:none;border-color:var(--line);background:var(--surface)}
+#runStatus.full {white-space:normal}
+#runStop,#runClose {flex:none;border-color:var(--line);background:var(--surface)}
 #picker:has([aria-invalid=true]) #pickHint {color:var(--vscode-errorForeground)}
 #board .planReports {padding:1px 10px 9px;border:1px solid var(--line);border-radius:10px;margin:8px 0 12px}
 #board summary {cursor:pointer;padding:8px 0 0;font-weight:600}
