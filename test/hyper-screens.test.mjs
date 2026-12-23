@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { CATALOG, SCREEN, validateDefinition, validateTheme } from '../src/hyper-screens.mjs'
+
+const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+
+// Uses every catalog part and every kind of value.
+const screen = () => ({
+  format: 1,
+  catalog: 1,
+  id: 'my-day',
+  title: 'My day',
+  data: { title: 'Today', groups: [{ name: 'Home', tasks: ['water', 'cook'] }, { name: 'Work', tasks: [] }], 'a/b': 3 },
+  parts: [
+    { id: 'root', part: 'column', children: ['head', 'line', 'rooms', 'groups', 'bar'] },
+    { id: 'head', part: 'heading', text: { path: '/title' } },
+    { id: 'line', part: 'divider' },
+    { id: 'rooms', part: 'list', items: { source: 'rooms', path: '' }, child: 'room' },
+    { id: 'room', part: 'card', children: ['room-name', 'room-state'] },
+    { id: 'room-name', part: 'text', text: { item: '/name' }, tone: 'muted' },
+    { id: 'room-state', part: 'badge', text: { item: '/state' }, tone: 'accent' },
+    { id: 'groups', part: 'list', items: { path: '/groups' }, child: 'tasks' },
+    { id: 'tasks', part: 'list', items: { item: '/tasks' }, child: 'task' },
+    { id: 'task', part: 'text', text: { item: '' } },
+    { id: 'bar', part: 'row', children: ['first', 'count', 'ask', 'open'] },
+    { id: 'first', part: 'text', text: { source: 'rooms', path: '/3/status' } },
+    { id: 'count', part: 'text', text: { path: '/a~1b' } },
+    { id: 'ask', part: 'button', label: 'Plan', action: 'plan' },
+    { id: 'open', part: 'link', label: 'Room', target: 'room:0a1b2c3d4e5f' },
+  ],
+  actions: { plan: { request: 'Plan my day' } },
+})
+const changed = change => { const definition = screen(); change(definition, id => definition.parts.find(part => part.id === id)); return definition }
+const found = change => validateDefinition(changed(change)).missing.map(({ kind, name, where }) => [kind, name, where])
+const refuses = (cases) => { for (const [change, ...expected] of cases) assert.deepEqual(found(change), expected, String(change)) }
+
+test('a definition made of catalog parts, sources and actions passes', () => {
+  assert.deepEqual(validateDefinition(screen()), { ok: true, missing: [] })
+  assert.deepEqual(new Set(screen().parts.map(({ part }) => part)), new Set(Object.keys(CATALOG.parts)))
+  for (const target of ['lobby', 'accounts', 'settings', 'screen:my-week']) assert.deepEqual(found((_, part) => { part('open').target = target }), [])
+})
+
+test('what the catalog lacks is named with its place', () => {
+  refuses([
+    [(_, part) => { part('line').part = 'chart' }, ['part', 'chart', '/parts/2/part']],
+    [(_, part) => { part('line').part = 'constructor' }, ['part', 'constructor', '/parts/2/part']],
+    [(_, part) => { part('line').color = 'red' }, ['property', 'color', '/parts/2/color']],
+    [(_, part) => { delete part('ask').label }, ['property', 'label', '/parts/13/label']],
+    [(_, part) => { part('room-name').tone = 'loud' }, ['value', 'loud', '/parts/5/tone']],
+    [(_, part) => { part('rooms').items.source = 'mail' }, ['source', 'mail', '/parts/3/items/source']],
+    [(_, part) => { part('room-name').text.item = '/secret' }, ['path', '/secret', '/parts/5/text/item']],
+    [(_, part) => { part('first').text.path = '/3/secret' }, ['path', '/3/secret', '/parts/11/text/path']],
+    [(_, part) => { part('head').text = { path: '/groups/length' } }, ['path', '/groups/length', '/parts/1/text/path']],
+    [(_, part) => { part('head').text = { path: '/groups' } }, ['value', '{"path":"/groups"}', '/parts/1/text']],
+    [(_, part) => { part('head').text = { item: '/name' } }, ['path', '/name', '/parts/1/text/item']],
+    [(_, part) => { part('groups').items = { path: '/title' } }, ['value', '{"path":"/title"}', '/parts/7/items']],
+    [(_, part) => { part('ask').action = 'toString' }, ['action', 'toString', '/parts/13/action']],
+    [definition => { definition.format = 2 }, ['format', '2', '/format']],
+    [definition => { definition.catalog = 2 }, ['catalog', '2', '/catalog']],
+    [definition => { delete definition.format }, ['format', 'undefined', '/format']],
+    [definition => { definition.title = '' }, ['value', '', '/title']],
+    [definition => { definition.id = 'My Day' }, ['id', 'My Day', '/id']],
+  ])
+  for (const id of ['pair', 'home', 'lobby', 'room', 'accounts', 'settings']) assert.deepEqual(found(definition => { definition.id = id }), [['id', id, '/id']])
+  for (const value of [null, [], 'text', 1]) assert.equal(validateDefinition(value).ok, false)
+})
+
+test('a definition carries no code and no address', () => {
+  refuses([
+    [(_, part) => { part('ask').onClick = 'run()' }, ['property', 'onClick', '/parts/13/onClick']],
+    [(_, part) => { part('head').text.url = 'https://example.com' }, ['property', 'url', '/parts/1/text/url']],
+    [definition => { definition.script = 'run()' }, ['property', 'script', '/script']],
+    [definition => { definition.actions.plan.route = '/api/rooms' }, ['property', 'route', '/actions/plan/route']],
+    [definition => { definition.actions.plan.request = { path: '/title' } }, ['value', '{"path":"/title"}', '/actions/plan/request']],
+    [(_, part) => { part('open').target = 'https://example.com' }, ['target', 'https://example.com', '/parts/14/target']],
+    [(_, part) => { part('open').target = 'room:../settings' }, ['target', 'room:../settings', '/parts/14/target']],
+    [(_, part) => { part('open').target = { path: '/title' } }, ['target', '{"path":"/title"}', '/parts/14/target']],
+    [(_, part) => { part('open').label = '<script>run()</script>' }, ['text', '<script>run()</script>', '/parts/14/label']],
+    [definition => { definition.data.groups[0].tasks[0] = 'a < STYLE >b' }, ['text', 'a < STYLE >b', '/data/groups/0/tasks/0']],
+  ])
+})
+
+test('the parts form one tree within the limits', () => {
+  const chain = length => Array.from({ length }, (_, at) => ({ id: at ? `p${at}` : 'root', part: 'column', children: at < length - 1 ? [`p${at + 1}`] : [] }))
+  const wide = length => [{ id: 'root', part: 'column', children: Array.from({ length: length - 1 }, (_, at) => `p${at}`) }, ...Array.from({ length: length - 1 }, (_, at) => ({ id: `p${at}`, part: 'divider' }))]
+  refuses([
+    [(_, part) => { part('root').id = 'top' }, ['part', 'root', '/parts'], ...screen().parts.map(({ id }, at) => ['unreachable', id === 'root' ? 'top' : id, `/parts/${at}`])],
+    [definition => { definition.parts.push({ id: 'line', part: 'divider' }) }, ['id', 'line', '/parts/15/id']],
+    [(_, part) => { part('bar').children.push('gone') }, ['child', 'gone', '/parts/10/children/4']],
+    [(_, part) => { part('bar').children.push('root') }, ['cycle', 'root', '/parts/10/children/4']],
+    [(_, part) => { part('bar').children.push('line') }, ['child', 'line', '/parts/10/children/4']],
+    [definition => { definition.parts.push({ id: 'alone', part: 'divider' }) }, ['unreachable', 'alone', '/parts/15']],
+    [definition => { definition.parts = [] }, ['part', 'root', '/parts']],
+    [definition => { definition.parts = chain(SCREEN.maxDepth) }],
+    [definition => { definition.parts = chain(SCREEN.maxDepth + 1) }, ['limit', 'maxDepth', `/parts/${SCREEN.maxDepth}`]],
+    [definition => { definition.parts = wide(SCREEN.maxParts) }],
+    [definition => { definition.parts = wide(SCREEN.maxParts + 1) }, ['limit', 'maxParts', '/parts']],
+    [definition => { definition.actions.plan.request = 'x'.repeat(SCREEN.requestChars) }],
+    [definition => { definition.actions.plan.request = 'x'.repeat(SCREEN.requestChars + 1) }, ['limit', 'requestChars', '/actions/plan/request']],
+    [definition => { definition.data.groups = Array(SCREEN.listItems + 1).fill({ tasks: [] }) }, ['limit', 'listItems', '/parts/7/items']],
+    [definition => { definition.data.long = 'x'.repeat(SCREEN.maxBytes) }, ['limit', 'maxBytes', '']],
+  ])
+  assert.deepEqual([SCREEN.maxParts, SCREEN.maxBytes, SCREEN.maxDepth, SCREEN.requestChars], [200, 65536, 12, 1000])
+  // Deeper than the call stack.
+  assert.equal(validateDefinition({ ...screen(), data: JSON.parse('['.repeat(30000) + ']'.repeat(30000)) }).ok, false)
+})
+
+test('the catalog holds the tokens, defaults and typefaces of the client\'s theme file', async () => {
+  const theme = await readFile(new URL('../hyper/src/theme.css', import.meta.url), 'utf8')
+  const block = theme.match(/@theme \{([^}]*)\}/)[1]
+  const tokens = [...block.matchAll(/--((?:color|font)-[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
+  assert.ok(tokens.length)
+  assert.deepEqual(CATALOG.themeTokens.map(token => [token.name, token.default]), tokens)
+  assert.deepEqual(validateTheme(Object.fromEntries(tokens)), { ok: true, errors: [], warnings: [] })
+})
+
+test('theme values are the client\'s tokens with a colour or a known typeface stack', () => {
+  assert.deepEqual(validateTheme({}), { ok: true, errors: [], warnings: [] })
+  for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
+  for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 3 / 2)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
+  for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
+  for (const stack of ['', 'Papyrus', '"SF Mono', 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
+  for (const token of ['text-body', '--color-ink', 'color-new', '__proto__']) {
+    assert.deepEqual(validateTheme(JSON.parse(`{"${token}":"#000"}`)).errors.map(({ kind, name, where }) => [kind, name, where]), [['token', token, `/values/${token}`]])
+  }
+  assert.equal(validateTheme(undefined).ok, false)
+})
+
+test('text that is hard to read passes with a warning', () => {
+  const pairs = values => { const { ok, warnings } = validateTheme(values); assert.equal(ok, true); return warnings.map(({ text, surface }) => `${text} on ${surface}`) }
+  assert.deepEqual(pairs({ 'color-ink': '#444' }), ['color-canvas', 'color-panel', 'color-raised'].map(surface => `color-ink on ${surface}`))
+  assert.deepEqual(pairs({ 'color-on-accent': '#fff' }), ['color-on-accent on color-accent'])
+  // #767676 on white is 4.54:1 and #777 is 4.48:1.
+  assert.deepEqual(pairs({ 'color-accent': '#767676', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), [])
+  assert.deepEqual(pairs({ 'color-accent': '#777', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), ['color-on-accent on color-accent'])
+  // Nearly see-through text is as dark as its surface.
+  assert.equal(pairs({ 'color-ink': 'rgb(255 255 255 / 0.1)' }).length, 3)
+})
+
+test('gusta hyper screens check prints ok or the missing list per file and exits 1 on a refusal', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-screens-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = async (name, content) => { await writeFile(path.join(dir, name), typeof content === 'string' ? content : JSON.stringify(content)); return name }
+  const run = (...args) => new Promise(resolve => execFile(process.execPath, [CLI, 'hyper', 'screens', ...args], { cwd: dir }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })))
+
+  const good = await file('good.json', screen())
+  const theme = await file('theme.json', { format: 1, values: { 'color-on-accent': '#fff' } })
+  const passed = await run('check', good, theme)
+  assert.deepEqual([passed.code, passed.stderr], [0, ''])
+  assert.match(passed.stdout, /^ok {2}good\.json\nok {2}theme\.json\n {2}- warning: color-on-accent on color-accent has a contrast of 1\.\d\d:1, below 4\.5:1\n$/)
+
+  const bad = await file('bad.json', changed((_, part) => { part('line').part = 'chart' }))
+  const badTheme = await file('bad-theme.json', { format: 2, values: { 'color-new': '#000' } })
+  const refused = await run('check', bad, good, badTheme, await file('broken.json', '{'), 'absent.json')
+  assert.equal(refused.code, 1)
+  assert.match(refused.stdout, /^refused {2}bad\.json\n {2}- part "chart" at \/parts\/2\/part: expected one of: column, .*\nok {2}good\.json\nrefused {2}bad-theme\.json\n {2}- format "2" at \/format: .*\n {2}- token "color-new" at \/values\/color-new: .*\nrefused {2}broken\.json\n {2}- file "JSON": .*\nrefused {2}absent\.json\n {2}- file "ENOENT": .*\n$/)
+  assert.equal((await run('check')).code, 1)
+})

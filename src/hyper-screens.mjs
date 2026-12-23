@@ -1,0 +1,334 @@
+// Checks the owner's screen definitions and theme values against the catalog the web client draws from.
+import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+import { SkillPackageError } from './errors.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
+
+/**
+ * @typedef {{kind: string, name: string, where: string, expected: string}} Missing
+ *   `where` is a JSON pointer into the checked file. `expected` says what would pass.
+ */
+
+export const CATALOG = JSON.parse(readFileSync(new URL('./hyper-catalog.json', import.meta.url), 'utf8'))
+// The client reads the same limits from the catalog. The root is depth 1.
+export const SCREEN = Object.freeze({ ...CATALOG.limits })
+
+const THEME_FORMAT = 1
+const MIN_CONTRAST = 4.5
+const BUILT_IN = ['pair', 'home', 'lobby', 'room', 'accounts', 'settings']
+const KEBAB = '[a-z0-9]+(?:-[a-z0-9]+)*'
+const BINDINGS = '{"path"}, {"source", "path"} or, inside a list, {"item"}'
+// The list around a part could not be read, or the part is in no tree: its item values cannot be checked.
+const UNKNOWN = Symbol('unknown items')
+
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isText = value => typeof value === 'string' && value.trim() !== ''
+const segment = key => `/${String(key).replaceAll('~', '~0').replaceAll('/', '~1')}`
+// These texts reach a terminal and the lobby.
+const clip = value => {
+  const text = (typeof value === 'string' ? value : JSON.stringify(value) ?? String(value)).replace(/\p{C}/gu, ' ')
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text
+}
+
+function collector() {
+  const missing = []
+  const add = (kind, name, where, expected) => { missing.push({ kind, name: clip(name), where: clip(where), expected }) }
+  const fields = (object, known, where) => {
+    for (const key of Object.keys(object)) if (!known.includes(key)) add('property', key, where + segment(key), known.length ? `one of: ${known.join(', ')}` : 'no property')
+  }
+  return { missing, add, fields }
+}
+
+// RFC 6901. undefined = nothing there.
+function lookUp(document, pointer) {
+  if (typeof pointer !== 'string' || (pointer !== '' && pointer[0] !== '/')) return undefined
+  let value = document
+  for (const raw of pointer.split('/').slice(1)) {
+    const key = raw.replaceAll('~1', '/').replaceAll('~0', '~')
+    if (Array.isArray(value) ? !/^(0|[1-9]\d*)$/.test(key) : !isObject(value)) return undefined
+    if (!Object.hasOwn(value, key)) return undefined
+    value = value[key]
+  }
+  return value
+}
+
+// Iterative: a small file can nest deeper than the call stack.
+function checkStrings(definition, add) {
+  const block = /<[\s/]*(script|style)\b/i
+  const open = [[definition, '']]
+  while (open.length) {
+    const [value, where] = open.pop()
+    if (typeof value === 'string') {
+      if (block.test(value)) add('text', value, where, 'text without a script or style block')
+    } else if (value !== null && typeof value === 'object') {
+      for (const [key, inner] of Object.entries(value)) {
+        if (block.test(key)) add('text', key, where, 'a name without a script or style block')
+        open.push([inner, where + segment(key)])
+      }
+    }
+  }
+}
+
+function jsonBytes(value) {
+  try { return Buffer.byteLength(JSON.stringify(value)) }
+  catch { return Infinity } // Nested too deep to write.
+}
+
+/** @returns {{ok: boolean, missing: Missing[]}} */
+export function validateDefinition(definition, catalog = CATALOG) {
+  const { missing, add, fields } = collector()
+  const done = () => ({ ok: missing.length === 0, missing })
+  const { limits } = catalog
+  if (!isObject(definition)) {
+    add('format', definition, '', 'a JSON object')
+    return done()
+  }
+  if (jsonBytes(definition) > limits.maxBytes) {
+    add('limit', 'maxBytes', '', `at most ${limits.maxBytes} bytes`)
+    return done()
+  }
+  fields(definition, ['format', 'catalog', 'id', 'title', 'data', 'parts', 'actions'], '')
+  checkStrings(definition, add)
+  // An older version stays valid: the catalog only grows, and an upgrade migrates what it cannot keep.
+  for (const key of ['format', 'catalog']) {
+    const version = definition[key]
+    if (!Number.isInteger(version) || version < 1 || version > catalog[key]) add(key, version, `/${key}`, `a version from 1 to ${catalog[key]}`)
+  }
+  const { id, title, data = {}, actions = {}, parts } = definition
+  if (typeof id !== 'string' || !new RegExp(`^${KEBAB}$`).test(id)) add('id', id, '/id', 'a kebab-case id')
+  else if (BUILT_IN.includes(id)) add('id', id, '/id', 'an id that is not a built-in screen')
+  if (!isText(title)) add('value', title, '/title', 'a text')
+  if (!isObject(data)) add('value', data, '/data', 'an object')
+  checkActions(actions, { add, fields, limits })
+  if (!Array.isArray(parts) || !parts.length) {
+    add('part', 'root', '/parts', 'a list of parts, one of them with the id root')
+    return done()
+  }
+  if (parts.length > limits.maxParts) add('limit', 'maxParts', '/parts', `at most ${limits.maxParts} parts`)
+  checkTree(parts, { add, checkPart: partChecker({ catalog, data, actions, add, fields }), limits })
+  return done()
+}
+
+function checkActions(actions, { add, fields, limits }) {
+  if (!isObject(actions)) return add('value', actions, '/actions', 'an object')
+  for (const [name, action] of Object.entries(actions)) {
+    const where = `/actions${segment(name)}`
+    if (!isObject(action)) { add('action', name, where, 'an object with a request text'); continue }
+    fields(action, ['request'], where)
+    if (!isText(action.request)) add('value', action.request, `${where}/request`, 'a request text')
+    else if (action.request.length > limits.requestChars) add('limit', 'requestChars', `${where}/request`, `at most ${limits.requestChars} characters`)
+  }
+}
+
+// Every part is used in exactly one place. A shared part would let a small file draw without bound.
+function checkTree(parts, { add, checkPart, limits }) {
+  const byId = new Map()
+  parts.forEach((part, index) => {
+    const where = `/parts/${index}`
+    if (!isObject(part)) add('part', part, where, 'an object with an id and a part')
+    else if (!isText(part.id)) add('id', part.id, `${where}/id`, 'an id')
+    else if (byId.has(part.id)) add('id', part.id, `${where}/id`, 'an id no other part has')
+    else { byId.set(part.id, { part, where }); return }
+    if (isObject(part)) checkPart(part, where, UNKNOWN)
+  })
+
+  const used = new Set(), above = new Set()
+  const visit = (id, depth, items) => {
+    const { part, where } = byId.get(id)
+    used.add(id)
+    above.add(id)
+    if (depth === limits.maxDepth + 1) add('limit', 'maxDepth', where, `at most ${limits.maxDepth} levels`)
+    for (const child of checkPart(part, where, items)) {
+      if (!byId.has(child.id)) add('child', child.id, child.where, 'the id of a part in this definition')
+      else if (above.has(child.id)) add('cycle', child.id, child.where, 'a part that does not contain this one')
+      else if (used.has(child.id)) add('child', child.id, child.where, 'a part that is used in one place only')
+      else visit(child.id, depth + 1, child.items)
+    }
+    above.delete(id)
+  }
+  if (byId.has('root')) visit('root', 1, null)
+  else add('part', 'root', '/parts', 'one part with the id root')
+  for (const [id, { part, where }] of byId) {
+    if (used.has(id)) continue
+    add('unreachable', id, where, 'a part that is reached from root')
+    checkPart(part, where, UNKNOWN)
+  }
+}
+
+// Returns checkPart(part, where, items) → the children it names. `items` holds every value {"item"} can stand for:
+// null outside a list. A source is stood for by one row with its fields.
+function partChecker({ catalog, data, actions, add, fields }) {
+  const targets = catalog.linkTargets.map(target => new RegExp(`^${target.replace('<id>', KEBAB)}$`))
+
+  // { values } = every value the binding can take, { fault } = why it cannot be read, {} = cannot be known.
+  const resolve = (binding, where, items) => {
+    const isItem = Object.hasOwn(binding, 'item'), isSource = Object.hasOwn(binding, 'source')
+    const known = isItem ? ['item'] : isSource ? ['source', 'path'] : ['path']
+    const extra = Object.keys(binding).find(key => !known.includes(key))
+    if (extra !== undefined) return { fault: ['property', extra, where + segment(extra), BINDINGS] }
+    if (isItem) {
+      if (items === UNKNOWN) return {}
+      if (!items) return { fault: ['path', binding.item, `${where}/item`, 'an item value only inside a list'] }
+      const values = items.map(item => lookUp(item, binding.item))
+      return values.includes(undefined) ? { fault: ['path', binding.item, `${where}/item`, 'a JSON pointer that every item of the list has'] } : { values }
+    }
+    if (!isSource) {
+      const value = lookUp(data, binding.path)
+      return value === undefined ? { fault: ['path', binding.path, `${where}/path`, 'a JSON pointer to a value in data'] } : { values: [value] }
+    }
+    const source = catalog.sources.find(({ name }) => name === binding.source)
+    if (!source) return { fault: ['source', binding.source, `${where}/source`, `one of: ${catalog.sources.map(({ name }) => name).join(', ')}`] }
+    const sample = [Object.fromEntries(source.fields.map(field => [field, '']))]
+    const pointer = typeof binding.path === 'string' ? binding.path.replace(/^\/(0|[1-9]\d*)(?=\/|$)/, '/0') : binding.path
+    const value = lookUp(sample, pointer)
+    return value === undefined
+      ? { fault: ['path', binding.path, `${where}/path`, `"" for the whole list, or /<number>/<field> with a field of: ${source.fields.join(', ')}`] }
+      : { values: [value] }
+  }
+  // What {"item"} stands for under a list. The items property reports its own faults.
+  const listItems = (binding, items) => {
+    const { values } = isObject(binding) ? resolve(binding, '', items) : {}
+    return values?.every(Array.isArray) ? values.flat() : UNKNOWN
+  }
+
+  const drawable = value => typeof value === 'string' || Number.isFinite(value)
+  // Each returns the children the property names, if any.
+  const CHECKS = {
+    value(value, where, { items }) {
+      if (drawable(value)) return
+      if (!isObject(value)) return add('value', value, where, `a text, a number, ${BINDINGS}`)
+      const { values, fault } = resolve(value, where, items)
+      if (fault) add(...fault)
+      else if (values && !values.every(drawable)) add('value', value, where, 'a binding to a text or a number')
+    },
+    choice(value, where, { rule }) {
+      if (!rule.values.includes(value)) add('value', value, where, `one of: ${rule.values.join(', ')}`)
+    },
+    children(value, where, { items }) {
+      if (!Array.isArray(value)) return add('value', value, where, 'a list of part ids')
+      return value.map((id, index) => ({ id, where: `${where}/${index}`, items }))
+    },
+    child: (id, where, { part, items }) => [{ id, where, items: listItems(part.items, items) }],
+    items(value, where, { items }) {
+      if (!isObject(value)) return add('value', value, where, BINDINGS)
+      const { values, fault } = resolve(value, where, items)
+      if (fault) add(...fault)
+      else if (!values) return
+      else if (!values.every(Array.isArray)) add('value', value, where, 'a binding to a list')
+      else if (values.some(({ length }) => length > catalog.limits.listItems)) add('limit', 'listItems', where, `at most ${catalog.limits.listItems} items`)
+    },
+    action(value, where) {
+      if (typeof value !== 'string' || !isObject(actions) || !Object.hasOwn(actions, value)) add('action', value, where, 'the name of an action in this definition')
+    },
+    target(value, where) {
+      if (typeof value !== 'string' || !targets.some(target => target.test(value))) add('target', value, where, `one of: ${catalog.linkTargets.join(', ')}`)
+    },
+  }
+
+  return function checkPart(part, where, items) {
+    if (typeof part.part !== 'string' || !Object.hasOwn(catalog.parts, part.part)) {
+      add('part', part.part, `${where}/part`, `one of: ${Object.keys(catalog.parts).join(', ')}`)
+      return []
+    }
+    const rules = catalog.parts[part.part]
+    fields(part, ['id', 'part', ...Object.keys(rules)], where)
+    return Object.entries(rules).flatMap(([name, rule]) => {
+      const at = where + segment(name)
+      if (Object.hasOwn(part, name)) {
+        return CHECKS[rule.type](part[name], at, { rule, part, items }) ?? []
+      }
+      if (rule.required) add('property', name, at, `${part.part} needs ${name}`)
+      return []
+    })
+  }
+}
+
+// The grammar of the catalog's colour tokens → [r, g, b, alpha], or null.
+function parseColor(value) {
+  if (typeof value !== 'string') return null
+  const hex = value.match(/^#(?:([\da-f]{3})|([\da-f]{6})([\da-f]{2})?)$/i)
+  if (hex) {
+    const digits = hex[1] ? hex[1].replace(/./g, '$&$&') : hex[2]
+    return [...[0, 2, 4].map(at => parseInt(digits.slice(at, at + 2), 16)), hex[3] ? parseInt(hex[3], 16) / 255 : 1]
+  }
+  const parts = value.match(/^rgb\( *(\d{1,3}) +(\d{1,3}) +(\d{1,3}) *\/ *(\d(?:\.\d+)?|\.\d+) *\)$/)?.slice(1).map(Number)
+  return parts && parts.slice(0, 3).every(channel => channel <= 255) && parts[3] <= 1 ? parts : null
+}
+
+const isTypeface = (value, families) => typeof value === 'string' && value.split(',').every(name => {
+  const [, quoted, plain] = name.match(/^ *(?:(?:"([^"]*)")|([^"]*?)) *$/) ?? []
+  return families.includes(quoted ?? plain)
+})
+
+const over = ([r, g, b, alpha], under) => [r, g, b].map((channel, at) => channel * alpha + under[at] * (1 - alpha))
+// WCAG 2 relative luminance.
+const luminance = color => {
+  const [r, g, b] = color.map(channel => channel / 255 <= 0.04045 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrastWarnings(values, catalog) {
+  const colors = Object.fromEntries(catalog.themeTokens.filter(({ type }) => type === 'color')
+    .map(token => [token.name, parseColor(Object.hasOwn(values, token.name) ? values[token.name] : token.default)]))
+  // A see-through surface shows the canvas, and the client is dark behind that.
+  const canvas = over(colors['color-canvas'], [0, 0, 0])
+  return catalog.contrast.flatMap(({ text, on }) => text.flatMap(name => on.map(surface => {
+    const under = over(colors[surface], canvas)
+    const [low, high] = [luminance(under), luminance(over(colors[name], under))].sort((a, b) => a - b)
+    return { text: name, surface, contrast: (high + 0.05) / (low + 0.05) }
+  }))).filter(({ contrast }) => contrast < MIN_CONTRAST)
+}
+
+/**
+ * `values` maps a token name without `--` to its value. The client's defaults stand for the tokens it leaves out.
+ * @returns {{ok: boolean, errors: Missing[], warnings: {text: string, surface: string, contrast: number}[]}}
+ */
+export function validateTheme(values, catalog = CATALOG) {
+  const { missing: errors, add } = collector()
+  if (!isObject(values)) add('value', values, '/values', 'an object of token values')
+  else for (const [name, value] of Object.entries(values)) {
+    const where = `/values${segment(name)}`
+    const token = catalog.themeTokens.find(entry => entry.name === name)
+    if (!token) add('token', name, where, `one of: ${catalog.themeTokens.map(entry => entry.name).join(', ')}`)
+    else if (token.type === 'color' && !parseColor(value)) add('value', value, where, 'a colour: #rgb, #rrggbb, #rrggbbaa or rgb(r g b / a)')
+    else if (token.type === 'typeface' && !isTypeface(value, catalog.typefaces)) add('value', value, where, `a comma list of: ${catalog.typefaces.join(', ')}`)
+  }
+  return { ok: errors.length === 0, errors, warnings: errors.length ? [] : contrastWarnings(values, catalog) }
+}
+
+// The owner's theme.json: { "format": 1, "values": { "<token>": "<value>" } }.
+function validateThemeFile(document) {
+  const { missing, add, fields } = collector()
+  fields(document, ['format', 'values'], '')
+  if (document.format !== THEME_FORMAT) add('format', document.format, '/format', `the version ${THEME_FORMAT}`)
+  const { errors, warnings } = validateTheme(document.values)
+  return { missing: [...missing, ...errors], warnings }
+}
+
+async function checkFile(file) {
+  let document
+  try { document = JSON.parse(await readFile(file, 'utf8')) }
+  catch (error) {
+    return { missing: [{ kind: 'file', name: error.code ?? 'JSON', where: '', expected: error.code ? 'a file that can be read' : 'valid JSON' }] }
+  }
+  return isObject(document) && Object.hasOwn(document, 'values') ? validateThemeFile(document) : validateDefinition(document)
+}
+
+export async function screensCLI(_command, [step, ...args], { stdout = process.stdout } = {}) {
+  const t = translator(await readUiLanguage())
+  let files = []
+  try { files = parseArgs({ args, options: {}, allowPositionals: true }).positionals }
+  catch (error) { throw new SkillPackageError(error.message) }
+  if (step !== 'check' || !files.length) throw new SkillPackageError(t('Use: gusta hyper screens check <file>...', '사용법: gusta hyper screens check <file>...'))
+  for (const file of files) {
+    const { missing, warnings = [] } = await checkFile(file)
+    // An agent reads these lines, so they keep one language.
+    stdout.write([
+      `${missing.length ? 'refused' : 'ok'}  ${file}`,
+      ...missing.map(({ kind, name, where, expected }) => `  - ${kind} "${name}"${where && ` at ${where}`}: expected ${expected}`),
+      ...warnings.map(({ text, surface, contrast }) => `  - warning: ${text} on ${surface} has a contrast of ${(Math.floor(contrast * 100) / 100).toFixed(2)}:1, below ${MIN_CONTRAST}:1`),
+    ].join('\n') + '\n')
+    if (missing.length) process.exitCode = 1
+  }
+}
