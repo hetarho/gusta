@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (5cf244b3237c)
+- planning T054: parked · claude/sonnet@high → codex/gpt-6.1-terra@high (6646015bb8e9)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -55,8 +56,10 @@ gusta-kind: report
 - 261223 decided T063 T062 T080: 새 경로 때문에 touches 밖 test/hyper-server.test.mjs 한 건이 실패하고, 설정 화면의 새 동작을 App.tsx 밖에서 setLanguage prop에 실어 넘김 → T063 touches에 그 테스트와 hyper/src/App.tsx를 더하고, T062·T080 touches에도 App.tsx를 더해 화면 동작을 전용 prop으로 넘긴다 (alt: 테스트 한 줄만 고치고 prop은 그대로 / 최종 관문 수리 단위에서 고침). 이유: 한 prop에 다른 동작을 싣지 않는다
 - 261223 decided T083 T086: 화면 정의가 목록을 펼쳐 그리는 부품 총량의 한도 → SCREEN과 카탈로그 limits에 maxDrawn 2000을 더하고 넘으면 정의 전체를 거절한다. 검사는 data 목록을 길이로, 출처 목록(rooms)을 한 줄로 세고, 클라이언트(T086)가 실제 방 수로 다시 세어 넘으면 화면을 그리지 않고 알린다 (alt: 500 / 숫자 한도 없이 중첩 규칙만). 2000은 측정값이 아니라 제안값
 - 261223 decided T068 T070 T071: 리뷰 지적으로 권한 요청 계약을 보탬 → 프로젝트를 제거하면 항상 허용 목록과 열린 요청이 끝나고 같은 경로의 새 폴더는 물려받지 않는다(T068). 허용된 요청은 관리자에게 한 번만 전달하고 그 턴이 실패하거나 서버가 멈추면 failed로 끝낸다(T070, alt: 자동 재전달). 항상 허용 목록이 통과시킨 요청은 answer를 null로 기록해 소유자의 답과 구별한다(T068, alt: auto 필드 추가 / 기기별 표시로 한계 수용). T071은 T068 뒤에 통합한다
+- 261223 decided T054: Split the exploration by tool: T054 covers claude, T101 codex, and T102 agy; consumers wait for all three instead of one oversized exploration.
 
 ## parked
+- 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
 
 ## checks
 
