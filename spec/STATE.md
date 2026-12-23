@@ -35,7 +35,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T051 | Web client default look from the GUSTA site theme | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -48,4 +47,4 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
-- gusta-implement-task T051
+- no runnable task: plan next with gusta-sketch
