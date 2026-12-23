@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-ownexpl
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:2026-12-23T03:30:18.475Z | push:-
 
 ## done
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
@@ -80,11 +80,10 @@ gusta-kind: report
 
 ## checks
 - shared integration: sessions-working (-); full verification is not repeated automatically.
-- time: 29m — implementation 13m/6 (model 13m, task checks 0m), planning 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 15m; slowest T081 9m
-- task checks: 5 runs, 0m
+- time: 24m — implementation 23m/4 (model 23m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T067 8m; input 6.4M tokens, cache read 94%
+- task checks: 4 runs, 0m
 
 ## next
-- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- landing waits: sessions-working — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
-- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 2776f4927a1b95dd99b7039b01123c74e848e60a
+- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 69b05c04a4ae4ce21788d70fcae2a6237dc45a91
