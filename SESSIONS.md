@@ -53,6 +53,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-18 T100 T068: gusta hyper request의 대기 → 90초 기다리고 끝나지 않으면 종료 코드 75로 끝내 세션이 턴을 마치며, 답은 방 메시지로 돌아온다 (alt: 답이 올 때까지 막는다 / 세션이 폴링한다). 요청 종류는 containers·system-package·network-port·other, 답은 once·always·refuse. 사유와 소유자 말은 500자, 끝난 요청은 프로젝트마다 50개 보관
 
 ## log
+- 261223 ideation hyper-own-cloud converted
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
 - 261223 gusta-create-task ARCH HYPER start
 - 261223 ARCH r9 and HYPER r4: first run, administrator lobby, preview domain, own screens, learning
@@ -72,4 +73,3 @@ gusta-kind: sessions
 - 261222 T032 T033 integrated
 - 261222 T038 T039 integrated
 - 261222 T036 T037 integrated
-- 261222 T034 integrated
