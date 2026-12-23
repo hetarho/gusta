@@ -169,6 +169,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-closed"
+    },
+    "8852de900c35ece16d23e6be": {
+      "id": "8852de900c35ece16d23e6be",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "firstuse",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-firstuse-c114bc76",
+      "head": "7d943660e7f22b3615b4fecf747c4a01fdc8130c",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T08:29:58.743Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
