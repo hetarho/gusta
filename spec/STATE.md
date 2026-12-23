@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 14 | 14 | - | 0 |
-| HYPER | 5 | 5 | - | 0 |
+| ARCH | 15 | 15 | - | 0 |
+| HYPER | 6 | 6 | - | 0 |
 
 ## review
 | id | st |
@@ -40,6 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T103 | First run: the agent installs the Git host's client, and the Git host step and check work without it | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -53,6 +54,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- inspect work board for remaining tasks
-- gusta-implement-task T077
-- gusta-implement-task T053
+- gusta-implement-task T103

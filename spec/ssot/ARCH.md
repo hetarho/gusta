@@ -4,15 +4,15 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r14 | Development and verification rules for the GUSTA kit.
+> r15 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
   - product-stage: alpha
   - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client. None dedicated to the CLI or editor extension.
-  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Its automatic setup supports Tailscale as the private network and Cloudflare as the DNS provider of the preview domain.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and GitHub as the Git host of the first run's sign-in.
   - supported-app-versions: VS Code ^1.106.0 for the extension
-  - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network or DNS provider: the owner configures those by hand.
+  - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network, DNS provider or Git host: the owner configures those by hand.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
   - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Its launch of a session as the second user, project folder ownership and sign-in sharing were measured there with stand-in users and no agent tool (systemd 259, 261223). Android and desktop Chrome versions: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
@@ -131,6 +131,7 @@ gusta-first: [1, 3, 5]
   - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r15 261223 ARCH-1✎ Automatic setup supports Tailscale and Cloudflare → also GitHub as the Git host of the first run's sign-in. Excluded automatic setup: another private network or DNS provider → also another Git host.
 - r14 261223 ARCH-1✎ ARCH-18✎ Both users share account profile folders → they share the sign-in only, and a tool that cannot share it runs in the lobby alone. Project folder ownership unstated → the second user's, with the server's Git run as it. Sign-in sharing floor unstated → Linux 5.12 and util-linux 2.39.
 - r13 261223 ARCH-5✎ ARCH-18✎ Review at alpha: any finding → only a likely and serious defect holds integration. Nothing shared but account folders → the server also reads a project's folder for state, progress and reports.
 - r12 261223 ARCH-18✎ On Linux without the two users: sessions started under the caller → refused, except in a development run its caller declares.
