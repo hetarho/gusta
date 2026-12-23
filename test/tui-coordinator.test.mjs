@@ -37,6 +37,8 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   assert.match(bypass.prompt, /One work scout at a time needs no go-ahead\. Before starting more scouts, implementation or review agents, .*wait for the user's go-ahead/)
   const [edits] = await conversation(t, { access: 'acceptEdits' })
   assert.doesNotMatch(edits.prompt, named)
+  // ARCH-14: both kinds of writing coordinator may change the model choices on the owner's ask.
+  for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` .*Report the old and new values\./)
 })
 
 test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {

@@ -1,8 +1,12 @@
-import { readSettings, vibeSettings, YAMMY_LEVELS } from './settings.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
+import { parseSettings, readGlobalSettings, readSettings, vibeSettings, YAMMY_LEVELS, AGENT_TOOLS } from './settings.mjs'
+import { modelsFromSettings, parseModels, policyFromSettings } from './agent-policy.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
+
+// The models a tool lists that agents-models can name.
+const selectable = (entry) => (entry?.models ?? []).filter((item) => !item.superseded &&
+  parseModels(`${entry.tool}:${item.model}`) !== null).map((item) => item.model)
 
 // What the Chat policy sheet shows. Never forward version output, paths or other settings to the editor.
 export async function readSetup({ root, env }, { settings = readSettings, inspect = inspectProviders, catalog = agentCatalog } = {}) {
@@ -10,22 +14,52 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
     catalog({ targetRoot: root, env })])
   const { text, tools: routed, switchAt, source, warning = null } = policyFromSettings(read.settings)
   const known = new Map(tools.map(entry => [entry.tool, entry]))
+  const chosen = modelsFromSettings(read.settings)
   return {
     policy: { text, tools: routed, switchAt, source, warning },
     yammyLevel: read.values['yammy-level'],
     // Signed out only when the tool says so: an unreadable login is never guessed.
-    tools: providers.map(({ provider, compatible }) => ({ tool: provider,
-      available: compatible === true && known.get(provider)?.loggedIn !== false, usage: known.get(provider)?.usage ?? null })),
+    // model null = automatic, also for a saved choice the tool no longer lists: routing ignores it.
+    tools: providers.map(({ provider, compatible }) => {
+      const models = selectable(known.get(provider))
+      return { tool: provider, available: compatible === true && known.get(provider)?.loggedIn !== false,
+        usage: known.get(provider)?.usage ?? null, models, model: models.includes(chosen[provider]) ? chosen[provider] : null }
+    }),
     levels: [...YAMMY_LEVELS],
   }
 }
 
-// Only the Yammy scope is saved here: a policy change goes to the coordinator, which interprets it.
-// The registry validates the value before anything is written. The owner commits the file.
-export async function saveSetup({ root, yammyLevel, global = false, ...other }, { write = vibeSettings } = {}) {
-  if (Object.keys(other).length || typeof global !== 'boolean' || typeof yammyLevel !== 'string') {
-    throw new SkillPackageError('yammy-level만 저장할 수 있습니다.')
+// The choices stored in the place a save writes to. A project without its own line starts from the
+// inherited global one, so choosing for one tool keeps the others.
+async function storedModels(root, global) {
+  if (!global) return modelsFromSettings((await readSettings({ root })).settings)
+  return parseModels(parseSettings(await readGlobalSettings() ?? '').values['agents-models'] ?? '-')
+}
+
+// The Yammy scope and the model choices are saved here: a policy change goes to the coordinator, which
+// interprets it. `models` holds only the tools the owner changed, { tool: model | null = automatic };
+// without it the choices stay. Everything is validated before the one write. The owner commits the file.
+export async function saveSetup({ root, yammyLevel, models, global = false, ...other }, { write = vibeSettings, catalog } = {}) {
+  if (Object.keys(other).length || typeof global !== 'boolean' || typeof yammyLevel !== 'string' ||
+    (models !== undefined && (typeof models !== 'object' || models === null || Array.isArray(models)))) {
+    throw new SkillPackageError('yammy-level과 도구별 모델만 저장할 수 있습니다.')
   }
   const set = [`yammy-level=${yammyLevel}`]
+  const changes = Object.entries(models ?? {})
+  if (changes.length) {
+    const before = await storedModels(root, global), after = new Map(Object.entries(before))
+    const named = changes.some(([, model]) => model !== null)
+    const listed = named ? new Map((await (catalog ?? (() => agentCatalog({ targetRoot: root })))()).tools
+      .map((entry) => [entry.tool, selectable(entry)])) : new Map()
+    for (const [tool, model] of changes) {
+      if (!AGENT_TOOLS.includes(tool)) throw new SkillPackageError(`알 수 없는 도구입니다: ${tool}`)
+      if (model === null) after.delete(tool)
+      else if (listed.get(tool)?.includes(model)) after.set(tool, model)
+      else throw new SkillPackageError(`${tool}에 없는 모델입니다: ${model}. gusta agents로 모델을 확인하세요.`)
+    }
+    const line = (choices) => [...choices].map(([tool, model]) => `${tool}:${model}`).join(',') || '-'
+    // An unchanged choice is not written: it would pin the inherited value in the project.
+    if (line(after) !== line(Object.entries(before))) set.push(`agents-models=${line(after)}`)
+  }
   await write(global ? { global: true, set } : { targetRoot: root, set })
 }

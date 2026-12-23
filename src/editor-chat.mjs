@@ -207,7 +207,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     try {
       if (saving) {
         if (active) fail(t('Stop the current response first.', '진행 중인 응답을 먼저 중단하세요.'))
-        await saveSetup({ ...fields, root })
+        // The sheet's own catalog: under a launcher no tool runs in the project's folder.
+        await saveSetup({ ...fields, root }, { catalog: toolCatalog })
       }
       send({ type: 'setup', request, result: await currentSetup(), ...(saving ? { saved: true } : {}) })
     } catch (error) { send({ type: 'setup', request, error: setupError(error) }) }

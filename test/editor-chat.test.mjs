@@ -686,7 +686,8 @@ test('setup serves the policy, signed-in tools with usage and Yammy scopes, and 
     const { tools, ...result } = events.at(-1).result
     return { ...result, tools: Object.fromEntries(tools.map(({ tool, ...state }) => [tool, state])) }
   }
-  const signedIn = { claude: { available: true, usage: seen }, codex: { available: false, usage: null }, agy: { available: true, usage: null } }
+  const signedIn = { claude: { available: true, usage: seen, models: ['haiku', 'sonnet', 'opus', 'fable'], model: null },
+    codex: { available: false, usage: null, models: [], model: null }, agy: { available: true, usage: null, models: ['test-agent'], model: null } }
   assert.deepEqual(await read(), {
     policy: { text: DEFAULT_AGENTS_POLICY, tools: ['claude', 'codex', 'agy'], switchAt: 90, source: 'default', warning: null },
     yammyLevel: 'performance', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
@@ -732,10 +733,10 @@ test('setup saves only the Yammy scope, to the chosen place, and never during a 
   const shared = await readFile(globalSettingsFile(), 'utf8')
   assert.deepEqual(shared.match(/^- [\w-]+: \S+/gm), ['- yammy-level: design'])
 
-  const reply = await save({ yammyLevel: 'ux' })
-  assert.deepEqual([reply.saved, reply.result.yammyLevel], [true, 'ux'])
+  const reply = await save({ yammyLevel: 'ux', models: { claude: 'opus' } })
+  assert.deepEqual([reply.saved, reply.result.yammyLevel, reply.result.tools.find(entry => entry.tool === 'claude').model], [true, 'ux', 'opus'])
   const after = await readFile(file, 'utf8')
-  assert.deepEqual(after.split('\n').filter(line => !before.includes(line)).map(line => line.split('  #')[0]), ['- yammy-level: ux'])
+  assert.deepEqual(after.split('\n').filter(line => !before.includes(line)).map(line => line.split('  #')[0]), ['- yammy-level: ux', '- agents-models: claude:opus'])
   assert.equal(await readFile(globalSettingsFile(), 'utf8'), shared)
 
   const turn = session.receive({ type: 'send', text: 'wait' })
