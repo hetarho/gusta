@@ -169,14 +169,6 @@ gusta-kind: sessions
 - 261223 suggest ARCH-5: test/editor-chat.test.mjs 8개와 test/vibe-yammy.test.mjs의 headless scout 1개가 이 프로젝트 세션 환경에서 base b9826702의 깨끗한 사본에서도 실패한다. 최종 관문에서 다시 보고, 남으면 실행 환경 의존을 고치는 태스크를 만든다
 - 261223 decided HYPER-28: T144: setup 응답이 안 올 때와 작업 중 판정 → 선택: 60초 뒤 시트에 실패 이유를 보임, 작업 중 판정은 T142와 같은 isWorking (대안: 무한 대기 / isSendBlocked). 이유: 완료기준이 미도착 이유 표시를 요구하고, isSendBlocked는 대기 메시지를 받는 서버에서 꺼지지 않는다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T141 | projsess | gusta-session-start-projsess-166cf124 | ebc8da3b623b | 2026-12-23T15:54Z |
-| T142 | projsess | gusta-session-start-projsess-166cf124 | a5512c39ba6b | 2026-12-23T16:06Z |
-| T143 | projsess | gusta-session-start-projsess-166cf124 | 7b216b8cf26e | 2026-12-23T16:16Z |
-| T144 | projsess | gusta-session-start-projsess-166cf124 | c01df5d23405 | 2026-12-23T16:24Z |
-
 ## log
 - 261223 T144 done
 - 261223 T143 done
