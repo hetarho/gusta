@@ -160,6 +160,7 @@ gusta-kind: sessions
 - 261223 decided T130: T130: claude -p /usage 를 사용량 출처로 볼지 → 선택: 모델을 부르지 않고 세션 파일을 남기지 않으므로(측정) ARCH-16의 도구 명령으로 보고 T131 후보로 기록, 이 확인을 위해 몇 번 실행. 대안: 세션 이벤트만 쓰기(두 번째 계정은 배정 전까지 수치 없음).
 - 261223 suggest T132: T131 후속(touches 밖이라 남김): (1) T132의 에이전트 시트가 이유를 보이려면 src/chat-setup.mjs readSetup이 tools[].usageReason을 넘겨야 한다. T132 touches에 추가 권장. (2) gusta agents 글 출력(bin/gusta.mjs)의 '모름'을 이유로 바꾸고 docs/cli.md 표에 usageAt·usageReason을 적는다. (3) ARCH-16의 '모든 세션이 기록'과 달리 preflight probe·터미널 대화형 세션·command 어댑터는 사용량을 기록하지 않는다. (4) /usage 명령으로 읽은 수치는 로비 기록에만 남아 프로젝트 loop 라우팅에는 닿지 않는다.
 - 261223 decided T132: 시트에 이유를 보이려면 src/chat-setup.mjs가 usageReason을 넘겨야 함 → touches에 chat-setup.mjs·sheet.ts·테스트 2개를 추가 (alt: 시트는 이유 없이 두고 주차)
+- 261223 suggest T136: saveSetup 는 yammy-level 을 항상 쓴다. 방에서 모델만 저장해도 현재 값이 프로젝트에 고정되고, 모든 프로젝트를 고르면 프로젝트 값이 전역에 덮인다. 바뀐 때만 쓰도록 src/chat-setup.mjs 와 두 sheet 에서 yammyLevel 을 선택 필드로 바꾸는 태스크를 권한다
 
 ## unlanded
 | id | tag | branch | commit | at |
