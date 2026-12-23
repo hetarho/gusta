@@ -86,14 +86,18 @@ export function accountArguments(tool, label = DEFAULT_ACCOUNT, entries = accoun
   return [`--gemini_dir=${entry.dir}`]
 }
 
+// `args` start a tool's own sign-in. `remote` makes it work without a browser on this machine.
+export const SIGN_IN_ARGUMENTS = Object.freeze({
+  claude: { args: ['auth', 'login'], remote: [] },
+  codex: { args: ['login'], remote: ['--device-auth'] },
+  agy: { args: ['login', '--no-browser'], remote: [] },
+})
+
 export function accountSignInCommand({ tool, dir }, platform = process.platform) {
-  const variable = PROFILE_VARIABLES.get(tool)
-  if (tool === 'agy') {
-    const quoted = dir.replaceAll("'", "'\\''")
-    if (platform === 'win32') return `$env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'; agy --gemini_dir='${dir.replaceAll("'", "''")}' login --no-browser`
-    return `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy --gemini_dir='${quoted}' login --no-browser`
-  }
-  const args = tool === 'claude' ? 'auth login' : 'login'
-  if (platform === 'win32') return `$env:${variable} = '${dir.replaceAll("'", "''")}'; ${tool} ${args}`
-  return `${variable}='${dir.replaceAll("'", "'\\''")}' ${tool} ${args}`
+  const windows = platform === 'win32'
+  const folder = `'${dir.replaceAll("'", windows ? "''" : "'\\''")}'`
+  const set = (name, value) => windows ? `$env:${name} = ${value}; ` : `${name}=${value} `
+  const args = SIGN_IN_ARGUMENTS[tool].args.join(' ')
+  if (tool === 'agy') return `${set('AGY_CLI_FORCE_FILE_TOKEN_STORAGE', windows ? "'1'" : '1')}agy --gemini_dir=${folder} ${args}`
+  return `${set(PROFILE_VARIABLES.get(tool), folder)}${tool} ${args}`
 }
