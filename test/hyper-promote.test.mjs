@@ -6,7 +6,7 @@ import test from 'node:test'
 import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
 import { keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
-import { readUpgradeCandidate, upgradeCandidateFile, versionRoot } from '../src/hyper-upgrade.mjs'
+import { readUpgradeCandidate, upgradeCandidateFile, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-promote-'))
@@ -192,4 +192,27 @@ test('keep refuses the record of an upgrade that did not finish', async t => {
   assert.equal((await ownerCLI('owner', ['status', '--json'], f.deps)).prod, 'old')
   await ownerCLI('owner', ['drop'], f.deps)
   await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+})
+
+test('keep moves a waiting upgrade to moving and then to its result, and drop to idle', async t => {
+  const waiting = { state: 'waiting', from: '1.0.0', to: '2.0.0', step: null, report: { additions: [] }, address: 'https://phone.example:4602' }
+  const run = async (action, change = {}) => {
+    const f = await versionFixture(t), reported = []
+    await writeFile(upgradeRunFile(f.env), JSON.stringify(waiting))
+    const read = async () => JSON.parse(await readFile(upgradeRunFile(f.env), 'utf8'))
+    const callLocal = async (route, body) => { if (route === CONTRACT.localRoutes.upgrade) reported.push((await read()).state); return f.deps.callLocal(route, body) }
+    const result = await ownerCLI('owner', [action], { ...f.deps, callLocal, ...change }).catch(error => error)
+    return { result, reported, record: await read() }
+  }
+  const kept = await run('keep')
+  assert.deepEqual(kept.reported, ['moving', 'done'])
+  assert.deepEqual(kept.record.report, waiting.report)
+  const returned = await run('keep', { checkPromotion: async ({ version }) => version === '1.0.0' })
+  assert.deepEqual(returned.reported, ['moving', 'failed'])
+  assert.equal(returned.record.reason, 'prod did not start on 2.0.0 and returned to 1.0.0')
+  const refused = await run('keep', { startWatcher: async () => { throw new Error('no user manager') } })
+  assert.match(refused.result.message, /no user manager/)
+  assert.deepEqual(refused.reported, ['moving', 'waiting'])
+  assert.equal(refused.record.address, waiting.address)
+  assert.deepEqual((await run('drop')).reported, ['idle'])
 })

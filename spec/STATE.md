@@ -46,7 +46,7 @@ gusta-registered: true
 | T109 | Web client: voice mode is an icon in the tool row and its status takes the row's middle | HYPER | T108 | todo |
 | T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |
 | T112 | Web client: a lobby notice with an update button, and the upgrade's progress and result | HYPER | T113 T107 | todo |
-| T113 | Upgrade: a control route starts it without a model call and its state is readable, also after the restart | HYPER ARCH | T111 | todo |
+| T113 | Upgrade: a control route starts it without a model call and its state is readable, also after the restart | HYPER ARCH | T111 | doing@261223.firstuse |
 | T114 | Web client: components take their text and control sizes from the tokens, and a check keeps it so | HYPER | T107 | todo |
 
 ## work
