@@ -80,8 +80,9 @@ function fakeEngine() {
   return world
 }
 
+// The projects run under this account: a declared development run.
 async function serve(t, { root, deps, cookie, env = process.env }) {
-  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, ...deps } })
+  const server = await createHyperServer({ env: { ...env, GUSTA_HYPER_DEV: '1' }, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, ...deps } })
   t.after(() => server.close())
   const address = `http://127.0.0.1:${server.control.port}`
   const call = async (method, target, body) => {

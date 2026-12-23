@@ -8,6 +8,7 @@ import { coordinatorSkill } from './orchestrator.mjs'
 import { SHARED_CLIENTS, PROVIDERS } from './providers.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { projectId } from './hyper-contract.mjs'
+import { HYPER_USERS, projectAccess } from './hyper-users.mjs'
 import { installSkills } from './installer.mjs'
 import { registerProject, registeredProjects, removeProject } from './project-registry.mjs'
 
@@ -15,6 +16,7 @@ const exec = promisify(execFile)
 const git = (args, options) => exec('git', args, options)
 const refuse = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode })
 const inside = (root, child) => { const rel = path.relative(root, child); return rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel) }
+const SIGN_IN = /authentication failed|permission denied|could not read (?:username|password)|terminal prompts disabled|access denied|publickey|\b40[13]\b/i
 const nameOK = name => typeof name === 'string' && name !== '.' && name !== '..' && name.length > 0 && !name.includes('/') && !name.includes('\\') && !name.startsWith('-')
 
 export function create(context) {
@@ -22,22 +24,51 @@ export function create(context) {
   const run = context.deps?.git ?? git
   const rootPath = () => io.realpath(context.root)
   const baseEnv = { ...process.env, ...context.env }
-  const runGit = (args, cwd, env = baseEnv) => run(args, { cwd, env, windowsHide: true })
-  async function prepare(target) {
+  // `users`: what projectAccess returned. With the two users a project is the project user's, and so is all Git in it (ARCH-18).
+  const access = () => (context.deps?.projectAccess ?? projectAccess)({ env: context.env })
+  async function asProject(users, argv, options) {
+    const result = await users.as(argv, options)
+    if (result.code !== 0) throw Object.assign(new Error(`${argv[0]} failed (${result.code})`), { stderr: result.stderr })
+    return result
+  }
+  const runGit = (users, args, cwd) => users ? asProject(users, ['git', '-C', cwd, ...args]) : run(args, { cwd, env: baseEnv, windowsHide: true })
+  async function clone(users, url, folder, root) {
+    if (!users) {
+      const ssh = await runGit(null, ['config', '--get', 'core.sshCommand'], root).then(r => r.stdout.trim(), () => null)
+      await run(['clone', '--', url, folder], { cwd: root, env: remoteEnv(baseEnv, ssh), windowsHide: true })
+      return
+    }
+    // The root folder is the server's, so the project user cannot make a folder there.
+    const made = await users.admin(['install', '-d', '-m', '2750', '-o', HYPER_USERS.project, '-g', HYPER_USERS.service, folder])
+    if (made.code !== 0) throw Object.assign(new Error('The project folder was not made'), { stderr: made.stderr })
+    const variables = Object.entries(remoteEnv({})).map(([name, value]) => `${name}=${value}`)
+    try { await asProject(users, ['env', ...variables, 'git', 'clone', '--', url, folder], { timeout: 0 }) }
+    catch (error) {
+      if (SIGN_IN.test(error.stderr)) error.stderr = `${error.stderr.trim()}\nThe project user has no sign-in that may read this repository. See the git-auth row of gusta hyper doctor.`
+      throw error
+    }
+  }
+  async function prepare(users, target) {
     const provider = context.settings?.orchestrator
     if (!provider || provider === 'off') throw refuse('Select a coordinator before adding a project')
     if (!(await coordinatorSkill(target, provider)).skill) {
       const layout = SHARED_CLIENTS[provider] || PROVIDERS[provider]?.layout === 'shared' ? 'shared' : provider
-      await installSkills({ targetRoot: target, agents: [layout] })
+      const options = { targetRoot: target, agents: [layout] }
+      await (users ? users.invoke('./installer.mjs', 'installSkills', options) : installSkills(options))
     }
   }
-  async function discard(folder) {
+  async function discard(users, folder) {
+    // Its content is the project user's. The emptied folder can be removed by the root's owner alone.
+    if (users) {
+      await users.as(['find', folder, '-mindepth', '1', '-delete'])
+      return io.rmdir(folder).catch(error => { if (error.code !== 'ENOENT') throw error })
+    }
     let entries
     try { entries = await io.readdir(folder, { withFileTypes: true }) }
     catch (error) { if (error.code === 'ENOENT') return; throw error }
     for (const entry of entries) {
       const child = path.join(folder, entry.name)
-      if (entry.isDirectory()) await discard(child)
+      if (entry.isDirectory()) await discard(null, child)
       else await io.unlink(child)
     }
     await io.rmdir(folder)
@@ -55,7 +86,7 @@ export function create(context) {
   }
   async function find(id) { return (await list()).find(p => p.id === id || p.name === id) }
   async function add(source) {
-    const root = await rootPath()
+    const root = await rootPath(), users = await access()
     let name, target
     if (typeof source?.url === 'string') {
       const url = source.url.replace(/\/+$/, '')
@@ -65,15 +96,14 @@ export function create(context) {
       if (await io.lstat(target).then(() => true, e => { if (e.code === 'ENOENT') return false; throw e })) throw refuse('Project folder already exists', 409)
       const temporary = path.join(root, `.${name}-${randomUUID()}`)
       try {
-        const ssh = await runGit(['config', '--get', 'core.sshCommand'], root).then(r => r.stdout.trim(), () => null)
-        await runGit(['clone', '--', url, temporary], root, remoteEnv(baseEnv, ssh))
-        await prepare(temporary)
+        await clone(users, url, temporary, root)
+        await prepare(users, temporary)
         await io.rename(temporary, target)
         try { await registerProject({ targetRoot: target, exact: true, mark: false }) }
-        catch (error) { await discard(target); throw error }
+        catch (error) { await discard(users, target); throw error }
       } catch (error) {
         // Only the newly-created temporary clone may be discarded.
-        await discard(temporary)
+        await discard(users, temporary)
         throw refuse(error.stderr?.trim() || error.message)
       }
     } else {
@@ -81,13 +111,14 @@ export function create(context) {
       if (!nameOK(name)) throw refuse('Invalid project folder name')
       target = await io.realpath(path.join(root, name)).catch(() => { throw refuse('Project folder not found', 404) })
       if (!inside(root, target) || path.dirname(target) !== root) throw refuse('Project folder is outside the root')
-      const result = await runGit(['rev-parse', '--show-toplevel'], target).catch(() => { throw refuse('Project folder is not a Git repository') })
+      if (users && (await io.lstat(target)).uid !== users.project.uid) throw refuse(`The folder does not belong to ${HYPER_USERS.project}. Add the project by its Git URL.`)
+      const result = await runGit(users, ['rev-parse', '--show-toplevel'], target).catch(() => { throw refuse('Project folder is not a Git repository') })
       if (await io.realpath(result.stdout.trim()) !== target) throw refuse('Project folder is not a Git repository root')
-      const gitDir = await runGit(['rev-parse', '--absolute-git-dir'], target)
-      const common = await runGit(['rev-parse', '--git-common-dir'], target)
+      const gitDir = await runGit(users, ['rev-parse', '--absolute-git-dir'], target)
+      const common = await runGit(users, ['rev-parse', '--git-common-dir'], target)
       if (await io.realpath(gitDir.stdout.trim()) !== await io.realpath(path.resolve(target, common.stdout.trim()))) throw refuse('Linked worktrees cannot be added')
       try {
-        await prepare(target)
+        await prepare(users, target)
         await registerProject({ targetRoot: target, exact: true, mark: false })
       } catch (error) { throw refuse(error.message) }
     }

@@ -439,6 +439,16 @@ The measurements above settle the launcher, the ownership and the clone.
 - **Previews.** Reading a project process's environment and signalling it go through the project user, never root.
 - **Allowlist.** Project `HOME`, trusted `PATH`, locale, the shared sign-in selection, `GUSTA_HYPER=1`, the three project-channel values and the progress folder. No ambient service environment, state path, local token, owner path, Git credential helper or SSH agent.
 
+What the code adds to this design (`src/hyper-launch.mjs`, `projectAccess` in `src/hyper-users.mjs`); none of it ran with two real users:
+
+- **Tool lookup.** The command after `--` is `/usr/bin/env <tool> <args>`: systemd-run looks a bare name up in root's `PATH`, `env` in the session's. No value is an argument of `env`.
+- **Turn values.** Besides the allowlist a turn gets what its coordinator sets for it: `GUSTA_ORCHESTRATOR` and, in a Yammy turn, `GUSTA_YAMMY_AGENTS` and `GUSTA_YAMMY_ACCESS`.
+- **Stop before the start.** Stop removes the environment file first, so a unit that has not started yet cannot start, and repeats `systemctl stop` until it succeeds or the client ends (5 s).
+- **One function as the project user.** `projectAccess().invoke` runs an exported function of this package in a Node.js process of the project user: the skill installation, a report the server may not open, a run's state, stop and summary, a branch's state and the removal of a preview worktree. Its arguments are visible to other users, so none is a secret.
+- **Images.** Files a tool opens (codex) are given to the project user as the progress folder is.
+- **Usage limits.** The server cannot write in a project, so a room records them beside the lobby's.
+- **No launcher, no session.** `cliCoordinator` refuses to start a session with a project token as the service user when it got no launcher.
+
 ## Shared account profile exploration
 
 T067, started 2026-12-23 03:21 UTC, timebox 2h. Measured on Linux 5.15 (ext4) with Claude Code 2.1.356, Codex 0.179.0 and agy 1.6.2, as one ordinary user. "Trial" below means a throwaway profile with made-up credentials under `strace`. On the real profiles only modes, times, file-operation names and two counts of stored absolute paths were read. No credential file was opened. **Nothing here was run with a second user or as root.**

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { access, readFile, symlink, unlink, writeFile } from 'node:fs/promises'
+import { access, chmod, readFile, readdir, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { settingInstruction, watchTurn, turnReporter, reportYammy, reportWorkRun } from '../src/chat-progress.mjs'
+import { projectLauncher } from '../src/hyper-launch.mjs'
 import { turnProgress } from '../src/chat-frames.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
@@ -49,6 +50,33 @@ test('file plans are bounded, validated, deduplicated and isolated even in the s
   await a.close()
   await assert.rejects(access(a.directory), { code: 'ENOENT' })
   assert.equal(turnReporter('work', a.env), undefined)
+})
+
+test('a turn of the project user gets the folder for itself, and it is gone when the turn ends', { skip: process.platform === 'win32' }, async t => {
+  const { root } = await fixture(t), commands = []
+  // Both users are this account here, so only the mode of the hand-over takes effect.
+  const users = {
+    admin: async argv => { commands.push(argv); await chmod(argv.at(-1), 0o2770); return { code: 0 } },
+    as: async argv => { commands.push(argv); await rm(argv.at(-1), { recursive: true }); return { code: 0 } },
+  }
+  const events = [], options = { root, env: {}, signal: new AbortController().signal, notify: event => events.push(event), interval: 60000 }
+  const tracker = await watchTurn({ ...options, launcher: projectLauncher({ users, env: {} }) })
+  const env = { GUSTA_CHAT_PROGRESS: tracker.directory }
+  const reporter = turnReporter('work', env)
+  await reportYammy('run01', env)
+  for (const name of await readdir(tracker.directory)) assert.equal((await stat(path.join(tracker.directory, name))).mode & 0o777, 0o640, name)
+  await tracker.refresh()
+  assert.equal(events[0].yammy.tag, 'run01')
+  reporter.close()
+  await tracker.close()
+  assert.deepEqual(commands, [['install', '-d', '-m', '2770', '-o', 'gusta-work', '-g', 'gusta', tracker.directory], ['rm', '-rf', '--', tracker.directory]])
+  await assert.rejects(access(tracker.directory), { code: 'ENOENT' })
+
+  commands.length = 0
+  users.admin = async argv => { commands.push(argv); return { code: 1, stderr: 'refused' } }
+  users.as = async () => ({ code: 1 })
+  await assert.rejects(watchTurn({ ...options, launcher: projectLauncher({ users, env: {} }) }), /install failed: refused/)
+  await assert.rejects(access(commands[0].at(-1)), { code: 'ENOENT' })
 })
 
 test('the setting instruction suggests a different policy or a wider scope and leaves changes to the user', () => {

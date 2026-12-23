@@ -29,7 +29,8 @@ function machine(t, settings = {}) {
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
     services: { projects: { find: async key => PROJECTS.find(({ id, name }) => [id, name].includes(key)) } },
     clock: () => world.time,
-    deps: { previews: {
+    // The projects run under this account.
+    deps: { projectAccess: async () => null, previews: {
       connects: async port => world.ports.has(port),
       environ: async pid => {
         if (world.theirs.has(pid)) throw Object.assign(new Error('not permitted'), { code: 'EACCES' })
@@ -375,4 +376,40 @@ test('the dev control port cannot be registered as a preview', async t => {
   world.ports.add(4602)
   const { service } = await start()
   await assert.rejects(service.open(branch('dev', 4602)), /belongs to the hyper orchestrator/)
+})
+
+test('with the two users the service reads and signals a project process and runs Git in the project as the project user', async t => {
+  const { world, context, start } = machine(t)
+  const warnings = t.mock.method(process, 'emitWarning', () => {})
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gusta-preview-project-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  context.services.projects.find = async key => PROJECTS.some(({ id }) => id === key) ? { id: key, name: 'shop', root } : undefined
+  // 71 leads a group of a session of this project, 72 of another one. Both are another user's processes.
+  world.theirs.add(71).add(72)
+  const commands = [], invoked = []
+  let state = {}
+  context.deps.projectAccess = async () => ({
+    as: async argv => {
+      commands.push(argv)
+      if (argv[0] === 'cat') return { code: 0, stdout: `PATH=/bin\0GUSTA_HYPER_PROJECT=${argv[1] === '/proc/71/environ' ? 'aaa' : 'bbb'}\0` }
+      world.theirs.delete(71) // The signal ended it.
+      return { code: 0 }
+    },
+    invoke: async (module, name, ...args) => { invoked.push([module, name, args[1]?.name ?? args[1]]); return name === 'branchState' ? state : undefined },
+  })
+  const { service } = await start()
+  const { post } = projectChannel(context, service, 'aaa')
+  const own = await post({ open: branch('own', 5001, { stop: { pid: 71 } }) })
+  const foreign = await post({ open: branch('foreign', 5002, { stop: { pid: 72 } }) })
+  assert.deepEqual(invoked[0], ['./hyper-previews.mjs', 'branchState', 'own'])
+  await post({ close: { id: foreign.id } })
+  assert.deepEqual(commands, [['cat', '/proc/72/environ']])
+  assert.equal(warnings.mock.callCount(), 1)
+  commands.length = 0
+  state = { gone: true }
+  assert.deepEqual(await names(service), [])
+  await settled(() => invoked.some(([, name]) => name === 'removeTree'))
+  assert.deepEqual(commands, [['cat', '/proc/71/environ'], ['kill', '-s', 'TERM', '--', '-71']])
+  assert.deepEqual(invoked.at(-1), ['./hyper-previews.mjs', 'removeTree', 'own'])
+  assert.deepEqual([own.name, world.signals], ['own', []])
 })
