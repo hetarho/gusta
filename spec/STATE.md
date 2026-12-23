@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 15 | 15 | - | 0 |
-| HYPER | 6 | 6 | - | 0 |
+| ARCH | 16 | 16 | - | 0 |
+| HYPER | 7 | 7 | - | 0 |
 
 ## review
 | id | st |
@@ -40,6 +40,17 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T104 | Preview proxy: the server downloads the repository's binary and checks it against the package's SHA-256 | ARCH HYPER | - | todo |
+| T105 | Preview proxy: a workflow builds the pinned binary and publishes it as a release asset | ARCH | T104 | todo |
+| T106 | First run: the end screen lists only the owner steps still open, and the installing step lists none | HYPER | - | todo |
+| T107 | Web client: size tokens and a smaller default scale that follows the device's text size | HYPER ARCH | - | todo |
+| T108 | Web client: one rounded input box with a text field that grows and a tool row of icons | HYPER ARCH | T107 | todo |
+| T109 | Web client: voice mode is an icon in the tool row and its status takes the row's middle | HYPER | T108 | todo |
+| T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |
+| T111 | Upgrade: it moves to prod by itself when every addition is kept as is | HYPER ARCH | - | todo |
+| T112 | Web client: a lobby notice with an update button, and the upgrade's progress and result | HYPER | T113 T107 | todo |
+| T113 | Upgrade: a control route starts it without a model call and its state is readable, also after the restart | HYPER ARCH | T111 | todo |
+| T114 | Web client: components take their text and control sizes from the tokens, and a check keeps it so | HYPER | T107 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -54,3 +65,4 @@ gusta-registered: true
 
 ## next
 - no runnable task: plan next with gusta-sketch
+- gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains)

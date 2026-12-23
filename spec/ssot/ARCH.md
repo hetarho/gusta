@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r15 | Development and verification rules for the GUSTA kit.
+> r16 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -124,13 +124,19 @@ gusta-first: [1, 3, 5]
   - Product, design and technical preferences stay in `gusta taste` with its hypothesis and confirmation steps. Memory holds what taste does not.
 - ARCH-21 [o] The public preview channel is a reverse proxy the hyper orchestrator installs in front of the preview listener.
   - The proxy is Caddy with the DNS provider's module. It terminates HTTPS on port 443 with one wildcard certificate for the preview base and forwards by host name to the preview listener on loopback. ← one program issues, renews and proxies, and the server keeps no runtime dependency →=ARCH-17
+  - A GitHub Actions workflow of this repository builds the proxy binary from source: pinned versions of Caddy, the DNS provider's module and Go, with reproducible build options, for Linux x64 and arm64. It publishes the binaries, their SHA-256 list and the licence notices as assets of a release of this repository. ← every server gets the same checked file, whatever its memory, build time and network
+  - The workflow runs on a push that changes the pin file and on a manual run. It uses the repository's default token with release write permission and no new secret. Its release starts no other workflow.
+  - One file in the package holds the pinned versions, the release it downloads from and one SHA-256 per architecture.
+  - While connecting a domain the server downloads the binary for its architecture. It runs the file only after its SHA-256 equalled the recorded one, and keeps it only when it reports the pinned Caddy and module versions. A file that fails a check is removed. Without a recorded SHA-256 nothing is downloaded.
+  - A binary with the module that the owner placed on the server is used as it is. On an architecture without a recorded SHA-256 the connection asks the owner to place one and names the path.
   - The certificate is issued and renewed through the DNS provider's API. ← a wildcard keeps preview names out of public issuance logs and has no per-name issuance limit
   - The owner creates the DNS API token limited to DNS edits of the one zone. The server refuses a token that sees more than one zone or cannot edit DNS. It cannot see a token's other permissions: the connection screen and the command say so and name the provider's DNS-edit token template.
   - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
-  - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, configures the proxy, waits for the certificate and sets the preview base.
+  - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, installs and configures the proxy, waits for the certificate and sets the preview base. With a recorded SHA-256 for the server's architecture the owner takes no step outside the web client.
   - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r16 261223 ARCH-21✎ Proxy binary placed by the owner → built by this repository's workflow from pinned source, published as a release asset and downloaded against a SHA-256 kept in the package. The owner's binary stays the way on an architecture without a recorded SHA-256.
 - r15 261223 ARCH-1✎ Automatic setup supports Tailscale and Cloudflare → also GitHub as the Git host of the first run's sign-in. Excluded automatic setup: another private network or DNS provider → also another Git host.
 - r14 261223 ARCH-1✎ ARCH-18✎ Both users share account profile folders → they share the sign-in only, and a tool that cannot share it runs in the lobby alone. Project folder ownership unstated → the second user's, with the server's Git run as it. Sign-in sharing floor unstated → Linux 5.12 and util-linux 2.39.
 - r13 261223 ARCH-5✎ ARCH-18✎ Review at alpha: any finding → only a likely and serious defect holds integration. Nothing shared but account folders → the server also reads a project's folder for state, progress and reports.
