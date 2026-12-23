@@ -152,6 +152,7 @@ gusta-kind: sessions
 - 261223 suggest T133: 서버에 프로젝트를 추가할 때(src/hyper-projects.mjs) 프로젝트 사용자의 Git 사용자 정보를 확인하지 않아, 맡기기 직전에 막힌다. 측정: 일을 맡긴 대화 4개 중 2개가 user.name·user.email 없이 시작했다. 하나는 vibe session open이 거절돼 답을 한 번 더 기다렸고(구현 시작이 한 턴 늦어짐), 다른 하나는 조정자가 임시 작성자 이름을 만들어 썼다. 제안: 프로젝트 추가나 방을 열 때 작성자 정보를 확인하고 소유자에게 한 번 묻는다.
 - 261223 decided T134 ARCH-15: T134: 맡김 세션 모델 선택을 어디에 적용할지 → 선택: 라우터를 부르는 loop·work run·일회성 세션 호출부 3곳까지 touches를 넓혀 도구를 고정한 실행에도 적용하고, 고른 도구 순서는 바꾸지 않는다. 지원 에포트가 모두 run:보다 높으면 가장 낮은 것을 쓴다. 대안: 라우터만 고치고 호출부는 후속 태스크로 분리(도구를 고정한 실행에서 설정이 무시됨).
 - 261223 suggest T137: T137 touches와 T136 touches가 모델 선택 값을 나르는 파일을 빠뜨렸다: VS Code는 vscode/chat/host.cjs(setup 결과·saveSetup 프레임이 models·model을 버린다)와 view/setup.js, 웹은 hyper/src/app/store.ts(saveSetup 프레임)와 chat/reduce.ts(타입). 착수 전에 touches를 넓힌다. 필드 계약은 T135 result.
+- 261223 decided ARCH-13: 턴 진행 중 보낸 슬래시 명령(/gusta-yammy·/share 포함) 처리 → 선택: 대기시키지 않고 이유를 알림으로 말하며 거절, 일반 메시지만 대기한다. 승인 대기 중인 제안이 있으면 대기 메시지는 결정 뒤에 전달한다(T125). 대안: 명령만 따로 순서대로 실행. 이유: 대기 메시지는 한 메시지로 합쳐 전달하므로 합치면 명령으로 인식되지 않는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
