@@ -109,10 +109,10 @@ Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use 
 
 - **Two planes.** The control plane (web client, rooms, reports) accepts only paired devices and listens on loopback by default; your private network carries it to the phone. The preview plane is a separate listener that serves previews only.
 - **Pairing.** `gusta hyper pair` prints a one-time code, valid for 10 minutes, for a new device. `gusta hyper devices` lists and revokes devices.
-- **Previews.** Ask in a room, or run `gusta hyper preview start`, to open a branch on its own address. With a public preview base, **anyone who has the address can open it**.
+- **Previews.** Ask in a room to open a branch on its own address. With a public preview base, **anyone who has the address can open it**.
 - **Accounts.** `gusta agents accounts add claude work` adds a second Claude Code or Codex sign-in. Work moves to the next account or tool when one reaches its limit.
 
-Run `gusta hyper doctor` to see what the machine still needs, then `gusta hyper start` in the folder that holds your projects. [Set up a hyper server](docs/hyper-setup.md)
+On a Linux server with systemd, install Node.js 20+ and GUSTA, run `gusta hyper`, do the steps it shows as yours and pair your phone. From the lobby you also approve a project's rights requests, change the screens (checked on dev before prod), upgrade, and see what it remembers. Automatic setup uses Tailscale and Cloudflare. An older server under your own account is set up again. [Set up a hyper server](docs/hyper-setup.md)
 
 ## The name
 
