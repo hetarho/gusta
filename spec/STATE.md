@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T107 | Web client: size tokens and a smaller default scale that follows the device's text size | HYPER ARCH | - | doing@261223.firstuse |
 | T108 | Web client: one rounded input box with a text field that grows and a tool row of icons | HYPER ARCH | T107 | todo |
 | T109 | Web client: voice mode is an icon in the tool row and its status takes the row's middle | HYPER | T108 | todo |
 | T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |
@@ -61,5 +60,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T107
+- gusta-implement-task T108 T110 T112
 - gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains; T115 after T113, T116 after T115 T109 T112 T114, T117 after T109 T110 T114)
