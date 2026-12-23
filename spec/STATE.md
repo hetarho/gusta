@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T144 | Web client: a Yammy button in a room's header with a sheet for hours, scope and an optional text | HYPER ARCH | T142 T143 | doing@261223.projsess |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -54,4 +53,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T144
+- no runnable task: plan next with gusta-sketch
