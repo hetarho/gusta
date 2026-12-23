@@ -164,10 +164,11 @@
       "branch": "gusta-session-start-proxyget-837dd544",
       "head": "2847f2a7cb709113d317d2e832944fdfaf7cc724",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T08:28:55.371Z",
+      "status": "paused",
+      "at": "2026-12-23T08:28:57.915Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     }
   },
   "gate": null,
