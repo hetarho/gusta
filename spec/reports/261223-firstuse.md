@@ -129,10 +129,12 @@ gusta-kind: report
 - phase gate 1 e7540fed: pass (-)
 - phase gate 2 a40e42f1: pass (-)
 - phase gate 3 a6408bb2: pass (-)
-- time: 56m — planning 16m/1, implementation 37m/14 (model 34m, task checks 2m), gate 0m, CI 0m, host 3m, phase gates 12m/3 (beside units); slowest T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114 16m; input 19.2M tokens, cache read 92%
+- shared integration: integration-owner-changed (-); full verification is not repeated automatically.
+- time: 1h01m — planning 16m/1, implementation 37m/14 (model 34m, task checks 2m), gate 0m, CI 0m, host 8m, phase gates 12m/3 (beside units); slowest T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114 16m; input 19.2M tokens, cache read 92%
 - task checks: 19 runs, 2m
 
 ## next
-- loop stopped: scope-done
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-firstuse-c114bc76 at 99b067484528971094dae347a63b03fb1a88f016
+- landing waits: integration-owner-changed
+- session branch on origin: gusta-session-start-firstuse-c114bc76 at ff172397f2b865068ee50dea888b49a2c9c7ea1e
