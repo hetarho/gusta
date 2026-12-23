@@ -125,6 +125,9 @@ async function gitAuthRow({ call, platform, users, uid, row }) {
   return row('git-auth', 'owner-only', 'Owner: run gusta hyper to create the project user, then gusta hyper doctor shows the sign-in command.', '소유자: gusta hyper로 프로젝트 사용자를 만든 뒤 gusta hyper doctor가 보여 주는 로그인 명령을 실행하세요.')
 }
 
+// The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions lack an account.
+export const blockingRows = rows => rows.filter(row => row.status === 'missing' && row.id !== 'account-profiles')
+
 export async function doctorCLI(_command, args, deps = {}) {
   const { values } = parseArgs({ args, options: { json: { type: 'boolean' } } })
   const rows = await inspect({ env: deps.env, deps })

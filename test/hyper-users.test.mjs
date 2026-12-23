@@ -307,7 +307,7 @@ test('accounts are shared when both users exist, and a server that cannot share 
 
   const old = machine({ unmapped: true })
   assert.deepEqual(await ensureUsers({ ...old, uid: 0 }), { ran: created, unshared: 'This server cannot map' })
-  assert.match((await profilesProblem({ call: old.call, uid: 0 })).en, /work is not mounted for gusta-work\. Run gusta hyper/)
+  assert.match((await profilesProblem({ call: old.call, uid: 0 })).en, /work is not mounted for gusta-work\. Stop the server/)
   // Found later in a location that is set up.
   const planted = machine({ users, stranger: '/var/lib/gusta-accounts/profiles/claude-default/settings.json' })
   planted.state.shared = true

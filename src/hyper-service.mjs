@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { inspect } from './hyper-doctor.mjs'
+import { blockingRows, inspect } from './hyper-doctor.mjs'
 import { serverFile } from './hyper-contract.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './hyper-users.mjs'
@@ -48,8 +48,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
     // The caller's PATH may name folders that project work can write to, so the check and the unit use a fixed one.
     const home = deps.home ?? homedir(), PATH = await servicePath({ uid: deps.uid ?? process.getuid(), home }, { call })
     const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
-    // Without shared sign-ins the lobby still works; only project sessions lack an account.
-    const missing = rows.filter(row => row.status === 'missing' && row.id !== 'account-profiles')
+    const missing = blockingRows(rows)
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
     const dir = path.join(home, '.config', 'systemd', 'user')
     const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME })

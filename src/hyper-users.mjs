@@ -331,9 +331,10 @@ const triples = entries => entries.flatMap(({ tool, label, dir }) => [tool, labe
 // Why project sessions cannot use the signed-in accounts, with the command that settles it, or null. Changes nothing.
 export async function profilesProblem({ call = run, uid = process.getuid?.() } = {}) {
   const { service, project } = await inspectUsers({ call })
+  // A running server only shows its status, and the service user does not set up the server.
   const problem = why => ({
-    en: `Project sessions cannot use the signed-in accounts: ${why} Run gusta hyper to set them up.`,
-    ko: `프로젝트 세션이 로그인된 계정을 쓸 수 없습니다: ${why} gusta hyper를 실행해 설정하세요.`,
+    en: `Project sessions cannot use the signed-in accounts: ${why} Stop the server with gusta hyper stop, then run gusta hyper from your own account or as root.`,
+    ko: `프로젝트 세션이 로그인된 계정을 쓸 수 없습니다: ${why} gusta hyper stop으로 서버를 멈춘 뒤 소유자의 계정이나 root로 gusta hyper를 실행하세요.`,
   })
   const [base, profiles, work] = await statOf(['', '/profiles', '/work'].map(name => SHARED_SIGN_INS + name), call) ?? []
   if (!(base?.uid === 0 && base.mode === '41ed' && profiles?.uid === service?.uid && work?.folder && work.uid === project?.uid)) {

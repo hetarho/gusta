@@ -87,15 +87,16 @@ test('account-profiles tells why project sessions cannot use the accounts and wh
   const good = ok('0 41ed\n990 41c0\n991 41c0')
   assert.equal((await rowWhen(good)).status, 'ready')
   for (const [answer, text] of [
-    [[no()], /work is not mounted for gusta-work\. Run gusta hyper/],
+    [[no()], /work is not mounted for gusta-work\./],
     [[ok('0 41ed\n990 41c0\n0 41ed')], /is not mounted/],
-    [[no(), { mount: 'mount from util-linux 2.37.2 (libmount)' }], /util-linux 2\.37 cannot map .* Run gusta hyper/],
+    [[no(), { mount: 'mount from util-linux 2.37.2 (libmount)' }], /util-linux 2\.37 cannot map .* Update it first\./],
     [[good, { stranger: '/x/settings.json' }], /settings\.json is not a sign-in file/],
-    [[good, { project: { ...no(), stderr: 'codex-team cannot be used by gusta-work.' } }], /codex-team cannot be used by gusta-work\. Run gusta hyper/],
+    [[good, { project: { ...no(), stderr: 'codex-team cannot be used by gusta-work.' } }], /codex-team cannot be used by gusta-work\./],
   ]) {
     const row = await rowWhen(...answer)
     assert.equal(row.status, 'missing')
     assert.match(row.next, text)
+    assert.ok(row.next.endsWith('Stop the server with gusta hyper stop, then run gusta hyper from your own account or as root.'))
   }
   assert.equal((await rowsWith({}, { 'getent passwd gusta-work': no(2) }))['account-profiles'], undefined)
 
