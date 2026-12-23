@@ -9,7 +9,7 @@ import { checkPromotion, ownerCLI, resultFile, runVersionWatcher, transactionFil
 import { openOwner } from '../src/hyper-owner.mjs'
 import { CATALOG } from '../src/hyper-screens.mjs'
 import { getPackageInfo } from '../src/package-info.mjs'
-import { create, migrateAdditions, routes, UPGRADE, upgradeCandidateFile, upgradeCLI, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
+import { create, migrateAdditions, reportMove, routes, UPGRADE, upgradeCandidateFile, upgradeCLI, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function contents(dir) {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true })
@@ -552,6 +552,15 @@ test('a server of the previous version tells the failed move, also after the new
     assert.equal(server.events.length, 1)
     assert.equal((await readRun(f.env)).state, 'failed')
   }
+})
+
+test('a move starts without the result an earlier move left', async t => {
+  const f = await fixture(t), seen = []
+  await mkdir(hyperStateDir(f.env), { recursive: true })
+  await writeFile(resultFile(f.env), JSON.stringify({ state: 'returned', version: '1.0.0' }))
+  const tell = async ({ state }) => { seen.push([state, await access(resultFile(f.env)).then(() => 'result', () => 'none')]) }
+  await reportMove({ tell, env: f.env, from: '1.0.0', to: '2.0.0', report: null }, async () => ({ state: 'kept' }))
+  assert.deepEqual(seen, [['moving', 'none'], ['done', 'none']])
 })
 
 test('a move still being checked stays moving, and an undone version leaves no result', async t => {

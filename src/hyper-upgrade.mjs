@@ -88,7 +88,9 @@ function failureReason(error, step) {
 
 // The move restarts prod and can end this process. The next server then settles the state from the record.
 export async function reportMove({ tell, env, files = fs, from, to, report, address }, move) {
-  const { transactionFile } = await import('./hyper-promote.mjs')
+  const { transactionFile, resultFile } = await import('./hyper-promote.mjs')
+  // The result an earlier move left would be read as the result of this one.
+  await files.rm(resultFile(env), { force: true })
   await tell({ state: 'moving', from, to, report })
   let result
   try { result = await move() } catch (error) {
