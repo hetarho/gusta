@@ -88,9 +88,11 @@ function checkInput({ project, kind, name, port, stop } = {}) {
 }
 
 /** @param {import('./hyper-contract.mjs').HyperContext} context */
-export async function create({ env, root, settings, journal, services, clock, deps: injected }) {
+export async function create({ env, root, settings: initial, journal, services, clock, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.previews }
+  let base = initial['hyper-preview-base']
+  const settings = { ...initial, get 'hyper-preview-base'() { return base } }
   const file = path.join(hyperStateDir(env), 'previews.json')
   const entries = new Map((await readJSON(file) ?? []).map(entry => [entry.id, entry]))
   const limit = Number(settings['hyper-preview-limit'])
@@ -265,6 +267,17 @@ export async function create({ env, root, settings, journal, services, clock, de
       if (!entry || clock() - Date.parse(entry.lastSeenAt) < PREVIEW.touchMs) return
       entry.lastSeenAt = now()
       save().catch(error => process.emitWarning(`The preview registry was not saved (${error.code}).`))
+    },
+
+    // Serves the previews under another public base, `-` for none, without a restart. A new base that cannot
+    // be served leaves the previous one. The public names are refused after `-` even when it throws.
+    async rebase(next) {
+      const previous = base
+      base = next
+      try { await server.rebind() } catch (error) {
+        if (next !== '-') base = previous
+        throw error
+      }
     },
 
     // Preview processes keep running: their addresses come back with the next start.
