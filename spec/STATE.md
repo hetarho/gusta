@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T123 | Bring the root-owned copy to the running version at each start | ARCH | - | doing@261223.hyper4 |
 | T124 | Check at start that the project user can load the running version | ARCH | T123 | todo |
 | T125 | Keep messages sent during a turn and deliver them when it ends | ARCH | - | todo |
 | T126 | Take messages while a run works and show an unreadable run as such | ARCH | T125 | todo |
@@ -68,4 +67,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T124 T125 T130
 - gusta-implement-task T123 (then T124-T137 in dep order; T130 and T133 are explore tasks)
