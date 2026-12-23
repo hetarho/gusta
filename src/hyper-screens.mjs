@@ -6,7 +6,8 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 
 /**
  * @typedef {{kind: string, name: string, where: string, expected: string}} Missing
- *   `where` is a JSON pointer into the checked file. `expected` says what would pass.
+ *   `where` is the whole JSON pointer into the checked file, with the file's own names in it: pass it through
+ *   `printable` before it is shown. `expected` says what would pass.
  */
 
 export const CATALOG = JSON.parse(readFileSync(new URL('./hyper-catalog.json', import.meta.url), 'utf8'))
@@ -32,13 +33,14 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 const isText = value => typeof value === 'string' && value.trim() !== ''
 const segment = key => `/${String(key).replaceAll('~', '~0').replaceAll('/', '~1')}`
 // These texts reach a terminal and the lobby.
+export const printable = text => text.replace(/\p{C}/gu, ' ')
 const clip = value => {
   let text = value
   if (typeof value !== 'string') {
     try { text = JSON.stringify(value) ?? String(value) }
     catch { text = Array.isArray(value) ? '[…]' : '{…}' } // Nested too deep to write.
   }
-  text = text.replace(/\p{C}/gu, ' ')
+  text = printable(text)
   return text.length > 120 ? `${text.slice(0, 120)}…` : text
 }
 
@@ -46,7 +48,7 @@ function collector() {
   const missing = [], told = new Set()
   // A part used in several places is checked in each of them, and its fault is told once.
   const add = (kind, name, where, expected) => {
-    const entry = { kind, name: clip(name), where: clip(where), expected }
+    const entry = { kind, name: clip(name), where, expected }
     const key = JSON.stringify(entry)
     if (!told.has(key)) missing.push(entry)
     told.add(key)
@@ -309,7 +311,8 @@ function parseColor(value) {
     const digits = hex[1] ? hex[1].replace(/./g, '$&$&') : hex[2]
     return [...[0, 2, 4].map(at => parseInt(digits.slice(at, at + 2), 16)), hex[3] ? parseInt(hex[3], 16) / 255 : 1]
   }
-  const parts = value.match(/^rgb\( *(\d{1,3}) +(\d{1,3}) +(\d{1,3}) *\/ *(\d(?:\.\d+)?|\.\d+) *\)$/)?.slice(1).map(Number)
+  const number = String.raw`(\d+(?:\.\d+)?|\.\d+)`
+  const parts = value.match(new RegExp(`^rgb\\( *${number} +${number} +${number} */ *${number} *\\)$`))?.slice(1).map(Number)
   return parts && parts.slice(0, 3).every(channel => channel <= 255) && parts[3] <= 1 ? parts : null
 }
 
@@ -325,20 +328,27 @@ const luminance = color => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-// What can lie under each surface, as hyper/src/theme.css nests them. It only shows through a see-through colour.
-function backdrops(colors) {
-  const page = over(colors['color-canvas'], [0, 0, 0]) // The client is dark behind its page.
-  const shell = over(colors['color-panel'], page)
-  // Messages, fields and rows lie on the shell, and chips, code and buttons lie on those.
-  const inside = ['color-canvas', 'color-panel', 'color-raised'].map(name => over(colors[name], shell))
-  const sheet = over(colors['color-scrim'], shell)
-  return name => [...(name === 'color-canvas' ? [[0, 0, 0]] : []), ...(name === 'color-panel' ? [page, sheet] : []), shell, ...inside]
+// Every ground the client can show, as { top, color }: hyper/src nests its surfaces like this, and each see-through one
+// lets the ones below it through. Black lies under the page, because the client is dark.
+function grounds(colors) {
+  const lay = (top, under) => ({ top, color: over(colors[top], under.color) })
+  const onTop = under => ['color-canvas', 'color-panel', 'color-raised'].map(top => lay(top, under))
+  // Up to two more: a message or the input bar, then a chip, a code block or a field.
+  const filled = ground => [ground, ...onTop(ground), ...onTop(ground).flatMap(onTop)]
+  const page = lay('color-canvas', { color: [0, 0, 0] })
+  const shell = lay('color-panel', page)
+  const conversation = lay('color-panel', shell)
+  const screens = [shell, conversation].flatMap(filled)
+  // A sheet covers a screen with the scrim and lies on it.
+  const sheets = screens.map(screen => lay('color-panel', lay('color-scrim', screen))).flatMap(filled)
+  const all = [page, ...screens, ...sheets]
+  return [...all, ...all.map(ground => lay('color-accent', ground))]
 }
 
 function contrastWarnings(values, catalog) {
   const colors = Object.fromEntries(catalog.themeTokens.filter(({ type }) => type === 'color')
     .map(token => [token.name, parseColor(Object.hasOwn(values, token.name) ? values[token.name] : token.default)]))
-  const under = backdrops(colors)
+  const all = grounds(colors)
   const contrastOn = (text, ground) => {
     const [low, high] = [luminance(ground), luminance(over(text, ground))].sort((a, b) => a - b)
     return (high + 0.05) / (low + 0.05)
@@ -346,7 +356,7 @@ function contrastWarnings(values, catalog) {
   return catalog.contrast.flatMap(({ text, on }) => text.flatMap(name => on.map(surface => ({
     text: name,
     surface,
-    contrast: Math.min(...under(surface).map(backdrop => contrastOn(colors[name], over(colors[surface], backdrop)))), // The worst place decides.
+    contrast: Math.min(...all.filter(({ top }) => top === surface).map(({ color }) => contrastOn(colors[name], color))), // The worst place decides.
   })))).filter(({ contrast }) => contrast < MIN_CONTRAST)
 }
 
@@ -416,7 +426,7 @@ export async function screensCLI(_command, [step, ...args], { stdout = process.s
     // An agent reads these lines, so they keep one language.
     stdout.write([
       `${missing.length ? 'refused' : 'ok'}  ${file}`,
-      ...missing.map(({ kind, name, where, expected }) => `  - ${kind} "${name}"${where && ` at ${where}`}: expected ${expected}`),
+      ...missing.map(({ kind, name, where, expected }) => `  - ${kind} "${name}"${where && ` at ${printable(where)}`}: expected ${expected}`),
       ...warnings.map(({ text, surface, contrast }) => `  - warning: ${text} on ${surface} has a contrast of ${(Math.floor(contrast * 100) / 100).toFixed(2)}:1, below ${MIN_CONTRAST}:1`),
     ].join('\n') + '\n')
     if (missing.length) process.exitCode = 1

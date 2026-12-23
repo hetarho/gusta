@@ -150,6 +150,11 @@ test('a definition carries no code and no address', () => {
   ])
 })
 
+test('each fault keeps its whole place', () => {
+  const names = ['a', 'b'].map(end => 'x'.repeat(200) + end)
+  assert.deepEqual(found(definition => { for (const name of names) definition.actions[name] = { request: 'Go', route: '/api' } }), names.map(name => ['property', 'route', `/actions/${name}/route`]))
+})
+
 test('the parts form one tree within the limits', () => {
   const chain = length => Array.from({ length }, (_, at) => ({ id: at ? `p${at}` : 'root', part: 'column', children: at < length - 1 ? [`p${at + 1}`] : [] }))
   const wide = length => [{ id: 'root', part: 'column', children: Array.from({ length: length - 1 }, (_, at) => `p${at}`) }, ...Array.from({ length: length - 1 }, (_, at) => ({ id: `p${at}`, part: 'divider' }))]
@@ -188,8 +193,8 @@ test('the catalog holds the tokens, defaults and typefaces of the client\'s them
 
 test('theme values are the client\'s tokens with a colour or a known typeface stack', () => {
   assert.deepEqual(validateTheme({}), { ok: true, errors: [], warnings: [] })
-  for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
-  for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 3 / 2)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
+  for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)', 'rgb(12.5 50 100 / 0.5)', 'rgb(255.0 .5 0 / 1.0)']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
+  for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 255.5 / 1)', 'rgb(1. 2 3 / 1)', 'rgb(1 2 3 / 1.1)', 'rgb(1 2 3 / 2)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
   for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif', "'Pretendard Variable', cursive", 'fantasy']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
   for (const stack of ['', 'Papyrus', '"SF Mono', "'SF Mono", `'SF Mono"`, "'Papyrus'", 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
   for (const token of ['text-body', '--color-ink', 'color-new', '__proto__']) {
@@ -213,6 +218,11 @@ test('text that is hard to read passes with a warning', () => {
   const raised = validateTheme({ 'color-canvas': '#000', 'color-panel': '#fff', 'color-raised': '#00000080', 'color-ink': '#757575' }).warnings
   assert.equal(raised.find(({ text, surface }) => text === 'color-ink' && surface === 'color-raised').contrast.toFixed(2), '1.15')
   assert.ok(pairs({ 'color-canvas': '#00000080', 'color-panel': '#fff', 'color-ink': '#808080' }).includes('color-ink on color-canvas'))
+  // Shell, conversation, message and chip add up: white on the chip is about 4.14:1, though each layer alone is dark.
+  const glass = Object.fromEntries(['canvas', 'panel', 'raised'].map(name => [`color-${name}`, '#ffffff20']))
+  const white = Object.fromEntries(['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, '#fff']))
+  const chip = validateTheme({ ...glass, ...white, 'color-on-accent': '#000' }).warnings.find(({ text, surface }) => text === 'color-ink' && surface === 'color-raised')
+  assert.ok(chip.contrast <= 4.15, String(chip.contrast))
   // Nearly see-through text is as dark as its surface.
   assert.equal(pairs({ 'color-ink': 'rgb(255 255 255 / 0.1)' }).length, 3)
 })
@@ -228,6 +238,9 @@ test('gusta hyper screens check prints ok or the missing list per file and exits
   const passed = await run('check', good, theme)
   assert.deepEqual([passed.code, passed.stderr], [0, ''])
   assert.match(passed.stdout, /^ok {2}good\.json\nok {2}theme\.json\n {2}- warning: color-on-accent on color-accent has a contrast of 1\.\d\d:1, below 4\.5:1\n$/)
+
+  const odd = await run('check', await file('odd.json', changed(definition => { definition['a\u001b[2Jb'] = 1 })))
+  assert.match(odd.stdout, /property "a \[2Jb" at \/a \[2Jb: /)
 
   const bad = await file('bad.json', changed((_, part) => { part('line').part = 'chart' }))
   const badTheme = await file('bad-theme.json', { format: 2, values: { 'color-new': '#000' } })
