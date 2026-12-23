@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T03:11:32.633Z",
-  "sourceCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
+  "snapshotAt": "2026-12-23T03:12:21.609Z",
+  "sourceCommit": "7fa001638c44b27b1fa71d98177729b2e533a0e9",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -107,12 +107,12 @@
   },
   "summary": {
     "total": 51,
-    "completed": 9,
-    "remaining": 42,
-    "running": 0,
-    "review": 8,
+    "completed": 14,
+    "remaining": 37,
+    "running": 4,
+    "review": 3,
     "blocked": 0,
-    "unassigned": 34
+    "unassigned": 30
   },
   "tasks": [
     {
@@ -226,42 +226,6 @@
       "status": "todo"
     },
     {
-      "id": "T068",
-      "title": "Rights requests: record, answer and the always-allowed list",
-      "dep": [
-        "T053"
-      ],
-      "lane": "hyper-rights",
-      "status": "reviewing"
-    },
-    {
-      "id": "T069",
-      "title": "Project channel: a token that opens only its own project's routes",
-      "dep": [
-        "T068"
-      ],
-      "lane": "hyper-rights",
-      "status": "reviewing"
-    },
-    {
-      "id": "T070",
-      "title": "Hand an allowed rights request to the administrator and report its result",
-      "dep": [
-        "T100"
-      ],
-      "lane": "hyper-rights",
-      "status": "reviewing"
-    },
-    {
-      "id": "T072",
-      "title": "Lobby skill: the administrator role and approved rights requests",
-      "dep": [
-        "T070"
-      ],
-      "lane": "hyper-rights",
-      "status": "reviewing"
-    },
-    {
       "id": "T073",
       "title": "Run project sessions and preview servers as the project user",
       "dep": [
@@ -348,7 +312,7 @@
         "T083"
       ],
       "lane": "hyper-web-own",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T087",
@@ -357,7 +321,7 @@
         "T086"
       ],
       "lane": "hyper-web-own",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T088",
@@ -420,7 +384,7 @@
         "T053"
       ],
       "lane": "hyper-web-own",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T095",
@@ -450,7 +414,7 @@
         "T087"
       ],
       "lane": "hyper-web-own",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T098",
@@ -466,15 +430,6 @@
         "T100"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T100",
-      "title": "The `gusta hyper request` command and the answer that returns to the room",
-      "dep": [
-        "T069"
-      ],
-      "lane": "hyper-rights",
-      "status": "reviewing"
     },
     {
       "id": "T101",
@@ -1430,8 +1385,8 @@
         "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-3",
         "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-2"
       ],
-      "status": "reviewing",
-      "reason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-23T02:06:41.084Z",
       "startCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
       "verifiedCommit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
@@ -1455,17 +1410,45 @@
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T03:08:43.761Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T03:08:43.761Z",
+        "finishedAt": "2026-12-23T03:12:20.925Z",
+        "error": null,
+        "summary": "커밋 9b92e7a를 기준 51a6d765, 다섯 태스크의 수락 기준, HYPER-4·17·18, ARCH-18과 대조했고 P1·P2 결함은 찾지 못했습니다.\n\n- **이전 P2:** 실패한 턴을 전달 완료로 처리하던 문제는 해결됐습니다. 실패한 턴은 수신으로 치지 않고, 지연 재전달과 한도 해제 시각, 재시작 경계를 처리하며 해당 테스트 케이스도 있습니다.\n- **위험 사유:** 큰 변경량과 재작업 이력을 고려해 권한 요청 서비스, 방·로비 전달, 프로젝트 토큰 경로를 중점으로 봤습니다.\n- **설치 사본:** 확인한 gusta-hyper 설치 사본 5개의 해시가 `.gusta-lock.json`과 일치합니다.\n- **테스트 근거:** 읽기 전용이라 테스트는 직접 실행하지 않았고 테스트 코드는 일부만 읽었습니다. 워커는 마지막 소스 수정 뒤 대상 테스트 110개와 lint 통과를 보고했습니다. tui-coordinator, context-budget, skill-rules는 그보다 앞선 시점의 결과입니다.\n- **남은 일:** 전체 검사는 코디네이터 호스트의 최종 관문에 맡깁니다. 아래 P3는 선택 개선입니다."
       },
       "review": {
         "id": "75385a79-2a50-4b39-ab16-439e36f42124",
         "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "커밋 9b92e7a를 기준 51a6d765, 다섯 태스크의 수락 기준, HYPER-4·17·18, ARCH-18과 대조했고 P1·P2 결함은 찾지 못했습니다.\n\n- **이전 P2:** 실패한 턴을 전달 완료로 처리하던 문제는 해결됐습니다. 실패한 턴은 수신으로 치지 않고, 지연 재전달과 한도 해제 시각, 재시작 경계를 처리하며 해당 테스트 케이스도 있습니다.\n- **위험 사유:** 큰 변경량과 재작업 이력을 고려해 권한 요청 서비스, 방·로비 전달, 프로젝트 토큰 경로를 중점으로 봤습니다.\n- **설치 사본:** 확인한 gusta-hyper 설치 사본 5개의 해시가 `.gusta-lock.json`과 일치합니다.\n- **테스트 근거:** 읽기 전용이라 테스트는 직접 실행하지 않았고 테스트 코드는 일부만 읽었습니다. 워커는 마지막 소스 수정 뒤 대상 테스트 110개와 lint 통과를 보고했습니다. tui-coordinator, context-budget, skill-rules는 그보다 앞선 시점의 결과입니다.\n- **남은 일:** 전체 검사는 코디네이터 호스트의 최종 관문에 맡깁니다. 아래 P3는 선택 개선입니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T100: src/hyper-rights.mjs (tell) / src/hyper-rooms.mjs (send)",
+            "message": "로비의 `administer`와 달리 방 전달에는 첨부 중인 이미지를 보호하는 장치가 없습니다. 주인의 `attach`와 `send` 프레임 사이에 권한 결과가 전송되면 `editor-chat`의 `submit`이 staged 이미지를 비우고 개수 불일치로 거절합니다. 이어지는 주인의 메시지도 거절됩니다. 방 상태가 바뀌지 않아 권한 결과는 다음 턴까지 재전달되지 않습니다. 코드 읽기로 확인한 좁은 경합이며 재현 실행은 하지 않았습니다. 로비의 `attached`처럼 첨부 중에는 방 전달을 미루는 방안을 권합니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T069/T100: src/hyper-rooms.mjs (start의 channel 환경변수)",
+            "message": "`GUSTA_HYPER_PROJECT_TOKEN`이 각 에이전트 도구의 명령 셸까지 전달되는지 측정되지 않았습니다(T100 limits에도 기재). 이름에 TOKEN이 든 변수를 숨기는 설정이면 `gusta hyper request`가 프로젝트 세션 밖이라며 거절합니다. 출시 전에 실제 claude·codex·agy 방에서 한 번씩 확인하는 것을 권합니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T068: src/hyper-rights.mjs (request)",
+            "message": "프로젝트별 대기 요청 수에 상한이 없습니다. 프로젝트 세션이 반복 요청하면 로비 알림과 상태 파일이 계속 늘어납니다. always 허용된 종류는 요청마다 bypass 권한의 관리자 모델 턴이 대기열에 쌓입니다. 프로젝트당 열린 요청 상한을 두는 방안을 검토해 주세요. 상한 값은 기획 판단입니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T072: CLAUDE.md (스킬 설계 원칙 1)",
+            "message": "`gusta-hyper`를 여전히 \"배정자: 프로젝트를 고르고 넘기기만 한다\"로 설명해 HYPER-17과 새 스킬에 어긋납니다. touches 밖이라 남긴 것으로 기록돼 있습니다. 이후 스킬 수정이 잘못 안내되지 않도록 코디네이터가 후속 갱신을 맡기는 것을 권합니다."
+          }
+        ],
         "commit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
         "baseCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
         "submissionId": "57dde549-c09e-4f16-8aba-7b5dbc8947f8",
-        "createdAt": "2026-12-23T03:08:43.360Z"
+        "createdAt": "2026-12-23T03:08:43.360Z",
+        "finishedAt": "2026-12-23T03:12:20.888Z"
       },
       "reviewHistory": [
         {
@@ -1881,6 +1864,8 @@
       "submittedBase": "5d3bac7143790dbbb07f2d6cd8f4f52ef429a19c",
       "submissionId": "3274ffd8-37ec-4f8e-a5ff-97b0bf6cd978",
       "submittedAt": "2026-12-23T03:05:15.732Z",
+      "integratedCommit": "7fa001638c44b27b1fa71d98177729b2e533a0e9",
+      "integratedAt": "2026-12-23T03:11:36.743Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2171,7 +2156,43 @@
           "startedAt": "2026-12-23T03:05:15.371Z",
           "finishedAt": "2026-12-23T03:05:15.546Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T03:11:33.168Z",
+          "finishedAt": "2026-12-23T03:11:36.399Z"
+        }
       ]
+    },
+    {
+      "id": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "group": "owncloud",
+      "taskId": "T086",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "lane": "hyper-web-own",
+      "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1",
+      "contributors": [
+        "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-23T03:11:39.210Z",
+      "startCommit": "7fa001638c44b27b1fa71d98177729b2e533a0e9",
+      "dispatch": {
+        "id": "4b602ecb-5b8b-42bd-92eb-4075d37ed3b0",
+        "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-23T03:11:39.870Z"
+      }
     }
   ],
   "history": [
@@ -20421,6 +20442,257 @@
       "group": "owncloud",
       "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
       "taskId": "T083",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 595,
+      "at": "2026-12-23T03:11:36.558Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
+      "taskId": "T083",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T03:11:33.168Z",
+            "finishedAt": "2026-12-23T03:11:36.399Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 596,
+      "at": "2026-12-23T03:11:36.743Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
+      "taskId": "T083",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "7fa001638c44b27b1fa71d98177729b2e533a0e9",
+        "integratedAt": "2026-12-23T03:11:36.743Z"
+      }
+    },
+    {
+      "sequence": 597,
+      "at": "2026-12-23T03:11:39.210Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T086",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+        "group": "owncloud",
+        "taskId": "T086",
+        "tasks": [
+          "T086",
+          "T087",
+          "T094",
+          "T097"
+        ],
+        "lane": "hyper-web-own",
+        "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1",
+        "contributors": [
+          "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T03:11:39.210Z",
+        "startCommit": "7fa001638c44b27b1fa71d98177729b2e533a0e9"
+      }
+    },
+    {
+      "sequence": 598,
+      "at": "2026-12-23T03:11:39.621Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T086",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 599,
+      "at": "2026-12-23T03:11:39.870Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T086",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4b602ecb-5b8b-42bd-92eb-4075d37ed3b0",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:11:39.870Z"
+        }
+      }
+    },
+    {
+      "sequence": 600,
+      "at": "2026-12-23T03:11:39.918Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T086",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4b602ecb-5b8b-42bd-92eb-4075d37ed3b0",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T03:11:39.870Z"
+        }
+      }
+    },
+    {
+      "sequence": 601,
+      "at": "2026-12-23T03:12:20.888Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "reason": null,
+        "review": {
+          "id": "75385a79-2a50-4b39-ab16-439e36f42124",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "커밋 9b92e7a를 기준 51a6d765, 다섯 태스크의 수락 기준, HYPER-4·17·18, ARCH-18과 대조했고 P1·P2 결함은 찾지 못했습니다.\n\n- **이전 P2:** 실패한 턴을 전달 완료로 처리하던 문제는 해결됐습니다. 실패한 턴은 수신으로 치지 않고, 지연 재전달과 한도 해제 시각, 재시작 경계를 처리하며 해당 테스트 케이스도 있습니다.\n- **위험 사유:** 큰 변경량과 재작업 이력을 고려해 권한 요청 서비스, 방·로비 전달, 프로젝트 토큰 경로를 중점으로 봤습니다.\n- **설치 사본:** 확인한 gusta-hyper 설치 사본 5개의 해시가 `.gusta-lock.json`과 일치합니다.\n- **테스트 근거:** 읽기 전용이라 테스트는 직접 실행하지 않았고 테스트 코드는 일부만 읽었습니다. 워커는 마지막 소스 수정 뒤 대상 테스트 110개와 lint 통과를 보고했습니다. tui-coordinator, context-budget, skill-rules는 그보다 앞선 시점의 결과입니다.\n- **남은 일:** 전체 검사는 코디네이터 호스트의 최종 관문에 맡깁니다. 아래 P3는 선택 개선입니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T100: src/hyper-rights.mjs (tell) / src/hyper-rooms.mjs (send)",
+              "message": "로비의 `administer`와 달리 방 전달에는 첨부 중인 이미지를 보호하는 장치가 없습니다. 주인의 `attach`와 `send` 프레임 사이에 권한 결과가 전송되면 `editor-chat`의 `submit`이 staged 이미지를 비우고 개수 불일치로 거절합니다. 이어지는 주인의 메시지도 거절됩니다. 방 상태가 바뀌지 않아 권한 결과는 다음 턴까지 재전달되지 않습니다. 코드 읽기로 확인한 좁은 경합이며 재현 실행은 하지 않았습니다. 로비의 `attached`처럼 첨부 중에는 방 전달을 미루는 방안을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T069/T100: src/hyper-rooms.mjs (start의 channel 환경변수)",
+              "message": "`GUSTA_HYPER_PROJECT_TOKEN`이 각 에이전트 도구의 명령 셸까지 전달되는지 측정되지 않았습니다(T100 limits에도 기재). 이름에 TOKEN이 든 변수를 숨기는 설정이면 `gusta hyper request`가 프로젝트 세션 밖이라며 거절합니다. 출시 전에 실제 claude·codex·agy 방에서 한 번씩 확인하는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T068: src/hyper-rights.mjs (request)",
+              "message": "프로젝트별 대기 요청 수에 상한이 없습니다. 프로젝트 세션이 반복 요청하면 로비 알림과 상태 파일이 계속 늘어납니다. always 허용된 종류는 요청마다 bypass 권한의 관리자 모델 턴이 대기열에 쌓입니다. 프로젝트당 열린 요청 상한을 두는 방안을 검토해 주세요. 상한 값은 기획 판단입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T072: CLAUDE.md (스킬 설계 원칙 1)",
+              "message": "`gusta-hyper`를 여전히 \"배정자: 프로젝트를 고르고 넘기기만 한다\"로 설명해 HYPER-17과 새 스킬에 어긋납니다. touches 밖이라 남긴 것으로 기록돼 있습니다. 이후 스킬 수정이 잘못 안내되지 않도록 코디네이터가 후속 갱신을 맡기는 것을 권합니다."
+            }
+          ],
+          "commit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
+          "baseCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
+          "submissionId": "57dde549-c09e-4f16-8aba-7b5dbc8947f8",
+          "createdAt": "2026-12-23T03:08:43.360Z",
+          "finishedAt": "2026-12-23T03:12:20.888Z"
+        }
+      }
+    },
+    {
+      "sequence": 602,
+      "at": "2026-12-23T03:12:20.925Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "ccedbd01-99ae-4caa-b47e-95668e2d0004",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:08:43.761Z",
+          "finishedAt": "2026-12-23T03:12:20.925Z",
+          "error": null,
+          "summary": "커밋 9b92e7a를 기준 51a6d765, 다섯 태스크의 수락 기준, HYPER-4·17·18, ARCH-18과 대조했고 P1·P2 결함은 찾지 못했습니다.\n\n- **이전 P2:** 실패한 턴을 전달 완료로 처리하던 문제는 해결됐습니다. 실패한 턴은 수신으로 치지 않고, 지연 재전달과 한도 해제 시각, 재시작 경계를 처리하며 해당 테스트 케이스도 있습니다.\n- **위험 사유:** 큰 변경량과 재작업 이력을 고려해 권한 요청 서비스, 방·로비 전달, 프로젝트 토큰 경로를 중점으로 봤습니다.\n- **설치 사본:** 확인한 gusta-hyper 설치 사본 5개의 해시가 `.gusta-lock.json`과 일치합니다.\n- **테스트 근거:** 읽기 전용이라 테스트는 직접 실행하지 않았고 테스트 코드는 일부만 읽었습니다. 워커는 마지막 소스 수정 뒤 대상 테스트 110개와 lint 통과를 보고했습니다. tui-coordinator, context-budget, skill-rules는 그보다 앞선 시점의 결과입니다.\n- **남은 일:** 전체 검사는 코디네이터 호스트의 최종 관문에 맡깁니다. 아래 P3는 선택 개선입니다."
+        }
+      }
+    },
+    {
+      "sequence": 603,
+      "at": "2026-12-23T03:12:21.020Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

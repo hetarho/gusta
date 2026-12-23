@@ -52,10 +52,6 @@ gusta-registered: true
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
 | T066 | Explore: run project sessions and preview servers as a second user | ARCH HYPER | - | todo |
 | T067 | Explore: one set of account profile folders used by two users | ARCH | T054 T101 T102 | todo |
-| T068 | Rights requests: record, answer and the always-allowed list | HYPER ARCH | T053 | todo |
-| T069 | Project channel: a token that opens only its own project's routes | ARCH HYPER | T068 | todo |
-| T070 | Hand an allowed rights request to the administrator and report its result | HYPER ARCH | T100 | todo |
-| T072 | Lobby skill: the administrator role and approved rights requests | HYPER ARCH | T070 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
 | T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
@@ -79,7 +75,6 @@ gusta-registered: true
 | T097 | Web client: the dev instance banner, the running version and the new notices | ARCH HYPER | T087 | todo |
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 | T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
-| T100 | The `gusta hyper request` command and the answer that returns to the room | HYPER ARCH | T069 | todo |
 | T101 | Explore: install, second profile, sign-in and identifier of codex | ARCH HYPER | T054 | todo |
 | T102 | Explore: install, second profile, sign-in and identifier of agy | ARCH HYPER | T054 T101 | todo |
 
@@ -92,7 +87,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 51 | 9 | 42 | 0 | 8 | 0 | 2026-12-23T03:11:32.633Z | [history](work/owncloud.json) |
+| owncloud | 8 | 51 | 14 | 37 | 4 | 3 | 0 | 2026-12-23T03:12:21.609Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks

@@ -63,6 +63,22 @@ test('journal frames and service events produce notices without spawning', async
 })
 
 
+test('only a rights request that starts waiting posts a notice', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: 'now', stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const service = create({ journal, services: { projects: { find: async id => ({ id, name: 'A', root: '/project' }) } } })
+  const request = { id: 'r', project: 'a', kind: 'system-package', reason: '\r\nNeeds ffmpeg\r\nfor the tests' }
+  for (const state of ['waiting', 'allowed', 'done', 'failed', 'refused']) journal.append('room:a', 'rights', { ...request, state })
+  assert.deepEqual((await service.list()).map(({ data }) => data), [
+    { project: { id: 'a', name: 'A' }, kind: 'rights', summary: 'system-package: Needs ffmpeg', links: { room: '/rooms/a' }, at: 'now' },
+  ])
+  await service.dispose()
+})
+
 test('restores question snapshots and deduplicates run endings by choice', async () => {
   const events = [], listeners = new Set()
   const journal = {

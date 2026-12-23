@@ -1,4 +1,4 @@
 interface:
   display_name: "Gusta Hyper"
-  short_description: "로비에서 요청의 프로젝트를 골라 넘기기"
-  default_prompt: "Use $gusta-hyper to pick the project each of my requests belongs to and hand it to that project's room without doing the work yourself."
+  short_description: "로비에서 프로젝트 일 넘기기와 서버 관리"
+  default_prompt: "Use $gusta-hyper to pick the project each of my requests belongs to and hand it to that project's room without doing the work yourself, and administer the server when I ask."

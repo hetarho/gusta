@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { CLIENT_DIST, CONTRACT, hyperStateDir, loadModule, LOCAL_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
+import { CLIENT_DIST, CONTRACT, hyperStateDir, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
 import { createJournal } from './hyper-journal.mjs'
 import * as pairingModule from './hyper-pairing.mjs'
 import { processAlive } from './loop-control.mjs'
@@ -69,8 +69,9 @@ async function resolveBind(bind, lookup, t) {
 }
 
 function addRoutes(table, list, own = false) {
-  for (const { method, path: pattern, local = false, handler } of list) {
-    if (!pattern.startsWith(local ? '/local/' : '/api/')) throw new Error(`Route ${pattern} is outside ${local ? '/local/' : '/api/'}`)
+  for (const { method, path: pattern, local = false, project = false, handler } of list) {
+    const family = local ? '/local/' : project ? '/project/' : '/api/'
+    if (!pattern.startsWith(family)) throw new Error(`Route ${pattern} is outside ${family}`)
     if (table.some(route => route.method === method && route.pattern === pattern)) throw new Error(`Route ${method} ${pattern} is defined twice`)
     table.push({ method, pattern, handler, own, segments: pattern.split('/') })
   }
@@ -245,15 +246,22 @@ export async function createHyperServer({ env = process.env, root, settings, dep
     if (!pathname.startsWith('/')) throw refuse(400, 'The path is not valid.')
 
     const api = under(pathname, '/api')
-    if (!api && !under(pathname, '/local')) {
+    const channel = under(pathname, '/project')
+    if (!api && !channel && !under(pathname, '/local')) {
       if (!reads) throw refuse(405, 'Only GET is allowed here.')
       return sendStatic(res, pathname, path.resolve(clientDist), fs)
     }
 
     let device = null
+    let project
     if (!api) {
       // Something in front can connect from loopback for a remote caller, so the address proves nothing.
-      if (Object.keys(headers).some(name => name === 'forwarded' || name.startsWith('x-forwarded-'))) throw refuse(403, 'Local routes take no forwarded request.')
+      if (Object.keys(headers).some(name => name === 'forwarded' || name.startsWith('x-forwarded-'))) throw refuse(403, 'Local and project routes take no forwarded request.')
+    }
+    if (channel) {
+      project = context.services.rooms?.projectOfToken?.(headers[PROJECT_TOKEN_HEADER] ?? '')
+      if (!project) throw refuse(401, 'The project token is missing or wrong.')
+    } else if (!api) {
       if (!timingSafeEqual(digest(headers[LOCAL_TOKEN_HEADER] ?? ''), localDigest)) throw refuse(401, 'The local token is missing or wrong.')
     } else if (!OPEN.has(`${method} ${pathname}`)) {
       device = pairing.authenticate(headers)
@@ -273,7 +281,7 @@ export async function createHyperServer({ env = process.env, root, settings, dep
     const match = matches.find(({ route }) => route.method === method)
     if (!match) throw refuse(405, 'The route does not take this method.')
     const { route, params } = match
-    const request = { params, query, body: method === 'GET' ? undefined : await readBody(req) }
+    const request = { params, query, body: method === 'GET' ? undefined : await readBody(req), ...(channel && { project }) }
     let result
     try {
       result = await (route.own ? route.handler(request, { headers, setHeader: (name, value) => res.setHeader(name, value) }) : route.handler(request))
@@ -345,6 +353,7 @@ export async function createHyperServer({ env = process.env, root, settings, dep
     })
     const { address, port: bound } = server.address()
     const control = { host: address, port: bound }
+    context.controlUrl = `http://${canonicalHost(address)}:${bound}`
     record(file, {
       pid: process.pid, root, control, preview: { port: Number(settings['hyper-preview-port']) },
       localToken, startedAt: new Date(clock()).toISOString(),
@@ -367,8 +376,7 @@ export async function serveCLI(command, args, deps = {}) {
     root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps,
   })
   const stopped = new Promise(resolve => { for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, resolve) })
-  const { host, port } = server.control
-  const address = `http://${canonicalHost(host)}:${port}`
+  const address = server.context.controlUrl
   process.stdout.write(t(
     `The hyper orchestrator is running at ${address}\nPair a device: run gusta hyper pair in another terminal.\n`,
     `hyper orchestrator 실행 중: ${address}\n기기 연결: 다른 터미널에서 gusta hyper pair를 실행하세요.\n`,
