@@ -131,7 +131,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   const engine = fakeEngine()
   const deps = { editorChat: engine.editorChat }
   const first = await serve(t, { root, deps })
-  assert.deepEqual(Object.keys(first.server.context.services), ['projects', 'rooms', 'notices', 'lobby', 'previews', 'accounts'])
+  assert.deepEqual(Object.keys(first.server.context.services), ['projects', 'rooms', 'notices', 'lobby', 'previews', 'accounts', 'rights'])
   assert.equal((await first.call('GET', '/api/rooms')).status, 401)
   const cookie = await first.pair()
   const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })
