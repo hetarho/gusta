@@ -279,3 +279,22 @@ test('the timer closes an ended branch preview without a visit', async t => {
   await settled(() => closed(world).length)
   assert.deepEqual(closed(world), [['aaa', 'dropped', 'closed']])
 })
+
+test('rebase gives open previews the new address and leaves the previous base when it cannot be served', async t => {
+  const { start, context } = machine(t, { 'hyper-preview-base': '-', 'hyper-bind': 'box.example.net' })
+  let address = '127.0.0.1'
+  context.deps.previews.lookup = async () => ({ address })
+  const { service } = await start()
+  const { port } = service
+  await service.open(branch('one', 5001))
+  const url = async () => (await service.list())[0].url
+  assert.equal(await url(), `http://one--shop.box.example.net:${port}`)
+  await service.rebase('preview.example.com')
+  assert.equal(await url(), 'https://one--shop.preview.example.com')
+  assert.equal(context.settings['hyper-preview-base'], '-', 'the settings of the other services are not touched')
+  address = '0.0.0.0'
+  await assert.rejects(service.rebase('-'), /every interface/)
+  assert.equal(await url(), `http://one--shop.box.example.net:${port}`, 'closed to the public although it could not move')
+  await service.rebase('preview.example.com')
+  assert.deepEqual([await url(), service.port], ['https://one--shop.preview.example.com', port])
+})

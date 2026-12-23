@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { parseArgs, promisify } from 'node:util'
-import { accountEnvironment, accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
@@ -153,9 +153,19 @@ export function parseCodexLogin(result) {
   return { loggedIn: null }
 }
 
-async function run(command, args, { env, cwd }) {
+// `until`: keep stdin open until the output satisfies it, for a server that drops requests at EOF.
+async function run(command, args, { env, cwd, input, until }) {
   const call = execute(command, args, { env, cwd, timeout: 10000, maxBuffer: 32 * 1024 * 1024 })
-  call.child?.stdin?.end()
+  const stdin = call.child?.stdin
+  if (until) {
+    let output = ''
+    stdin.on('error', () => {})
+    call.child.stdout.on('data', chunk => {
+      output += chunk
+      if (!stdin.writableEnded && until(output)) stdin.end()
+    })
+    stdin.write(input)
+  } else stdin?.end()
   try {
     const { stdout, stderr } = await call
     return { code: 0, stdout, stderr }
@@ -178,11 +188,38 @@ const AUTH_PROBES = {
 function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), entries, call = run } = {}) {
   const selected = accountEnvironment(tool, account, env, entries)
   const childEnv = tool === 'agy' ? agyEnvironment(selected) : selected
-  return (command, args) => call(command, args, { env: childEnv, cwd })
+  return (command, args, extra = {}) => call(command, [...accountArguments(tool, account, entries), ...args], { env: childEnv, cwd, ...extra })
 }
 
 export async function accountSignIn(tool, account, options) {
   return (await AUTH_PROBES[tool](accountRunner(tool, account, options))).loggedIn
+}
+
+// The app-server response with this id, from the complete lines of its output.
+const reply = (output, id) => output.split('\n').slice(0, -1).map(line => { try { return JSON.parse(line) } catch { return null } }).find(row => row?.id === id)
+
+export async function accountIdentity(tool, account, options) {
+  try {
+    const call = accountRunner(tool, account, options)
+    let result, value
+    if (tool === 'claude') {
+      result = await call('claude', ['auth', 'status', '--json'])
+      const data = JSON.parse(result.stdout)
+      value = data.loggedIn === true ? data.email : null
+    } else if (tool === 'codex') {
+      const input = [
+        { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'gusta', version: '1' }, capabilities: {} } },
+        { jsonrpc: '2.0', method: 'initialized' },
+        { jsonrpc: '2.0', id: 2, method: 'account/read', params: { refreshToken: false } },
+      ].map(JSON.stringify).join('\n') + '\n'
+      result = await call('codex', ['app-server'], { input, until: output => Boolean(reply(output, 2)) })
+      value = reply(result.stdout, 2)?.result?.account?.email
+    } else if (tool === 'agy') {
+      result = await call('agy', ['login', '--status'])
+      value = result.stdout.match(/Signed in as (.+?) \(/)?.[1]
+    }
+    return result?.code === 0 && typeof value === 'string' && value.trim() ? value.trim() : null
+  } catch { return null }
 }
 
 const PROBES = {

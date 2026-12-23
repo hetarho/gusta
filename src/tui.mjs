@@ -119,7 +119,9 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
   }
   const ui = await createMenu(options)
   ui.version = (await getPackageInfo()).version
-  const redraw = () => output.write(renderMenu(ui, { columns: output.columns || 80, rows: output.rows || 24, color: !Object.hasOwn(process.env, 'NO_COLOR') }))
+  let suspended = false
+  // Background refreshes must not draw over a program that holds the terminal.
+  const redraw = () => { if (!suspended) output.write(renderMenu(ui, { columns: output.columns || 80, rows: output.rows || 24, color: !Object.hasOwn(process.env, 'NO_COLOR') })) }
   ui.redraw = redraw
   const updates = new AbortController()
   const raw = Boolean(input.isRaw)
@@ -152,14 +154,34 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
       else redraw()
     }
   }
-  const timer = setInterval(() => { if (!busy && ui.page.refresh) refreshPage(ui) }, 5000)
-  try {
+  function enter() {
     output.write('\x1b[?1049h\x1b[?25l\x1b[?2004h')
     input.setRawMode(true)
     input.on('keypress', press).once('end', interrupt).resume()
     output.on('resize', redraw)
     process.once('SIGTERM', interrupt).once('SIGINT', interrupt)
     redraw()
+  }
+  function leave() {
+    process.off('SIGTERM', interrupt).off('SIGINT', interrupt)
+    output.off('resize', redraw)
+    input.off('keypress', press).off('end', interrupt).pause()
+    input.setRawMode(raw)
+    output.write('\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l')
+  }
+  // Hands the terminal to a program that reads and writes it itself.
+  ui.suspend = async run => {
+    suspended = true
+    leave()
+    try { return await run() }
+    finally {
+      suspended = false
+      enter()
+    }
+  }
+  const timer = setInterval(() => { if (!busy && ui.page.refresh) refreshPage(ui) }, 5000)
+  try {
+    enter()
     if (input === process.stdin && output === process.stdout) {
       import('./cli-update.mjs').then(api => watchForUpdate(ui, api, updates.signal)).catch(() => {})
     }
@@ -168,11 +190,7 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
     updates.abort()
     clearInterval(timer)
     ui.choices.dispose()
-    process.off('SIGTERM', interrupt).off('SIGINT', interrupt)
-    output.off('resize', redraw)
-    input.off('keypress', press).off('end', interrupt).pause()
-    input.setRawMode(raw)
-    output.write('\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l')
+    leave()
   }
   if (ui.hyperRoot) {
     const { serviceCLI } = await import('./hyper-service.mjs')

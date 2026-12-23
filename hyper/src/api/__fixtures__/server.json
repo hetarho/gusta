@@ -47,24 +47,28 @@
       "tool": "claude",
       "label": "default",
       "loggedIn": true,
+      "identifier": null,
       "usage": null
     },
     {
       "tool": "claude",
       "label": "backup",
       "loggedIn": true,
+      "identifier": null,
       "usage": 41.6
     },
     {
       "tool": "codex",
       "label": "default",
       "loggedIn": false,
+      "identifier": null,
       "usage": null
     },
     {
       "tool": "agy",
       "label": "default",
       "loggedIn": null,
+      "identifier": null,
       "usage": null
     }
   ],
