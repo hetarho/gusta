@@ -693,7 +693,8 @@ test('setup serves the policy, signed-in tools with usage and Yammy scopes, and 
     return { ...result, tools: Object.fromEntries(tools.map(({ tool, ...state }) => [tool, state])) }
   }
   const signedIn = { claude: { available: true, usage: seen, models: ['haiku', 'sonnet', 'opus', 'fable'], model: null },
-    codex: { available: false, usage: null, models: [], model: null }, agy: { available: true, usage: null, models: ['test-agent'], model: null } }
+    codex: { available: false, usage: null, usageReason: 'tool-reports-none', models: [], model: null },
+    agy: { available: true, usage: null, usageReason: 'tool-reports-none', models: ['test-agent'], model: null } }
   assert.deepEqual(await read(), {
     policy: { text: DEFAULT_AGENTS_POLICY, tools: ['claude', 'codex', 'agy'], switchAt: 90, source: 'default', warning: null },
     yammyLevel: 'performance', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],

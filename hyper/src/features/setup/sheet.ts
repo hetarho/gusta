@@ -1,4 +1,5 @@
 // What the agents sheet holds and how it answers the CLI's `setup` replies (ARCH-9, ARCH-10). No I/O here.
+import type { UsageReason } from '../../api/accounts';
 import type { SettingSuggestion, SetupReply } from '../../chat/reduce';
 import { fill, t, type Language } from '../../i18n/strings';
 
@@ -9,7 +10,7 @@ export const MESSAGE_LENGTH = 24000;
 export type SetupInfo = {
   policy: { text: string; tools: string[]; switchAt: number | null; source: string; warning: string | null };
   yammyLevel: string;
-  tools: { tool: string; available: boolean; usage: { percent: number } | null }[];
+  tools: { tool: string; available: boolean; usage: { percent: number; at?: string } | null; usageReason?: UsageReason }[];
   levels: string[];
 };
 type SheetError = 'setupError' | 'ownValue' | 'tooLong' | 'requestReturned' | { text: string };

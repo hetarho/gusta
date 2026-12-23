@@ -37,6 +37,7 @@ test('setup reads each tool with its selectable models and the current choice or
     inspect: async () => ({ providers: ['claude', 'codex', 'agy'].map(provider => ({ provider, compatible: true })) }), catalog,
   })
   const { tools } = await read()
+  assert.deepEqual(tools.map(({ usageReason }) => usageReason), ['no-report-yet', 'tool-reports-none', 'tool-reports-none'])
   assert.deepEqual(tools.map(({ tool, models, model }) => [tool, models, model]),
     [['claude', ['opus', 'sonnet'], 'sonnet'], ['codex', ['sol'], null], ['agy', [], null]])
 })

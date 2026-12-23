@@ -5,7 +5,7 @@ import type { SignInEnd } from '../features/accounts/relay';
 import { RemoveAccount } from '../features/accounts/RemoveAccount';
 import { SignInPanel } from '../features/accounts/SignInPanel';
 import { SignInState } from '../features/accounts/SignInState';
-import { t, type Language } from '../i18n/strings';
+import { t, usageLabel, type Language } from '../i18n/strings';
 
 const keyOf = ({ tool, label }: AccountRef) => `${tool}/${label}`;
 const ends = { 'signed-in': 'signInDone', failed: 'signInFailed', cancelled: 'signInCancelled' } as const;
@@ -77,12 +77,12 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
             const { tool, label, identifier, loggedIn, usage } = account;
             const key = keyOf(account);
             const name = `${toolName(tool)} ${label}`;
+            const figure = usageLabel(lang, { percent: usage, at: account.usageAt, reason: account.usageReason });
             return (
               <li className="chat-card" key={key}>
                 <p><strong>{toolName(tool)}</strong> {label}</p>
                 {identifier && <p>{identifier}</p>}
-                <p><SignInState lang={lang} state={loggedIn === null ? 'unknown' : loggedIn ? 'in' : 'out'} /> · {usage === null
-                  ? t(lang, 'usageUnknown') : `${t(lang, 'usage')} ${Math.round(usage)}%`}</p>
+                <p><SignInState lang={lang} state={loggedIn === null ? 'unknown' : loggedIn ? 'in' : 'out'} />{figure && ` · ${figure}`}</p>
                 {usage !== null && <progress aria-label={`${t(lang, 'usage')} ${name}`} value={usage} max={100} />}
                 {result?.key === key && (
                   <p className={result.error ? 'error' : undefined} role={result.error ? 'alert' : 'status'}>{result.text}</p>

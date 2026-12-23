@@ -12,20 +12,21 @@ const rows = () => [...app.host.querySelectorAll('.chat-scroll li')].map((row) =
 
 it('lists each account with its identifier, sign-in state and usage, and follows account events', async () => {
   const answers: Record<string, unknown> = { '/api/accounts': [
-    { tool: 'claude', label: 'default', identifier: 'owner@example.test', loggedIn: true, usage: 41.6 },
-    { tool: 'claude', label: 'work', identifier: null, loggedIn: false, usage: null },
-    { tool: 'agy', label: 'default', loggedIn: null, usage: null },
+    { tool: 'claude', label: 'default', identifier: 'owner@example.test', loggedIn: true, usage: 41.6, usageAt: new Date(Date.now() - 5 * 60_000).toISOString() },
+    { tool: 'claude', label: 'work', identifier: null, loggedIn: false, usage: null, usageReason: 'no-report-yet' },
+    { tool: 'agy', label: 'default', loggedIn: null, usage: null, usageReason: 'tool-reports-none' },
   ] };
   const view = await mount({ answers });
   app = view;
   await view.click('Accounts');
   expect(app.host.querySelector('h1')!.textContent).toBe('Accounts');
   expect(rows()).toEqual([
-    ['Claude default', 'owner@example.test', 'Signed in · Usage 42%'],
-    ['Claude work', 'Signed out · Usage unknown'],
-    ['Antigravity default', 'Sign-in unknown · Usage unknown'],
+    ['Claude default', 'owner@example.test', 'Signed in · Usage 42% (5 minutes ago)'],
+    ['Claude work', 'Signed out · No session has reported usage since sign-in.'],
+    ['Antigravity default', 'Sign-in unknown · This tool does not report usage.'],
   ]);
   expect(app.host.querySelectorAll('.chat-scroll progress')).toHaveLength(1);
+  expect(app.host.textContent).not.toContain('Usage unknown');
 
   answers['/api/accounts'] = [{ tool: 'codex', label: 'second', identifier: null, loggedIn: true, usage: 5 }];
   await view.emit({ stream: 'system', kind: 'accounts', data: { switch: { tool: 'codex', from: 'default', to: 'second', project: null } } });

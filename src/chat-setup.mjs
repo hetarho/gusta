@@ -22,8 +22,9 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
     // model null = automatic, also for a saved choice the tool no longer lists: routing ignores it.
     tools: providers.map(({ provider, compatible }) => {
       const models = selectable(known.get(provider))
+      const usageReason = known.get(provider)?.usageReason
       return { tool: provider, available: compatible === true && known.get(provider)?.loggedIn !== false,
-        usage: known.get(provider)?.usage ?? null, models, model: models.includes(chosen[provider]) ? chosen[provider] : null }
+        usage: known.get(provider)?.usage ?? null, ...(usageReason && { usageReason }), models, model: models.includes(chosen[provider]) ? chosen[provider] : null }
     }),
     levels: [...YAMMY_LEVELS],
   }

@@ -1,3 +1,4 @@
+import type { UsageReason } from '../api/accounts';
 import type { Room } from '../api/transport';
 
 const en = {
@@ -113,7 +114,8 @@ const en = {
   signInUnknown: 'Sign-in unknown',
   checkSignIn: 'Check sign-in or installation',
   usage: 'Usage',
-  usageUnknown: 'Usage unknown',
+  usageNoReport: 'No session has reported usage since sign-in.',
+  usageNotReported: 'This tool does not report usage.',
   levelPerformance: 'Performance',
   levelQuality: 'Quality',
   levelDesign: 'Design',
@@ -367,7 +369,8 @@ const ko: Record<Key, string> = {
   signInUnknown: '로그인 확인 불가',
   checkSignIn: '로그인·설치 확인 필요',
   usage: '사용량',
-  usageUnknown: '사용량 알 수 없음',
+  usageNoReport: '로그인한 뒤 사용량을 알려 준 세션이 아직 없습니다.',
+  usageNotReported: '이 도구는 사용량을 알려 주지 않습니다.',
   levelPerformance: '성능',
   levelQuality: '품질',
   levelDesign: '디자인',
@@ -513,6 +516,26 @@ export const language = (value?: string): Language => value === 'ko' ? 'ko' : 'e
 export const t = (lang: Language, key: Key) => tables[lang][key];
 export const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
+
+const ageUnits = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const;
+// How long ago an ISO time was, or '' when it cannot be read.
+function age(lang: Language, at: string | undefined, now: number) {
+  const passed = Math.max(0, now - Date.parse(at ?? ''));
+  if (Number.isNaN(passed)) return '';
+  const [unit, size] = ageUnits.find(([, size]) => passed >= size) ?? ['second' as const, Infinity];
+  return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-Math.floor(passed / size), unit);
+}
+
+// The figure with when it was reported, or why there is none; '' when the server says neither.
+export function usageLabel(lang: Language, { percent, at, reason }: {
+  percent: number | null; at?: string; reason?: UsageReason;
+}, now = Date.now()) {
+  if (percent === null) {
+    return reason ? t(lang, reason === 'no-report-yet' ? 'usageNoReport' : 'usageNotReported') : '';
+  }
+  const since = age(lang, at, now);
+  return `${t(lang, 'usage')} ${Math.round(percent)}%${since && ` (${since})`}`;
+}
 
 export function roomStatusLabel(lang: Language, room: Room) {
   if (room.state === 'question' || room.state === 'stopped') return t(lang, room.state);

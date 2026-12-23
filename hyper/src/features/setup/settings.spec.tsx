@@ -6,8 +6,9 @@ const info = {
   policy: { text: 'Use claude, then codex', tools: ['claude', 'codex'], switchAt: 90, source: 'route', warning: null },
   yammyLevel: 'performance',
   tools: [
-    { tool: 'claude', available: true, usage: { percent: 42.4 } },
-    { tool: 'codex', available: false, usage: null },
+    { tool: 'claude', available: true, usage: { percent: 42.4, at: new Date(Date.now() - 2 * 3_600_000).toISOString() } },
+    { tool: 'codex', available: false, usage: null, usageReason: 'tool-reports-none' },
+    { tool: 'agy', available: true, usage: null, usageReason: 'no-report-yet' },
   ],
   levels: ['performance', 'quality', 'design', 'ux', 'product'],
 };
@@ -46,8 +47,9 @@ it('opens the sheet with the suggestion filled in, saves it and shows the saved 
   await reply(1000, { result: info });
   expect(sheet()!.querySelector('textarea')!.value).toBe('Use claude, then codex');
   expect(pressed()).toEqual(['Product suggested', 'This project']);
-  expect(sheet()!.textContent).toContain('Claude Signed in · Usage 42%');
-  expect(sheet()!.textContent).toContain('Codex Check sign-in or installation · Usage unknown');
+  expect(sheet()!.textContent).toContain('Claude Signed in · Usage 42% (2 hours ago)');
+  expect(sheet()!.textContent).toContain('Codex Check sign-in or installation · This tool does not report usage.');
+  expect(sheet()!.textContent).toContain('Antigravity Signed in · No session has reported usage since sign-in.');
   expect(sheet()!.textContent).toContain('Plan the next step');
   await app.click('Save');
   expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'product', global: false });
@@ -84,7 +86,7 @@ it('marks the sign-in state of each tool in the agents sheet', async () => {
   await reply(1000, { result: info });
   expect([...sheet()!.querySelectorAll('.setup-tools .sign-in-state')]
     .map((mark) => [mark.getAttribute('data-state'), mark.textContent]))
-    .toEqual([['in', 'Signed in'], ['out', 'Check sign-in or installation']]);
+    .toEqual([['in', 'Signed in'], ['out', 'Check sign-in or installation'], ['in', 'Signed in']]);
 });
 
 it('returns the request to the composer on Cancel and saves nothing', async () => {
