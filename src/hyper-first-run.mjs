@@ -10,7 +10,7 @@ import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { serverFile } from './hyper-contract.mjs'
-import { blockingRows, inspect } from './hyper-doctor.mjs'
+import { GIT_HOST, agentRows, blockingRows, inspect } from './hyper-doctor.mjs'
 import { networkStatus, serveHttps, startJoin } from './hyper-network.mjs'
 import { pairingCLI } from './hyper-pairing.mjs'
 import { INSTALL, prepare } from './hyper-prepare.mjs'
@@ -21,14 +21,6 @@ import { SETTINGS, effectiveSettings, readGlobalSettings, vibeSettings } from '.
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 export const FIRST_RUN = { pollMs: 3000 }
-// GitHub's client, as https://cli.github.com/manual/gh_auth_login and .../gh_auth_setup-git describe it (read 2026-12-23).
-// `--web` prints a one-time code and an address that open on any device. Without a browser here it goes on waiting.
-// The second command makes Git use that sign-in.
-export const GIT_HOST = {
-  present: ['gh', '--version'],
-  signIn: ['gh', 'auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web'],
-  useInGit: ['gh', 'auth', 'setup-git', '--hostname', 'github.com'],
-}
 const INSTALL_MS = 20 * 60_000
 const UNIT = 'gusta-hyper.service' // as src/hyper-service.mjs names it
 const STATES = { waiting: ['waiting', '대기'], running: ['running', '진행 중'], done: ['done', '완료'], owner: ['owner-only', '소유자 차례'], failed: ['failed', '실패'] }
@@ -156,9 +148,9 @@ async function prepareStep(context) {
   // A missing row that stops nothing is for the owner to read. The agent never gets it.
   let notes
   const lacking = async () => {
-    const rows = await context.inspect(), blocking = blockingRows(rows)
-    notes = rows.filter(row => row.status === 'missing' && !blocking.includes(row)).map(rowLine)
-    return [...blocking, ...moreTools.map(tool => `agent-${tool}`).filter(id => !rows.some(row => row.id === id))
+    const rows = await context.inspect(), wanted = agentRows(rows)
+    notes = rows.filter(row => row.status === 'missing' && !wanted.includes(row)).map(rowLine)
+    return [...wanted, ...moreTools.map(tool => `agent-${tool}`).filter(id => !rows.some(row => row.id === id))
       .map(id => ({ id, status: 'missing', next: t('Install this agent tool.', '이 에이전트 도구를 설치하세요.') }))]
   }
   const missing = await lacking()
@@ -167,7 +159,8 @@ async function prepareStep(context) {
   const { report } = await (deps.prepare ?? prepare)({ root, tool: context.tool, missing: missing.map(({ id }) => id),
     emit: line => context.show(`  · ${line}`), deps: { env, language, editorChat: deps.editorChat } })
   const left = await lacking()
-  return { state: left.length ? 'failed' : 'done', text: [report, ...left.map(rowLine), ...notes].filter(Boolean).join('\n') }
+  // A missing Git host client stops nothing.
+  return { state: blockingRows(left).length ? 'failed' : 'done', text: [report, ...left.map(rowLine), ...notes].filter(Boolean).join('\n') }
 }
 
 async function networkStep(context) {
@@ -217,13 +210,18 @@ async function gitHostStep(context) {
   const ready = async () => (await row())?.status === 'ready'
   const asProject = argv => asProjectUser(argv, { call, uid })
   const runs = async argv => { const command = await asProject(argv); return command ? call(command[0], command.slice(1)) : { code: 1, stdout: '', stderr: '' } }
-  const skipped = { state: 'done', note: t('skipped', '건너뜀') }
+  const skipped = current => ({ state: 'done', note: t('skipped', '건너뜀'), text: current.next })
+  const offer = (question, action) => context.choose(question, [action, t('Skip for now', '지금은 건너뛰기')])
+  let checked = false
   for (let current; (current = await row()) && current.status !== 'ready';) {
-    const client = (await runs(GIT_HOST.present)).code === 0
-    const question = client ? t('Sign in to GitHub for project work? The code it shows opens on any device.', '프로젝트 작업에 쓸 GitHub에 로그인할까요? 표시되는 코드는 아무 기기에서나 입력할 수 있습니다.') : current.next
-    const answer = await context.choose(question, [client ? t('Sign in', '로그인') : t('Check again', '다시 확인'), t('Skip for now', '지금은 건너뛰기')])
-    if (answer !== 0) return { ...skipped, text: current.next }
-    if (!client) continue
+    if ((await runs(GIT_HOST.present)).code !== 0) {
+      // Asked once: a second look that finds no client ends the step.
+      if (checked || await offer(t('The GitHub client (gh) is not installed, so the sign-in cannot run here. Install it in another terminal and check again, or skip.',
+        'GitHub 클라이언트(gh)가 설치되어 있지 않아 여기서 로그인할 수 없습니다. 다른 터미널에서 설치한 뒤 다시 확인하거나 건너뛰세요.'), t('Check again', '다시 확인')) !== 0) return skipped(current)
+      checked = true
+      continue
+    }
+    if (await offer(t('Sign in to GitHub for project work? The code it shows opens on any device.', '프로젝트 작업에 쓸 GitHub에 로그인할까요? 표시되는 코드는 아무 기기에서나 입력할 수 있습니다.'), t('Sign in', '로그인')) !== 0) return skipped(current)
     if (!await (deps.signIn ?? signInTerminal)({ command: { argv: await asProject(GIT_HOST.signIn), env }, probe: ready })) continue
     const linked = await runs(GIT_HOST.useInGit)
     if (linked.code !== 0) return { state: 'done', text: t(

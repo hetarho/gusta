@@ -14,10 +14,13 @@ export const INSTALL = {
   agy: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
 }
 
+// GitHub's package source and the broken system versions are as https://github.com/cli/cli/blob/trunk/docs/install_linux.md
+// describes them (read 2026-12-23).
 export const PREPARE_INSTRUCTION = `You are the administrator of this server. You prepare it for GUSTA's hyper orchestrator. Nobody can answer you during this turn, so never ask a question.
 
 Install the requirements that the message lists by id, and nothing else:
 - git: Git.
+- git-client: GitHub's command line client gh, from the system package, or from GitHub's official package source (https://cli.github.com/packages) when the system has none or offers only 2.45 or 2.46, which no longer work. Install it only. The owner signs in later.
 - containers: Docker, with its command line client.
 - private-network: the Tailscale client, with its system service enabled and running. Install it only. The owner joins the network later.
 - agent-<tool>: that agent tool, with the command the message gives, without sudo.

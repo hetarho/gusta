@@ -11,12 +11,12 @@ sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
-It checks the server, creates two users, installs the agent tool you choose and signs it in. That agent then installs what is still missing, such as Git, the Tailscale client and the container runtime. The server starts and shows a pairing code. If a step stops, do what it shows and run `gusta hyper` again. On a running server the same command shows its status.
+It checks the server, creates two users, installs the agent tool you choose and signs it in. That agent then installs what is still missing, such as Git, the GitHub client (`gh`), the Tailscale client and the container runtime. The server starts and shows a pairing code. If a step stops, do what it shows and run `gusta hyper` again. On a running server the same command shows its status.
 
 Do only the steps it shows as yours:
 
 - Sign in to the agent tool, and to any other tool you asked for.
-- Sign in to GitHub for project work. This step needs the `gh` client and can be skipped; `gusta hyper doctor` keeps showing what to do.
+- Sign in to GitHub for project work, or skip it. The first run installs the `gh` client for this step. If the client is still missing, the step says so and offers to check again or to skip, and `gusta hyper doctor` reports `git-client` as `missing`: install `gh`, or give the project user an SSH key. The server starts either way.
 - Approve the server's join to your private network with the link it shows, and turn on the network's HTTPS certificates if it asks.
 - If your provider has a firewall and you connect a preview domain, open port 443 there.
 - For a preview domain, make the DNS token.
@@ -133,12 +133,12 @@ sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
-서버를 확인하고, 사용자 두 명을 만들고, 고른 에이전트 도구를 설치해 로그인합니다. 그다음에는 그 에이전트가 Git, Tailscale 클라이언트, 컨테이너 런타임처럼 빠진 것을 설치합니다. 마지막으로 서버가 시작되고 페어링 코드가 나옵니다. 단계가 멈추면 안내대로 한 뒤 `gusta hyper`를 다시 실행하세요. 실행 중인 서버에서는 같은 명령이 상태를 보여 줍니다.
+서버를 확인하고, 사용자 두 명을 만들고, 고른 에이전트 도구를 설치해 로그인합니다. 그다음에는 그 에이전트가 Git, GitHub 클라이언트(`gh`), Tailscale 클라이언트, 컨테이너 런타임처럼 빠진 것을 설치합니다. 마지막으로 서버가 시작되고 페어링 코드가 나옵니다. 단계가 멈추면 안내대로 한 뒤 `gusta hyper`를 다시 실행하세요. 실행 중인 서버에서는 같은 명령이 상태를 보여 줍니다.
 
 직접 할 일은 화면에 소유자 차례로 나오는 것뿐입니다.
 
 - 에이전트 도구에 로그인합니다. 추가로 고른 도구도 마찬가지입니다.
-- 프로젝트 작업에 쓸 GitHub에 로그인합니다. `gh` 클라이언트가 필요하며 건너뛸 수 있습니다. 할 일은 `gusta hyper doctor`에 계속 나옵니다.
+- 프로젝트 작업에 쓸 GitHub에 로그인합니다. 건너뛸 수도 있습니다. 이 단계에 쓰는 `gh` 클라이언트는 첫 실행이 설치합니다. 그래도 클라이언트가 없으면 단계에서 그 사실을 알리고 다시 확인하거나 건너뛰게 합니다. 이때 `gusta hyper doctor`는 `git-client`를 `missing`으로 알려 주므로, `gh`를 설치하거나 프로젝트 사용자에게 SSH 키를 만드세요. 어느 쪽이든 서버는 시작됩니다.
 - 표시되는 링크로 서버의 사설망 참여를 승인하고, 요청이 있으면 사설망의 HTTPS 인증서를 켭니다.
 - 서버 업체에 방화벽이 있고 미리보기 도메인을 연결한다면 거기서 443 포트를 엽니다.
 - 미리보기 도메인을 쓰려면 DNS 토큰을 만듭니다.

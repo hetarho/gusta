@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
-import { FIRST_RUN, FIRST_RUN_STEPS, GIT_HOST, chooseInTerminal, firstRunCLI } from '../src/hyper-first-run.mjs'
+import { GIT_HOST } from '../src/hyper-doctor.mjs'
+import { FIRST_RUN, FIRST_RUN_STEPS, chooseInTerminal, firstRunCLI } from '../src/hyper-first-run.mjs'
 import { INSTALL } from '../src/hyper-prepare.mjs'
 import { HYPER_USERS } from '../src/hyper-users.mjs'
 import { vibeSettings } from '../src/settings.mjs'
@@ -27,7 +28,7 @@ async function server(t, { users = false, active = false, installed = [], signed
     process.exitCode = before.code
     await rm(config, { recursive: true, force: true })
   })
-  const state = { users, active, installed: new Set(installed), signedIn: new Set(signedIn), gitReady }
+  const state = { users, active, installed: new Set(installed), signedIn: new Set(signedIn), gitReady, client }
   const commands = [], events = [], writes = [], asked = []
   let text = '', clock = 0
   const call = async (command, args, options) => {
@@ -39,7 +40,7 @@ async function server(t, { users = false, active = false, installed = [], signed
       return serves.length > 1 ? serves.shift() : serves[0]
     }
     if (command === 'runuser' || command === 'sudo') return call(...unwrap(args), options)
-    if (command === 'gh') { events.push(['gh', args.join(' ')]); return client ? ok() : no('gh: command not found') }
+    if (command === 'gh') { events.push(['gh', args.join(' ')]); return state.client ? ok() : no('gh: command not found') }
     const last = args.at(-1), project = last?.endsWith('-work')
     if (command === 'getent') return state.users ? ok(project ? 'gusta-work:x:991:991::/home/gusta-work:/bin/bash' : 'gusta:x:990:990::/home/gusta:/bin/bash') : no()
     if (command === 'stat') return !state.users ? no() : ok(args[1].endsWith('%n') ? args.slice(2).map(file => `${file === '/home/gusta' ? 990 : 0} 41ed ${file}`).join('\n') : '0 41ed')
@@ -306,6 +307,7 @@ test('the Git host sign-in runs as the project user, and the run goes on with or
   const without = await server(t, { ...ready, gitReady: false, client: false })
   await firstRunCLI('setup', [], without.deps)
   assert.deepEqual(without.asked[0][1], ['Check again', 'Skip for now'])
+  assert.equal(without.asked.length, 1)
   for (const run of [refused, without]) assert.match(run.text(), /done · Sign in to the Git host \(skipped\)[\s\S]*Owner: sign in to the Git host\.\n\nCode: 123456/)
   // Nothing of the Git host ever runs as the service user.
   for (const run of [s, refused, without]) {
@@ -313,6 +315,53 @@ test('the Git host sign-in runs as the project user, and the run goes on with or
     assert.ok(lines.length && lines.every(line => line.startsWith('sudo -n -H -u gusta-work -- gh ')))
     assert.equal(lines.length, run.commands.filter(line => line.startsWith('gh ')).length)
     assert.equal(process.exitCode, 0)
+  }
+})
+
+test('without the client the Git host step asks once and shows the git-auth row', async t => {
+  const run = async (answer, meanwhile = () => {}) => {
+    const s = await server(t, { ...ready, gitReady: false, client: false })
+    const inspect = s.deps.inspect, choose = s.deps.choose
+    // The row says what can be done now, as the check does.
+    s.deps.inspect = async options => (await inspect(options)).map(row => row.id !== 'git-auth' || row.status === 'ready' ? row : { ...row, next: s.state.client ? 'Run the sign-in.' : 'Install the client.' })
+    Object.assign(s.deps.answers, { 'is not installed': answer, 'Sign in to GitHub': 1 })
+    s.deps.choose = async (question, options) => {
+      const picked = await choose(question, options)
+      if (question.includes('is not installed')) meanwhile(s.state)
+      return picked
+    }
+    await firstRunCLI('setup', [], s.deps)
+    assert.equal(process.exitCode, 0)
+    for (const [question] of s.asked) assert.doesNotMatch(question, /gh auth/)
+    assert.equal(s.events.some(([name]) => name === 'git-sign-in'), false)
+    return { questions: s.asked.map(([question]) => question), text: s.text() }
+  }
+  const missing = /^The GitHub client \(gh\) is not installed, so the sign-in cannot run here\./
+  // Skip, an owner who leaves, and a second look that finds nothing new.
+  for (const answer of [1, null, 0]) {
+    const { questions, text } = await run(answer)
+    assert.equal(questions.length, 1)
+    assert.match(questions[0], missing)
+    assert.match(text, /done · Sign in to the Git host \(skipped\)[\s\S]*\nInstall the client\.\n\nCode: 123456/)
+  }
+  const installed = await run(0, state => { state.client = true })
+  assert.equal(installed.questions.length, 2)
+  assert.match(installed.questions[1], /^Sign in to GitHub for project work\?/)
+  assert.match(installed.text, /done · Sign in to the Git host \(skipped\)[\s\S]*\nRun the sign-in\.\n\nCode: 123456/)
+  const keyed = await run(0, state => { state.gitReady = true })
+  assert.equal(keyed.questions.length, 1)
+  assert.match(keyed.text, /done · Sign in to the Git host\n/)
+})
+
+test('the agent is asked for the Git host client, and the run goes on without it', async t => {
+  for (const stuck of [[], ['git-client']]) {
+    const s = await server(t, { users: true, uid: 990, installed: ['codex'], signedIn: ['codex'], gitReady: true, missing: ['git', 'git-client'], stuck })
+    await firstRunCLI('setup', [], s.deps)
+    assert.equal(process.exitCode, 0)
+    assert.deepEqual(s.events.find(([name]) => name === 'prepare'), ['prepare', 'codex', ['git', 'git-client']])
+    assert.match(s.text(), /\(1 to prepare\)[\s\S]*done · Install what is missing\n[\s\S]*Code: 123456/)
+    assert.equal(/Installed\.\nmissing: git-client — Install git-client\./.test(s.text()), stuck.length > 0)
+    assert.deepEqual(s.names(), ['prepare', 'https', 'service', 'pair'])
   }
 })
 
