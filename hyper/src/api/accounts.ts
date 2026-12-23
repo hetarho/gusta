@@ -51,8 +51,6 @@ export type AccountActions = {
   sendSignInLine(id: string, text: string): Promise<Answer>;
   cancelSignIn(id: string): Promise<Answer>;
 };
-/** Loads the list, and carries what else the accounts view asks of the server. */
-export type AccountsLoader = (() => void) & AccountActions;
 
 const names: Record<string, string> = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 export const toolName = (tool: string) => names[tool] ?? tool;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toolName, type Account, type AccountRef, type AccountsLoader } from '../api/accounts';
+import { toolName, type Account, type AccountActions, type AccountRef } from '../api/accounts';
 import { AddAccount } from '../features/accounts/AddAccount';
 import type { SignInEnd } from '../features/accounts/relay';
 import { RemoveAccount } from '../features/accounts/RemoveAccount';
@@ -9,8 +9,8 @@ import { t, type Language } from '../i18n/strings';
 const keyOf = ({ tool, label }: AccountRef) => `${tool}/${label}`;
 const ends = { 'signed-in': 'signInDone', failed: 'signInFailed', cancelled: 'signInCancelled' } as const;
 
-export function Accounts({ lang, accounts, failed, online, load }: {
-  lang: Language; accounts: Account[] | null; failed: boolean; online: boolean; load: AccountsLoader;
+export function Accounts({ lang, accounts, failed, online, load, actions }: {
+  lang: Language; accounts: Account[] | null; failed: boolean; online: boolean; load: () => void; actions: AccountActions;
 }) {
   const [removing, setRemoving] = useState<Account | null>(null);
   const [relay, setRelay] = useState<{ id: string; account: AccountRef } | null>(null);
@@ -28,16 +28,16 @@ export function Accounts({ lang, accounts, failed, online, load }: {
     return () => {
       shown.current = false;
       // StrictMode leaves and returns at once: only a view that stayed away cancels.
-      queueMicrotask(() => { if (!shown.current && running.current) void load.cancelSignIn(running.current); });
+      queueMicrotask(() => { if (!shown.current && running.current) void actions.cancelSignIn(running.current); });
     };
-  }, [load]);
+  }, [actions]);
 
   async function signIn(account: AccountRef) {
     setStarting(true);
     setResult(null);
-    const answer = await load.startSignIn(account);
+    const answer = await actions.startSignIn(account);
     if (!shown.current) {
-      if (answer.ok) void load.cancelSignIn(answer.data);
+      if (answer.ok) void actions.cancelSignIn(answer.data);
       return;
     }
     setStarting(false);
@@ -60,7 +60,7 @@ export function Accounts({ lang, accounts, failed, online, load }: {
   }, [relayKey, lang, load]);
 
   function cancel() {
-    if (running.current) void load.cancelSignIn(running.current);
+    if (running.current) void actions.cancelSignIn(running.current);
     running.current = null;
     setRelay(null);
   }
@@ -97,15 +97,15 @@ export function Accounts({ lang, accounts, failed, online, load }: {
           })}
         </ul>
         {accounts && accounts.length > 0 && (
-          <AddAccount lang={lang} tools={[...new Set(accounts.map(({ tool }) => tool))]} online={online} add={load.add} />
+          <AddAccount lang={lang} tools={[...new Set(accounts.map(({ tool }) => tool))]} online={online} add={actions.add} />
         )}
       </div>
       {removing && (
-        <RemoveAccount lang={lang} account={removing} online={online} remove={load.remove}
+        <RemoveAccount lang={lang} account={removing} online={online} remove={actions.remove}
           close={() => setRemoving(null)} />
       )}
       {relay && (
-        <SignInPanel key={relay.id} lang={lang} account={relay.account} id={relay.id} online={online} actions={load}
+        <SignInPanel key={relay.id} lang={lang} account={relay.account} id={relay.id} online={online} actions={actions}
           end={end} close={cancel} />
       )}
     </>

@@ -48,13 +48,6 @@ type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
 type NoticeItem = Notice | NoticeEvent;
 
 export type PairCode = { code: string; expiresAt: string };
-/** The language switch the settings screen is handed, with what else that screen asks. */
-export type SettingsActions = ((lang: Language) => void) & {
-  pairCode(): Promise<Answer<PairCode>>;
-  online(): boolean;
-  subscribe(listener: () => void): () => void;
-};
-
 function readPairCode(data: unknown): PairCode | undefined {
   const { code, expiresAt } = (data ?? {}) as Record<string, unknown>;
   return typeof code === 'string' && typeof expiresAt === 'string' && Date.parse(expiresAt) ? { code, expiresAt } : undefined;
@@ -174,7 +167,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cursor = event.id;
     if (event.kind === 'rooms') void refreshRooms();
     if (event.kind === 'previews') onPreviews(event.data);
-    if (event.kind === 'accounts' && accountsLoad) void loadAccountList();
+    if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
@@ -470,7 +463,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     setImageIssue(stream);
   }
 
-  function changeLanguage(lang: Language) {
+  function setLanguage(lang: Language) {
     if (lang === state.lang) return;
     chosen = lang;
     try { storage?.setItem(LANGUAGE_KEY, lang); } catch { /* Keep the choice for this page. */ }
@@ -594,7 +587,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function changeAccounts(request: () => Promise<unknown>) {
     const answer = await ask(request);
-    if (answer.ok) void loadAccountList();
+    if (answer.ok) void loadAccounts();
     return answer;
   }
 
@@ -611,7 +604,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cancelSignIn: (id) => ask(() => transport.del(signInPath(routes.signInCancel.path, id))),
   };
 
-  async function loadAccountList() {
+  async function loadAccounts() {
     if (state.phase !== 'home') return;
     const current = generation;
     const request = accountsLoad = Symbol();
@@ -626,26 +619,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  function subscribe(listener: () => void) {
-    listeners.add(listener);
-    return () => { listeners.delete(listener); };
-  }
-
-  // The answer is not kept here: a code stays on the screen that asked for it.
-  const setLanguage: SettingsActions = Object.assign(changeLanguage, {
-    pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
-    online: () => state.connection === 'online',
-    subscribe,
-  });
-
-  const loadAccounts = Object.assign(() => { void loadAccountList(); }, accountActions);
-
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
-    openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts,
+    openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
+    pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     stop() { generation++; disconnect(); },
     getState: () => state,
-    subscribe,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
     navigate(view: View | null) {
       if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
       if (view && !view.screen) {
