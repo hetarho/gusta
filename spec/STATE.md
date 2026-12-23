@@ -46,7 +46,7 @@ gusta-registered: true
 | T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |
 | T112 | Web client: a lobby notice with an update button, and the upgrade's progress and result | HYPER | T113 T107 | todo |
 | T114 | Web client: components take their text and control sizes from the tokens, and a check keeps it so | HYPER | T107 | todo |
-| T115 | Lobby: a control route starts a new conversation without a model call and keeps the earlier one | HYPER ARCH | T113 | todo |
+| T115 | Lobby: a control route starts a new conversation without a model call and keeps the earlier one | HYPER ARCH | T113 | doing@261223.firstuse |
 | T116 | Web client: a new-conversation icon in the lobby's header, asked once in a sheet | HYPER | T115 T109 T112 T114 | todo |
 | T117 | Web client: an account's sign-in state is told apart by colour, weight and shape | HYPER ARCH | T109 T110 T114 | todo |
 
