@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T142 | Web client: the new-conversation icon in a room's header, asked once in a sheet | HYPER | T141 | doing@261223.projsess |
 | T143 | Yammy: a run takes its scope for that run only, and the setup reply carries the saved hours | HYPER ARCH | - | todo |
 | T144 | Web client: a Yammy button in a room's header with a sheet for hours, scope and an optional text | HYPER ARCH | T142 T143 | todo |
 
@@ -56,4 +55,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T142 T143
+- gusta-implement-task T143
