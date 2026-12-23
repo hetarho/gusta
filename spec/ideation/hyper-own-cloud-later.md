@@ -1,0 +1,23 @@
+---
+gusta-kind: ideation
+---
+# IDEATION hyper-own-cloud-later
+> st:open@261223 | stage:0 | Directions left out of the own-cloud server's first version: wider self-change, push notifications and more DNS providers
+
+## vision
+The own-cloud server is run from the web client. These directions were left out of its first version and wait until the owner has used it.
+
+## explored
+- [?] Self-change of server behaviour, skills and the execution engine ← the first version changes screens only
+- [?] Push notifications for approval requests ← without them a request waits until the owner opens the client
+- [?] Automatic setup for DNS providers other than the first one
+
+## shape
+- -
+
+## domains
+- [?] HYPER: wider self-change and notifications
+- [?] ARCH: more DNS providers in the automatic setup
+
+## open
+- Which of these does the owner want first after using the first version?
