@@ -5,9 +5,9 @@ gusta-kind: sessions
 > Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.
 
 ## active
-| tag | host | mode | since | at | doing | branch | commit |
-|---|---|---|---|---|---|---|---|
-| projsess | srv2298706 | pair | 2026-12-23T15:45Z | 2026-12-23T15:45Z | - | gusta-session-start-projsess-166cf124 | 0e7d7ff6b9f5 |
+| tag | host | mode | since | at | doing | branch | commit | session |
+|---|---|---|---|---|---|---|---|---|
+| projsess | srv2298706 | autopilot | 2026-12-23T15:45Z | 2026-12-23T15:45Z | - | gusta-session-start-projsess-166cf124 | 0e7d7ff6b9f5 | 9013c1bbb8ee7054bd1faec1 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
