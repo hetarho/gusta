@@ -22,7 +22,7 @@ const previews = ({ rooms }: MockState, project: string) => (rooms[project]?.pre
   .filter(({ state }) => state === 'live')
   .map(({ id, name, kind, url }) => ({ id, project, name, kind, url }));
 
-export function createMockTransport(engine: MockEngine): Transport {
+export function createMockTransport(engine: MockEngine): Required<Transport> {
   let cursor = 0;
   const published = new Set<string>();
   return {
@@ -47,6 +47,10 @@ export function createMockTransport(engine: MockEngine): Transport {
       // The mock has no engine to tell.
       else if (type !== 'language') throw new HttpError(404, null);
       return {} as T;
+    },
+    // The mock keeps nothing that a route deletes.
+    async del() {
+      throw new HttpError(engine.getState().connection.state === 'online' ? 404 : 503, null);
     },
     events(streams, afterId, onEvent, onState) {
       let previousRooms = '';

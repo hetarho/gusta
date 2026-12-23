@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
-import { createTransport, type Connection, type HyperEvent } from './transport';
+import { createEngine } from '../mock/engine';
+import { createMockTransport } from '../mock/transport';
+import { createTransport, HttpError, type Connection, type HyperEvent } from './transport';
 
 class FakeSource {
   static opened: FakeSource[] = [];
@@ -59,5 +61,29 @@ it('reports revocation when the session probe after a stream error is unpaired',
   await vi.advanceTimersByTimeAsync(10);
   expect(onState).toHaveBeenLastCalledWith('unpaired');
   expect(FakeSource.opened).toHaveLength(1);
+  stop();
+});
+
+it('deletes with the device cookie and no body, and reports a refusal', async () => {
+  const request = vi.fn(async (path: RequestInfo | URL, _init?: RequestInit) => path === '/api/memory/gone'
+    ? Response.json({ error: 'refused' }, { status: 409 }) : new Response(null, { status: 204 }));
+  const transport = createTransport({ request, EventStream: FakeSource as unknown as typeof EventSource });
+  expect(await transport.del('/api/memory/m1')).toBeUndefined();
+  expect(request).toHaveBeenCalledWith('/api/memory/m1', { method: 'DELETE', credentials: 'same-origin', cache: 'no-store' });
+  await expect(transport.del('/api/memory/gone')).rejects.toMatchObject({ status: 409, data: { error: 'refused' } });
+});
+
+it('has del in the mock, which refuses it as an unknown route', async () => {
+  await expect(createMockTransport(createEngine('empty')).del('/api/memory/m1')).rejects.toBeInstanceOf(HttpError);
+});
+
+it('delivers rights, domain and owner events and drops a kind the contract does not name', () => {
+  const transport = createTransport({ EventStream: FakeSource as unknown as typeof EventSource });
+  const kinds: string[] = [];
+  const stop = transport.events([], 0, ({ kind }) => kinds.push(kind), () => {});
+  for (const [index, kind] of ['rights', 'domain', 'unknown', 'owner'].entries()) {
+    FakeSource.opened[0].onmessage?.({ data: JSON.stringify({ id: index + 1, stream: 'system', kind, data: {} }) });
+  }
+  expect(kinds).toEqual(['rights', 'domain', 'owner']);
   stop();
 });

@@ -46,11 +46,13 @@ import { fileURLToPath } from 'node:url'
  *   filled in SERVICES order; a service whose module is absent stays undefined
  * @property {() => number} clock milliseconds, like Date.now
  * @property {object} deps injected outside world
+ * @property {'prod' | 'dev'} instance `prod` unless the server was started as dev
  *
  * @typedef {object} HyperRequest
  * @property {{[name: string]: string}} params URL-decoded `:name` segments of the route path
  * @property {URLSearchParams} query
  * @property {any} body the parsed JSON body, undefined when the request has none
+ * @property {string} [project] the project id of the token, on a `/project/` route only
  *
  * @typedef {(request: HyperRequest) => any} HyperHandler
  *   Returns the JSON value of a 200 answer, or a promise of it. undefined answers 204 without a body.
@@ -62,8 +64,10 @@ import { fileURLToPath } from 'node:url'
  *
  * @typedef {object} HyperRoute
  * @property {'GET' | 'POST' | 'DELETE'} method a local route uses GET or POST, the two callLocal sends
- * @property {string} path one of CONTRACT.routes or CONTRACT.localRoutes
+ * @property {string} path one of CONTRACT.routes, CONTRACT.localRoutes or CONTRACT.projectRoutes
  * @property {boolean} [local] true for a `/local/` route
+ * @property {boolean} [project] true for a `/project/` route, which only a project token opens.
+ *   Its handler receives `request.project`.
  * @property {HyperHandler} handler
  *
  * A service module exports `create(context)`, which returns its service object or a promise of it, and
@@ -77,6 +81,11 @@ const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 export const CONTRACT = JSON.parse(readFileSync(new URL('./hyper-contract.json', import.meta.url), 'utf8'))
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 export const LOCAL_TOKEN_HEADER = 'x-gusta-local'
+export const PROJECT_TOKEN_HEADER = 'x-gusta-project'
+// What a project session finds in its environment to reach its own project channel.
+export const PROJECT_ENV = { token: 'GUSTA_HYPER_PROJECT_TOKEN', control: 'GUSTA_HYPER_CONTROL', project: 'GUSTA_HYPER_PROJECT' }
+// Holds one of CONTRACT.instances.
+export const INSTANCE_ENV = 'GUSTA_HYPER_INSTANCE'
 
 // In creation order. Load each with loadModule: a module that is not in this build is skipped.
 export const SERVICES = {
@@ -86,6 +95,11 @@ export const SERVICES = {
   lobby: './hyper-lobby.mjs',
   previews: './hyper-previews.mjs',
   accounts: './hyper-accounts-view.mjs',
+  rights: './hyper-rights.mjs',
+  domain: './hyper-domain.mjs',
+  owner: './hyper-owner-view.mjs',
+  memory: './hyper-memory.mjs',
+  upgrade: './hyper-upgrade.mjs',
 }
 
 // `gusta hyper <command>` calls the named export as run(command, args, deps).
@@ -103,6 +117,15 @@ export const HYPER_COMMANDS = {
   rooms: { module: './hyper-handover.mjs', run: 'handoverCLI' },
   handover: { module: './hyper-handover.mjs', run: 'handoverCLI' },
   preview: { module: './hyper-preview-cli.mjs', run: 'previewCLI' },
+  setup: { module: './hyper-first-run.mjs', run: 'firstRunCLI' },
+  request: { module: './hyper-request-cli.mjs', run: 'requestCLI' },
+  rights: { module: './hyper-rights-cli.mjs', run: 'rightsCLI' },
+  containers: { module: './hyper-containers.mjs', run: 'containersCLI' },
+  domain: { module: './hyper-domain.mjs', run: 'domainCLI' },
+  screens: { module: './hyper-screens.mjs', run: 'screensCLI' },
+  owner: { module: './hyper-promote.mjs', run: 'ownerCLI' },
+  upgrade: { module: './hyper-upgrade.mjs', run: 'upgradeCLI' },
+  memory: { module: './hyper-memory.mjs', run: 'memoryCLI' },
 }
 
 // null = the file is not in this build. A module that exists and fails to load still throws.
@@ -111,10 +134,12 @@ export async function loadModule(specifier) {
   return existsSync(url) ? import(url.href) : null
 }
 
-export function hyperStateDir(env = process.env) {
-  const base = env.XDG_STATE_HOME
-  return path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), '.local/state'), 'gusta', 'hyper')
-}
+const hyperDir = (base, fallback) => path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), fallback), 'gusta', 'hyper')
+
+export const hyperStateDir = (env = process.env) => hyperDir(env.XDG_STATE_HOME, '.local/state')
+
+// The owner's theme, screens and additions. Data, not state: the owner's work lives here.
+export const ownerDir = (env = process.env) => path.join(hyperDir(env.XDG_DATA_HOME, '.local/share'), 'owner')
 
 // The running server writes this file with mode 0600:
 // {pid, root, control: {host, port}, preview: {port}, localToken, startedAt}

@@ -316,9 +316,15 @@ test('previews and an account switch cross the local routes to the client, and t
   assert.deepEqual(await get(previewPort, '/', host), { status: 200, text: 'the screen' })
   // No label resolves on the control port, and no control path is served on the preview port.
   for (const target of ['/', '/api/session']) assert.equal((await get(controlPort, target, `${hostname}:${controlPort}`)).status, 403)
-  const control = [...Object.values(CONTRACT.routes), ...Object.values(CONTRACT.localRoutes).map(path => ({ path }))].map(route => route.path.replace(/:\w+/g, id))
-  for (const target of control) {
-    for (const name of [host, `127.0.0.1:${previewPort}`, `localhost:${previewPort}`]) assert.equal((await get(previewPort, target, name)).status, 404, `${name}${target}`)
+  const { routes, localRoutes, projectRoutes, assets } = CONTRACT
+  const others = [`127.0.0.1:${previewPort}`, `localhost:${previewPort}`]
+  for (const target of [...Object.values(routes).map(route => route.path.replace(/:\w+/g, id)), ...Object.values(localRoutes)]) {
+    for (const name of [host, ...others]) assert.equal((await get(previewPort, target, name)).status, 404, `${name}${target}`)
+  }
+  // These paths are the previewed app's own under its host name, so the app answers and the control plane does not.
+  for (const target of [...Object.values(projectRoutes), ...Object.values(assets)]) {
+    assert.deepEqual(await get(previewPort, target, host), { status: 200, text: 'the screen' })
+    for (const name of others) assert.equal((await get(previewPort, target, name)).status, 404, `${name}${target}`)
   }
   assert.equal((await get(previewPort, '/', `127.0.0.1:${controlPort}`)).status, 404)
 

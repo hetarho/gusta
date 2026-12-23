@@ -25,7 +25,7 @@ type Payloads = { rooms: Room | Room[] | { rooms: Room[] } | null; notice: Notic
 export type HyperEvent = {
   [Kind in keyof Payloads]: { id: number; at?: string; stream: string; kind: Kind; data: Payloads[Kind] }
 }[keyof Payloads] | {
-  id: number; stream: string; kind: 'previews' | 'accounts' | 'connection'; data: unknown;
+  id: number; stream: string; kind: 'previews' | 'accounts' | 'connection' | 'rights' | 'domain' | 'owner'; data: unknown;
 };
 
 export interface Transport {
@@ -33,6 +33,8 @@ export interface Transport {
     onState: (state: Connection | 'unpaired') => void): () => void;
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body: unknown): Promise<T>;
+  /** createTransport and the mock always have it. A test's fake may leave it out. */
+  del?<T>(path: string): Promise<T>;
 }
 
 export class HttpError extends Error {
@@ -45,7 +47,7 @@ export function createTransport({
   request = globalThis.fetch.bind(globalThis),
   EventStream = globalThis.EventSource,
   retryMs = 1500,
-} = {}): Transport {
+} = {}): Required<Transport> {
   async function json<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await request(path, { ...init, credentials: 'same-origin', cache: 'no-store' });
     const data = await response.json().catch(() => undefined);
@@ -58,6 +60,7 @@ export function createTransport({
     post: (path, body) => json(path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }),
+    del: (path) => json(path, { method: 'DELETE' }),
     events(streams, afterId, onEvent, onState) {
       let cursor = afterId;
       let disposed = false;
