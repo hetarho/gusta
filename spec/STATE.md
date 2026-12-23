@@ -42,8 +42,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T052 | Bundle the web client's typefaces and set reading sizes | HYPER ARCH | - | todo |
 | T053 | Hyper contract: names for accounts, rights, domain, own screens, memory and instances | ARCH HYPER | - | todo |
-| T054 | Explore: install, second profile, sign-in and identifier of claude | ARCH HYPER | - | todo |
-| T055 | Explore: relay an interactive sign-in through a system pseudo-terminal | ARCH | - | todo |
 | T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
 | T057 | Create the service user and the project user, and run the service as the service user | ARCH HYPER | T056 | todo |
 | T058 | Accounts for every agent tool, with the identifier each tool reports | ARCH HYPER | T054 T101 T102 | todo |
@@ -54,8 +52,6 @@ gusta-registered: true
 | T063 | Pair another device from a paired one | HYPER | T053 | todo |
 | T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
-| T066 | Explore: run project sessions and preview servers as a second user | ARCH HYPER | - | todo |
-| T067 | Explore: one set of account profile folders used by two users | ARCH | T054 T101 T102 | todo |
 | T068 | Rights requests: record, answer and the always-allowed list | HYPER ARCH | T053 | todo |
 | T069 | Project channel: a token that opens only its own project's routes | ARCH HYPER | T068 | todo |
 | T070 | Hand an allowed rights request to the administrator and report its result | HYPER ARCH | T100 | todo |
@@ -64,12 +60,10 @@ gusta-registered: true
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
 | T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
-| T076 | Explore: install and run Caddy with a DNS provider module unattended | ARCH HYPER | - | todo |
 | T077 | DNS provider client for the preview domain | ARCH HYPER | - | todo |
 | T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
 | T080 | Web client: connect and disconnect the preview domain | HYPER ARCH | T053 | todo |
-| T081 | Explore: prod and dev control planes and two GUSTA versions side by side | ARCH HYPER | - | todo |
 | T082 | Setting for the dev control port | ARCH HYPER | - | todo |
 | T083 | Screen catalog, definition format and their check | ARCH HYPER | T052 T053 | todo |
 | T084 | The owner's folder: a Git repository with a prod commit, a candidate and a return point | ARCH HYPER | T053 T083 | todo |
@@ -89,8 +83,6 @@ gusta-registered: true
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 | T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
 | T100 | The `gusta hyper request` command and the answer that returns to the room | HYPER ARCH | T069 | todo |
-| T101 | Explore: install, second profile, sign-in and identifier of codex | ARCH HYPER | T054 | todo |
-| T102 | Explore: install, second profile, sign-in and identifier of agy | ARCH HYPER | T054 T101 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -103,4 +95,7 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
+- gusta-implement-task T058
+- gusta-implement-task T077
+- gusta-implement-task T053
 - gusta-implement-task T052
