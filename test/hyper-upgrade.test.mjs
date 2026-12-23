@@ -1,0 +1,299 @@
+import assert from 'node:assert/strict'
+import { access, mkdir, mkdtemp, readFile, readdir, readlink, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { CONTRACT, hyperStateDir, ownerDir, serverFile } from '../src/hyper-contract.mjs'
+import { createDevOwner } from '../src/hyper-dev.mjs'
+import { checkPromotion, ownerCLI, runVersionWatcher } from '../src/hyper-promote.mjs'
+import { openOwner } from '../src/hyper-owner.mjs'
+import { CATALOG } from '../src/hyper-screens.mjs'
+import { getPackageInfo } from '../src/package-info.mjs'
+import { create, migrateAdditions, routes, UPGRADE, upgradeCandidateFile, upgradeCLI, versionRoot } from '../src/hyper-upgrade.mjs'
+
+async function fixture(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-upgrade-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const env = { XDG_DATA_HOME: path.join(root, 'data'), XDG_STATE_HOME: path.join(root, 'state') }
+  const dir = ownerDir(env)
+  for (const entry of ['screens', 'memory', 'procedures', '.git/refs/gusta']) await mkdir(path.join(dir, entry), { recursive: true })
+  await writeFile(path.join(dir, '.git/refs/gusta/prod'), `${'a'.repeat(40)}\n`)
+  await writeFile(path.join(dir, 'theme.json'), JSON.stringify({ format: 1, values: { 'color-canvas': '#123' } }))
+  await writeFile(path.join(dir, 'additions.json'), JSON.stringify({ format: 1, additions: [] }))
+  await writeFile(path.join(dir, 'memory/note.md'), 'keep')
+  const info = { name: '@example/tool', version: '1.0.0' }, calls = [], baseThemes = []
+  const deps = { env, skipServiceUser: true, getPackageInfo: async () => info, output: () => {},
+    owner: { candidate: async () => ({ commit: null }), migrationData: async () => ({ backup: {} }) },
+    loadMigration: async () => ({ migrateAdditions: async () => ({ additions: [], changed: false }) }),
+    startDev: async options => { calls.push(options.executable); baseThemes.push(await (await createDevOwner({ env })).theme()); return { address: 'https://phone.example:4602' } },
+    installPackage: async ({ prefix, name, version }) => {
+      const packageDir = path.join(prefix, 'node_modules', ...name.split('/'))
+      await mkdir(path.join(packageDir, 'bin'), { recursive: true })
+      await writeFile(path.join(packageDir, 'package.json'), JSON.stringify({ name, version }))
+      await writeFile(path.join(packageDir, 'bin/gusta.mjs'), 'candidate')
+    },
+  }
+  return { env, dir, deps, calls, info, baseThemes }
+}
+
+test('version view caches one registry lookup including an equal version and failures', async () => {
+  let time = 0, calls = 0, latest = '1.0.0'
+  const service = await create({ env: {}, clock: () => time, deps: { getPackageInfo: async () => ({ name: '@example/tool', version: '1.0.0' }), readLatest: async () => { calls++; if (latest === 'fail') throw new Error('offline'); return latest } } })
+  const route = routes({}, service).find(item => item.path === CONTRACT.routes.version.path)
+  assert.deepEqual(await route.handler(), { current: '1.0.0', latest: '1.0.0' })
+  await Promise.all([route.handler(), route.handler()])
+  assert.equal(calls, 1)
+  time += UPGRADE.checkMs
+  latest = 'fail'
+  assert.deepEqual(await route.handler(), { current: '1.0.0', latest: null })
+  await route.handler()
+  assert.equal(calls, 2)
+})
+
+test('the existing update lookup reads the equal published version in one request', async () => {
+  const info = await getPackageInfo(), requests = []
+  const service = await create({ env: {}, clock: () => 0, deps: { getPackageInfo: async () => info,
+    registryRequest: async (url, options) => { requests.push([url, options.method ?? 'GET']); return { ok: true, json: async () => ({ name: info.name, version: info.version }) } },
+  } })
+  assert.deepEqual(await service.version(), { current: info.version, latest: info.version })
+  assert.equal(requests.length, 1)
+})
+
+test('the version start check requires the expected process and version', async () => {
+  let clock = 0, pid = 1, reported = '2.0.0'
+  const args = { commit: 'one', version: '2.0.0', previousPid: 1, env: {}, now: () => clock, sleep: async ms => { clock += ms },
+    readFile: async () => JSON.stringify({ pid }),
+    call: async (_route, body) => body?.check ? { commit: 'one', version: reported, skipped: [] } : {},
+  }
+  assert.equal(await checkPromotion(args), false)
+  pid = 2
+  assert.equal(await checkPromotion(args), true)
+  reported = '1.0.0'
+  assert.equal(await checkPromotion(args), false)
+})
+
+test('upgrade installs beside prod and dev serves the base without touching owner data', async t => {
+  const f = await fixture(t), prod = path.join(versionRoot(f.env), '1.0.0', 'keep.txt')
+  await mkdir(path.dirname(prod), { recursive: true })
+  await writeFile(prod, 'running')
+  const result = await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], f.deps)
+  assert.equal(result.version, '2.0.0')
+  assert.equal(result.baseOnly, false)
+  assert.deepEqual(f.baseThemes, [''])
+  assert.equal(f.calls[0], result.executable)
+  assert.equal(await readFile(prod, 'utf8'), 'running')
+  assert.equal(await readFile(path.join(f.dir, 'memory/note.md'), 'utf8'), 'keep')
+  const owner = await createDevOwner({ env: f.env })
+  assert.match(await owner.theme(), /--color-canvas: #123/)
+  assert.deepEqual(await owner.screens(), { screens: [], skipped: [] })
+})
+
+test('a failed installation removes its temporary data and preserves an existing version', async t => {
+  const f = await fixture(t), old = path.join(versionRoot(f.env), '2.0.0', 'keep.txt')
+  await mkdir(path.dirname(old), { recursive: true })
+  await writeFile(old, 'existing')
+  await assert.rejects(upgradeCLI('upgrade', ['start', '--to', '2.0.0'], f.deps), { code: 'EEXIST' })
+  assert.equal(await readFile(old, 'utf8'), 'existing')
+  await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+  assert.deepEqual((await readdir(versionRoot(f.env))).sort(), ['2.0.0'])
+  await assert.rejects(upgradeCLI('upgrade', ['start', '--to', '3.0.0'], { ...f.deps, installPackage: async () => { throw new Error('install failed') } }), /install failed/)
+  assert.deepEqual((await readdir(versionRoot(f.env))).sort(), ['2.0.0'])
+  assert.deepEqual(f.calls, [])
+})
+
+async function promotionFixture(t) {
+  const f = await fixture(t), home = path.join(f.dir, '..', '..', '..', 'home')
+  const unitDir = path.join(home, '.config/systemd/user')
+  await mkdir(unitDir, { recursive: true })
+  const unitFile = path.join(unitDir, 'gusta-hyper.service'), unit = 'old unit\n'
+  await writeFile(unitFile, unit)
+  await mkdir(hyperStateDir(f.env), { recursive: true })
+  await writeFile(serverFile(f.env), JSON.stringify({ pid: 123, control: { host: '127.0.0.1', port: 4600 } }))
+  const state = { prod: 'old-commit', previous: null, commit: null, theme: {}, skipped: [], unlisted: [] }, actions = [], notices = []
+  const owner = { dir: f.dir, candidate: async () => ({ ...state }), migrationData: async () => ({ backup: {} }),
+    promote: async commit => { state.previous = state.prod; state.prod = commit ?? state.commit; state.commit = null },
+    returnToPrevious: async () => { state.prod = state.previous; state.previous = null; return state.prod },
+    drop: async () => { actions.push('owner-drop') },
+  }
+  const deps = { ...f.deps, owner, home, root: f.dir, PATH: '/bin', settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
+    callSystem: async (command, args) => { actions.push([command, ...args]); return { code: 0, stdout: '', stderr: '' } },
+    callLocal: async (_route, body) => { if (body?.returned) notices.push(body.returned); return {} },
+    startWatcher: options => runVersionWatcher(options),
+    checkPromotion: async () => true, stopDev: async () => { actions.push('stop-dev') },
+    setPrevious: async (_owner, previous) => { state.previous = previous },
+  }
+  return { ...f, home, unitDir, unitFile, unit, state, actions, notices, owner, deps }
+}
+
+test('version keep uses an independent recovery unit and undo restores the original unit', async t => {
+  const f = await promotionFixture(t)
+  const candidate = await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], f.deps)
+  const kept = await ownerCLI('owner', ['keep'], f.deps)
+  assert.equal(kept.state, 'kept')
+  assert.equal(kept.version, '2.0.0')
+  assert.match(await readFile(f.unitFile, 'utf8'), /2\.0\.0.*bin\/gusta\.mjs/)
+  const stable = path.join(path.dirname(versionRoot(f.env)), 'bin', 'gusta')
+  assert.equal(await readlink(stable), candidate.executable)
+  const watcher = await readFile(path.join(f.unitDir, 'gusta-hyper-promote.service'), 'utf8')
+  assert.match(watcher, /Type=oneshot/)
+  assert.match(watcher, /hyper owner _watch/)
+  assert.ok(f.actions.some(action => Array.isArray(action) && action.includes('enable') && action.includes('gusta-hyper-promote.service')))
+  assert.ok(f.actions.some(action => Array.isArray(action) && action.includes('restart') && action.includes('gusta-hyper.service')))
+  await assert.rejects(access(upgradeCandidateFile(f.env)), { code: 'ENOENT' })
+  const undone = await ownerCLI('owner', ['undo'], f.deps)
+  assert.equal(undone.version, '1.0.0')
+  assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+  await assert.rejects(readlink(stable), { code: 'ENOENT' })
+  assert.equal((await ownerCLI('owner', ['undo'], f.deps)).state, 'none')
+})
+
+test('a failed version start restores the old unit and commit and posts a notice', async t => {
+  const f = await promotionFixture(t)
+  await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], f.deps)
+  f.state.commit = 'candidate-commit'
+  f.deps.checkPromotion = async ({ version }) => version === '1.0.0'
+  const result = await ownerCLI('owner', ['keep'], f.deps)
+  assert.equal(result.state, 'returned')
+  assert.equal(f.state.prod, 'old-commit')
+  assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+  assert.deepEqual(f.notices, ['The new version did not pass its start check.'])
+  assert.equal(f.actions.filter(action => Array.isArray(action) && action.includes('restart')).length, 2)
+  assert.ok(f.actions.includes('stop-dev'))
+})
+
+test('the independent watcher resumes an interrupted return from its transaction file', async t => {
+  const f = await promotionFixture(t), txFile = path.join(hyperStateDir(f.env), 'owner-transaction.json')
+  const stable = path.join(path.dirname(versionRoot(f.env)), 'bin', 'gusta')
+  f.state.prod = 'candidate-commit'
+  f.state.previous = 'old-commit'
+  await writeFile(txFile, JSON.stringify({ phase: 'restoring', undo: false, unitFile: f.unitFile, stable, fromUnit: f.unit, toUnit: 'new unit\n',
+    fromLink: null, toLink: '/candidate', fromCommit: 'old-commit', toCommit: 'candidate-commit', fromPrevious: null,
+    fromVersion: '1.0.0', toVersion: '2.0.0', previousPid: 123 }))
+  const result = await runVersionWatcher({ env: f.env, owner: f.owner, callSystem: f.deps.callSystem, callLocal: f.deps.callLocal,
+    check: f.deps.checkPromotion, stop: f.deps.stopDev, setPrevious: f.deps.setPrevious })
+  assert.equal(result.state, 'returned')
+  assert.equal(f.state.prod, 'old-commit')
+  assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
+  await assert.rejects(access(txFile), { code: 'ENOENT' })
+  assert.equal(f.notices.length, 1)
+})
+
+test('dropping a base-only version removes only the candidate installation', async t => {
+  const f = await promotionFixture(t)
+  const candidate = await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], f.deps)
+  await ownerCLI('owner', ['drop'], f.deps)
+  await assert.rejects(access(candidate.directory), { code: 'ENOENT' })
+  assert.equal(await readFile(path.join(f.dir, 'memory/note.md'), 'utf8'), 'keep')
+  assert.equal(f.actions.includes('owner-drop'), false)
+})
+
+test('migration keeps, changes, disables and restores additions without deleting files', async () => {
+  const catalog = { ...CATALOG, catalog: 2, themeTokens: CATALOG.themeTokens.filter(token => token.name !== 'font-mono') }
+  const screen = (id, part = 'text') => ({ format: 1, catalog: 1, id, title: id, parts: [{ id: 'root', part, text: id }] })
+  const additions = ['keep', 'change', 'broken', 'again'].map(name => ({ name, catalog: 1, files: [`screens/${name}.json`], off: name === 'again', ...(name === 'again' && { reason: 'old' }) }))
+  additions.push({ name: 'colors', catalog: 1, files: ['theme.json'], off: false })
+  const files = Object.fromEntries(additions.slice(0, 4).map(entry => [entry.files[0], Buffer.from(JSON.stringify(screen(entry.name, entry.name === 'broken' ? 'missing-part' : 'text')))]))
+  files['theme.json'] = Buffer.from(JSON.stringify({ format: 1, values: { 'font-mono': 'monospace', 'color-canvas': '#123' } }))
+  const originalBroken = files['screens/broken.json'].toString(), originalTheme = files['theme.json'].toString()
+  let disabled = []
+  const owner = {
+    migrationData: async () => ({ additions: structuredClone(additions), files, backup: {}, disabledThemeTokens: [] }),
+    setDisabledThemeTokens: async names => { disabled = names },
+    saveMigratedAddition: async (name, changes, version) => { Object.assign(files, Object.fromEntries(Object.entries(changes).map(([file, text]) => [file, Buffer.from(text)]))); additions.find(entry => entry.name === name).catalog = version },
+    switchOff: async (name, reason) => Object.assign(additions.find(entry => entry.name === name), { off: true, reason }),
+    switchOn: async name => { const entry = additions.find(item => item.name === name); entry.off = false; delete entry.reason },
+  }
+  const result = await migrateAdditions({ owner, catalog, migrations: { 1: definition => definition.id === 'change' ? { definition: { ...definition, title: 'new title' }, changes: ['Updated title.'] } : { definition, changes: [] } } })
+  assert.deepEqual(result.additions.map(({ name, result }) => [name, result]), [['keep', 'kept'], ['change', 'changed'], ['broken', 'not-possible'], ['again', 'kept'], ['colors', 'changed']])
+  assert.deepEqual(disabled, ['font-mono'])
+  assert.equal(files['screens/broken.json'].toString(), originalBroken)
+  assert.equal(files['theme.json'].toString(), originalTheme)
+  assert.equal(additions.find(entry => entry.name === 'broken').off, true)
+  assert.equal(additions.find(entry => entry.name === 'again').off, false)
+  assert.equal(JSON.parse(files['screens/change.json']).title, 'new title')
+})
+
+test('migration preserves a shared file when its additions require different results', async () => {
+  const catalog = { ...CATALOG, catalog: 2 }
+  const definition = { format: 1, catalog: 1, id: 'shared', title: 'before', parts: [{ id: 'root', part: 'text', text: 'shared' }] }
+  const original = JSON.stringify(definition), files = { 'screens/shared.json': Buffer.from(original) }
+  const additions = [{ name: 'older', catalog: 1, files: ['screens/shared.json'], off: false }, { name: 'current', catalog: 2, files: ['screens/shared.json'], off: false }]
+  const owner = {
+    migrationData: async () => ({ additions: structuredClone(additions), files, backup: {}, disabledThemeTokens: [] }),
+    switchOff: async name => { additions.find(entry => entry.name === name).off = true },
+    saveMigratedAddition: async (_name, changes) => { Object.assign(files, changes) },
+    switchOn: async () => {}, setDisabledThemeTokens: async () => {},
+  }
+  const result = await migrateAdditions({ owner, catalog, migrations: { 1: value => ({ definition: { ...value, title: 'after' }, changes: ['Updated title.'] }) } })
+  assert.deepEqual(result.additions.map(({ result }) => result), ['not-possible', 'kept'])
+  assert.equal(files['screens/shared.json'].toString(), original)
+  assert.equal(additions[0].off, true)
+  const invalid = { ...owner, switchOff: async () => {}, migrationData: async () => ({ additions: [{ name: 'bad', catalog: -1000000000, files: [], off: true }], files: {}, backup: {}, disabledThemeTokens: [] }) }
+  assert.equal((await migrateAdditions({ owner: invalid, catalog })).additions[0].result, 'not-possible')
+})
+
+test('migration disables a removed colour token without dropping its value', async () => {
+  const catalog = { ...CATALOG, catalog: 2, themeTokens: CATALOG.themeTokens.filter(token => token.name !== 'color-canvas') }
+  const theme = JSON.stringify({ format: 1, values: { 'color-canvas': '#123' } })
+  let disabled = []
+  const owner = {
+    migrationData: async () => ({ additions: [{ name: 'theme', catalog: 1, files: ['theme.json'], off: false }], files: { 'theme.json': Buffer.from(theme) }, backup: {}, disabledThemeTokens: [] }),
+    setDisabledThemeTokens: async names => { disabled = names }, saveMigratedAddition: async () => {}, switchOn: async () => {}, switchOff: async () => assert.fail('valid theme'),
+  }
+  const result = await migrateAdditions({ owner, catalog })
+  assert.deepEqual(disabled, ['color-canvas'])
+  assert.match(result.additions[0].changes[0], /color-canvas/)
+  assert.equal(JSON.parse(theme).values['color-canvas'], '#123')
+})
+
+test('owner migration metadata hides disabled tokens and off screens while preserving their bytes', async t => {
+  const f = await fixture(t), screenPath = path.join(f.dir, 'screens/sample.json')
+  const definition = { format: 1, catalog: 1, id: 'sample', title: 'sample', parts: [{ id: 'root', part: 'text', text: 'sample' }] }
+  await writeFile(screenPath, JSON.stringify(definition))
+  await writeFile(path.join(f.dir, 'theme.json'), JSON.stringify({ format: 1, values: { 'font-mono': 'monospace', 'color-canvas': '#123' } }))
+  await writeFile(path.join(f.dir, 'additions.json'), JSON.stringify({ format: 1, additions: [{ name: 'sample', purpose: 'sample', files: ['screens/sample.json'], catalog: 1, off: true }] }))
+  const owner = await openOwner({ env: f.env, git: async () => Buffer.from(`${'a'.repeat(40)}\n`) })
+  const data = await owner.migrationData()
+  await owner.setDisabledThemeTokens(['font-mono'])
+  assert.deepEqual((await owner.read('tree')).theme, { 'color-canvas': '#123' })
+  assert.deepEqual((await owner.read('tree')).screens, [])
+  await owner.switchOn('sample')
+  assert.equal((await owner.read('tree')).screens[0].id, 'sample')
+  await assert.rejects(owner.saveMigratedAddition('sample', { 'memory/note.md': 'wrong' }, 2), /Invalid addition file|cannot write/)
+  await owner.restoreMigration(data.backup)
+  assert.equal(await readFile(screenPath, 'utf8'), JSON.stringify(definition))
+  assert.equal((await owner.read('tree')).additions[0].off, true)
+  assert.equal(await readFile(path.join(f.dir, 'memory/note.md'), 'utf8'), 'keep')
+})
+
+test('upgrade migrates the working tree, repeats its report and drop restores its original files', async t => {
+  const f = await fixture(t), file = path.join(f.dir, 'screens/sample.json')
+  const definition = { format: 1, catalog: 1, id: 'sample', title: 'before', parts: [{ id: 'root', part: 'text', text: 'sample' }] }
+  const original = JSON.stringify(definition)
+  await writeFile(file, original)
+  const list = JSON.stringify({ format: 1, additions: [{ name: 'sample', purpose: 'sample', files: ['screens/sample.json'], catalog: 1, off: false }] })
+  await writeFile(path.join(f.dir, 'additions.json'), list)
+  const real = await openOwner({ env: f.env, git: async () => Buffer.from(`${'a'.repeat(40)}\n`) })
+  let candidate = null
+  const owner = { ...real, candidate: async () => ({ commit: candidate }), commitCandidate: async () => { candidate = 'fake-candidate'; return candidate }, clearCandidate: async () => { candidate = null } }
+  const catalog = { ...CATALOG, catalog: 2 }
+  let output = ''
+  const deps = { ...f.deps, owner, output: text => { output += text },
+    loadMigration: async () => ({ migrateAdditions: input => migrateAdditions({ ...input, catalog, migrations: { 1: definition => ({ definition: { ...definition, title: 'after' }, changes: ['Updated title.'] }) } }) }),
+    now: () => 1234, stopDev: async () => {}, settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
+  }
+  const result = await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], deps)
+  assert.deepEqual(f.baseThemes, [''])
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).title, 'after')
+  assert.equal((await (await createDevOwner({ env: f.env })).screens()).screens[0].title, 'after')
+  assert.equal((await readFile(path.join(f.dir, '.git/refs/gusta/prod'), 'utf8')).trim(), 'a'.repeat(40))
+  assert.equal(result.report.additions[0].result, 'changed')
+  assert.equal((await upgradeCLI('upgrade', ['report'], deps)).additions[0].name, 'sample')
+  assert.equal((await upgradeCLI('upgrade', ['report', '--json'], deps)).to, '2.0.0')
+  assert.match(output, /Updated title/)
+  await ownerCLI('owner', ['drop'], deps)
+  assert.equal(await readFile(file, 'utf8'), original)
+  assert.equal(await readFile(path.join(f.dir, 'additions.json'), 'utf8'), list)
+  assert.equal(candidate, null)
+  assert.equal(await readFile(path.join(f.dir, 'memory/note.md'), 'utf8'), 'keep')
+})

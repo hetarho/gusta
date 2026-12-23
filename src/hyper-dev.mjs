@@ -5,11 +5,14 @@ import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONTRACT, ownerDir, serverFile } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, ownerDir, serverFile } from './hyper-contract.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { SERVICE, writeHyperUnit } from './hyper-service.mjs'
 import { run, servicePath } from './hyper-users.mjs'
 import { effectiveSettings, readGlobalSettings, SETTINGS } from './settings.mjs'
+
+export const PROTOCOL = 1
+export const SUPPORTED_PROTOCOLS = [PROTOCOL]
 
 // All other contract routes and all local/project routes are refused.
 export const DEV_ROUTES = {
@@ -78,7 +81,12 @@ export async function createDevOwner({ env }) {
     throw new Error('The dev owner reader cannot change the repository.')
   }
   const owner = await openOwner({ env, fs: { ...fs, mkdir: ensureDirectory, chmod: ensureDirectory }, git: readOnlyGit })
-  const read = () => owner.read('tree')
+  const read = async () => {
+    let baseOnly = false
+    try { baseOnly = JSON.parse(await fs.readFile(path.join(hyperStateDir(env), 'upgrade-candidate.json'), 'utf8')).baseOnly === true }
+    catch (error) { if (error.code !== 'ENOENT') throw error }
+    return baseOnly ? { theme: {}, screens: [], skipped: [], additions: [] } : owner.read('tree')
+  }
   return {
     async theme() {
       const lines = Object.entries((await read()).theme ?? {}).map(([name, value]) => `  --${name}: ${value};\n`)
@@ -93,8 +101,13 @@ const unavailable = () => Object.assign(new Error('The production control plane 
 
 // Forward only the cookie and reconnect information; never the local or project credentials.
 export async function forwardDevRead(req, res, { env, request = http.request, readFile = fs.readFile }) {
-  let control
-  try { control = JSON.parse(await readFile(serverFile(env), 'utf8')).control } catch { throw unavailable() }
+  let server
+  try { server = JSON.parse(await readFile(serverFile(env), 'utf8')) } catch { server = {} }
+  const protocol = Number.isInteger(server?.protocol) ? server.protocol : 'unknown'
+  if (!SUPPORTED_PROTOCOLS.includes(protocol)) {
+    throw Object.assign(new Error(`Production protocol ${protocol} is not supported by dev protocol ${PROTOCOL} (supported: ${SUPPORTED_PROTOCOLS.join(', ')}).`), { statusCode: 409 })
+  }
+  const control = server.control
   const host = control?.host, port = control?.port
   if (typeof host !== 'string' || !isIP(host) || ['0.0.0.0', '[::]', '[::ffff:0:0]'].includes(new URL(`http://${isIP(host) === 6 ? `[${host}]` : host}`).hostname)
       || !Number.isInteger(port) || port < 1 || port > 65535) throw unavailable()
@@ -103,10 +116,6 @@ export async function forwardDevRead(req, res, { env, request = http.request, re
     let answered = false
     const upstream = request({ host, port, method: 'GET', path: req.url, headers, agent: false }, incoming => {
       answered = true
-      const type = incoming.headers['content-type'] ?? ''
-      const eventStream = req.url.split('?')[0] === CONTRACT.routes.events.path
-      const incompatible = [404, 405].includes(incoming.statusCode) || (incoming.statusCode === 200 && !(eventStream ? /^text\/event-stream\b/i : /^application\/json\b/i).test(type))
-      if (incompatible) { incoming.resume(); reject(unavailable()); return }
       const forwarded = Object.fromEntries(['content-type', 'cache-control', 'content-length'].filter(key => incoming.headers[key] !== undefined).map(key => [key, incoming.headers[key]]))
       res.writeHead(incoming.statusCode, forwarded)
       incoming.pipe(res)

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import test from 'node:test'
 import { CONTRACT, hyperStateDir, ownerDir, serverFile, SERVICES } from '../src/hyper-contract.mjs'
-import { DEV_ROUTES, DEV_SERVICES, forwardDevRead } from '../src/hyper-dev.mjs'
+import { DEV_ROUTES, DEV_SERVICES, forwardDevRead, PROTOCOL, SUPPORTED_PROTOCOLS } from '../src/hyper-dev.mjs'
 import { CATALOG } from '../src/hyper-screens.mjs'
 import { createHyperServer, serveCLI } from '../src/hyper-server.mjs'
 
@@ -69,6 +69,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   } : null } })
   t.after(() => prod.close())
   const record = JSON.parse(await readFile(serverFile(f.env), 'utf8'))
+  assert.equal(record.protocol, PROTOCOL)
   const prodCall = prodListeners.made[0].call
   const code = (await prodCall('POST', CONTRACT.localRoutes.pairCode, { headers: { 'x-gusta-local': record.localToken }, body: {} })).json().code
   const pair = await prodCall('POST', CONTRACT.routes.pair.path, { body: { code } })
@@ -93,11 +94,13 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   } })
   t.after(() => dev.close())
   const call = devListeners.made[0].call
+  assert.equal(JSON.parse(await readFile(path.join(hyperStateDir(f.env), 'server-dev.json'), 'utf8')).protocol, PROTOCOL)
   assert.deepEqual(dev.control, { host: '127.0.0.1', port: 4602 })
   assert.equal(dev.context.instance, 'dev')
   assert.equal(dev.context.journal, undefined)
   assert.deepEqual(Object.keys(DEV_SERVICES), Object.keys(SERVICES))
-  assert.deepEqual((await call('GET', '/api/session', { headers: { cookie } })).json(), { paired: true, language: 'en', instance: 'dev' })
+  assert.deepEqual((await prodCall('GET', '/api/session', { headers: { cookie } })).json(), { paired: true, language: 'en', instance: 'prod', protocol: PROTOCOL })
+  assert.deepEqual((await call('GET', '/api/session', { headers: { cookie } })).json(), { paired: true, language: 'en', instance: 'dev', protocol: PROTOCOL })
   assert.equal((await call('GET', '/api/session', { headers: { cookie } })).headers['set-cookie'], undefined)
   assert.equal((await call('GET', '/owner/theme.css')).text(), ':root {\n  --color-canvas: #123;\n}\n')
   const screens = (await call('GET', '/api/owner/screens', { headers: { cookie } })).json()
@@ -106,6 +109,19 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   assert.deepEqual((await call('GET', '/api/rooms', { headers: { cookie } })).json(), data.rooms)
   assert.deepEqual((await call('GET', '/api/rooms/one/reports/note', { headers: { cookie } })).json(), data.report)
   assert.ok(forwarded.every(request => request.method === 'GET' && request.headers.cookie === cookie))
+  const unsupported = Math.max(...SUPPORTED_PROTOCOLS) + 1
+  for (const protocol of [unsupported, undefined, '1']) {
+    await writeFile(serverFile(f.env), JSON.stringify({ ...record, protocol }))
+    const count = forwarded.length
+    for (const url of ['/api/rooms', '/api/events']) {
+      const response = await call('GET', url, { headers: { cookie } })
+      assert.equal(response.statusCode, 409)
+      assert.match(response.json().error, new RegExp(`Production protocol ${protocol === unsupported ? unsupported : 'unknown'}.*dev protocol ${PROTOCOL}`))
+    }
+    assert.equal(forwarded.length, count, 'an incompatible prod received no request')
+    assert.equal((await call('GET', '/api/session', { headers: { cookie } })).json().protocol, PROTOCOL)
+  }
+  await writeFile(serverFile(f.env), JSON.stringify(record))
   for (const [name, route] of Object.entries(CONTRACT.routes)) {
     if (DEV_ROUTES[name]) continue
     const url = route.path.replaceAll(/:[^/]+/g, 'one')
@@ -137,7 +153,7 @@ test('the event relay preserves reconnect information and disconnects its upstre
   let callback
   const request = (sent, onResponse) => { options = sent; callback = onResponse; return upstream }
   await forwardDevRead({ url: '/api/events?after=7', headers: { host: 'phone.example:4602', cookie: 'paired=1', 'last-event-id': '8', 'x-gusta-local': 'never-forward' } }, response, {
-    env: {}, request, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }),
+    env: {}, request, readFile: async () => JSON.stringify({ protocol: PROTOCOL, control: { host: '127.0.0.1', port: 4600 } }),
   })
   assert.deepEqual(options.headers, { host: 'phone.example:4602', cookie: 'paired=1', 'last-event-id': '8' })
   incoming.push('id: 9\ndata: {"kind":"frame"}\n\n')

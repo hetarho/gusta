@@ -10,7 +10,7 @@ import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { CLIENT_DIST, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
-import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, validateHyperPorts } from './hyper-dev.mjs'
+import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
 import { serveHttps } from './hyper-network.mjs'
 import * as pairingModule from './hyper-pairing.mjs'
@@ -233,7 +233,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   refuseSecondServer(file, { fs, clock, uptime, alive, t })
 
   const journal = instance === 'prod' ? createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs }) : undefined
-  const context = { env, root, settings, journal, services: {}, clock, deps, instance }
+  const context = { env, root, settings, journal, services: {}, clock, deps, instance, protocol: PROTOCOL }
   const identity = random(32).toString('base64url')
   const localToken = instance === 'prod' ? identity : null
   const localDigest = localToken && digest(localToken)
@@ -401,7 +401,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     context.controlUrl = `http://${canonicalHost(address)}:${bound}`
     if (instance === 'dev') await deps.beforeDevRecord?.(control)
     record(file, {
-      pid: process.pid, root, control, ...(instance === 'prod' ? { preview: { port: Number(settings['hyper-preview-port']) }, localToken } : { instance, serverId: identity }),
+      pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['hyper-preview-port']) }, localToken } : { instance, serverId: identity }),
       startedAt: new Date(clock()).toISOString(),
     }, fs, t)
     context.services.rooms?.resume?.().catch(error => log(`The rooms with a working run did not open: ${error?.name} ${error?.code ?? ''}\n`))

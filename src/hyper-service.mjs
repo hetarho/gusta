@@ -16,9 +16,10 @@ export async function writeHyperUnit({ name, root, home, env, PATH, executable, 
   const dir = path.join(home, '.config', 'systemd', 'user')
   const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME, XDG_DATA_HOME: env.XDG_DATA_HOME })
     .filter(([, value]) => value !== undefined).map(([key, value]) => `Environment=${quote(`${key}=${value}`)}\n`).join('')
-  const description = instance === 'dev' ? 'GUSTA hyper dev control plane' : 'GUSTA hyper orchestrator'
-  const args = instance === 'dev' ? ' hyper serve --instance dev' : ' hyper serve'
-  const contents = `[Unit]\nDescription=${description}\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(executable)}${args}\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
+  const description = instance === 'dev' ? 'GUSTA hyper dev control plane' : instance === 'watcher' ? 'GUSTA hyper promotion recovery' : 'GUSTA hyper orchestrator'
+  const args = instance === 'dev' ? ' hyper serve --instance dev' : instance === 'watcher' ? ' hyper owner _watch' : ' hyper serve'
+  const type = instance === 'watcher' ? 'Type=oneshot\n' : ''
+  const contents = `[Unit]\nDescription=${description}\n\n[Service]\n${type}WorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(executable)}${args}\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
   await fs.mkdir(dir, { recursive: true })
   await fs.writeFile(path.join(dir, name), contents)
 }

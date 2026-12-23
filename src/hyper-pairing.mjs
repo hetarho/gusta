@@ -155,10 +155,10 @@ export function routes(context, pairing) {
   const { pairCode, devices } = CONTRACT.localRoutes
   return [
     { ...session, handler: async (request, { headers, setHeader }) => {
-      if (context.instance === 'dev') return { paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev' }
+      if (context.instance === 'dev') return { paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev', protocol: context.protocol }
       const cookie = pairing.renew(headers)
       if (cookie) setHeader('set-cookie', cookie)
-      return { paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod' }
+      return { paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {
       setHeader('set-cookie', pairing.pair(body?.code, headers))
