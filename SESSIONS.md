@@ -121,6 +121,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-26 T117: sign-in state shape and weight → a filled mark against an outlined mark, both semibold, unknown as plain muted text, the same mark in the agents sheet (alt: a leading dot or icon)
 - 261223 parked HYPER-25: data retention of earlier lobby conversations: the saved history keeps the newest 40 conversations of a folder, so the 41st new lobby conversation drops the oldest. T115 leaves that limit as it is. Needs the owner's choice: keep every one | keep the limit | let the owner delete them
 - 261223 suggest HYPER-24: a list of earlier lobby conversations that reopens one, and a new conversation in a project room
+- 261223 decided T113: 터미널로 시작한 업그레이드의 진행을 로비가 어떻게 아나 → 명령이 상태 기록을 쓴 뒤 로컬 경로 /local/upgrade로 서버에 알려 바로 이벤트를 낸다 (alt: 기록만 쓰고 다음 GET 때 이벤트). 이유: 웹 클라이언트는 이벤트로만 진행을 따라가서 알림이 없으면 화면이 멈춘 것처럼 보인다
 
 ## unlanded
 | id | tag | branch | commit | at |
