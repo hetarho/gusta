@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-ownexpl
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:2026-12-23T02:45:44.068Z | push:-
 
 ## done
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
@@ -72,6 +72,10 @@ gusta-kind: report
 - 261223 parked ARCH-18: Literal “Nothing else is shared between them” conflicts with the required progress exchange and service-side report/run-state reads from project-owned files. Resolve wording: allow narrowly scoped project-to-server data and project folders, or move those views to a project-channel broker; preserve service/owner file secrecy and channel isolation.
 
 ## checks
+- time: 16m — implementation 13m/6 (model 13m, task checks 0m), planning 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T081 9m
+- task checks: 5 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-blocked
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 00958f0f4646904e3da4343f8c534aaf545a1efb
