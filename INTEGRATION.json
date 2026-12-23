@@ -152,7 +152,77 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "a6dfd796-5f5e-494d-afa8-6d4f9bc26657",
+    "owner": "ghmiss",
+    "ownerId": "947db37bf121e8f1fa14c7c0",
+    "agentExpiry": "exclude",
+    "via": "merge",
+    "executor": {
+      "host": "hq-dev1-pve2-vm2",
+      "pid": 1789230
+    },
+    "phase": "preparing",
+    "land": "main",
+    "base": "44e5857ca2238347c08b97e5ef9e17dfa1d279fb",
+    "cohort": [
+      {
+        "id": "947db37bf121e8f1fa14c7c0",
+        "tag": "ghmiss",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-ghmiss-1529a7af",
+        "head": "7d943660e7f22b3615b4fecf747c4a01fdc8130c",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "deferred": [
+      {
+        "id": "a5bf18d1972f24ceafa56115",
+        "tag": "chatset",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-chatset-43f4ad45",
+        "status": "paused",
+        "at": "2026-12-22T06:18:51.822Z",
+        "reason": "session-ended"
+      },
+      {
+        "id": "c27e0ab5b03719491a228ee8",
+        "tag": "c1441b04",
+        "host": "ihaelam-ui-MacBookPro",
+        "branch": "work/hyper",
+        "status": "working",
+        "at": "2026-12-22T13:17:35.825Z",
+        "reason": "no-signal"
+      },
+      {
+        "id": "70801b86c5bbcdc1c4b629da",
+        "tag": "hyprlook",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-hyprlook-1ae21c01",
+        "status": "paused",
+        "at": "2026-12-23T00:20:31.416Z",
+        "reason": "session-ended"
+      },
+      {
+        "id": "838fd5afd1aaa383478014d7",
+        "tag": "ownexpl",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-ownexpl-3100e4b5",
+        "status": "paused",
+        "at": "2026-12-23T03:34:44.965Z",
+        "reason": "session-ended"
+      }
+    ],
+    "at": "2026-12-23T08:18:32.841Z",
+    "deadline": "2026-12-23T16:08:16.675Z",
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "b8f4c82d-2586-4221-9c42-543b59d24cb6",
