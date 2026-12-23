@@ -111,6 +111,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-21 T112 T113: 새 버전 알림 닫기와 업그레이드 중 화면 → 알림은 그 버전·그 기기에서 닫히고 버전 표시 옆의 업데이트 버튼은 남는다. 서버가 다시 뜨는 동안 끊겼다가 스스로 붙어 결과를 보이며, 결과는 서버의 상태 기록 파일에서 읽는다 (alt: 닫기 없음 / 결과를 로비 메시지로만). 이유: 재시작 뒤에도 성공·실패와 이유가 남아야 한다
 - 261223 suggest ARCH-21: 이미 받은 미리보기 프록시 실행 파일을 새로 고정한 버전으로 바꾸기(업그레이드 때 교체·프록시 재시작)는 이번 범위 밖이다. 지금은 서버에 있는 실행 파일을 그대로 쓴다. 고정 버전을 올릴 때 /gusta sketch로 정한다
 - 261223 parked T105: T105 post-land: 확인받아 push한 뒤 Preview Proxy workflow 첫 실행을 확인하고 release preview-proxy-1의 SHA256SUMS 두 값을 src/hyper-proxy-artifact.json에 기록한다 (release 게시는 소유자 push 확인 필요; 기록 전에는 어느 서버도 프록시를 내려받지 않는다)
+- 261223 decided T105: T105 마지막 완료기준(첫 workflow 실행에서 자산 4개 게시·해시 기록)은 push 뒤에만 볼 수 있다 → 시작 대화로의 post-land 인계로 고쳐 쓰고 태스크를 마감, 관찰은 통과로 치지 않는다 (alt: 태스크를 parked로 열어 둠). 이유: 이 기기에 Go와 GitHub 로그인이 없고 게시는 소유자 push 확인이 필요하다
 
 ## unlanded
 | id | tag | branch | commit | at |
