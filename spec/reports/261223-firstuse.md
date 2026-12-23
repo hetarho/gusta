@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-firstuse
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T08:30:10.186Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T08:30:10.186Z | to:2026-12-23T09:26:05.814Z | push:-
 
 ## done
 - planning T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114: completed · claude (0c70a18fed0a)
@@ -129,6 +129,10 @@ gusta-kind: report
 - phase gate 1 e7540fed: pass (-)
 - phase gate 2 a40e42f1: pass (-)
 - phase gate 3 a6408bb2: pass (-)
+- time: 56m — planning 16m/1, implementation 37m/14 (model 34m, task checks 2m), gate 0m, CI 0m, host 3m, phase gates 12m/3 (beside units); slowest T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114 16m; input 19.2M tokens, cache read 92%
+- task checks: 19 runs, 2m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-firstuse-c114bc76 at 99b067484528971094dae347a63b03fb1a88f016
