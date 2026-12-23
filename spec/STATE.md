@@ -70,7 +70,6 @@ gusta-registered: true
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
 | T080 | Web client: connect and disconnect the preview domain | HYPER ARCH | T053 | todo |
 | T081 | Explore: prod and dev control planes and two GUSTA versions side by side | ARCH HYPER | - | todo |
-| T082 | Setting for the dev control port | ARCH HYPER | - | todo |
 | T083 | Screen catalog, definition format and their check | ARCH HYPER | T052 T053 | todo |
 | T084 | The owner's folder: a Git repository with a prod commit, a candidate and a return point | ARCH HYPER | T053 T083 | todo |
 | T085 | Serve the owner's theme, screens and additions, and the commands that list them | ARCH HYPER | T084 | todo |
@@ -99,6 +98,8 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
+| owncloud | 4 | 49 | 1 | 48 | 5 | 0 | 0 | 2026-12-23T01:41:36.330Z | [history](work/owncloud.json) |
 
 ## next
+- inspect work board for remaining tasks
 - gusta-implement-task T052
