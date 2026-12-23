@@ -137,6 +137,7 @@ gusta-kind: sessions
 | T073 | work | gusta-session-start-owncloud-41739e1e | 962a19d082d7 | 2026-12-23T06:41Z |
 
 ## log
+- 261223 ARCH r14: wording follows the run's decisions (shared sign-in only, project folder ownership, sign-in sharing floor)
 - 261223 T073 integrated
 - 261223 T096 integrated
 - 261223 T075 integrated
@@ -156,4 +157,3 @@ gusta-kind: sessions
 - 261223 T058 integrated
 - 261223 T078 integrated
 - 261223 T067 done
-- 261223 T086 T087 T094 T097 integrated
