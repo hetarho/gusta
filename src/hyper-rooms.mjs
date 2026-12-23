@@ -1,4 +1,5 @@
 // One room per project: the Chat engine of the project, its frames in the journal and the state they imply.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -6,7 +7,7 @@ import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
-import { CONTRACT, hyperStateDir, projectId } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
@@ -17,7 +18,10 @@ import { readUiLanguage } from './ui-language.mjs'
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'language', 'setup', 'saveSetup', 'models'])
 const STATUS_CHARS = 200
 export const REPORT = { maxBytes: 1024 * 1024 }
+// `keep`: tokens that stay valid per project, one for each server start that opened its room.
+export const PROJECT_TOKENS = { keep: 20 }
 
+const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 
 // Progress carries the text so far, so its last line is the newest.
@@ -64,24 +68,51 @@ export function create(context) {
   // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
   // choice after a restart, the newest one, can be another client's.
   const file = path.join(hyperStateDir(env), 'rooms.json')
-  const conversations = new Map(Object.entries(load()))
+  const conversations = new Map(Object.entries(load(file)))
+  // Project id → digests of its tokens, newest last. Only the session holds a token, so a restarted server
+  // mints another, and a run that outlived the last one keeps its own (HYPER-9).
+  const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
+  let digests = new Map(Object.entries(load(tokenFile)))
+  const tokens = new Map() // project id → the token this server minted
 
-  // A missing or damaged file only loses the choice of conversation.
-  function load() {
+  // A missing or damaged file only loses the choice of conversation, or the channel of a run that outlived the server.
+  function load(file) {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')) ?? {} } catch (error) {
       if (error.code === 'ENOENT' || error instanceof SyntaxError) return {}
       throw error
     }
   }
 
+  function save(file, entries) {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(entries)) + '\n', { mode: 0o600 })
+    fs.renameSync(`${file}.tmp`, file)
+  }
+
+  // A change counts only once it is stored.
+  function saveDigests(next) {
+    save(tokenFile, next)
+    digests = next
+  }
+
+  function tokenOf(id) {
+    if (!tokens.has(id)) {
+      const token = (deps.randomBytes ?? randomBytes)(32).toString('base64url')
+      saveDigests(new Map(digests).set(id, [...digests.get(id) ?? [], digest(token).toString('hex')].slice(-PROJECT_TOKENS.keep)))
+      tokens.set(id, token)
+    }
+    return tokens.get(id)
+  }
+
+  function endTokens(id) {
+    if (digests.has(id)) saveDigests(new Map([...digests].filter(([project]) => project !== id)))
+    tokens.delete(id)
+  }
+
   function remember(id, conversation) {
     if (!conversation || conversations.get(id) === conversation) return
     conversations.set(id, conversation)
-    try {
-      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-      fs.writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(conversations)) + '\n', { mode: 0o600 })
-      fs.renameSync(`${file}.tmp`, file)
-    } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
+    try { save(file, conversations) } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
   }
 
   async function projects() {
@@ -195,7 +226,7 @@ export function create(context) {
   const failed = (room, session, error) => onFrame(room, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
 
   async function start(room, session) {
-    const { root } = room.project
+    const { id, root } = room.project
     const { settings, values } = await readSettings({ root })
     // Without an explicit tool the engine opens read-only.
     const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : policyFromSettings(settings).tools[0]
@@ -204,9 +235,13 @@ export function create(context) {
       await install({ targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] })
     }
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
+    const language = await readUiLanguage()
+    // The project can have been removed meanwhile. It gets no token then.
+    if (room.session !== session) throw new Error('The room was closed.')
+    const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl }
     session.engine = await openChat({
-      targetRoot: root, env: { ...rest, GUSTA_HYPER: '1' }, provider, access: values['permission-mode'],
-      language: await readUiLanguage(), conversation: conversations.get(room.project.id), emit: frame => onFrame(room, session, frame),
+      targetRoot: root, env: { ...rest, GUSTA_HYPER: '1', ...channel }, provider, access: values['permission-mode'],
+      language, conversation: conversations.get(id), emit: frame => onFrame(room, session, frame),
     })
     // The room was closed meanwhile.
     if (room.session !== session) session.engine.dispose()
@@ -305,10 +340,17 @@ export function create(context) {
         if (!disposed) await open(room)
       }).map(done => done.catch(() => { /* A room that fails to open says so on its own stream. */ })))
     },
+    // The id of the project whose session holds this token, or undefined.
+    projectOfToken(token) {
+      const given = digest(token)
+      return [...digests].find(([, known]) => known.some(hex => timingSafeEqual(Buffer.from(hex, 'hex'), given)))?.[0]
+    },
+    // The project is removed, so its tokens end too.
     async close(id) {
       const room = rooms.get(id)
       rooms.delete(id)
       if (room) drop(room)
+      endTokens(id)
     },
     dispose() {
       disposed = true

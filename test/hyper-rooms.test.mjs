@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { openConversation } from '../src/conversations.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
-import { projectId, SERVICES } from '../src/hyper-contract.mjs'
+import { PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import * as noticesModule from '../src/hyper-notices.mjs'
+import * as rightsModule from '../src/hyper-rights.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 
-const { create, REPORT, routes } = roomsModule
+const { create, PROJECT_TOKENS, REPORT, routes } = roomsModule
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } = {}) {
@@ -27,7 +29,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } 
   const journal = createJournal({ dir: path.join(base, 'events') })
   const log = [], received = [], engines = []
   const context = {
-    root: base, journal, settings: {}, clock: Date.now,
+    root: base, journal, settings: {}, clock: Date.now, controlUrl: 'http://127.0.0.1:4600',
     env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
     services: { projects: { list: async () => [{ id, name: 'app', root }] } },
     deps: {
@@ -73,7 +75,8 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
 
   assert.equal(log.length, 1)
   const { targetRoot, provider, access, env } = log[0][1]
-  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1' } })
+  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600' } })
+  assert.equal(rooms.projectOfToken(env[PROJECT_ENV.token]), id)
 })
 
 test('unknown rooms and frames the client may not send are refused', async t => {
@@ -179,6 +182,87 @@ test('a restarted server opens the conversation the room had', async t => {
   assert.equal(statSync(file).mode & 0o777, 0o600)
   writeFileSync(file, '{')
   create(context).dispose()
+})
+
+test('a project keeps its tokens over restarts until it is removed, and only digests are stored', async t => {
+  const { id, context, rooms, log } = setup(t)
+  const file = path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/project-tokens.json')
+  const token = () => log.at(-1)[1].env[PROJECT_ENV.token]
+  const open = service => service.receive(id, { type: 'models' })
+  const restart = async () => { const again = create(context); t.after(() => again.dispose()); await open(again); return again }
+  await open(rooms)
+  const first = token()
+  assert.match(first, /^[\w-]{43}$/)
+  // A second session of the same server gets the same token.
+  log.at(-1)[1].emit({ type: 'fatal', text: 'x' })
+  await open(rooms)
+  assert.deepEqual([log.length, token()], [2, first])
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  for (const wrong of ['', 'x', first.slice(1), readFileSync(file, 'utf8').match(/[\da-f]{64}/)[0]]) assert.equal(rooms.projectOfToken(wrong), undefined)
+
+  rooms.dispose()
+  let again = await restart()
+  assert.notEqual(token(), first)
+  assert.deepEqual([first, token()].map(again.projectOfToken), [id, id])
+  assert.ok(![first, token()].some(value => readFileSync(file, 'utf8').includes(value)))
+  const second = token()
+  for (let count = 1; count < PROJECT_TOKENS.keep; count += 1) again = await restart()
+  assert.deepEqual([first, second].map(again.projectOfToken), [undefined, id])
+
+  const last = token()
+  await again.close(id)
+  assert.deepEqual([second, last].map(again.projectOfToken), [undefined, undefined])
+  assert.equal(create(context).projectOfToken(last), undefined)
+  // Added again, the project gets a new token.
+  await open(again)
+  assert.notEqual(token(), last)
+  assert.equal(again.projectOfToken(token()), id)
+})
+
+test('a room that is closed before its engine opens gets no token', async t => {
+  const { id, rooms, context, log } = setup(t, { skills: false })
+  let release
+  context.deps.installSkills = () => new Promise(resolve => { release = resolve })
+  const service = create(context)
+  t.after(() => service.dispose())
+  const pending = service.receive(id, { type: 'models' })
+  while (!release) await new Promise(resolve => setImmediate(resolve))
+  await service.close(id)
+  release()
+  await assert.rejects(pending, { statusCode: 409 })
+  assert.deepEqual([log, readdirSync(context.root).includes('state')], [[], false])
+})
+
+test('behind the real server the token is in the session alone', { timeout: 10000 }, async t => {
+  const { id, context, log } = setup(t)
+  const env = { XDG_STATE_HOME: context.env.XDG_STATE_HOME }, logs = []
+  const modules = {
+    [SERVICES.projects]: { create: () => ({ ...context.services.projects, find: async () => (await context.services.projects.list())[0] }) },
+    [SERVICES.rooms]: roomsModule, [SERVICES.notices]: noticesModule, [SERVICES.rights]: rightsModule,
+  }
+  const server = await createHyperServer({
+    env, root: context.root, settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    deps: { ...context.deps, loadModule: async specifier => modules[specifier] ?? null, log: text => logs.push(text) },
+  })
+  t.after(() => server.close())
+  const { rooms, notices } = server.context.services
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const session = log[0][1].env, token = session[PROJECT_ENV.token]
+  assert.equal(session[PROJECT_ENV.control], `http://127.0.0.1:${server.control.port}`)
+  const call = async (query = '', options = {}) => {
+    const response = await fetch(`${session[PROJECT_ENV.control]}/project/rights${query}`, { ...options, headers: { 'x-gusta-project': token, 'content-type': 'application/json' } })
+    return { status: response.status, body: await response.json() }
+  }
+  const asked = await call('', { method: 'POST', body: JSON.stringify({ project: 'other', kind: 'containers', reason: 'why' }) })
+  assert.deepEqual([asked.status, asked.body.project, asked.body.state], [200, id, 'waiting'])
+  assert.deepEqual(await call(`?id=${asked.body.id}`), asked)
+  assert.equal((await call('?id=nope')).status, 404)
+
+  assert.equal((await notices.list()).length, 1)
+  const files = readdirSync(context.env.XDG_STATE_HOME, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath ?? entry.path, entry.name))
+  assert.ok(files.includes(serverFile(env)) && files.some(file => file.endsWith('.jsonl')) && files.some(file => file.endsWith('project-tokens.json')))
+  for (const file of files) assert.ok(!readFileSync(file, 'utf8').includes(token), file)
+  assert.ok(!logs.join('').includes(token))
 })
 
 test('a room with a stored run opens again, unless the rooms are closed meanwhile', async t => {

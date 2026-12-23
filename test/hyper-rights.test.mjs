@@ -215,3 +215,18 @@ test('the routes list, answer and withdraw', async t => {
   assert.deepEqual((await list.handler({ params: { id: 'a' } })).always, ['containers'])
   assert.deepEqual((await withdraw.handler({ params: { id: 'a', kind: 'containers' } })).always, [])
 })
+
+test('over the project channel a session asks for its own project and reads its own requests', async t => {
+  const { context, rights } = await setup(t)
+  const [post, get] = ['POST', 'GET'].map(method => routes(context, rights).find(route => route.project && route.method === method))
+  assert.deepEqual([post.path, get.path], [CONTRACT.projectRoutes.rights, CONTRACT.projectRoutes.rights])
+  const request = await post.handler({ project: 'a', body: { project: 'b', kind: 'other', reason: 'why', state: 'allowed', answer: 'always' } })
+  assert.deepEqual([request.project, request.state, request.answer], ['a', 'waiting', null])
+  assert.deepEqual(rights.list('b').requests, [])
+  const read = async (project, id) => get.handler({ project, query: new URLSearchParams(id && { id }) })
+  await rights.answer('a', request.id, { answer: 'refuse', words: 'No.' })
+  assert.deepEqual(await read('a', request.id), { ...request, state: 'refused', answer: 'refuse', words: 'No.' })
+  await assert.rejects(read('b', request.id), { statusCode: 404 })
+  await assert.rejects(read('a'), { statusCode: 404 })
+  await assert.rejects(post.handler({ project: 'a' }), { statusCode: 400 })
+})

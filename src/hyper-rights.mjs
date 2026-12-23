@@ -97,6 +97,7 @@ export async function create(context) {
 
   return {
     list,
+    get: (project, id) => find(id, project),
     /** @returns {Promise<RightsRequest>} `allowed` at once when the owner always allows the kind for this project */
     async request({ project, kind, reason }) {
       checkKind(kind)
@@ -147,9 +148,13 @@ export async function create(context) {
 
 export function routes(context, service) {
   const { rights, answerRights, withdrawRights } = CONTRACT.routes
+  // The project is the token's. One that the body names is not read.
+  const channel = { path: CONTRACT.projectRoutes.rights, project: true }
   return [
     { ...rights, handler: ({ params }) => service.list(params.id) },
     { ...answerRights, handler: ({ params, body }) => service.answer(params.id, params.request, { answer: body?.answer, words: body?.words }) },
     { ...withdrawRights, handler: ({ params }) => service.withdraw(params.id, params.kind) },
+    { ...channel, method: 'POST', handler: ({ project, body }) => service.request({ project, kind: body?.kind, reason: body?.reason }) },
+    { ...channel, method: 'GET', handler: ({ project, query }) => service.get(project, query.get('id')) },
   ]
 }
