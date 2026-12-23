@@ -24,7 +24,7 @@ const artifact = pinned(sha256)
 const input = { base: 'preview.example.com', previewPort: 18081, tokenFile: TOKEN_FILE }
 
 // A machine in memory: files by path, the commands sent and what each present binary answers.
-function machine({ binaries = {}, downloaded = GOOD, journal = '', fail } = {}) {
+function machine({ binaries = {}, downloaded = GOOD, journal = '', fail, listing = { code: 0, stdout: '' } } = {}) {
   const files = new Map(Object.keys(binaries).map(file => [file, 'owner binary']))
   files.set(TOKEN_FILE, `CF_API_TOKEN=${TOKEN}\n`)
   const answers = { ...binaries }, commands = [], fetched = []
@@ -53,6 +53,7 @@ function machine({ binaries = {}, downloaded = GOOD, journal = '', fail } = {}) 
         const found = (files.get(file) ?? '').split('\n').some(line => new RegExp(`^(?:${pattern})$`).test(line))
         return { code: found ? 0 : 1, stdout: '', stderr: '' }
       }
+      if (command === 'ss') return { stderr: '', ...listing }
       if (command !== 'sudo') {
         const answer = files.has(command) && answers[command]
         if (!answer) return { code: 1, stdout: '', stderr: '' }
@@ -234,6 +235,60 @@ test('the certificate wait ends with the probe or with the last error line at th
   const start = m.deps.now()
   assert.deepEqual(await waitCertificate(input, { ...m.deps, probe: async () => false }), { ok: false, reason: '{"level":"error","msg":"last"}' })
   assert.equal(m.deps.now() - start, PROXY.certificateMs)
+})
+
+const IN_USE_LINE = 'Error: loading initial config: http app module: start: listening on :443: listen tcp 203.0.113.7:443: bind: address already in use\n'
+// Both failure paths: the proxy does not start, and the certificate does not come.
+async function failures(options) {
+  const m = machine({ binaries: { [OWNER]: GOOD }, ...options, fail: line => line.startsWith('systemctl restart') })
+  const started = await configure(input, m.deps)
+  assert.equal(m.changes().at(-1), 'sudo -n systemctl disable --now gusta-preview-proxy.service')
+  const waited = await waitCertificate(input, { ...m.deps, probe: async () => false })
+  return { m, answers: [started, waited] }
+}
+const listed = lines => ({ code: 0, stdout: lines.map(line => `${line}\n`).join('') })
+const row = (local, program = '') => `LISTEN 0      4096   ${local}    0.0.0.0:*    ${program}`
+
+test('a port in use is named with its listening addresses, with the program where the listing shows one', async () => {
+  const listing = listed([
+    row('100.101.102.103%tailscale0:443'),
+    row('[fd7a:115c:a1e0::1]%tailscale0:443'),
+    row('203.0.113.7:443', 'users:(("web-server",pid=812,fd=6),("web-server",pid=813,fd=6))'),
+    row('*:443', 'users:(("my secret program",pid=9,fd=3))'),
+  ])
+  const { answers } = await failures({ journal: IN_USE_LINE, listing })
+  const reason = 'Port 443 is already in use on this server: 100.101.102.103%tailscale0:443, [fd7a:115c:a1e0::1]%tailscale0:443, 203.0.113.7:443 (web-server), *:443. Connect the domain again once the port is free.'
+  assert.deepEqual(answers, Array(2).fill({ ok: false, inUse: true, reason }))
+
+  const korean = await waitCertificate(input, { ...machine({ journal: IN_USE_LINE.replace('tcp', 'udp'), listing }).deps, language: 'ko', probe: async () => false })
+  assert.match(korean.reason, /443 포트를 이미 사용 중입니다: 100\.101/)
+
+  const other = listed([row('text:443'), row('999.1.1.1:443'), row('203.0.113.7:8443'), 'unexpected output', ...Array.from({ length: 8 }, (_, n) => row(`10.0.0.${n}:443`))])
+  const { answers: [bounded] } = await failures({ journal: IN_USE_LINE, listing: other })
+  assert.equal(bounded.reason, `Port 443 is already in use on this server: ${[0, 1, 2, 3, 4, 5].map(n => `10.0.0.${n}:443`).join(', ')}. Connect the domain again once the port is free.`)
+
+  // Another error, on this port or another, is quoted as before and nothing is listed.
+  for (const line of ['Error: listen tcp :8443: bind: address already in use', 'Error: listen tcp :443: bind: permission denied']) {
+    const { m, answers: quoted } = await failures({ journal: `${line}\n`, listing })
+    assert.deepEqual(quoted, Array(2).fill({ ok: false, reason: line }))
+    assert.equal(m.commands.some(command => command.startsWith('ss ')), false)
+  }
+})
+
+test('a port in use without a usable listing still says so, with no empty list', async () => {
+  const reason = 'Port 443 is already in use on this server. Connect the domain again once the port is free.'
+  for (const listing of [{ code: 127, stdout: '' }, { code: 1, stdout: row('203.0.113.7:443') }, listed([]), listed(['unexpected output'])]) {
+    const { answers } = await failures({ journal: IN_USE_LINE, listing })
+    assert.deepEqual(answers, Array(2).fill({ ok: false, inUse: true, reason }))
+  }
+})
+
+test('the port diagnosis lists the sockets without administrator rights', async () => {
+  const { m } = await failures({ journal: IN_USE_LINE })
+  const { m: other } = await failures({ journal: 'Error: something else\n' })
+  assert.deepEqual(m.commands.filter(command => /\bss\b/.test(command)), Array(2).fill('ss -H -ltnp sport = :443'))
+  // It adds no administrator command to those of any other failure.
+  assert.deepEqual(m.commands.filter(command => command.startsWith('sudo')), other.commands.filter(command => command.startsWith('sudo')))
 })
 
 test('remove stops the site and deletes only what this module wrote', async () => {

@@ -283,6 +283,21 @@ test('the command ends with an error when a step fails', async () => {
   assert.ok(error)
 })
 
+test('a failed step drops the firewall notice an earlier step sent, in its event and in the command output', async () => {
+  const held = 'Port 443 is already in use on this server: 203.0.113.7:443.'
+  const server = machine({ answers: { waitCertificate: () => ({ ok: false, inUse: true, reason: held }) } })
+  const { out, error } = await command(['connect', BASE, '--token-file', '/tmp/token'], server)
+  assert.ok(error)
+  assert.ok(out.includes(held), out)
+  assert.equal(out.includes('Open TCP 443.'), false, out)
+  const failed = server.world.events.at(-1).data
+  assert.deepEqual(failed, { action: 'connect', step: 'certificate', state: 'failed', reason: held })
+
+  // What the failing step itself leaves to the owner is shown.
+  const own = machine({ answers: { ensureProxy: () => ({ ok: false, reason: 'No proxy.', ownerOnly: 'Place a binary.' }) } })
+  assert.match((await command(['connect', BASE, '--token-file', '/tmp/token'], own)).out, /^proxy: .*No proxy\.\n  Place a binary\.$/m)
+})
+
 test('the command takes no token as an argument and does not repeat what was typed', async () => {
   const wrong = [[], ['open'], ['connect'], ['connect', BASE], ['connect', BASE, TOKEN], ['connect', BASE, '--token', TOKEN], ['connect', BASE, `--token=${TOKEN}`, '--token-file', '/tmp/token'],
     ['connect', BASE, TOKEN, '--token-file', '/tmp/token'], ['status', TOKEN], ['disconnect', '--token-file', '/tmp/token']]

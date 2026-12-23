@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
+import { applyDomainEvent } from '../../api/domain';
 import { HttpError, type Connection, type HyperEvent, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
 
@@ -98,6 +99,27 @@ it('shows the step while connecting, the reason when it fails and what only the 
   await app.emit({ step: 'Set the preview base', state: 'error', reason: 'Not writable.' });
   expect(app.status()).toEqual(['Connecting the domain failed.', 'Step: Set the preview base',
     'Not writable.', 'The base old.example.com stays in place.']);
+});
+
+it('drops the notice of an earlier step when a step fails and keeps that step’s own', async () => {
+  const notice = 'Open port 443 in the firewall.';
+  const inUse = 'Port 443 is already in use on this server: 203.0.113.7:443.';
+  const sent = applyDomainEvent(null, { step: 'proxy', state: 'done', ownerOnly: notice });
+  expect(applyDomainEvent(sent, { step: 'certificate', state: 'started' })!.ownerOnly).toEqual([notice]);
+  expect(applyDomainEvent(sent, { step: 'certificate', state: 'failed', reason: inUse })!.ownerOnly).toEqual([]);
+  expect(applyDomainEvent(sent, { step: 'certificate', state: 'failed', ownerOnly: 'Place a binary.' })!.ownerOnly)
+    .toEqual(['Place a binary.']);
+
+  server = { base: null, state: 'connecting' };
+  app = await open();
+  await app.emit({ step: 'proxy', state: 'done', ownerOnly: notice });
+  await app.emit({ step: 'certificate', state: 'started' });
+  expect(app.section().textContent).toContain(notice);
+  server = { base: null, state: 'failed' };
+  await app.emit({ step: 'certificate', state: 'failed', reason: inUse });
+  expect(app.status()).toContain(inUse);
+  expect(app.section().textContent).not.toContain(notice);
+  expect(app.section().textContent).not.toContain('Only you can do this');
 });
 
 it('sends the base and the token once and keeps the token nowhere', async () => {

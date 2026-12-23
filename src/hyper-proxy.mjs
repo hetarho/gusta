@@ -90,6 +90,38 @@ async function lastError(run) {
   return line?.trim().replace(/API token '[^']*'/g, "API token '…'").replace(/[\w-]{35,}/g, '…').slice(0, 600)
 }
 
+const IN_USE = /listen (tcp|udp) \S*:443: bind: address already in use/
+// The local address column of `ss` for port 443: an IP, or * for both families, with an optional %zone.
+const LISTENING = /^(?:\*|\[([\da-f:.]+)(?:%[\w.-]{1,32})?\]|([\d.]+))(?:%[\w.-]{1,32})?:443$/i
+
+// Without administrator rights `ss` names only this user's own programs, so the others show their address alone.
+// Only a checked address and program name leave this module, never other text of the listing.
+async function portHolders(run) {
+  const listed = await run('ss', ['-H', '-ltnp', 'sport = :443'])
+  if (listed.code !== 0) return []
+  const holders = listed.stdout.split('\n').flatMap(line => {
+    const local = line.trim().split(/\s+/)[3] ?? ''
+    const found = LISTENING.exec(local)
+    const ip = found?.[1] ?? found?.[2]
+    if (!found || (ip && !isIP(ip))) return []
+    const program = /users:\(\("([\w.-]{1,32})",/.exec(line)?.[1]
+    return [program ? `${local} (${program})` : local]
+  })
+  return [...new Set(holders)].slice(0, 6)
+}
+
+// The answer of a failed start or certificate wait: the proxy's last error, or who holds the port it could not take.
+async function proxyFailure({ run, t }, fallback) {
+  const line = await lastError(run)
+  if (!line || !IN_USE.test(line)) return { ok: false, reason: line ?? fallback }
+  const holders = (await portHolders(run)).join(', ')
+  const listed = holders && `: ${holders}`
+  return { ok: false, inUse: true, reason: t(
+    `Port 443 is already in use on this server${listed}. Connect the domain again once the port is free.`,
+    `이 서버의 443 포트를 이미 사용 중입니다${listed}. 포트를 비운 뒤 도메인을 다시 연결하세요.`,
+  ) }
+}
+
 export function ensureProxy(deps = {}) {
   const ctx = context(deps)
   const { run, t, admin } = ctx
@@ -220,10 +252,10 @@ export function configure({ base, previewPort, tokenFile, bind = [] }, deps = {}
     await admin('systemctl', 'enable', UNIT)
     try { await admin('systemctl', 'restart', UNIT) } catch (error) {
       if (!(error instanceof Refusal)) throw error
-      const reason = await lastError(run) ?? error.message
+      const failure = await proxyFailure(ctx, error.message)
       // Otherwise the unit would keep restarting and come back at the next boot.
       await admin('systemctl', 'disable', '--now', UNIT)
-      throw new Refusal(reason)
+      return failure
     }
     return {
       ok: true,
@@ -236,7 +268,8 @@ export function configure({ base, previewPort, tokenFile, bind = [] }, deps = {}
 }
 
 export async function waitCertificate({ base }, deps = {}) {
-  const { run, t } = context(deps)
+  const ctx = context(deps)
+  const { t } = ctx
   const probe = deps.probe ?? handshake
   const now = deps.now ?? Date.now
   const sleep = deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)))
@@ -247,7 +280,7 @@ export async function waitCertificate({ base }, deps = {}) {
     if (left <= 0) break
     await sleep(Math.min(PROXY.pollMs, left))
   }
-  return { ok: false, reason: await lastError(run) ?? t('The certificate was not ready in time and the proxy logged no error.', '인증서가 제시간에 준비되지 않았고 프록시가 남긴 오류가 없습니다.') }
+  return proxyFailure(ctx, t('The certificate was not ready in time and the proxy logged no error.', '인증서가 제시간에 준비되지 않았고 프록시가 남긴 오류가 없습니다.'))
 }
 
 // The proxy's own certificate store stays: issuing again on every reconnect would meet the issuer's limits.

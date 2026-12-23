@@ -31,8 +31,8 @@ export function applyDomainEvent(progress: DomainProgress | null, data: unknown)
   const { step, state, reason, ownerOnly } = (data ?? {}) as Record<string, unknown>;
   if (typeof step !== 'string') return progress;
   const next = readState(state);
-  // What the owner has to do outlasts the later steps of one run, and no further.
-  const ended = next === 'none' || Boolean(progress && over(progress.state) && next !== progress.state);
+  // What the owner has to do outlasts the later steps of one run, and no further. A failed step says only its own.
+  const ended = next === 'none' || next === 'failed' || Boolean(progress && over(progress.state) && next !== progress.state);
   const told = [ownerOnly].flat().filter((line): line is string => typeof line === 'string' && line !== '');
   return {
     step, state: next, reason: text(reason),

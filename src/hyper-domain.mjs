@@ -2,6 +2,7 @@
 // Local route: GET /local/domain → {base, state, steps}. POST takes {base, token, replace?} or {disconnect: true}.
 // Events on stream `system`, kind `domain`: {action: 'connect' | 'disconnect', step, state, reason?, ownerOnly?}
 // with state `started`, `done` or `failed`. `ownerOnly` is what only the owner can do, outside this server.
+// That of a `done` step counts only if the run succeeds: a `failed` step says all the owner is to do.
 // The DNS token goes to its own file and to the DNS module, nowhere else.
 import { randomUUID } from 'node:crypto'
 import nodeFs from 'node:fs/promises'
@@ -318,11 +319,15 @@ export async function domainCLI(command, [action, ...args], deps = {}) {
   if (!['connect', 'disconnect', 'status'].includes(action) || positionals.length !== (action === 'connect' ? 1 : 0)) throw wrong()
 
   let shown = 0
+  const later = [] // notices of finished steps, printed only if the run does not fail
   function show({ steps }) {
     for (const { step, state, reason, ownerOnly } of steps.slice(shown)) {
       if (state === 'started') continue
       const word = state === 'done' ? t('done', '완료') : t('failed', '실패')
-      write(`${step}: ${word}${reason ? ` — ${reason}` : ''}\n${ownerOnly ? `  ${ownerOnly}\n` : ''}`)
+      write(`${step}: ${word}${reason ? ` — ${reason}` : ''}\n`)
+      if (!ownerOnly) continue
+      if (state === 'done') later.push(ownerOnly)
+      else write(`  ${ownerOnly}\n`)
     }
     shown = steps.length
   }
@@ -346,6 +351,7 @@ export async function domainCLI(command, [action, ...args], deps = {}) {
     }
   }
   show(result)
+  if (result.state !== 'failed') for (const notice of later) write(`  ${notice}\n`)
   write(line(result))
   if (result.state === 'failed') throw new SkillPackageError(t('The preview domain was not changed completely. See the failed step above.', '미리보기 도메인 변경이 끝까지 되지 않았습니다. 위의 실패한 단계를 보세요.'))
 }
