@@ -129,24 +129,6 @@ gusta-kind: sessions
 - 261223 decided T117: HYPER-16 T117: the catalog pairing on-accent/positive never warned, because the contrast check drew no positive fill. Added src/hyper-screens.mjs to touches and draw the positive fill like the accent fill (alt: list the pairing without a warning)
 - 261223 decided T112: HYPER-21 T112: 알림과 결과 카드가 겹칠 때 → 더 새 버전이 나오면 지난 done·failed 결과 대신 새 알림을 보인다. 업그레이드가 실제로 돌면 그 기기의 닫은 기록을 지워 결과가 다시 보인다. keep·drop 대기 카드는 닫을 수 없고 헤더 업데이트 버튼은 남아 누르면 거절 이유를 보인다 (alt: 대기 카드도 닫기 / 대기 중 버튼 숨김)
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T104 | firstuse | gusta-session-start-firstuse-c114bc76 | cbf488cfacea | 2026-12-23T08:48Z |
-| T105 | firstuse | gusta-session-start-firstuse-c114bc76 | 3a365e2269a6 | 2026-12-23T08:52Z |
-| T111 | firstuse | gusta-session-start-firstuse-c114bc76 | aeae7d3e9327 | 2026-12-23T08:53Z |
-| T113 | firstuse | gusta-session-start-firstuse-c114bc76 | 8bc019b15a36 | 2026-12-23T08:58Z |
-| T106 | firstuse | gusta-session-start-firstuse-c114bc76 | 9d4a10219516 | 2026-12-23T09:00Z |
-| T115 | firstuse | gusta-session-start-firstuse-c114bc76 | 8bb735933764 | 2026-12-23T09:03Z |
-| T107 | firstuse | gusta-session-start-firstuse-c114bc76 | e35a77e6128c | 2026-12-23T09:06Z |
-| T108 | firstuse | gusta-session-start-firstuse-c114bc76 | 73b5d042dc8e | 2026-12-23T09:08Z |
-| T109 | firstuse | gusta-session-start-firstuse-c114bc76 | 9ee81f86106e | 2026-12-23T09:11Z |
-| T114 | firstuse | gusta-session-start-firstuse-c114bc76 | c94c712fbaec | 2026-12-23T09:13Z |
-| T110 | firstuse | gusta-session-start-firstuse-c114bc76 | 80df54d770e8 | 2026-12-23T09:15Z |
-| T117 | firstuse | gusta-session-start-firstuse-c114bc76 | 991e52ebd593 | 2026-12-23T09:18Z |
-| T112 | firstuse | gusta-session-start-firstuse-c114bc76 | 759a509734f9 | 2026-12-23T09:22Z |
-| T116 | firstuse | gusta-session-start-firstuse-c114bc76 | 62f978abec97 | 2026-12-23T09:25Z |
-
 ## log
 - 261223 T116 done
 - 261223 T112 done
