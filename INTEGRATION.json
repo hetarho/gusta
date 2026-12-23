@@ -181,11 +181,12 @@
       "branch": "gusta-session-start-firstuse-c114bc76",
       "head": "e5ba6612b98b968a7ad178e03eb736177dd025a5",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T09:31:02.850Z",
+      "status": "paused",
+      "at": "2026-12-23T09:31:11.197Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "1da473924686b7fe9d2efd40c7e4ee6315f82c29"
+      "landed": "1da473924686b7fe9d2efd40c7e4ee6315f82c29",
+      "reason": "session-ended"
     },
     "3a3aff6a075e917bff6e9e0f": {
       "id": "3a3aff6a075e917bff6e9e0f",
