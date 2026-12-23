@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T052 | Bundle the web client's typefaces and set reading sizes | HYPER ARCH | - | todo |
 | T054 | Explore: install, second profile, sign-in and identifier of each agent tool | ARCH HYPER | - | todo |
 | T055 | Explore: relay an interactive sign-in through a system pseudo-terminal | ARCH | - | todo |
 | T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
@@ -64,7 +63,6 @@ gusta-registered: true
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
 | T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
 | T076 | Explore: install and run Caddy with a DNS provider module unattended | ARCH HYPER | - | todo |
-| T077 | DNS provider client for the preview domain | ARCH HYPER | - | todo |
 | T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
 | T080 | Web client: connect and disconnect the preview domain | HYPER ARCH | T053 | todo |
@@ -97,8 +95,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 4 | 49 | 2 | 47 | 0 | 2 | 3 | 2026-12-23T02:06:24.406Z | [history](work/owncloud.json) |
+| owncloud | 4 | 49 | 4 | 45 | 10 | 0 | 3 | 2026-12-23T02:10:01.269Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
-- gusta-implement-task T052
