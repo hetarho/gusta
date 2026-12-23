@@ -52,6 +52,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-18 T100 T068: gusta hyper request의 대기 → 90초 기다리고 끝나지 않으면 종료 코드 75로 끝내 세션이 턴을 마치며, 답은 방 메시지로 돌아온다 (alt: 답이 올 때까지 막는다 / 세션이 폴링한다). 요청 종류는 containers·system-package·network-port·other, 답은 once·always·refuse. 사유와 소유자 말은 500자, 끝난 요청은 프로젝트마다 50개 보관
 - 261223 decided ARCH-18 T075: 프로젝트 사용자의 컨테이너 런타임 → rootless Docker (alt: Podman). 이유: 프로젝트가 docker 명령과 compose 파일을 그대로 쓴다. T066 기록이 런처로 시작한 세션에서 닿지 않는다고 재면 그 기록의 런타임으로 바꾼다
 - 261223 decided ARCH-21 HYPER-6 T077 T079: 미리보기 도메인을 연결할 때 소유자가 넣는 값 → 미리보기 기준 호스트 이름 자체와 토큰이고 zone은 토큰에서 찾는다 (alt: 도메인만 넣고 preview 하위 이름으로 고정). zone을 둘 이상 보는 토큰은 거절하고 zone 한정 토큰 만드는 법을 안내한다. 손으로 만든 와일드카드 레코드는 지우지 않고 충돌로 보고한다. 토큰은 서비스 사용자만 읽는 0600 파일에만 두고 로비 에이전트에게 주지 않는다
+- 261223 decided ARCH-17 HYPER-19 T083: 화면 카탈로그 1판 → 부품 column·row·card·heading·text·badge·divider·list·button·link, 데이터 출처는 rooms 하나, 링크 대상은 lobby·room·screen·accounts·settings (alt: 입력 부품·출처를 더 넣는다). 정의 형식은 A2UI 모델을 따르되 전송 호환은 요구하지 않는다. 대비가 낮은 소유자 테마 값은 거절이 아니라 경고 (alt: 거절). 내장 화면 id와 같은 정의는 거절한다
 
 ## log
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
