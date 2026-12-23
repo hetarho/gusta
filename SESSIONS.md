@@ -184,6 +184,7 @@ gusta-kind: sessions
 | T146 | upgfix | gusta-session-start-upgfix-d4d41d0a | 72a95d2299a1 | 2026-12-23T23:53Z |
 
 ## log
+- 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T146 done
 - 261223 T146 parked note closed: the owner confirmed in chat that this server's systemd unit is not changed directly; the unit template change reaches it at the next move
 - 261223 gusta-update-ssot HYPER r13: HYPER-9✎ HYPER-20✎ HYPER-21✎; gusta-create-task T146 T147 T148
@@ -203,4 +204,3 @@ gusta-kind: sessions
 - 261223 T132 done
 - 261223 T131 done
 - 261223 T130 done
-- 261223 T137 done
