@@ -62,7 +62,6 @@ gusta-kind: sessions
 - 261223 decided T083 T086: 화면 정의가 목록을 펼쳐 그리는 부품 총량의 한도 → SCREEN과 카탈로그 limits에 maxDrawn 2000을 더하고 넘으면 정의 전체를 거절한다. 검사는 data 목록을 길이로, 출처 목록(rooms)을 한 줄로 세고, 클라이언트(T086)가 실제 방 수로 다시 세어 넘으면 화면을 그리지 않고 알린다 (alt: 500 / 숫자 한도 없이 중첩 규칙만). 2000은 측정값이 아니라 제안값
 - 261223 decided T068 T070 T071: 리뷰 지적으로 권한 요청 계약을 보탬 → 프로젝트를 제거하면 항상 허용 목록과 열린 요청이 끝나고 같은 경로의 새 폴더는 물려받지 않는다(T068). 허용된 요청은 관리자에게 한 번만 전달하고 그 턴이 실패하거나 서버가 멈추면 failed로 끝낸다(T070, alt: 자동 재전달). 항상 허용 목록이 통과시킨 요청은 answer를 null로 기록해 소유자의 답과 구별한다(T068, alt: auto 필드 추가 / 기기별 표시로 한계 수용). T071은 T068 뒤에 통합한다
 - 261223 decided T054: Split the exploration by tool: T054 covers claude, T101 codex, and T102 agy; consumers wait for all three instead of one oversized exploration.
-- 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
 - 261223 decided ARCH-16: 웹 터미널 래퍼 선택 → util-linux script (alt: python3 pty | socat | unbuffer); 기본 에코와 종료 전파 범위는 구현에서 검증
 - 261223 decided T066: Which launcher design? → propose sudo to a transient systemd service under the project user, with a clean allowlisted environment and separately managed detached work (alt: sudo plus process groups | direct setpriv). Real cross-user pipes, cgroup termination and restart are not measured and remain implementation prerequisites.
 - 261223 suggest T073: The exploration found cross-user progress/report access and server-side preview Git/stop handling outside T073 touches. Assign those changes to their owning tasks before enabling the project channel; do not run a project-supplied preview stop command as the service user. Cross-user launch, ownership and clone remain unmeasured, so T073 must follow its stated blocking condition.
@@ -84,6 +83,7 @@ gusta-kind: sessions
 | T081 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a8ba78ae892a | 2026-12-23T02:45Z |
 
 ## log
+- 261223 planning conflict on the T054 split resolved by the start conversation: merged the plan branch, kept the split deps, bases at ARCH@13, plan-pushed
 - 261223 fix work: configure changes workers, reviewers and max-pending of a running group
 - 261223 ARCH-18 wording fixed at r13: the server reads a project folder for state, progress and reports; the second user reads nothing else of the service user
 - 261223 T081 done
@@ -103,4 +103,3 @@ gusta-kind: sessions
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
 - 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
 - 261223 ideation hyper-own-cloud converted
-- 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
