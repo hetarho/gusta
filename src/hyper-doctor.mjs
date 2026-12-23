@@ -3,11 +3,16 @@ import { access } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { promisify, parseArgs } from 'node:util'
 import { agentCatalog } from './agent-catalog.mjs'
-import { CLIENT_DIST } from './hyper-contract.mjs'
+import { CLIENT_DIST, loadModule } from './hyper-contract.mjs'
+import { networkStatus } from './hyper-network.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const exec = promisify(execFile)
+// The caller's own Git host settings: runuser would carry them over to the project user.
+const CALLER_GIT_ENV = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME']
+// Lists public key names only; no credential file is read.
+const SSH_KEY = ['sh', '-c', 'ls "$HOME"/.ssh/*.pub']
 async function run(command, args, { env, cwd }) {
   try {
     const { stdout, stderr } = await exec(command, args, { env, cwd, timeout: 10000 })
@@ -20,7 +25,9 @@ async function run(command, args, { env, cwd }) {
 // External probes are injectable; no command here starts an agent session.
 export async function inspect({ env = process.env, deps = {} } = {}) {
   const root = deps.root ?? process.cwd(), platform = deps.platform ?? process.platform
-  const call = deps.call ?? ((command, args) => run(command, args, { env, cwd: root }))
+  const call = deps.call ?? deps.run ?? ((command, args) => run(command, args, { env, cwd: root }))
+  const uid = deps.uid ?? process.getuid?.()
+  const users = 'users' in deps ? deps.users : await loadModule('./hyper-users.mjs')
   const catalog = deps.catalog ?? agentCatalog
   const settings = deps.settings ?? Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
   const language = deps.language ?? await readUiLanguage(), t = translator(language)
@@ -31,14 +38,16 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const git = await call('git', ['--version'])
   row('git', git.code === 0 ? 'ready' : 'missing', git.code === 0 ? 'Git is ready.' : 'Install Git.', git.code === 0 ? 'Git이 준비되었습니다.' : 'Git을 설치하세요.')
   const agents = await catalog({ env, targetRoot: root }, { ...(deps.call ? { call: deps.call } : {}), agents: settings.agents, route: settings['agents-route'], limits: async () => null })
-  for (const agent of agents.tools) {
-    row(`${agent.tool}-installed`, agent.installed ? 'ready' : 'missing', agent.installed ? `${agent.tool} is installed.` : `Install ${agent.tool}.`, agent.installed ? `${agent.tool} 설치됨.` : `${agent.tool}을 설치하세요.`)
-    row(`${agent.tool}-auth`, agent.loggedIn === true ? 'ready' : 'owner-only', agent.loggedIn === true ? `${agent.tool} is signed in.` : `Owner: sign in to ${agent.tool}.`, agent.loggedIn === true ? `${agent.tool} 로그인됨.` : `소유자: ${agent.tool}에 로그인하세요.`)
-  }
+  const installed = agents.tools.filter(agent => agent.installed)
+  const signedIn = agent => agent.loggedIn === true || agent.accounts?.some(account => account.loggedIn === true)
+  const anySignedIn = installed.some(signedIn)
+  row('agent-tool', installed.length ? 'ready' : 'missing', installed.length ? 'An agent tool is installed.' : 'Install one agent tool: claude, codex or agy.', installed.length ? '에이전트 도구가 설치되어 있습니다.' : '에이전트 도구(claude, codex, agy) 중 하나를 설치하세요.')
+  row('agent-sign-in', anySignedIn ? 'ready' : 'owner-only', anySignedIn ? 'An agent tool is signed in.' : 'Owner: sign in to one installed agent tool.', anySignedIn ? '에이전트 도구에 로그인되어 있습니다.' : '소유자: 설치한 에이전트 도구 하나에 로그인하세요.')
+  for (const agent of installed) row(`agent-${agent.tool}`, 'ready', `${agent.tool} is installed${signedIn(agent) ? ' and signed in' : ''}.`, `${agent.tool} 설치됨${signedIn(agent) ? ', 로그인됨' : ''}.`)
   if (platform === 'linux') {
     const systemd = await call('systemctl', ['--user', 'show-environment'])
     row('systemd', systemd.code === 0 ? 'ready' : 'missing', systemd.code === 0 ? 'User services are reachable.' : 'Enable and start the systemd user service manager.', systemd.code === 0 ? '사용자 서비스에 연결됩니다.' : 'systemd 사용자 서비스 관리자를 활성화하고 시작하세요.')
-    const linger = await call('loginctl', ['show-user', String(deps.uid ?? process.getuid?.() ?? ''), '--property=Linger', '--value'])
+    const linger = await call('loginctl', ['show-user', String(uid ?? ''), '--property=Linger', '--value'])
     const enabled = linger.code === 0 && linger.stdout.trim() === 'yes'
     row('linger', enabled ? 'ready' : 'missing', enabled ? 'Lingering is enabled.' : 'Enable lingering with loginctl enable-linger for this user.', enabled ? 'lingering이 활성화되었습니다.' : '이 사용자에게 loginctl enable-linger를 실행하세요.')
   } else row('systemd', 'ready', 'User services are unsupported here; use gusta hyper serve.', '이 시스템은 사용자 서비스를 지원하지 않습니다. gusta hyper serve를 사용하세요.')
@@ -48,12 +57,50 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('client', client ? 'ready' : 'missing', client ? 'The built client is present.' : 'Install a GUSTA package containing the built hyper client.', client ? '빌드된 클라이언트가 있습니다.' : '빌드된 hyper 클라이언트가 포함된 GUSTA 패키지를 설치하세요.')
   const writable = await available(root, constants.W_OK)
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
-  row('git-auth', 'owner-only', 'Owner: sign in with gh auth login or configure an SSH key for the Git host.', '소유자: gh auth login으로 로그인하거나 Git 호스트의 SSH 키를 설정하세요.')
-  for (const [key, en, ko] of [ ['hyper-hosts', 'join the private network and run gusta config set --global hyper-hosts <name> with its HTTPS host name', '사설 네트워크에 연결하고 gusta config set --global hyper-hosts <name>으로 HTTPS 호스트 이름을 설정하세요'], ['hyper-preview-base', 'point a wildcard name to the preview port and run gusta config set --global hyper-preview-base <name>', '와일드카드 이름을 미리보기 포트로 연결하고 gusta config set --global hyper-preview-base <name>을 실행하세요'] ]) {
-    const configured = settings[key] && settings[key] !== '-'
-    row(key, configured ? 'ready' : 'owner-only', configured ? `${key} is configured.` : `Owner: ${en}.`, configured ? `${key} 설정됨.` : `소유자: ${ko}.`)
-  }
+  if (platform === 'linux') await userRows({ call, names: users?.HYPER_USERS, row })
+  await networkRow({ call, row })
+  const containers = (await call('docker', ['--version'])).code === 0
+  row('containers', containers ? 'ready' : 'missing', containers ? 'A container runtime is installed.' : 'Install Docker.', containers ? '컨테이너 런타임이 설치되어 있습니다.' : 'Docker를 설치하세요.')
+  await gitAuthRow({ call, platform, users, uid, row })
+  const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-'
+  row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : 'Owner: join the private network and run gusta config set --global hyper-hosts <name> with its HTTPS host name.', hosts ? 'hyper-hosts 설정됨.' : '소유자: 사설 네트워크에 연결하고 gusta config set --global hyper-hosts <name>으로 HTTPS 호스트 이름을 설정하세요.')
   return rows
+}
+
+async function userRows({ call, names, row }) {
+  const absent = []
+  if (names) for (const name of [names.service, names.project]) if ((await call('getent', ['passwd', name])).code !== 0) absent.push(name)
+  const ready = Boolean(names) && !absent.length
+  const which = absent.length ? ` (${absent.join(', ')})` : ''
+  for (const id of ['service-user', 'project-user']) row(id, ready ? 'ready' : 'missing', ready ? 'Both users of the server exist.' : `Run gusta hyper to create the users of the server${which}.`, ready ? '서버의 두 사용자가 있습니다.' : `gusta hyper를 실행해 서버 사용자를 만드세요${which}.`)
+}
+
+async function networkRow({ call, row }) {
+  const { state, link, message } = await networkStatus({ call })
+  const add = (status, en, ko) => row('private-network', status, en, ko)
+  if (state === 'joined') return add('ready', 'The private network is joined.', '사설 네트워크에 연결되어 있습니다.')
+  if (state === 'needs-approval') return link
+    ? add('owner-only', `Owner: approve the join of this server: ${link}`, `소유자: 이 서버의 참여를 승인하세요: ${link}`)
+    : add('owner-only', 'Owner: run sudo tailscale up and open the link it prints.', '소유자: sudo tailscale up을 실행하고 출력된 링크를 여세요.')
+  if (state === 'absent') return add('missing', 'Install Tailscale.', 'Tailscale을 설치하세요.')
+  const why = message.replaceAll(/\s+/g, ' ')
+  return add('missing', `Connect the private network with sudo tailscale up. ${why}`, `sudo tailscale up으로 사설 네트워크를 연결하세요. ${why}`)
+}
+
+// Git host credentials belong to the project user; only a platform without that user probes the caller.
+async function gitAuthRow({ call, platform, users, uid, row }) {
+  const linux = platform === 'linux'
+  const asProject = async argv => linux ? await users?.asProjectUser?.(argv, { call, uid }) ?? null : argv
+  const succeeds = async argv => {
+    const command = await asProject(argv)
+    return command !== null && (await call(command[0], command.slice(1))).code === 0
+  }
+  const clean = linux ? ['env', ...CALLER_GIT_ENV.flatMap(name => ['-u', name])] : []
+  if (await succeeds([...clean, 'gh', 'auth', 'status']) || await succeeds(SSH_KEY)) return row('git-auth', 'ready', 'The Git host sign-in for project work is ready.', '프로젝트 작업용 Git 호스트 로그인이 준비되었습니다.')
+  const project = users?.HYPER_USERS?.project
+  const login = (await asProject(['gh', 'auth', 'login']))?.join(' ') ?? (project ? `sudo -H -u ${project} -- gh auth login` : null)
+  if (login) return row('git-auth', 'owner-only', `Owner: sign in to the Git host with ${login}, or give that user an SSH key.`, `소유자: ${login} 명령으로 Git 호스트에 로그인하거나 그 사용자에게 SSH 키를 만드세요.`)
+  return row('git-auth', 'owner-only', 'Owner: run gusta hyper to create the project user, then gusta hyper doctor shows the sign-in command.', '소유자: gusta hyper로 프로젝트 사용자를 만든 뒤 gusta hyper doctor가 보여 주는 로그인 명령을 실행하세요.')
 }
 
 export async function doctorCLI(_command, args, deps = {}) {

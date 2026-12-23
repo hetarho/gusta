@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { serviceCLI, SERVICE } from '../src/hyper-service.mjs'
+import { inspect } from '../src/hyper-doctor.mjs'
 
 function fixture() {
   let output = '', file = '', active = false, clock = 0
@@ -46,6 +47,18 @@ test('missing prerequisites refuse start and readiness has a deadline', async ()
     assert.equal(process.exitCode, 1)
     assert.equal(SERVICE.readyMs, 15000)
   } finally { process.exitCode = before }
+})
+
+test('a server without a preview base passes the start check', async () => {
+  const f = fixture()
+  const probes = { language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', access: async () => {},
+    settings: { agents: 'claude', 'agents-route': '-', 'hyper-hosts': '-', 'hyper-preview-base': '-' },
+    catalog: async () => ({ tools: [{ tool: 'claude', installed: true, loggedIn: true }] }),
+    users: { HYPER_USERS: { service: 'gusta', project: 'gusta-work' }, asProjectUser: async () => null },
+    call: async (cmd, args) => ({ code: 0, stderr: '', stdout: cmd === 'tailscale' ? '{"BackendState":"Running","Self":{"DNSName":"box.example."}}' : args.includes('--property=Linger') ? 'yes' : '' }) }
+  await serviceCLI('start', [], { ...f.deps, inspect: ({ deps }) => inspect({ deps: { ...probes, ...deps } }) })
+  assert.equal(f.calls.filter(call => call.includes('--now')).length, 1)
+  assert.match(f.output(), /Control: /)
 })
 
 test('foreground server prevents unit creation and newline root is rejected', async () => {

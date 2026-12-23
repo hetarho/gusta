@@ -6,15 +6,96 @@ import path from 'node:path'
 import { inspect } from '../src/hyper-doctor.mjs'
 
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
-const settings = { agents: 'claude,codex,agy', 'agents-route': '-', 'hyper-hosts': '-', 'hyper-preview-base': '-' }
-const allowed = new Map([['git --version', ok()], ['claude --version', ok('1')], ['claude --help', ok()], ['claude auth status --json', ok('{"loggedIn":false}')], ['codex --version', ok('1')], ['codex debug models --bundled', ok('{"models":[]}')], ['codex login status', { code: 1, stdout: '', stderr: 'Not logged in' }], ['agy --version', ok('1')], ['agy models', ok()], ['agy login --status', { code: 1, stdout: '', stderr: '' }], ['systemctl --user show-environment', ok()], ['loginctl show-user 42 --property=Linger --value', ok('yes\n')]])
-const deps = { settings, language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', root: '/tmp', access: async () => {}, call: async (cmd, args) => { const key = [cmd, ...args].join(' '); assert.ok(allowed.has(key), `unexpected probe ${key}`); return allowed.get(key) } }
+const no = (code = 1) => ({ code, stdout: '', stderr: '' })
+const settings = { agents: 'claude,codex,agy', 'agents-route': '-', 'hyper-hosts': '-' }
+const asProject = 'runuser -u gusta-work --'
+const clean = 'env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_CONFIG_DIR -u XDG_CONFIG_HOME'
+const ghProbe = `${asProject} ${clean} gh auth status`
+const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
+const usersWhen = exists => ({ HYPER_USERS: { service: 'gusta', project: 'gusta-work' }, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
+const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta'), 'getent passwd gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), 'docker --version': ok('Docker'), [ghProbe]: no(), [sshProbe]: no(2) }
+const commands = []
+const probe = (more = {}) => async (cmd, args) => {
+  const key = [cmd, ...args].join(' ')
+  commands.push(key)
+  assert.ok(Object.hasOwn(answers, key), `unexpected probe ${key}`)
+  return more[key] ?? answers[key]
+}
+const deps = { settings, language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', root: '/tmp', access: async () => {}, call: probe(), users: usersWhen(true) }
+const tool = (name, installed, loggedIn = false) => ({ tool: name, installed, loggedIn })
+const catalogOf = (...tools) => async () => ({ tools })
+const rowsWith = async (more = {}, answered = {}) => Object.fromEntries((await inspect({ deps: { ...deps, call: probe(answered), ...more } })).map(row => [row.id, row]))
 
-test('status probes do not start sessions and owner steps do not block', async () => {
+test('status probes are local commands, start no session and owner steps do not block', async () => {
+  commands.length = 0
   const rows = await inspect({ deps })
   assert.ok(rows.every(row => ['ready', 'missing', 'owner-only'].includes(row.status) && !row.next.includes('\n')))
   assert.equal(rows.some(row => row.status === 'missing'), false)
-  for (const id of ['claude-auth', 'codex-auth', 'agy-auth', 'hyper-hosts', 'hyper-preview-base']) assert.equal(rows.find(row => row.id === id).status, 'owner-only')
+  for (const id of ['agent-sign-in', 'git-auth', 'hyper-hosts']) assert.equal(rows.find(row => row.id === id).status, 'owner-only')
+  assert.equal(rows.some(row => row.id === 'hyper-preview-base' || /preview/i.test(row.next)), false)
+  assert.deepEqual([...commands].sort(), Object.keys(answers).sort())
+})
+
+test('one installed and signed-in agent tool is enough', async () => {
+  const one = await rowsWith({ catalog: catalogOf(tool('claude', true, true), tool('codex', false), tool('agy', false)) })
+  assert.deepEqual([one['agent-tool'].status, one['agent-sign-in'].status, one['agent-claude'].status], ['ready', 'ready', 'ready'])
+  assert.deepEqual(Object.keys(one).filter(id => id.startsWith('agent-')), ['agent-tool', 'agent-sign-in', 'agent-claude'])
+  assert.equal((await rowsWith({ catalog: catalogOf(tool('claude', false), tool('codex', false)) }))['agent-tool'].status, 'missing')
+  const signedOut = await rowsWith({ catalog: catalogOf(tool('claude', true), tool('codex', false)) })
+  assert.deepEqual([signedOut['agent-tool'].status, signedOut['agent-sign-in'].status], ['ready', 'owner-only'])
+  const account = { ...tool('claude', true), accounts: [{ label: 'default', loggedIn: false }, { label: 'second', loggedIn: true }] }
+  assert.equal((await rowsWith({ catalog: catalogOf(account) }))['agent-sign-in'].status, 'ready')
+})
+
+test('user rows are ready only with both users and are Linux only', async () => {
+  const both = await rowsWith()
+  assert.deepEqual([both['service-user'].status, both['project-user'].status], ['ready', 'ready'])
+  for (const name of ['gusta', 'gusta-work']) {
+    const rows = await rowsWith({}, { [`getent passwd ${name}`]: no(2) })
+    assert.deepEqual([rows['service-user'].status, rows['project-user'].status], ['missing', 'missing'])
+    assert.ok(rows['project-user'].next.includes(`(${name})`))
+  }
+  const unbuilt = await rowsWith({ users: null })
+  assert.deepEqual([unbuilt['service-user'].status, unbuilt['project-user'].status, unbuilt['git-auth'].status], ['missing', 'missing', 'owner-only'])
+  const mac = await inspect({ deps: { ...deps, platform: 'darwin', call: async () => no() } })
+  assert.equal(mac.some(row => ['service-user', 'project-user'].includes(row.id)), false)
+})
+
+test('private network and container rows follow their probes', async () => {
+  const link = 'https://login.tailscale.com/a/0123456789abcdef'
+  const status = answer => rowsWith({}, { 'tailscale status --json': answer }).then(rows => rows['private-network'])
+  assert.equal((await status({ ...no(), missing: true })).status, 'missing')
+  const waiting = await status(ok(JSON.stringify({ BackendState: 'NeedsLogin', AuthURL: link })))
+  assert.equal(waiting.status, 'owner-only')
+  assert.ok(waiting.next.includes(link))
+  assert.equal((await status(ok('{"BackendState":"NeedsLogin"}'))).status, 'owner-only')
+  assert.equal((await status(ok('{"BackendState":"Stopped"}'))).status, 'missing')
+  const down = await status({ code: 1, stdout: '', stderr: 'failed to connect\nto tailscaled' })
+  assert.equal(down.status, 'missing')
+  assert.ok(down.next.endsWith('failed to connect to tailscaled'))
+  assert.equal((await rowsWith())['private-network'].status, 'ready')
+  assert.equal((await rowsWith()).containers.status, 'ready')
+  assert.equal((await rowsWith({}, { 'docker --version': { ...no(), missing: true } })).containers.status, 'missing')
+})
+
+test('git-auth is ready only by a probe run as the project user', async () => {
+  for (const answered of [{ [ghProbe]: ok() }, { [sshProbe]: ok('/home/gusta-work/.ssh/id_ed25519.pub') }]) assert.equal((await rowsWith({}, answered))['git-auth'].status, 'ready')
+  commands.length = 0
+  const signedOut = (await rowsWith())['git-auth']
+  assert.equal(signedOut.status, 'owner-only')
+  assert.ok(signedOut.next.includes(`${asProject} gh auth login`))
+  assert.deepEqual(commands.filter(command => /\bgh\b|\.ssh/.test(command)), [ghProbe, sshProbe])
+
+  commands.length = 0
+  const noUser = (await rowsWith({ users: usersWhen(false) }))['git-auth']
+  assert.equal(noUser.status, 'owner-only')
+  assert.ok(noUser.next.includes('sudo -H -u gusta-work -- gh auth login'))
+  assert.equal(commands.some(command => /\bgh\b|\.ssh/.test(command)), false)
+
+  const seen = []
+  const mac = await inspect({ deps: { ...deps, platform: 'darwin', call: async (cmd, args) => { seen.push([cmd, ...args].join(' ')); return cmd === 'gh' ? ok() : no() }, catalog: catalogOf() } })
+  assert.equal(mac.find(row => row.id === 'git-auth').status, 'ready')
+  assert.ok(seen.includes('gh auth status'))
 })
 
 test('missing prerequisites are reported', async () => {
@@ -42,7 +123,7 @@ test('CLI JSON and exit status follow missing rows', async () => {
 test('catalog retains its default runner unless a probe runner is injected', async () => {
   let options
   const catalog = async (_scope, supplied) => { options = supplied; return { tools: [] } }
-  await inspect({ deps: { ...deps, call: undefined, catalog, platform: 'darwin' } })
+  await inspect({ deps: { ...deps, call: undefined, run: async () => no(), catalog, platform: 'darwin' } })
   assert.equal(Object.hasOwn(options, 'call'), false)
   await inspect({ deps: { ...deps, catalog } })
   assert.equal(options.call, deps.call)
@@ -56,13 +137,13 @@ test('server settings ignore project values and use global values', async () => 
   try {
     await mkdir(path.join(dir, 'project', 'spec'), { recursive: true })
     await mkdir(path.join(dir, 'config', 'gusta'), { recursive: true })
-    await writeFile(path.join(dir, 'project', 'spec', 'SETTINGS.md'), '- hyper-hosts: local.example.test\n- hyper-preview-base: local.example.test\n')
+    await writeFile(path.join(dir, 'project', 'spec', 'SETTINGS.md'), '- hyper-hosts: local.example.test\n')
     const options = { ...deps, root: path.join(dir, 'project'), settings: undefined }
     let rows = await inspect({ deps: options })
-    for (const id of ['hyper-hosts', 'hyper-preview-base']) assert.equal(rows.find(row => row.id === id).status, 'owner-only')
-    await writeFile(path.join(dir, 'config', 'gusta', 'SETTINGS.md'), '- hyper-hosts: global.example.test\n- hyper-preview-base: global.example.test\n')
+    assert.equal(rows.find(row => row.id === 'hyper-hosts').status, 'owner-only')
+    await writeFile(path.join(dir, 'config', 'gusta', 'SETTINGS.md'), '- hyper-hosts: global.example.test\n')
     rows = await inspect({ deps: options })
-    for (const id of ['hyper-hosts', 'hyper-preview-base']) assert.equal(rows.find(row => row.id === id).status, 'ready')
+    assert.equal(rows.find(row => row.id === 'hyper-hosts').status, 'ready')
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous
