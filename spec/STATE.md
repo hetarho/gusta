@@ -43,7 +43,6 @@ gusta-registered: true
 | T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
 | T057 | Create the service user and the project user, and run the service as the service user | ARCH HYPER | T056 | todo |
 | T060 | Control routes to add, remove and sign in accounts | ARCH HYPER | T053 T058 T059 | todo |
-| T061 | Accounts in the terminal screen and a sign-in command | ARCH HYPER | T058 T059 | todo |
 | T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
@@ -71,7 +70,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 43 | 22 | 21 | 0 | 6 | 0 | 2026-12-23T03:59:37.044Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 23 | 20 | 0 | 7 | 0 | 2026-12-23T04:14:39.127Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
