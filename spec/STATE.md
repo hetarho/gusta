@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T131 | Record and report usage for every tool and account, with a reason when there is none | ARCH | T130 | doing@261223.hyper4 |
 | T132 | Web client: show usage with its time or the reason | ARCH HYPER | T131 | todo |
 | T136 | Web client: choose the delegated model per tool in the agents sheet | ARCH HYPER | T135 T132 | todo |
 
@@ -56,5 +55,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T131
+- gusta-implement-task T132
 - gusta-implement-task T123 (then T124-T137 in dep order; T130 and T133 are explore tasks)
