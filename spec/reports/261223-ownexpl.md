@@ -8,6 +8,7 @@ gusta-kind: report
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (5cf244b3237c)
 - planning T054: parked · claude/sonnet@high → codex/gpt-6.1-terra@high (6646015bb8e9)
+- task T055: completed · claude/sonnet@high → codex/gpt-6.1-terra@high (3ec329a5084a)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -57,6 +58,7 @@ gusta-kind: report
 - 261223 decided T083 T086: 화면 정의가 목록을 펼쳐 그리는 부품 총량의 한도 → SCREEN과 카탈로그 limits에 maxDrawn 2000을 더하고 넘으면 정의 전체를 거절한다. 검사는 data 목록을 길이로, 출처 목록(rooms)을 한 줄로 세고, 클라이언트(T086)가 실제 방 수로 다시 세어 넘으면 화면을 그리지 않고 알린다 (alt: 500 / 숫자 한도 없이 중첩 규칙만). 2000은 측정값이 아니라 제안값
 - 261223 decided T068 T070 T071: 리뷰 지적으로 권한 요청 계약을 보탬 → 프로젝트를 제거하면 항상 허용 목록과 열린 요청이 끝나고 같은 경로의 새 폴더는 물려받지 않는다(T068). 허용된 요청은 관리자에게 한 번만 전달하고 그 턴이 실패하거나 서버가 멈추면 failed로 끝낸다(T070, alt: 자동 재전달). 항상 허용 목록이 통과시킨 요청은 answer를 null로 기록해 소유자의 답과 구별한다(T068, alt: auto 필드 추가 / 기기별 표시로 한계 수용). T071은 T068 뒤에 통합한다
 - 261223 decided T054: Split the exploration by tool: T054 covers claude, T101 codex, and T102 agy; consumers wait for all three instead of one oversized exploration.
+- 261223 decided ARCH-16: 웹 터미널 래퍼 선택 → util-linux script (alt: python3 pty | socat | unbuffer); 기본 에코와 종료 전파 범위는 구현에서 검증
 
 ## parked
 - 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
