@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| hyper4 | srv2298706 | autopilot | 2026-12-23T12:27Z | 2026-12-23T13:35Z | T128 | gusta-session-start-hyper4-c7d2f838 | e07f002d59e4 | c478f6d40531a0247f25be70 |
+| hyper4 | srv2298706 | autopilot | 2026-12-23T12:27Z | 2026-12-23T13:41Z | - | gusta-session-start-hyper4-c7d2f838 | e07f002d59e4 | c478f6d40531a0247f25be70 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -168,8 +168,10 @@ gusta-kind: sessions
 | T125 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 7ddd77bc78c1 | 2026-12-23T13:19Z |
 | T126 | hyper4 | gusta-session-start-hyper4-c7d2f838 | d74233e51f29 | 2026-12-23T13:28Z |
 | T127 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 6b667bf926c8 | 2026-12-23T13:33Z |
+| T128 | hyper4 | gusta-session-start-hyper4-c7d2f838 | e07f002d59e4 | 2026-12-23T13:41Z |
 
 ## log
+- 261223 T128 done
 - 261223 T127 done
 - 261223 T126 done
 - 261223 T125 done
@@ -189,4 +191,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T105 post-land done: Preview Proxy workflow ran on the first push, release preview-proxy-1 published, both SHA-256 values recorded in src/hyper-proxy-artifact.json (37354ef7) and shipped in 0.25.1
 - 261223 T116 done
-- 261223 T112 done
