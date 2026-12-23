@@ -3,7 +3,11 @@
 // (GUSTA_TIER, GUSTA_DIFF_BASE, GUSTA_TASK, GUSTA_VIBE_UNIT, ...); the code and CLI fixtures under
 // test would take it as theirs. Each test file starts without it and sets what its children need.
 // Only the developer's suite-wide switches stay.
+import path from 'node:path'
+
 const keep = new Set(['GUSTA_NATIVE', 'GUSTA_NO_UPDATE_CHECK', 'GUSTA_NO_AWAKE'])
 for (const key of Object.keys(process.env)) {
   if (/^GUSTA_/i.test(key) && !keep.has(key.toUpperCase())) delete process.env[key]
 }
+// The suite also runs on a hyper server, as its project user: that server's accounts are not its fixtures.
+process.env.GUSTA_SHARED_SIGN_INS = path.join(import.meta.dirname, 'no-shared-sign-ins')

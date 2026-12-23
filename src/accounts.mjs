@@ -20,12 +20,15 @@ export const SHARED_SIGN_INS = '/var/lib/gusta-accounts'
 // The sign-in file of each tool that can keep it apart from its profile. codex reaches it through a link in its profile.
 const SIGN_IN_FILES = { claude: '.credentials.json', codex: 'auth.json' }
 export const sharedSignIn = tool => Object.hasOwn(SIGN_IN_FILES, tool)
+// GUSTA_SHARED_SIGN_INS names another location. The test suite names one that does not exist, so that on a server
+// it reads its own fixtures and not the server's accounts (ARCH-5). It grants nothing: the folders keep their owners.
+const sharedBase = () => process.env.GUSTA_SHARED_SIGN_INS || SHARED_SIGN_INS
 const status = file => { try { return lstatSync(file) } catch (error) { if (['ENOENT', 'EACCES', 'ENOTDIR'].includes(error.code)) return null; throw error } }
 
 // Which of the two users this process is, or null: any other user, or a machine without the shared location.
 // {role, folder, look, profiles}: the account folders as that user reaches them, where this process can look at them,
 // and the root of that user's own profile folders.
-export function signInPlace({ uid = process.getuid?.(), base = SHARED_SIGN_INS, stat = status } = {}) {
+export function signInPlace({ uid = process.getuid?.(), base = sharedBase(), stat = status } = {}) {
   if (!uid) return null
   for (const [role, name] of [['service', 'profiles'], ['project', 'work']]) {
     const folder = path.join(base, name), found = stat(folder)
@@ -35,7 +38,7 @@ export function signInPlace({ uid = process.getuid?.(), base = SHARED_SIGN_INS, 
 }
 
 // The same for the project user, for the service user who starts its sessions. null while the mount is missing.
-export function projectSignInPlace({ uid, home }, { base = SHARED_SIGN_INS, stat = status } = {}) {
+export function projectSignInPlace({ uid, home }, { base = sharedBase(), stat = status } = {}) {
   const folder = path.join(base, 'work')
   if (stat(folder)?.uid !== uid) return null
   return { role: 'project', folder, look: path.join(base, 'profiles'), profiles: path.join(home, '.config', 'gusta', 'account-profiles') }

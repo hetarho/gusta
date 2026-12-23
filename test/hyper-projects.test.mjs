@@ -23,7 +23,7 @@ test('projects clone, reject failures, add existing repositories and preserve da
   const bare = path.join(temp, 'example.git')
   execFileSync('git', ['init', '--bare', '--quiet', bare])
   const events = [], closed = []
-  const context = { root, settings: { orchestrator: 'codex' }, deps: {}, env: { GUSTA_HYPER_DEV: '1' }, journal: { append: (...args) => events.push(args) }, services: { rooms: { close: async id => closed.push(id) }, previews: { list: async () => [{ id: 'preview' }], close: async id => closed.push(id) } } }
+  const context = { root, settings: { orchestrator: 'codex' }, deps: { projectAccess: async () => null }, env: {}, journal: { append: (...args) => events.push(args) }, services: { rooms: { close: async id => closed.push(id) }, previews: { list: async () => [{ id: 'preview' }], close: async id => closed.push(id) } } }
   const service = create(context)
   const project = await service.add({ url: bare })
   assert.equal(project.name, 'example')
@@ -90,7 +90,7 @@ test('clone setup failures clean up and preserve the Git environment', async t =
   const { execFile } = await import('node:child_process')
   const { promisify } = await import('node:util')
   const run = promisify(execFile)
-  const service = create({ root, settings: { orchestrator: 'codex' }, env: { GUSTA_HYPER_DEV: '1' }, deps: { git: (args, options) => { if (args[0] === 'clone') cloneEnv = options.env; return run('git', args, options) } }, journal: { append() {} }, services: {} })
+  const service = create({ root, settings: { orchestrator: 'codex' }, env: {}, deps: { projectAccess: async () => null, git: (args, options) => { if (args[0] === 'clone') cloneEnv = options.env; return run('git', args, options) } }, journal: { append() {} }, services: {} })
   await assert.rejects(service.add({ url: source }), e => e.statusCode === 400 && !!e.message)
   assert.deepEqual(await readdir(root), [])
   assert.deepEqual(await service.list(), [])

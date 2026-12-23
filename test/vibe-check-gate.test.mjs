@@ -36,7 +36,7 @@ test('the loop host repairs on its own and workers and reviewers stay off the fu
     preflight: async () => ({ ok: true, checks: [] }),
     execute: async () => {
       await archiveTask(root, 'T001')
-      await writeFile(path.join(root, 'app.js'), 'export const =\n')
+      await writeFile(path.join(root, 'app.js'), 'const =\n')
       await git(root, 'add', 'spec', 'app.js'); await git(root, 'commit', '-qm', 'broken implementation')
       return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'completed', pushed: false, next: '' } }
     },

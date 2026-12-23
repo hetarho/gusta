@@ -209,3 +209,17 @@ test('an account without a shared folder signs in through its profile, and agy s
   assert.equal((await list(place(990))).match(/lobby only/g).length, 1)
   assert.doesNotMatch(await list(null), /lobby only/)
 })
+
+test('the suite reads its own shared location, not that of the machine it runs on', { skip: !process.getuid?.() && 'needs a user id other than root' }, async t => {
+  const preloaded = process.env.GUSTA_SHARED_SIGN_INS
+  t.after(() => { process.env.GUSTA_SHARED_SIGN_INS = preloaded })
+  // test/helpers/hermetic-env.mjs names a location that does not exist: every default place is that of no server.
+  assert.equal(signInPlace(), null)
+  assert.deepEqual(accounts(), [])
+  const base = await mkdtemp(path.join(os.tmpdir(), 'gusta-shared-'))
+  t.after(() => rm(base, { recursive: true, force: true }))
+  await mkdir(path.join(base, 'work'))
+  process.env.GUSTA_SHARED_SIGN_INS = base
+  assert.deepEqual(signInPlace(), { role: 'project', folder: path.join(base, 'work'), look: path.join(base, 'work'), profiles: machineFile('account-profiles') })
+  assert.equal(projectSignInPlace({ uid: process.getuid(), home: '/home/x' }).look, path.join(base, 'profiles'))
+})

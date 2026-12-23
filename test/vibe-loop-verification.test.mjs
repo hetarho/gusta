@@ -23,8 +23,8 @@ async function revise(root, command) {
 
 for (const [name, content, override, expected, revised = nextCommand] of [
   ['valid revised gate', 'export const answer = 1\n', undefined, true],
-  ['failing revised gate', 'export const =\n', undefined, false],
-  ['explicit caller override', 'export const =\n', ['node --version'], true],
+  ['failing revised gate', 'const =\n', undefined, false],
+  ['explicit caller override', 'const =\n', ['node --version'], true],
   ['removed final command', 'export const answer = 1\n', undefined, false, ''],
 ]) test(`loop refreshes an approved planning revision: ${name}`, async (t) => {
   const { root } = await fixture(t, 1)
@@ -79,7 +79,7 @@ test('the final gate refreshes verification after target synchronization too', a
 
 for (const command of [nextCommand, '']) test(`a planning-only gate ${command ? 'revision' : 'removal'} cannot bypass final verification`, async (t) => {
   const { root } = await fixture(t, 1)
-  await writeFile(path.join(root, 'app.js'), 'export const =\n')
+  await writeFile(path.join(root, 'app.js'), 'const =\n')
   await git(root, 'add', 'app.js'); await git(root, 'commit', '-qm', 'existing implementation')
   const seen = []
   const result = await vibeLoop({ targetRoot: root, tag: 'verify01', provider: 'codex', maxUnits: 1 }, {

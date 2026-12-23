@@ -18,6 +18,7 @@ import { CLIENT_DIST, CONTRACT, SERVICES, hyperStateDir, projectId, serverFile }
 import { PROTOCOL } from '../src/hyper-dev.mjs'
 import { announce, announceFailure, withdraw } from '../src/hyper-preview-sources.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
+import { inspectUsers } from '../src/hyper-users.mjs'
 import { announceAccountSwitch, announceSignedIn } from '../src/loop-control.mjs'
 import { registerProject } from '../src/project-registry.mjs'
 import { recordLimit, recordUsage, resetLabel } from '../src/provider-limits.mjs'
@@ -80,9 +81,9 @@ function fakeEngine() {
   return world
 }
 
-// The projects run under this account: a declared development run.
+// The projects run under this account, as in a declared development run. `projectAccess` replaces that.
 async function serve(t, { root, deps, cookie, env = process.env }) {
-  const server = await createHyperServer({ env: { ...env, GUSTA_HYPER_DEV: '1' }, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, ...deps } })
+  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, projectAccess: async () => null, ...deps } })
   t.after(() => server.close())
   const address = `http://127.0.0.1:${server.control.port}`
   const call = async (method, target, body) => {
@@ -153,7 +154,8 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   let output = ''
   const handover = text => {
     writeFileSync(file, text)
-    return hyperCLI(['handover', '--project', 'app', '--request-file', file], { output: { write: line => { output += line } } })
+    // No hand-over to the service user of the machine that runs this: the server is this process.
+    return hyperCLI(['handover', '--project', 'app', '--request-file', file], { output: { write: line => { output += line } }, serviceUser: { platform: 'darwin' } })
   }
   await handover('run')
   assert.equal(output, 'Handed over to app.\n')
@@ -244,7 +246,9 @@ setInterval(() => {}, 1000)
   assert.equal(alive(work), true)
 })
 
-test('gusta hyper serve serves the built client and the session', { timeout: 20000, skip: !existsSync(INDEX) && 'The web client is not built. Run npm run build:hyper first.' }, async t => {
+// A development run is refused where the server's own users exist (ARCH-18), and this one is a process of its own.
+const serverMachine = process.platform === 'linux' && !(await inspectUsers()).absent
+test('gusta hyper serve serves the built client and the session', { timeout: 20000, skip: !existsSync(INDEX) ? 'The web client is not built. Run npm run build:hyper first.' : serverMachine && 'This machine is a hyper server: it refuses a development run.' }, async t => {
   const { root } = machine(t)
   const free = await Promise.all([0, 1].map(() => new Promise(resolve => {
     const probe = net.createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)) })

@@ -28,7 +28,7 @@ test('a command whose module is not in the build says so and exits 1', async t =
   await cp(path.join(pkg, 'package.json'), path.join(copy, 'package.json'))
   const run = (...args) => execute(process.execPath, [path.join(copy, 'bin/gusta.mjs'), ...args], { cwd: copy, env: { ...process.env, GUSTA_NATIVE: '0', XDG_CONFIG_HOME: copy } })
   // One command that shipped and one that a later module brings.
-  for (const command of ['pair', 'memory']) {
+  for (const command of ['status', 'memory']) {
     await assert.rejects(run('hyper', command), { code: 1, stdout: '', stderr: `gusta hyper ${command}: not available in this build\n` })
   }
   await assert.rejects(run('agents', 'accounts', 'list'), { code: 1, stderr: 'gusta agents accounts: not available in this build\n' })

@@ -191,7 +191,8 @@ test('the copy script replaces the copy only from a source that the project user
   const dir = mkdtempSync(path.join(tmpdir(), 'gusta-copy-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const from = path.join(dir, '.nvm', 'package'), copy = path.join(dir, 'copy'), node = path.join(dir, 'fake node'), tools = path.join(dir, 'tools')
-  for (const folder of [tools, path.join(from, 'bin'), path.join(from, 'hyper', 'dist')]) mkdirSync(folder, { recursive: true })
+  // The installed package is readable for everyone, whatever the umask of the session that runs this.
+  for (const folder of [tools, path.join(from, 'bin'), path.join(from, 'hyper', 'dist')]) { mkdirSync(folder, { recursive: true }); chmodSync(folder, 0o755) }
   for (const file of ['bin/gusta.mjs', 'hyper/dist/index.html', 'bin/.env']) { writeFileSync(path.join(from, file), ''); chmodSync(path.join(from, file), 0o644) }
   const executable = (file, text) => { writeFileSync(file, `#!/bin/sh\n${text}\n`); chmodSync(file, 0o700) }
   executable(node, 'echo "$@"')
