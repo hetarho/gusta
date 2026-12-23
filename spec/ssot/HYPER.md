@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r2 | One always-on server commands every project from the owner's phone.
+> r3 | One always-on server commands every project from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -73,6 +73,17 @@ gusta-first: [1, 2, 5]
   - Sign-in expired: a notice names the tool and the account label. The owner signs in on the server.
   - Preview failed to start: the notice gives the reason and shows no address.
 - HYPER-14 [o] No push notifications, no code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms.
+- HYPER-15 [o] The web client's default look follows the default theme of the GUSTA site.
+  - Colours take the site's roles: its base and wall browns for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of the default theme in `site/assets/style.css`.
+  - The site has no warning colour. The client keeps a warning tone of its own.
+  - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
+  - Type uses the site's sans and mono stacks. The site's serif and capital display faces are not used. ← they need a web font download and are drawn for display sizes
+  - The site's corner shapes are not used. The client keeps the rounded corners of its chat layout.
+  - The site's gallery staging is not used: wall texture and wallpapers, spotlight, frames, foil and brass gradients, and music. ← a chat screen at phone size must stay readable
+  - The client is dark only. No light theme.
+- HYPER-16 [o] The look is a default that the owner may change on their own server by asking GUSTA.
+  - Every colour and typeface the client uses is a named token in one theme file. No screen or component states a colour or a typeface of its own. ← one change restyles the whole client
+  - The colours the phone reads outside the stylesheet, the install splash and the browser bar, repeat the theme's surface tokens.
 
 ## flow
 - prepare: owner installs an agent CLI → agent(check → install missing) → report(owner-only steps) → owner(signs in | joins the private network | points the preview address)
@@ -87,5 +98,6 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r3 261223 HYPER-15+ HYPER-16+ The web client's default look follows the GUSTA site's default theme and is dark only. The look is the owner's to change and its colours and typefaces live in one theme file.
 - r2 261222 HYPER-5✎ HYPER-6✎ HYPER-11✎ HYPER-12✎ HYPER-14✎ Comparison pages on the control plane → variants listed in the room's Previews view with the choice stated in the room. Yammy candidates published when served → opened on request as branch previews. The control plane gains the host-name list and HTTPS from the private network; install and voice need HTTPS.
 - r1 261222 initial

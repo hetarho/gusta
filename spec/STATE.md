@@ -21,7 +21,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 8 | 8 | - | 0 |
-| HYPER | 2 | 2 | - | 0 |
+| HYPER | 3 | 3 | - | 0 |
 
 ## review
 | id | st |
@@ -35,6 +35,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T051 | Web client default look from the GUSTA site theme | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -47,4 +48,4 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
-- inspect work board for remaining tasks
+- gusta-implement-task T051
