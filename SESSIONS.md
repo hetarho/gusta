@@ -59,6 +59,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-21 T077: DNS 토큰의 다른 권한을 서버가 확인할 수 없다 → 권한 제한은 소유자가 토큰을 만들 때 지키고, 서버는 zone 수와 DNS 편집만 검사하며 확인 못 하는 범위를 화면과 명령에 알린다 (alt: 초과 권한 탐지 조회 추가 / 토큰 권한 읽기를 요구). ARCH r11
 - 261223 decided T057 T056: 리뷰 지적 처리(hyper-setup): 다른 사용자가 입력한 gusta hyper pair·devices·projects·add·remove·rooms·handover를 서비스 사용자로 다시 실행하는 연결을 어느 태스크가 맡나 → T057이 맡는다: touches에 src/hyper-cli.mjs와 그 테스트를 더함 (alt: T064로 미룸). 소유자가 직접 입력하는 명령은 sudo가 암호를 물을 수 있게 하고 자동 검사만 sudo -n. hyper-hosts를 손으로 둔 서버는 사설망 클라이언트 없이 private-network를 ready로 본다(ARCH-1의 직접 설정) (alt: missing으로 두고 start만 허용)
 - 261223 decided T063 T062 T080: 새 경로 때문에 touches 밖 test/hyper-server.test.mjs 한 건이 실패하고, 설정 화면의 새 동작을 App.tsx 밖에서 setLanguage prop에 실어 넘김 → T063 touches에 그 테스트와 hyper/src/App.tsx를 더하고, T062·T080 touches에도 App.tsx를 더해 화면 동작을 전용 prop으로 넘긴다 (alt: 테스트 한 줄만 고치고 prop은 그대로 / 최종 관문 수리 단위에서 고침). 이유: 한 prop에 다른 동작을 싣지 않는다
+- 261223 decided T083 T086: 화면 정의가 목록을 펼쳐 그리는 부품 총량의 한도 → SCREEN과 카탈로그 limits에 maxDrawn 2000을 더하고 넘으면 정의 전체를 거절한다. 검사는 data 목록을 길이로, 출처 목록(rooms)을 한 줄로 세고, 클라이언트(T086)가 실제 방 수로 다시 세어 넘으면 화면을 그리지 않고 알린다 (alt: 500 / 숫자 한도 없이 중첩 규칙만). 2000은 측정값이 아니라 제안값
 
 ## unlanded
 | id | tag | branch | commit | at |
