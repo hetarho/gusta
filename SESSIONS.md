@@ -144,6 +144,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-16: 사용량이 안 나오는 계정 → 선택: 도구가 자격 증명을 읽지 않고도 주는 수치(세션 이벤트·도구 자체 명령)를 모든 도구·계정에 기록하고, 수치가 없으면 이유 둘 중 하나(로그인 뒤 보고 없음 / 도구가 수치를 안 줌)를 글로 보인다. 사용량만 읽으려고 세션을 돌리지 않는다. 출처는 T130이 측정하고 T131·T132가 구현. 대안: 계정마다 최소 세션을 돌려 읽기(쿼터 소비), 자격 증명으로 사용량 API 호출(ARCH-16 금지).
 - 261223 decided ARCH-15: '하위 에이전트' 해석 → 선택: Chat 조정자가 CLI로 맡기는 세션(work scout·work run·리뷰어·loop 단위). T133이 실제 위임 여부를 재고 프롬프트·스킬의 걸림돌을 고치며 조정자가 띄운 세션을 답에 밝히게 한다. 대안: 도구 자체 subagent를 직접 띄우게 허용(agents 라우팅·사용량 기록을 우회해 채택 안 함).
 - 261223 decided ARCH-15: '모델도 고를 수 있게' → 선택: 도구마다 맡김 세션용 모델 하나를 설정 agents-models로 고른다(시트 또는 대화에서 요청). 명시적 --model이 우선, 그다음 이 선택, 그다음 태스크 run:. 조정자 자신의 모델·probe·Yammy는 그대로(T134-T137). 대안: 역할별(워커/리뷰어/스카우트) 모델, 등급 상한만 지정.
+- 261223 decided T123 ARCH-18 ARCH-19: 시작 때 갱신하는 root 소유 사본을 어디에 둘까 → 선택: 서버 자신의 첫 사본(/opt/gusta-hyper)은 그대로 두고, 다른 곳에서 도는 버전의 사본 하나를 /opt/gusta-hyper-running에 둔다. 대안: 계획대로 /opt/gusta-hyper를 덮어쓴다. 이유: 첫 설치의 prod unit은 /opt/gusta-hyper에서 직접 돌아, 덮어쓰면 승격 실패·undo 때 돌아갈 이전 버전이 사라진다. 갱신은 같은 복사 스크립트를 쓴다.
 
 ## log
 - 261223 gusta-update-ssot ARCH r19 HYPER r10 + gusta-create-task T123-T137 (request hyper4)
