@@ -10,6 +10,7 @@ gusta-kind: report
 - task T141: completed · claude[default]/opus@medium (47c946fd00d9)
 - task T142: completed · claude[default]/sonnet@high (a68ef61fadec)
 - task T143: completed · claude[default]/sonnet@high (1bead1b46038)
+- task T144: completed · claude[default]/sonnet@high (ab69947bce3c)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -138,6 +139,7 @@ gusta-kind: report
 - 261223 decided HYPER-28: Yammy 버튼의 시간은 1·2·4·8시간 중 고르고 프로젝트의 yammy-hours를 먼저 선택해 둔다(네 값에 없으면 선택지로 더한다). 마감은 시작 시각+그 시간이다. 대안: 숫자 직접 입력 / 다른 간격. 이유: 폰에서 한 번 눌러 고르기 쉽고, 기존 --hours가 실행별 마감을 이미 정한다.
 - 261223 decided HYPER-28: Yammy 버튼은 룸 헤더의 새 대화 아이콘 바로 앞 "Yammy" 글자 버튼으로 두고, 확인하면 시간·범위·텍스트를 담은 /gusta-yammy 메시지 하나를 소유자 메시지로 룸에 보낸다(새 서버 라우트 없음). 텍스트는 Yammy가 볼 초점이고 비워도 시작한다. 턴·실행 중에는 흐리게 두고 이유를 보여 주며 보내지 않는다. 권한은 메시지를 보낼 수 있는 페어링된 기기 전부다. 로비에는 버튼이 없고, 직접 /gusta-yammy를 입력하는 경로는 그대로다. 대안: 전용 서버 라우트로 실행을 직접 연다. 이유: 한 대화=한 세션(ARCH-12)이라 실행이 대화에 남아야 하고, 띠·중단·요약 카드(ARCH-13)를 그대로 쓴다.
 - 261223 decided HYPER-27: 새 대화 뒤에도 답하지 않은 작업 묶음 질문은 프로젝트 상태라서, 다음 메시지로 엔진이 열리면 작업방에 다시 보인다 → 선택: 그대로 둔다(T141). 대안: 새 대화에서는 숨긴다. 이유: 숨기면 그 답을 기다리는 작업이 조용히 멈춘다.
+- 261223 decided HYPER-28: T144: setup 응답이 안 올 때와 작업 중 판정 → 선택: 60초 뒤 시트에 실패 이유를 보임, 작업 중 판정은 T142와 같은 isWorking (대안: 무한 대기 / isSendBlocked). 이유: 완료기준이 미도착 이유 표시를 요구하고, isSendBlocked는 대기 메시지를 받는 서버에서 꺼지지 않는다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -151,6 +153,7 @@ gusta-kind: report
 - review T141 (unit 2): approved by claude[default]/sonnet@max, 2 findings
 - review T142 (unit 3): approved by claude[default]/sonnet@high, 1 findings
 - review T143 (unit 4): approved by claude[default]/sonnet@high, 1 findings
+- review T144 (unit 5): approved by claude[default]/sonnet@high, 1 findings
 
 ## next
 - loop stopped: stop-file
