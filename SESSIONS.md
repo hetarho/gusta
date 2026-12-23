@@ -93,8 +93,14 @@ gusta-kind: sessions
 | T080 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T054 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a3afcc68c59d | 2026-12-23T03:09Z |
 | T083 | work | gusta-session-start-owncloud-41739e1e | 7fa001638c44 | 2026-12-23T03:11Z |
+| T068 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
+| T069 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
+| T100 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
+| T070 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
+| T072 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 
 ## log
+- 261223 T068 T069 T100 T070 T072 integrated
 - 261223 T083 integrated
 - 261223 T054 done
 - 261223 T062 T063 T071 T080 integrated
@@ -114,4 +120,3 @@ gusta-kind: sessions
 - 261223 ARCH-18 r10 and HYPER-7 r5 settle 4c6b7074: Git host credentials belong to the project user; T056 T057 T059 T065 T066 T073 updated
 - 261223 ARCH-18 r10 settles 72f87c4f: isolation between projects is not required; one project user for all projects
 - 261223 ARCH-18 r10 settles 84f216e7: project channel carries rights request, previews and account events; T099 and T073 unparked
-- 261223 gusta-create-task ARCH HYPER start
