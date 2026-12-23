@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r7 | One always-on server commands every project and administers itself from the owner's phone.
+> r8 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -17,7 +17,7 @@ gusta-first: [1, 2, 5]
   - A request that names several projects becomes one hand-over per project. A request whose project is unclear is asked back in the lobby.
   - A hand-over to a room that is mid-turn or locked by a run →=ARCH-13 is not sent. The lobby tells the owner that room's status. ← a queued message would act without the run's result
 - HYPER-3 [o] The web client has a lobby and one room per project.
-  - Lobby: the owner's conversation with the hyper orchestrator. It is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15.
+  - Lobby: the owner's current conversation with the hyper orchestrator →~HYPER-24. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15.
   - Room: the project's Chat conversation with its coordinator →=ARCH-12. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
   - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with options, the run band and its Stop →=ARCH-13, reports and previews.
 - HYPER-4 [o] Notices reach the lobby without a model call.
@@ -86,7 +86,7 @@ gusta-first: [1, 2, 5]
 - HYPER-14 [o] No push notifications, no code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms.
 - HYPER-15 [o] The web client's default look follows the default theme of the GUSTA site.
   - Colours take the site's roles: its base and wall browns for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of the default theme in `site/assets/style.css`.
-  - The site has no warning colour. The client keeps a warning tone of its own.
+  - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
   - Text follows the text size setting of the device and the browser. At the default setting body text is 14 CSS px with a line height of 1.5, secondary text is 12 CSS px, and a header is 44 CSS px high with a 16 CSS px title. A bubble has 8 CSS px of padding above and below and 12 CSS px at its sides. Line length is capped for reading. ← a phone must show much more of the conversation than of the input
@@ -149,6 +149,22 @@ gusta-first: [1, 2, 5]
   - On a touch device Enter breaks the line and the send button sends. With a keyboard Enter sends and Shift+Enter breaks the line.
   - With the phone's keyboard open the conversation takes all the height that is left and the newest message stays in view. The bottom safe area stays clear.
   - A wide desktop window shows the same box at the width of the conversation column.
+- HYPER-24 [o] The owner starts a new lobby conversation from the lobby's header.
+  - The lobby shows one conversation, the current one. A new conversation is empty, and its first message starts a new coordinator session →=ARCH-12 that carries nothing of the earlier conversation. ← every message of a long conversation costs its whole length again
+  - The button is an icon at the right end of the lobby's header, always in that place, with an accessible name. It takes the icon and pressing sizes of the input box →~HYPER-23.
+  - Pressing it asks once in a sheet of the web client before anything changes.
+  - While a lobby turn runs no new conversation starts: the button is dimmed and gives the reason, and the server refuses the request.
+  - Starting one calls no model →~HYPER-4.
+  - Memory and procedures →~HYPER-22 are used as before. Projects, rooms, notices, approval cards and accounts do not change.
+  - Starting one deletes nothing. The earlier conversation stays in the server's saved history and is not shown.
+  - No list of earlier conversations in the web client, and no new conversation in a room.
+- HYPER-25 [?] How long an earlier lobby conversation is kept: every one for good, or within the limit the saved history has on conversations per folder.
+- HYPER-26 [o] An account's sign-in state is told apart at a glance wherever the web client shows it.
+  - Signed in, signed out and unknown differ in colour, weight and shape together, never in colour alone.
+  - Signed in is a filled mark in the positive tone. Signed out is an outlined mark in the warning tone. Both are heavier than the text around them. Unknown is plain muted text.
+  - The tones are those of the theme →=HYPER-15.
+  - On a signed-out account the sign-in action is the emphasized control of its row.
+  - The accounts view →~HYPER-10 and every other place that shows an account's sign-in state use the same mark.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -160,6 +176,7 @@ gusta-first: [1, 2, 5]
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
+- new conversation: owner(lobby header button) → confirm sheet(cancel | start) → empty lobby(turn running ⇒ refused) → next message(new session, memory and procedures as before)
 
 ## constraints
 - The control plane is never reachable through the preview listener or the public channel.
@@ -170,6 +187,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r8 261223 HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ Lobby is one coordinator session → the current conversation, one session each; the owner starts a new one from the header and the earlier one stays saved. How long an earlier lobby conversation is kept is open. A warning tone only → also a positive tone. Sign-in state is told apart by colour, weight and shape.
 - r7 261223 HYPER-8✎ HYPER-10✎ HYPER-15✎ HYPER-16✎ HYPER-19✎ HYPER-21✎ HYPER-23+ First run's end screen unstated → only the owner steps still open. Touch targets 44 px → 36 CSS px. Reading sizes unstated → 14 CSS px body following the device's text size. Colour and typeface tokens → also sizes, within a range. Upgrade by asking → also by an update button, moving to prod unasked when every addition is kept. One rounded input box with a tool row.
 - r6 261223 HYPER-8✎ Agent installs Git, other agent tools, the private network client and the container runtime → also the Git host's client. Git host step and check without the client unstated → say it is missing, name no command that needs it and never repeat a screen. Start without the client or a Git host sign-in unstated → the server starts.
 - r5 261223 HYPER-4✎ HYPER-7✎ HYPER-21✎ Model called for a lobby message only → also for an owner's screen button and an allowed rights request. Cloning with the owner's server credentials → cloning, fetching and pushing with the project work credentials. Administrator migrates additions → the upgrade command does.
