@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.25.2
+
+Released: 2026-12-23.
+
+- A preview domain and a control address served on port 443 of the private network work on one server. The preview proxy listens on every address of the machine except the ones the private-network client reports as its own, and on all addresses when the client reports none. The server works the addresses out again at each start and rewrites the proxy configuration only when they differ.
+- When port 443 is already taken, connecting a domain names up to six addresses listening on it, with the program where it is visible without administrator rights, in place of the firewall advice.
+- After an upgrade the project user reads GUSTA from a root-owned copy the server renews at each start (`/opt/gusta-hyper-running`), so rooms read and stop a Yammy run again. The start check calls the running version as the project user and the upgrade returns to the previous version when that fails. A server that goes back to 0.25.1 or older runs that version's code and stays as before.
+- You can send a message while the agent works. A message sent during a turn shows as waiting, can be withdrawn and goes to the next turn in the order sent; a slash command sent during a turn is refused with the reason. A message sent while a Yammy or work run is going starts a turn that is told the run has no result yet. Stop sits beside send at all times, and a run whose state cannot be read shows the reason and can be closed by the owner.
+- The accounts screen and the agents sheet show usage for every Claude account, read from the tool's own usage command without a model call. An account without a figure says why: no report since sign-in, or the tool reports none. Codex and Antigravity report no figure GUSTA can read yet.
+- The setting `agents-models` picks one model per tool for the sessions the coordinator hands work to (loop units, workers, reviewers, scouts and variants). Choose it in the agents sheet of the web client or the editor, or ask in Chat. An explicit `--model` still wins.
+- The Chat coordinator may start one read-only scout without asking and names the sessions it started. Measured over one day, coordinators had delegated implementation and review but never scouting.
+- These changes passed the full test suite. None of them ran on a real upgraded server or was looked at in a browser.
+
 ## 0.25.1
 
 Released: 2026-12-23.
