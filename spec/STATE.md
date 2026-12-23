@@ -19,7 +19,7 @@ gusta-registered: true
 ## ideation
 | id | st |
 |---|---|
-| hyper-own-cloud | ready@261223 |
+| hyper-own-cloud-later | open@261223 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |

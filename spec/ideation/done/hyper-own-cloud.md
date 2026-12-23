@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION hyper-own-cloud
-> st:ready@261223 | stage:3 | Run a rented server from the web client alone: one command starts the hyper orchestrator, which then administers the server, opens previews on the owner's domain, changes its own screens and learns
+> st:converted@261223 | stage:3 | Run a rented server from the web client alone: one command starts the hyper orchestrator, which then administers the server, opens previews on the owner's domain, changes its own screens and learns
 
 ## vision
 Command-line work on a rented server is the obstacle. The owner installs Node.js and GUSTA, runs `gusta hyper`, signs in to one agent tool and never needs the terminal again.
@@ -31,7 +31,7 @@ The server is the owner's own cloud: its screens are the owner's to change by as
 - [o] The owner changes the hyper orchestrator's own screens by asking in the lobby ← owner's request
 - [o] For now a self-change is a change of screen definitions: the agent writes which parts go where, in which colours, and what a button asks the lobby to do. The web client draws them with its prepared parts ← owner's choice, in the manner of A2UI; no build, applied at once, kept across version upgrades
 - [x] Self-change by editing the web client's source code ← owner chose screen definitions for now; it needs source and a build on the server and merges at every upgrade
-- [?] Self-change of server behaviour, skills and the execution engine ← deferred by the owner ("up to this version, screens only")
+- [x] Deferred to ideation/hyper-own-cloud-later ← self-change of server behaviour, skills and the execution engine: the owner limited the first version to screens
 - [o] GUSTA's base features and the owner's additions are kept apart. A version upgrade takes the base first, then migrates the owner's additions one by one from their list ← owner's choice
 - [o] Two ports, prod and dev: a change or an upgrade is checked on dev and then moved to prod. The previous state is kept and prod returns to it when it fails to start ← owner's choice; the phone is the only way in
 - [o] A migration never deletes an owner's addition without asking ← it is the owner's work
@@ -41,8 +41,8 @@ The server is the owner's own cloud: its screens are the owner's to change by as
 - [x] Everything automatic, including its own screens ← the server would change without the owner knowing; against VISION-3
 - [o] Open-source typefaces bundled with the client, readable on a phone and in a desktop window ← owner's request
 - [x] Wireframes and code variants for the new cards and sheets ← they reuse the existing card and sheet forms
-- [?] Push notifications for approval requests ← HYPER-14 excludes them; not asked for. Without them a request waits until the owner opens the client
-- [?] DNS providers other than the owner's ← not asked for
+- [x] Deferred to ideation/hyper-own-cloud-later ← push notifications for approval requests: HYPER-14 excludes them and they were not asked for
+- [x] Deferred to ideation/hyper-own-cloud-later ← automatic setup for other DNS providers: not asked for
 
 ## shape
 - flow: install Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → start → pair) → phone
@@ -60,8 +60,8 @@ The server is the owner's own cloud: its screens are the owner's to change by as
 - -
 
 ## domains
-- [o] HYPER: first run and accounts (HYPER-8, HYPER-9, HYPER-13), administrator lobby and approval cards (HYPER-2), preview domain connection (HYPER-6), pairing from a paired device (HYPER-5), screen definitions, prod and dev, base and owner's additions, memory and procedures (HYPER-16)
-- [o] ARCH: accounts for every agent tool with identifiers (ARCH-16) · support scope for the first run, the dedicated user and the public preview channel (ARCH-1) · structure for screen definitions, the owner's additions and the two instances (ARCH-17)
+- [o] HYPER: first run and accounts (HYPER-8, HYPER-9, HYPER-13), administrator lobby and approval cards (HYPER-2), preview domain connection (HYPER-6), pairing from a paired device (HYPER-5), screen definitions, prod and dev, base and owner's additions, memory and procedures (HYPER-16) →HYPER
+- [o] ARCH: accounts for every agent tool with identifiers (ARCH-16) · support scope for the first run, the dedicated user and the public preview channel (ARCH-1) · structure for screen definitions, the owner's additions and the two instances (ARCH-17) →ARCH
 
 ## open
 - -
