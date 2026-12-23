@@ -57,6 +57,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-18 HYPER-7 T056 T057 T065 T073: 프로젝트 사용자의 Git 호스트 로그인 방법 → 첫 실행이 gh 로그인을 프로젝트 사용자로 실행하고(터미널을 넘기며 서버에 브라우저가 필요 없는 형태) 건너뛸 수 있다. 건너뛴 뒤에는 gusta hyper doctor의 git-auth 줄이 프로젝트 사용자로 로그인하는 명령을 보여 준다 (alt: 웹 클라이언트에 Git 호스트 로그인 중계 화면을 더한다). 준비 판정은 프로젝트 사용자로 실행한 gh auth status 성공 또는 그 사용자의 SSH 공개 키. 이런 일회성 명령은 T057의 asProjectUser로 실행한다
 - 261223 decided T053: 서버가 서비스에 instance 'prod'를 기본으로 넘기는 변경을 어느 태스크가 맡나 → T053이 맡는다: touches에 src/hyper-server.mjs와 그 테스트, 가짜 transport 5개 파일을 더함 (alt: T085로 미룸). 이유: 계약이 약속한 기본값은 계약 태스크가 닫는다
 - 261223 decided ARCH-21 T077: DNS 토큰의 다른 권한을 서버가 확인할 수 없다 → 권한 제한은 소유자가 토큰을 만들 때 지키고, 서버는 zone 수와 DNS 편집만 검사하며 확인 못 하는 범위를 화면과 명령에 알린다 (alt: 초과 권한 탐지 조회 추가 / 토큰 권한 읽기를 요구). ARCH r11
+- 261223 decided T057 T056: 리뷰 지적 처리(hyper-setup): 다른 사용자가 입력한 gusta hyper pair·devices·projects·add·remove·rooms·handover를 서비스 사용자로 다시 실행하는 연결을 어느 태스크가 맡나 → T057이 맡는다: touches에 src/hyper-cli.mjs와 그 테스트를 더함 (alt: T064로 미룸). 소유자가 직접 입력하는 명령은 sudo가 암호를 물을 수 있게 하고 자동 검사만 sudo -n. hyper-hosts를 손으로 둔 서버는 사설망 클라이언트 없이 private-network를 ready로 본다(ARCH-1의 직접 설정) (alt: missing으로 두고 start만 허용)
 
 ## unlanded
 | id | tag | branch | commit | at |
