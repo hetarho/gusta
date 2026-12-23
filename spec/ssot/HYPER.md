@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r8 | One always-on server commands every project and administers itself from the owner's phone.
+> r9 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -28,6 +28,8 @@ gusta-first: [1, 2, 5]
   - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
   - A device controls the server only after pairing. The first visit from a device is refused until the owner enters a one-time code. The server's terminal shows a code, and a paired device can show one for another device. A code works once and expires after 10 minutes. The owner can list and revoke paired devices.
   - The preview plane is a separate listener that serves previews only. No route on it reaches the control plane, a project's files or a port that is not a registered preview.
+  - The control address and the public preview channel work on one server at the same time, each on port 443. The control address stays on the private network's address and port 443: connecting a domain never changes either. The public preview channel never listens on an address of the private network →=ARCH-21.
+  - A server that has not joined a private network opens the public preview channel on every address.
   - Servers GUSTA binds to loopback stay loopback-only. The two listeners are the only entries in front of them.
 - HYPER-6 [o] A preview is a public address, one per project branch or comparison variant.
   - Anyone with the address opens a preview without signing in.
@@ -36,6 +38,7 @@ gusta-first: [1, 2, 5]
   - An address stays the same for its project and branch or variant while the preview is open.
   - A preview stays open until its branch or comparison is closed or the owner closes it. Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
+  - A connection that fails because port 443 is already in use says that the port is in use. It names the addresses that hold the port, and the program wherever the server sees it without administrator rights. It never tells the owner to open a firewall.
   - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
   - An owner whose DNS provider the automatic setup does not support →=ARCH-1 sets the public base address and its channel by hand.
 - HYPER-7 [o] The owner adds and removes projects through the hyper orchestrator.
@@ -187,6 +190,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r9 261223 HYPER-5✎ HYPER-6✎ Control address and public preview channel on one server unstated → both work at the same time on port 443, the public channel never on an address of the private network. A connection failing on a port in use showed the firewall notice → says the port is in use and names who holds it, never the firewall.
 - r8 261223 HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ Lobby is one coordinator session → the current conversation, one session each; the owner starts a new one from the header and the earlier one stays saved. How long an earlier lobby conversation is kept is open. A warning tone only → also a positive tone. Sign-in state is told apart by colour, weight and shape.
 - r7 261223 HYPER-8✎ HYPER-10✎ HYPER-15✎ HYPER-16✎ HYPER-19✎ HYPER-21✎ HYPER-23+ First run's end screen unstated → only the owner steps still open. Touch targets 44 px → 36 CSS px. Reading sizes unstated → 14 CSS px body following the device's text size. Colour and typeface tokens → also sizes, within a range. Upgrade by asking → also by an update button, moving to prod unasked when every addition is kept. One rounded input box with a tool row.
 - r6 261223 HYPER-8✎ Agent installs Git, other agent tools, the private network client and the container runtime → also the Git host's client. Git host step and check without the client unstated → say it is missing, name no command that needs it and never repeat a screen. Start without the client or a Git host sign-in unstated → the server starts.
