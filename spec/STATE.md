@@ -41,7 +41,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
-| T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T079 T091 T095 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -52,7 +51,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 43 | 41 | 2 | 0 | 0 | 1 | 2026-12-23T06:04:26.796Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 42 | 1 | 1 | 0 | 0 | 2026-12-23T06:35:29.076Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks

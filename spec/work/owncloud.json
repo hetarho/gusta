@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T06:04:26.796Z",
-  "sourceCommit": "23ebc68eb752f0210201d833b0e55b5aeaf72a9d",
+  "snapshotAt": "2026-12-23T06:35:29.076Z",
+  "sourceCommit": "fba1e980af213ac7615b12f26a3056933246cfe7",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -114,12 +114,12 @@
   },
   "summary": {
     "total": 43,
-    "completed": 41,
-    "remaining": 2,
-    "running": 0,
+    "completed": 42,
+    "remaining": 1,
+    "running": 1,
     "review": 0,
-    "blocked": 1,
-    "unassigned": 1
+    "blocked": 0,
+    "unassigned": 0
   },
   "tasks": [
     {
@@ -131,18 +131,7 @@
         "T074",
         "T099"
       ],
-      "status": "blocked"
-    },
-    {
-      "id": "T096",
-      "title": "Setup guide and README for the one-command server",
-      "dep": [
-        "T065",
-        "T079",
-        "T091",
-        "T095"
-      ],
-      "status": "todo"
+      "status": "doing"
     }
   ],
   "attempts": [
@@ -4039,27 +4028,102 @@
         "T073"
       ],
       "lane": null,
-      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
+      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
       "contributors": [
-        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2"
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
       ],
-      "status": "blocked",
-      "reason": "decision: T066 기록이 런처·폴더 소유권·클론을 `not measured`로 남겨 T073의 중단 조건에 걸립니다. 어떻게 풀까요?",
+      "status": "doing",
+      "reason": null,
       "createdAt": "2026-12-23T05:56:55.136Z",
       "startCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4",
+      "submittedBase": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+      "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
+      "submittedAt": "2026-12-23T06:28:50.496Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "722 changed lines (limit 300)",
+          "outside touches: docs/design-notes.md src/chat-progress.mjs src/hyper-previews.mjs src/hyper-users.mjs test/chat-progress.test.mjs",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 722,
+        "files": 15
+      },
       "dispatch": {
-        "id": "bfb2172b-5fd3-4d4e-b1a3-779e54c0f3c1",
+        "id": "07cf5899-e0b5-4c7f-b96d-b39e31f48579",
         "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
         "role": "worker",
-        "slot": 2,
+        "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "finished",
-        "startedAt": "2026-12-23T05:56:56.103Z",
-        "finishedAt": "2026-12-23T05:57:45.749Z",
-        "error": null,
-        "summary": "T073은 구현 전에 멈췄고 제품 코드는 바꾸지 않았습니다. docs/design-notes.md의 T066 기록이 사용자 간 런처, 프로젝트 폴더 소유권, 프로젝트 사용자 클론을 모두 `not measured`로 표시합니다. 태스크는 이 경우 추측하지 말고 blocked로 멈추라고 정하며, 이를 푼 기록이나 inbox 결정은 찾지 못했습니다.\n\n코드를 읽어 찾은 충돌은 네 가지입니다. 실제 두 사용자로 실행해 본 것은 아닙니다.\n1. 토큰: 기록은 프로젝트 토큰을 명령 인자와 유닛 속성에 넣지 못하게 하지만 전달 방법의 설계가 없습니다. asProjectUser는 변수를 인자로만 넘깁니다.\n2. 클론: src/hyper-users.mjs가 /srv/gusta를 gusta 소유 0755로 만들어 gusta-work가 그 아래에 클론할 수 없습니다. touches 밖입니다.\n3. 진행 표시: src/chat-progress.mjs의 진행 폴더는 서비스 사용자의 0700 폴더라 프로젝트 세션이 쓸 수 없습니다. touches 밖입니다.\n4. 미리보기: src/hyper-previews.mjs가 프로세스 환경 읽기, pid 종료, 프로젝트 안 Git 실행을 서비스 사용자로 합니다. touches 밖입니다.\n\n변경은 태스크 result 기록뿐입니다. `node ./bin/gusta.mjs lint`는 오류 없이 통과했고, 검토 후보 1건(HYPER.md chg r4 요약 길이)은 이 변경과 무관합니다. 충족한 acceptance는 없습니다. 이 태스크의 테스트는 작성하거나 실행하지 않았고, `vibe check --tier task`도 코드 변경이 없어 돌리지 않았습니다."
-      }
+        "status": "running",
+        "startedAt": "2026-12-23T06:34:47.708Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "cd5907e8-95c0-4f29-9aba-0efff8bdee3a",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T073 at 30f51cfc: the launcher, environment file, Stop, progress folder hand-over, clone commands and preview signalling follow the recorded launch design, and their unit tests pass. The parts are not connected, so on a real two-user server no project room opens and no project can be added. It fails closed: nothing falls back to administrator rights. The worker states this honestly in the task result and places the remaining changes outside the task's touches. Acceptance 1 and 7 therefore hold only against injected doubles, and acceptance 6 fails at registration. The commit also breaks five existing tests on Linux. I ran nine affected test files with isolated settings: 89 tests, 84 passed, 5 failed. The full suite, integration and E2E were not run, and nothing was run with two real users. Handoff to the coordinator: widen T073's touches to src/editor-chat.mjs, src/embedded-chat.mjs, src/workspace.mjs, src/hyper-prepare.mjs, test/hyper-notices.test.mjs and test/hyper-project-channel.test.mjs, or land those changes in a task that integrates together with this one.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-rooms.mjs:255 (T073, acceptance 1) with src/editor-chat.mjs:54,94 and src/embedded-chat.mjs:16,69",
+              "message": "The launcher never reaches the coordinator. The room passes `launcher` to `editorChat`, but `editorChat` does not take that option, `embeddedChat` has no such parameter, and its `open` calls `cliCoordinator` without it. On a two-user server the guard at src/tui-coordinator.mjs:85 then throws 'A project session does not start as gusta.' while the engine opens, so no project room can start. The rooms test misses this because it injects a fake `editorChat` and hands the launcher to `cliCoordinator` itself. Fix: pass `launcher` from `editorChat` through `embeddedChat` to every `cliCoordinator` call, including the one after an account switch. Add a test that goes through the real `editorChat` with a fake spawn and asserts the `systemd-run` command."
+            },
+            {
+              "priority": "P1",
+              "where": "src/hyper-projects.mjs:102,122 (T073, acceptance 6 and 7) with src/workspace.mjs:10 and src/project-registry.mjs:49",
+              "message": "A project cannot be registered on a two-user server. After the clone, `registerProject` calls `inspectWorkspace`, which runs Git in the project as the service user. The folder belongs to gusta-work, so Git refuses with 'detected dubious ownership' and `add` discards the good clone. `inspectWorkspace` rethrows that error, which I reproduced with GIT_TEST_ASSUME_DIFFERENT_OWNER=1. `editorChat` calls `inspectWorkspace` too, so opening a room fails the same way even once the launcher is wired. This also breaks the rule that every Git command inside a project runs as the project user. The projects test passes only because both users are the same account there. Fix: run the Git calls of src/workspace.mjs (`git` and `gitInput`) through the project user when the folder belongs to that user, without a safe.directory entry. Cover `add` and room opening with a case where Git run as the server is refused."
+            },
+            {
+              "priority": "P2",
+              "where": "test/hyper-notices.test.mjs, test/hyper-project-channel.test.mjs:58 (T073, regression)",
+              "message": "Five existing tests now fail on Linux with 'No project session starts: it needs the server's own users gusta and gusta-work'. In hyper-notices they are the rejected sign-in, usage limit and run limit tests. In hyper-project-channel they are 'a session announces its previews and account changes with its project token alone' and 'a project token opens no route that hands over a request...'. Reproduce with `node --test --import ./test/helpers/hermetic-env.mjs` on the two files. The refusal itself is right under ARCH-18, but the fixtures open rooms without declaring a development run, so `npm run check` and CI cannot pass. The batch verify command runs only changed test files, so it will not show this. Fix: set GUSTA_HYPER_DEV=1 in the env of those two fixtures and rerun both files."
+            },
+            {
+              "priority": "P2",
+              "where": "src/embedded-chat.mjs:22 and src/editor-chat.mjs `models`/`setup` (T073, ARCH-18)",
+              "message": "Must be settled together with the wiring fix. Once a room opens on a two-user server, `accountSignIn({ cwd: root })`, `agentCatalog({ targetRoot: root })` and `readSetup({ root })` start claude or codex as the service user inside the project's folder. The service user has passwordless administrator rights, and the project's text and tool settings are untrusted. The worker lists this as limit 5 and did not check whether a tool then applies project settings; I did not check it either. This commit also satisfies the `projectLauncher` check in `serveRefusal`, which until now stopped such a server from starting. Fix: for rooms with a launcher, run these probes in a folder outside the project or as the project user, and assert the cwd or user in a test."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-prepare.mjs:12-13 (T073 limit 3, acceptance 1)",
+              "message": "The project user has no agent tool to run. claude and codex are installed with `--prefix \"$HOME/.local\"` in the service user's home, which src/hyper-users.mjs sets to mode 0700. The session's PATH holds the server's runtime folder, the project user's own ~/.local/bin and the system folders. After the two P1 fixes, every first turn on a freshly prepared server would therefore exit 127 and report that the CLI was not found. Fix: install the shared-sign-in tools for the project user as well, or in a root-owned location both users can run. If the first-run task owns this, assign it there and integrate it before rooms are enabled."
+            }
+          ],
+          "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+          "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+          "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
+          "createdAt": "2026-12-23T06:28:53.116Z",
+          "finishedAt": "2026-12-23T06:30:17.060Z",
+          "invalidatedAt": "2026-12-23T06:30:17.301Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T073",
+          "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+          "at": "2026-12-23T06:28:50.331Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T06:28:50.060Z",
+              "finishedAt": "2026-12-23T06:28:50.227Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T06:28:50.060Z",
+          "finishedAt": "2026-12-23T06:28:50.227Z"
+        }
+      ]
     },
     {
       "id": "e1111c81-2881-4af7-aede-305f6b3730a3",
@@ -4082,6 +4146,8 @@
       "submittedBase": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
       "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
       "submittedAt": "2026-12-23T06:02:11.150Z",
+      "integratedCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+      "integratedAt": "2026-12-23T06:04:28.755Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -4185,6 +4251,171 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T06:02:10.695Z",
           "finishedAt": "2026-12-23T06:02:10.883Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T06:04:27.425Z",
+          "finishedAt": "2026-12-23T06:04:28.216Z"
+        }
+      ]
+    },
+    {
+      "id": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "group": "owncloud",
+      "taskId": "T096",
+      "tasks": [
+        "T096"
+      ],
+      "lane": null,
+      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
+      "contributors": [
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-23T06:04:31.468Z",
+      "startCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+      "verifiedCommit": "2ff5e369620fcc42c7be54a6485f4cdd6dfd373b",
+      "submittedBase": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+      "submissionId": "7b5625c6-cf22-42fc-9bd9-05d3adfdf954",
+      "submittedAt": "2026-12-23T06:29:00.035Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "outside touches: README.ko.md",
+          "no test file changed",
+          "reworked after a review or integration failure",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 263,
+        "files": 5
+      },
+      "dispatch": {
+        "id": "999bee1f-4c7f-4839-89fb-3d696a7167c4",
+        "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "claude",
+        "model": "haiku",
+        "status": "finished",
+        "startedAt": "2026-12-23T06:29:03.167Z",
+        "finishedAt": "2026-12-23T06:35:28.281Z",
+        "error": null,
+        "summary": "T096(커밋 2ff5e369, base 66efc95c)을 승인합니다.\n\n- **이전 리뷰 반영:** P2 네 건(한국어 README, 권한 승인 위치, `sudo` 설치, Linux·util-linux 최소 버전)이 모두 고쳐졌습니다. 직접 설정의 Tailscale 조건, 미시험 목록, `domain`·`memory`의 실행 사용자도 반영됐습니다.\n- **대조 결과:** 가이드의 `gusta hyper`·계정 명령은 도움말과 맞습니다. 첫 실행, 서비스 명령, 웹 화면 설명에서도 주요 경로를 막는 오류는 찾지 못했습니다. 네 완료기준을 충족합니다.\n- **확인 범위:** 코드·SSOT를 읽기 전용으로 대조했고 `gusta lint`를 다시 실행해 통과했습니다. 서버 실행, 사이트 브라우저 확인, 전체 검사는 하지 않았습니다.\n\n남은 P3 네 건은 통합을 막지 않습니다. 다만 T073이 들어오기 전에는 이 문구를 배포하지 않는 것이 좋습니다."
+      },
+      "review": {
+        "id": "cbc4f282-d9bc-4a4a-915c-7a078ca93ef9",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T096(커밋 2ff5e369, base 66efc95c)을 승인합니다.\n\n- **이전 리뷰 반영:** P2 네 건(한국어 README, 권한 승인 위치, `sudo` 설치, Linux·util-linux 최소 버전)이 모두 고쳐졌습니다. 직접 설정의 Tailscale 조건, 미시험 목록, `domain`·`memory`의 실행 사용자도 반영됐습니다.\n- **대조 결과:** 가이드의 `gusta hyper`·계정 명령은 도움말과 맞습니다. 첫 실행, 서비스 명령, 웹 화면 설명에서도 주요 경로를 막는 오류는 찾지 못했습니다. 네 완료기준을 충족합니다.\n- **확인 범위:** 코드·SSOT를 읽기 전용으로 대조했고 `gusta lint`를 다시 실행해 통과했습니다. 서버 실행, 사이트 브라우저 확인, 전체 검사는 하지 않았습니다.\n\n남은 P3 네 건은 통합을 막지 않습니다. 다만 T073이 들어오기 전에는 이 문구를 배포하지 않는 것이 좋습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "배포 순서: docs/hyper-setup.md, README.md, README.ko.md, site (T096, T073)",
+            "message": "문서는 T073이 들어온 뒤의 서버를 설명합니다. 이 커밋의 빌드에는 `src/hyper-launch.mjs`가 없어 첫 실행이 '서버 시작'에서 거절됩니다. 작업자 result의 limits에도 적혀 있으며 작업자가 고칠 사항은 아닙니다. 코디네이터·소유자는 T073이 통합되기 전에는 문서와 사이트를 배포하지 않는 것이 좋습니다."
+          },
+          {
+            "priority": "P3",
+            "where": "docs/hyper-setup.md:45-51, 167-173 '누가 무엇을 가지는가' (T096)",
+            "message": "에이전트 로그인 공유가 빠져 있습니다. `gusta-work`는 공유 마운트로 claude·codex 로그인 파일을 읽을 수 있고, 프로젝트 코드와 공개 미리보기 서버도 그 사용자로 실행됩니다(ARCH-18, `src/hyper-users.mjs`의 SHARE_SCRIPT). 계정 절의 '서버의 계정은 `gusta` 사용자의 것' 문장만 보면 분리된 것처럼 읽힐 수 있습니다. 두 언어의 목록에 이 사실을 한 줄 더하기를 권합니다."
+          },
+          {
+            "priority": "P3",
+            "where": "docs/hyper-setup.md:41, 163 (T096, T073)",
+            "message": "'프로젝트 폴더에서 `gusta hyper preview list`·`stop`'은 T073 뒤에는 소유자 계정으로 하기 어렵습니다. 설계대로면 프로젝트 폴더는 `gusta-work:gusta` 2750이라(docs/design-notes.md) 소유자가 들어갈 수 없습니다. 이미 있는 옵션 `--target /srv/gusta/<name>`을 적거나 프로젝트 방에 닫아 달라고 하라고 안내하면 됩니다. 실제 서버에서는 확인하지 않았으니 T073 통합 뒤 확인하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "docs/hyper-setup.md:114-121, 236-243 '직접 설정하기' (T096)",
+            "message": "다른 사설망을 쓸 때 언제 설정하는지가 없습니다. 본문 순서대로 `gusta hyper`를 실행하면 첫 실행이 Tailscale을 설치하고 '사설망 연결'에서 승인을 기다립니다(`src/hyper-first-run.mjs`의 prepareStep·networkStep, 코드로만 확인). 그때 Ctrl-C로 멈추고 `hyper-hosts`를 설정한 뒤 `gusta hyper`를 다시 실행해 '아니요, 네트워크를 그대로 둡니다'를 고르라고 적기를 권합니다."
+          }
+        ],
+        "commit": "2ff5e369620fcc42c7be54a6485f4cdd6dfd373b",
+        "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+        "submissionId": "7b5625c6-cf22-42fc-9bd9-05d3adfdf954",
+        "createdAt": "2026-12-23T06:29:02.629Z",
+        "finishedAt": "2026-12-23T06:35:28.188Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "aa1174e8-9385-484e-b1bb-03d6a34ec5e6",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T096(e8c6bd5b)은 수정이 필요합니다. 한국어 README가 옛 절차 그대로이고, 영어 README는 권한 승인 위치를 잘못 적었습니다. 설치 안내에는 첫 명령의 sudo와 필수 버전 조건이 빠졌습니다. 가이드의 명령 전달과 주요 웹 화면 설명은 코드와 맞았습니다. 코드·help·SSOT를 읽어 대조했고 서버에서 실행하지는 않았으며, 작업자 검증은 lint뿐입니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "README.ko.md:112,115 (T096)",
+              "message": "한국어 README의 hyper 절이 갱신되지 않았습니다. 112행은 여전히 `gusta hyper preview start`를 실행하라고 합니다. T096 result가 '준비된 서버가 거절한다'며 영어판에서 지운 내용입니다. 115행은 `gusta hyper doctor` 뒤에 프로젝트를 둘 폴더에서 `gusta hyper start`를 실행하라는 옛 절차입니다. 새 서버에서는 첫 실행 전의 start가 거절되고, 루트 폴더는 `/srv/gusta`입니다. README.md와 같은 내용으로 두 곳을 고치고 touches에 README.ko.md를 더하세요. T050에서도 같은 누락이 리뷰에서 지적돼 고쳤습니다."
+            },
+            {
+              "priority": "P2",
+              "where": "README.md:115 (T096)",
+              "message": "\"From the lobby you also approve a project's rights requests\"는 틀린 안내입니다. HYPER-3·HYPER-18과 가이드 본문대로 승인 카드와 세 가지 답은 프로젝트 방에 있습니다. `hyper/src/chat/Chat.tsx`도 방에서만 RightsCards를 그리고, 로비에는 'Open room'이 달린 알림만 옵니다. 권한 승인은 프로젝트 방에서 한다고 고치고, 화면 변경·업그레이드 문장과 분리하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "docs/hyper-setup.md:10, 132 (T096)",
+              "message": "가이드는 Node.js를 시스템 전체에 설치하라고 합니다. 이 경우 전역 폴더가 root 소유라서, root가 아닌 관리자 계정의 `npm install -g @haeram/gusta@latest`는 EACCES로 실패합니다. 안내한 첫 명령이 그대로는 동작하지 않습니다. 두 언어 모두 `sudo npm install -g @haeram/gusta@latest`(root면 sudo 없이)로 적고, `gusta hyper`는 지금처럼 sudo 없이 두세요."
+            },
+            {
+              "priority": "P2",
+              "where": "docs/hyper-setup.md:7, 129 (T096)",
+              "message": "계정 공유 마운트에는 Linux 5.12+와 util-linux 2.39+가 필요합니다(`src/hyper-users.mjs:124,342`, docs/design-notes.md). 가이드만 보고 Debian 12(util-linux 2.38)나 Ubuntu 22.04(2.37)에 설치하면, 첫 실행이 'Project sessions cannot use the signed-in accounts yet'를 보이고 프로젝트 방은 계정을 쓸 수 없습니다. 두 언어의 필요 조건에 이 최소 버전을 넣으세요. ARCH-1에는 이 하한이 없으므로, 지원 범위 결정에 올릴지는 gusta-update-ssot에 넘길 사항입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "배포 순서: docs/hyper-setup.md, README.md, site (T096, T073)",
+              "message": "문서는 T073이 들어온 뒤의 서버를 설명합니다. T073은 현재 소유자 결정을 기다리며 blocked이고, 지금 빌드의 첫 실행은 'Start the server'에서 거절됩니다(T096 result의 limits에도 기록). 작업자 수정 사항은 아닙니다. 코디네이터·소유자는 T073이 들어오기 전에 이 문구를 배포하지 않는 것이 좋습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:112, 234 (T096)",
+              "message": "'실제 서버에서 아직 시험하지 않은 것' 목록에 dev/prod 화면 변경과 업그레이드가 빠졌습니다. T088·T089·T090의 limits에 따르면 실제 unit과 사설망 HTTPS를 돌려 보지 않았습니다. 빠진 채로 두면 시험한 것처럼 읽히므로 목록에 더하는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:114, 236 '직접 설정하기' (T096)",
+              "message": "dev 인스턴스는 `tailscale serve`가 성공해야 뜹니다(`src/hyper-server.mjs:421-424`, 코드로만 확인). 다른 사설망을 직접 설정한 서버에서는 화면 변경과 업그레이드의 dev 확인이 실패합니다. 이 절에 Tailscale이 필요하다고 적고, 코드의 공백은 코디네이터에게 넘기세요."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:85, 99 및 한국어 대응 문장 (T096)",
+              "message": "`gusta hyper domain`과 `gusta hyper memory`는 `gusta` 사용자에게 넘겨지지 않습니다(`src/hyper-cli.mjs`의 LOCAL_COMMANDS). 소유자의 셸에서 실행하면 서버가 '실행 중이 아닙니다'로 실패합니다. 로비가 쓰는 명령이라고 적거나, 계정 명령처럼 sudo 형태를 보여 주세요."
+            }
+          ],
+          "commit": "e8c6bd5bca5fcab77d95b3c5e4c2997a661b678e",
+          "baseCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+          "submissionId": "9b5bff9a-a0ec-455c-9f4d-416752c8a46d",
+          "createdAt": "2026-12-23T06:06:33.968Z",
+          "finishedAt": "2026-12-23T06:13:16.250Z",
+          "invalidatedAt": "2026-12-23T06:13:16.516Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T096",
+          "commit": "2ff5e369620fcc42c7be54a6485f4cdd6dfd373b",
+          "at": "2026-12-23T06:28:59.853Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T06:28:59.547Z",
+              "finishedAt": "2026-12-23T06:28:59.716Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T06:28:59.547Z",
+          "finishedAt": "2026-12-23T06:28:59.716Z"
         }
       ]
     }
@@ -42281,6 +42512,1507 @@
       "group": "owncloud",
       "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
       "taskId": "T075",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1234,
+      "at": "2026-12-23T06:04:28.385Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T06:04:27.425Z",
+            "finishedAt": "2026-12-23T06:04:28.216Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1235,
+      "at": "2026-12-23T06:04:28.755Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+        "integratedAt": "2026-12-23T06:04:28.755Z"
+      }
+    },
+    {
+      "sequence": 1236,
+      "at": "2026-12-23T06:04:31.468Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+        "group": "owncloud",
+        "taskId": "T096",
+        "tasks": [
+          "T096"
+        ],
+        "lane": null,
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T06:04:31.468Z",
+        "startCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e"
+      }
+    },
+    {
+      "sequence": 1237,
+      "at": "2026-12-23T06:04:32.058Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1238,
+      "at": "2026-12-23T06:04:32.494Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1b4ae53d-19b4-4d1e-9ea3-61b5d044a56b",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:04:32.494Z"
+        }
+      }
+    },
+    {
+      "sequence": 1239,
+      "at": "2026-12-23T06:04:32.603Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1b4ae53d-19b4-4d1e-9ea3-61b5d044a56b",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T06:04:32.494Z"
+        }
+      }
+    },
+    {
+      "sequence": 1240,
+      "at": "2026-12-23T06:06:29.794Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1241,
+      "at": "2026-12-23T06:06:30.160Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1242,
+      "at": "2026-12-23T06:06:30.344Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1243,
+      "at": "2026-12-23T06:06:31.095Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "e8c6bd5bca5fcab77d95b3c5e4c2997a661b678e",
+        "submittedBase": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+        "submissionId": "9b5bff9a-a0ec-455c-9f4d-416752c8a46d",
+        "submittedAt": "2026-12-23T06:06:31.095Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "no test file changed",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 259,
+          "files": 4
+        },
+        "steps": [
+          {
+            "taskId": "T096",
+            "commit": "e8c6bd5bca5fcab77d95b3c5e4c2997a661b678e",
+            "at": "2026-12-23T06:06:30.901Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T06:06:30.531Z",
+                "finishedAt": "2026-12-23T06:06:30.746Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T06:06:30.531Z",
+            "finishedAt": "2026-12-23T06:06:30.746Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1244,
+      "at": "2026-12-23T06:06:31.196Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "1b4ae53d-19b4-4d1e-9ea3-61b5d044a56b",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:04:32.494Z",
+          "finishedAt": "2026-12-23T06:06:31.196Z",
+          "error": null,
+          "summary": "T096의 문서 작업을 마쳤고 완료기준 네 개를 `[v]`로 체크했습니다. 변경은 커밋하지 않았고 러너에 넘깁니다.\n\n- `docs/hyper-setup.md`를 영어·한국어로 다시 썼습니다. Node.js와 GUSTA 설치, `gusta hyper` 실행, 소유자만 할 수 있는 단계, 휴대폰 페어링이 주 경로입니다.\n- README와 두 사이트 페이지도 같은 내용으로 짧게 고쳤습니다. 준비가 끝난 서버에서 거절되는 `gusta hyper preview start` 안내는 뺐습니다.\n- 검사: `vibe check --tier task`(spec lint)가 통과했습니다. 빌드와 전체 테스트는 최종 관문 몫입니다.\n\n알아 둘 한계:\n- 안내서는 프로젝트 세션을 T073의 완료기준대로 설명합니다. T073이 이 빌드에 없어, 들어오기 전에는 준비된 서버에서 `start`가 거절됩니다.\n- `gusta hyper --help`와 `gusta agents accounts` 밖의 명령으로는 `npm install`, `sudo`, 인자 없는 `gusta`만 나옵니다.\n- 계정 명령용 `sudo` 줄은 실행해 보지 않았고, 실제 서버에서 해 본 것은 없습니다. 사이트는 브라우저로 보지 않았습니다.\n- 미리보기 도메인을 쓰려면 지금은 소유자가 Cloudflare DNS 모듈이 든 Caddy를 `/usr/local/bin/caddy`에 직접 두어야 합니다(T078의 한계). 안내서에도 그렇게 적었습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1245,
+      "at": "2026-12-23T06:06:33.968Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "aa1174e8-9385-484e-b1bb-03d6a34ec5e6",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "reviewing",
+          "commit": "e8c6bd5bca5fcab77d95b3c5e4c2997a661b678e",
+          "baseCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+          "submissionId": "9b5bff9a-a0ec-455c-9f4d-416752c8a46d",
+          "createdAt": "2026-12-23T06:06:33.968Z"
+        }
+      }
+    },
+    {
+      "sequence": 1246,
+      "at": "2026-12-23T06:06:34.632Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3457542f-c8d8-4bd6-9dd0-b49a12d256b1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:06:34.632Z"
+        }
+      }
+    },
+    {
+      "sequence": 1247,
+      "at": "2026-12-23T06:06:34.740Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3457542f-c8d8-4bd6-9dd0-b49a12d256b1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "running",
+          "startedAt": "2026-12-23T06:06:34.632Z"
+        }
+      }
+    },
+    {
+      "sequence": 1248,
+      "at": "2026-12-23T06:13:16.250Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T096(e8c6bd5b)은 수정이 필요합니다. 한국어 README가 옛 절차 그대로이고, 영어 README는 권한 승인 위치를 잘못 적었습니다. 설치 안내에는 첫 명령의 sudo와 필수 버전 조건이 빠졌습니다. 가이드의 명령 전달과 주요 웹 화면 설명은 코드와 맞았습니다. 코드·help·SSOT를 읽어 대조했고 서버에서 실행하지는 않았으며, 작업자 검증은 lint뿐입니다.",
+        "review": {
+          "id": "aa1174e8-9385-484e-b1bb-03d6a34ec5e6",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T096(e8c6bd5b)은 수정이 필요합니다. 한국어 README가 옛 절차 그대로이고, 영어 README는 권한 승인 위치를 잘못 적었습니다. 설치 안내에는 첫 명령의 sudo와 필수 버전 조건이 빠졌습니다. 가이드의 명령 전달과 주요 웹 화면 설명은 코드와 맞았습니다. 코드·help·SSOT를 읽어 대조했고 서버에서 실행하지는 않았으며, 작업자 검증은 lint뿐입니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "README.ko.md:112,115 (T096)",
+              "message": "한국어 README의 hyper 절이 갱신되지 않았습니다. 112행은 여전히 `gusta hyper preview start`를 실행하라고 합니다. T096 result가 '준비된 서버가 거절한다'며 영어판에서 지운 내용입니다. 115행은 `gusta hyper doctor` 뒤에 프로젝트를 둘 폴더에서 `gusta hyper start`를 실행하라는 옛 절차입니다. 새 서버에서는 첫 실행 전의 start가 거절되고, 루트 폴더는 `/srv/gusta`입니다. README.md와 같은 내용으로 두 곳을 고치고 touches에 README.ko.md를 더하세요. T050에서도 같은 누락이 리뷰에서 지적돼 고쳤습니다."
+            },
+            {
+              "priority": "P2",
+              "where": "README.md:115 (T096)",
+              "message": "\"From the lobby you also approve a project's rights requests\"는 틀린 안내입니다. HYPER-3·HYPER-18과 가이드 본문대로 승인 카드와 세 가지 답은 프로젝트 방에 있습니다. `hyper/src/chat/Chat.tsx`도 방에서만 RightsCards를 그리고, 로비에는 'Open room'이 달린 알림만 옵니다. 권한 승인은 프로젝트 방에서 한다고 고치고, 화면 변경·업그레이드 문장과 분리하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "docs/hyper-setup.md:10, 132 (T096)",
+              "message": "가이드는 Node.js를 시스템 전체에 설치하라고 합니다. 이 경우 전역 폴더가 root 소유라서, root가 아닌 관리자 계정의 `npm install -g @haeram/gusta@latest`는 EACCES로 실패합니다. 안내한 첫 명령이 그대로는 동작하지 않습니다. 두 언어 모두 `sudo npm install -g @haeram/gusta@latest`(root면 sudo 없이)로 적고, `gusta hyper`는 지금처럼 sudo 없이 두세요."
+            },
+            {
+              "priority": "P2",
+              "where": "docs/hyper-setup.md:7, 129 (T096)",
+              "message": "계정 공유 마운트에는 Linux 5.12+와 util-linux 2.39+가 필요합니다(`src/hyper-users.mjs:124,342`, docs/design-notes.md). 가이드만 보고 Debian 12(util-linux 2.38)나 Ubuntu 22.04(2.37)에 설치하면, 첫 실행이 'Project sessions cannot use the signed-in accounts yet'를 보이고 프로젝트 방은 계정을 쓸 수 없습니다. 두 언어의 필요 조건에 이 최소 버전을 넣으세요. ARCH-1에는 이 하한이 없으므로, 지원 범위 결정에 올릴지는 gusta-update-ssot에 넘길 사항입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "배포 순서: docs/hyper-setup.md, README.md, site (T096, T073)",
+              "message": "문서는 T073이 들어온 뒤의 서버를 설명합니다. T073은 현재 소유자 결정을 기다리며 blocked이고, 지금 빌드의 첫 실행은 'Start the server'에서 거절됩니다(T096 result의 limits에도 기록). 작업자 수정 사항은 아닙니다. 코디네이터·소유자는 T073이 들어오기 전에 이 문구를 배포하지 않는 것이 좋습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:112, 234 (T096)",
+              "message": "'실제 서버에서 아직 시험하지 않은 것' 목록에 dev/prod 화면 변경과 업그레이드가 빠졌습니다. T088·T089·T090의 limits에 따르면 실제 unit과 사설망 HTTPS를 돌려 보지 않았습니다. 빠진 채로 두면 시험한 것처럼 읽히므로 목록에 더하는 것을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:114, 236 '직접 설정하기' (T096)",
+              "message": "dev 인스턴스는 `tailscale serve`가 성공해야 뜹니다(`src/hyper-server.mjs:421-424`, 코드로만 확인). 다른 사설망을 직접 설정한 서버에서는 화면 변경과 업그레이드의 dev 확인이 실패합니다. 이 절에 Tailscale이 필요하다고 적고, 코드의 공백은 코디네이터에게 넘기세요."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:85, 99 및 한국어 대응 문장 (T096)",
+              "message": "`gusta hyper domain`과 `gusta hyper memory`는 `gusta` 사용자에게 넘겨지지 않습니다(`src/hyper-cli.mjs`의 LOCAL_COMMANDS). 소유자의 셸에서 실행하면 서버가 '실행 중이 아닙니다'로 실패합니다. 로비가 쓰는 명령이라고 적거나, 계정 명령처럼 sudo 형태를 보여 주세요."
+            }
+          ],
+          "commit": "e8c6bd5bca5fcab77d95b3c5e4c2997a661b678e",
+          "baseCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+          "submissionId": "9b5bff9a-a0ec-455c-9f4d-416752c8a46d",
+          "createdAt": "2026-12-23T06:06:33.968Z",
+          "finishedAt": "2026-12-23T06:13:16.250Z"
+        }
+      }
+    },
+    {
+      "sequence": 1249,
+      "at": "2026-12-23T06:13:16.356Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "3457542f-c8d8-4bd6-9dd0-b49a12d256b1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:06:34.632Z",
+          "finishedAt": "2026-12-23T06:13:16.356Z",
+          "error": null,
+          "summary": "T096(e8c6bd5b)은 수정이 필요합니다. 한국어 README가 옛 절차 그대로이고, 영어 README는 권한 승인 위치를 잘못 적었습니다. 설치 안내에는 첫 명령의 sudo와 필수 버전 조건이 빠졌습니다. 가이드의 명령 전달과 주요 웹 화면 설명은 코드와 맞았습니다. 코드·help·SSOT를 읽어 대조했고 서버에서 실행하지는 않았으며, 작업자 검증은 lint뿐입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1250,
+      "at": "2026-12-23T06:13:16.516Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "aa1174e8-9385-484e-b1bb-03d6a34ec5e6",
+            "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T096(e8c6bd5b)은 수정이 필요합니다. 한국어 README가 옛 절차 그대로이고, 영어 README는 권한 승인 위치를 잘못 적었습니다. 설치 안내에는 첫 명령의 sudo와 필수 버전 조건이 빠졌습니다. 가이드의 명령 전달과 주요 웹 화면 설명은 코드와 맞았습니다. 코드·help·SSOT를 읽어 대조했고 서버에서 실행하지는 않았으며, 작업자 검증은 lint뿐입니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "README.ko.md:112,115 (T096)",
+                "message": "한국어 README의 hyper 절이 갱신되지 않았습니다. 112행은 여전히 `gusta hyper preview start`를 실행하라고 합니다. T096 result가 '준비된 서버가 거절한다'며 영어판에서 지운 내용입니다. 115행은 `gusta hyper doctor` 뒤에 프로젝트를 둘 폴더에서 `gusta hyper start`를 실행하라는 옛 절차입니다. 새 서버에서는 첫 실행 전의 start가 거절되고, 루트 폴더는 `/srv/gusta`입니다. README.md와 같은 내용으로 두 곳을 고치고 touches에 README.ko.md를 더하세요. T050에서도 같은 누락이 리뷰에서 지적돼 고쳤습니다."
+              },
+              {
+                "priority": "P2",
+                "where": "README.md:115 (T096)",
+                "message": "\"From the lobby you also approve a project's rights requests\"는 틀린 안내입니다. HYPER-3·HYPER-18과 가이드 본문대로 승인 카드와 세 가지 답은 프로젝트 방에 있습니다. `hyper/src/chat/Chat.tsx`도 방에서만 RightsCards를 그리고, 로비에는 'Open room'이 달린 알림만 옵니다. 권한 승인은 프로젝트 방에서 한다고 고치고, 화면 변경·업그레이드 문장과 분리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "docs/hyper-setup.md:10, 132 (T096)",
+                "message": "가이드는 Node.js를 시스템 전체에 설치하라고 합니다. 이 경우 전역 폴더가 root 소유라서, root가 아닌 관리자 계정의 `npm install -g @haeram/gusta@latest`는 EACCES로 실패합니다. 안내한 첫 명령이 그대로는 동작하지 않습니다. 두 언어 모두 `sudo npm install -g @haeram/gusta@latest`(root면 sudo 없이)로 적고, `gusta hyper`는 지금처럼 sudo 없이 두세요."
+              },
+              {
+                "priority": "P2",
+                "where": "docs/hyper-setup.md:7, 129 (T096)",
+                "message": "계정 공유 마운트에는 Linux 5.12+와 util-linux 2.39+가 필요합니다(`src/hyper-users.mjs:124,342`, docs/design-notes.md). 가이드만 보고 Debian 12(util-linux 2.38)나 Ubuntu 22.04(2.37)에 설치하면, 첫 실행이 'Project sessions cannot use the signed-in accounts yet'를 보이고 프로젝트 방은 계정을 쓸 수 없습니다. 두 언어의 필요 조건에 이 최소 버전을 넣으세요. ARCH-1에는 이 하한이 없으므로, 지원 범위 결정에 올릴지는 gusta-update-ssot에 넘길 사항입니다."
+              },
+              {
+                "priority": "P3",
+                "where": "배포 순서: docs/hyper-setup.md, README.md, site (T096, T073)",
+                "message": "문서는 T073이 들어온 뒤의 서버를 설명합니다. T073은 현재 소유자 결정을 기다리며 blocked이고, 지금 빌드의 첫 실행은 'Start the server'에서 거절됩니다(T096 result의 limits에도 기록). 작업자 수정 사항은 아닙니다. 코디네이터·소유자는 T073이 들어오기 전에 이 문구를 배포하지 않는 것이 좋습니다."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/hyper-setup.md:112, 234 (T096)",
+                "message": "'실제 서버에서 아직 시험하지 않은 것' 목록에 dev/prod 화면 변경과 업그레이드가 빠졌습니다. T088·T089·T090의 limits에 따르면 실제 unit과 사설망 HTTPS를 돌려 보지 않았습니다. 빠진 채로 두면 시험한 것처럼 읽히므로 목록에 더하는 것을 권합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/hyper-setup.md:114, 236 '직접 설정하기' (T096)",
+                "message": "dev 인스턴스는 `tailscale serve`가 성공해야 뜹니다(`src/hyper-server.mjs:421-424`, 코드로만 확인). 다른 사설망을 직접 설정한 서버에서는 화면 변경과 업그레이드의 dev 확인이 실패합니다. 이 절에 Tailscale이 필요하다고 적고, 코드의 공백은 코디네이터에게 넘기세요."
+              },
+              {
+                "priority": "P3",
+                "where": "docs/hyper-setup.md:85, 99 및 한국어 대응 문장 (T096)",
+                "message": "`gusta hyper domain`과 `gusta hyper memory`는 `gusta` 사용자에게 넘겨지지 않습니다(`src/hyper-cli.mjs`의 LOCAL_COMMANDS). 소유자의 셸에서 실행하면 서버가 '실행 중이 아닙니다'로 실패합니다. 로비가 쓰는 명령이라고 적거나, 계정 명령처럼 sudo 형태를 보여 주세요."
+              }
+            ],
+            "commit": "e8c6bd5bca5fcab77d95b3c5e4c2997a661b678e",
+            "baseCommit": "8bccb573eacd2e9d17861a5fc7690faca89bc19e",
+            "submissionId": "9b5bff9a-a0ec-455c-9f4d-416752c8a46d",
+            "createdAt": "2026-12-23T06:06:33.968Z",
+            "finishedAt": "2026-12-23T06:13:16.250Z",
+            "invalidatedAt": "2026-12-23T06:13:16.516Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1251,
+      "at": "2026-12-23T06:13:16.871Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "34a09399-5123-4936-bf8e-aabe48e7e8ff",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:13:16.871Z"
+        }
+      }
+    },
+    {
+      "sequence": 1252,
+      "at": "2026-12-23T06:13:16.984Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "34a09399-5123-4936-bf8e-aabe48e7e8ff",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T06:13:16.871Z"
+        }
+      }
+    },
+    {
+      "sequence": 1253,
+      "at": "2026-12-23T06:13:45.398Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1254,
+      "at": "2026-12-23T06:13:45.564Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T096: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 1255,
+      "at": "2026-12-23T06:13:45.746Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "34a09399-5123-4936-bf8e-aabe48e7e8ff",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:13:16.871Z",
+          "finishedAt": "2026-12-23T06:13:45.746Z",
+          "error": "T096: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "리뷰 지적 중 작업자 몫을 모두 고쳤습니다. 커밋은 러너에 넘기며, `vibe check --tier task`(spec lint)는 통과했습니다.\n\n- `README.ko.md`의 hyper 절을 영어판과 같게 고치고 touches에 더했습니다.\n- `README.md`의 권한 승인 위치를 프로젝트 방으로 바로잡았습니다.\n- 안내서의 첫 명령은 `sudo npm install -g`(root면 sudo 없이)로 바꿨고, 필요 조건에 Linux 5.12 이상과 util-linux 2.39 이상을 넣었습니다.\n- 시험하지 않은 것 목록에 dev/prod 화면 변경과 업그레이드를 더했습니다.\n- dev 확인에는 Tailscale이 필요하다고 적었습니다.\n- `gusta hyper domain`·`memory`는 로비가 쓰는 명령이라고 고쳤습니다.\n\n코디네이터·소유자에게 넘길 것:\n- T073이 들어오기 전에는 이 문구를 배포하지 마세요. 지금 빌드는 첫 실행이 서버 시작에서 거절됩니다.\n- Tailscale 없이 직접 설정한 사설망에서는 dev 인스턴스가 뜨지 않습니다. 코드의 공백이라 문서에만 적었습니다.\n- Linux·util-linux 최소 버전은 ARCH-1에 없습니다. 지원 범위에 올릴지는 gusta-update-ssot에서 정할 일입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1256,
+      "at": "2026-12-23T06:13:49.771Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.179.0"
+            }
+          ],
+          "startedAt": "2026-12-23T04:42:21.375Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000,
+          "decisionWait": {
+            "startedAt": "2026-12-23T06:13:49.721Z",
+            "deadlineAt": "2026-12-23T06:28:45.232Z",
+            "attempts": [
+              {
+                "attempt": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+                "taskId": "T073",
+                "question": "T066 기록이 런처·폴더 소유권·클론을 `not measured`로 남겨 T073의 중단 조건에 걸립니다. 어떻게 풀까요?",
+                "requestedAt": "2026-12-23T05:57:45.651Z"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "sequence": 1257,
+      "at": "2026-12-23T06:17:15.806Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1258,
+      "at": "2026-12-23T06:17:21.283Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.179.0"
+            }
+          ],
+          "startedAt": "2026-12-23T04:42:21.375Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1259,
+      "at": "2026-12-23T06:17:21.667Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "941cb917-87c2-4736-aa03-5f42f657f4b1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:17:21.666Z"
+        }
+      }
+    },
+    {
+      "sequence": 1260,
+      "at": "2026-12-23T06:17:21.771Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "941cb917-87c2-4736-aa03-5f42f657f4b1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T06:17:21.666Z"
+        }
+      }
+    },
+    {
+      "sequence": 1261,
+      "at": "2026-12-23T06:18:47.222Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1262,
+      "at": "2026-12-23T06:28:49.446Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1263,
+      "at": "2026-12-23T06:28:49.776Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1264,
+      "at": "2026-12-23T06:28:49.920Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1265,
+      "at": "2026-12-23T06:28:50.496Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+        "submittedBase": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+        "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
+        "submittedAt": "2026-12-23T06:28:50.496Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "722 changed lines (limit 300)",
+            "outside touches: docs/design-notes.md src/chat-progress.mjs src/hyper-previews.mjs src/hyper-users.mjs test/chat-progress.test.mjs",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 722,
+          "files": 15
+        },
+        "steps": [
+          {
+            "taskId": "T073",
+            "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+            "at": "2026-12-23T06:28:50.331Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T06:28:50.060Z",
+                "finishedAt": "2026-12-23T06:28:50.227Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T06:28:50.060Z",
+            "finishedAt": "2026-12-23T06:28:50.227Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1266,
+      "at": "2026-12-23T06:28:50.589Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "941cb917-87c2-4736-aa03-5f42f657f4b1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:17:21.666Z",
+          "finishedAt": "2026-12-23T06:28:50.589Z",
+          "error": null,
+          "summary": "T073의 touches 안 구현을 마쳤습니다. 다만 아래 1·2번 파일을 고치기 전에는 두 사용자 서버에서 방 열기와 프로젝트 추가가 되지 않습니다. 이때 서비스 사용자 권한으로 대신 실행하지 않고 거절합니다.\n\n**구현한 것**\n- 방의 조정자는 새 `src/hyper-launch.mjs`를 거쳐 `sudo -n systemd-run --uid=gusta-work` 유닛으로 시작합니다. 환경 값은 0600 파일로만 전달하고, Stop은 그 유닛만 멈춥니다.\n- 클론, 스킬 설치, 실행 상태·중지, 서버가 못 여는 보고서, 미리보기의 Git·환경 읽기·신호는 프로젝트 사용자로 실행합니다.\n- 두 사용자가 없는 Linux에서는 `GUSTA_HYPER_DEV=1`일 때만 방이 열립니다.\n\n**touches 밖에서 필요한 변경** (정확한 내용은 태스크 result에 있습니다)\n1. `src/editor-chat.mjs`, `src/embedded-chat.mjs`: `launcher`를 `cliCoordinator`까지 넘깁니다.\n2. `src/workspace.mjs`: 다른 사용자 소유 폴더의 Git을 프로젝트 사용자로 실행합니다.\n3. `src/hyper-prepare.mjs`: claude와 codex를 프로젝트 사용자에게도 설치합니다.\n4. `test/hyper-notices.test.mjs`, `test/hyper-project-channel.test.mjs`: 환경에 `GUSTA_HYPER_DEV: '1'`을 넣습니다. 그 전까지 전체 테스트는 실패합니다.\n5. 같은 Chat 파일들이 프로젝트 폴더에서 에이전트 도구를 서비스 사용자로 실행합니다. 두 사용자 서버에서는 프로젝트 밖 폴더를 써야 합니다.\n6. 방에서 설정을 저장하면 서비스 사용자가 `spec/SETTINGS.md`에 쓰려 해 실패합니다(코드로만 확인).\n\n**검증**\n- task 검사는 478개 중 472개 통과, 1개 건너뜀, 5개 실패였습니다. 실패 5개는 모두 4번의 두 파일입니다. 제 검사 명령이 종료 코드를 가려 CLI는 ok로 기록했으므로 이 수치는 로그 기준입니다.\n- 그 뒤 고친 부분의 테스트 27개와 spec lint는 통과했습니다.\n- 임시 사본에 1번, 2번(`git` 함수만), 4번을 적용하자 관련 테스트가 통과했습니다. 가짜 `sudo`로 프로젝트 추가, 턴, 진행 표시, Stop도 이어서 동작했습니다.\n\n**한계**\n- acceptance는 지정된 테스트를 기준으로 모두 [v]로 표시했습니다. 첫째 줄(조정자 시작)과 일곱째 줄(모든 Git)은 실제 서버에서는 1·2번을 적용해야 성립합니다.\n- 실제 두 사용자로 실행한 검사는 없습니다. `npm run check`, 빌드, 통합 검사는 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1267,
+      "at": "2026-12-23T06:28:50.941Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c54c8cbd-8efa-409a-94d2-4a8af8e26500",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:28:50.941Z"
+        }
+      }
+    },
+    {
+      "sequence": 1268,
+      "at": "2026-12-23T06:28:51.048Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c54c8cbd-8efa-409a-94d2-4a8af8e26500",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T06:28:50.941Z"
+        }
+      }
+    },
+    {
+      "sequence": 1269,
+      "at": "2026-12-23T06:28:53.116Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "cd5907e8-95c0-4f29-9aba-0efff8bdee3a",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "reviewing",
+          "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+          "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+          "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
+          "createdAt": "2026-12-23T06:28:53.116Z"
+        }
+      }
+    },
+    {
+      "sequence": 1270,
+      "at": "2026-12-23T06:28:53.657Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4b4afa48-e4ae-45fc-8d4a-5f85fdf78e19",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:28:53.657Z"
+        }
+      }
+    },
+    {
+      "sequence": 1271,
+      "at": "2026-12-23T06:28:53.766Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4b4afa48-e4ae-45fc-8d4a-5f85fdf78e19",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T06:28:53.657Z"
+        }
+      }
+    },
+    {
+      "sequence": 1272,
+      "at": "2026-12-23T06:28:58.984Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1273,
+      "at": "2026-12-23T06:28:59.238Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1274,
+      "at": "2026-12-23T06:28:59.406Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1275,
+      "at": "2026-12-23T06:29:00.035Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+        "submissionId": "7b5625c6-cf22-42fc-9bd9-05d3adfdf954",
+        "submittedAt": "2026-12-23T06:29:00.035Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "outside touches: README.ko.md",
+            "no test file changed",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 263,
+          "files": 5
+        },
+        "steps": [
+          {
+            "taskId": "T096",
+            "commit": "2ff5e369620fcc42c7be54a6485f4cdd6dfd373b",
+            "at": "2026-12-23T06:28:59.853Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T06:28:59.547Z",
+                "finishedAt": "2026-12-23T06:28:59.716Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T06:28:59.547Z",
+            "finishedAt": "2026-12-23T06:28:59.716Z"
+          }
+        ],
+        "verifiedCommit": "2ff5e369620fcc42c7be54a6485f4cdd6dfd373b"
+      }
+    },
+    {
+      "sequence": 1276,
+      "at": "2026-12-23T06:29:00.134Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c54c8cbd-8efa-409a-94d2-4a8af8e26500",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:28:50.941Z",
+          "finishedAt": "2026-12-23T06:29:00.134Z",
+          "error": null,
+          "summary": "리뷰 수정분을 다시 제출합니다. 계획 브랜치가 병합돼 T096 touches에 `README.ko.md`가 들어갔고, 수정분은 WIP 커밋에 담겨 작업 트리에 남은 변경이 없습니다. 이번에는 파일을 고치지 않았고 태스크 머리줄도 건드리지 않았습니다. `vibe check --tier task`(spec lint)는 병합 전 같은 수정 내용에서 통과했고, 병합 뒤에는 다시 돌리지 않았습니다.\n\n코디네이터·소유자에게 넘길 것:\n- T073이 들어오기 전에는 이 문구를 배포하지 마세요. 지금 빌드는 첫 실행이 서버 시작에서 거절됩니다.\n- Tailscale 없이 직접 설정한 사설망에서는 dev 인스턴스가 뜨지 않습니다. 코드의 공백이라 문서에만 적었습니다.\n- Linux 5.12·util-linux 2.39 최소 버전은 ARCH-1에 없습니다. 지원 범위에 올릴지는 gusta-update-ssot에서 정할 일입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1277,
+      "at": "2026-12-23T06:29:02.629Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "cbc4f282-d9bc-4a4a-915c-7a078ca93ef9",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "reviewing",
+          "commit": "2ff5e369620fcc42c7be54a6485f4cdd6dfd373b",
+          "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+          "submissionId": "7b5625c6-cf22-42fc-9bd9-05d3adfdf954",
+          "createdAt": "2026-12-23T06:29:02.629Z"
+        }
+      }
+    },
+    {
+      "sequence": 1278,
+      "at": "2026-12-23T06:29:03.167Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "999bee1f-4c7f-4839-89fb-3d696a7167c4",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:29:03.167Z"
+        }
+      }
+    },
+    {
+      "sequence": 1279,
+      "at": "2026-12-23T06:29:03.259Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "999bee1f-4c7f-4839-89fb-3d696a7167c4",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "running",
+          "startedAt": "2026-12-23T06:29:03.167Z"
+        }
+      }
+    },
+    {
+      "sequence": 1280,
+      "at": "2026-12-23T06:30:17.060Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T073 at 30f51cfc: the launcher, environment file, Stop, progress folder hand-over, clone commands and preview signalling follow the recorded launch design, and their unit tests pass. The parts are not connected, so on a real two-user server no project room opens and no project can be added. It fails closed: nothing falls back to administrator rights. The worker states this honestly in the task result and places the remaining changes outside the task's touches. Acceptance 1 and 7 therefore hold only against injected doubles, and acceptance 6 fails at registration. The commit also breaks five existing tests on Linux. I ran nine affected test files with isolated settings: 89 tests, 84 passed, 5 failed. The full suite, integration and E2E were not run, and nothing was run with two real users. Handoff to the coordinator: widen T073's touches to src/editor-chat.mjs, src/embedded-chat.mjs, src/workspace.mjs, src/hyper-prepare.mjs, test/hyper-notices.test.mjs and test/hyper-project-channel.test.mjs, or land those changes in a task that integrates together with this one.",
+        "review": {
+          "id": "cd5907e8-95c0-4f29-9aba-0efff8bdee3a",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T073 at 30f51cfc: the launcher, environment file, Stop, progress folder hand-over, clone commands and preview signalling follow the recorded launch design, and their unit tests pass. The parts are not connected, so on a real two-user server no project room opens and no project can be added. It fails closed: nothing falls back to administrator rights. The worker states this honestly in the task result and places the remaining changes outside the task's touches. Acceptance 1 and 7 therefore hold only against injected doubles, and acceptance 6 fails at registration. The commit also breaks five existing tests on Linux. I ran nine affected test files with isolated settings: 89 tests, 84 passed, 5 failed. The full suite, integration and E2E were not run, and nothing was run with two real users. Handoff to the coordinator: widen T073's touches to src/editor-chat.mjs, src/embedded-chat.mjs, src/workspace.mjs, src/hyper-prepare.mjs, test/hyper-notices.test.mjs and test/hyper-project-channel.test.mjs, or land those changes in a task that integrates together with this one.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-rooms.mjs:255 (T073, acceptance 1) with src/editor-chat.mjs:54,94 and src/embedded-chat.mjs:16,69",
+              "message": "The launcher never reaches the coordinator. The room passes `launcher` to `editorChat`, but `editorChat` does not take that option, `embeddedChat` has no such parameter, and its `open` calls `cliCoordinator` without it. On a two-user server the guard at src/tui-coordinator.mjs:85 then throws 'A project session does not start as gusta.' while the engine opens, so no project room can start. The rooms test misses this because it injects a fake `editorChat` and hands the launcher to `cliCoordinator` itself. Fix: pass `launcher` from `editorChat` through `embeddedChat` to every `cliCoordinator` call, including the one after an account switch. Add a test that goes through the real `editorChat` with a fake spawn and asserts the `systemd-run` command."
+            },
+            {
+              "priority": "P1",
+              "where": "src/hyper-projects.mjs:102,122 (T073, acceptance 6 and 7) with src/workspace.mjs:10 and src/project-registry.mjs:49",
+              "message": "A project cannot be registered on a two-user server. After the clone, `registerProject` calls `inspectWorkspace`, which runs Git in the project as the service user. The folder belongs to gusta-work, so Git refuses with 'detected dubious ownership' and `add` discards the good clone. `inspectWorkspace` rethrows that error, which I reproduced with GIT_TEST_ASSUME_DIFFERENT_OWNER=1. `editorChat` calls `inspectWorkspace` too, so opening a room fails the same way even once the launcher is wired. This also breaks the rule that every Git command inside a project runs as the project user. The projects test passes only because both users are the same account there. Fix: run the Git calls of src/workspace.mjs (`git` and `gitInput`) through the project user when the folder belongs to that user, without a safe.directory entry. Cover `add` and room opening with a case where Git run as the server is refused."
+            },
+            {
+              "priority": "P2",
+              "where": "test/hyper-notices.test.mjs, test/hyper-project-channel.test.mjs:58 (T073, regression)",
+              "message": "Five existing tests now fail on Linux with 'No project session starts: it needs the server's own users gusta and gusta-work'. In hyper-notices they are the rejected sign-in, usage limit and run limit tests. In hyper-project-channel they are 'a session announces its previews and account changes with its project token alone' and 'a project token opens no route that hands over a request...'. Reproduce with `node --test --import ./test/helpers/hermetic-env.mjs` on the two files. The refusal itself is right under ARCH-18, but the fixtures open rooms without declaring a development run, so `npm run check` and CI cannot pass. The batch verify command runs only changed test files, so it will not show this. Fix: set GUSTA_HYPER_DEV=1 in the env of those two fixtures and rerun both files."
+            },
+            {
+              "priority": "P2",
+              "where": "src/embedded-chat.mjs:22 and src/editor-chat.mjs `models`/`setup` (T073, ARCH-18)",
+              "message": "Must be settled together with the wiring fix. Once a room opens on a two-user server, `accountSignIn({ cwd: root })`, `agentCatalog({ targetRoot: root })` and `readSetup({ root })` start claude or codex as the service user inside the project's folder. The service user has passwordless administrator rights, and the project's text and tool settings are untrusted. The worker lists this as limit 5 and did not check whether a tool then applies project settings; I did not check it either. This commit also satisfies the `projectLauncher` check in `serveRefusal`, which until now stopped such a server from starting. Fix: for rooms with a launcher, run these probes in a folder outside the project or as the project user, and assert the cwd or user in a test."
+            },
+            {
+              "priority": "P2",
+              "where": "src/hyper-prepare.mjs:12-13 (T073 limit 3, acceptance 1)",
+              "message": "The project user has no agent tool to run. claude and codex are installed with `--prefix \"$HOME/.local\"` in the service user's home, which src/hyper-users.mjs sets to mode 0700. The session's PATH holds the server's runtime folder, the project user's own ~/.local/bin and the system folders. After the two P1 fixes, every first turn on a freshly prepared server would therefore exit 127 and report that the CLI was not found. Fix: install the shared-sign-in tools for the project user as well, or in a root-owned location both users can run. If the first-run task owns this, assign it there and integrate it before rooms are enabled."
+            }
+          ],
+          "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+          "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+          "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
+          "createdAt": "2026-12-23T06:28:53.116Z",
+          "finishedAt": "2026-12-23T06:30:17.060Z"
+        }
+      }
+    },
+    {
+      "sequence": 1281,
+      "at": "2026-12-23T06:30:17.153Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "4b4afa48-e4ae-45fc-8d4a-5f85fdf78e19",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:28:53.657Z",
+          "finishedAt": "2026-12-23T06:30:17.153Z",
+          "error": null,
+          "summary": "T073 at 30f51cfc: the launcher, environment file, Stop, progress folder hand-over, clone commands and preview signalling follow the recorded launch design, and their unit tests pass. The parts are not connected, so on a real two-user server no project room opens and no project can be added. It fails closed: nothing falls back to administrator rights. The worker states this honestly in the task result and places the remaining changes outside the task's touches. Acceptance 1 and 7 therefore hold only against injected doubles, and acceptance 6 fails at registration. The commit also breaks five existing tests on Linux. I ran nine affected test files with isolated settings: 89 tests, 84 passed, 5 failed. The full suite, integration and E2E were not run, and nothing was run with two real users. Handoff to the coordinator: widen T073's touches to src/editor-chat.mjs, src/embedded-chat.mjs, src/workspace.mjs, src/hyper-prepare.mjs, test/hyper-notices.test.mjs and test/hyper-project-channel.test.mjs, or land those changes in a task that integrates together with this one."
+        }
+      }
+    },
+    {
+      "sequence": 1282,
+      "at": "2026-12-23T06:30:17.301Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "cd5907e8-95c0-4f29-9aba-0efff8bdee3a",
+            "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T073 at 30f51cfc: the launcher, environment file, Stop, progress folder hand-over, clone commands and preview signalling follow the recorded launch design, and their unit tests pass. The parts are not connected, so on a real two-user server no project room opens and no project can be added. It fails closed: nothing falls back to administrator rights. The worker states this honestly in the task result and places the remaining changes outside the task's touches. Acceptance 1 and 7 therefore hold only against injected doubles, and acceptance 6 fails at registration. The commit also breaks five existing tests on Linux. I ran nine affected test files with isolated settings: 89 tests, 84 passed, 5 failed. The full suite, integration and E2E were not run, and nothing was run with two real users. Handoff to the coordinator: widen T073's touches to src/editor-chat.mjs, src/embedded-chat.mjs, src/workspace.mjs, src/hyper-prepare.mjs, test/hyper-notices.test.mjs and test/hyper-project-channel.test.mjs, or land those changes in a task that integrates together with this one.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-rooms.mjs:255 (T073, acceptance 1) with src/editor-chat.mjs:54,94 and src/embedded-chat.mjs:16,69",
+                "message": "The launcher never reaches the coordinator. The room passes `launcher` to `editorChat`, but `editorChat` does not take that option, `embeddedChat` has no such parameter, and its `open` calls `cliCoordinator` without it. On a two-user server the guard at src/tui-coordinator.mjs:85 then throws 'A project session does not start as gusta.' while the engine opens, so no project room can start. The rooms test misses this because it injects a fake `editorChat` and hands the launcher to `cliCoordinator` itself. Fix: pass `launcher` from `editorChat` through `embeddedChat` to every `cliCoordinator` call, including the one after an account switch. Add a test that goes through the real `editorChat` with a fake spawn and asserts the `systemd-run` command."
+              },
+              {
+                "priority": "P1",
+                "where": "src/hyper-projects.mjs:102,122 (T073, acceptance 6 and 7) with src/workspace.mjs:10 and src/project-registry.mjs:49",
+                "message": "A project cannot be registered on a two-user server. After the clone, `registerProject` calls `inspectWorkspace`, which runs Git in the project as the service user. The folder belongs to gusta-work, so Git refuses with 'detected dubious ownership' and `add` discards the good clone. `inspectWorkspace` rethrows that error, which I reproduced with GIT_TEST_ASSUME_DIFFERENT_OWNER=1. `editorChat` calls `inspectWorkspace` too, so opening a room fails the same way even once the launcher is wired. This also breaks the rule that every Git command inside a project runs as the project user. The projects test passes only because both users are the same account there. Fix: run the Git calls of src/workspace.mjs (`git` and `gitInput`) through the project user when the folder belongs to that user, without a safe.directory entry. Cover `add` and room opening with a case where Git run as the server is refused."
+              },
+              {
+                "priority": "P2",
+                "where": "test/hyper-notices.test.mjs, test/hyper-project-channel.test.mjs:58 (T073, regression)",
+                "message": "Five existing tests now fail on Linux with 'No project session starts: it needs the server's own users gusta and gusta-work'. In hyper-notices they are the rejected sign-in, usage limit and run limit tests. In hyper-project-channel they are 'a session announces its previews and account changes with its project token alone' and 'a project token opens no route that hands over a request...'. Reproduce with `node --test --import ./test/helpers/hermetic-env.mjs` on the two files. The refusal itself is right under ARCH-18, but the fixtures open rooms without declaring a development run, so `npm run check` and CI cannot pass. The batch verify command runs only changed test files, so it will not show this. Fix: set GUSTA_HYPER_DEV=1 in the env of those two fixtures and rerun both files."
+              },
+              {
+                "priority": "P2",
+                "where": "src/embedded-chat.mjs:22 and src/editor-chat.mjs `models`/`setup` (T073, ARCH-18)",
+                "message": "Must be settled together with the wiring fix. Once a room opens on a two-user server, `accountSignIn({ cwd: root })`, `agentCatalog({ targetRoot: root })` and `readSetup({ root })` start claude or codex as the service user inside the project's folder. The service user has passwordless administrator rights, and the project's text and tool settings are untrusted. The worker lists this as limit 5 and did not check whether a tool then applies project settings; I did not check it either. This commit also satisfies the `projectLauncher` check in `serveRefusal`, which until now stopped such a server from starting. Fix: for rooms with a launcher, run these probes in a folder outside the project or as the project user, and assert the cwd or user in a test."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-prepare.mjs:12-13 (T073 limit 3, acceptance 1)",
+                "message": "The project user has no agent tool to run. claude and codex are installed with `--prefix \"$HOME/.local\"` in the service user's home, which src/hyper-users.mjs sets to mode 0700. The session's PATH holds the server's runtime folder, the project user's own ~/.local/bin and the system folders. After the two P1 fixes, every first turn on a freshly prepared server would therefore exit 127 and report that the CLI was not found. Fix: install the shared-sign-in tools for the project user as well, or in a root-owned location both users can run. If the first-run task owns this, assign it there and integrate it before rooms are enabled."
+              }
+            ],
+            "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+            "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+            "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
+            "createdAt": "2026-12-23T06:28:53.116Z",
+            "finishedAt": "2026-12-23T06:30:17.060Z",
+            "invalidatedAt": "2026-12-23T06:30:17.301Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1283,
+      "at": "2026-12-23T06:30:17.618Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "63d6def6-e5ef-4c7e-9ac0-262ebaf216ed",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:30:17.618Z"
+        }
+      }
+    },
+    {
+      "sequence": 1284,
+      "at": "2026-12-23T06:30:17.734Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "63d6def6-e5ef-4c7e-9ac0-262ebaf216ed",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T06:30:17.618Z"
+        }
+      }
+    },
+    {
+      "sequence": 1285,
+      "at": "2026-12-23T06:33:43.849Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 리뷰 지적 1~4를 고치려면 T073의 touches 밖 파일을 바꿔야 합니다. T073의 touches를 넓힐까요, 아니면 함께 통합되는 별도 태스크로 나눌까요?"
+      }
+    },
+    {
+      "sequence": 1286,
+      "at": "2026-12-23T06:33:43.937Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "63d6def6-e5ef-4c7e-9ac0-262ebaf216ed",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:30:17.618Z",
+          "finishedAt": "2026-12-23T06:33:43.937Z",
+          "error": null,
+          "summary": "리뷰 지적 5건 중 1건은 고쳤고, 4건은 touches 밖 파일을 고쳐야 해서 멈췄습니다. touches는 아직 넓어지지 않았고, 리뷰도 확대를 조정자에게 넘겼습니다. 그 파일들은 작업 사본에서 건드리지 않았습니다.\n\n**고친 것 (지적 5)**\n- 방을 열 때 프로젝트 사용자에게 에이전트 도구가 없으면 그 사용자의 `~/.local`에 설치합니다. 실패하면 이유를 방에 알립니다. `src/hyper-prepare.mjs`는 고칠 필요가 없습니다.\n\n**남은 4건 (패치로 준비함)**\n- 지적 1: `launcher`를 `editorChat`에서 모든 `cliCoordinator` 호출까지 넘깁니다. 실제 `editorChat`을 거치는 테스트를 더했습니다.\n- 지적 2: Git이 소유자 문제로 거절하면 `git`과 `gitInput`이 같은 명령을 프로젝트 사용자로 다시 실행합니다. `safe.directory`는 쓰지 않습니다.\n- 지적 3: 두 테스트 파일의 환경에 `GUSTA_HYPER_DEV`를 선언합니다.\n- 지적 4: 로그인·모델·설정 확인용 도구를 프로젝트 폴더가 아닌 서버 상태 폴더에서 실행합니다.\n\n패치는 `/tmp/claude-2378/s/511392745221/scratchpad/T073-outside-touches.patch`에 있고, 현재 작업 사본에 그대로 적용됩니다(`git apply --check` 확인). 임시 폴더라 사라질 수 있지만, 필요한 변경 내용은 태스크 result에도 적었습니다.\n\n**검증**\n- 작업 사본: spec lint와 관련 테스트 80개가 모두 통과했습니다.\n- 패치를 적용한 임시 사본: 512개 중 511개 통과, 1개 건너뜀입니다. 지적 3의 두 테스트 파일도 통과했습니다.\n- 작업 사본에서는 패치 전까지 지적 3의 테스트 5개와 전체 테스트가 계속 실패합니다.\n\n**한계**\n- acceptance 1·6·7번은 실제 서버에서 아직 성립하지 않아 체크를 풀었습니다.\n- 실제 두 사용자로 실행한 검사는 없고, 프로젝트 사용자로 도구를 설치하는 것도 실제로 해 보지 않았습니다.\n- 방에서 설정을 저장하면 `spec/SETTINGS.md`에 쓰지 못하는 문제는 남아 있습니다(코드로만 확인).\n- `npm run check`, 빌드, 통합 검사는 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1287,
+      "at": "2026-12-23T06:34:46.473Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1288,
+      "at": "2026-12-23T06:34:47.708Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "07cf5899-e0b5-4c7f-b96d-b39e31f48579",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:34:47.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 1289,
+      "at": "2026-12-23T06:34:47.810Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "07cf5899-e0b5-4c7f-b96d-b39e31f48579",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T06:34:47.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 1290,
+      "at": "2026-12-23T06:35:28.188Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "cbc4f282-d9bc-4a4a-915c-7a078ca93ef9",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T096(커밋 2ff5e369, base 66efc95c)을 승인합니다.\n\n- **이전 리뷰 반영:** P2 네 건(한국어 README, 권한 승인 위치, `sudo` 설치, Linux·util-linux 최소 버전)이 모두 고쳐졌습니다. 직접 설정의 Tailscale 조건, 미시험 목록, `domain`·`memory`의 실행 사용자도 반영됐습니다.\n- **대조 결과:** 가이드의 `gusta hyper`·계정 명령은 도움말과 맞습니다. 첫 실행, 서비스 명령, 웹 화면 설명에서도 주요 경로를 막는 오류는 찾지 못했습니다. 네 완료기준을 충족합니다.\n- **확인 범위:** 코드·SSOT를 읽기 전용으로 대조했고 `gusta lint`를 다시 실행해 통과했습니다. 서버 실행, 사이트 브라우저 확인, 전체 검사는 하지 않았습니다.\n\n남은 P3 네 건은 통합을 막지 않습니다. 다만 T073이 들어오기 전에는 이 문구를 배포하지 않는 것이 좋습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "배포 순서: docs/hyper-setup.md, README.md, README.ko.md, site (T096, T073)",
+              "message": "문서는 T073이 들어온 뒤의 서버를 설명합니다. 이 커밋의 빌드에는 `src/hyper-launch.mjs`가 없어 첫 실행이 '서버 시작'에서 거절됩니다. 작업자 result의 limits에도 적혀 있으며 작업자가 고칠 사항은 아닙니다. 코디네이터·소유자는 T073이 통합되기 전에는 문서와 사이트를 배포하지 않는 것이 좋습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:45-51, 167-173 '누가 무엇을 가지는가' (T096)",
+              "message": "에이전트 로그인 공유가 빠져 있습니다. `gusta-work`는 공유 마운트로 claude·codex 로그인 파일을 읽을 수 있고, 프로젝트 코드와 공개 미리보기 서버도 그 사용자로 실행됩니다(ARCH-18, `src/hyper-users.mjs`의 SHARE_SCRIPT). 계정 절의 '서버의 계정은 `gusta` 사용자의 것' 문장만 보면 분리된 것처럼 읽힐 수 있습니다. 두 언어의 목록에 이 사실을 한 줄 더하기를 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:41, 163 (T096, T073)",
+              "message": "'프로젝트 폴더에서 `gusta hyper preview list`·`stop`'은 T073 뒤에는 소유자 계정으로 하기 어렵습니다. 설계대로면 프로젝트 폴더는 `gusta-work:gusta` 2750이라(docs/design-notes.md) 소유자가 들어갈 수 없습니다. 이미 있는 옵션 `--target /srv/gusta/<name>`을 적거나 프로젝트 방에 닫아 달라고 하라고 안내하면 됩니다. 실제 서버에서는 확인하지 않았으니 T073 통합 뒤 확인하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/hyper-setup.md:114-121, 236-243 '직접 설정하기' (T096)",
+              "message": "다른 사설망을 쓸 때 언제 설정하는지가 없습니다. 본문 순서대로 `gusta hyper`를 실행하면 첫 실행이 Tailscale을 설치하고 '사설망 연결'에서 승인을 기다립니다(`src/hyper-first-run.mjs`의 prepareStep·networkStep, 코드로만 확인). 그때 Ctrl-C로 멈추고 `hyper-hosts`를 설정한 뒤 `gusta hyper`를 다시 실행해 '아니요, 네트워크를 그대로 둡니다'를 고르라고 적기를 권합니다."
+            }
+          ],
+          "commit": "2ff5e369620fcc42c7be54a6485f4cdd6dfd373b",
+          "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+          "submissionId": "7b5625c6-cf22-42fc-9bd9-05d3adfdf954",
+          "createdAt": "2026-12-23T06:29:02.629Z",
+          "finishedAt": "2026-12-23T06:35:28.188Z"
+        }
+      }
+    },
+    {
+      "sequence": 1291,
+      "at": "2026-12-23T06:35:28.281Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "999bee1f-4c7f-4839-89fb-3d696a7167c4",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "haiku",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:29:03.167Z",
+          "finishedAt": "2026-12-23T06:35:28.281Z",
+          "error": null,
+          "summary": "T096(커밋 2ff5e369, base 66efc95c)을 승인합니다.\n\n- **이전 리뷰 반영:** P2 네 건(한국어 README, 권한 승인 위치, `sudo` 설치, Linux·util-linux 최소 버전)이 모두 고쳐졌습니다. 직접 설정의 Tailscale 조건, 미시험 목록, `domain`·`memory`의 실행 사용자도 반영됐습니다.\n- **대조 결과:** 가이드의 `gusta hyper`·계정 명령은 도움말과 맞습니다. 첫 실행, 서비스 명령, 웹 화면 설명에서도 주요 경로를 막는 오류는 찾지 못했습니다. 네 완료기준을 충족합니다.\n- **확인 범위:** 코드·SSOT를 읽기 전용으로 대조했고 `gusta lint`를 다시 실행해 통과했습니다. 서버 실행, 사이트 브라우저 확인, 전체 검사는 하지 않았습니다.\n\n남은 P3 네 건은 통합을 막지 않습니다. 다만 T073이 들어오기 전에는 이 문구를 배포하지 않는 것이 좋습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1292,
+      "at": "2026-12-23T06:35:28.461Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
