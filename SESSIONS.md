@@ -76,6 +76,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-18 T057 T073: 전용 사용자가 없는 Linux에서 일반 계정의 gusta hyper serve → 기본은 거절하고 gusta hyper를 안내한다. GUSTA_HYPER_DEV=1로 개발 실행임을 밝힌 경우에만 그 계정 권한으로 시작하고, root는 어느 경우에도 거절한다 (alt: 지금처럼 시작 / 관리자 권한이 있는 계정만 거절). 보안에 닿는 선택이다: 소유자가 정한 프로젝트 세션은 권한이 없다는 규칙을 따라 더 좁은 쪽을 골랐다. ARCH r12
 - 261223 suggest T058: T054 실측: ANTHROPIC_API_KEY·CLAUDE_CODE_OAUTH_TOKEN이 있으면 claude는 프로필의 로그인 대신 그 값을 쓰고 식별자를 보고하지 않는데 accountEnvironment는 라벨 계정에서 두 변수를 지우지 않는다. 라벨 계정의 실행 환경에서 두 변수를 지우기를 추천 (docs/design-notes.md claude note 4)
 - 261223 suggest T058: T101 실측: codex는 CODEX_ACCESS_TOKEN이 있으면 프로필의 로그인을 무시하고, CODEX_API_KEY는 빈 프로필의 codex exec가 그 값을 쓴다. accountEnvironment는 라벨 계정에서 두 변수를 지우지 않는다. 라벨 계정의 실행 환경에서 두 변수를 지우기를 추천 (docs/design-notes.md codex note 4)
+- 261223 decided T084: T084 removeAddition: an addition's file that another entry still lists is kept whole and returned in kept; only files no other entry lists are deleted. Alternatives: per-token ownership in theme.json (worker's recommendation), exclusive file ownership, refusing removal of a sharing addition. Chosen as the smallest rule that never loses another addition's values at alpha.
 
 ## unlanded
 | id | tag | branch | commit | at |
