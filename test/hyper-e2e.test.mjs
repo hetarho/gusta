@@ -374,7 +374,7 @@ test('a rejected sign-in is one notice for its account, wherever it is met, unti
   const rejections = () => journal.since(0, ['system']).filter(({ kind, data }) => kind === 'accounts' && data.signIn).length
   const signIns = async () => (await services.notices.list()).filter(({ data }) => data.kind === 'sign-in').map(({ data }) => [data.project?.id ?? null, data.summary])
   const room = () => call('POST', `/api/rooms/${id}/frame`, { type: 'send', text: 'hello' })
-  const told = [id, 'claude: default — sign in on the server']
+  const told = [id, 'claude: default — sign in again from the accounts view']
 
   assert.equal((await room()).status, 200)
   assert.equal((await call('POST', '/api/lobby/frame', { type: 'send', text: 'hello' })).status, 204)
