@@ -79,6 +79,7 @@ gusta-kind: sessions
 - 261223 decided T074: T074 owner decision 261223: the owner signs in once per account and only the sign-in is shared between the service user and the project user (id-mapped mount, option 1 of the T067 record); settings, hooks and history stay per user. agy cannot keep its sign-in apart yet, so it serves the lobby only on a two-user server (coordinator's reading of the owner's rules). ARCH-18 wording follows at the end of the run.
 - 261223 decided T088: T088 compatibility of a prod and a dev of different versions is one protocol number: dev reads prod only when it supports prod's number and refuses an unknown one before any read. Alternative: versioned schemas per HTTP answer and SSE event. Chosen as the smallest rule that refuses safely at alpha.
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
+- 261223 decided T096: T096 no longer waits for T073 and T075: the guide is written beside them from their task files, to finish the run sooner. Alternative: keep the guide last.
 
 ## unlanded
 | id | tag | branch | commit | at |
