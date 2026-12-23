@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, linkSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { HYPER_USERS, asProjectUser, asServiceUser, ensureUsers, handToServiceUser, servicePath, serveRefusal } from '../src/hyper-users.mjs'
@@ -45,7 +45,6 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (command === 'getent') return state.users.has(last) ? ok(`${last}:x:${ids[last]}:${ids[last]}:Someone:/home/${last}:/bin/bash\n`) : no('', 2)
     if (command === 'useradd') state.users.add(last)
     if (command === 'chmod') state.modes[last] = '41c0'
-    if (command === 'stat' && args[1].endsWith('%n')) return ok(args.slice(2).filter(at).map(file => `${at(file)} ${file}`).join('\n'))
     if (command === 'stat') { const found = args.slice(2).map(at); return found.includes(undefined) ? no('No such file') : ok(`${found.join('\n')}\n`) }
     if (command === 'find') return ok(open)
     if (command === 'cat' && last.startsWith('/etc/gusta-hyper/')) { const name = last.split('/').at(-1); return state.records.has(name) ? ok(`${ids[name]}\n`) : no() }
@@ -180,47 +179,65 @@ test('a private root folder of the service user is opened and a copy that cannot
 })
 
 test('the copy script replaces the copy only from a source that the project user cannot change', async t => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'gusta-copy-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = mkdtempSync(path.join(tmpdir(), 'gusta-copy-')), umask = process.umask(0o022)
+  t.after(() => { process.umask(umask); rmSync(dir, { recursive: true, force: true }) })
   const from = path.join(dir, '.nvm', 'package'), copy = path.join(dir, 'copy'), node = path.join(dir, 'fake node'), tools = path.join(dir, 'tools')
   for (const folder of [tools, path.join(from, 'bin'), path.join(from, 'hyper', 'dist')]) mkdirSync(folder, { recursive: true })
-  for (const file of ['bin/gusta.mjs', 'hyper/dist/index.html', 'bin/.env']) { writeFileSync(path.join(from, file), ''); chmodSync(path.join(from, file), 0o644) }
+  const cli = path.join(from, 'bin', 'gusta.mjs')
+  for (const file of ['bin/gusta.mjs', 'hyper/dist/index.html', 'bin/.env', 'bin/notes.txt']) { writeFileSync(path.join(from, file), ''); chmodSync(path.join(from, file), 0o644) }
   const executable = (file, text) => { writeFileSync(file, `#!/bin/sh\n${text}\n`); chmodSync(file, 0o700) }
   executable(node, 'echo "$@"')
-  // Only root may give files to root or become another user.
-  executable(path.join(tools, 'chown'), '')
-  const probed = answer => executable(path.join(tools, 'runuser'), answer)
+  // Only root may give files away. The accounts do not exist here, so `id` answers for them.
+  executable(path.join(tools, 'chown'), 'echo "$2" >> "' + dir + '/owners"')
+  const accounts = (uid, gid) => executable(path.join(tools, 'id'), `case "$1 $2" in "-u gusta-work") echo ${uid};; "-G gusta-work") echo ${gid};; *) echo 990;; esac`)
+  // Notes what is checked and leaves out the folders above this test, such as a temporary folder that everyone may write.
+  executable(path.join(tools, 'find'), `for a; do shift; echo "$a" >> "${dir}/checked"; case "${dir}" in "$a"/*) ;; *) set -- "$@" "$a";; esac; done; exec /usr/bin/find "$@"`)
   const m = machine()
   await ensureUsers({ ...m, uid: 0 })
-  const [flag, script, name, , , launcher, , probe] = m.state.copyArgs.map(arg => arg.replaceAll('/opt/gusta-hyper', copy))
-  const make = version => execFileSync('sh', [flag, script, name, node, from, launcher, version, probe, 'bin', 'hyper/dist', 'absent'], { env: { ...process.env, PATH: `${tools}:${process.env.PATH}` }, stdio: 'pipe' })
-  // Root names every file and folder for the probe, whatever the project user may list.
-  probed(`cat > "${dir}/list"; echo checked`)
+  const [flag, script, name, , , launcher] = m.state.copyArgs.map(arg => arg.replaceAll('/opt/gusta-hyper', copy))
+  const make = version => execFileSync('sh', [flag, script, name, node, from, launcher, version, 'bin', 'hyper/dist', 'absent'], { env: { ...process.env, PATH: `${tools}:${process.env.PATH}` }, stdio: 'pipe' })
+  const { uid, gid } = statSync(cli)
+  accounts(uid + 1, gid + 1)
   // Folders of someone else beside the copy stay.
   for (const suffix of ['new', 'old']) mkdirSync(`${copy}.${suffix}`)
   for (const version of ['one', 'two']) make(version)
-  const listed = readFileSync(path.join(dir, 'list'), 'utf8').split('\0')
-  for (const file of ['/', dir, node, from, `${from}/hyper`, `${from}/bin`, `${from}/bin/gusta.mjs`, `${from}/hyper/dist/index.html`]) assert.ok(listed.includes(file), file)
+  const checked = readFileSync(path.join(dir, 'checked'), 'utf8').split('\n')
+  for (const file of ['/', dir, node, from, `${from}/hyper`, `${from}/bin`, cli, `${from}/hyper/dist/index.html`]) assert.ok(checked.includes(file), file)
   assert.equal(execFileSync(path.join(copy, 'bin', 'gusta'), ['hyper', 'a b'], { encoding: 'utf8' }), `${copy}/gusta/bin/gusta.mjs hyper a b\n`)
-  assert.deepEqual([readdirSync(path.join(copy, 'gusta')).sort(), readdirSync(path.join(copy, 'gusta', 'bin'))], [['bin', 'hyper'], ['gusta.mjs']])
-  assert.equal(execFileSync('find', [copy, '-perm', '/022', '-o', '!', '-perm', '-044'], { encoding: 'utf8' }), '')
+  assert.deepEqual([readdirSync(path.join(copy, 'gusta')).sort(), readdirSync(path.join(copy, 'gusta', 'bin')).sort()], [['bin', 'hyper'], ['gusta.mjs', 'notes.txt']])
+  // A file nobody else could reach where it was installed is open to the service user's group alone.
+  assert.equal(execFileSync('find', [path.join(copy, 'gusta'), '-perm', '/027'], { encoding: 'utf8' }), '')
+  assert.equal(statSync(path.join(copy, 'gusta', 'bin', 'notes.txt')).mode & 0o777, 0o640)
+  assert.match(readFileSync(path.join(dir, 'owners'), 'utf8'), /^0:0\n0:990\n/)
+  assert.deepEqual([copy, path.join(copy, 'bin'), path.join(copy, 'version')].map(file => statSync(file).mode & 0o777), [0o755, 0o755, 0o644])
 
-  // The probe runs here as the user who owns the source, so it finds something to change.
-  probed('shift 3; exec "$@"')
-  assert.throws(() => make('three'), /gusta-work can change the installed Node\.js or GUSTA: .*fake node/s)
-  probed('exit 1')
-  assert.throws(() => make('three'), /could not be checked for/)
-  probed('echo checked')
-  chmodSync(path.join(from, 'bin', 'gusta.mjs'), 0o600)
-  assert.throws(() => make('three'), /Others may not read .*bin\/gusta\.mjs/)
-  chmodSync(path.join(from, 'bin', 'gusta.mjs'), 0o644)
+  const refused = text => { assert.throws(() => make('three'), text); assert.equal(readFileSync(path.join(copy, 'version'), 'utf8'), 'two\n') }
+  accounts(uid, gid + 1)
+  refused(/gusta-work can change the installed Node\.js or GUSTA: .*fake node/)
+  accounts(uid + 1, gid + 1)
+  // A closed folder above it does not help: the same file may have another name elsewhere.
+  linkSync(cli, path.join(dir, 'other name'))
+  chmodSync(path.join(dir, '.nvm'), 0o700)
+  chmodSync(cli, 0o646)
+  refused(/gusta-work can change .*bin\/gusta\.mjs/)
+  chmodSync(cli, 0o664)
+  make('two')
+  accounts(uid + 1, `${gid + 1} ${gid}`)
+  refused(/gusta-work can change .*bin\/gusta\.mjs/)
+  accounts(uid + 1, gid + 1)
+  // `ls` marks an access list, which may name the project user.
+  executable(path.join(tools, 'ls'), 'shift; for file; do echo "-rw-rw-r--+ 1 owner owner 0 $file"; done')
+  refused(/gusta-work can change .*-rw-rw-r--\+/)
+  rmSync(path.join(tools, 'ls'))
+  executable(path.join(tools, 'xargs'), 'exit 123')
+  refused(/Could not check who can change/)
+  rmSync(path.join(tools, 'xargs'))
   symlinkSync(node, path.join(from, 'bin', 'secret'))
-  assert.throws(() => make('three'), /contains a link: .*secret/)
+  refused(/contains a link: .*secret/)
   rmSync(path.join(from, 'bin', 'secret'))
   executable(path.join(tools, 'mv'), 'case "$2" in */new) exit 1;; esac; PATH=/usr/bin:/bin exec mv "$@"')
-  assert.throws(() => make('three'), /Could not put the new copy in place/)
-  assert.equal(readFileSync(path.join(copy, 'version'), 'utf8'), 'two\n')
-  assert.deepEqual(readdirSync(dir).sort(), ['.nvm', 'copy', 'copy.new', 'copy.old', 'fake node', 'list', 'tools'])
+  refused(/Could not put the new copy in place/)
+  assert.deepEqual(readdirSync(dir).filter(name => name.startsWith('copy')), ['copy', 'copy.new', 'copy.old'])
 })
 
 test('another build of the same version replaces the copy', async () => {
@@ -259,7 +276,7 @@ test('a private file of the caller reaches the service user through a pipe', asy
 })
 
 test('commands run as the other user with that user\'s home and none of the caller\'s settings', async () => {
-  const { call } = machine({ users: ['gusta', 'gusta-work'] })
+  const { call } = machine({ users: ['gusta', 'gusta-work'] }), fs = folders({ '/usr': [0, 0o755], '/usr/bin': [0, 0o755], '/home': [0, 0o755], '/home/gusta': [990, 0o700] })
   const argv = ['gh', 'auth', 'status']
   // runuser and sudo -H both set HOME to the target user's home.
   const root = await asProjectUser(argv, { call, uid: 0 })
@@ -270,14 +287,51 @@ test('commands run as the other user with that user\'s home and none of the call
   assert.deepEqual(await asProjectUser(argv, { call, uid: 1000, interactive: true }), ['sudo', '-H', '-u', 'gusta-work', '--', ...argv])
   assert.equal(await asProjectUser(argv, { call: machine().call, uid: 0 }), null)
 
-  const servicePATH = 'PATH=/opt/gusta-hyper/bin:/home/gusta/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin'
-  const service = await asServiceUser(['node', 'cli'], { call, uid: 0 })
+  const servicePATH = `PATH=${await servicePath({ uid: 990, home: '/home/gusta' }, { call, fs })}`
+  const service = await asServiceUser(['node', 'cli'], { call, fs, uid: 0 })
   assert.deepEqual([service[2], ...service.slice(-4)], ['gusta', 'XDG_RUNTIME_DIR=/run/user/990', servicePATH, 'node', 'cli'])
-  assert.deepEqual(await asServiceUser(['node'], { call, uid: 1000 }), ['sudo', '-n', '-H', '-u', 'gusta', '--', 'env', 'XDG_RUNTIME_DIR=/run/user/990', servicePATH, 'node'])
+  assert.deepEqual(await asServiceUser(['node'], { call, fs, uid: 1000 }), ['sudo', '-n', '-H', '-u', 'gusta', '--', 'env', 'XDG_RUNTIME_DIR=/run/user/990', servicePATH, 'node'])
   assert.deepEqual(await asServiceUser(['node'], { call, uid: 990 }), ['node'])
-  // A folder that someone else can change, itself or from above, is not on the PATH.
-  for (const [paths, expected] of [
-    [{ '/usr/local/bin': '0 41ff', '/usr/sbin': '991 41ed' }, '/opt/gusta-hyper/bin:/home/gusta/.local/bin:/usr/local/sbin:/usr/bin'],
-    [{ '/usr/local': '0 41fd', '/home/gusta': '991 41ed' }, '/opt/gusta-hyper/bin:/usr/sbin:/usr/bin'],
-  ]) assert.equal(await servicePath({ uid: 990, home: '/home/gusta' }, { call: machine({ users: ['gusta'], paths }).call }), expected)
+})
+
+// `tree`: path → [owner, mode, link target], where the group has the owner's id. A folder is any path with something below it.
+function folders(tree) {
+  const missing = () => Object.assign(new Error('none'), { code: 'ENOENT' })
+  const all = { '/': [0, 0o755], ...tree }
+  return {
+    lstat: async file => { if (!all[file]) throw missing(); if (all[file] === 'closed') throw Object.assign(new Error('closed'), { code: 'EACCES' }); const [uid, mode, target] = all[file]; return { uid, gid: uid, mode, isSymbolicLink: () => Boolean(target) } },
+    readlink: async file => all[file][2],
+    readdir: async file => { if (!all[file]) throw missing(); return Object.keys(all).filter(name => name !== '/' && path.dirname(name) === file).map(name => path.basename(name)) },
+  }
+}
+
+test('the PATH of the service user holds only folders and programs that nobody else can change', async () => {
+  const base = { '/usr': [0, 0o755], '/usr/bin': [0, 0o755], '/usr/sbin': [0, 0o755], '/usr/local': [0, 0o755], '/usr/local/bin': [0, 0o755], '/usr/local/sbin': [0, 0o755],
+    '/bin': [0, 0o777, 'usr/bin'], '/sbin': [0, 0o777, 'usr/sbin'], '/home': [0, 0o755], '/home/gusta': [990, 0o700], '/home/gusta-work': [991, 0o700], '/srv': [0, 0o755], '/srv/work': [991, 0o755] }
+  const home = '/home/gusta', local = `${home}/.local`, bin = `${local}/bin`
+  const own = { [local]: [990, 0o755], [bin]: [990, 0o755] }
+  const pathOf = async (tree, group = 'gusta:x:990:') => (await servicePath({ uid: 990, home }, { call: async () => ok(group), fs: folders({ ...base, ...tree }) })).split(':').slice(1)
+  const system = ['/usr/local/sbin', '/usr/local/bin', '/usr/sbin', '/usr/bin'], all = [bin, ...system]
+  assert.deepEqual(await pathOf({}), all)
+  const claude = { ...own, [`${local}/share`]: [990, 0o755], [`${local}/share/claude`]: [990, 0o755], [`${bin}/claude`]: [990, 0o777, '../share/claude'] }
+  assert.deepEqual(await pathOf(claude), all)
+  // The user's own group may write, as long as nobody else is in it.
+  const shared = { ...claude, [local]: [990, 0o775], [bin]: [990, 0o775] }
+  assert.deepEqual(await pathOf(shared), all)
+  for (const group of ['gusta:x:990:gusta-work', '']) assert.deepEqual(await pathOf(shared, group), system)
+  for (const [tree, left] of [
+    [{ [home]: [991, 0o755] }, bin],
+    [{ ...own, [local]: [990, 0o777] }, bin],
+    [{ [local]: [990, 0o755], [bin]: [990, 0o777, '/srv/work'] }, bin],
+    [{ ...own, [`${bin}/git`]: [990, 0o777, '/srv/work/git'], '/srv/work/git': [0, 0o755] }, bin],
+    // The link that is there now is safe, but the project user could put another one in its place or fill the empty name.
+    [{ ...own, [`${bin}/git`]: [990, 0o777, '/srv/work/git'], '/srv/work/git': [0, 0o777, '/usr/bin/git'], '/usr/bin/git': [0, 0o755] }, bin],
+    [{ ...own, [`${bin}/git`]: [990, 0o777, '/srv/work/none'] }, bin],
+    [{ ...own, [`${bin}/git`]: [991, 0o755] }, bin],
+    [{ ...own, [`${bin}/git`]: [990, 0o777, 'git'] }, bin],
+    [{ [local]: 'closed' }, bin],
+    [{ '/usr/local/bin/git': [0, 0o777, '/srv/work/git'] }, '/usr/local/bin'],
+    [{ '/usr/local/bin': [0, 0o777] }, '/usr/local/bin'],
+    [{ '/usr/sbin': [991, 0o755] }, '/usr/sbin'],
+  ]) assert.deepEqual(await pathOf(tree), all.filter(folder => folder !== left), JSON.stringify(tree))
 })

@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdtemp, readFile, readdir, readlink, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,26 +20,25 @@ const record = name => ['sh', '-c', `umask 022; mkdir -p ${RECORDS} && id -u ${n
 const COPY = '/opt/gusta-hyper'
 export const HYPER_RUNTIME = { bin: `${COPY}/bin`, gusta: `${COPY}/bin/gusta`, version: `${COPY}/version` }
 const LAUNCHER = `#!/bin/sh\nexec ${COPY}/bin/node ${COPY}/gusta/bin/gusta.mjs "$@"`
-// Runs as the project user on a list of paths, separated by NUL, that root wrote: that user may be unable to list a
-// folder and still know a name in it. Prints one path it could change, then `checked`. A path it cannot reach is safe from it.
-const SOURCE_PROBE = `me=$(id -u); export me
-[ "$(find / -maxdepth 0 ! "(" -writable -o -uid "$me" ")")" = / ] || echo "files it cannot be checked for"
-found=$(xargs -0 sh -c 'find "$@" -maxdepth 0 "(" -writable -o -uid "$me" ")" -print' sh 2>/dev/null); code=$?
-if [ -n "$found" ]; then printf "%s\\n" "$found" | head -n 1; fi
-if [ "$code" -le 123 ]; then echo checked; fi`
-// Arguments: the Node.js binary, the package folder, the launcher, the version, the probe, then the package's files.
-// The copy is readable for everyone, so it takes no hidden file and refuses a file that others may not read. It refuses
-// links, which could bring in such a file. It is built in a folder of its own and takes the place of the previous copy
+// Arguments: the Node.js binary, the package folder, the launcher, the version, then the package's files.
+// Root reads the owner, mode and access list of every source file and folder: the project user may reach a file by another
+// name, so asking whether that user can change this path would miss it. An access list shows only as a mark in `ls`.
+// The package is copied for the service user's group alone: the installed folder may hold a private file of the owner.
+// It takes no hidden file and refuses links. It is built in a folder of its own and takes the place of the previous copy
 // only when complete; if that fails, the previous copy returns.
-const COPY_SCRIPT = `set -e; umask 022; node=$1; from=$2; launcher=$3; version=$4; probe=$5; shift 5
+const COPY_SCRIPT = `set -e; umask 022; node=$(readlink -f "$1"); from=$(readlink -f "$2"); launcher=$3; version=$4; shift 4
 refuse() { echo "$1" >&2; exit 1; }
+theirs="-uid $(id -u ${HYPER_USERS.project}) -o ! -type l -perm -002"; groups=$(id -G ${HYPER_USERS.project}); group=$(id -g ${HYPER_USERS.service})
+for id in $groups; do theirs="$theirs -o ! -type l -perm -020 -gid $id"; done; export theirs
 mkdir -p "$(dirname ${COPY})"; work=$(mktemp -d ${COPY}.XXXXXX); new=$work/new
 trap '[ -e "$work/old" ] || rm -rf "$work"' EXIT
 mkdir "$new" "$new/bin" "$new/gusta"
 { for p in "$node" "$from"; do while :; do printf "%s\\0" "$p"; if [ "$p" = / ]; then break; fi; p=$(dirname "$p"); done; done
 for file in "$@"; do if [ -e "$from/$file" ]; then printf "%s\\0" "$(dirname "$from/$file")"; find "$from/$file" -print0; fi; done; } > "$work/list"
-open=$(cd / && runuser -u ${HYPER_USERS.project} -- sh -c "$probe" < "$work/list") || open="files it could not be checked for"
-[ "$open" = checked ] || refuse "${HYPER_USERS.project} can change the installed Node.js or GUSTA: $open. Install them where only you or root can write."
+open=$(xargs -0 sh -c 'find "$@" -maxdepth 0 "(" $theirs ")" -print' sh < "$work/list") || refuse "Could not check who can change the installed Node.js or GUSTA."
+xargs -0 sh -c 'find "$@" -maxdepth 0 ! -type l -perm -020 -exec ls -ld "{}" +' sh < "$work/list" > "$work/shared" || refuse "Could not check who can change the installed Node.js or GUSTA."
+open="$open$(grep "^.\\{10\\}[^ .]" "$work/shared" || :)"
+[ -z "$open" ] || refuse "${HYPER_USERS.project} can change the installed Node.js or GUSTA: $(printf "%s\\n" "$open" | head -n 1). Install them where only you or root can write."
 cp -P "$node" "$new/bin/node"; printf "%s\\n" "$launcher" > "$new/bin/gusta"
 for file in "$@"; do if [ -e "$from/$file" ]; then
   if [ -L "$(dirname "$from/$file")" ]; then refuse "$from/$file is behind a link."; fi
@@ -47,10 +46,9 @@ for file in "$@"; do if [ -e "$from/$file" ]; then
 fi; done
 find "$new/gusta" -name ".*" -prune -exec rm -rf "{}" +
 link=$(find "$new" -type l -print -quit); [ -z "$link" ] || refuse "The installed Node.js or GUSTA contains a link: $link"
-private=$(cd "$new/gusta"; find . "(" -type d ! -perm -005 -o ! -type d ! -perm -004 ")" -print -quit)
-[ -z "$private" ] || refuse "Others may not read $from/$private, and the copy of GUSTA is readable for everyone. Move it away. If it belongs to GUSTA, run chmod -R o+rX on $from."
 printf "%s\\n" "$version" > "$new/version"
 chown -R 0:0 "$new"; chmod -R u+rwX,go+rX,go-w "$new"; chmod 0755 "$new/bin/node" "$new/bin/gusta"
+chown -R "0:$group" "$new/gusta"; chmod -R o-rwx "$new/gusta"
 if [ -e ${COPY} ]; then mv -T ${COPY} "$work/old"; fi
 if ! mv -T "$new" ${COPY}; then if [ -e "$work/old" ]; then mv -T "$work/old" ${COPY}; fi; refuse "Could not put the new copy in place."; fi
 rm -rf "$work"`
@@ -95,10 +93,11 @@ async function findUser(name, call) {
 
 const commandLine = argv => argv.map(word => /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`).join(' ')
 
-// {service, project}: the managed users, null when absent or foreign.
+// {service, project}: the managed users, null when absent or foreign. absent: neither account exists at all.
 // problems: [{en, ko}] that the owner has to settle before either user gets or uses any right (ARCH-18).
 export async function inspectUsers({ call = run } = {}) {
   const problems = [], managed = {}
+  let absent = true
   if (await rootOnly(['/', '/etc', RECORDS], call) === false) problems.push({
     en: `Others than root can change ${RECORDS}, where GUSTA records its accounts. Find out who made it and move it away.`,
     ko: `GUSTA가 계정을 기록하는 ${RECORDS}를 root가 아닌 사용자가 바꿀 수 있습니다. 누가 만들었는지 확인하고 옮기세요.`,
@@ -106,6 +105,7 @@ export async function inspectUsers({ call = run } = {}) {
   for (const role of ['service', 'project']) {
     const name = HYPER_USERS[role], user = await findUser(name, call)
     managed[role] = user?.managed ? user : null
+    if (user) absent = false
     const adopt = commandLine(['sudo', ...record(name)])
     if (user && !user.managed) problems.push({
       en: `The account ${name} exists and GUSTA did not create it. Rename or remove it, or hand it to GUSTA with ${adopt}.`,
@@ -125,38 +125,86 @@ export async function inspectUsers({ call = run } = {}) {
       ko: `${HYPER_USERS.project}는 자기 그룹에만 속해야 합니다${extra ? `. 다음 그룹에서 빼세요: ${extra}` : '. 그룹을 읽지 못했습니다'}.`,
     })
   }
-  return { service, project, problems }
+  return { service, project, problems, absent }
 }
 
 // The version of the server's own copy, or null without one that root alone can change.
+// Only root and the service user can look into the package folder of the copy. Nobody else could change anything there.
 export async function runtimeVersion({ call = run } = {}) {
   if (!await rootOnly(['/', '/opt', COPY], call)) return null
-  const open = await call('find', [COPY, '(', '!', '-uid', '0', '-o', '-perm', '/022', '-o', '-type', 'l', ')', '-print', '-quit'])
+  const open = await call('find', [COPY, '(', '!', '-uid', '0', '-o', '-perm', '/022', '-o', '-type', 'l', ')', '-print', '-quit', '-o', '-type', 'd', '!', '-readable', '-prune'])
   if (open.code !== 0 || open.stdout.trim()) return null
   const result = await call('cat', [HYPER_RUNTIME.version])
   return result.code === 0 ? result.stdout.trim() : null
 }
 
-// The PATH of everything the service user runs: its own programs and the system folders that root alone can change.
-// A folder that is a link is left out; the folder it leads to is in the list itself.
-export async function servicePath({ uid, home }, { call = run } = {}) {
-  const system = ['/usr/local/sbin', '/usr/local/bin', '/usr/sbin', '/usr/bin', '/sbin', '/bin']
-  const { stdout } = await call('stat', ['-c', '%u %f %n', '/', '/usr', '/usr/local', ...system, path.dirname(home), home])
-  const found = new Map((stdout ?? '').trim().split('\n').map(text => { const [owner, mode, ...name] = text.split(' '); return [name.join(' '), { owner: Number(owner), mode }] }))
-  const closed = (name, owner = 0) => { const entry = found.get(name); return entry?.owner === owner && /^4...$/.test(entry.mode) && (parseInt(entry.mode, 16) & 0o022) === 0 }
-  const reached = name => name === '/' ? closed(name) : closed(name) && reached(path.dirname(name))
-  return [HYPER_RUNTIME.bin, ...(reached(path.dirname(home)) && closed(home, uid) ? [`${home}/.local/bin`] : []), ...system.filter(reached)].join(':')
+// Whether only `owners` can change what `file` leads to: every folder and link on the way and the file itself.
+// A missing part is safe, because nobody else can create it. A part that this account cannot read is not.
+// `group`: the group whose members may write.
+async function heldBy({ owners, group }, file, fs) {
+  const rest = file.split('/').reverse()
+  let at = '/', links = 0
+  for (let next = '.'; next !== undefined; next = rest.pop()) {
+    if (next === '..') at = path.dirname(at)
+    if (next === '' || next === '..') continue
+    const here = path.join(at, next)
+    let found
+    try { found = await fs.lstat(here) } catch (error) { return error.code === 'ENOENT' }
+    if (!owners.includes(found.uid)) return false
+    if (found.isSymbolicLink()) {
+      if (++links > 40) return false
+      const target = await fs.readlink(here).catch(() => null)
+      if (target === null) return false
+      if (path.isAbsolute(target)) at = '/'
+      rest.push(...target.split('/').reverse())
+    } else if (found.mode & (found.gid === group ? 0o002 : 0o022)) return false
+    else at = here
+  }
+  return true
 }
+
+// The PATH of everything the service user runs: its own programs and the system folders that root alone can change.
+// A folder that is a link is left out; the folder it leads to is in the list itself. Where programs are linked in by hand,
+// one program that someone else could replace leaves the whole folder out.
+export async function servicePath({ uid, home }, { call = run, fs = { lstat, readdir, readlink } } = {}) {
+  // Many systems let a user's own group write what the user creates. That is safe while nobody else is in the group.
+  const [name, , gid, members] = ((await call('getent', ['group', HYPER_USERS.service])).stdout ?? '').trim().split(':')
+  const own = { owners: [0, uid], group: name === HYPER_USERS.service && members === '' ? Number(gid) : undefined }, root = { owners: [0] }
+  const usable = async (folder, holders, linked) => {
+    if (await fs.lstat(folder).then(found => found.isSymbolicLink(), () => false) || !await heldBy(holders, folder, fs)) return false
+    if (!linked) return true
+    let names
+    try { names = await fs.readdir(folder) } catch (error) { return error.code === 'ENOENT' }
+    for (const name of names) if (!await heldBy(holders, path.join(folder, name), fs)) return false
+    return true
+  }
+  const folders = [[`${home}/.local/bin`, own, true], ['/usr/local/sbin', root, true], ['/usr/local/bin', root, true],
+    ...['/usr/sbin', '/usr/bin', '/sbin', '/bin'].map(folder => [folder, root, false])]
+  const found = [HYPER_RUNTIME.bin]
+  for (const [folder, ...rules] of folders) if (await usable(folder, ...rules)) found.push(folder)
+  return found.join(':')
+}
+
+// Gives this process the service user's PATH when it runs as that user. The account that handed the command over may be
+// unable to look into the service user's home, and then left its programs out.
+export async function useServicePath({ call = run, uid = process.getuid?.(), platform = process.platform, env = process.env, fs } = {}) {
+  if (platform !== 'linux') return
+  const service = await findUser(HYPER_USERS.service, call)
+  if (service?.managed && service.uid === uid) env.PATH = await servicePath(service, { call, fs })
+}
+
+// Whether project code may run with the caller's own rights: the caller says that this is a development run (`dev`),
+// is not root, and nothing of a server is on this machine, not even an account of that name that GUSTA did not create.
+export const developmentRun = ({ dev, uid, accounts }) => Boolean(dev) && uid !== 0 && accounts.absent && !accounts.problems.length
 
 // Why this account may not run the server on Linux, or null. The server runs as the service user, and only when it can
 // start project sessions as the project user: with its own rights they would reach administrator rights (ARCH-18).
 // src/hyper-launch.mjs starts them there; its `projectLauncher` is the sign that this build can.
-// `dev` is the caller's word that this is a development run: only where neither user exists, sessions run as the caller.
 export async function serveRefusal({ call = run, uid = process.getuid?.(), platform = process.platform, load = loadModule, dev = false } = {}) {
   if (platform !== 'linux') return null
-  const { service, project, problems } = await inspectUsers({ call })
-  if (dev && uid !== 0 && !service && !project) return null
-  if (uid !== service?.uid) return `The server runs only as ${HYPER_USERS.service}: project sessions would get administrator rights from this account. Run gusta hyper, then gusta hyper start.`
+  const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
+  if (developmentRun({ dev, uid, accounts })) return null
+  if (uid !== service?.uid) return `The server runs only as ${HYPER_USERS.service}: project sessions would get administrator rights from this account. Run gusta hyper, then gusta hyper start.${problems.map(problem => `\n${problem.en}`).join('')}`
   if (problems.length) return problems.map(problem => problem.en).join('\n')
   const launcher = await load('./hyper-launch.mjs')
   if (typeof launcher?.projectLauncher !== 'function') return `This build cannot run project sessions as ${HYPER_USERS.project} yet. The server does not start, because they would get administrator rights.`
@@ -171,7 +219,7 @@ async function asUser(name, argv, { call = run, uid = process.getuid?.(), intera
   const user = await findUser(name, call)
   if (!user?.managed) return null
   if (uid === user.uid) return [...argv]
-  const set = await variables(user, call)
+  const set = await variables(user)
   return uid === 0
     ? ['runuser', '-u', name, '--', 'env', ...CALLER_ENV.flatMap(key => ['-u', key]), ...set, ...argv]
     : ['sudo', ...(interactive ? [] : ['-n']), '-H', '-u', name, '--', ...(set.length ? ['env', ...set] : []), ...argv]
@@ -179,7 +227,7 @@ async function asUser(name, argv, { call = run, uid = process.getuid?.(), intera
 
 // Both return the argument list that runs `argv` as that user, or null when GUSTA's user does not exist.
 // The runtime folder lets systemctl --user reach the service user's manager.
-export const asServiceUser = (argv, options) => asUser(HYPER_USERS.service, argv, options, async (user, call) => [`XDG_RUNTIME_DIR=/run/user/${user.uid}`, `PATH=${await servicePath(user, { call })}`])
+export const asServiceUser = (argv, options) => asUser(HYPER_USERS.service, argv, options, async user => [`XDG_RUNTIME_DIR=/run/user/${user.uid}`, `PATH=${await servicePath(user, options)}`])
 export const asProjectUser = (argv, options) => asUser(HYPER_USERS.project, argv, options)
 
 // Runs in this terminal and without a time limit. `input` replaces what the command reads.
@@ -298,7 +346,7 @@ export async function ensureUsers({ call = run, fs = { mkdtemp, writeFile, rm },
   const { version, files } = await getPackageInfo()
   const shipped = ['package.json', ...files], current = `gusta ${version} ${await build(shipped)} node ${process.version}`
   if (copied !== current) {
-    const argv = ['sh', '-c', COPY_SCRIPT, 'sh', process.execPath, PACKAGE, LAUNCHER, current, SOURCE_PROBE, ...shipped]
+    const argv = ['sh', '-c', COPY_SCRIPT, 'sh', process.execPath, PACKAGE, LAUNCHER, current, ...shipped]
     steps.push({
       line: commandLine(['sudo', ...argv]),
       act: async () => {

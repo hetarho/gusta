@@ -12,12 +12,12 @@ function fixture() {
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
     call: async (cmd, args) => { calls.push([cmd, ...args]); const last = args.at(-1), ok = stdout => ({ code: 0, stdout, stderr: '' })
       if (cmd === 'getent') return ok(last === 'gusta' ? 'gusta:x:990:990::/home/gusta:/bin/bash' : 'gusta-work:x:991:991::/home/gusta-work:/bin/bash')
-      if (cmd === 'stat') return ok(args[1].endsWith('%n') ? args.slice(2).map(file => `${file === '/home/test' ? 990 : 0} 41ed ${file}`).join('\n') : '0 41ed')
+      if (cmd === 'stat') return ok('0 41ed')
       if (cmd === 'cat') return ok(last.endsWith('/version') ? 'one' : last.endsWith('-work') ? '991' : '990')
       if (cmd === 'id') return ok('gusta-work')
       if (cmd === 'sudo') return ok('991')
       if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
-    fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
+    fs: { lstat: async () => ({ uid: 0, mode: 0o755, isSymbolicLink: () => false }), readdir: async () => [], mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
     callLocal: async route => { assert.equal(route, '/local/devices'); if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
   return { deps, calls, output: () => output, file: () => file }
 }
@@ -119,6 +119,11 @@ test('serve on Linux without the two users needs a declared development run and 
   await assert.rejects(serve(0, dev), /Run gusta hyper, then/)
   // A server set up in part or in full is no development machine.
   for (const names of [['gusta'], ['gusta-work'], ['gusta', 'gusta-work']]) await assert.rejects(serve(1000, dev, known(...names)), /Run gusta hyper, then/)
+  // Neither is one with an account of that name that GUSTA has no record of.
+  for (const name of ['gusta', 'gusta-work']) {
+    const foreign = async (cmd, args) => cmd === 'cat' ? { code: 1, stdout: '', stderr: '' } : known(name)(cmd, args)
+    await assert.rejects(serve(1000, dev, foreign), new RegExp(`Run gusta hyper, then[^]*${name} exists and GUSTA did not create it`))
+  }
 })
 
 test('without the service user start points to the first run and stop still works', async () => {

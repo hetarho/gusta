@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, readlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { inspect } from './hyper-doctor.mjs'
@@ -12,7 +12,7 @@ const quote = value => '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"
 
 export async function serviceCLI(command, args = [], deps = {}) {
   if (args.length) throw new Error(`Unexpected arguments: ${args.join(' ')}`)
-  const env = deps.env ?? process.env, root = deps.root ?? process.cwd(), fs = deps.fs ?? { mkdir, readFile, writeFile }
+  const env = deps.env ?? process.env, root = deps.root ?? process.cwd(), fs = deps.fs ?? { lstat, mkdir, readFile, readdir, readlink, writeFile }
   const call = deps.call ?? ((cmd, argv) => run(cmd, argv, { env, timeout: 10000 })), output = deps.output ?? (text => process.stdout.write(text))
   const now = deps.now ?? Date.now, sleep = deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)))
   const status = () => call('systemctl', ['--user', 'is-active', unit])
@@ -46,7 +46,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
     if (!await runtimeVersion({ call })) return fail(NO_COPY)
     if (/[\r\n]/.test(root)) return fail('The root folder cannot contain a newline.')
     // The caller's PATH may name folders that project work can write to, so the check and the unit use a fixed one.
-    const home = deps.home ?? homedir(), PATH = await servicePath({ uid: deps.uid ?? process.getuid(), home }, { call })
+    const home = deps.home ?? homedir(), PATH = await servicePath({ uid: deps.uid ?? process.getuid(), home }, { call, fs })
     const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
     const missing = rows.filter(row => row.status === 'missing')
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
