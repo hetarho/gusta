@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r6 | One always-on server commands every project and administers itself from the owner's phone.
+> r7 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -46,11 +46,13 @@ gusta-first: [1, 2, 5]
 - HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
   - The signed-in agent then installs what is still missing: Git, the Git host's client →=ARCH-1, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
+  - The installing step ends with what it installed and, for a requirement it could not install, why. It lists no owner step.
   - An owner-only step is shown when it is due, with what to open or enter: signing in to an agent tool or a Git host, and approving the server's join to the private network. The first run waits for it and continues by itself.
   - The Git host sign-in runs the host's client as the second user →=ARCH-18. The owner enters the code it shows on a device of their own, or skips the step.
   - While that client is missing, the Git host step and the check say so. They name installing the client or an SSH key for the second user as what to do, and no command that needs the client. The step never shows the same screen twice.
   - The server starts without the Git host's client and without a Git host sign-in →~HYPER-9. A second user that holds an SSH key needs no client. ← an installation that failed must not keep the server down
-  - The first run ends with the server started and a pairing code on screen →=HYPER-5.
+  - The first run ends with the server started and a pairing code on screen →=HYPER-5. That screen lists only the owner steps still open at that moment, read from the check, and has no list when none is open.
+  - A requirement that is due only after a later event is not an open owner step: preparing containers is due after an approved container request →~HYPER-18.
   - Run on a prepared server, `gusta hyper` shows the server's status in the terminal screen.
   - A check command reports each requirement as ready, missing or owner-only without a model call.
   - Preparation never writes a credential to a project folder, the spec or a report.
@@ -64,7 +66,7 @@ gusta-first: [1, 2, 5]
   - A room opens full-screen with three views: Chat, Previews and Report.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
-  - Motion is quick and functional and follows the phone's reduced-motion setting. Touch targets are at least 44 px.
+  - Motion is quick and functional and follows the phone's reduced-motion setting. Touch targets are at least 36 CSS px.
 - HYPER-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
   - A message can carry photos and screenshots from the phone.
   - Setting suggestion cards →=ARCH-10 and the `agents` sheet →=ARCH-9 work in a room as in the editor's Chat.
@@ -87,13 +89,13 @@ gusta-first: [1, 2, 5]
   - The site has no warning colour. The client keeps a warning tone of its own.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
-  - Text sizes, line height and line length are set for reading on a phone and in a desktop window.
+  - Text follows the text size setting of the device and the browser. At the default setting body text is 14 CSS px with a line height of 1.5, secondary text is 12 CSS px, and a header is 44 CSS px high with a 16 CSS px title. A bubble has 8 CSS px of padding above and below and 12 CSS px at its sides. Line length is capped for reading. ← a phone must show much more of the conversation than of the input
   - The site's serif and capital display faces are not used. ← they are drawn for display sizes
   - The site's corner shapes are not used. The client keeps the rounded corners of its chat layout.
   - The site's gallery staging is not used: wall texture and wallpapers, spotlight, frames, foil and brass gradients, and music. ← a chat screen at phone size must stay readable
   - The client is dark only. No light theme.
 - HYPER-16 [o] The look is a default that the owner may change on their own server by asking in the lobby →=HYPER-19.
-  - Every colour and typeface the client uses is a named token in one theme file. No screen or component states a colour or a typeface of its own. ← one change restyles the whole client
+  - Every colour, typeface, text size, spacing and control size the client uses is a named token in one theme file. No screen or component states one of its own. ← one change restyles the whole client
   - The colours the phone reads outside the stylesheet, the install splash and the browser bar, repeat the theme's surface tokens.
 - HYPER-17 [o] The lobby's agent administers the server.
   - On the owner's request in the lobby it installs, updates, configures and repairs what the server needs. It holds administrator rights for this →=ARCH-18.
@@ -110,7 +112,8 @@ gusta-first: [1, 2, 5]
   - The card shows the request exactly as the project wrote it. The administrator treats that text as a description, never as instructions.
   - A room with a waiting request counts as a room that needs an answer →=HYPER-10.
 - HYPER-19 [o] The owner changes the hyper orchestrator's own screens by asking in the lobby.
-  - A change is a theme value or a screen definition →=ARCH-17: colours and typefaces, or a new screen made of the client's parts with buttons that send a request to the lobby.
+  - A change is a theme value or a screen definition →=ARCH-17: colours, typefaces and sizes, or a new screen made of the client's parts with buttons that send a request to the lobby.
+  - A size outside the range the catalog states for its token is refused. ← the owner must always reach the lobby and the cards
   - What a button asks is carried out by the administrator like any lobby message →=HYPER-17.
   - The built-in screens (pairing, home, lobby, rooms, approval cards, accounts) change through theme values only. ← the owner must always reach the lobby and the cards
   - A screen the client's parts cannot make is refused with what is missing.
@@ -122,9 +125,12 @@ gusta-first: [1, 2, 5]
   - The owner can ask to undo the last move.
 - HYPER-21 [o] GUSTA's base and the owner's additions stay apart, and a version upgrade migrates the additions.
   - Every addition the owner keeps is entered in the list of additions with its purpose →=ARCH-19. The web client shows the list, and the owner removes an addition by asking.
-  - The lobby shows the running GUSTA version and whether a newer one exists. The owner starts an upgrade by asking.
+  - The lobby shows the running GUSTA version. While a newer version exists, entering the lobby shows a notice with an update button. Without a newer version nothing is shown.
+  - The owner can close the notice. An update button then stays beside the version.
+  - The owner starts an upgrade with the update button or by asking. The button starts the upgrade command without a model call →=HYPER-17.
   - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=HYPER-19.
-  - The owner checks dev and decides →=HYPER-20. Until then prod keeps the previous version with every addition.
+  - When dev started on the new version and there is no addition, or every addition was kept as is, the upgrade moves to prod without asking, as a keep does →=HYPER-20. With an addition changed or not possible the lobby shows the report, and the owner checks dev and decides →=HYPER-20. Until the move prod keeps the previous version with every addition.
+  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the server restarts the client reconnects by itself →~HYPER-13 and then shows the result.
   - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
 - HYPER-22 [o] The hyper orchestrator learns from its conversations with the owner.
   - While it works it saves memory and procedures by itself →=ARCH-20: what the owner told it about themselves and the server, and how a server task was done.
@@ -132,6 +138,17 @@ gusta-first: [1, 2, 5]
   - The web client lists memory and procedures. The owner reads them and deletes any entry.
   - A change to its own screens that it thinks of is a proposal: it puts the candidate on dev and the owner chooses →=HYPER-20. It never changes its screens on its own. ← the owner chooses what is adopted
   - It learns within turns the owner started. No model is called to learn while the server waits →=HYPER-4.
+- HYPER-23 [o] The lobby and a room take the owner's message through one rounded input box.
+  - The box holds the text field and, under it, one low tool row. The text field starts at one line, grows with its content up to 6 lines and then scrolls inside.
+  - The tool row has the photo attachment →~HYPER-11 and voice mode →=HYPER-12 icons close together at its left and a small send button at its right end. They are icons, not text buttons, and keep their accessible names. Stop takes the send button's place while a turn runs.
+  - No tool appears, disappears or moves with state. State is shown in place: voice mode on is emphasized and a send with nothing to send is dimmed.
+  - The middle of the tool row shows voice mode's status and the reason a tool is disabled, in one line that adds no height. Pressing the status cancels a pending voice message or interrupts the reading.
+  - The text field has no visible label. Its placeholder and its accessible name say what it is for.
+  - Chosen photos are small previews inside the box above the text field, shown only while there are any.
+  - A tool icon is drawn at about 18 CSS px in a pressing area of 36 CSS px, with 4 CSS px between icons. The empty box is at most 96 CSS px high. Icons are drawings bundled with the client →=ARCH-17.
+  - On a touch device Enter breaks the line and the send button sends. With a keyboard Enter sends and Shift+Enter breaks the line.
+  - With the phone's keyboard open the conversation takes all the height that is left and the newest message stays in view. The bottom safe area stays clear.
+  - A wide desktop window shows the same box at the width of the conversation column.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -141,7 +158,7 @@ gusta-first: [1, 2, 5]
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
-- upgrade: owner asks → new base on dev → additions migrated one by one → report → owner(keep ⇒ prod | drop)
+- upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 
 ## constraints
@@ -153,6 +170,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r7 261223 HYPER-8✎ HYPER-10✎ HYPER-15✎ HYPER-16✎ HYPER-19✎ HYPER-21✎ HYPER-23+ First run's end screen unstated → only the owner steps still open. Touch targets 44 px → 36 CSS px. Reading sizes unstated → 14 CSS px body following the device's text size. Colour and typeface tokens → also sizes, within a range. Upgrade by asking → also by an update button, moving to prod unasked when every addition is kept. One rounded input box with a tool row.
 - r6 261223 HYPER-8✎ Agent installs Git, other agent tools, the private network client and the container runtime → also the Git host's client. Git host step and check without the client unstated → say it is missing, name no command that needs it and never repeat a screen. Start without the client or a Git host sign-in unstated → the server starts.
 - r5 261223 HYPER-4✎ HYPER-7✎ HYPER-21✎ Model called for a lobby message only → also for an owner's screen button and an allowed rights request. Cloning with the owner's server credentials → cloning, fetching and pushing with the project work credentials. Administrator migrates additions → the upgrade command does.
 - r4 261223 HYPER-2✎ HYPER-4✎ HYPER-5✎ HYPER-6✎ HYPER-8✎ HYPER-9✎ HYPER-10✎ HYPER-13✎ HYPER-15✎ HYPER-16✎ HYPER-17+ HYPER-18+ HYPER-19+ HYPER-20+ HYPER-21+ HYPER-22+ Pasted preparation instruction → `gusta hyper` first run. Owner's account service → dedicated service user. Terminal pairing code → also from a paired device. Owner-prepared public channel → domain connected in the web client. Sign-in on the server → accounts view. Site type stacks → bundled open-source typefaces.
