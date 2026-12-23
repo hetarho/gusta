@@ -38,7 +38,6 @@ gusta-kind: sessions
 - 261223 decided HYPER-15 T051: 금색 버튼 위 글자색·강조색·경고색 → 버튼 글자는 사이트 --ink #23160e(금색 위 10.24:1), 강조는 사이트 --gold #e0c283, 경고는 사이트에 없어 기존 #ffc3ad 유지. 글자 대비는 4.5:1 이상이고 비활성 버튼 라벨만 예외 (alt: VS Code Chat 강조색 #e7c68a | 경고를 금색 계열로)
 - 261223 decided HYPER-15: 밝은 테마 → 넣지 않는다. 클라이언트는 dark 전용으로 둔다 (alt: 밝은 테마 추가)
 - 261223 decided HYPER-15 HYPER-16 T051: 바탕·선 토큰 배치와 검사 범위 → 앱 바탕 --wall #2e231c, 페이지·메시지 바탕 --base #140e0a, 채움은 새 토큰 raised(--wall-lit #3b2e25)로 선(--rule)과 분리. 설치 화면·브라우저 바 색은 manifest·index.html에 복사하고 spec이 토큰과 같은지만 본다. 팔레트 값 자체는 테스트로 고정하지 않는다 — 소유자가 바꿀 수 있어야 한다 (alt: 앱 바탕 --wall-deep #1d1510 | 빌드 때 토큰에서 manifest 색 생성 | 사이트 CSS와 같은지 검사)
-- 261223 parked ARCH-18 HYPER-6 T099: ARCH-18의 '프로젝트 세션은 권한 요청으로만 서버에 닿는다'가 HYPER-6(프로젝트 조정자가 미리보기를 시작)·HYPER-4와 ARCH-16(세션의 계정 전환·로그인 거절 알림)과 맞지 않는다. 지금은 세션이 둘 다 서버 전체 로컬 토큰으로 알리는데 프로젝트 사용자는 그 토큰을 읽을 수 없다. T099는 '프로젝트 채널이 권한 요청·자기 미리보기·자기 계정 이벤트만 연다'로 읽고 써 두었고 확인 전에는 시작하지 않는다(T073이 T099를 기다린다). 추천 문구: A project session reaches the server only through its project channel: its rights request, its previews and its account events (alt: 미리보기·계정 변화를 서버가 세션 밖에서 관찰한다). 이 읽기가 맞으면 이 줄을 해소하고, 다르면 /gusta sketch로 ARCH-18을 개정한다
 - 261223 parked ARCH-18: ARCH-18의 '두 번째 사용자는 다른 프로젝트 폴더를 읽고 쓸 수 없다'는 프로젝트 사용자 하나로는 지킬 수 없다: 모든 프로젝트 clone을 같은 Unix 사용자가 갖는다. T066(탐색)이 프로젝트별 사용자와 세션별 마운트 격리를 재서 기록한다. T073은 이 부분을 빼고 만들었고 결과에 프로젝트 세션이 아직 닿는 범위를 적는다. 추천: 프로젝트마다 사용자 하나 (alt: 세션별 마운트 네임스페이스 / 문장을 서비스 사용자 파일과 소유자 폴더로 좁힌다). T066 기록을 본 뒤 /gusta sketch로 정한다
 - 261223 parked ARCH-18 HYPER-7: ARCH-18의 '계정 프로필 폴더 말고는 두 사용자가 공유하지 않는다'와 HYPER-7(소유자의 Git 자격으로 clone)·프로젝트 세션의 브랜치 push가 맞지 않는다: 프로젝트 사용자에게 Git 호스트 자격이 없어 세션이 push하지 못한다. T066 질문 4가 선택지를 기록하고 T073은 이 부분을 뺐다. 추천: 프로젝트 사용자용 Git 호스트 자격을 첫 실행의 소유자 전용 단계로 더한다 (alt: 서비스 사용자의 자격을 공유 / push를 서버가 대신한다). 보안 정책이라 고르지 않았다. /gusta sketch로 ARCH-18을 개정한다
 - 261223 decided HYPER-4 HYPER-18 T070: HYPER-4는 모델을 로비의 소유자 메시지에만 부른다고 하고 HYPER-18은 허용 뒤 관리자가 일한다고 한다(항상 허용 목록은 카드 없이) → T070은 소유자의 허용을 로비에 소유자 메시지로 전달하고, 허용 없이는 어떤 요청도 턴을 시작하지 않는다 (alt: 항상 허용도 매번 소유자가 확인). 추천 HYPER-4 문구: only for an owner message in the lobby, a screen action or an allowed rights request
@@ -58,6 +57,7 @@ gusta-kind: sessions
 - 261223 decided T053 T066 T073: 태스크 구성 → 계약 이름을 먼저 고정하는 T053 하나를 두고 나머지가 이름만 가져다 쓴다 (alt: 태스크마다 계약 추가). 탐색 6개(T054 T055 T066 T067 T076 T081)의 기록은 docs/design-notes.md에 둔다 (alt: spec/ 아래 문서). run은 전부 claude이고 sonnet@medium·sonnet@high·opus@medium, 권한 경계인 T066·T073만 opus@high (alt: 도구를 섞는다)
 
 ## log
+- 261223 ARCH-18 r10 settles 84f216e7: project channel carries rights request, previews and account events; T099 and T073 unparked
 - 261223 gusta-create-task ARCH HYPER start
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
 - 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
@@ -77,4 +77,3 @@ gusta-kind: sessions
 - 261222 T035 integrated
 - 261222 T040 T041 integrated
 - 261222 T045 T046 integrated
-- 261222 T043 T044 integrated
