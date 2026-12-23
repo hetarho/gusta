@@ -6,7 +6,7 @@ import path from 'node:path'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { REQUEST, rightsMessage } from './hyper-request-cli.mjs'
 
-// `keep`: finished requests that stay for display, per project.
+// `keep`: finished requests that stay for display, per project. One whose end no session has heard stays too.
 // `startMs`: how often a started service looks whether the server accepts requests yet.
 export const RIGHTS = { reasonChars: 500, wordsChars: 500, resultChars: 2000, keep: 50, startMs: 1000 }
 const CUT_OFF = 'The administrator was cut off while working on this request, so it is not given again. Check what was already done before asking again.'
@@ -93,14 +93,14 @@ export async function create(context) {
   // Stores a new or changed request and tells the room.
   async function put(request, lists = always, marks = folders) {
     const others = requests.filter(({ id }) => id !== request.id)
+    const ended = FINISHED.has(request.state)
+    const unheard = ended ? [...untold, request.id] : untold
     // The latest to finish is last, so the oldest results go first.
     const finished = [...others, request].filter(({ project, state }) => project === request.project && FINISHED.has(state))
-    const dropped = new Set(finished.slice(0, -RIGHTS.keep))
+    const dropped = new Set(finished.slice(0, -RIGHTS.keep).filter(entry => !unheard.includes(entry.id)))
     const kept = [...others, request].filter(entry => !dropped.has(entry))
-    const ended = FINISHED.has(request.state)
     commit({
-      always: lists, folders: marks, requests: kept,
-      untold: (ended ? [...untold, request.id] : untold).filter(id => kept.some(entry => entry.id === id)),
+      always: lists, folders: marks, requests: kept, untold: unheard,
       queue: [...queue.filter(id => id !== request.id), ...(request.state === 'allowed' ? [request.id] : [])],
       // A closed request needs no recovery.
       given: ended && given === request.id ? null : given,
@@ -139,11 +139,23 @@ export async function create(context) {
 
   // One message at a time. A room that does not take it is asked again when it is next idle.
   async function tell(project) {
-    const request = requests.find(entry => entry.project === project && due.has(entry.id))
-    if (!request || !services.rooms || telling.has(project)) return
+    const waiting = requests.filter(entry => entry.project === project && due.has(entry.id))
+    if (!waiting.length || !services.rooms || telling.has(project)) return
     telling.add(project)
+    let request
     try {
-      if ((await services.rooms.send(project, rightsMessage(request))).ok) heard(request.id)
+      // The room journals a message as it takes it, before `send` answers. That event is the receipt, so a
+      // server that stopped, or could not write, before `heard` does not send the message again.
+      const taken = new Set(journal.since(0, [`room:${project}`])
+        .filter(({ kind, data }) => kind === 'frame' && data?.type === 'start').map(({ data }) => data.text))
+      for (request of waiting) {
+        // The engine trims what it takes.
+        if (taken.has(rightsMessage(request).trim())) heard(request.id)
+        else {
+          if ((await services.rooms.send(project, rightsMessage(request))).ok) heard(request.id)
+          break
+        }
+      }
     } catch (error) {
       // The project is removed, so there is no session left to tell.
       if (error.statusCode === 404) heard(request.id)
