@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION hyper-own-cloud
-> st:open@261223 | stage:3 | Run a rented server from the web client alone: one command starts the hyper orchestrator, which then administers the server, opens previews on the owner's domain, changes its own screens and learns
+> st:ready@261223 | stage:3 | Run a rented server from the web client alone: one command starts the hyper orchestrator, which then administers the server, opens previews on the owner's domain, changes its own screens and learns
 
 ## vision
 Command-line work on a rented server is the obstacle. The owner installs Node.js and GUSTA, runs `gusta hyper`, signs in to one agent tool and never needs the terminal again.
@@ -39,6 +39,7 @@ The server is the owner's own cloud: its screens are the owner's to change by as
 - [o] Memory about the owner and procedures for server work accumulate automatically. The owner sees and deletes them in the web client ← owner's choice
 - [o] A change to its own screens that the agent proposes goes to dev as a candidate and the owner chooses ← owner's choice; VISION-3
 - [x] Everything automatic, including its own screens ← the server would change without the owner knowing; against VISION-3
+- [o] Open-source typefaces bundled with the client, readable on a phone and in a desktop window ← owner's request
 - [x] Wireframes and code variants for the new cards and sheets ← they reuse the existing card and sheet forms
 - [?] Push notifications for approval requests ← HYPER-14 excludes them; not asked for. Without them a request waits until the owner opens the client
 - [?] DNS providers other than the owner's ← not asked for
