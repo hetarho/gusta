@@ -115,6 +115,37 @@ test('remove deletes only the records this module made', async () => {
   assert.deepEqual(await removeWildcard({ token: TOKEN, zone, base }, fake().deps), { ok: true })
 })
 
+const paged = (pages, failing) => fake({
+  on: (request, { searchParams }) => {
+    if (request.method !== 'GET' || !request.path.endsWith('/dns_records')) return
+    const page = Number(searchParams.get('page'))
+    return page === failing ? refuse(500, 1234) : reply(pages[page - 1] ?? [], { result_info: { page, total_pages: pages.length } })
+  },
+})
+const sentTo = writes => writes().map(({ method, path }) => `${method} ${path.replace('/zones/z1/dns_records', '')}`)
+
+test('records on later pages are updated, removed and seen as conflicts', async () => {
+  const first = [mine('a', 'A', '192.0.2.1')], later = [mine('b', 'A', '192.0.2.2')]
+  const hand = { id: 'hand', type: 'CNAME', name, content: 'x' }
+  const put = deps => putWildcard({ token: TOKEN, zone, base, addresses: ['192.0.2.2'] }, deps)
+
+  const updated = paged([first, later])
+  assert.deepEqual(await put(updated.deps), { ok: true })
+  assert.deepEqual(sentTo(updated.writes), ['DELETE /a'])
+
+  const foreign = paged([first, [...later, hand]])
+  assert.match((await put(foreign.deps)).reason, /did not make/)
+  assert.deepEqual(foreign.writes(), [])
+
+  const removed = paged([first, [...later, hand]])
+  assert.match((await removeWildcard({ token: TOKEN, zone, base }, removed.deps)).conflict, /did not make/)
+  assert.deepEqual(sentTo(removed.writes), ['DELETE /a', 'DELETE /b'])
+
+  const broken = paged([first, later], 2)
+  assert.equal((await removeWildcard({ token: TOKEN, zone, base }, broken.deps)).ok, false)
+  assert.deepEqual(broken.writes(), [])
+})
+
 const calls = deps => [
   checkToken({ token: TOKEN, base }, deps),
   putWildcard({ token: TOKEN, zone, base, addresses: ['192.0.2.1'] }, deps),

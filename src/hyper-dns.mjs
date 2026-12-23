@@ -73,7 +73,14 @@ function client(token, { fetch = globalThis.fetch, language } = {}) {
   // The wildcard's address records, split into those this module made and those it did not.
   async function wildcard(zone, name) {
     const route = PROVIDER.records(zone.id)
-    const { result } = await onRecords(() => list(`${route}?${new URLSearchParams({ name, per_page: '100' })}`))
+    // Every page is read before anything is written, so no change shifts the pages still to come.
+    const result = []
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const query = new URLSearchParams({ name, per_page: '100', page: String(page) })
+      const answer = await onRecords(() => list(`${route}?${query}`))
+      result.push(...answer.result)
+      pages = answer.result.length ? answer.result_info?.total_pages ?? 1 : page
+    }
     const records = result.filter(record => hostName(record.name) === name && [...ADDRESS_TYPES, 'CNAME'].includes(record.type))
     const ours = records.filter(record => record.comment === MARK && ADDRESS_TYPES.includes(record.type))
     return { route, ours, foreign: records.filter(record => !ours.includes(record)) }
