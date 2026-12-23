@@ -110,8 +110,10 @@ gusta-kind: sessions
 | T093 | work | gusta-session-start-owncloud-41739e1e | cc6e184ad837 | 2026-12-23T04:48Z |
 | T092 | work | gusta-session-start-owncloud-41739e1e | ef29c72122b4 | 2026-12-23T04:53Z |
 | T095 | work | gusta-session-start-owncloud-41739e1e | ef29c72122b4 | 2026-12-23T04:53Z |
+| T099 | work | gusta-session-start-owncloud-41739e1e | a44a0f6a27cb | 2026-12-23T04:55Z |
 
 ## log
+- 261223 T099 integrated
 - 261223 T092 T095 integrated
 - 261223 T084 T085 T093 integrated
 - 261223 T060 integrated
@@ -131,4 +133,3 @@ gusta-kind: sessions
 - 261223 T062 T063 T071 T080 integrated
 - 261223 planning conflict on the T054 split resolved by the start conversation: merged the plan branch, kept the split deps, bases at ARCH@13, plan-pushed
 - 261223 fix work: configure changes workers, reviewers and max-pending of a running group
-- 261223 ARCH-18 wording fixed at r13: the server reads a project folder for state, progress and reports; the second user reads nothing else of the service user
