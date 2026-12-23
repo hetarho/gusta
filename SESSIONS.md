@@ -71,6 +71,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-16: 웹 터미널 래퍼 선택 → util-linux script (alt: python3 pty | socat | unbuffer); 기본 에코와 종료 전파 범위는 구현에서 검증
 - 261223 decided T066: Which launcher design? → propose sudo to a transient systemd service under the project user, with a clean allowlisted environment and separately managed detached work (alt: sudo plus process groups | direct setpriv). Real cross-user pipes, cgroup termination and restart are not measured and remain implementation prerequisites.
 - 261223 parked ARCH-18: Literal “Nothing else is shared between them” conflicts with the required progress exchange and service-side report/run-state reads from project-owned files. Resolve wording: allow narrowly scoped project-to-server data and project folders, or move those views to a project-channel broker; preserve service/owner file secrecy and channel isolation.
+- 261223 suggest T073: The exploration found cross-user progress/report access and server-side preview Git/stop handling outside T073 touches. Assign those changes to their owning tasks before enabling the project channel; do not run a project-supplied preview stop command as the service user. Cross-user launch, ownership and clone remain unmeasured, so T073 must follow its stated blocking condition.
 
 ## unlanded
 | id | tag | branch | commit | at |
