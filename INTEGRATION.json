@@ -252,11 +252,11 @@
       "branch": "gusta-session-start-projsess-166cf124",
       "head": "d9e369a342b10340aac5c2717697f5ca094193dc",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T16:52:46.363Z",
+      "status": "paused",
+      "at": "2026-12-23T16:52:48.454Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "stop-file",
+      "reason": "session-ended",
       "landed": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da"
     }
   },
