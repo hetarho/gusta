@@ -144,6 +144,35 @@ test('empty reconnect snapshot clears stale questions and falling counts do not 
 })
 
 
+test('a sign-in from the accounts view or a removal ends the standing sign-in notice, also after a restart', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: 'now', stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  // No status and no usage ever shows a new sign-in here, so only the events end a rejection.
+  const context = { journal, services: { accounts: { signInState: async () => ({ loggedIn: null, usedAt: NaN }) } } }
+  const account = data => journal.append('system', 'accounts', data)
+  const reject = () => account({ signIn: { tool: 'codex', account: 'team', project: null } })
+  let service = create(context)
+  const count = async () => (await service.list()).filter(e => e.data.kind === 'sign-in').length
+  reject(); reject()
+  assert.equal(await count(), 1)
+  account({ signedIn: { tool: 'codex', account: 'team' } })
+  reject(); reject()
+  assert.equal(await count(), 2)
+  account({ removed: { tool: 'codex', label: 'team' } })
+  reject()
+  assert.equal(await count(), 3)
+  account({ signedIn: { tool: 'codex', account: 'team' } })
+  await service.dispose()
+  service = create(context)
+  reject()
+  assert.equal(await count(), 4)
+  await service.dispose()
+})
+
 // Real rooms, lobby and notices over one journal. `editorChat` replaces the engine; without it the real one
 // runs `claude` from the fixture, which fails the way the message asks for.
 function composed(t, { editorChat, resetsAt } = {}) {
@@ -188,10 +217,10 @@ test('an engine answer that reports a rejected sign-in posts a sign-in notice th
   await answer('room:a', () => rooms.send('a', 'expired'))
   await answer('lobby', () => lobby.receive({ type: 'send', text: 'expired' }))
   const posted = (await notices.list()).filter(({ data }) => data.kind === 'sign-in').map(({ data: { project, summary, links } }) => ({ project, summary, links }))
-  const summary = 'claude: default — sign in on the server'
+  const summary = 'claude: default — sign in again from the accounts view'
   assert.deepEqual(posted, [
-    { project: { id: 'a', name: 'app' }, summary, links: { room: '/rooms/a' } },
-    { project: null, summary, links: { room: null } },
+    { project: { id: 'a', name: 'app' }, summary, links: { room: '/rooms/a', accounts: true } },
+    { project: null, summary, links: { room: null, accounts: true } },
   ])
   assert.doesNotMatch(JSON.stringify(context.journal.since(0)), /private detail/)
 })
