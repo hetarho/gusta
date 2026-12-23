@@ -1,26 +1,113 @@
-import { useEffect } from 'react';
-import { toolName, type Account } from '../api/accounts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toolName, type Account, type AccountRef, type AccountsLoader } from '../api/accounts';
+import { AddAccount } from '../features/accounts/AddAccount';
+import type { SignInEnd } from '../features/accounts/relay';
+import { RemoveAccount } from '../features/accounts/RemoveAccount';
+import { SignInPanel } from '../features/accounts/SignInPanel';
 import { t, type Language } from '../i18n/strings';
 
+const keyOf = ({ tool, label }: AccountRef) => `${tool}/${label}`;
+const ends = { 'signed-in': 'signInDone', failed: 'signInFailed', cancelled: 'signInCancelled' } as const;
+
 export function Accounts({ lang, accounts, failed, online, load }: {
-  lang: Language; accounts: Account[] | null; failed: boolean; online: boolean; load: () => void;
+  lang: Language; accounts: Account[] | null; failed: boolean; online: boolean; load: AccountsLoader;
 }) {
+  const [removing, setRemoving] = useState<Account | null>(null);
+  const [relay, setRelay] = useState<{ id: string; account: AccountRef } | null>(null);
+  const [starting, setStarting] = useState(false);
+  // What the last sign-in of a row came to.
+  const [result, setResult] = useState<{ key: string; text: string; error: boolean } | null>(null);
+  const shown = useRef(false);
+  const running = useRef<string | null>(null);
+
   useEffect(() => { if (online) load(); }, [load, online]);
+
+  // Leaving the view cancels its relay, so the account can be signed in again.
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      // StrictMode leaves and returns at once: only a view that stayed away cancels.
+      queueMicrotask(() => { if (!shown.current && running.current) void load.cancelSignIn(running.current); });
+    };
+  }, [load]);
+
+  async function signIn(account: AccountRef) {
+    setStarting(true);
+    setResult(null);
+    const answer = await load.startSignIn(account);
+    if (!shown.current) {
+      if (answer.ok) void load.cancelSignIn(answer.data);
+      return;
+    }
+    setStarting(false);
+    if (!answer.ok) return setResult({ key: keyOf(account), text: answer.refusal || t(lang, 'actionFailed'), error: true });
+    running.current = answer.data;
+    setRelay({ id: answer.data, account });
+  }
+
+  const relayKey = relay && keyOf(relay.account);
+  const end = useCallback((outcome: SignInEnd) => {
+    running.current = null;
+    setRelay(null);
+    if (relayKey) {
+      setResult({
+        key: relayKey, error: outcome.state !== 'signed-in',
+        text: outcome.state === 'gone' ? outcome.refusal || t(lang, 'actionFailed') : t(lang, ends[outcome.state]),
+      });
+    }
+    load();
+  }, [relayKey, lang, load]);
+
+  function cancel() {
+    if (running.current) void load.cancelSignIn(running.current);
+    running.current = null;
+    setRelay(null);
+  }
+
   return (
-    <div className="chat-scroll">
-      {failed && <p className="chat-card error" role="alert">{t(lang, 'accountsError')}</p>}
-      {!accounts && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-      {accounts && !accounts.length && <p className="chat-card">{t(lang, 'noAccounts')}</p>}
-      <ul>
-        {accounts?.map(({ tool, label, loggedIn, usage }) => (
-          <li className="chat-card" key={`${tool}/${label}`}>
-            <p><strong>{toolName(tool)}</strong> {label}</p>
-            <p>{t(lang, loggedIn === null ? 'signInUnknown' : loggedIn ? 'signedIn' : 'signedOut')} · {usage === null
-              ? t(lang, 'usageUnknown') : `${t(lang, 'usage')} ${Math.round(usage)}%`}</p>
-            {usage !== null && <progress aria-label={`${t(lang, 'usage')} ${toolName(tool)} ${label}`} value={usage} max={100} />}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <div className="chat-scroll">
+        {failed && <p className="chat-card error" role="alert">{t(lang, 'accountsError')}</p>}
+        {!accounts && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
+        {accounts && !accounts.length && <p className="chat-card">{t(lang, 'noAccounts')}</p>}
+        <ul>
+          {accounts?.map((account) => {
+            const { tool, label, identifier, loggedIn, usage } = account;
+            const key = keyOf(account);
+            const name = `${toolName(tool)} ${label}`;
+            return (
+              <li className="chat-card" key={key}>
+                <p><strong>{toolName(tool)}</strong> {label}</p>
+                {identifier && <p>{identifier}</p>}
+                <p>{t(lang, loggedIn === null ? 'signInUnknown' : loggedIn ? 'signedIn' : 'signedOut')} · {usage === null
+                  ? t(lang, 'usageUnknown') : `${t(lang, 'usage')} ${Math.round(usage)}%`}</p>
+                {usage !== null && <progress aria-label={`${t(lang, 'usage')} ${name}`} value={usage} max={100} />}
+                {result?.key === key && (
+                  <p className={result.error ? 'error' : undefined} role={result.error ? 'alert' : 'status'}>{result.text}</p>
+                )}
+                <div className="chat-actions">
+                  <button type="button" aria-label={`${t(lang, 'signInStart')} ${name}`} disabled={!online || starting}
+                    onClick={() => void signIn(account)}>{t(lang, 'signInStart')}</button>
+                  <button type="button" aria-label={`${t(lang, 'remove')} ${name}`} disabled={!online}
+                    onClick={() => setRemoving(account)}>{t(lang, 'remove')}</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {accounts && accounts.length > 0 && (
+          <AddAccount lang={lang} tools={[...new Set(accounts.map(({ tool }) => tool))]} online={online} add={load.add} />
+        )}
+      </div>
+      {removing && (
+        <RemoveAccount lang={lang} account={removing} online={online} remove={load.remove}
+          close={() => setRemoving(null)} />
+      )}
+      {relay && (
+        <SignInPanel key={relay.id} lang={lang} account={relay.account} id={relay.id} online={online} actions={load}
+          end={end} close={cancel} />
+      )}
+    </>
   );
 }

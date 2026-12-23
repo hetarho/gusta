@@ -2,7 +2,10 @@ import {
   HttpError, lobbyStream, roomStream, routes,
   type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
 } from '../api/transport';
-import { readAccounts, type Account } from '../api/accounts';
+import {
+  accountPath, readAccounts, readSignInChunk, signInPath,
+  type Account, type AccountActions, type AccountRef, type Answer,
+} from '../api/accounts';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import {
@@ -49,6 +52,11 @@ export function isSendBlocked(conversation?: Conversation, room?: Room) {
 }
 
 const roomList = (data: Room[] | { rooms: Room[] }) => Array.isArray(data) ? data : data.rooms;
+
+function refusalText(error: HttpError) {
+  const message = (error.data as { error?: unknown } | null)?.error;
+  return typeof message === 'string' && message.trim() ? message : '';
+}
 
 const LANGUAGE_KEY = 'hyper:language';
 // A decision that matches no approval only makes the engine drop the images an unfinished send left staged.
@@ -153,7 +161,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cursor = event.id;
     if (event.kind === 'rooms') void refreshRooms();
     if (event.kind === 'previews') onPreviews(event.data);
-    if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
+    if (event.kind === 'accounts' && accountsLoad) void loadAccountList();
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
@@ -207,10 +215,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current !== generation) return {};
       if (error instanceof HttpError) {
         if (error.status === 401) unpair();
-        else {
-          const message = (error.data as { error?: unknown } | null)?.error;
-          if (typeof message === 'string' && message.trim()) return { error: message };
-        }
+        else if (refusalText(error)) return { error: refusalText(error) };
       }
     }
     return {};
@@ -559,7 +564,41 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void loadPreviews(change.project);
   }
 
-  async function loadAccounts() {
+  // One request of the accounts view. Its answer goes to the view that asked and is not kept here.
+  async function ask<T = unknown>(request: () => Promise<unknown>, read = (data: unknown) => (data ?? null) as T | undefined): Promise<Answer<T>> {
+    const none = { ok: false, refusal: '', status: 0 } as const;
+    if (state.phase !== 'home') return none;
+    const current = generation;
+    try {
+      const data = read(await request());
+      return current === generation && data !== undefined ? { ok: true, data } : none;
+    } catch (error) {
+      if (current !== generation || !(error instanceof HttpError)) return none;
+      if (error.status === 401) unpair();
+      return { ok: false, refusal: refusalText(error), status: error.status };
+    }
+  }
+
+  async function changeAccounts(request: () => Promise<unknown>) {
+    const answer = await ask(request);
+    if (answer.ok) void loadAccountList();
+    return answer;
+  }
+
+  const accountActions: AccountActions = {
+    add: ({ tool, label }) => changeAccounts(() => transport.post(routes.addAccount.path, { tool, label })),
+    remove: (account) => changeAccounts(() => transport.del(accountPath(routes.removeAccount.path, account))),
+    startSignIn: (account: AccountRef) => ask(() => transport.post(accountPath(routes.signIn.path, account), {}), (data) => {
+      const id = (data as { id?: unknown } | null)?.id;
+      return typeof id === 'string' && id ? id : undefined;
+    }),
+    readSignIn: (id, after) =>
+      ask(() => transport.get(`${signInPath(routes.signInState.path, id)}?after=${after}`), readSignInChunk),
+    sendSignInLine: (id, text) => ask(() => transport.post(signInPath(routes.signInInput.path, id), { text })),
+    cancelSignIn: (id) => ask(() => transport.del(signInPath(routes.signInCancel.path, id))),
+  };
+
+  async function loadAccountList() {
     if (state.phase !== 'home') return;
     const current = generation;
     const request = accountsLoad = Symbol();
@@ -573,6 +612,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       else set({ accountsError: true });
     }
   }
+
+  const loadAccounts = Object.assign(() => { void loadAccountList(); }, accountActions);
 
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,

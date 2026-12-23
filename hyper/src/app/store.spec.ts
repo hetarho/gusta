@@ -147,3 +147,26 @@ it.each([
   emit({ id: 2, stream: view.stream, kind: 'frame', data: { type: 'ready' } });
   expect(store.getState().conversations[view.stream]).toMatchObject({ active: false, run: undefined });
 });
+
+it('keeps a typed sign-in line neither in its state nor on the device', async () => {
+  const setItem = vi.fn();
+  const post = vi.fn(async (_path: string, _body: unknown) => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : { rooms: [] }) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: () => () => {},
+  }, { getItem: () => null, setItem });
+  await store.start();
+  const before = store.getState();
+  expect(await store.loadAccounts.sendSignInLine('relay-1', 'one-time-code')).toMatchObject({ ok: true });
+  post.mockRejectedValueOnce(new HttpError(409, { error: 'The sign-in has ended.' }));
+  expect(await store.loadAccounts.sendSignInLine('relay-1', 'one-time-code'))
+    .toEqual({ ok: false, status: 409, refusal: 'The sign-in has ended.' });
+  expect(post).toHaveBeenCalledWith('/api/sign-ins/relay-1/input', { text: 'one-time-code' });
+  expect(store.getState()).toBe(before);
+  expect(JSON.stringify(setItem.mock.calls)).not.toContain('one-time-code');
+  // An answer without a body is still a success.
+  post.mockResolvedValueOnce(undefined as never);
+  expect(await store.loadAccounts.sendSignInLine('relay-1', '')).toEqual({ ok: true, data: null });
+});
