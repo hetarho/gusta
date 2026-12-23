@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-projsess
-> mode:autopilot | host:srv2298706 | from:2026-12-23T15:42:33.260Z | to:- | push:-
+> mode:autopilot | host:srv2298706 | from:2026-12-23T15:42:33.260Z | to:2026-12-23T16:26:26.602Z | push:-
 
 ## done
 - session -: cancelled (stop-file) · claude[default] (151291925e49)
@@ -149,12 +149,15 @@ gusta-kind: report
 - 261223 parked ARCH-18: 서비스 사용자 홈(.local/share/gusta/versions)의 권한을 넓혀 프로젝트 사용자가 읽게 하는 방법은 보안 정책 변경이라 적용하지 않았다. T123은 권한을 넓히지 않고 root 소유 사본으로 해결한다. 홈 권한을 바꾸려면 /gusta sketch에서 정한다.
 
 ## checks
-- time: 2m — failed 2m/1, gate 0m, CI 0m, host 0m
 - review T141 (unit 2): approved by claude[default]/sonnet@max, 2 findings
 - review T142 (unit 3): approved by claude[default]/sonnet@high, 1 findings
 - review T143 (unit 4): approved by claude[default]/sonnet@high, 1 findings
 - review T144 (unit 5): approved by claude[default]/sonnet@high, 1 findings
+- phase gate 1 d6bfd967: cancelled (-)
+- time: 41m — planning 4m/1 (model 4m, task checks 0m), implementation 26m/4 (model 22m, task checks 4m), gate 0m, CI 0m, host 10m, phase gates 9m/1 (beside units); slowest T143 9m; input 6.4M tokens, cache read 92%
+- task checks: 7 runs, 4m
 
 ## next
-- loop stopped: stop-file
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-projsess-166cf124 at 87f4d755a02a7cbe33a342d289cc0a03af10b19a
