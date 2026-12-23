@@ -249,13 +249,15 @@ export function create(context) {
     if (room.session !== session) throw new Error('The room was closed.')
     const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl }
     const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
+    const launcher = projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns })
+    await launcher?.ensure(provider)
     // The records and processes of a run are the project user's. Its environment holds the token and stays here.
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     session.engine = await openChat({
       targetRoot: root, env: roomEnv, provider, access: values['permission-mode'],
       language, conversation: conversations.get(id), emit: frame => onFrame(room, session, frame),
       ...(users && {
-        launcher: projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns }),
+        launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
         // The server cannot write in the project, so the limits go where the lobby keeps its own.
         limitsDirectory: path.join(hyperStateDir(env), 'lobby'),

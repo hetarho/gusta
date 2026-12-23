@@ -442,6 +442,7 @@ The measurements above settle the launcher, the ownership and the clone.
 What the code adds to this design (`src/hyper-launch.mjs`, `projectAccess` in `src/hyper-users.mjs`); none of it ran with two real users:
 
 - **Tool lookup.** The command after `--` is `/usr/bin/env <tool> <args>`: systemd-run looks a bare name up in root's `PATH`, `env` in the session's. No value is an argument of `env`.
+- **The tool itself.** The service user's tools are in its closed home. Opening a room installs the room's tool in the project user's `~/.local` when that user has none, with the command of the first run.
 - **Turn values.** Besides the allowlist a turn gets what its coordinator sets for it: `GUSTA_ORCHESTRATOR` and, in a Yammy turn, `GUSTA_YAMMY_AGENTS` and `GUSTA_YAMMY_ACCESS`.
 - **Stop before the start.** Stop removes the environment file first, so a unit that has not started yet cannot start, and repeats `systemctl stop` until it succeeds or the client ends (5 s).
 - **One function as the project user.** `projectAccess().invoke` runs an exported function of this package in a Node.js process of the project user: the skill installation, a report the server may not open, a run's state, stop and summary, a branch's state and the removal of a preview worktree. Its arguments are visible to other users, so none is a secret.

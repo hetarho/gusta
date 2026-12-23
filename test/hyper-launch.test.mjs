@@ -64,6 +64,22 @@ test('a session starts as the project user, and its environment travels in a pri
   assert.deepEqual(readdirSync(folder), [])
 })
 
+test('the project user gets its own copy of a tool once, and a failed installation says why', linux, async t => {
+  const { commands, users, launcher } = machine(t)
+  let present = false, installs = { code: 0 }
+  users.as = async argv => {
+    commands.push(argv.slice(2))
+    if (argv.at(-1).startsWith('command -v')) return { code: present ? 0 : 127 }
+    present = installs.code === 0
+    return installs
+  }
+  await Promise.all([launcher.ensure('claude'), launcher.ensure('claude')])
+  assert.deepEqual(commands.filter(argv => !argv.at(-1).startsWith('command -v')), [['sh', '-c', 'npm install -g --prefix "$HOME/.local" @anthropic-ai/claude-code']])
+  present = false
+  installs = { code: 127, stderr: 'npm: not found\n' }
+  await assert.rejects(launcher.ensure('codex'), /codex could not be installed for project sessions: npm: not found/)
+})
+
 test('only a tool and an account whose sign-in is shared start a session', linux, async t => {
   const { base, folder, prepare } = machine(t)
   await assert.rejects(prepare({ tool: 'agy' }), /agy works only in the lobby.*claude or codex/)

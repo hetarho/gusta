@@ -7,10 +7,13 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { accountEnvironment, accounts, DEFAULT_ACCOUNT, projectSignInPlace, sharedSignIn } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
+import { INSTALL } from './hyper-prepare.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 
 const STOP = { attempts: 25, waitMs: 200 }
+const INSTALL_MS = 600_000
+const installing = new Map() // tool → its installation for the project user, shared by the rooms that wait for it
 
 export const projectTools = AGENT_TOOLS.filter(sharedSignIn)
 export function refuseLobbyTool(tool) {
@@ -44,7 +47,16 @@ export function projectLauncher({ users, env, shared }) {
     const { code, stderr } = await users.admin(argv)
     if (code !== 0) throw new Error(`${argv[0]} failed: ${stderr?.trim() || code}`)
   }
+  const shell = async (script, options) => users.as(['env', `PATH=${await users.path()}`, 'sh', '-c', script], options)
   return {
+    // The tools of the service user are closed to the project user, who gets a copy of its own when it has none.
+    async ensure(tool) {
+      const present = async () => (await shell(`command -v ${tool}`)).code === 0
+      if (await present()) return
+      if (!installing.has(tool)) installing.set(tool, shell(INSTALL[tool], { timeout: INSTALL_MS }).finally(() => installing.delete(tool)))
+      const { code, stderr } = await installing.get(tool)
+      if (code !== 0 || !await present()) throw new SkillPackageError(`${tool} could not be installed for project sessions: ${stderr?.trim().slice(-500) || `exit code ${code}`}`)
+    },
     // The command that runs `tool` in `cwd`. `values` are the variables of this turn. The caller spawns it with
     // pipes, calls `stop` to end the tool and `release` when it has ended.
     async prepare({ tool, account = DEFAULT_ACCOUNT, args, cwd, values }) {
