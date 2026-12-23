@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 10 | 9 | ARCH-18✎ ARCH-19✎ | 0 |
-| HYPER | 5 | 4 | HYPER-4✎ HYPER-7✎ HYPER-21✎ | 0 |
+| ARCH | 10 | 10 | - | 0 |
+| HYPER | 5 | 5 | - | 0 |
 
 ## review
 | id | st |
@@ -101,5 +101,4 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
-- gusta-create-task ARCH HYPER
 - gusta-implement-task T052
