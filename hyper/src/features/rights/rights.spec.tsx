@@ -17,7 +17,7 @@ let server: { requests: object[]; always: string[] };
 let app: Awaited<ReturnType<typeof open>>;
 
 // The harness answers no DELETE, so this spec mounts the client itself.
-async function open({ failing = false } = {}) {
+async function open({ failing = false, storage }: { failing?: boolean; storage?: Map<string, string> } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
@@ -37,7 +37,7 @@ async function open({ failing = false } = {}) {
   const store = createStore({
     get: get as Transport['get'], post: post as Transport['post'], del: del as Transport['del'],
     events: (_streams, _after, onEvent, onState) => { deliver = onEvent; connection = onState; onState('online'); return () => {}; },
-  });
+  }, storage && { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); } });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -118,14 +118,38 @@ it('shows the refusal of the server and lets the owner answer again', async () =
   expect(app.button('Allow once').disabled).toBe(false);
 });
 
-it('keeps every open request and only the newest answered ones, newest last', async () => {
+it('keeps every answered request the server retains, newest last', async () => {
   server.requests = Array.from({ length: 6 }, (_, at) => ({
     ...request, id: `r${at}`, at: `2026-01-0${at + 1}T00:00:00.000Z`, reason: `reason ${at}`,
-    state: at === 0 ? 'waiting' : 'done', result: at === 0 ? null : 'Ready.',
+    state: at === 0 ? 'waiting' : 'done', answer: at === 0 ? null : 'once', result: at === 0 ? null : 'Ready.',
   })).reverse();
   app = await open();
   expect(app.cards().map((card) => card.querySelector('.approval-preview')!.textContent))
-    .toEqual(['reason 0', 'reason 3', 'reason 4', 'reason 5']);
+    .toEqual(['reason 0', 'reason 1', 'reason 2', 'reason 3', 'reason 4', 'reason 5']);
+});
+
+it('shows no card for a request the server allowed by itself', async () => {
+  server = { requests: [answered('done', { answer: 'always', result: 'Ready.' })], always: ['system-package'] };
+  app = await open();
+  expect(app.cards()).toEqual([]);
+  const later = answered('allowed', { id: 'r2', answer: 'always' });
+  server = { requests: [...server.requests, later], always: ['system-package'] };
+  await app.emit(later);
+  expect(app.cards()).toEqual([]);
+});
+
+it('keeps the outcome of a request the owner always allowed, also after the page is opened again', async () => {
+  const storage = new Map<string, string>();
+  app = await open({ storage });
+  await app.click('Always allow this kind for this project');
+  server = { requests: [answered('allowed', { answer: 'always' })], always: ['system-package'] };
+  await app.emit(server.requests[0]);
+  expect(app.cards()).toHaveLength(1);
+  await app.unmount();
+
+  server = { requests: [answered('done', { answer: 'always', result: 'Ready.' })], always: ['system-package'] };
+  app = await open({ storage });
+  expect(app.cards()[0].textContent).toContain('Ready.');
 });
 
 it('withdraws an always-allowed kind once the server confirms', async () => {

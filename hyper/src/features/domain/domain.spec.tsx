@@ -93,6 +93,11 @@ it('shows the step while connecting, the reason when it fails and what only the 
   await app.emit({ step: 'Wait for the certificate', state: 'failed', reason: 'No certificate yet.' });
   expect(app.status()).toEqual(['Connecting the domain failed.', 'Step: Wait for the certificate',
     'No certificate yet.', 'The base old.example.com stays in place.']);
+
+  // Whatever an event calls a failed step, it is shown once the server says the connection failed.
+  await app.emit({ step: 'Set the preview base', state: 'error', reason: 'Not writable.' });
+  expect(app.status()).toEqual(['Connecting the domain failed.', 'Step: Set the preview base',
+    'Not writable.', 'The base old.example.com stays in place.']);
 });
 
 it('sends the base and the token once and keeps the token nowhere', async () => {

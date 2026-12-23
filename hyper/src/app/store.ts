@@ -51,6 +51,8 @@ export type State = {
   /** By project id, for the rooms this page opened. */
   rights: Record<string, RoomRights>;
   rightsErrors: Record<string, boolean>;
+  /** By project id, the requests this device saw waiting for the owner. */
+  rightsWaited: Record<string, string[]>;
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
@@ -101,7 +103,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null,
-    previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
+    previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, rightsWaited: {},
     domain: null, domainError: false, domainProgress: null,
   };
   const listeners = new Set<() => void>();
@@ -175,7 +177,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, rightsWaited: {},
       domain: null, domainError: false, domainProgress: null });
   }
 
@@ -589,6 +591,19 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void loadPreviews(change.project);
   }
 
+  function waitedIds(project: string): string[] {
+    if (state.rightsWaited[project]) return state.rightsWaited[project];
+    try {
+      const stored: unknown = JSON.parse(storage?.getItem(`hyper:waited:${project}`) ?? '[]');
+      return Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : [];
+    } catch { return []; }
+  }
+
+  function keepWaited(project: string, ids: string[]) {
+    set({ rightsWaited: { ...state.rightsWaited, [project]: ids } });
+    try { storage?.setItem(`hyper:waited:${project}`, JSON.stringify(ids)); } catch { /* Keep them for this page. */ }
+  }
+
   async function loadRights(project: string) {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -599,7 +614,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     try {
       const rights = readRights(await transport.get(rightsPath(routes.rights.path, { id: project })));
       if (!latest()) return;
-      if (rights) set({ rights: { ...state.rights, [project]: rights } });
+      if (rights) {
+        // The whole list: an id the server no longer keeps is forgotten.
+        const before = waitedIds(project);
+        keepWaited(project, rights.requests.filter(({ id, state }) => state === 'waiting' || before.includes(id))
+          .map(({ id }) => id));
+        set({ rights: { ...state.rights, [project]: rights } });
+      }
       failed(!rights);
     } catch (error) {
       if (!latest()) return;
@@ -613,6 +634,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const change = readRightsRequest(data);
     // Only a room that was opened: opening one reads the whole list.
     if (!change || !rightsLoads.has(change.project)) return;
+    const waited = waitedIds(change.project);
+    // Also a replayed event: it tells that the request did wait.
+    if (change.state === 'waiting' && !waited.includes(change.id)) keepWaited(change.project, [...waited, change.id]);
     const { requests = [], always = [] } = state.rights[change.project] ?? {};
     set({ rights: { ...state.rights, [change.project]: { always, requests: applyRightsChange(requests, change) } } });
     // The event does not say what is always allowed now.

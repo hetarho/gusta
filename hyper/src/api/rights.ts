@@ -10,6 +10,8 @@ export type RightsRequest = {
   reason: string;
   at: string;
   state: RightsState;
+  /** null while the request waits. */
+  answer: RightsAnswer | null;
   /** What the owner said with a refusal. */
   words: string;
   /** What the administrator reported. */
@@ -21,12 +23,13 @@ export type RoomRights = { requests: RightsRequest[]; always: string[] };
 export const WORDS_LENGTH = 500;
 
 const text = (value: unknown) => typeof value === 'string' ? value : '';
+const readAnswer = (value: unknown) => (['once', 'always', 'refuse'] as const).find((answer) => answer === value) ?? null;
 
 export function readRightsRequest(data: unknown): RightsRequest | undefined {
-  const { id, project, kind, reason, at, state, words, result } = (data ?? {}) as Record<string, unknown>;
+  const { id, project, kind, reason, at, state, answer, words, result } = (data ?? {}) as Record<string, unknown>;
   if (typeof id !== 'string' || !id || typeof project !== 'string' || typeof kind !== 'string' || typeof reason !== 'string'
     || !states.includes(state as RightsState)) return undefined;
-  return { id, project, kind, reason, at: text(at), state: state as RightsState, words: text(words), result: text(result) };
+  return { id, project, kind, reason, at: text(at), state: state as RightsState, answer: readAnswer(answer), words: text(words), result: text(result) };
 }
 
 const oldestFirst = (requests: RightsRequest[]) => requests.sort((a, b) => a.at.localeCompare(b.at));
@@ -48,6 +51,13 @@ export function applyRightsChange(requests: RightsRequest[], change: RightsReque
   if (known && progress[change.state] < progress[known.state]) return requests;
   return oldestFirst([...requests.filter(({ id }) => id !== change.id), change]);
 }
+
+/**
+ * A request the server allowed by itself, which gets no card (HYPER-18). The server marks it `always`, as it
+ * marks the owner's own "always", so only a request that was seen waiting is known to be the owner's.
+ */
+export const automatic = ({ id, state, answer }: RightsRequest, waited: readonly string[]) =>
+  state !== 'waiting' && answer === 'always' && !waited.includes(id);
 
 export const rightsPath = (template: string, values: Record<string, string>) =>
   template.replace(/:(\w+)/g, (match, name) => name in values ? encodeURIComponent(values[name]) : match);

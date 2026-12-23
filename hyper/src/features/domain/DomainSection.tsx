@@ -11,9 +11,10 @@ export type DomainProps = {
 function Status({ lang, domain: { base, state }, progress }: {
   lang: Language; domain: Domain; progress: DomainProgress | null;
 }) {
-  // A step of an earlier run says nothing about the one that is connecting now.
+  // A step of an earlier run says nothing about the one that is connecting now. After a failure the last
+  // step told is the failed one, as its reason is: the contract fixes no `state` values for events.
   const step = state === 'connecting' ? progress?.state !== 'failed' && progress?.state !== 'connected' && progress?.step
-    : state === 'failed' && progress?.state === 'failed' && progress.step;
+    : state === 'failed' && progress?.step;
   return (
     <>
       <div role="status">

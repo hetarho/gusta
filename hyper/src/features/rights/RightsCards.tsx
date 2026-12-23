@@ -1,16 +1,12 @@
 import { useState } from 'react';
-import { WORDS_LENGTH, type RightsAnswer, type RightsRequest } from '../../api/rights';
+import { automatic, WORDS_LENGTH, type RightsAnswer, type RightsRequest } from '../../api/rights';
 import type { Answer } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
 import { kindName } from './kinds';
 
 export type AnswerRights = (project: string, id: string, answer: RightsAnswer, words?: string) => Promise<Answer>;
 
-// Answered cards that stay in the conversation; the server keeps many more.
-const ANSWERED_SHOWN = 3;
-
 const outcomes = { allowed: 'rightsAllowed', refused: 'rightsRefused', done: 'rightsDone', failed: 'rightsFailed' } as const;
-const open = ({ state }: RightsRequest) => state === 'waiting' || state === 'allowed';
 
 function Card({ lang, request, online, answer }: {
   lang: Language; request: RightsRequest; online: boolean; answer: AnswerRights;
@@ -62,11 +58,10 @@ function Card({ lang, request, online, answer }: {
   );
 }
 
-/** Every open request and the newest answered ones, newest last. */
-export function RightsCards({ lang, requests, online, answer }: {
-  lang: Language; requests: RightsRequest[]; online: boolean; answer: AnswerRights;
+/** Every request the server keeps that the owner was asked about, newest last. */
+export function RightsCards({ lang, requests, waited, online, answer }: {
+  lang: Language; requests: RightsRequest[]; waited: readonly string[]; online: boolean; answer: AnswerRights;
 }) {
-  const recent = new Set(requests.filter((request) => !open(request)).slice(-ANSWERED_SHOWN));
-  return requests.filter((request) => open(request) || recent.has(request)).map((request) =>
+  return requests.filter((request) => !automatic(request, waited)).map((request) =>
     <Card key={request.id} lang={lang} request={request} online={online} answer={answer} />);
 }
