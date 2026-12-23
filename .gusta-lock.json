@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
   "packageVersion": "0.24.7",
-  "installedAt": "2026-12-23T02:16:57.369Z",
+  "installedAt": "2026-12-23T04:50:13.899Z",
   "agents": [
     "claude",
     "shared"
@@ -132,8 +132,11 @@
     ".agents/gusta/gusta-hyper/references/rights.md": {
       "sha256": "7d30c2a19fb9a8a935805896ad2dab7df2a5ccae9de713ef852fa07fd2675f35"
     },
+    ".agents/gusta/gusta-hyper/references/screens.md": {
+      "sha256": "c5df11dce1ae54d2e1525b01cc2b5ebe1db14020f7e822fb721676d2cb2a9800"
+    },
     ".agents/gusta/gusta-hyper/SKILL.md": {
-      "sha256": "572fe5636b44fcb2b859945b0e475dffdfd53b017ad44a7d6612c30c1eb6963b"
+      "sha256": "50d3bbbbb2e64da3b7463b9980767e0f3e849a0c98b5fad434bed90a5d321bfd"
     },
     ".agents/gusta/gusta-implement-task/agents/openai.yaml": {
       "sha256": "468fb3acae15875787de2d0d86cc4be3a85ef132b0a3498d8b707c1710238973"
@@ -426,8 +429,11 @@
     ".claude/skills/gusta-hyper/references/rights.md": {
       "sha256": "7d30c2a19fb9a8a935805896ad2dab7df2a5ccae9de713ef852fa07fd2675f35"
     },
+    ".claude/skills/gusta-hyper/references/screens.md": {
+      "sha256": "c5df11dce1ae54d2e1525b01cc2b5ebe1db14020f7e822fb721676d2cb2a9800"
+    },
     ".claude/skills/gusta-hyper/SKILL.md": {
-      "sha256": "137fa2bf4a3d34487dab1ea70fb6d9c36f22ed10cbfe53dec34d9d8d6c2bc124"
+      "sha256": "ebdf676042411d7716cd230db4b8825d9d8186d6bf3236685fde2d794263f393"
     },
     ".claude/skills/gusta-implement-task/references/work-group.md": {
       "sha256": "b9643a423070b66e4bf4f0e313ce9179d4d9a84e15925dddc9aab496aa0dde51"

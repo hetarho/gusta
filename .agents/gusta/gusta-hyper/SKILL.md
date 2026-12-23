@@ -25,7 +25,7 @@ description: >-
 - `Approved rights request`로 시작하는 메시지를 받으면 [rights.md](references/rights.md)를 읽고 따른다. 실행 중인 `gusta.mjs` 패키지의 `skills/gusta-hyper/` 아래에 있다.
 - 도메인 연결은 `gusta hyper domain connect`다. DNS 토큰은 주인이 웹 클라이언트에 넣고, 로비로는 받지 않는다.
 - 계정 추가는 웹 클라이언트의 계정 화면이나 `gusta agents accounts add <tool> <label>`이다. 로그인은 주인이 한다.
-- GUSTA 업그레이드는 `gusta hyper upgrade`다.
+- 화면·테마의 변경·제거·되돌리기, 그 keep·drop 답, GUSTA 업그레이드는 [screens.md](references/screens.md)를 읽고 따른다. 위치는 `rights.md`와 같다.
 
 ## 하지 않는 일
 - 어떤 이유로도 프로젝트 파일을 읽지 않는다.
