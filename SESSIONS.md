@@ -161,6 +161,7 @@ gusta-kind: sessions
 - 261223 suggest T132: T131 후속(touches 밖이라 남김): (1) T132의 에이전트 시트가 이유를 보이려면 src/chat-setup.mjs readSetup이 tools[].usageReason을 넘겨야 한다. T132 touches에 추가 권장. (2) gusta agents 글 출력(bin/gusta.mjs)의 '모름'을 이유로 바꾸고 docs/cli.md 표에 usageAt·usageReason을 적는다. (3) ARCH-16의 '모든 세션이 기록'과 달리 preflight probe·터미널 대화형 세션·command 어댑터는 사용량을 기록하지 않는다. (4) /usage 명령으로 읽은 수치는 로비 기록에만 남아 프로젝트 loop 라우팅에는 닿지 않는다.
 - 261223 decided T132: 시트에 이유를 보이려면 src/chat-setup.mjs가 usageReason을 넘겨야 함 → touches에 chat-setup.mjs·sheet.ts·테스트 2개를 추가 (alt: 시트는 이유 없이 두고 주차)
 - 261223 suggest T136: saveSetup 는 yammy-level 을 항상 쓴다. 방에서 모델만 저장해도 현재 값이 프로젝트에 고정되고, 모든 프로젝트를 고르면 프로젝트 값이 전역에 덮인다. 바뀐 때만 쓰도록 src/chat-setup.mjs 와 두 sheet 에서 yammyLevel 을 선택 필드로 바꾸는 태스크를 권한다
+- 261223 decided HYPER-27: 룸의 새 세션은 로비의 "새 대화"와 같은 것으로 읽었다: 같은 아이콘·자리(헤더 오른쪽 끝)·확인 시트, 페어링된 기기면 누구나, 턴·실행 중에는 흐리게 두고 서버가 거절. 이전 대화는 지우지 않고 보존하되 화면에 목록·되돌아가기는 두지 않았다. 대안: 룸에 이전 대화 목록과 전환을 둔다(시작 대화가 보여 준 해석의 "오갈 수 있게"). 이유: 요청은 로비에 있는 기능을 프로젝트에도 달라는 것이고, HYPER-24가 로비에 대화 목록을 두지 않기로 했으며, 목록·전환은 새 공개 계약(라우트 2개)과 보존 기간(HYPER-25 미정, 이번에 룸 대화까지 포함)에 걸린다. 바꾸려면 /gusta sketch.
 
 ## log
 - 261223 gusta-update-ssot HYPER start
