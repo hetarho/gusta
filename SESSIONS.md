@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| hyper4 | srv2298706 | autopilot | 2026-12-23T12:27Z | 2026-12-23T12:36Z | T123 | gusta-session-start-hyper4-c7d2f838 | 61ae0cda3fa0 | c478f6d40531a0247f25be70 |
+| hyper4 | srv2298706 | autopilot | 2026-12-23T12:27Z | 2026-12-23T12:40Z | - | gusta-session-start-hyper4-c7d2f838 | 0014d8de7d7b | c478f6d40531a0247f25be70 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -146,7 +146,13 @@ gusta-kind: sessions
 - 261223 decided ARCH-15: '모델도 고를 수 있게' → 선택: 도구마다 맡김 세션용 모델 하나를 설정 agents-models로 고른다(시트 또는 대화에서 요청). 명시적 --model이 우선, 그다음 이 선택, 그다음 태스크 run:. 조정자 자신의 모델·probe·Yammy는 그대로(T134-T137). 대안: 역할별(워커/리뷰어/스카우트) 모델, 등급 상한만 지정.
 - 261223 decided T123 ARCH-18 ARCH-19: 시작 때 갱신하는 root 소유 사본을 어디에 둘까 → 선택: 서버 자신의 첫 사본(/opt/gusta-hyper)은 그대로 두고, 다른 곳에서 도는 버전의 사본 하나를 /opt/gusta-hyper-running에 둔다. 대안: 계획대로 /opt/gusta-hyper를 덮어쓴다. 이유: 첫 설치의 prod unit은 /opt/gusta-hyper에서 직접 돌아, 덮어쓰면 승격 실패·undo 때 돌아갈 이전 버전이 사라진다. 갱신은 같은 복사 스크립트를 쓴다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T123 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 0014d8de7d7b | 2026-12-23T12:40Z |
+
 ## log
+- 261223 T123 done
 - 261223 gusta-update-ssot ARCH r19 HYPER r10 + gusta-create-task T123-T137 (request hyper4)
 - 261223 T122 done
 - 261223 T121 done
@@ -166,4 +172,3 @@ gusta-kind: sessions
 - 261223 T107 done
 - 261223 T115 done
 - 261223 T106 done
-- 261223 T113 done
