@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:47Z | T104 | gusta-session-start-firstuse-c114bc76 | dc68386b2c44 | 8852de900c35ece16d23e6be |
+| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:48Z | - | gusta-session-start-firstuse-c114bc76 | cbf488cfacea | 8852de900c35ece16d23e6be |
 | lobbynew | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:47Z | 2026-12-23T08:47Z | - | gusta-session-start-lobbynew-99059864 | ffa3e01cb02c | 3a3aff6a075e917bff6e9e0f |
 
 ## inbox
@@ -111,7 +111,13 @@ gusta-kind: sessions
 - 261223 decided HYPER-21 T112 T113: 새 버전 알림 닫기와 업그레이드 중 화면 → 알림은 그 버전·그 기기에서 닫히고 버전 표시 옆의 업데이트 버튼은 남는다. 서버가 다시 뜨는 동안 끊겼다가 스스로 붙어 결과를 보이며, 결과는 서버의 상태 기록 파일에서 읽는다 (alt: 닫기 없음 / 결과를 로비 메시지로만). 이유: 재시작 뒤에도 성공·실패와 이유가 남아야 한다
 - 261223 suggest ARCH-21: 이미 받은 미리보기 프록시 실행 파일을 새로 고정한 버전으로 바꾸기(업그레이드 때 교체·프록시 재시작)는 이번 범위 밖이다. 지금은 서버에 있는 실행 파일을 그대로 쓴다. 고정 버전을 올릴 때 /gusta sketch로 정한다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T104 | firstuse | gusta-session-start-firstuse-c114bc76 | cbf488cfacea | 2026-12-23T08:48Z |
+
 ## log
+- 261223 T104 done
 - 261223 gusta-update-ssot HYPER start (request lobbynew)
 - 261223 gusta-update-ssot ARCH r16 (ARCH-21✎) HYPER r7 (HYPER-8✎ 10✎ 15✎ 16✎ 19✎ 21✎ 23+); gusta-create-task T104-T114 (firstuse request)
 - 261223 gusta-update-ssot HYPER ARCH start
@@ -131,4 +137,3 @@ gusta-kind: sessions
 - 261223 T064 T065 integrated
 - 261223 ARCH-18 T074: owner chose one sign-in per account, only the sign-in shared
 - 261223 T098 T056 T057 integrated
-- 261223 T099 integrated
