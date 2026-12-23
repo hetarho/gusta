@@ -10,6 +10,7 @@ gusta-kind: report
 - task T105: completed · claude/sonnet@high (072c0a122440)
 - task T111: completed · claude/opus@medium (0b3c468f728e)
 - task T113: completed · claude/opus@medium (fb7f21a2145b)
+- task T106: completed · claude/sonnet@high (55d43d9b6b0a)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -102,6 +103,7 @@ gusta-kind: report
 - 261223 decided HYPER-26 HYPER-15 T117: sign-in state colours → signed in takes a new positive token, a calm green #a9c99a, and signed out the existing warning token (alt: the gold accent for signed in)
 - 261223 decided HYPER-26 T117: sign-in state shape and weight → a filled mark against an outlined mark, both semibold, unknown as plain muted text, the same mark in the agents sheet (alt: a leading dot or icon)
 - 261223 decided T113: 터미널로 시작한 업그레이드의 진행을 로비가 어떻게 아나 → 명령이 상태 기록을 쓴 뒤 로컬 경로 /local/upgrade로 서버에 알려 바로 이벤트를 낸다 (alt: 기록만 쓰고 다음 GET 때 이벤트). 이유: 웹 클라이언트는 이벤트로만 진행을 따라가서 알림이 없으면 화면이 멈춘 것처럼 보인다
+- 261223 decided T106: HYPER-8: 점검 행에 없는 소유자 할 일(로그인 뒤 Git 연결 실패 명령)을 끝 화면 어디에 둘까 → Still to do 목록에 함께 둔다 (alt: 목록 밖에 따로 출력). 이유: 남은 소유자 할 일은 제목 하나 아래에 모은다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -111,6 +113,7 @@ gusta-kind: report
 - 261223 parked HYPER-25: data retention of earlier lobby conversations: the saved history keeps the newest 40 conversations of a folder, so the 41st new lobby conversation drops the oldest. T115 leaves that limit as it is. Needs the owner's choice: keep every one | keep the limit | let the owner delete them
 
 ## checks
+- phase gate 1 e7540fed: pass (-)
 
 ## next
 - continue remaining work
