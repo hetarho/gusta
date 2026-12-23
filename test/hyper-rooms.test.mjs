@@ -140,6 +140,33 @@ test('an approval still waits after the questions beside it are answered', async
   assert.equal(received.length, 1)
 })
 
+test('a waiting rights request needs an answer in every state of the room and gives that state back', async t => {
+  const { id, rooms, received, log, states, emit } = setup(t)
+  await rooms.flag(id, 'rights', true)
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '' }])
+  assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'question', status: '' })
+  assert.deepEqual([received, log], [[], []])
+  // The owner can still write, and seeing the room answers nothing.
+  assert.equal((await rooms.receive(id, { type: 'send', text: 'hi' })).state, 'question')
+  const steps = [
+    [{ type: 'progress', text: 'x' }, 'working'],
+    [{ type: 'answer', approval: null }, 'idle'],
+    [{ type: 'run', state: 'working', status: null }, 'locked'],
+    [{ type: 'fatal', text: 'gone' }, 'stopped'],
+  ]
+  for (const [frame, state] of steps) {
+    emit(frame)
+    assert.equal(rooms.state(id), 'question', frame.type)
+    await rooms.flag(id, 'rights', false)
+    assert.equal(rooms.state(id), state)
+    await rooms.flag(id, 'rights', true)
+  }
+  assert.deepEqual(states(), ['question', ...steps.flatMap(([, state]) => [state, 'question'])])
+  await rooms.close(id)
+  assert.equal(rooms.state(id), 'question')
+  await rooms.flag('nope', 'rights', true)
+})
+
 test('a restarted server opens the conversation the room had', async t => {
   const { id, rooms, context, log } = setup(t)
   await rooms.receive(id, { type: 'models' })

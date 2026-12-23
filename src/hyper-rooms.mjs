@@ -58,6 +58,8 @@ export function create(context) {
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
   const rooms = new Map()
+  // Ids of the projects with something waiting outside the engine. It outlasts the engine and the open room.
+  const flags = { rights: new Set() }
   let disposed = false
   // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
   // choice after a restart, the newest one, can be another client's.
@@ -103,12 +105,23 @@ export function create(context) {
     const project = await projectOf(id)
     // Another request can have made the room during the lookup.
     if (rooms.has(id)) return rooms.get(id)
-    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, session: null }
+    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, session: null }
     rooms.set(id, room)
+    settle(room)
     return room
   }
 
-  function settle(room, state = room.locked ? 'locked' : (room.approval || room.questions) && !room.seen ? 'question' : room.turn ? 'working' : 'idle') {
+  function stateOf(room) {
+    // The owner's answer is needed even while a turn or a run works: its session waits for it (HYPER-18).
+    if (flags.rights.has(room.project.id)) return 'question'
+    if (room.stopped) return 'stopped'
+    if (room.locked) return 'locked'
+    if ((room.approval || room.questions) && !room.seen) return 'question'
+    return room.turn ? 'working' : 'idle'
+  }
+
+  function settle(room) {
+    const state = stateOf(room)
     if (state === room.state) return
     room.state = state
     const { id, name } = room.project
@@ -173,7 +186,8 @@ export function create(context) {
         break
       case 'fatal':
         drop(room)
-        return settle(room, 'stopped')
+        room.stopped = true
+        break
     }
     settle(room)
   }
@@ -203,6 +217,7 @@ export function create(context) {
   async function open(room) {
     if (!room.session) {
       const session = room.session = {}
+      room.stopped = false
       session.ready = start(room, session)
       session.ready.catch(error => failed(room, session, error))
     }
@@ -212,6 +227,8 @@ export function create(context) {
     return session
   }
 
+  // A room that is not open has only what waits outside the engine.
+  const closed = id => ({ state: flags.rights.has(id) ? 'question' : 'idle', status: '' })
   const view = ({ state, status }) => ({ state, status })
 
   function forward(room, session, frame) {
@@ -235,9 +252,9 @@ export function create(context) {
 
   return {
     async list() {
-      return (await projects()).map(({ id, name }) => ({ id, name, ...view(rooms.get(id) ?? { state: 'idle', status: '' }) }))
+      return (await projects()).map(({ id, name }) => ({ id, name, ...view(rooms.get(id) ?? closed(id)) }))
     },
-    state: id => rooms.get(id)?.state ?? 'idle',
+    state: id => (rooms.get(id) ?? closed(id)).state,
     async send(id, text) {
       const room = await roomOf(id)
       if (room.state === 'idle') await open(room)
@@ -261,6 +278,14 @@ export function create(context) {
     routed(id, account) {
       const session = rooms.get(id)?.session
       if (session) session.account = account
+    },
+    // Whether something of this name waits for the owner in the room. It opens no engine.
+    async flag(id, name, on) {
+      flags[name][on ? 'add' : 'delete'](id)
+      try { settle(await roomOf(id)) } catch (error) {
+        // The project is not registered now. The flag counts when it is again.
+        if (error.statusCode !== 404) throw error
+      }
     },
     // A line in the room from the server itself. It opens no engine.
     tell(id, text) { journal.append(`room:${id}`, 'frame', { type: 'notice', text }) },
