@@ -153,9 +153,19 @@ export function parseCodexLogin(result) {
   return { loggedIn: null }
 }
 
-async function run(command, args, { env, cwd, input }) {
+// `until`: keep stdin open until the output satisfies it, for a server that drops requests at EOF.
+async function run(command, args, { env, cwd, input, until }) {
   const call = execute(command, args, { env, cwd, timeout: 10000, maxBuffer: 32 * 1024 * 1024 })
-  call.child?.stdin?.end(input)
+  const stdin = call.child?.stdin
+  if (until) {
+    let output = ''
+    stdin.on('error', () => {})
+    call.child.stdout.on('data', chunk => {
+      output += chunk
+      if (!stdin.writableEnded && until(output)) stdin.end()
+    })
+    stdin.write(input)
+  } else stdin?.end()
   try {
     const { stdout, stderr } = await call
     return { code: 0, stdout, stderr }
@@ -185,6 +195,9 @@ export async function accountSignIn(tool, account, options) {
   return (await AUTH_PROBES[tool](accountRunner(tool, account, options))).loggedIn
 }
 
+// The app-server response with this id, from the complete lines of its output.
+const reply = (output, id) => output.split('\n').slice(0, -1).map(line => { try { return JSON.parse(line) } catch { return null } }).find(row => row?.id === id)
+
 export async function accountIdentity(tool, account, options) {
   try {
     const call = accountRunner(tool, account, options)
@@ -199,9 +212,8 @@ export async function accountIdentity(tool, account, options) {
         { jsonrpc: '2.0', method: 'initialized' },
         { jsonrpc: '2.0', id: 2, method: 'account/read', params: { refreshToken: false } },
       ].map(JSON.stringify).join('\n') + '\n'
-      result = await call('codex', ['app-server'], { input })
-      const response = result.stdout.split('\n').filter(Boolean).map(line => JSON.parse(line)).find(row => row.id === 2)
-      value = response?.result?.account?.email
+      result = await call('codex', ['app-server'], { input, until: output => Boolean(reply(output, 2)) })
+      value = reply(result.stdout, 2)?.result?.account?.email
     } else if (tool === 'agy') {
       result = await call('agy', ['login', '--status'])
       value = result.stdout.match(/Signed in as (.+?) \(/)?.[1]

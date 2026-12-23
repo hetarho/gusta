@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { accountIdentity, agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint } from '../src/agent-catalog.mjs'
 import { formatRoute } from '../src/agent-policy.mjs'
 import { USAGE_TTL_MS } from '../src/provider-limits.mjs'
@@ -194,4 +197,31 @@ test('account identity parses status and rejects missing or failed answers', asy
   assert.equal(await accountIdentity('agy', 'default', options), 'c@example.test')
   assert.equal(await accountIdentity('agy', 'default', { ...options, call: async () => ({ code: 1, stdout: 'Signed in as c@example.test (user).' }) }), null)
   assert.equal(await accountIdentity('codex', 'default', { ...options, call: async () => ({ code: 0, stdout: '{"id":2,"result":{"account":null}}' }) }), null)
+})
+
+test('codex identity keeps app-server input open until the account reply', { skip: process.platform === 'win32' }, async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-identity-test-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  // Like codex app-server: a request still pending when stdin closes is never answered.
+  await writeFile(path.join(root, 'codex'), `#!${process.execPath}
+const fs = require('node:fs')
+const received = []
+let text = ''
+process.stdin.on('end', () => process.exit(0))
+process.stdin.on('data', chunk => {
+  text += chunk
+  const lines = text.split('\\n')
+  text = lines.pop()
+  for (const row of lines.map(JSON.parse)) {
+    received.push(row.method)
+    if (row.method !== 'account/read') continue
+    fs.writeFileSync(${JSON.stringify(path.join(root, 'received.json'))}, JSON.stringify({ args: process.argv.slice(2), received, params: row.params }))
+    setTimeout(() => console.log(JSON.stringify({ id: row.id, result: { account: { email: 'b@example.test' } } })), 50)
+  }
+})
+`, { mode: 0o755 })
+  const env = { PATH: `${root}${path.delimiter}${process.env.PATH}` }
+  assert.equal(await accountIdentity('codex', 'default', { env, cwd: root, entries: [] }), 'b@example.test')
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, 'received.json'), 'utf8')),
+    { args: ['app-server'], received: ['initialize', 'initialized', 'account/read'], params: { refreshToken: false } })
 })

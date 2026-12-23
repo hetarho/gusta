@@ -74,3 +74,14 @@ test('the default account keeps owner profile paths and drops even removed manag
   await accountsCLI(['remove', 'claude', 'team'], { write() {} })
   assert.deepEqual(accountEnvironment('codex', 'default', { ...env, CLAUDE_CONFIG_DIR: profile.dir }), { CODEX_HOME: env.CODEX_HOME })
 })
+
+test('a labeled account drops the credential variables that replace its sign-in; default keeps them', () => {
+  const variables = { claude: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'], codex: ['CODEX_ACCESS_TOKEN', 'CODEX_API_KEY'] }
+  const env = Object.fromEntries(Object.values(variables).flat().map(key => [key, 'made-up']))
+  const entries = Object.keys(variables).map(tool => ({ tool, label: 'team', dir: `/profiles/${tool}` }))
+  for (const [tool, keys] of Object.entries(variables)) {
+    const labeled = accountEnvironment(tool, 'team', env, entries)
+    assert.deepEqual(Object.keys(env).filter(key => !(key in labeled)), keys)
+    assert.deepEqual(accountEnvironment(tool, 'default', env, entries), env)
+  }
+})
