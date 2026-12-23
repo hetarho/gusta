@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "tag": "hyprlook",
+  "branch": "gusta-session-start-hyprlook-1ae21c01",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261223-hyprlook.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T051"
+  ],
+  "request": {
+    "digest": "12ca313bce6e6821",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
