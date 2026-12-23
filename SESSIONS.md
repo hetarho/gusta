@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| bind443 | srv2298706 | autopilot | 2026-12-23T10:56Z | 2026-12-23T10:59Z | T118 | gusta-session-start-bind443-f0a2dbfc | 2d4997560160 | b8596d1468559e16a24b8ef3 |
+| bind443 | srv2298706 | autopilot | 2026-12-23T10:56Z | 2026-12-23T11:00Z | - | gusta-session-start-bind443-f0a2dbfc | 44ab0f6d935a | b8596d1468559e16a24b8ef3 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -131,7 +131,13 @@ gusta-kind: sessions
 - 261223 decided ARCH-21 T118: A server with no public address of its own (behind NAT) → no special case: the proxy listens on every own address outside the private network, loopback included, and the DNS record step still refuses a server without a public interface address as today (alt: listen on public addresses only | add a way to enter the outside address) ← keeps today's behaviour and the request asks for no change there
 - 261223 decided HYPER-6 T119: What the port-in-use reason carries and how it is collected → listening addresses on port 443 from ss without sudo, with the program name only where ss shows it unprivileged, at most 6 entries; a failed connect run shows only the failing step's own notice so the firewall notice is dropped (alt: sudo ss for every program name | name the private network client by guess | suppress the firewall notice for this one error only) ← no administrator diagnosis, and no connect failure is caused by the provider firewall since issuance is by DNS and the probe is loopback
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T118 | bind443 | gusta-session-start-bind443-f0a2dbfc | 44ab0f6d935a | 2026-12-23T11:00Z |
+
 ## log
+- 261223 T118 done
 - 261223 gusta-create-task ARCH r17 HYPER r9 → T118 T119 T120 (preview proxy bind outside the private network, port-in-use notice)
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T105 post-land done: Preview Proxy workflow ran on the first push, release preview-proxy-1 published, both SHA-256 values recorded in src/hyper-proxy-artifact.json (37354ef7) and shipped in 0.25.1
@@ -151,4 +157,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot HYPER r8: HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ (request lobbynew; the one-session sentence the request placed in HYPER-2 is in HYPER-3)
 - 261223 T111 done
 - 261223 T105 done
-- 261223 T104 done
