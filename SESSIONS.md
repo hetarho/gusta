@@ -157,6 +157,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-23: T128: 중지가 흐린 이유를 어디에 보이나 → 도구 줄 가운데 한 줄에 "중지할 응답이 없습니다", 음성 상태·음성 불가 이유가 있을 때는 그것이 우선하고 중지 이유는 버튼 설명(스크린리더)으로만 남긴다 (alt: 이유를 화면에 보이지 않고 접근성 설명만 | 누를 때만 표시). 이유: HYPER-23이 꺼진 이유를 그 줄에 두고 줄은 하나다
 - 261223 decided T137: T137 touches를 넓혔다(setup.js, style.css, host.cjs, view·chat 테스트): 시트 코드와 모델 필드 전달이 거기 있어 main.js·index.html만으로는 완료기준을 못 채운다. 대안: 별도 태스크로 분리
 - 261223 suggest T137: 시트에서 모든 프로젝트에 모델만 저장해도 saveSetup이 yammyLevel을 필수로 받아 현재 프로젝트 값이 전역에 쓰인다. yammyLevel을 선택 값으로 바꾸는 후속 태스크 후보(src/chat-setup.mjs, host.cjs, setup.js, 웹 T136).
+- 261223 decided T130: T130: claude -p /usage 를 사용량 출처로 볼지 → 선택: 모델을 부르지 않고 세션 파일을 남기지 않으므로(측정) ARCH-16의 도구 명령으로 보고 T131 후보로 기록, 이 확인을 위해 몇 번 실행. 대안: 세션 이벤트만 쓰기(두 번째 계정은 배정 전까지 수치 없음).
 
 ## unlanded
 | id | tag | branch | commit | at |
