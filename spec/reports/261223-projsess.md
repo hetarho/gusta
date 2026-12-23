@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - session -: cancelled (stop-file) · claude[default] (151291925e49)
+- planning T141 T142 T143 T144: completed · claude[default] (66b7b0675045)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -129,6 +130,10 @@ gusta-kind: report
 - 261223 decided T137: T137 touches를 넓혔다(setup.js, style.css, host.cjs, view·chat 테스트): 시트 코드와 모델 필드 전달이 거기 있어 main.js·index.html만으로는 완료기준을 못 채운다. 대안: 별도 태스크로 분리
 - 261223 decided T130: T130: claude -p /usage 를 사용량 출처로 볼지 → 선택: 모델을 부르지 않고 세션 파일을 남기지 않으므로(측정) ARCH-16의 도구 명령으로 보고 T131 후보로 기록, 이 확인을 위해 몇 번 실행. 대안: 세션 이벤트만 쓰기(두 번째 계정은 배정 전까지 수치 없음).
 - 261223 decided T132: 시트에 이유를 보이려면 src/chat-setup.mjs가 usageReason을 넘겨야 함 → touches에 chat-setup.mjs·sheet.ts·테스트 2개를 추가 (alt: 시트는 이유 없이 두고 주차)
+- 261223 decided HYPER-27: 룸의 새 세션은 로비의 "새 대화"와 같은 것으로 읽었다: 같은 아이콘·자리(헤더 오른쪽 끝)·확인 시트, 페어링된 기기면 누구나, 턴·실행 중에는 흐리게 두고 서버가 거절. 이전 대화는 지우지 않고 보존하되 화면에 목록·되돌아가기는 두지 않았다. 대안: 룸에 이전 대화 목록과 전환을 둔다(시작 대화가 보여 준 해석의 "오갈 수 있게"). 이유: 요청은 로비에 있는 기능을 프로젝트에도 달라는 것이고, HYPER-24가 로비에 대화 목록을 두지 않기로 했으며, 목록·전환은 새 공개 계약(라우트 2개)과 보존 기간(HYPER-25 미정, 이번에 룸 대화까지 포함)에 걸린다. 바꾸려면 /gusta sketch.
+- 261223 decided HYPER-28: Yammy 버튼의 "계층"은 SETTINGS yammy-level의 누적 범위 다섯 단계로 읽었다. 고른 시간·범위는 그 실행에만 적용하고 프로젝트 설정은 바꾸지 않는다(저장된 값보다 넓은 범위도 고를 수 있다). 대안: 고른 값을 설정에 저장 / 저장된 범위 이하만 고르게 한다. 이유: 설정은 시트의 Save나 소유자의 요청으로만 바뀐다(ARCH-9·ARCH-14), 범위는 실험 상한일 뿐이고 후보는 여전히 소유자가 골라야 반영된다. 이를 위해 vibe yammy open에 --level을 더한다(T143).
+- 261223 decided HYPER-28: Yammy 버튼의 시간은 1·2·4·8시간 중 고르고 프로젝트의 yammy-hours를 먼저 선택해 둔다(네 값에 없으면 선택지로 더한다). 마감은 시작 시각+그 시간이다. 대안: 숫자 직접 입력 / 다른 간격. 이유: 폰에서 한 번 눌러 고르기 쉽고, 기존 --hours가 실행별 마감을 이미 정한다.
+- 261223 decided HYPER-28: Yammy 버튼은 룸 헤더의 새 대화 아이콘 바로 앞 "Yammy" 글자 버튼으로 두고, 확인하면 시간·범위·텍스트를 담은 /gusta-yammy 메시지 하나를 소유자 메시지로 룸에 보낸다(새 서버 라우트 없음). 텍스트는 Yammy가 볼 초점이고 비워도 시작한다. 턴·실행 중에는 흐리게 두고 이유를 보여 주며 보내지 않는다. 권한은 메시지를 보낼 수 있는 페어링된 기기 전부다. 로비에는 버튼이 없고, 직접 /gusta-yammy를 입력하는 경로는 그대로다. 대안: 전용 서버 라우트로 실행을 직접 연다. 이유: 한 대화=한 세션(ARCH-12)이라 실행이 대화에 남아야 하고, 띠·중단·요약 카드(ARCH-13)를 그대로 쓴다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
