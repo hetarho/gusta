@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "tag": "projsess",
+  "branch": "gusta-session-start-projsess-166cf124",
+  "host": "srv2298706",
+  "report": "spec/reports/261223-projsess.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T141",
+    "T142",
+    "T143",
+    "T144"
+  ],
+  "request": {
+    "digest": "aecc092ed14aa225",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
