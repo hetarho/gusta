@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 18 | 18 | - | 0 |
-| HYPER | 9 | 9 | - | 1 |
+| ARCH | 19 | 19 | - | 0 |
+| HYPER | 10 | 10 | - | 1 |
 
 ## review
 | id | st |
@@ -40,6 +40,21 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T123 | Bring the root-owned copy to the running version at each start | ARCH | - | todo |
+| T124 | Check at start that the project user can load the running version | ARCH | T123 | todo |
+| T125 | Keep messages sent during a turn and deliver them when it ends | ARCH | - | todo |
+| T126 | Take messages while a run works and show an unreadable run as such | ARCH | T125 | todo |
+| T127 | Let a room take the owner's message while its turn or run works | ARCH HYPER | T126 | todo |
+| T128 | Web client: send while working, Stop beside send, band above the box | ARCH HYPER | T127 | todo |
+| T129 | Editor Chat: send while working and show an unreadable run | ARCH | T126 | todo |
+| T130 | Measure where each tool reports usage for each account | ARCH | - | todo |
+| T131 | Record and report usage for every tool and account, with a reason when there is none | ARCH | T130 | todo |
+| T132 | Web client: show usage with its time or the reason | ARCH HYPER | T131 | todo |
+| T133 | Measure whether Chat turns delegate and remove what blocks it | ARCH | - | todo |
+| T134 | Add the per-tool model choice for delegated sessions and route by it | ARCH | - | todo |
+| T135 | Read and save the model choices in the Chat setup and on the owner's ask | ARCH | T134 | todo |
+| T136 | Web client: choose the delegated model per tool in the agents sheet | ARCH HYPER | T135 T132 | todo |
+| T137 | Editor Chat: choose the delegated model per tool in the agents sheet | ARCH | T135 T129 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -53,4 +68,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T118 (then T119, T120)
+- gusta-implement-task T123 (then T124-T137 in dep order; T130 and T133 are explore tasks)

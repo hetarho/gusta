@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r18 | Development and verification rules for the GUSTA kit.
+> r19 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -44,9 +44,10 @@ gusta-first: [1, 3, 5]
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
-  - Save writes `yammy-level` to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
+  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: automatic, or one model that the tool lists. Automatic is the default.
+  - Save writes `yammy-level` and the model choices to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
   - Save sends a changed policy, its scope and the original request to the conversation's coordinator as one chat message. The coordinator saves the text with its interpretation →=ARCH-15 and states the interpretation before acting. ← only a model can interpret free text, and the change stays in the one session
-  - The sheet changes only `agents` and `yammy-level`. Values must pass the settings registry.
+  - The sheet changes only `agents`, `yammy-level` and the model choices. Values must pass the settings registry.
 - ARCH-10 [o] Show a skill's setting suggestion as a card under its answer.
   - A Chat coordinator that stops because the request needs a different setting records the key, the suggested value and a one-line reason in the turn's private files. Turn files follow →=ARCH-8.
   - The card shows the current and suggested values. It opens the →!ARCH-9 sheet with the suggestion filled in. Save runs the original request again.
@@ -59,11 +60,15 @@ gusta-first: [1, 3, 5]
   - Every message, `/gusta-yammy` included, continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
   - An approval applies only to the work it named. Local command results stay out of the session until `/share`.
   - A different coordinator tool, or a native session another client made stale, continues from the saved history.
-- ARCH-13 [o] Lock Chat while a Yammy run it started keeps working.
+- ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
   - A run keeps working while its Yammy run is open or a work run it started is active after the coordinator's turn ends.
-  - The composer gives way to a band with the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works. ← a message sent meanwhile would act without the run's result
+  - A message sent while the coordinator's turn works waits. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn. ← a tool cannot take input in the middle of a turn, and one rule holds for every tool
+  - Stopping the turn keeps the waiting messages. They are delivered after the stop.
+  - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
+  - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
   - The band never exposes raw logs, command arguments or private reasoning.
   - Stop closes the Yammy run and stops the work runs it started. Saved candidates stay. The same Stop applies during the coordinator's Yammy turn.
+  - A run whose state cannot be read is shown as that: the band gives the reason in place of the status and keeps reading. A Stop that fails gives its reason. The owner can close the band of such a run. Closing it stops nothing and drops the run from the conversation. ← a run that cannot be read must not hold the room
   - When the run ends, Chat shows a summary card built without a model call: saved candidates, held items and the Choices link. The next message carries that result to the coordinator. ← no quota is spent while waiting
 - ARCH-14 [o] The Chat coordinator changes settings only when the user asks for it in the conversation.
   - A message naming a key and value, or accepting values the coordinator has just proposed, is the ask. The coordinator writes them through the settings registry and reports the old and new values. ← the owner's command is the consent
@@ -74,8 +79,13 @@ gusta-first: [1, 3, 5]
   - A comma list of tools stays valid and means those tools only, in that order.
   - The session that saves a policy saves its interpretation with it: tools to use, tools and accounts excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
-  - The 90% switch applies to tools that report a usage percentage. Other tools switch when they hit a limit and show that their usage is unknown.
+  - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+  - The owner can choose one model per tool for delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
+    - A session routed to that tool runs the chosen model in place of the model its task `run:` names. An explicit pin on the command still wins. A tool without a choice is routed as before.
+    - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
+    - The choice does not change the coordinator's own model, probes or Yammy.
+  - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
   - Every agent tool GUSTA runs can hold accounts. A tool that cannot keep a second profile has one account.
@@ -83,6 +93,8 @@ gusta-first: [1, 3, 5]
   - The accounts view shows each account's label and the identifier the tool reports for it.
   - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
+  - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
+  - An account without a figure has one of two stated reasons: no session has reported one since its sign-in, or its tool reports none. GUSTA runs no session only to read usage. ← no quota is spent to look
   - The `agents` text can exclude an account by its label.
   - A conversation whose account changes continues from the saved history →=ARCH-12.
   - Reports and notices name an account by its label only.
@@ -103,6 +115,7 @@ gusta-first: [1, 3, 5]
   - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
   - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
   - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
+  - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
   - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. A tool whose sign-in cannot be shared runs in the lobby alone. ← the rest of a profile holds settings that would give a project a way to administrator rights
   - A project's folder belongs to the second user. The server reads it to show its state, progress and reports, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
   - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
@@ -114,6 +127,7 @@ gusta-first: [1, 3, 5]
   - The owner's folder is a Git repository on the server. For theme values, screen definitions and the list of additions, prod reads one commit and dev reads the working tree. Promotion moves prod to dev's commit and keeps the previous commit as the return point.
   - Memory and procedures →=ARCH-20 are read from the working tree by both instances and stay outside promotion and return.
   - A GUSTA upgrade installs the new version beside the running one. dev runs it first. prod keeps the running version until promotion.
+  - The start check includes a call into the running version as the second user →=ARCH-18. ← a version the second user cannot load leaves every room unable to read or stop its run
   - After a promotion prod must pass its start check within a set time. Failing that, it returns to the previous version and commit by itself and tells the owner in the lobby. ← the phone is the only way in
   - The package never writes into the owner's folder outside a migration, and an upgrade never overwrites it.
 - ARCH-20 [o] The administrator's memory and procedures are files in the owner's folder.
@@ -142,6 +156,7 @@ gusta-first: [1, 3, 5]
   - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r19 261223 ARCH-9✎ ARCH-13✎ ARCH-15✎ ARCH-16✎ ARCH-18✎ ARCH-19✎ Chat locked while a run works → takes messages while a turn or a run works; an unreadable run gives its reason. Sheet gains one model per tool for delegated sessions. Usage unknown → a figure wherever the tool reports one, else a reason. The second user loads GUSTA from the running version's root-owned copy, checked at start.
 - r18 261223 ARCH-21✎ Client reports no address at server start: proxy widened to every address → configuration kept as written; only connecting a domain widens it.
 - r17 261223 ARCH-21✎ Proxy listens on every address → on a joined server only on its own addresses outside the private network, loopback included, as the network's client reports them; worked out again at connect and at server start.
 - r16 261223 ARCH-21✎ Proxy binary placed by the owner → built by this repository's workflow from pinned source, published as a release asset and downloaded against a SHA-256 kept in the package. The owner's binary stays the way on an architecture without a recorded SHA-256.
