@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "tag": "firstuse",
+  "branch": "gusta-session-start-firstuse-c114bc76",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261223-firstuse.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T104",
+    "T105",
+    "T106",
+    "T107",
+    "T108",
+    "T109",
+    "T110",
+    "T111",
+    "T112",
+    "T113",
+    "T114",
+    "T115",
+    "T116",
+    "T117"
+  ],
+  "request": {
+    "digest": "48fd6039b60f1f9b",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
