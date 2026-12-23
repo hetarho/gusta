@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| projsess | srv2298706 | autopilot | 2026-12-23T15:45Z | 2026-12-23T15:50Z | T141 | gusta-session-start-projsess-166cf124 | ee58c7fbecb6 | 9013c1bbb8ee7054bd1faec1 |
+| projsess | srv2298706 | autopilot | 2026-12-23T15:45Z | 2026-12-23T15:54Z | - | gusta-session-start-projsess-166cf124 | ebc8da3b623b | 9013c1bbb8ee7054bd1faec1 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -167,7 +167,13 @@ gusta-kind: sessions
 - 261223 decided HYPER-28: Yammy 버튼은 룸 헤더의 새 대화 아이콘 바로 앞 "Yammy" 글자 버튼으로 두고, 확인하면 시간·범위·텍스트를 담은 /gusta-yammy 메시지 하나를 소유자 메시지로 룸에 보낸다(새 서버 라우트 없음). 텍스트는 Yammy가 볼 초점이고 비워도 시작한다. 턴·실행 중에는 흐리게 두고 이유를 보여 주며 보내지 않는다. 권한은 메시지를 보낼 수 있는 페어링된 기기 전부다. 로비에는 버튼이 없고, 직접 /gusta-yammy를 입력하는 경로는 그대로다. 대안: 전용 서버 라우트로 실행을 직접 연다. 이유: 한 대화=한 세션(ARCH-12)이라 실행이 대화에 남아야 하고, 띠·중단·요약 카드(ARCH-13)를 그대로 쓴다.
 - 261223 decided HYPER-27: 새 대화 뒤에도 답하지 않은 작업 묶음 질문은 프로젝트 상태라서, 다음 메시지로 엔진이 열리면 작업방에 다시 보인다 → 선택: 그대로 둔다(T141). 대안: 새 대화에서는 숨긴다. 이유: 숨기면 그 답을 기다리는 작업이 조용히 멈춘다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T141 | projsess | gusta-session-start-projsess-166cf124 | ebc8da3b623b | 2026-12-23T15:54Z |
+
 ## log
+- 261223 T141 done
 - 261223 gusta-create-task HYPER r10..r11 T141 T142 T143 T144
 - 261223 gusta-update-ssot HYPER start
 - 261223 gusta-update-ssot HYPER start
@@ -187,4 +193,3 @@ gusta-kind: sessions
 - 261223 T133 done
 - 261223 T124 done
 - 261223 T123 done
-- 261223 gusta-update-ssot ARCH r19 HYPER r10 + gusta-create-task T123-T137 (request hyper4)
