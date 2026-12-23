@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T05:56:47.712Z",
-  "sourceCommit": "a04e7aa70d5e42655c18c2182ec8faf1224de3e3",
+  "snapshotAt": "2026-12-23T06:04:26.796Z",
+  "sourceCommit": "23ebc68eb752f0210201d833b0e55b5aeaf72a9d",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -114,12 +114,12 @@
   },
   "summary": {
     "total": 43,
-    "completed": 36,
-    "remaining": 7,
-    "running": 4,
+    "completed": 41,
+    "remaining": 2,
+    "running": 0,
     "review": 0,
-    "blocked": 0,
-    "unassigned": 3
+    "blocked": 1,
+    "unassigned": 1
   },
   "tasks": [
     {
@@ -131,55 +131,7 @@
         "T074",
         "T099"
       ],
-      "status": "todo"
-    },
-    {
-      "id": "T075",
-      "title": "Prepare rootless containers for the project user",
-      "dep": [
-        "T057",
-        "T066"
-      ],
-      "status": "todo"
-    },
-    {
-      "id": "T088",
-      "title": "The dev instance of the control plane",
-      "dep": [
-        "T081",
-        "T082",
-        "T085",
-        "T098"
-      ],
-      "lane": "hyper-dev",
-      "status": "doing"
-    },
-    {
-      "id": "T089",
-      "title": "Check a change on dev, then keep, drop or undo it",
-      "dep": [
-        "T088"
-      ],
-      "lane": "hyper-dev",
-      "status": "doing"
-    },
-    {
-      "id": "T090",
-      "title": "Upgrade: show the version, install the new one beside the running one and check it on dev",
-      "dep": [
-        "T089"
-      ],
-      "lane": "hyper-dev",
-      "status": "doing"
-    },
-    {
-      "id": "T091",
-      "title": "Upgrade: migrate the owner's additions one by one and report each",
-      "dep": [
-        "T090"
-      ],
-      "lane": "hyper-dev",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T096",
@@ -3569,6 +3521,8 @@
       "submittedBase": "7bbfefafbaa0c443e35e5c76ad77975831d738ab",
       "submissionId": "c3d171ef-04dc-4ae1-8b1a-fbee7d3ce750",
       "submittedAt": "2026-12-23T05:44:28.861Z",
+      "integratedCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4",
+      "integratedAt": "2026-12-23T05:56:52.267Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -3715,6 +3669,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T05:44:28.438Z",
           "finishedAt": "2026-12-23T05:44:28.604Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T05:56:48.334Z",
+          "finishedAt": "2026-12-23T05:56:51.666Z"
         }
       ]
     },
@@ -3864,34 +3825,68 @@
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3",
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-23T05:01:35.583Z",
       "startCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
-      "submittedBase": "87cb1ad0cdbb8b6b4624cd34f2bbd20a2160e6f7",
-      "submissionId": "8edcd6c3-84ba-48ce-abd3-3fd54c6fb04f",
-      "submittedAt": "2026-12-23T05:25:55.880Z",
+      "verifiedCommit": "9270b939cbef8713717629ca40af3f24cda2d734",
+      "submittedBase": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+      "submissionId": "e9b0db1f-70fc-466e-8014-9c406f545617",
+      "submittedAt": "2026-12-23T05:59:09.998Z",
+      "integratedCommit": "23ebc68eb752f0210201d833b0e55b5aeaf72a9d",
+      "integratedAt": "2026-12-23T06:04:22.912Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "1620 changed lines (limit 300)",
+          "1922 changed lines (limit 300)",
+          "outside touches: src/hyper-previews.mjs test/hyper-e2e.test.mjs test/hyper-previews.test.mjs",
+          "reworked after a review or integration failure",
           "autopilot decisions awaiting the owner"
         ],
-        "lines": 1620,
-        "files": 15
+        "lines": 1922,
+        "files": 18
       },
       "dispatch": {
-        "id": "d0bc75cd-d91b-423d-b096-cee51b0c7c5a",
+        "id": "2ed62ced-91ff-42b1-93dc-c5f464cfaae6",
         "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
         "status": "finished",
-        "startedAt": "2026-12-23T05:38:30.317Z",
-        "finishedAt": "2026-12-23T05:45:00.487Z",
-        "error": "T088: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
-        "summary": "리뷰 지적 12건(P1 3·P2 6·P3 3)을 모두 고쳤습니다. task 단계 `vibe check`(lint와 관련 hyper 테스트 13개 파일, 146건)는 커밋 전 작업 트리에서 통과했습니다.\n\n**고친 것**\n- **승격:** 복귀 검사까지 실패하면 `failed`로 끝내고, 예외로 인한 재실행은 3회로 제한합니다. 끝나지 않은 업그레이드는 `keep`이 거절합니다. 실패하거나 중단된 업그레이드는 정리합니다. prod는 원래 프로젝트 루트를 유지합니다.\n- **시작 검사:** 이동 전에 없던 skipped만 실패로 봅니다. 꺼진 theme은 적용·검증하지 않습니다.\n- **버전:** undo한 버전을 다시 올릴 수 있고, `gusta hyper start`는 선택된 버전을 유지합니다.\n- **dev:** 미리보기 리스너는 dev 포트를 거절하고, dev를 멈추면 HTTPS 매핑도 끕니다. 포트 `0` 두 개는 충돌로 보지 않습니다.\n\n**리뷰에 없던 것도 고쳤습니다**\n- 버전 `keep`이 되돌아간 뒤 다시 `keep`하면 이관한 추가분 없이 승격될 수 있었습니다.\n- 업그레이드 뒤 관리 명령이 서버의 처음 설치본 버전을 현재 버전으로 읽었습니다.\n- 한 번도 켠 적 없는 dev를 멈추면 실패해 `drop`이 막힐 수 있었습니다.\n\n**범위**\n지적을 고치려고 T088의 touches에 `src/hyper-previews.mjs`, `test/hyper-previews.test.mjs`, `test/hyper-e2e.test.mjs`를 추가했습니다.\n\n**실행하지 않은 것**\n- `test/hyper-e2e.test.mjs`는 기대값만 고쳤고 실행하지 않았습니다. 리뷰는 실행을 요청했지만 이 세션에서는 E2E를 돌리지 않아 최종 관문에 넘깁니다.\n- 실제 systemd unit, 패키지 설치, Tailscale `serve ... off`는 실행하지 않았습니다.\n\n**남은 한계**\n- 버전 업그레이드 뒤에도 관리 명령은 서버의 처음 설치본에서 실행됩니다. 이후 화면 후보는 옛 버전으로 검사되고 dev에 표시됩니다. `src/hyper-users.mjs`를 고치는 후속 태스크가 필요합니다.\n- 추가 목록에 없는 `theme.json`에 새 버전이 거부하는 값이 있으면 꺼지지 않아, 버전 `keep`이 이전 버전으로 돌아갑니다."
+        "startedAt": "2026-12-23T05:59:12.836Z",
+        "finishedAt": "2026-12-23T06:04:10.294Z",
+        "error": null,
+        "summary": "T088–T091(9270b93)을 승인합니다. P1/P2 결함은 찾지 못했고, 선택 개선 P3 3건이 남습니다.\n\n- **이전 리뷰 지적:** 승격 재시작 반복, 실패한 업그레이드의 keep, 프로젝트 루트, 포트 0, 꺼진 theme, 중단된 설치, 재업그레이드, start의 버전 되돌림, 미리보기의 dev 포트가 코드에서 고쳐진 것을 확인했습니다.\n- **autopilot 결정:** protocol 번호, 결정론적 이관, 60초 시작 검사, 읽기 전달에서 SSOT와 어긋나는 점은 찾지 못했습니다.\n- **확인 범위:** 코드와 테스트를 읽기만 했고 테스트나 재현은 실행하지 않았습니다. 실제 unit, Tailscale, 패키지 설치도 확인하지 않았습니다.\n- **작업자 증거:** 수정 후 13개 파일 146건, 병합 후 10개 파일 106건 통과를 보고했고, 그 뒤 커밋은 spec만 바꿨습니다. `hyper-server`·`hyper-e2e`·`hyper-owner`·`hyper-owner-view` 테스트는 실행 기록이 없거나 미실행으로 남아 있으니 최종 관문에서 확인해야 합니다.\n- **후속 인계:** T089 limits에 적힌 대로, 버전 업그레이드 뒤 터미널에서 실행한 owner 명령이 서버의 첫 사본(이전 버전)을 쓰는 문제는 별도 태스크가 필요합니다."
+      },
+      "review": {
+        "id": "75d4048d-b9ee-436e-a000-8fdaae37ad88",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T088–T091(9270b93)을 승인합니다. P1/P2 결함은 찾지 못했고, 선택 개선 P3 3건이 남습니다.\n\n- **이전 리뷰 지적:** 승격 재시작 반복, 실패한 업그레이드의 keep, 프로젝트 루트, 포트 0, 꺼진 theme, 중단된 설치, 재업그레이드, start의 버전 되돌림, 미리보기의 dev 포트가 코드에서 고쳐진 것을 확인했습니다.\n- **autopilot 결정:** protocol 번호, 결정론적 이관, 60초 시작 검사, 읽기 전달에서 SSOT와 어긋나는 점은 찾지 못했습니다.\n- **확인 범위:** 코드와 테스트를 읽기만 했고 테스트나 재현은 실행하지 않았습니다. 실제 unit, Tailscale, 패키지 설치도 확인하지 않았습니다.\n- **작업자 증거:** 수정 후 13개 파일 146건, 병합 후 10개 파일 106건 통과를 보고했고, 그 뒤 커밋은 spec만 바꿨습니다. `hyper-server`·`hyper-e2e`·`hyper-owner`·`hyper-owner-view` 테스트는 실행 기록이 없거나 미실행으로 남아 있으니 최종 관문에서 확인해야 합니다.\n- **후속 인계:** T089 limits에 적힌 대로, 버전 업그레이드 뒤 터미널에서 실행한 owner 명령이 서버의 첫 사본(이전 버전)을 쓰는 문제는 별도 태스크가 필요합니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/hyper-owner.mjs:249",
+            "message": "T091: 버전 후보를 drop하면 `additions.json`, `theme.json`, 추가분 파일 전체가 `upgrade start` 시점으로 덮입니다.\n- 조건: 이관이 무언가를 바꿔 backup이 남은 상태에서, keep·drop 전에 `gusta hyper screens note`를 실행하거나 theme을 고친 뒤 drop합니다.\n- 결과: 새 목록 항목과 theme 수정이 알림 없이 사라집니다. 새 화면 파일은 목록에 없는 채 남아 다음 `owner candidate`가 거절합니다.\n- 현재 방어: `skills/gusta-hyper/references/screens.md`의 \"업그레이드 중에는 어떤 추가분도 손으로 고치지 않는다\" 지시뿐이고 CLI는 막지 않습니다. 코드 확인이며 재현하지 않았습니다.\n- 권장: 버전 후보가 있으면 `screens note`·`remove`를 거절하거나, 이관 뒤 바뀌지 않은 파일만 복원하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-promote.mjs:88",
+            "message": "T089/T091: 버전 keep 뒤 undo해도 작업 트리는 이관된 상태로 남습니다. `tx.backup`은 저장만 되고 읽히지 않습니다.\n- 조건: 이관이 추가분을 끄거나 정의를 바꾼 업그레이드를 keep, undo한 뒤 화면을 변경합니다.\n- 결과: 다음 `owner candidate`·keep이 꺼진 항목과 비활성 토큰을 이전 버전 prod로 함께 옮기거나, 새 catalog 정의 때문에 거절됩니다. `owner drop`으로 트리를 prod 커밋에 맞출 수 있습니다.\n- 현재는 catalog 1이고 `MIGRATIONS`가 비어 영향이 제한적입니다.\n- 인계: undo가 작업 트리를 어떻게 할지 첫 catalog 2 이관 전에 기획에서 정하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-dev.mjs:187",
+            "message": "T088: `tailscale serve --bg` 매핑은 `stopDev`에서만 꺼집니다.\n- 조건: 후보 확인 중에 서버가 재부팅됩니다. dev unit은 부팅 때 시작하지 않습니다.\n- 결과: 매핑이 남으면 그 loopback 포트를 잡는 프로세스가 페어링 없이 사설망에 열립니다(HYPER-5). 실제 Tailscale로는 확인하지 않았습니다.\n- 권장: prod 시작이나 감시 unit에서 dev가 꺼져 있으면 매핑을 끄세요."
+          }
+        ],
+        "commit": "9270b939cbef8713717629ca40af3f24cda2d734",
+        "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+        "submissionId": "e9b0db1f-70fc-466e-8014-9c406f545617",
+        "createdAt": "2026-12-23T05:59:12.280Z",
+        "finishedAt": "2026-12-23T06:04:10.201Z"
       },
       "reviewHistory": [
         {
@@ -4010,13 +4005,13 @@
         },
         {
           "taskId": "T091",
-          "commit": "33e70de7e1f03d8f7dc128735021a2727f9c02b3",
-          "at": "2026-12-23T05:25:55.728Z",
+          "commit": "9270b939cbef8713717629ca40af3f24cda2d734",
+          "at": "2026-12-23T05:59:09.822Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-23T05:25:55.435Z",
-              "finishedAt": "2026-12-23T05:25:55.620Z"
+              "startedAt": "2026-12-23T05:59:09.531Z",
+              "finishedAt": "2026-12-23T05:59:09.694Z"
             }
           ]
         }
@@ -4024,8 +4019,172 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-23T05:25:55.435Z",
-          "finishedAt": "2026-12-23T05:25:55.620Z"
+          "startedAt": "2026-12-23T05:59:09.531Z",
+          "finishedAt": "2026-12-23T05:59:09.694Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T06:04:11.631Z",
+          "finishedAt": "2026-12-23T06:04:22.378Z"
+        }
+      ]
+    },
+    {
+      "id": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "group": "owncloud",
+      "taskId": "T073",
+      "tasks": [
+        "T073"
+      ],
+      "lane": null,
+      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
+      "contributors": [
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "decision: T066 기록이 런처·폴더 소유권·클론을 `not measured`로 남겨 T073의 중단 조건에 걸립니다. 어떻게 풀까요?",
+      "createdAt": "2026-12-23T05:56:55.136Z",
+      "startCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4",
+      "dispatch": {
+        "id": "bfb2172b-5fd3-4d4e-b1a3-779e54c0f3c1",
+        "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-23T05:56:56.103Z",
+        "finishedAt": "2026-12-23T05:57:45.749Z",
+        "error": null,
+        "summary": "T073은 구현 전에 멈췄고 제품 코드는 바꾸지 않았습니다. docs/design-notes.md의 T066 기록이 사용자 간 런처, 프로젝트 폴더 소유권, 프로젝트 사용자 클론을 모두 `not measured`로 표시합니다. 태스크는 이 경우 추측하지 말고 blocked로 멈추라고 정하며, 이를 푼 기록이나 inbox 결정은 찾지 못했습니다.\n\n코드를 읽어 찾은 충돌은 네 가지입니다. 실제 두 사용자로 실행해 본 것은 아닙니다.\n1. 토큰: 기록은 프로젝트 토큰을 명령 인자와 유닛 속성에 넣지 못하게 하지만 전달 방법의 설계가 없습니다. asProjectUser는 변수를 인자로만 넘깁니다.\n2. 클론: src/hyper-users.mjs가 /srv/gusta를 gusta 소유 0755로 만들어 gusta-work가 그 아래에 클론할 수 없습니다. touches 밖입니다.\n3. 진행 표시: src/chat-progress.mjs의 진행 폴더는 서비스 사용자의 0700 폴더라 프로젝트 세션이 쓸 수 없습니다. touches 밖입니다.\n4. 미리보기: src/hyper-previews.mjs가 프로세스 환경 읽기, pid 종료, 프로젝트 안 Git 실행을 서비스 사용자로 합니다. touches 밖입니다.\n\n변경은 태스크 result 기록뿐입니다. `node ./bin/gusta.mjs lint`는 오류 없이 통과했고, 검토 후보 1건(HYPER.md chg r4 요약 길이)은 이 변경과 무관합니다. 충족한 acceptance는 없습니다. 이 태스크의 테스트는 작성하거나 실행하지 않았고, `vibe check --tier task`도 코드 변경이 없어 돌리지 않았습니다."
+      }
+    },
+    {
+      "id": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "group": "owncloud",
+      "taskId": "T075",
+      "tasks": [
+        "T075"
+      ],
+      "lane": null,
+      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
+      "contributors": [
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3",
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-23T05:56:56.481Z",
+      "startCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4",
+      "verifiedCommit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
+      "submittedBase": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+      "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
+      "submittedAt": "2026-12-23T06:02:11.150Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "reworked after a review or integration failure",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 146,
+        "files": 4
+      },
+      "dispatch": {
+        "id": "4c587756-217c-4419-9c76-4336ee7b75e6",
+        "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-23T06:02:14.178Z",
+        "finishedAt": "2026-12-23T06:04:25.754Z",
+        "error": null,
+        "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다."
+      },
+      "review": {
+        "id": "731f0c00-7c9c-4553-a2fa-45539a2a8b27",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/hyper-doctor.mjs:74",
+            "message": "T075: Docker CLI가 있어도 `dockerd-rootless-setuptool.sh`가 PATH에 없으면 `container-runtime`이 `missing`이 됩니다. 이 줄은 `blockingRows`에 들어가므로 첫 실행의 시작 단계와 `gusta hyper start`가 거절됩니다. base에서는 `docker --version`만 되면 통과했습니다.\n\n재현 조건은 `test/hyper-doctor.test.mjs`의 `which dockerd-rootless-setuptool.sh` 실패 사례와 같습니다.\n\nUbuntu·Debian의 `docker.io` 패키지는 이 스크립트를 `/usr/share/docker.io/contrib/`에 두는 것으로 알고 있습니다. 이 기기는 docker-ce라서 확인하지 못했고, Ubuntu 26.04도 측정하지 않았습니다. 그런 서버에서는 docker-ce로 바꾸려면 기존 패키지를 지워야 하는데, 준비 지시문은 소프트웨어 삭제를 금지합니다. 그래서 자동으로 풀리지 않을 수 있습니다.\n\n후속 제안: 시작을 막는 조건은 Docker CLI 부재로 한정하세요. rootless 도구 부재는 시작을 막지 않는 설치 항목이나 `containers` 줄에서 알리면 됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-cli.mjs:62",
+            "message": "T075: `containers`는 `LOCAL_COMMANDS`에 없어 주인 계정에서 실행하면 서비스 사용자에게 넘어가지 않습니다. sudo에 비밀번호가 필요한 계정에서는 `sudo -n`이 실패합니다. 그러면 `status`는 준비된 데몬도 없다고 보고하고 `prepare`는 실패합니다. 로비(서비스 사용자)가 실행하는 주 경로는 영향이 없습니다. 이 파일은 touches 밖이므로 후속으로 남깁니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-prepare.mjs:21",
+            "message": "T075: 지시문의 `containers: Docker...` 줄은 이제 쓰이지 않고, 새 id `container-runtime`은 'any other id' 규칙으로만 처리됩니다. 이 규칙 아래의 '시스템 패키지 관리자 우선' 지시는 줄의 next 문구(Docker 공식 저장소)와 어긋납니다. `test/hyper-prepare`·`test/hyper-first-run`의 `containers: missing` 픽스처도 doctor가 더는 내지 않는 상태입니다. 후속에서 id와 패키지 이름을 맞추세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-doctor.mjs:78",
+            "message": "T075: `containers` 줄은 플랫폼을 가리지 않습니다. macOS 개발 실행의 doctor는 Docker가 있어도 `owner-only`와 'Create the project user first', `containers prepare` 안내를 냅니다. Linux가 아니면 이 줄을 생략하거나 지원하지 않는다고 표시하는 편이 맞습니다."
+          },
+          {
+            "priority": "P3",
+            "where": "test/hyper-containers.test.mjs:28",
+            "message": "T075: status 테스트는 `ready`와 `socket`만 확인합니다. `missing` 목록의 내용과 `containersCLI`의 출력·종료 코드는 검증하지 않습니다. acceptance의 '무엇이 빠졌는지 보고'를 고정하려면 준비 전 상태의 `missing` 값을 단언하는 것이 좋습니다."
+          }
+        ],
+        "commit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
+        "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+        "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
+        "createdAt": "2026-12-23T06:02:13.676Z",
+        "finishedAt": "2026-12-23T06:04:25.659Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "b5007d33-7a8f-4f1b-ad6d-ab3519ea6ae6",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T075(713b63fb): prepare·status의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절은 acceptance대로입니다. 다만 새 `containers` 줄 때문에 첫 실행이 Docker를 더 이상 설치하지 않습니다. 그래서 새 서버에서는 승인된 컨테이너 요청을 처리하지 못합니다(P1, HYPER-8 회귀). 테스트는 다시 돌리지 않았고, 작업자 기록(대상 테스트 12개 통과)만 확인했습니다. 실패 경로는 주입한 runner로 재현했습니다. 런타임 연결과 실서버 측정은 결정 대기함의 후속(HYPER-18)으로 남아 있어 이번 지적에 넣지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-doctor.mjs:77",
+              "message": "T075: `containers` 줄이 이제 `ready` 아니면 `owner-only`라서 첫 실행이 컨테이너 런타임을 설치하지 않습니다. `prepareStep`(src/hyper-first-run.mjs:154-170)은 막는 `missing` 줄만 에이전트에게 넘깁니다. 준비 지시문(src/hyper-prepare.mjs:21,31)도 `owner-only` 줄은 건드리지 말라고 합니다. base에서는 Docker가 없으면 `missing`이라 설치됐습니다(HYPER-8, 태스크 impl notes의 \"The first run installs the container runtime's packages\").\n\n`gusta hyper containers prepare`도 Docker나 rootless extras를 설치하지 않습니다.\n\n재현: 주입한 runner에서 ID 범위·uidmap·linger는 있고 `dockerd-rootless-setuptool.sh`만 없게 하면, prepare가 `Rootless Docker setup failed; ... env: dockerd-rootless-setuptool.sh: No such file or directory`로 실패합니다. 새 서버에서 승인된 `containers` 요청이 모두 이렇게 끝납니다. test/hyper-prepare·first-run 테스트는 `containers: missing` 줄을 직접 만들어 넣기 때문에 이 회귀를 잡지 못합니다.\n\n필요한 수정: 런타임 패키지 설치 여부를 준비 상태와 분리하세요. 예를 들어 docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `missing`인 별도 줄(`container-runtime`)을 두고, `containers` 줄은 지금처럼 `missing`이 되지 않게 둡니다. 준비 지시문에는 그 id와 rootless extras 패키지를 적으세요. 검증은 실제 `inspect` 결과에서 런타임이 없는 서버의 첫 실행이 그 id를 설치 대상으로 넘기는지 확인하면 됩니다.\n\nsrc/hyper-prepare.mjs는 이 태스크의 touches 밖입니다. 범위를 넓히거나, 승인 뒤 prepare가 직접 설치하는 방식으로 바꾸려면 조정자나 주인의 기획 결정이 필요합니다."
+            }
+          ],
+          "commit": "713b63fba80eb002bcc8da480570087a9864ad19",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "5373fd9c-0dfd-46e8-958b-2a178dc5d057",
+          "createdAt": "2026-12-23T05:59:26.119Z",
+          "finishedAt": "2026-12-23T06:00:58.349Z",
+          "invalidatedAt": "2026-12-23T06:00:58.575Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T075",
+          "commit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
+          "at": "2026-12-23T06:02:10.997Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T06:02:10.695Z",
+              "finishedAt": "2026-12-23T06:02:10.883Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T06:02:10.695Z",
+          "finishedAt": "2026-12-23T06:02:10.883Z"
         }
       ]
     }
@@ -40585,6 +40744,1543 @@
       "group": "owncloud",
       "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
       "taskId": "T074",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1174,
+      "at": "2026-12-23T05:56:51.882Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T05:56:48.334Z",
+            "finishedAt": "2026-12-23T05:56:51.666Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1175,
+      "at": "2026-12-23T05:56:52.267Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4",
+        "integratedAt": "2026-12-23T05:56:52.267Z"
+      }
+    },
+    {
+      "sequence": 1176,
+      "at": "2026-12-23T05:56:54.841Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "기획 브랜치를 워커 공간에 합치지 못했습니다: =/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/home/deep/.nvm/versions/node/v24.22.1/bin/node\" \"/home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/start-owncloud-41739e1e/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/gusta-session-start-owncloud-41739e1e"
+      }
+    },
+    {
+      "sequence": 1177,
+      "at": "2026-12-23T05:56:55.136Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+        "group": "owncloud",
+        "taskId": "T073",
+        "tasks": [
+          "T073"
+        ],
+        "lane": null,
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T05:56:55.136Z",
+        "startCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4"
+      }
+    },
+    {
+      "sequence": 1178,
+      "at": "2026-12-23T05:56:55.666Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1179,
+      "at": "2026-12-23T05:56:56.103Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bfb2172b-5fd3-4d4e-b1a3-779e54c0f3c1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:56:56.103Z"
+        }
+      }
+    },
+    {
+      "sequence": 1180,
+      "at": "2026-12-23T05:56:56.214Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bfb2172b-5fd3-4d4e-b1a3-779e54c0f3c1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T05:56:56.103Z"
+        }
+      }
+    },
+    {
+      "sequence": 1181,
+      "at": "2026-12-23T05:56:56.481Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "e1111c81-2881-4af7-aede-305f6b3730a3",
+        "group": "owncloud",
+        "taskId": "T075",
+        "tasks": [
+          "T075"
+        ],
+        "lane": null,
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T05:56:56.481Z",
+        "startCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4"
+      }
+    },
+    {
+      "sequence": 1182,
+      "at": "2026-12-23T05:56:57.029Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1183,
+      "at": "2026-12-23T05:56:57.427Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4d6ae6d6-5250-4036-9405-ace0bf54f71f",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:56:57.427Z"
+        }
+      }
+    },
+    {
+      "sequence": 1184,
+      "at": "2026-12-23T05:56:57.519Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4d6ae6d6-5250-4036-9405-ace0bf54f71f",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-23T05:56:57.427Z"
+        }
+      }
+    },
+    {
+      "sequence": 1185,
+      "at": "2026-12-23T05:57:26.883Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 프로젝트 세션의 rootless Docker 연결이 아직 측정되지 않은 상태에서 이 작업의 완료 범위를 어떻게 정할까요?"
+      }
+    },
+    {
+      "sequence": 1186,
+      "at": "2026-12-23T05:57:26.967Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "4d6ae6d6-5250-4036-9405-ace0bf54f71f",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:56:57.427Z",
+          "finishedAt": "2026-12-23T05:57:26.967Z",
+          "error": null,
+          "summary": "구현을 완료하지 못했습니다. 선행 설계는 격리가 입증된 뒤에만 프로젝트 세션에 rootless Docker 환경을 추가하도록 했지만, 격리와 소켓 연결은 측정되지 않았고 런처는 이 작업의 수정 범위 밖입니다. 작업 결과에 발견 사항을 기록했습니다. 작업 단위 spec lint는 통과했으며, 기존 검토 후보 1건이 남았습니다. 빌드·통합·전체 테스트는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1187,
+      "at": "2026-12-23T05:57:45.651Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: T066 기록이 런처·폴더 소유권·클론을 `not measured`로 남겨 T073의 중단 조건에 걸립니다. 어떻게 풀까요?"
+      }
+    },
+    {
+      "sequence": 1188,
+      "at": "2026-12-23T05:57:45.749Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "bfb2172b-5fd3-4d4e-b1a3-779e54c0f3c1",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:56:56.103Z",
+          "finishedAt": "2026-12-23T05:57:45.749Z",
+          "error": null,
+          "summary": "T073은 구현 전에 멈췄고 제품 코드는 바꾸지 않았습니다. docs/design-notes.md의 T066 기록이 사용자 간 런처, 프로젝트 폴더 소유권, 프로젝트 사용자 클론을 모두 `not measured`로 표시합니다. 태스크는 이 경우 추측하지 말고 blocked로 멈추라고 정하며, 이를 푼 기록이나 inbox 결정은 찾지 못했습니다.\n\n코드를 읽어 찾은 충돌은 네 가지입니다. 실제 두 사용자로 실행해 본 것은 아닙니다.\n1. 토큰: 기록은 프로젝트 토큰을 명령 인자와 유닛 속성에 넣지 못하게 하지만 전달 방법의 설계가 없습니다. asProjectUser는 변수를 인자로만 넘깁니다.\n2. 클론: src/hyper-users.mjs가 /srv/gusta를 gusta 소유 0755로 만들어 gusta-work가 그 아래에 클론할 수 없습니다. touches 밖입니다.\n3. 진행 표시: src/chat-progress.mjs의 진행 폴더는 서비스 사용자의 0700 폴더라 프로젝트 세션이 쓸 수 없습니다. touches 밖입니다.\n4. 미리보기: src/hyper-previews.mjs가 프로세스 환경 읽기, pid 종료, 프로젝트 안 Git 실행을 서비스 사용자로 합니다. touches 밖입니다.\n\n변경은 태스크 result 기록뿐입니다. `node ./bin/gusta.mjs lint`는 오류 없이 통과했고, 검토 후보 1건(HYPER.md chg r4 요약 길이)은 이 변경과 무관합니다. 충족한 acceptance는 없습니다. 이 태스크의 테스트는 작성하거나 실행하지 않았고, `vibe check --tier task`도 코드 변경이 없어 돌리지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1189,
+      "at": "2026-12-23T05:57:49.724Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.179.0"
+            }
+          ],
+          "startedAt": "2026-12-23T04:42:21.375Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000,
+          "decisionWait": {
+            "startedAt": "2026-12-23T05:57:49.675Z",
+            "deadlineAt": "2026-12-23T06:12:45.392Z",
+            "attempts": [
+              {
+                "attempt": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+                "taskId": "T073",
+                "question": "T066 기록이 런처·폴더 소유권·클론을 `not measured`로 남겨 T073의 중단 조건에 걸립니다. 어떻게 풀까요?",
+                "requestedAt": "2026-12-23T05:57:45.651Z"
+              },
+              {
+                "attempt": "e1111c81-2881-4af7-aede-305f6b3730a3",
+                "taskId": "T075",
+                "question": "프로젝트 세션의 rootless Docker 연결이 아직 측정되지 않은 상태에서 이 작업의 완료 범위를 어떻게 정할까요?",
+                "requestedAt": "2026-12-23T05:57:26.883Z"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "sequence": 1190,
+      "at": "2026-12-23T05:58:11.738Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1191,
+      "at": "2026-12-23T05:58:38.925Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1192,
+      "at": "2026-12-23T05:58:40.336Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.179.0"
+            }
+          ],
+          "startedAt": "2026-12-23T04:42:21.375Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1193,
+      "at": "2026-12-23T05:58:40.772Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "13dde150-1fe6-4e46-a0e7-4d2d1e37ec1d",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:58:40.772Z"
+        }
+      }
+    },
+    {
+      "sequence": 1194,
+      "at": "2026-12-23T05:58:40.879Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "13dde150-1fe6-4e46-a0e7-4d2d1e37ec1d",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T05:58:40.772Z"
+        }
+      }
+    },
+    {
+      "sequence": 1195,
+      "at": "2026-12-23T05:58:41.650Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "584d3e75-316e-49ec-b6fc-9fb486afd404",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:58:41.650Z"
+        }
+      }
+    },
+    {
+      "sequence": 1196,
+      "at": "2026-12-23T05:58:41.761Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "584d3e75-316e-49ec-b6fc-9fb486afd404",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-23T05:58:41.650Z"
+        }
+      }
+    },
+    {
+      "sequence": 1197,
+      "at": "2026-12-23T05:59:08.863Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1198,
+      "at": "2026-12-23T05:59:09.221Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1199,
+      "at": "2026-12-23T05:59:09.376Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1200,
+      "at": "2026-12-23T05:59:09.998Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+        "submissionId": "e9b0db1f-70fc-466e-8014-9c406f545617",
+        "submittedAt": "2026-12-23T05:59:09.998Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "1922 changed lines (limit 300)",
+            "outside touches: src/hyper-previews.mjs test/hyper-e2e.test.mjs test/hyper-previews.test.mjs",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 1922,
+          "files": 18
+        },
+        "steps": [
+          {
+            "taskId": "T088",
+            "commit": "33e70de7e1f03d8f7dc128735021a2727f9c02b3",
+            "at": "2026-12-23T05:25:55.728Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:25:55.435Z",
+                "finishedAt": "2026-12-23T05:25:55.620Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T089",
+            "commit": "33e70de7e1f03d8f7dc128735021a2727f9c02b3",
+            "at": "2026-12-23T05:25:55.728Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:25:55.435Z",
+                "finishedAt": "2026-12-23T05:25:55.620Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T090",
+            "commit": "33e70de7e1f03d8f7dc128735021a2727f9c02b3",
+            "at": "2026-12-23T05:25:55.728Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:25:55.435Z",
+                "finishedAt": "2026-12-23T05:25:55.620Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T091",
+            "commit": "9270b939cbef8713717629ca40af3f24cda2d734",
+            "at": "2026-12-23T05:59:09.822Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:59:09.531Z",
+                "finishedAt": "2026-12-23T05:59:09.694Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T05:59:09.531Z",
+            "finishedAt": "2026-12-23T05:59:09.694Z"
+          }
+        ],
+        "verifiedCommit": "9270b939cbef8713717629ca40af3f24cda2d734"
+      }
+    },
+    {
+      "sequence": 1201,
+      "at": "2026-12-23T05:59:10.091Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "13dde150-1fe6-4e46-a0e7-4d2d1e37ec1d",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:58:40.772Z",
+          "finishedAt": "2026-12-23T05:59:10.091Z",
+          "error": null,
+          "summary": "33e70de 리뷰에 대한 수정을 다시 리뷰받도록 제출합니다. 지적한 P1 3건과 P2 6건을 고쳤고, P3 3건도 함께 고쳤습니다.\n\n그룹 브랜치를 병합한 트리(77f2d9cd)에서 lint와 lane 테스트 10개 파일 106건이 통과했습니다. 이번에는 코드를 바꾸지 않았고, 태스크 result에 이 확인만 덧붙였습니다. 태스크 헤더는 건드리지 않았습니다.\n\n**실행하지 않은 것**\n- `test/hyper-e2e.test.mjs`는 기대값만 고쳤고 실행하지 않았습니다. 이 세션에서는 E2E를 돌리지 않아 최종 관문에 넘깁니다.\n- 실제 systemd unit, 패키지 설치, Tailscale `serve ... off`는 실행하지 않았습니다.\n\n**남은 한계**\n- 버전 업그레이드 뒤에도 관리 명령은 서버의 처음 설치본에서 실행됩니다. 이후 화면 후보는 옛 버전으로 검사되고 dev에 표시되므로 후속 태스크가 필요합니다.\n- 추가 목록에 없는 `theme.json`에 새 버전이 거부하는 값이 있으면 꺼지지 않아, 버전 `keep`이 이전 버전으로 돌아갑니다."
+        }
+      }
+    },
+    {
+      "sequence": 1202,
+      "at": "2026-12-23T05:59:12.280Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "75d4048d-b9ee-436e-a000-8fdaae37ad88",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "reviewing",
+          "commit": "9270b939cbef8713717629ca40af3f24cda2d734",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "e9b0db1f-70fc-466e-8014-9c406f545617",
+          "createdAt": "2026-12-23T05:59:12.280Z"
+        }
+      }
+    },
+    {
+      "sequence": 1203,
+      "at": "2026-12-23T05:59:12.836Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2ed62ced-91ff-42b1-93dc-c5f464cfaae6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:59:12.836Z"
+        }
+      }
+    },
+    {
+      "sequence": 1204,
+      "at": "2026-12-23T05:59:12.938Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2ed62ced-91ff-42b1-93dc-c5f464cfaae6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T05:59:12.836Z"
+        }
+      }
+    },
+    {
+      "sequence": 1205,
+      "at": "2026-12-23T05:59:22.232Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1206,
+      "at": "2026-12-23T05:59:22.556Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1207,
+      "at": "2026-12-23T05:59:22.699Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1208,
+      "at": "2026-12-23T05:59:23.369Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "713b63fba80eb002bcc8da480570087a9864ad19",
+        "submittedBase": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+        "submissionId": "5373fd9c-0dfd-46e8-958b-2a178dc5d057",
+        "submittedAt": "2026-12-23T05:59:23.369Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 131,
+          "files": 4
+        },
+        "steps": [
+          {
+            "taskId": "T075",
+            "commit": "713b63fba80eb002bcc8da480570087a9864ad19",
+            "at": "2026-12-23T05:59:23.195Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:59:22.864Z",
+                "finishedAt": "2026-12-23T05:59:23.063Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T05:59:22.864Z",
+            "finishedAt": "2026-12-23T05:59:23.063Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1209,
+      "at": "2026-12-23T05:59:23.457Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "584d3e75-316e-49ec-b6fc-9fb486afd404",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:58:41.650Z",
+          "finishedAt": "2026-12-23T05:59:23.457Z",
+          "error": null,
+          "summary": "Rootless Docker 준비·상태 명령과 doctor 점검 행을 구현했습니다. 주입된 실행기를 사용한 작업 단위 검증과 spec lint가 통과했습니다(테스트 12개). 실제 런타임은 설치하거나 시작하지 않았습니다. 프로젝트 세션이 사용할 소켓은 unix:///run/user/<project-uid>/docker.sock이며, 세션 연결과 실서버 격리 검증은 후속 작업으로 남아 있습니다. 빌드·통합·전체 테스트는 공동 최종 관문에 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1210,
+      "at": "2026-12-23T05:59:26.119Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "b5007d33-7a8f-4f1b-ad6d-ab3519ea6ae6",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "reviewing",
+          "commit": "713b63fba80eb002bcc8da480570087a9864ad19",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "5373fd9c-0dfd-46e8-958b-2a178dc5d057",
+          "createdAt": "2026-12-23T05:59:26.119Z"
+        }
+      }
+    },
+    {
+      "sequence": 1211,
+      "at": "2026-12-23T05:59:26.708Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "52c8a6fc-202c-46ce-b0e2-bf9910d35e9f",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:59:26.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 1212,
+      "at": "2026-12-23T05:59:26.811Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "52c8a6fc-202c-46ce-b0e2-bf9910d35e9f",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T05:59:26.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 1213,
+      "at": "2026-12-23T06:00:58.349Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T075(713b63fb): prepare·status의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절은 acceptance대로입니다. 다만 새 `containers` 줄 때문에 첫 실행이 Docker를 더 이상 설치하지 않습니다. 그래서 새 서버에서는 승인된 컨테이너 요청을 처리하지 못합니다(P1, HYPER-8 회귀). 테스트는 다시 돌리지 않았고, 작업자 기록(대상 테스트 12개 통과)만 확인했습니다. 실패 경로는 주입한 runner로 재현했습니다. 런타임 연결과 실서버 측정은 결정 대기함의 후속(HYPER-18)으로 남아 있어 이번 지적에 넣지 않았습니다.",
+        "review": {
+          "id": "b5007d33-7a8f-4f1b-ad6d-ab3519ea6ae6",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T075(713b63fb): prepare·status의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절은 acceptance대로입니다. 다만 새 `containers` 줄 때문에 첫 실행이 Docker를 더 이상 설치하지 않습니다. 그래서 새 서버에서는 승인된 컨테이너 요청을 처리하지 못합니다(P1, HYPER-8 회귀). 테스트는 다시 돌리지 않았고, 작업자 기록(대상 테스트 12개 통과)만 확인했습니다. 실패 경로는 주입한 runner로 재현했습니다. 런타임 연결과 실서버 측정은 결정 대기함의 후속(HYPER-18)으로 남아 있어 이번 지적에 넣지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-doctor.mjs:77",
+              "message": "T075: `containers` 줄이 이제 `ready` 아니면 `owner-only`라서 첫 실행이 컨테이너 런타임을 설치하지 않습니다. `prepareStep`(src/hyper-first-run.mjs:154-170)은 막는 `missing` 줄만 에이전트에게 넘깁니다. 준비 지시문(src/hyper-prepare.mjs:21,31)도 `owner-only` 줄은 건드리지 말라고 합니다. base에서는 Docker가 없으면 `missing`이라 설치됐습니다(HYPER-8, 태스크 impl notes의 \"The first run installs the container runtime's packages\").\n\n`gusta hyper containers prepare`도 Docker나 rootless extras를 설치하지 않습니다.\n\n재현: 주입한 runner에서 ID 범위·uidmap·linger는 있고 `dockerd-rootless-setuptool.sh`만 없게 하면, prepare가 `Rootless Docker setup failed; ... env: dockerd-rootless-setuptool.sh: No such file or directory`로 실패합니다. 새 서버에서 승인된 `containers` 요청이 모두 이렇게 끝납니다. test/hyper-prepare·first-run 테스트는 `containers: missing` 줄을 직접 만들어 넣기 때문에 이 회귀를 잡지 못합니다.\n\n필요한 수정: 런타임 패키지 설치 여부를 준비 상태와 분리하세요. 예를 들어 docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `missing`인 별도 줄(`container-runtime`)을 두고, `containers` 줄은 지금처럼 `missing`이 되지 않게 둡니다. 준비 지시문에는 그 id와 rootless extras 패키지를 적으세요. 검증은 실제 `inspect` 결과에서 런타임이 없는 서버의 첫 실행이 그 id를 설치 대상으로 넘기는지 확인하면 됩니다.\n\nsrc/hyper-prepare.mjs는 이 태스크의 touches 밖입니다. 범위를 넓히거나, 승인 뒤 prepare가 직접 설치하는 방식으로 바꾸려면 조정자나 주인의 기획 결정이 필요합니다."
+            }
+          ],
+          "commit": "713b63fba80eb002bcc8da480570087a9864ad19",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "5373fd9c-0dfd-46e8-958b-2a178dc5d057",
+          "createdAt": "2026-12-23T05:59:26.119Z",
+          "finishedAt": "2026-12-23T06:00:58.349Z"
+        }
+      }
+    },
+    {
+      "sequence": 1214,
+      "at": "2026-12-23T06:00:58.443Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "52c8a6fc-202c-46ce-b0e2-bf9910d35e9f",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:59:26.708Z",
+          "finishedAt": "2026-12-23T06:00:58.443Z",
+          "error": null,
+          "summary": "T075(713b63fb): prepare·status의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절은 acceptance대로입니다. 다만 새 `containers` 줄 때문에 첫 실행이 Docker를 더 이상 설치하지 않습니다. 그래서 새 서버에서는 승인된 컨테이너 요청을 처리하지 못합니다(P1, HYPER-8 회귀). 테스트는 다시 돌리지 않았고, 작업자 기록(대상 테스트 12개 통과)만 확인했습니다. 실패 경로는 주입한 runner로 재현했습니다. 런타임 연결과 실서버 측정은 결정 대기함의 후속(HYPER-18)으로 남아 있어 이번 지적에 넣지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1215,
+      "at": "2026-12-23T06:00:58.576Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3",
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "b5007d33-7a8f-4f1b-ad6d-ab3519ea6ae6",
+            "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T075(713b63fb): prepare·status의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절은 acceptance대로입니다. 다만 새 `containers` 줄 때문에 첫 실행이 Docker를 더 이상 설치하지 않습니다. 그래서 새 서버에서는 승인된 컨테이너 요청을 처리하지 못합니다(P1, HYPER-8 회귀). 테스트는 다시 돌리지 않았고, 작업자 기록(대상 테스트 12개 통과)만 확인했습니다. 실패 경로는 주입한 runner로 재현했습니다. 런타임 연결과 실서버 측정은 결정 대기함의 후속(HYPER-18)으로 남아 있어 이번 지적에 넣지 않았습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-doctor.mjs:77",
+                "message": "T075: `containers` 줄이 이제 `ready` 아니면 `owner-only`라서 첫 실행이 컨테이너 런타임을 설치하지 않습니다. `prepareStep`(src/hyper-first-run.mjs:154-170)은 막는 `missing` 줄만 에이전트에게 넘깁니다. 준비 지시문(src/hyper-prepare.mjs:21,31)도 `owner-only` 줄은 건드리지 말라고 합니다. base에서는 Docker가 없으면 `missing`이라 설치됐습니다(HYPER-8, 태스크 impl notes의 \"The first run installs the container runtime's packages\").\n\n`gusta hyper containers prepare`도 Docker나 rootless extras를 설치하지 않습니다.\n\n재현: 주입한 runner에서 ID 범위·uidmap·linger는 있고 `dockerd-rootless-setuptool.sh`만 없게 하면, prepare가 `Rootless Docker setup failed; ... env: dockerd-rootless-setuptool.sh: No such file or directory`로 실패합니다. 새 서버에서 승인된 `containers` 요청이 모두 이렇게 끝납니다. test/hyper-prepare·first-run 테스트는 `containers: missing` 줄을 직접 만들어 넣기 때문에 이 회귀를 잡지 못합니다.\n\n필요한 수정: 런타임 패키지 설치 여부를 준비 상태와 분리하세요. 예를 들어 docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `missing`인 별도 줄(`container-runtime`)을 두고, `containers` 줄은 지금처럼 `missing`이 되지 않게 둡니다. 준비 지시문에는 그 id와 rootless extras 패키지를 적으세요. 검증은 실제 `inspect` 결과에서 런타임이 없는 서버의 첫 실행이 그 id를 설치 대상으로 넘기는지 확인하면 됩니다.\n\nsrc/hyper-prepare.mjs는 이 태스크의 touches 밖입니다. 범위를 넓히거나, 승인 뒤 prepare가 직접 설치하는 방식으로 바꾸려면 조정자나 주인의 기획 결정이 필요합니다."
+              }
+            ],
+            "commit": "713b63fba80eb002bcc8da480570087a9864ad19",
+            "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+            "submissionId": "5373fd9c-0dfd-46e8-958b-2a178dc5d057",
+            "createdAt": "2026-12-23T05:59:26.119Z",
+            "finishedAt": "2026-12-23T06:00:58.349Z",
+            "invalidatedAt": "2026-12-23T06:00:58.575Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1216,
+      "at": "2026-12-23T06:00:58.870Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d610028f-6e58-4f2f-9d39-855030b5d467",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:00:58.870Z"
+        }
+      }
+    },
+    {
+      "sequence": 1217,
+      "at": "2026-12-23T06:00:58.976Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d610028f-6e58-4f2f-9d39-855030b5d467",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T06:00:58.870Z"
+        }
+      }
+    },
+    {
+      "sequence": 1218,
+      "at": "2026-12-23T06:02:09.952Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1219,
+      "at": "2026-12-23T06:02:10.341Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1220,
+      "at": "2026-12-23T06:02:10.511Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1221,
+      "at": "2026-12-23T06:02:11.150Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
+        "submittedAt": "2026-12-23T06:02:11.150Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 146,
+          "files": 4
+        },
+        "steps": [
+          {
+            "taskId": "T075",
+            "commit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
+            "at": "2026-12-23T06:02:10.997Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T06:02:10.695Z",
+                "finishedAt": "2026-12-23T06:02:10.883Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T06:02:10.695Z",
+            "finishedAt": "2026-12-23T06:02:10.883Z"
+          }
+        ],
+        "verifiedCommit": "6f4f208e2aba3a94b6213bb03fd1454839645749"
+      }
+    },
+    {
+      "sequence": 1222,
+      "at": "2026-12-23T06:02:11.235Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d610028f-6e58-4f2f-9d39-855030b5d467",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:00:58.870Z",
+          "finishedAt": "2026-12-23T06:02:11.235Z",
+          "error": null,
+          "summary": "리뷰 P1(첫 실행이 컨테이너 런타임을 설치하지 않는 회귀)을 이 태스크의 touches 안에서 고쳤습니다.\n\n- **새 줄 `container-runtime`:** Docker CLI가 없거나 Linux에서 `dockerd-rootless-setuptool.sh`가 없으면 `missing`입니다. 그래서 첫 실행이 설치 대상으로 넘깁니다. 줄의 안내문에 rootless extras 패키지를 적었고, 준비 지시문은 목록에 없는 id는 그 안내문을 따르게 되어 있습니다.\n- **기존 `containers` 줄:** 프로젝트 사용자용 준비 상태만 보며 계속 `missing`이 되지 않습니다.\n- **검증:** 실제 `inspect` 결과로, 런타임이 없으면 `blockingRows`에 `container-runtime`이 들어가는 테스트를 더했습니다. `vibe check --tier task`(lint와 관련 테스트 42개)가 통과했습니다. 첫 실행에서 새 테스트의 macOS 스텁 오류로 1개가 실패해, 테스트를 고친 뒤 다시 돌렸습니다.\n\n남은 한계(태스크 result에도 기록):\n- 실제 런타임 설치·실행과 실서버 확인은 하지 않았습니다.\n- `src/hyper-prepare.mjs`(touches 밖)의 `containers:` 안내 줄은 이제 쓰이지 않습니다.\n- 배포판 Docker 패키지가 설치 스크립트를 PATH 밖에 두면 `container-runtime`이 `missing`으로 남아 서버 시작을 막을 수 있습니다. 측정하지 않았습니다.\n- 빌드·통합·전체 테스트는 공동 최종 관문에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1223,
+      "at": "2026-12-23T06:02:13.676Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "731f0c00-7c9c-4553-a2fa-45539a2a8b27",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "reviewing",
+          "commit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
+          "createdAt": "2026-12-23T06:02:13.676Z"
+        }
+      }
+    },
+    {
+      "sequence": 1224,
+      "at": "2026-12-23T06:02:14.178Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4c587756-217c-4419-9c76-4336ee7b75e6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:02:14.178Z"
+        }
+      }
+    },
+    {
+      "sequence": 1225,
+      "at": "2026-12-23T06:02:14.267Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4c587756-217c-4419-9c76-4336ee7b75e6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T06:02:14.178Z"
+        }
+      }
+    },
+    {
+      "sequence": 1226,
+      "at": "2026-12-23T06:04:10.201Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "75d4048d-b9ee-436e-a000-8fdaae37ad88",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T088–T091(9270b93)을 승인합니다. P1/P2 결함은 찾지 못했고, 선택 개선 P3 3건이 남습니다.\n\n- **이전 리뷰 지적:** 승격 재시작 반복, 실패한 업그레이드의 keep, 프로젝트 루트, 포트 0, 꺼진 theme, 중단된 설치, 재업그레이드, start의 버전 되돌림, 미리보기의 dev 포트가 코드에서 고쳐진 것을 확인했습니다.\n- **autopilot 결정:** protocol 번호, 결정론적 이관, 60초 시작 검사, 읽기 전달에서 SSOT와 어긋나는 점은 찾지 못했습니다.\n- **확인 범위:** 코드와 테스트를 읽기만 했고 테스트나 재현은 실행하지 않았습니다. 실제 unit, Tailscale, 패키지 설치도 확인하지 않았습니다.\n- **작업자 증거:** 수정 후 13개 파일 146건, 병합 후 10개 파일 106건 통과를 보고했고, 그 뒤 커밋은 spec만 바꿨습니다. `hyper-server`·`hyper-e2e`·`hyper-owner`·`hyper-owner-view` 테스트는 실행 기록이 없거나 미실행으로 남아 있으니 최종 관문에서 확인해야 합니다.\n- **후속 인계:** T089 limits에 적힌 대로, 버전 업그레이드 뒤 터미널에서 실행한 owner 명령이 서버의 첫 사본(이전 버전)을 쓰는 문제는 별도 태스크가 필요합니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/hyper-owner.mjs:249",
+              "message": "T091: 버전 후보를 drop하면 `additions.json`, `theme.json`, 추가분 파일 전체가 `upgrade start` 시점으로 덮입니다.\n- 조건: 이관이 무언가를 바꿔 backup이 남은 상태에서, keep·drop 전에 `gusta hyper screens note`를 실행하거나 theme을 고친 뒤 drop합니다.\n- 결과: 새 목록 항목과 theme 수정이 알림 없이 사라집니다. 새 화면 파일은 목록에 없는 채 남아 다음 `owner candidate`가 거절합니다.\n- 현재 방어: `skills/gusta-hyper/references/screens.md`의 \"업그레이드 중에는 어떤 추가분도 손으로 고치지 않는다\" 지시뿐이고 CLI는 막지 않습니다. 코드 확인이며 재현하지 않았습니다.\n- 권장: 버전 후보가 있으면 `screens note`·`remove`를 거절하거나, 이관 뒤 바뀌지 않은 파일만 복원하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-promote.mjs:88",
+              "message": "T089/T091: 버전 keep 뒤 undo해도 작업 트리는 이관된 상태로 남습니다. `tx.backup`은 저장만 되고 읽히지 않습니다.\n- 조건: 이관이 추가분을 끄거나 정의를 바꾼 업그레이드를 keep, undo한 뒤 화면을 변경합니다.\n- 결과: 다음 `owner candidate`·keep이 꺼진 항목과 비활성 토큰을 이전 버전 prod로 함께 옮기거나, 새 catalog 정의 때문에 거절됩니다. `owner drop`으로 트리를 prod 커밋에 맞출 수 있습니다.\n- 현재는 catalog 1이고 `MIGRATIONS`가 비어 영향이 제한적입니다.\n- 인계: undo가 작업 트리를 어떻게 할지 첫 catalog 2 이관 전에 기획에서 정하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-dev.mjs:187",
+              "message": "T088: `tailscale serve --bg` 매핑은 `stopDev`에서만 꺼집니다.\n- 조건: 후보 확인 중에 서버가 재부팅됩니다. dev unit은 부팅 때 시작하지 않습니다.\n- 결과: 매핑이 남으면 그 loopback 포트를 잡는 프로세스가 페어링 없이 사설망에 열립니다(HYPER-5). 실제 Tailscale로는 확인하지 않았습니다.\n- 권장: prod 시작이나 감시 unit에서 dev가 꺼져 있으면 매핑을 끄세요."
+            }
+          ],
+          "commit": "9270b939cbef8713717629ca40af3f24cda2d734",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "e9b0db1f-70fc-466e-8014-9c406f545617",
+          "createdAt": "2026-12-23T05:59:12.280Z",
+          "finishedAt": "2026-12-23T06:04:10.201Z"
+        }
+      }
+    },
+    {
+      "sequence": 1227,
+      "at": "2026-12-23T06:04:10.294Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "2ed62ced-91ff-42b1-93dc-c5f464cfaae6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:59:12.836Z",
+          "finishedAt": "2026-12-23T06:04:10.294Z",
+          "error": null,
+          "summary": "T088–T091(9270b93)을 승인합니다. P1/P2 결함은 찾지 못했고, 선택 개선 P3 3건이 남습니다.\n\n- **이전 리뷰 지적:** 승격 재시작 반복, 실패한 업그레이드의 keep, 프로젝트 루트, 포트 0, 꺼진 theme, 중단된 설치, 재업그레이드, start의 버전 되돌림, 미리보기의 dev 포트가 코드에서 고쳐진 것을 확인했습니다.\n- **autopilot 결정:** protocol 번호, 결정론적 이관, 60초 시작 검사, 읽기 전달에서 SSOT와 어긋나는 점은 찾지 못했습니다.\n- **확인 범위:** 코드와 테스트를 읽기만 했고 테스트나 재현은 실행하지 않았습니다. 실제 unit, Tailscale, 패키지 설치도 확인하지 않았습니다.\n- **작업자 증거:** 수정 후 13개 파일 146건, 병합 후 10개 파일 106건 통과를 보고했고, 그 뒤 커밋은 spec만 바꿨습니다. `hyper-server`·`hyper-e2e`·`hyper-owner`·`hyper-owner-view` 테스트는 실행 기록이 없거나 미실행으로 남아 있으니 최종 관문에서 확인해야 합니다.\n- **후속 인계:** T089 limits에 적힌 대로, 버전 업그레이드 뒤 터미널에서 실행한 owner 명령이 서버의 첫 사본(이전 버전)을 쓰는 문제는 별도 태스크가 필요합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1228,
+      "at": "2026-12-23T06:04:10.496Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1229,
+      "at": "2026-12-23T06:04:22.560Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T06:04:11.631Z",
+            "finishedAt": "2026-12-23T06:04:22.378Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1230,
+      "at": "2026-12-23T06:04:22.912Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T091",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "23ebc68eb752f0210201d833b0e55b5aeaf72a9d",
+        "integratedAt": "2026-12-23T06:04:22.912Z"
+      }
+    },
+    {
+      "sequence": 1231,
+      "at": "2026-12-23T06:04:25.659Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "731f0c00-7c9c-4553-a2fa-45539a2a8b27",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/hyper-doctor.mjs:74",
+              "message": "T075: Docker CLI가 있어도 `dockerd-rootless-setuptool.sh`가 PATH에 없으면 `container-runtime`이 `missing`이 됩니다. 이 줄은 `blockingRows`에 들어가므로 첫 실행의 시작 단계와 `gusta hyper start`가 거절됩니다. base에서는 `docker --version`만 되면 통과했습니다.\n\n재현 조건은 `test/hyper-doctor.test.mjs`의 `which dockerd-rootless-setuptool.sh` 실패 사례와 같습니다.\n\nUbuntu·Debian의 `docker.io` 패키지는 이 스크립트를 `/usr/share/docker.io/contrib/`에 두는 것으로 알고 있습니다. 이 기기는 docker-ce라서 확인하지 못했고, Ubuntu 26.04도 측정하지 않았습니다. 그런 서버에서는 docker-ce로 바꾸려면 기존 패키지를 지워야 하는데, 준비 지시문은 소프트웨어 삭제를 금지합니다. 그래서 자동으로 풀리지 않을 수 있습니다.\n\n후속 제안: 시작을 막는 조건은 Docker CLI 부재로 한정하세요. rootless 도구 부재는 시작을 막지 않는 설치 항목이나 `containers` 줄에서 알리면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-cli.mjs:62",
+              "message": "T075: `containers`는 `LOCAL_COMMANDS`에 없어 주인 계정에서 실행하면 서비스 사용자에게 넘어가지 않습니다. sudo에 비밀번호가 필요한 계정에서는 `sudo -n`이 실패합니다. 그러면 `status`는 준비된 데몬도 없다고 보고하고 `prepare`는 실패합니다. 로비(서비스 사용자)가 실행하는 주 경로는 영향이 없습니다. 이 파일은 touches 밖이므로 후속으로 남깁니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-prepare.mjs:21",
+              "message": "T075: 지시문의 `containers: Docker...` 줄은 이제 쓰이지 않고, 새 id `container-runtime`은 'any other id' 규칙으로만 처리됩니다. 이 규칙 아래의 '시스템 패키지 관리자 우선' 지시는 줄의 next 문구(Docker 공식 저장소)와 어긋납니다. `test/hyper-prepare`·`test/hyper-first-run`의 `containers: missing` 픽스처도 doctor가 더는 내지 않는 상태입니다. 후속에서 id와 패키지 이름을 맞추세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-doctor.mjs:78",
+              "message": "T075: `containers` 줄은 플랫폼을 가리지 않습니다. macOS 개발 실행의 doctor는 Docker가 있어도 `owner-only`와 'Create the project user first', `containers prepare` 안내를 냅니다. Linux가 아니면 이 줄을 생략하거나 지원하지 않는다고 표시하는 편이 맞습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "test/hyper-containers.test.mjs:28",
+              "message": "T075: status 테스트는 `ready`와 `socket`만 확인합니다. `missing` 목록의 내용과 `containersCLI`의 출력·종료 코드는 검증하지 않습니다. acceptance의 '무엇이 빠졌는지 보고'를 고정하려면 준비 전 상태의 `missing` 값을 단언하는 것이 좋습니다."
+            }
+          ],
+          "commit": "6f4f208e2aba3a94b6213bb03fd1454839645749",
+          "baseCommit": "e4a27497b2692cd193041f7998ea9ed1196e3d7c",
+          "submissionId": "5ee37c43-1864-4e7c-8283-4efc26b1ce29",
+          "createdAt": "2026-12-23T06:02:13.676Z",
+          "finishedAt": "2026-12-23T06:04:25.659Z"
+        }
+      }
+    },
+    {
+      "sequence": 1232,
+      "at": "2026-12-23T06:04:25.754Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "4c587756-217c-4419-9c76-4336ee7b75e6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:02:14.178Z",
+          "finishedAt": "2026-12-23T06:04:25.754Z",
+          "error": null,
+          "summary": "T075(6f4f208e)을 승인합니다. 이전 P1은 해결됐습니다. Docker CLI나 `dockerd-rootless-setuptool.sh`가 없으면 `container-runtime` 줄이 `missing`이 되어 첫 실행의 설치 대상에 들어갑니다. `containers` 줄은 `missing`이 되지 않습니다. prepare의 명령 순서, 두 번째 실행 무동작, 그룹 문제 시 거절도 acceptance대로입니다.\n\n남은 지적은 모두 P3 메모입니다. 가장 큰 것은 배포판 Docker가 이미 깔린 서버에서 시작이 거절될 수 있다는 점입니다. 새 서버의 주 경로가 아니고 실측도 없어, ARCH-5의 alpha 기준(가능성 높고 심각한 결함만 보류)에 따라 통합을 막지 않았습니다.\n\n테스트는 다시 돌리지 않았고 작업자 기록(대상 테스트 42개 통과)만 확인했습니다. 실제 Docker 설치와 실서버 동작은 측정되지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1233,
+      "at": "2026-12-23T06:04:25.947Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e1111c81-2881-4af7-aede-305f6b3730a3",
+      "taskId": "T075",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

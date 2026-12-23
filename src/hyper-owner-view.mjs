@@ -7,11 +7,13 @@ import { promisify } from 'node:util'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { printable } from './hyper-screens.mjs'
+import { getPackageInfo } from './package-info.mjs'
 
 const execute = promisify(execFile)
 
 export async function create(context) {
-  const owner = await openOwner({ env: context.env })
+  const owner = await (context.deps?.openOwner ?? openOwner)({ env: context.env })
+  const git = context.deps?.executeOwnerGit ?? execute
   const reference = context.instance === 'dev' ? 'tree' : 'prod'
   const stateDir = hyperStateDir(context.env)
   // The content hash of each definition already reported, so a restart does not repeat the notice.
@@ -23,7 +25,7 @@ export async function create(context) {
 
   const contentOf = async file => reference === 'tree'
     ? fs.readFile(path.join(owner.dir, file))
-    : (await execute('git', ['-C', owner.dir, 'show', `refs/gusta/prod:${file}`], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 })).stdout
+    : (await git('git', ['-C', owner.dir, 'show', `refs/gusta/prod:${file}`], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 })).stdout
 
   async function report({ id, missing }) {
     const hash = createHash('sha256').update(await contentOf(`screens/${id}.json`)).digest('hex')
@@ -65,6 +67,15 @@ export async function create(context) {
       context.journal.append('system', 'owner', {})
       await read()
     },
+    async status(includeVersion = false) {
+      const data = await read()
+      const commit = reference === 'prod' ? (await git('git', ['-C', owner.dir, 'rev-parse', '--verify', 'refs/gusta/prod'], { encoding: 'utf8' })).stdout.trim() : null
+      const version = includeVersion ? (await (context.deps?.getPackageInfo ?? getPackageInfo)()).version : undefined
+      return { commit, skipped: data.skipped, ...(includeVersion && { version }) }
+    },
+    returned(reason) {
+      context.journal.append('lobby', 'notice', { project: null, kind: 'owner-returned', summary: printable(`Returned to the previous version: ${reason}`), links: {} })
+    },
   }
 }
 
@@ -77,6 +88,8 @@ export function routes(_context, service) {
       method: 'POST', path: CONTRACT.localRoutes.owner, local: true,
       handler: async ({ body }) => {
         if (body?.changed === true) await service.changed()
+        if (body?.check === true) return service.status(body.version === true)
+        if (typeof body?.returned === 'string') service.returned(body.returned)
         return { ok: true }
       },
     },

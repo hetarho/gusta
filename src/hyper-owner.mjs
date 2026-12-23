@@ -124,9 +124,14 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
 
   async function read(which) {
     const source = await snapshot(which)
+    const additions = await additionsOf(source)
+    const disabledTokens = new Set(Array.isArray(additions.disabledThemeTokens) ? additions.disabledThemeTokens.filter(name => typeof name === 'string') : [])
+    const activeFiles = new Set(additions.additions.filter(entry => !entry.off).flatMap(entry => Array.isArray(entry.files) ? entry.files.map(additionFile) : []))
+    const offFiles = new Set(additions.additions.filter(entry => entry.off).flatMap(entry => Array.isArray(entry.files) ? entry.files.map(additionFile) : []))
     const skipped = [], screens = []
     let theme = {}
-    if (source.files.includes(THEME)) {
+    // A switched-off theme is neither applied nor checked, like a switched-off screen.
+    if (source.files.includes(THEME) && !(offFiles.has(THEME) && !activeFiles.has(THEME))) {
       const parsed = parseScreenFile(await source.get(THEME))
       let errors = parsed.missing ?? []
       if (!errors.length) {
@@ -135,13 +140,16 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
         else {
           if (doc.format !== FORMAT) errors.push(missing('format', doc.format, '/format', `the version ${FORMAT}`))
           for (const key of Object.keys(doc)) if (!['format', 'values'].includes(key)) errors.push(missing('property', key, `/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`, 'one of: format, values'))
-          errors.push(...validateTheme(doc.values).errors)
-          if (!errors.length) theme = doc.values
+          const values = doc.values && typeof doc.values === 'object' && !Array.isArray(doc.values)
+            ? Object.fromEntries(Object.entries(doc.values).filter(([name]) => !disabledTokens.has(name))) : doc.values
+          errors.push(...validateTheme(values).errors)
+          if (!errors.length) theme = values
         }
       }
       if (errors.length) { theme = null; skipped.push({ id: 'theme', missing: errors }) }
     }
     for (const file of source.files.filter(file => /^screens\/[^/]+\.json$/.test(file)).sort()) {
+      if (offFiles.has(file) && !activeFiles.has(file)) continue
       const id = path.posix.basename(file, '.json')
       const parsed = parseScreenFile(await source.get(file))
       const errors = parsed.missing ?? validateDefinition(parsed.document).missing
@@ -149,7 +157,7 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
       if (errors.length) skipped.push({ id, missing: errors })
       else screens.push({ id, title: parsed.document.title, definition: parsed.document })
     }
-    return { theme, screens, additions: (await additionsOf(source)).additions, skipped }
+    return { theme, screens, additions: additions.additions, skipped }
   }
 
   function additionFile(file) {
@@ -194,6 +202,57 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
     entry.reason = reason
     await saveAdditions(document)
     return entry
+  }
+  async function switchOn(name) {
+    const document = await additionsOf(await snapshot('tree'))
+    const entry = document.additions.find(item => item.name === name)
+    if (!entry) throw new Error(`Addition not found: ${name}`)
+    entry.off = false
+    delete entry.reason
+    await saveAdditions(document)
+    return entry
+  }
+
+  // Only named addition files can be read or replaced by a migration; theme values stay in place.
+  async function migrationData() {
+    const source = await snapshot('tree'), document = await additionsOf(source)
+    const files = [...new Set(document.additions.flatMap(entry => Array.isArray(entry.files) ? entry.files.map(additionFile) : []))]
+    if (source.files.includes(THEME) && !files.includes(THEME)) files.push(THEME)
+    const contents = Object.fromEntries(await Promise.all(files.map(async file => [file, await source.get(file)])))
+    const list = await source.get(ADDITIONS)
+    const backup = Object.fromEntries(Object.entries({ ...contents, [ADDITIONS]: list }).filter(([, content]) => content !== null).map(([file, content]) => [file, content.toString('base64')]))
+    return { additions: document.additions, disabledThemeTokens: document.disabledThemeTokens ?? [], files: contents, backup }
+  }
+  async function saveMigratedAddition(name, changes, catalog) {
+    const source = await snapshot('tree'), document = await additionsOf(source)
+    const entry = document.additions.find(item => item.name === name)
+    if (!entry || !Array.isArray(entry.files)) throw new Error(`Addition not found: ${name}`)
+    const permitted = new Set(entry.files.map(additionFile))
+    for (const file of Object.keys(changes)) {
+      if (!permitted.has(additionFile(file)) || !source.files.includes(file)) throw new Error(`The migration cannot write ${file}`)
+    }
+    for (const [file, content] of Object.entries(changes)) await write(file, content)
+    entry.catalog = catalog
+    await saveAdditions(document)
+    return entry
+  }
+  async function setDisabledThemeTokens(tokens) {
+    if (!Array.isArray(tokens) || tokens.some(name => typeof name !== 'string')) throw new Error('Disabled theme tokens must be names.')
+    const document = await additionsOf(await snapshot('tree'))
+    const next = [...new Set(tokens)].sort()
+    const before = Array.isArray(document.disabledThemeTokens) ? [...new Set(document.disabledThemeTokens)].sort() : []
+    if (JSON.stringify(before) === JSON.stringify(next)) return
+    if (next.length) document.disabledThemeTokens = next
+    else delete document.disabledThemeTokens
+    await saveAdditions(document)
+  }
+  async function restoreMigration(backup) {
+    if (!backup || typeof backup !== 'object' || Array.isArray(backup)) throw new Error('The migration backup is invalid.')
+    for (const [file, content] of Object.entries(backup)) {
+      if (file !== ADDITIONS) additionFile(file)
+      if (typeof content !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(content)) throw new Error(`Invalid migration backup: ${file}`)
+    }
+    for (const [file, content] of Object.entries(backup)) await write(file, Buffer.from(content, 'base64'))
   }
 
   async function candidate() {
@@ -254,6 +313,7 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
     // Empty directories carry no screen data; preserve the layout itself.
     await deleteRef(CANDIDATE)
   }
+  async function clearCandidate() { await deleteRef(CANDIDATE) }
 
-  return { dir, read, candidate, commitCandidate, promote, returnToPrevious, drop, noteAddition, removeAddition, switchOff }
+  return { dir, read, candidate, commitCandidate, promote, returnToPrevious, drop, clearCandidate, noteAddition, removeAddition, switchOff, switchOn, migrationData, saveMigratedAddition, setDisabledThemeTokens, restoreMigration }
 }
