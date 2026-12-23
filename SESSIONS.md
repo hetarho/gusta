@@ -118,6 +118,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-24 T116: how a button that is off gives its reason on a phone → dimmed with aria-disabled, and a press shows the reason in the sheet (alt: reason text in the header's second line | plain disabled with an accessible description only)
 - 261223 decided HYPER-24 T115: server contract of a new lobby conversation → its own control route POST /api/lobby/conversation, and the lobby appends ready and an empty history frame itself (alt: a client frame on the lobby frame route | reopening the engine at once, which needs a signed-in account)
 - 261223 decided HYPER-26 HYPER-15 T117: sign-in state colours → signed in takes a new positive token, a calm green #a9c99a, and signed out the existing warning token (alt: the gold accent for signed in)
+- 261223 decided HYPER-26 T117: sign-in state shape and weight → a filled mark against an outlined mark, both semibold, unknown as plain muted text, the same mark in the agents sheet (alt: a leading dot or icon)
 
 ## unlanded
 | id | tag | branch | commit | at |
