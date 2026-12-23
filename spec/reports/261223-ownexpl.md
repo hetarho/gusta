@@ -79,11 +79,11 @@ gusta-kind: report
 - 261223 parked ARCH-18 T074: 프로젝트 사용자와 서비스 사용자가 공유할 범위 → 추천: 로그인 정보만 id-mapped mount로 공유하고 설정·기록은 사용자마다 따로 둔다. ARCH-18 문구를 'the same account profile folders'에서 'the same signed-in accounts'로 바꿔야 하고 agy는 로그인만 떼는 방법이 아직 없다 (alt: 폴더 전체를 공유하고 로비 세션은 프로필 설정을 끄고 시작 / 로비에 별도 계정을 두고 공유하지 않음). 이유: 폴더 전체를 공유하면 프로젝트 세션이 프로필에 심은 hook·MCP 명령이 로비 세션에서 관리자 권한으로 실행될 수 있다. 정하기 전에는 T074를 구현하지 않는다. 근거: docs/design-notes.md의 Shared account profile exploration
 
 ## checks
-- shared integration: sessions-working (-); full verification is not repeated automatically.
-- time: 24m — implementation 23m/4 (model 23m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T067 8m; input 6.4M tokens, cache read 94%
+- shared integration: landed (f9873a9038810f9488c885be4a8c9c36a0bc32cd); full verification is not repeated automatically.
+- time: 29m — implementation 23m/4 (model 23m, task checks 0m), gate 0m, CI 0m, host 5m; slowest T067 8m; input 6.4M tokens, cache read 94%
 - task checks: 4 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 69b05c04a4ae4ce21788d70fcae2a6237dc45a91
+- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at a37eb86007e569e2d7dd68cecf354bb4cba97bbc
