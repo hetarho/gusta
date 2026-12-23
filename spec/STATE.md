@@ -25,7 +25,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 12 | 12 | - | 0 |
+| ARCH | 13 | 13 | - | 0 |
 | HYPER | 5 | 5 | - | 0 |
 
 ## review
@@ -57,7 +57,7 @@ gusta-registered: true
 | T068 | Rights requests: record, answer and the always-allowed list | HYPER ARCH | T053 | todo |
 | T069 | Project channel: a token that opens only its own project's routes | ARCH HYPER | T068 | todo |
 | T070 | Hand an allowed rights request to the administrator and report its result | HYPER ARCH | T100 | todo |
-| T071 | Web client: approval cards for rights requests and the always-allowed list | HYPER ARCH | T053 T068 | todo |
+| T071 | Web client: approval cards for rights requests and the always-allowed list | HYPER ARCH | T053 | todo |
 | T072 | Lobby skill: the administrator role and approved rights requests | HYPER ARCH | T070 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
@@ -95,7 +95,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 4 | 49 | 4 | 45 | 10 | 0 | 3 | 2026-12-23T02:10:01.269Z | [history](work/owncloud.json) |
+| owncloud | 6 | 49 | 4 | 45 | 0 | 0 | 13 | 2026-12-23T03:02:35.311Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
