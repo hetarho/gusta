@@ -54,6 +54,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-21 HYPER-6 T077 T079: 미리보기 도메인을 연결할 때 소유자가 넣는 값 → 미리보기 기준 호스트 이름 자체와 토큰이고 zone은 토큰에서 찾는다 (alt: 도메인만 넣고 preview 하위 이름으로 고정). zone을 둘 이상 보는 토큰은 거절하고 zone 한정 토큰 만드는 법을 안내한다. 손으로 만든 와일드카드 레코드는 지우지 않고 충돌로 보고한다. 토큰은 서비스 사용자만 읽는 0600 파일에만 두고 로비 에이전트에게 주지 않는다
 
 ## log
+- 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
 - 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
 - 261223 ideation hyper-own-cloud converted
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
@@ -73,4 +74,3 @@ gusta-kind: sessions
 - 261222 T045 T046 integrated
 - 261222 T043 T044 integrated
 - 261222 T032 T033 integrated
-- 261222 T038 T039 integrated
