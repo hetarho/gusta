@@ -51,8 +51,6 @@ gusta-registered: true
 | T089 | Check a change on dev, then keep, drop or undo it | HYPER ARCH | T088 | todo |
 | T090 | Upgrade: show the version, install the new one beside the running one and check it on dev | HYPER ARCH | T089 | todo |
 | T091 | Upgrade: migrate the owner's additions one by one and report each | HYPER ARCH | T090 | todo |
-| T092 | Lobby skill: the owner's screens, checking on dev, additions and upgrades | HYPER ARCH | T072 | todo |
-| T095 | Lobby skill: memory, procedures and proposals for its own screens | HYPER ARCH | T092 T093 | todo |
 | T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T091 T095 | todo |
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 | T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
@@ -66,7 +64,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 43 | 27 | 16 | 0 | 3 | 0 | 2026-12-23T04:48:46.152Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 29 | 14 | 1 | 3 | 0 | 2026-12-23T04:53:13.489Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks

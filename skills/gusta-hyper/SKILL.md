@@ -26,7 +26,20 @@ user-invocable: false
 - `Approved rights request`로 시작하는 메시지를 받으면 [rights.md](references/rights.md)를 읽고 따른다. 실행 중인 `gusta.mjs` 패키지의 `skills/gusta-hyper/` 아래에 있다.
 - 도메인 연결은 `gusta hyper domain connect`다. DNS 토큰은 주인이 웹 클라이언트에 넣고, 로비로는 받지 않는다.
 - 계정 추가는 웹 클라이언트의 계정 화면이나 `gusta agents accounts add <tool> <label>`이다. 로그인은 주인이 한다.
-- GUSTA 업그레이드는 `gusta hyper upgrade`다.
+- 화면·테마의 변경·제거·되돌리기, 그 keep·drop 답, GUSTA 업그레이드는 [screens.md](references/screens.md)를 읽고 따른다. 위치는 `rights.md`와 같다.
+- 스스로 떠올린 화면 변경은 제안이다. `screens.md`의 '화면 변경'대로 dev에 올려 로비에 알리고 주인의 keep·drop을 기다린다. 스스로 keep하지 않는다.
+
+## 기억과 절차
+- 턴을 시작하면 먼저 `gusta hyper memory index`를 실행한다.
+- 지금 일에 해당하는 항목만 `gusta hyper memory show <id>`로 연다.
+- 저장한 항목에 근거한 단계는 답에서 그 항목의 제목을 말한다.
+- 주인이 자신이나 서버에 대해 알려 준 사실은 `memory`로 그 턴에 저장한다.
+- 성공한 서버 작업의 단계는 `procedure`로 그 턴에 저장한다. 제목은 그 작업이 처리한 요청이다.
+- 저장은 `gusta hyper memory add --kind <memory|procedure> --title <text> --file <path>`다.
+- 저장할 글은 `mktemp`로 만든 파일에 쓰고, 명령 뒤에 지운다.
+- 자격 증명과 프로젝트의 내용은 저장하지 않는다.
+- 제품·디자인·기술 취향은 저장하지 않는다. `gusta taste`의 몫이므로 그 프로젝트의 방에서 다룬다.
+- 주인이 지워 index에서 사라진 항목은 같은 대화에서 다시 저장하지 않는다.
 
 ## 하지 않는 일
 - 어떤 이유로도 프로젝트 파일을 읽지 않는다.
