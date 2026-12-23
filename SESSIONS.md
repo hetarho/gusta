@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| bind443 | srv2298706 | autopilot | 2026-12-23T11:35Z | 2026-12-23T11:53Z | T122 | gusta-session-start-bind443-f0a2dbfc | 02c07dae1260 | b8596d1468559e16a24b8ef3 |
+| bind443 | srv2298706 | autopilot | 2026-12-23T11:35Z | 2026-12-23T11:53Z | - | gusta-session-start-bind443-f0a2dbfc | 02c07dae1260 | b8596d1468559e16a24b8ef3 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -141,8 +141,10 @@ gusta-kind: sessions
 | T119 | bind443 | gusta-session-start-bind443-f0a2dbfc | 08e8b1bae303 | 2026-12-23T11:08Z |
 | T120 | bind443 | gusta-session-start-bind443-f0a2dbfc | 8531f4306934 | 2026-12-23T11:11Z |
 | T121 | bind443 | gusta-session-start-bind443-f0a2dbfc | 2e81ba0e095b | 2026-12-23T11:14Z |
+| T122 | bind443 | gusta-session-start-bind443-f0a2dbfc | 02c07dae1260 | 2026-12-23T11:53Z |
 
 ## log
+- 261223 T122 done
 - 261223 T121 done
 - 261223 T120 done
 - 261223 T119 done
@@ -162,4 +164,3 @@ gusta-kind: sessions
 - 261223 T106 done
 - 261223 T113 done
 - 261223 gusta-create-task HYPER r8: T115 (dep T113) T116 (dep T115 T109 T112 T114) T117 (dep T109 T110 T114); HYPER-25 open and parked
-- 261223 warning: HYPER r8 changed HYPER-15, cited by todo tasks T107 T110 T114 of run firstuse: a positive tone was added and their size-token scope is unchanged; their base stays HYPER@7 for the freshness check
