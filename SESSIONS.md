@@ -87,28 +87,20 @@ gusta-kind: sessions
 | T053 | work | gusta-session-start-owncloud-41739e1e | 99ebb222fe94 | 2026-12-23T02:06Z |
 | T052 | work | gusta-session-start-owncloud-41739e1e | 6d385add2915 | 2026-12-23T02:09Z |
 | T077 | work | gusta-session-start-owncloud-41739e1e | fc9aa53279f9 | 2026-12-23T02:10Z |
-| T055 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | 3c38e1b2f364 | 2026-12-23T02:33Z |
-| T066 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a786d5f117c1 | 2026-12-23T02:35Z |
-| T076 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | 1e5a1dc6cfa0 | 2026-12-23T02:36Z |
-| T081 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a8ba78ae892a | 2026-12-23T02:45Z |
 | T062 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T063 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T071 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
 | T080 | work | gusta-session-start-owncloud-41739e1e | 51a6d765bef4 | 2026-12-23T03:07Z |
-| T054 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a3afcc68c59d | 2026-12-23T03:09Z |
 | T083 | work | gusta-session-start-owncloud-41739e1e | 7fa001638c44 | 2026-12-23T03:11Z |
 | T068 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 | T069 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 | T100 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 | T070 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 | T072 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
-| T101 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | cfbf1a59c9e6 | 2026-12-23T03:14Z |
-| T102 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | d7c064fbe355 | 2026-12-23T03:21Z |
 | T086 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
 | T087 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
 | T094 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
 | T097 | work | gusta-session-start-owncloud-41739e1e | 4b7ed4d514fc | 2026-12-23T03:28Z |
-| T067 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | e4d85679f88e | 2026-12-23T03:30Z |
 
 ## log
 - 261223 T067 done
