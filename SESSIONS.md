@@ -41,6 +41,7 @@ gusta-kind: sessions
 - 261223 parked HYPER-16: 소유자가 자기 서버에서 gusta로 모양을 바꾸는 경로가 아직 없다: npm 패키지는 빌드된 hyper/dist만 싣고 서버는 그 폴더만 제공하며, 패키지를 갱신하면 덮어쓴다. 제안: 서버 루트의 소유자 모양 파일(토큰 CSS 변수 덮어쓰기)을 제어 평면이 함께 제공하고 gusta가 그 파일을 쓴다 — 빌드 없이 바뀌고 갱신 뒤에도 남는다. 대안: GUSTA 저장소를 프로젝트로 추가해 클라이언트를 다시 빌드·교체. 정하려면 /gusta sketch로 HYPER를 개정한다
 
 ## log
+- 261223 ARCH r9 and HYPER r4: first run, administrator lobby, preview domain, own screens, learning
 - 261223 sketch hyper-own-cloud start
 - 261223 T051 done
 - 261223 gusta-update-ssot HYPER r3 HYPER-15+ HYPER-16+ default look of the web client; gusta-create-task HYPER r3 → T051
@@ -60,4 +61,3 @@ gusta-kind: sessions
 - 261222 T034 integrated
 - 261222 T029 integrated
 - 261222 hyper: reviewers pinned to claude; codex read-only sandbox (bwrap) is blocked by AppArmor userns restriction on this host
-- 261222 T030 integrated
