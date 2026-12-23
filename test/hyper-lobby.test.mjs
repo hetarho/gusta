@@ -11,6 +11,7 @@ import { embeddedChat } from '../src/embedded-chat.mjs'
 import { hyperStateDir } from '../src/hyper-contract.mjs'
 import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
+import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
@@ -70,6 +71,45 @@ test('a posted frame reaches one engine with the hyper role on the root folder, 
   for (const frame of [undefined, { type: 'open' }, { type: 'close' }, { type: 'saveSetup', yammyLevel: 'design' }]) {
     await assert.rejects(post(frame), { statusCode: 400 })
   }
+})
+
+test('the lobby opens with access to commands whatever permission-mode says', async t => {
+  const opened = []
+  const { start } = await lobby(t, { editorChat: async options => { opened.push(options.access); return { dispose() {}, async receive() {} } } })
+  await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+  await writeFile(globalSettingsFile(), '# SETTINGS\n\n- permission-mode: acceptEdits\n')
+  assert.equal((await readSettings({ root: os.tmpdir() })).values['permission-mode'], 'acceptEdits')
+  await start().post({ type: 'models' })
+  assert.deepEqual(opened, ['bypass'])
+})
+
+test('the administrator gets a message only while the lobby is free', async t => {
+  const received = []
+  let emit, starts = true
+  const { start } = await lobby(t, { editorChat: async options => {
+    ({ emit } = options)
+    return { dispose() {}, async receive(frame) { received.push(frame); if (starts && frame.type === 'send') emit({ type: 'start', text: frame.text }) } }
+  } })
+  const { service, post } = start()
+  const answer = () => emit({ type: 'answer', text: 'done' })
+  assert.equal(await service.administer('one'), true)
+  assert.deepEqual(received, [{ type: 'send', text: 'one' }])
+  assert.equal(await service.administer('two'), false)
+  await assert.rejects(post({ type: 'send', text: 'owner' }), { statusCode: 409 })
+  answer()
+  // Images that wait for the owner's message are not taken by another one.
+  await post({ type: 'attach', index: 0 })
+  assert.equal(await service.administer('two'), false)
+  await post({ type: 'send', text: 'owner', images: 1 })
+  answer()
+  starts = false
+  assert.equal(await service.administer('two'), false)
+  starts = true
+  assert.equal(await service.administer('three'), true)
+  answer()
+  service.dispose()
+  assert.equal(await service.administer('four'), false)
+  assert.deepEqual(received.map(({ type, text }) => text ?? type), ['one', 'attach', 'owner', 'two', 'three'])
 })
 
 test('a failed opening is reported on the stream and tried again', async t => {

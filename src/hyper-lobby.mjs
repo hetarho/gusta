@@ -62,9 +62,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let opening = null, engine = null, working = false, disposed = false
   // When the turn began and the route it took. A local command takes none.
   let startedAt, used
+  // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
+  let began = null, attached = false
 
   function emit(frame) {
-    if (frame.type === 'start') { working = true; startedAt = clock(); used = null }
+    if (frame.type === 'start') { working = true; startedAt = clock(); used = null; began?.() }
     if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
     if (['answer', 'fatal'].includes(frame.type)) working = false
     journal.append(STREAM, 'frame', frame)
@@ -101,24 +103,32 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
           { resetAt: new Date(earliestReset(allowed)).toISOString() })
       }
       if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
-      return { route, values }
+      return { route }
     }
     const choices = await (setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error }))
     const tools = choices.tools.map(entry => {
       const percent = usageShare(limits, entry.tool, now)
       return { ...entry, usage: percent === null ? null : { percent } }
     })
-    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) }, values }
+    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) } }
   }
   async function open() {
-    const [{ route, values }, skill, language] = await Promise.all([select(),
+    const [{ route }, skill, language] = await Promise.all([select(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
       provider: route.tool, account: route.account, selectRoute: async failed => used = (await select(failed)).route,
-      lobby: true, limitsDirectory: lobbyLimitsDirectory(cleaned), access: values['permission-mode'] })
+      // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
+      lobby: true, limitsDirectory: lobbyLimitsDirectory(cleaned), access: 'bypass' })
     if (disposed) opened.dispose()
     return engine = opened
   }
+  // A failed opening is tried again with the next message.
+  const ready = () => opening ??= open().catch(error => {
+    opening = null
+    emit({ type: 'fatal', text: error.message.slice(0, 1000) })
+    throw error
+  })
+  const forward = (chat, frame) => chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
 
   return {
     // Resolves when the engine has taken the frame. The turn it starts reports through the journal.
@@ -126,16 +136,26 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (!CLIENT_FRAMES.includes(frame?.type)) refuse(400, 'The lobby does not take this frame.')
       // The root folder is not a project: it has no settings file of its own.
       if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
-      // A failed opening is tried again with the next frame.
-      const chat = await (opening ??= open().catch(error => {
-        opening = null
-        emit({ type: 'fatal', text: error.message.slice(0, 1000) })
-        throw error
-      }))
+      const chat = await ready()
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
       // The engine drops a message that arrives mid-turn, so say it was not taken.
       if (frame.type === 'send' && working) refuse(409, 'The lobby is answering another message.', { state: 'working' })
-      chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
+      if (['send', 'attach'].includes(frame.type)) attached = frame.type === 'attach'
+      forward(chat, frame)
+    },
+    // Work the server hands to the administrator. It is not the owner's message.
+    // Resolves to whether the lobby took it: false while it answers another message or stops.
+    async administer(text) {
+      const free = () => !disposed && !working && !attached
+      if (!free()) return false
+      const chat = await ready()
+      if (!free()) return false
+      try {
+        return await new Promise(resolve => {
+          began = () => resolve(true)
+          forward(chat, { type: 'send', text }).then(() => resolve(false))
+        })
+      } finally { began = null }
     },
     dispose() {
       disposed = true
