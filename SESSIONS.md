@@ -38,7 +38,6 @@ gusta-kind: sessions
 - 261223 decided HYPER-15 T051: 금색 버튼 위 글자색·강조색·경고색 → 버튼 글자는 사이트 --ink #23160e(금색 위 10.24:1), 강조는 사이트 --gold #e0c283, 경고는 사이트에 없어 기존 #ffc3ad 유지. 글자 대비는 4.5:1 이상이고 비활성 버튼 라벨만 예외 (alt: VS Code Chat 강조색 #e7c68a | 경고를 금색 계열로)
 - 261223 decided HYPER-15: 밝은 테마 → 넣지 않는다. 클라이언트는 dark 전용으로 둔다 (alt: 밝은 테마 추가)
 - 261223 decided HYPER-15 HYPER-16 T051: 바탕·선 토큰 배치와 검사 범위 → 앱 바탕 --wall #2e231c, 페이지·메시지 바탕 --base #140e0a, 채움은 새 토큰 raised(--wall-lit #3b2e25)로 선(--rule)과 분리. 설치 화면·브라우저 바 색은 manifest·index.html에 복사하고 spec이 토큰과 같은지만 본다. 팔레트 값 자체는 테스트로 고정하지 않는다 — 소유자가 바꿀 수 있어야 한다 (alt: 앱 바탕 --wall-deep #1d1510 | 빌드 때 토큰에서 manifest 색 생성 | 사이트 CSS와 같은지 검사)
-- 261223 parked ARCH-18 HYPER-7: ARCH-18의 '계정 프로필 폴더 말고는 두 사용자가 공유하지 않는다'와 HYPER-7(소유자의 Git 자격으로 clone)·프로젝트 세션의 브랜치 push가 맞지 않는다: 프로젝트 사용자에게 Git 호스트 자격이 없어 세션이 push하지 못한다. T066 질문 4가 선택지를 기록하고 T073은 이 부분을 뺐다. 추천: 프로젝트 사용자용 Git 호스트 자격을 첫 실행의 소유자 전용 단계로 더한다 (alt: 서비스 사용자의 자격을 공유 / push를 서버가 대신한다). 보안 정책이라 고르지 않았다. /gusta sketch로 ARCH-18을 개정한다
 - 261223 decided HYPER-4 HYPER-18 T070: HYPER-4는 모델을 로비의 소유자 메시지에만 부른다고 하고 HYPER-18은 허용 뒤 관리자가 일한다고 한다(항상 허용 목록은 카드 없이) → T070은 소유자의 허용을 로비에 소유자 메시지로 전달하고, 허용 없이는 어떤 요청도 턴을 시작하지 않는다 (alt: 항상 허용도 매번 소유자가 확인). 추천 HYPER-4 문구: only for an owner message in the lobby, a screen action or an allowed rights request
 - 261223 decided ARCH-19 ARCH-20 T084 T093: ARCH-19는 prod가 소유자 폴더의 커밋 하나를 읽는다고 하고 ARCH-20·HYPER-22는 같은 폴더의 기억이 다음 턴부터 쓰여야 한다 → 테마·화면·추가 목록만 커밋에서 읽어 승격·되돌리기 대상으로 두고, 기억·절차는 작업 트리에서 바로 읽어 승격·되돌리기 밖에 둔다 (alt: 기억을 저장할 때마다 prod 커밋을 옮긴다). ARCH-19에 이 구분을 적기를 추천
 - 261223 decided HYPER-17 HYPER-21 T091: HYPER-17은 업그레이드가 모델 호출 없는 고정 명령이라 하고 HYPER-21은 관리자가 추가분을 이관한다고 한다 → 이관은 패키지에 든 결정론적 단계를 업그레이드 명령이 실행하고 추가분마다 결과를 보고한다. 관리자는 보고를 전하고, 불가로 보고된 추가분은 소유자가 요청하면 보통의 화면 변경으로 다시 쓴다 (alt: 관리자 모델이 직접 이관). HYPER-21의 주어를 The upgrade command로 바꾸기를 추천
@@ -56,6 +55,7 @@ gusta-kind: sessions
 - 261223 decided T053 T066 T073: 태스크 구성 → 계약 이름을 먼저 고정하는 T053 하나를 두고 나머지가 이름만 가져다 쓴다 (alt: 태스크마다 계약 추가). 탐색 6개(T054 T055 T066 T067 T076 T081)의 기록은 docs/design-notes.md에 둔다 (alt: spec/ 아래 문서). run은 전부 claude이고 sonnet@medium·sonnet@high·opus@medium, 권한 경계인 T066·T073만 opus@high (alt: 도구를 섞는다)
 
 ## log
+- 261223 ARCH-18 r10 and HYPER-7 r5 settle 4c6b7074: Git host credentials belong to the project user; T056 T057 T059 T065 T066 T073 updated
 - 261223 ARCH-18 r10 settles 72f87c4f: isolation between projects is not required; one project user for all projects
 - 261223 ARCH-18 r10 settles 84f216e7: project channel carries rights request, previews and account events; T099 and T073 unparked
 - 261223 gusta-create-task ARCH HYPER start
@@ -75,4 +75,3 @@ gusta-kind: sessions
 - 261222 T042 integrated
 - 261222 T047 T048 integrated
 - 261222 T035 integrated
-- 261222 T040 T041 integrated
