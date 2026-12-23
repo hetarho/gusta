@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { BlockList, isIP } from 'node:net'
 import { tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
 import tls from 'node:tls'
@@ -133,11 +134,27 @@ export function ensureProxy(deps = {}) {
   })
 }
 
+const family = address => `ipv${isIP(address)}`
+const linkLocal = new BlockList()
+linkLocal.addSubnet('fe80::', 10, 'ipv6')
+
+// Where the proxy listens: `interfaces` is os.networkInterfaces(), `excluded` the private network's addresses as its
+// client reported them. Empty = every address. Loopback stays because waitCertificate asks there.
+// IPv6 link-local addresses need a zone and carry no public traffic.
+export function listenAddresses({ interfaces, excluded }) {
+  if (!excluded.length) return []
+  const skipped = new BlockList()
+  for (const address of excluded) skipped.addAddress(address, family(address))
+  const own = Object.values(interfaces).flat().map(({ address }) => address)
+    .filter(address => !linkLocal.check(address, family(address)) && !skipped.check(address, family(address)))
+  return [...new Set(['127.0.0.1', ...own])]
+}
+
 // No admin endpoint: any local user, the project user included, could load a configuration through it.
 // No redirect listener: the proxy's only entry is port 443.
-const configText = (base, previewPort) => `{
+const configText = (base, previewPort, bind) => `{
     admin off
-    auto_https disable_redirects
+    auto_https disable_redirects${bind.length ? `\n    default_bind ${bind.map(address => isIP(address) === 6 ? `[${address}]` : address).join(' ')}` : ''}
 }
 
 *.${base} {
@@ -181,7 +198,8 @@ WantedBy=multi-user.target
 const hostName = base => String(base).toLowerCase().replace(/\.$/, '')
 const isHostName = name => name.length <= 251 && name.includes('.') && name.split('.').every(label => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
 
-export function configure({ base, previewPort, tokenFile }, deps = {}) {
+// `bind` comes from listenAddresses.
+export function configure({ base, previewPort, tokenFile, bind = [] }, deps = {}) {
   const ctx = context(deps)
   const { run, t, admin } = ctx
   return answered(async () => {
@@ -189,12 +207,13 @@ export function configure({ base, previewPort, tokenFile }, deps = {}) {
     if (!isHostName(name)) throw new Refusal(t('The preview base is not a host name.', '미리보기 기준 이름이 호스트 이름이 아닙니다.'))
     if (!Number.isInteger(previewPort) || previewPort < 1 || previewPort > 65535) throw new Refusal(t('The preview port is not a port number.', '미리보기 포트가 포트 번호가 아닙니다.'))
     if (!path.isAbsolute(tokenFile) || /[\x00-\x1f\x7f]/.test(tokenFile)) throw new Refusal(t('The token file needs an absolute path.', '토큰 파일은 절대 경로여야 합니다.'))
+    if (!bind.every(address => isIP(address))) throw new Refusal(t('A listening address is not an IP address.', '수신 주소가 IP 주소가 아닙니다.'))
     const binary = await findBinary(run)
     if (!binary) throw new Refusal(t('The proxy is not installed.', '프록시가 설치되어 있지 않습니다.'))
     if ((await run('grep', tokenCheck(tokenFile))).code !== 0)
       throw new Refusal(t('The token file does not hold a token in the form the proxy accepts.', '토큰 파일에 프록시가 받는 형식의 토큰이 없습니다.'))
     await place(ctx, [
-      { file: CONFIG, content: configText(name, previewPort), mode: '0644' },
+      { file: CONFIG, content: configText(name, previewPort, bind), mode: '0644' },
       { file: UNIT_FILE, content: unitText({ binary, tokenFile, user: deps.user ?? userInfo().username }), mode: '0644' },
     ])
     await admin('systemctl', 'daemon-reload')

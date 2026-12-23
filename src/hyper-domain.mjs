@@ -14,7 +14,8 @@ import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { checkToken, DNS_PROVIDERS, putWildcard, removeWildcard } from './hyper-dns.mjs'
-import { configure, ensureProxy, remove, TOKEN_VARIABLE, waitCertificate } from './hyper-proxy.mjs'
+import { networkAddresses } from './hyper-network.mjs'
+import { configure, ensureProxy, listenAddresses, remove, TOKEN_VARIABLE, waitCertificate } from './hyper-proxy.mjs'
 import { machineFile } from './project-registry.mjs'
 import { effectiveSettings, readGlobalSettings, SETTINGS, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -46,7 +47,7 @@ const globalBase = {
   },
 }
 
-const DEFAULTS = { fs: nodeFs, settings: globalBase, publicAddresses, checkToken, putWildcard, removeWildcard, ensureProxy, configure, waitCertificate, remove }
+const DEFAULTS = { fs: nodeFs, settings: globalBase, networkInterfaces, networkAddresses, publicAddresses, checkToken, putWildcard, removeWildcard, ensureProxy, configure, waitCertificate, remove }
 
 /** @param {import('./hyper-contract.mjs').HyperContext} context */
 export function create({ env, journal, services, deps: injected }) {
@@ -131,6 +132,7 @@ export function create({ env, journal, services, deps: injected }) {
   async function runConnect({ base, token, before }, t) {
     const outside = { language: await readUiLanguage() }
     const abortable = { ...outside, sleep: ms => delay(ms, undefined, { signal: stopping.signal }) }
+    let interfaces
     let addresses
     let zone
     let stage = 0 // 1 = the record may exist, 2 = the proxy's site too
@@ -141,7 +143,8 @@ export function create({ env, journal, services, deps: injected }) {
         return result
       },
       async address() {
-        addresses = await deps.publicAddresses()
+        interfaces = deps.networkInterfaces()
+        addresses = await deps.publicAddresses(interfaces)
         if (!addresses.length) return { ok: false, reason: t(
           'No network interface of this server has a public address, so it is probably behind address translation. Set up the DNS record and the HTTPS channel by hand, then set hyper-preview-base: gusta config --global',
           '이 서버의 네트워크 인터페이스에 공개 주소가 없습니다. 주소 변환(NAT) 뒤에 있는 것으로 보입니다. DNS 레코드와 HTTPS 채널을 직접 만든 뒤 hyper-preview-base를 설정하세요: gusta config --global') }
@@ -158,7 +161,8 @@ export function create({ env, journal, services, deps: injected }) {
         const installed = await deps.ensureProxy(outside)
         if (!installed.ok) return installed
         stage = 2
-        return deps.configure({ base, previewPort: services.previews.port, tokenFile }, outside)
+        const bind = listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
+        return deps.configure({ base, previewPort: services.previews.port, tokenFile, bind }, outside)
       },
       certificate: () => deps.waitCertificate({ base }, abortable),
       async base() {

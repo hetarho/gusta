@@ -37,6 +37,8 @@ function machine({ base = '-', answers = {} } = {}) {
     deps: { domain: {
       fs,
       settings: { read: async () => world.base, write: async next => { await world.answers.write?.(next); world.base = next } },
+      networkInterfaces: () => { world.calls.push(['networkInterfaces']); return { eth0: [{ address: '203.0.113.7' }], tailscale0: [{ address: '100.101.102.103' }] } },
+      networkAddresses: call('networkAddresses', []),
       publicAddresses: () => world.answers.addresses ?? ['203.0.113.7'],
       checkToken: call('checkToken', { ok: true, zone: ZONE }),
       putWildcard: call('putWildcard'), removeWildcard: call('removeWildcard'),
@@ -83,14 +85,21 @@ test('connecting runs the steps in order, reports each and gives previews their 
   assert.deepEqual(said(world), STEPS.flatMap(step => [`${step} started`, `${step} done`]))
   assert.ok(world.events.every(({ stream, kind, data }) => stream === 'system' && kind === 'domain' && data.action === 'connect'))
   assert.equal(world.events.find(({ data }) => data.step === 'proxy' && data.state === 'done').data.ownerOnly, 'Open TCP 443.')
-  assert.deepEqual(called(world), ['checkToken', 'putWildcard', 'ensureProxy', 'configure', 'waitCertificate'])
+  assert.deepEqual(called(world), ['checkToken', 'networkInterfaces', 'putWildcard', 'ensureProxy', 'networkAddresses', 'configure', 'waitCertificate'])
   const input = name => world.calls.find(call => call[0] === name)[1]
   assert.deepEqual(input('putWildcard'), { token: TOKEN, zone: ZONE, base: BASE, addresses: ['203.0.113.7'] })
-  assert.deepEqual(input('configure'), { base: BASE, previewPort: previews.port, tokenFile: TOKEN_FILE })
+  assert.deepEqual(input('configure'), { base: BASE, previewPort: previews.port, tokenFile: TOKEN_FILE, bind: [] })
   assert.equal(world.base, BASE)
   const { url } = await previews.open({ project: 'shop', kind: 'branch', name: 'one', port: 5001 })
   assert.equal(url, `https://one--shop.${BASE}`)
   await assert.rejects(service.connect({ base: 'other.example.com', token: TOKEN, replace: true }), { statusCode: 409 }, 'a connected domain is disconnected first')
+})
+
+test('on a private network the proxy gets the other addresses, from one question to the client and one to the interfaces', async () => {
+  const { world } = await connected({ answers: { networkAddresses: () => ['100.101.102.103'] } })
+  assert.deepEqual(world.calls.find(([name]) => name === 'configure')[1].bind, ['127.0.0.1', '203.0.113.7'])
+  // Every call of the run: none of them touches the control address.
+  assert.deepEqual(called(world), ['checkToken', 'networkInterfaces', 'putWildcard', 'ensureProxy', 'networkAddresses', 'configure', 'waitCertificate'])
 })
 
 test('a failing step stops the run, undoes the steps before it and keeps the previous base', async () => {

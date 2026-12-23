@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T118 | Preview proxy listens outside the private network | ARCH HYPER | - | todo |
+| T118 | Preview proxy listens outside the private network | ARCH HYPER | - | doing@261223.bind443 |
 | T119 | Port 443 in use: name who holds it, no firewall notice | HYPER ARCH | T118 | todo |
 | T120 | Proxy listening addresses are worked out again at server start | ARCH HYPER | T118 | todo |
 

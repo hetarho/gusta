@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { ARTIFACT, PROXY, configure, ensureProxy, remove, waitCertificate } from '../src/hyper-proxy.mjs'
+import { ARTIFACT, PROXY, configure, ensureProxy, listenAddresses, remove, waitCertificate } from '../src/hyper-proxy.mjs'
 
 const TOKEN = 'made-up-token-0123456789-0123456789-abcd'
 const MANAGED = '/usr/local/lib/gusta-preview-proxy/caddy'
@@ -158,8 +158,33 @@ test('the configuration is one wildcard site that forwards to the preview listen
   assert.deepEqual(m.changes().slice(-3), ['daemon-reload', 'enable gusta-preview-proxy.service', 'restart gusta-preview-proxy.service'].map(args => `sudo -n systemctl ${args}`))
 })
 
+test('on the private network the proxy listens on the other addresses only; without one the text stays the same', async () => {
+  const interfaces = {
+    lo: [{ address: '127.0.0.1' }, { address: '::1' }],
+    eth0: [{ address: '203.0.113.7' }, { address: '2001:db8::7' }, { address: 'fe80::1' }],
+    tailscale0: [{ address: '100.101.102.103' }, { address: 'fd7a:115c:a1e0::1' }, { address: '10.9.0.1' }],
+    eth1: [{ address: '100.64.0.9' }],
+  }
+  const written = async bind => {
+    const m = machine({ binaries: { [OWNER]: GOOD } })
+    assert.equal((await configure({ ...input, bind }, m.deps)).ok, true)
+    return m.files.get(CONFIG)
+  }
+  const text = await written(listenAddresses({ interfaces, excluded: ['100.101.102.103', 'FD7A:115C:A1E0:0::1'] }))
+  // 10.9.0.1 and 100.64.0.9 look like the private network's, but the client did not report them.
+  assert.ok(text.startsWith(`{
+    admin off
+    auto_https disable_redirects
+    default_bind 127.0.0.1 [::1] 203.0.113.7 [2001:db8::7] 10.9.0.1 100.64.0.9
+}
+`), text)
+  assert.deepEqual(listenAddresses({ interfaces: {}, excluded: ['100.101.102.103'] }), ['127.0.0.1'])
+  assert.deepEqual(listenAddresses({ interfaces, excluded: [] }), [])
+  assert.equal(await written([]), await written(undefined))
+})
+
 test('values that could add another site or upstream are refused before anything is written', async () => {
-  for (const bad of [{ base: 'a.example.com {\n}\nb.example.com' }, { base: 'example.com, *.example.net' }, { previewPort: '18081 127.0.0.1:4600' }, { previewPort: 0 }, { tokenFile: '/x\nUser=root' }]) {
+  for (const bad of [{ base: 'a.example.com {\n}\nb.example.com' }, { base: 'example.com, *.example.net' }, { previewPort: '18081 127.0.0.1:4600' }, { previewPort: 0 }, { tokenFile: '/x\nUser=root' }, { bind: ['127.0.0.1', '::1]\n}'] }, { bind: ['example.com'] }]) {
     const m = machine({ binaries: { [OWNER]: GOOD } })
     assert.equal((await configure({ ...input, ...bad }, m.deps)).ok, false)
     assert.deepEqual(m.changes(), [])

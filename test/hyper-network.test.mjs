@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { networkCommand, networkStatus, serveHttps, startJoin } from '../src/hyper-network.mjs'
+import { networkAddresses, networkCommand, networkStatus, serveHttps, startJoin } from '../src/hyper-network.mjs'
 
 // Fixtures follow the output of Tailscale client v1.106.7 as read in its source; no real client runs.
 const ok = (stdout = '', stderr = '') => ({ code: 0, stdout, stderr })
@@ -35,6 +35,15 @@ test('network status names the absent, waiting and joined states', async () => {
   const client = runner(joined)
   assert.deepEqual(await networkStatus(client), { state: 'joined', name: 'box.tail-example.ts.net' })
   assert.deepEqual(client.commands, [status])
+})
+
+test('networkAddresses returns the addresses the client reports, and none when it cannot', async () => {
+  const client = runner(ok('100.101.102.103\nfd7a:115c:a1e0::1\n'))
+  assert.deepEqual(await networkAddresses(client), ['100.101.102.103', 'fd7a:115c:a1e0::1'])
+  assert.deepEqual(client.commands, ['tailscale ip'])
+  assert.deepEqual(await networkAddresses(runner(ok('# a notice\n100.101.102.103\n'))), ['100.101.102.103'])
+  for (const answer of [absent, new Error('spawn EACCES'), bad('no current Tailscale IPs; state: NeedsLogin', 1, '100.101.102.103\n'), ok()])
+    assert.deepEqual(await networkAddresses(runner(answer)), [])
 })
 
 test('startJoin runs the join once without a key and returns the link', async () => {

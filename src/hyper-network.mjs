@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { isIP } from 'node:net'
 import { promisify } from 'node:util'
 
 // One entry per private network client (ARCH-1: Tailscale).
@@ -8,6 +9,8 @@ export const NETWORKS = {
   tailscale: {
     client: 'tailscale',
     status: ['status', '--json'],
+    // This machine's own addresses, one per line: https://tailscale.com/docs/reference/tailscale-cli
+    addresses: ['ip'],
     // Without --timeout, up blocks until the owner approves. No auth key is ever passed.
     join: ['up', '--timeout=10s'],
     joinLink: /To authenticate, visit:\s+(https:\/\/\S+)/,
@@ -65,6 +68,12 @@ export async function networkStatus({ call = run } = {}) {
   if (backend === 'NeedsLogin') return { state: 'needs-approval' }
   if (backend === 'NeedsMachineAuth') return { state: 'needs-approval', link: tailscale.approvalPage }
   return { state: 'stopped', backend, message: `Private network client state: ${backend ?? 'unknown'}` }
+}
+
+// This server's own addresses on the private network. Empty without a client, on a failure or before joining.
+export async function networkAddresses({ call = run } = {}) {
+  const result = await ask(call, tailscale.addresses)
+  return result.code === 0 ? result.stdout.split('\n').map(line => line.trim()).filter(line => isIP(line)) : []
 }
 
 // The join of each runner: {started, link, pending}. Pass the same `call` again to keep one join. The client's status
