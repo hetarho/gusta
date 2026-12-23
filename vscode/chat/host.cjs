@@ -10,6 +10,10 @@ const tools = ['claude', 'codex', 'agy']
 // What the coordinator is doing, as src/chat-activity.mjs names it. Anything else shows as waiting.
 const activities = ['thinking', 'answering', 'reading', 'searching', 'editing', 'running', 'web', 'agent', 'tool']
 const policySources = ['default', 'list', 'route', 'stale']
+const modelName = value => typeof value === 'string' && value.length > 0 && value.length <= 200
+// The owner's changes in the sheet: { tool: model | null = automatic }.
+const modelChoices = value => typeof value === 'object' && value !== null && !Array.isArray(value) &&
+  Object.entries(value).every(([tool, model]) => tools.includes(tool) && (model === null || modelName(model)))
 
 // Only the policy sheet's fields pass, never a path or another setting. null = not this shape.
 function setupInfo(value, policyLength) {
@@ -24,9 +28,12 @@ function setupInfo(value, policyLength) {
   return {
     policy: { text, tools: [...policy.tools], switchAt, source, warning },
     yammyLevel,
-    tools: found.filter(entry => tools.includes(entry?.tool)).map(({ tool, available, usage }) => ({ tool, available: available === true,
+    tools: found.filter(entry => tools.includes(entry?.tool)).map(({ tool, available, usage, models, model }) => ({ tool,
+      available: available === true,
       usage: percent(usage?.percent) ? { percent: usage.percent, resetAt: short(usage.resetAt) ? usage.resetAt : null,
-        at: short(usage.at) ? usage.at : null } : null })),
+        at: short(usage.at) ? usage.at : null } : null,
+      // An older CLI sends no list: the sheet then shows no model control.
+      ...(Array.isArray(models) ? { models: models.filter(modelName), model: modelName(model) ? model : null } : {}) })),
     levels: [...levels],
   }
 }
@@ -367,11 +374,12 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     if (message.type === 'withdraw' && state.waiting.some(entry => entry.id === message.id)) channel.send({ type: 'withdraw', id: message.id })
     if (state.active && !(state.canWait && message.type === 'submit')) return
     if (['setup', 'saveSetup'].includes(message.type)) {
-      const { type, request, yammyLevel, global } = message
+      const { type, request, yammyLevel, global, models } = message
       if (!state.setup || !Number.isSafeInteger(request)) return
       if (type === 'setup') return channel.send({ type, request })
       if (typeof yammyLevel !== 'string' || yammyLevel.length > 40 || typeof global !== 'boolean') return
-      return channel.send({ type, request, yammyLevel, global })
+      if (models !== undefined && !modelChoices(models)) return
+      return channel.send({ type, request, yammyLevel, global, ...(models ? { models: { ...models } } : {}) })
     }
     // An older CLI takes nothing while its Yammy run works. The render releases the view.
     if (running && !state.canWait && ['submit', 'decision'].includes(message.type)) return render()

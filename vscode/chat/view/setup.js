@@ -1,8 +1,8 @@
 'use strict'
 
-// One sheet edits the `agents` policy and the Yammy scope. It opens from the
+// One sheet edits the `agents` policy, the model per tool and the Yammy scope. It opens from the
 // suggestion card under an answer. Nothing changes before Save: the CLI saves the
-// scope, and a changed policy goes to the coordinator as one chat message.
+// scope and the models, and a changed policy goes to the coordinator as one chat message.
 function setupSheet() {
   // The settings registry's limit for the policy text.
   const POLICY_LENGTH = 600
@@ -22,16 +22,39 @@ function setupSheet() {
   const sourceName = source => ({ default: t('default policy', '기본 정책'), list: t('tool list', '도구 목록'),
     route: t('saved interpretation', '저장된 해석'), stale: t('default, the text is not interpreted yet', '기본값, 아직 해석되지 않은 문장') })[source] || source
 
+  // '' is Automatic. job.models holds what the owner picked, so a redraw keeps it.
+  function modelControl(tool, models, current) {
+    const select = element('select')
+    select.setAttribute('aria-label', t(names[tool] + ' model', names[tool] + ' 모델'))
+    for (const model of ['', ...models]) {
+      const option = element('option', model || t('Automatic', '자동'))
+      option.value = model
+      select.append(option)
+    }
+    select.value = (Object.hasOwn(job.models, tool) ? job.models[tool] : current) ?? ''
+    select.disabled = !models.length || job.saving
+    select.onchange = () => { job.models[tool] = select.value || null; job.error = ''; update() }
+    job.selects.push({ select, models })
+    return select
+  }
+  // Only the tools whose choice differs from the saved one are sent.
+  function pickedModels() {
+    return Object.fromEntries((job.info?.tools ?? []).filter(entry => entry.models && Object.hasOwn(job.models, entry.tool) &&
+      job.models[entry.tool] !== entry.model).map(entry => [entry.tool, job.models[entry.tool]]))
+  }
   function build() {
+    job.selects = []
     tools.replaceChildren()
     levels.replaceChildren()
     const { info } = job
-    for (const { tool, available, usage } of info?.tools.filter(entry => localTool(entry.tool)) ?? []) {
+    for (const { tool, available, usage, models, model } of info?.tools.filter(entry => localTool(entry.tool)) ?? []) {
       const row = element('li')
       row.dataset.tool = tool
       const signed = available ? t('signed in', '로그인됨') : t('check sign-in or installation', '로그인·설치 확인')
       const used = usage ? Math.round(usage.percent) + '%' : t('unknown', '알 수 없음')
       row.append(icon(tool), element('span', names[tool]), element('small', signed + ' · ' + t('usage ', '사용량 ') + used))
+      // A coordinator that sends no model list gets no control.
+      if (models) row.append(modelControl(tool, models, model))
       tools.append(row)
     }
     for (const level of info?.levels ?? []) {
@@ -47,7 +70,8 @@ function setupSheet() {
   function changes() {
     const { info, level } = job
     const text = job.text.trim()
-    return { text, policy: !!info && text !== info.policy.text.trim(), scope: !!info && level !== info.yammyLevel }
+    return { text, policy: !!info && text !== info.policy.text.trim(), scope: !!info && level !== info.yammyLevel,
+      models: pickedModels() }
   }
   // How the CLI reads the saved text, not the one being edited.
   function interpretation() {
@@ -62,10 +86,12 @@ function setupSheet() {
   }
   function update() {
     const { key, info, level, saving } = job
-    const { text, policy, scope } = changes()
+    const { text, policy, scope, models } = changes()
+    const changed = policy || scope || Object.keys(models).length > 0
     $('#setupTitle').textContent = key === 'yammy-level' ? t('How far should Yammy look?', 'Yammy가 어디까지 살펴볼까요?') : t('How should GUSTA use AI tools?', 'AI 도구를 어떻게 쓸까요?')
     interpretation()
     field.disabled = !info || saving
+    for (const { select, models: listed } of job.selects) select.disabled = !listed.length || saving
     for (const button of levels.children) {
       button.ariaPressed = String(level === button.value)
       button.disabled = saving
@@ -75,16 +101,16 @@ function setupSheet() {
       $(id).disabled = saving
     }
     $('#setupRequest').textContent = job.request
-    accept.disabled = !info || saving || !text || !(policy || scope)
+    accept.disabled = !info || saving || !text || !changed
     $('#setupHint').textContent = job.error || (saving ? t('Saving…', '저장하는 중…') : !info ? t('Checking tools…', '도구 확인 중…')
-      : !text ? t('Write a policy.', '정책을 입력하세요.') : !(policy || scope) ? t('Nothing changed yet.', '바꾼 내용이 없습니다.')
+      : !text ? t('Write a policy.', '정책을 입력하세요.') : !changed ? t('Nothing changed yet.', '바꾼 내용이 없습니다.')
       : policy ? t('The coordinator states how it reads the new text before acting.', '조정자가 새 문장의 해석을 알려 준 뒤 진행합니다.') : '')
     $('#setupHint').className = job.error ? 'warn' : ''
   }
   function open(suggestion) {
     cancel()
     const { key, value, request } = suggestion
-    job = { request, key, value, info: null, text: key === 'agents' ? value : '', level: '', global: false,
+    job = { request, key, value, info: null, models: {}, selects: [], sent: {}, text: key === 'agents' ? value : '', level: '', global: false,
       saving: false, error: '', message: '', id: ++serial }
     field.value = job.text
     build()
@@ -127,7 +153,8 @@ function setupSheet() {
   }
   function save() {
     const { level, global, request } = job
-    const { text, policy, scope } = changes()
+    const { text, policy, scope, models } = changes()
+    const picked = Object.keys(models).length > 0
     job.error = ''
     if (needsCoordinator()) {
       return fail(t('Choose a coordinator first: Cancel, pick one in the message box, then open the card again.',
@@ -138,11 +165,12 @@ function setupSheet() {
       return fail(t('The request is too long to send with a policy change. Cancel and shorten it.',
         '요청이 길어 정책 변경과 함께 보낼 수 없습니다. 취소하고 요청을 줄여 주세요.'))
     }
-    if (!scope) return finish()
+    if (!scope && !picked) return finish()
+    job.sent = models
     job.id = ++serial
     job.saving = true
     update()
-    send('saveSetup', { request: job.id, yammyLevel: level, global })
+    send('saveSetup', { request: job.id, yammyLevel: level, global, ...(picked ? { models } : {}) })
   }
   function receive({ request, result, error, saved }) {
     if (!state.setup || !job || request !== job.id) return
@@ -150,7 +178,8 @@ function setupSheet() {
     if (!saved) return fill(result)
     // A project value wins over the global one. Running again would only stop again.
     job.info = result
-    if (result.yammyLevel !== job.level) {
+    const overridden = Object.entries(job.sent).some(([tool, model]) => result.tools.find(entry => entry.tool === tool)?.model !== model)
+    if (result.yammyLevel !== job.level || overridden) {
       return fail(t('Saved for all projects, but this project has its own value. Choose This project to change it here.',
         '모든 프로젝트에 저장했지만 이 프로젝트에는 따로 정한 값이 있습니다. 여기서도 바꾸려면 이 프로젝트를 고르세요.'))
     }

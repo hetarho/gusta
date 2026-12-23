@@ -44,7 +44,7 @@ gusta-registered: true
 | T131 | Record and report usage for every tool and account, with a reason when there is none | ARCH | T130 | todo |
 | T132 | Web client: show usage with its time or the reason | ARCH HYPER | T131 | todo |
 | T136 | Web client: choose the delegated model per tool in the agents sheet | ARCH HYPER | T135 T132 | todo |
-| T137 | Editor Chat: choose the delegated model per tool in the agents sheet | ARCH | T135 T129 | todo |
+| T137 | Editor Chat: choose the delegated model per tool in the agents sheet | ARCH | T135 T129 | doing@261223.hyper4 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

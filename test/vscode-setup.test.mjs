@@ -149,6 +149,53 @@ test('Cancel, Escape and a lost connection return the request to the composer on
   assert.equal(twice.input.value, 'plan it')
 })
 
+const listed = () => info({ tools: [{ ...tools[0], models: ['opus', 'sonnet'], model: 'opus' },
+  { ...tools[1], models: ['gpt'], model: null }, { ...tools[2], models: [], model: null }] })
+const controls = s => s.$('#setupTools').children.map(row => row.children.find(item => item.tag === 'select'))
+const pick = (select, value) => { select.value = value; select.onchange() }
+
+test('each tool row chooses Automatic or a listed model and Save sends only the changed choices', () => {
+  const s = sheet({ shown: { ...suggestion, value: 'performance' }, answer: listed() }), { $ } = s
+  const [claude, codex, agy] = controls(s)
+  assert.deepEqual(claude.children.map(option => [option.value, option.textContent]), [['', 'Automatic'], ['opus', 'opus'], ['sonnet', 'sonnet']])
+  assert.deepEqual([claude.value, codex.value, agy.value], ['opus', '', ''])
+  assert.deepEqual([claude.disabled, codex.disabled, agy.disabled], [false, false, true])
+  assert.ok($('#setupAccept').disabled)
+  pick(claude, 'sonnet')
+  pick(claude, 'opus')
+  assert.ok($('#setupAccept').disabled)
+  pick(claude, '')
+  pick(codex, 'gpt')
+  s.render({ ...s.base, language: 'ko' })
+  assert.deepEqual(controls(s).map(select => select.value), ['', 'gpt', ''])
+  s.save()
+  const { request, ...saved } = s.saves()[0]
+  assert.deepEqual(saved, { type: 'saveSetup', generation: 1, yammyLevel: 'performance', global: false, models: { claude: null, codex: 'gpt' } })
+  assert.deepEqual(controls(s).map(select => select.disabled), [true, true, true])
+  // The project keeps its own choice, so a save for all projects did not reach it.
+  s.reply({ saved: true, result: listed() })
+  assert.ok(s.open())
+  assert.match($('#setupHint').textContent, /./)
+  assert.deepEqual(s.requests(), [])
+})
+
+test('Cancel discards the model choices', () => {
+  const s = sheet({ answer: listed() }), { $ } = s
+  pick(controls(s)[0], 'sonnet')
+  $('#setupCancel').click()
+  assert.deepEqual(s.saves(), [])
+  buttons($('#suggestion'))[1].click()
+  s.reply({ result: listed() })
+  assert.equal(controls(s)[0].value, 'opus')
+})
+
+test('a coordinator that sends no model list gets no control', () => {
+  const s = sheet()
+  assert.deepEqual(controls(s), [undefined, undefined, undefined])
+  s.save()
+  assert.ok(!('models' in s.saves()[0]))
+})
+
 test('the card names both values and Keep hides it until the next suggestion', () => {
   const s = sheet({ answer: null }), { $ } = s, card = $('#suggestion')
   $('#setupCancel').click()

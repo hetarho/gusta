@@ -785,10 +785,19 @@ test('setup replies keep only the sheet fields, and only a bounded scope save le
     assert.doesNotMatch(JSON.stringify(refused), /private/)
   }
   assert.deepEqual(relay({ error: 'cannot write' }), { type: 'setup', request: 1, result: undefined, saved: false, error: 'cannot write' })
+  const chosen = { ...result, tools: [{ ...result.tools[0], models: ['opus'], model: 'opus' }, { ...result.tools[1], models: [], model: null }] }
+  assert.deepEqual(relay({ result: chosen }).result, chosen)
   c.handlers[0]({ type: 'start', text: 'hello', speaker: 'claude' })
   await c.send('setup', { request: 5 })
   await c.send('saveSetup', { request: 6, yammyLevel: 'ux', global: false })
   assert.equal(c.sent.length, valid.length)
+  c.handlers[0]({ type: 'answer', text: 'done' })
+  await c.send('saveSetup', { request: 7, yammyLevel: 'ux', global: false, models: { claude: 'opus', codex: null } })
+  for (const models of [null, [], 'opus', { other: 'opus' }, { claude: 1 }, { claude: 'a'.repeat(201) }]) {
+    await c.send('saveSetup', { request: 8, yammyLevel: 'ux', global: false, models })
+  }
+  assert.deepEqual(c.sent.slice(valid.length).map(([, message]) => message),
+    [{ type: 'saveSetup', request: 7, yammyLevel: 'ux', global: false, models: { claude: 'opus', codex: null } }])
   c.chat.dispose()
 })
 
