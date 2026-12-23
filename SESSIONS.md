@@ -170,6 +170,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-28: T144: setup 응답이 안 올 때와 작업 중 판정 → 선택: 60초 뒤 시트에 실패 이유를 보임, 작업 중 판정은 T142와 같은 isWorking (대안: 무한 대기 / isSendBlocked). 이유: 완료기준이 미도착 이유 표시를 요구하고, isSendBlocked는 대기 메시지를 받는 서버에서 꺼지지 않는다
 
 ## log
+- 261223 gusta-update-ssot HYPER start
 - 261223 T144 done
 - 261223 T143 done
 - 261223 T142 done
@@ -189,4 +190,3 @@ gusta-kind: sessions
 - 261223 T125 done
 - 261223 T135 done
 - 261223 T134 done
-- 261223 T138 done
