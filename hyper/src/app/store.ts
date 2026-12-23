@@ -21,7 +21,7 @@ import {
 import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
 } from '../features/attach/image';
-import { canSave, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
+import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import { language, t, type Language } from '../i18n/strings';
 
 export type View = {
@@ -674,7 +674,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!await deliver(view.stream, { type: 'setup', request })) failSheet(request);
   }
 
-  function editSheet(patch: Partial<Pick<Sheet, 'policy' | 'level' | 'global'>>) {
+  function editSheet(patch: Partial<Pick<Sheet, 'policy' | 'level' | 'global' | 'models'>>) {
     if (state.sheet?.phase === 'editing') set({ sheet: { ...state.sheet, ...patch, error: undefined } });
   }
 
@@ -701,13 +701,17 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const message = followUp(state.lang, sheet);
     if (message.length > MESSAGE_LENGTH) return set({ sheet: { ...sheet, error: 'tooLong' } });
     // Only the coordinator changes the policy: one message carries the change and the request.
-    if (!changes(sheet).scope) {
+    const changed = changes(sheet);
+    if (!changed.scope && !changed.models) {
       set({ sheet: null });
       return runAgain(sheet.stream, message);
     }
     const request = nextRequest();
     set({ sheet: { ...sheet, message, phase: 'saving', pending: request, error: undefined } });
-    const save = { type: 'saveSetup', request, yammyLevel: sheet.level, global: sheet.global } as const;
+    const save = {
+      type: 'saveSetup', request, yammyLevel: sheet.level, global: sheet.global,
+      ...(changed.models ? { models: changedModels(sheet) } : {}),
+    } as const;
     if (!await deliver(sheet.stream, save)) failSheet(request);
   }
 

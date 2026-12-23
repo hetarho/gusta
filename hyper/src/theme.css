@@ -211,5 +211,6 @@
   .sheet form { @apply space-y-3; }
   .sheet label, .sheet textarea { @apply block w-full; }
   .sheet fieldset legend { @apply mb-1 text-muted; }
+  .setup-tools select { @apply block w-full rounded-lg border border-edge bg-canvas px-3; min-height: var(--size-target); }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
 }

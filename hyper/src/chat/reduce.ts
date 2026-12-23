@@ -66,7 +66,7 @@ export type InputFrame =
   | { type: 'withdraw'; id: string }
   | { type: 'language'; language: 'en' | 'ko' }
   | { type: 'setup'; request: number }
-  | { type: 'saveSetup'; request: number; yammyLevel: string; global: boolean };
+  | { type: 'saveSetup'; request: number; yammyLevel: string; global: boolean; models?: Record<string, string | null> };
 
 export const emptyConversation: Conversation = { messages: [], partial: '', active: false };
 

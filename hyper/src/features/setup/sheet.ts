@@ -10,10 +10,15 @@ export const MESSAGE_LENGTH = 24000;
 export type SetupInfo = {
   policy: { text: string; tools: string[]; switchAt: number | null; source: string; warning: string | null };
   yammyLevel: string;
-  tools: { tool: string; available: boolean; usage: { percent: number; at?: string } | null; usageReason?: UsageReason }[];
+  tools: {
+    tool: string; available: boolean; usage: { percent: number; at?: string } | null; usageReason?: UsageReason;
+    /** The models the tool lists and the saved choice; null = automatic. */
+    models?: string[]; model?: string | null;
+  }[];
   levels: string[];
 };
 type SheetError = 'setupError' | 'ownValue' | 'tooLong' | 'requestReturned' | { text: string };
+export type ModelChoices = Record<string, string | null>;
 export type Sheet = {
   stream: string;
   lobby: boolean;
@@ -25,6 +30,8 @@ export type Sheet = {
   policy: string;
   level: string;
   global: boolean;
+  /** What the owner picked per tool; null = automatic. */
+  models: ModelChoices;
   error?: SheetError;
   /** What `followUp` sends once the save is confirmed. */
   message?: string;
@@ -32,7 +39,7 @@ export type Sheet = {
 
 export function openSheet(stream: string, lobby: boolean, suggestion: SettingSuggestion, request: number): Sheet {
   // The lobby's folder is not a project, so it saves for all projects only.
-  return { stream, lobby, suggestion, phase: 'loading', pending: request, policy: '', level: '', global: lobby };
+  return { stream, lobby, suggestion, phase: 'loading', pending: request, policy: '', level: '', global: lobby, models: {} };
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string';
@@ -44,13 +51,23 @@ function readSetupInfo(value: unknown): SetupInfo | undefined {
   return { policy, yammyLevel, tools, levels };
 }
 
-export function changes({ info, policy, level }: Sheet) {
-  return { policy: !!info && policy.trim() !== info.policy.text.trim(), scope: !!info && level !== info.yammyLevel };
+/** The choices that differ from the saved ones, which are all a save sends. */
+export function changedModels({ info, models }: Sheet): ModelChoices {
+  return Object.fromEntries(Object.entries(models).filter(([tool, model]) =>
+    info?.tools.some((entry) => entry.tool === tool && (entry.model ?? null) !== model)));
+}
+
+export function changes(sheet: Sheet) {
+  const { info, policy, level } = sheet;
+  return {
+    policy: !!info && policy.trim() !== info.policy.text.trim(), scope: !!info && level !== info.yammyLevel,
+    models: Object.keys(changedModels(sheet)).length > 0,
+  };
 }
 
 export function canSave(sheet: Sheet) {
   const changed = changes(sheet);
-  return sheet.phase === 'editing' && !!sheet.info && !!sheet.policy.trim() && (changed.policy || changed.scope);
+  return sheet.phase === 'editing' && !!sheet.info && !!sheet.policy.trim() && (changed.policy || changed.scope || changed.models);
 }
 
 /** What leaves after the save: the changed policy with the request in one chat message, or the request alone. */
@@ -73,7 +90,9 @@ export function receiveSetup(sheet: Sheet, reply: SetupReply): { sheet: Sheet; s
   if (sheet.phase === 'saving') {
     if (!reply.saved) return failed('setupError');
     // A project value wins over the global one, so running again would only stop again.
-    if (info.yammyLevel !== sheet.level) return { sheet: { ...sheet, pending: undefined, phase: 'editing', info, error: 'ownValue' }, saved: false };
+    const kept = Object.entries(changedModels(sheet)).some(([tool, model]) =>
+      (info.tools.find((entry) => entry.tool === tool)?.model ?? null) !== model);
+    if (info.yammyLevel !== sheet.level || kept) return { sheet: { ...sheet, pending: undefined, phase: 'editing', info, error: 'ownValue' }, saved: false };
     return { sheet: { ...sheet, pending: undefined, phase: 'saved', info, error: undefined }, saved: true };
   }
   const { key, value } = sheet.suggestion;

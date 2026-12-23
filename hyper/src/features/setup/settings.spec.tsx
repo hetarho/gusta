@@ -143,3 +143,66 @@ it('closes on Escape and returns the request when the owner goes back', async ()
   expect(app.store.getState().sheet).toBeNull();
   expect(app.store.getState().drafts[roomView.stream]).toBe('Plan the next step');
 });
+
+const listed = {
+  ...info,
+  tools: [
+    { ...info.tools[0], models: ['opus', 'sonnet'], model: 'opus' },
+    { ...info.tools[1], models: ['gpt'], model: null },
+    { ...info.tools[2], models: [], model: null },
+  ],
+};
+const control = (tool: string) => sheet()!.querySelector<HTMLSelectElement>(`select[aria-label="Model for ${tool}"]`)!;
+const choose = (tool: string, value: string) => act(async () => {
+  control(tool).value = value;
+  control(tool).dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+it('shows the saved model choice and disables a tool that cannot take one, with the reason', async () => {
+  await suggest(agents);
+  await app.click('Change and run again');
+  await reply(1000, { result: listed });
+  expect(control('Claude').value).toBe('opus');
+  expect([...control('Claude').options].map((option) => option.text)).toEqual(['Automatic', 'opus', 'sonnet']);
+  expect(control('Claude').disabled).toBe(false);
+  expect(control('Codex').disabled).toBe(true);
+  expect(control('Codex').parentElement!.textContent).toContain('Sign in to choose a model.');
+  expect(control('Antigravity').disabled).toBe(true);
+  expect(control('Antigravity').parentElement!.textContent).toContain('This tool lists no model.');
+});
+
+it('sends only the changed model choices, and only on Save', async () => {
+  await suggest(yammy);
+  await app.click('Change and run again');
+  await reply(1000, { result: listed });
+  await choose('Claude', '');
+  expect(control('Claude').value).toBe('');
+  expect(app.frames()).toHaveLength(1);
+  await app.click('Save');
+  expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'product', global: false, models: { claude: null } });
+});
+
+it('saves a model choice alone and keeps the sheet open when the project keeps its own', async () => {
+  await suggest(yammy);
+  await app.click('Change and run again');
+  await reply(1000, { result: listed });
+  await app.click('Performance current');
+  await choose('Claude', 'sonnet');
+  await app.click('All projects');
+  await app.click('Save');
+  expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'performance', global: true, models: { claude: 'sonnet' } });
+  await reply(1001, { saved: true, result: listed });
+  expect(sheet()!.querySelector('[role="alert"]')!.textContent).toContain('this project has its own value');
+});
+
+it('discards a model choice on Cancel', async () => {
+  await suggest(yammy);
+  await app.click('Change and run again');
+  await reply(1000, { result: listed });
+  await choose('Claude', 'sonnet');
+  await app.click('Cancel');
+  expect(app.frames()).toHaveLength(1);
+  await app.click('Change and run again');
+  await reply(app.frames().length && (app.frames()[1] as { request: number }).request, { result: listed });
+  expect(control('Claude').value).toBe('opus');
+});

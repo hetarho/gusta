@@ -25,7 +25,7 @@ function Interpretation({ lang, policy }: { lang: Language; policy: SetupInfo['p
 
 export function SettingSheet({ lang, sheet, edit, save, close }: {
   lang: Language; sheet: Sheet;
-  edit: (patch: Partial<Pick<Sheet, 'policy' | 'level' | 'global'>>) => void;
+  edit: (patch: Partial<Pick<Sheet, 'policy' | 'level' | 'global' | 'models'>>) => void;
   save: () => void; close: () => void;
 }) {
   const { info, suggestion, phase } = sheet;
@@ -61,13 +61,22 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
               <>
                 <Interpretation lang={lang} policy={info.policy} />
                 <ul className="setup-tools">
-                  {info.tools.map(({ tool, available, usage, usageReason }) => {
+                  {info.tools.map(({ tool, available, usage, usageReason, models = [], model = null }) => {
                     const figure = usageLabel(lang, { percent: usage?.percent ?? null, at: usage?.at, reason: usageReason });
+                    const unavailable = !available ? 'modelNeedsSignIn' : models.length ? undefined : 'noModels';
+                    const chosen = Object.hasOwn(sheet.models, tool) ? sheet.models[tool] : model;
                     return (
                       <li key={tool}>
                         <strong>{toolName(tool)}</strong>{' '}
                         <small><SignInState lang={lang} state={available ? 'in' : 'out'}
                           text={available ? undefined : t(lang, 'checkSignIn')} />{figure && ` · ${figure}`}</small>
+                        <select aria-label={fill(t(lang, 'modelFor'), { tool: toolName(tool) })}
+                          disabled={!!unavailable || busy} value={chosen ?? ''}
+                          onChange={({ target }) => edit({ models: { ...sheet.models, [tool]: target.value || null } })}>
+                          <option value="">{t(lang, 'automaticModel')}</option>
+                          {models.map((name) => <option key={name} value={name}>{name}</option>)}
+                        </select>
+                        {unavailable && <small>{t(lang, unavailable)}</small>}
                       </li>
                     );
                   })}
