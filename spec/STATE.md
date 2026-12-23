@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T104 | Preview proxy: the server downloads the repository's binary and checks it against the package's SHA-256 | ARCH HYPER | - | todo |
+| T104 | Preview proxy: the server downloads the repository's binary and checks it against the package's SHA-256 | ARCH HYPER | - | doing@261223.firstuse |
 | T105 | Preview proxy: a workflow builds the pinned binary and publishes it as a release asset | ARCH | T104 | todo |
 | T106 | First run: the end screen lists only the owner steps still open, and the installing step lists none | HYPER | - | todo |
 | T107 | Web client: size tokens and a smaller default scale that follows the device's text size | HYPER ARCH | - | todo |
