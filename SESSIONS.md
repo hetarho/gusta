@@ -135,6 +135,7 @@ gusta-kind: sessions
 - 261223 decided T122: T122 gate repair: how does the suite stay off the accounts of the hyper server it runs on? Chosen: accounts.mjs reads the shared sign-in location from GUSTA_SHARED_SIGN_INS when set, and the test preload names a missing one. Alternatives: inject a place into every caller (child CLIs cannot take it), or patch fs in a preload (hides the boundary). The variable grants no rights: folder owners still decide. Revert by removing the variable.
 - 261223 decided ARCH-18: 업그레이드 뒤 프로젝트 사용자가 읽을 GUSTA 사본을 어디에 둘까 → 선택: 기존 root 소유 사본(/opt/gusta-hyper)을 서버가 시작할 때마다 실행 버전으로 갱신하고 invoke·세션이 그 사본만 쓴다(T123). 대안: 업그레이드 명령이 설치 때 복사(이미 설치된 0.25.1의 업그레이드 명령은 못 고침), 버전별 사본 여러 개. 이유: 기존 보안 규칙(root만 바꿀 수 있는 사본) 안에서 해결되고 되돌림에도 같은 경로가 동작한다.
 - 261223 parked ARCH-18: 서비스 사용자 홈(.local/share/gusta/versions)의 권한을 넓혀 프로젝트 사용자가 읽게 하는 방법은 보안 정책 변경이라 적용하지 않았다. T123은 권한을 넓히지 않고 root 소유 사본으로 해결한다. 홈 권한을 바꾸려면 /gusta sketch에서 정한다.
+- 261223 decided ARCH-19: 프로젝트 사용자가 새 버전을 못 읽는 승격을 어떻게 막을까 → 선택: prod 시작 검사에 프로젝트 사용자로 실행 버전을 한 번 부르는 호출을 넣어 실패하면 기존 자동 되돌림을 탄다(T124). 대안: doctor 경고만. 이유: 방이 실행 상태를 못 읽고 Stop이 실패하는 상태로 남지 않는다.
 
 ## log
 - 261223 T122 done
