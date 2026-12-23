@@ -39,6 +39,7 @@ const OPEN = new Set([CONTRACT.routes.session, CONTRACT.routes.pair].map(({ meth
 const refuse = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const digest = value => createHash('sha256').update(value).digest()
 const under = (pathname, folder) => pathname === folder || pathname.startsWith(`${folder}/`)
+const ASSETS = new Set(Object.values(CONTRACT.assets))
 
 // One spelling per host, as in a URL: lower case, IPv6 shortened and in brackets.
 const canonicalHost = host => new URL(`http://${isIP(host) === 6 ? `[${host.split('%')[0]}]` : host}`).hostname
@@ -68,12 +69,15 @@ async function resolveBind(bind, lookup, t) {
   return address
 }
 
+// A `raw` route stands in for a client file: GET on one of CONTRACT.assets, open before pairing.
+// Its handler returns {type, body}, which is sent as it is.
 function addRoutes(table, list, own = false) {
-  for (const { method, path: pattern, local = false, project = false, handler } of list) {
-    const family = local ? '/local/' : project ? '/project/' : '/api/'
-    if (!pattern.startsWith(family)) throw new Error(`Route ${pattern} is outside ${family}`)
+  for (const { method, path: pattern, local = false, project = false, raw = false, handler } of list) {
+    const family = raw ? 'the client assets' : local ? '/local/' : project ? '/project/' : '/api/'
+    const inside = raw ? method === 'GET' && !local && !project && ASSETS.has(pattern) : pattern.startsWith(family)
+    if (!inside) throw new Error(`Route ${pattern} is outside ${family}`)
     if (table.some(route => route.method === method && route.pattern === pattern)) throw new Error(`Route ${method} ${pattern} is defined twice`)
-    table.push({ method, pattern, handler, own, segments: pattern.split('/') })
+    table.push({ method, pattern, handler, own, raw, segments: pattern.split('/') })
   }
 }
 
@@ -249,11 +253,10 @@ export async function createHyperServer({ env = process.env, root, settings, dep
     const channel = under(pathname, '/project')
     if (!api && !channel && !under(pathname, '/local')) {
       if (!reads) throw refuse(405, 'Only GET is allowed here.')
-      if (method === 'GET' && pathname === CONTRACT.assets.ownerTheme && context.services.owner) {
-        const result = { type: 'text/css; charset=utf-8', body: await context.services.owner.theme() }
-        return send(res, 200, result.body, { 'content-type': result.type, 'cache-control': 'no-cache' })
-      }
-      return sendStatic(res, pathname, path.resolve(clientDist), fs)
+      const asset = method === 'GET' && routes.find(route => route.raw && route.pattern === pathname)
+      if (!asset) return sendStatic(res, pathname, path.resolve(clientDist), fs)
+      const { type, body } = await asset.handler({ params: {}, query: new URLSearchParams(search), body: undefined })
+      return send(res, 200, body, { 'content-type': type, 'cache-control': 'no-cache' })
     }
 
     let device = null

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { openOwner } from '../src/hyper-owner.mjs'
 import { CATALOG, SCREEN, validateDefinition, validateTheme } from '../src/hyper-screens.mjs'
 
 const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -292,4 +293,33 @@ test('gusta hyper screens check prints ok or the missing list per file and exits
   const rest = await run('check', spaced, deep, good)
   assert.deepEqual([rest.code, rest.stderr], [1, ''])
   assert.match(rest.stdout, /^refused {2}spaced\.json\n {2}- limit "maxBytes": .*\nrefused {2}deep\.json\n {2}- format ".*": expected a JSON object\nok {2}good\.json\n$/)
+})
+
+test('gusta hyper screens note, list and remove work on the working tree and leave prod as it is', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-additions-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const env = { ...process.env, XDG_DATA_HOME: path.join(dir, 'data'), XDG_CONFIG_HOME: path.join(dir, 'config'), XDG_STATE_HOME: path.join(dir, 'state') }
+  const owner = await openOwner({ env })
+  const run = (...args) => new Promise(resolve => execFile(process.execPath, [CLI, 'hyper', 'screens', ...args], { cwd: dir, env }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })))
+  await mkdir(path.join(owner.dir, 'screens'), { recursive: true })
+  for (const name of ['a', 'b']) await writeFile(path.join(owner.dir, 'screens', `${name}.json`), JSON.stringify({ ...screen(), id: name }))
+
+  assert.deepEqual(await run('note', '--name', 'views', '--purpose', 'Two views', '--file', 'screens/a.json', 'screens/b.json'), { code: 0, stdout: '', stderr: '' })
+  assert.equal((await run('note', '--name', 'one', '--purpose', 'One view', '--file', path.join(owner.dir, 'screens/a.json'))).code, 0)
+  assert.equal((await run('list')).stdout, 'views: Two views\none: One view\n')
+  const listed = JSON.parse((await run('list', '--json')).stdout).additions
+  assert.deepEqual(listed.map(({ name, files }) => [name, files]), [['views', ['screens/a.json', 'screens/b.json']], ['one', ['screens/a.json']]])
+
+  assert.equal((await run('remove', 'views')).stdout, 'Kept shared files: screens/a.json\n')
+  assert.equal((await run('list')).stdout, 'one: One view\n')
+  assert.deepEqual((await owner.read('tree')).screens.map(({ id }) => id), ['a'])
+  assert.deepEqual(await owner.read('prod'), { theme: {}, screens: [], additions: [], skipped: [] })
+
+  // A refusal is one line without a stack.
+  for (const args of [['remove', 'views'], ['remove'], ['note', '--name', 'x'], ['note', '--name', 'x', '--purpose', 'y', '--file', '../out.json'], ['list', 'extra']]) {
+    const refused = await run(...args)
+    assert.equal(refused.code, 1, args.join(' '))
+    assert.doesNotMatch(refused.stderr, /\n\s+at /)
+  }
+  assert.equal((await run('list')).stdout, 'one: One view\n')
 })
