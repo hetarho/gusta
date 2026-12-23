@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T03:27:50.141Z",
-  "sourceCommit": "c2d50cd1848b55273678d979f31d957c0fa04e57",
+  "snapshotAt": "2026-12-23T03:36:16.353Z",
+  "sourceCommit": "354bfef5f55eb4d26fb70bbb275595df4bd4002b",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -106,13 +106,13 @@
     }
   },
   "summary": {
-    "total": 45,
-    "completed": 18,
-    "remaining": 27,
+    "total": 43,
+    "completed": 19,
+    "remaining": 24,
     "running": 0,
-    "review": 4,
+    "review": 3,
     "blocked": 3,
-    "unassigned": 20
+    "unassigned": 18
   },
   "tasks": [
     {
@@ -198,16 +198,6 @@
       "status": "todo"
     },
     {
-      "id": "T067",
-      "title": "Explore: one set of account profile folders used by two users",
-      "dep": [
-        "T054",
-        "T101",
-        "T102"
-      ],
-      "status": "todo"
-    },
-    {
       "id": "T073",
       "title": "Run project sessions and preview servers as the project user",
       "dep": [
@@ -236,14 +226,6 @@
         "T066"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T078",
-      "title": "Preview proxy: install, configure and wait for the certificate",
-      "dep": [
-        "T076"
-      ],
-      "status": "reviewing"
     },
     {
       "id": "T079",
@@ -361,15 +343,6 @@
       "title": "Project channel: previews and account events of a project session",
       "dep": [
         "T100"
-      ],
-      "status": "todo"
-    },
-    {
-      "id": "T102",
-      "title": "Explore: install, second profile, sign-in and identifier of agy",
-      "dep": [
-        "T054",
-        "T101"
       ],
       "status": "todo"
     }
@@ -1360,6 +1333,7 @@
       "submittedAt": "2026-12-23T03:04:25.389Z",
       "integratedCommit": "4d100cf47d68a6b2a7763cf03eb92bf9544fbbbb",
       "integratedAt": "2026-12-23T03:12:26.093Z",
+      "cleanedAt": "2026-12-23T03:34:48.188Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1638,6 +1612,7 @@
       "submittedAt": "2026-12-23T03:04:28.219Z",
       "integratedCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
       "integratedAt": "2026-12-23T03:07:27.350Z",
+      "cleanedAt": "2026-12-23T03:34:48.921Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1840,6 +1815,7 @@
       "submittedAt": "2026-12-23T03:05:15.732Z",
       "integratedCommit": "7fa001638c44b27b1fa71d98177729b2e533a0e9",
       "integratedAt": "2026-12-23T03:11:36.743Z",
+      "cleanedAt": "2026-12-23T03:34:49.535Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2162,6 +2138,9 @@
       "submittedBase": "ada9d9332bb43aedf4dcc93fc90dcba5df777111",
       "submissionId": "a285cb9d-31bd-41a2-b639-f34726e1f4a5",
       "submittedAt": "2026-12-23T03:19:56.452Z",
+      "integratedCommit": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
+      "integratedAt": "2026-12-23T03:28:03.083Z",
+      "cleanedAt": "2026-12-23T03:34:50.210Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2279,6 +2258,13 @@
           "startedAt": "2026-12-23T03:19:56.072Z",
           "finishedAt": "2026-12-23T03:19:56.240Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T03:27:50.500Z",
+          "finishedAt": "2026-12-23T03:28:02.781Z"
+        }
       ]
     },
     {
@@ -2339,51 +2325,128 @@
       "contributors": [
         "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-23T03:21:01.917Z",
       "startCommit": "c2d50cd1848b55273678d979f31d957c0fa04e57",
-      "verifiedCommit": "2c698658429a65774af56384334bc661aac72e1e",
-      "submittedBase": "c2d50cd1848b55273678d979f31d957c0fa04e57",
-      "submissionId": "f58a0490-a92c-4238-b3a6-a054289db34a",
-      "submittedAt": "2026-12-23T03:23:49.294Z",
+      "verifiedCommit": "fe1b6fb2595df2c1dd7ad50c97aad0defd3d96b3",
+      "submittedBase": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
+      "submissionId": "29bf965a-f0c5-40b9-8680-00fd23949c22",
+      "submittedAt": "2026-12-23T03:30:37.102Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "402 changed lines (limit 300)"
+          "437 changed lines (limit 300)",
+          "reworked after a review or integration failure"
         ],
-        "lines": 402,
+        "lines": 437,
         "files": 2
       },
       "dispatch": {
-        "id": "e3770fa4-f0d4-4af5-b2e7-e6efaf31a04b",
+        "id": "e81db797-280e-4400-a7bc-0540310f419c",
         "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
         "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T03:23:51.270Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T03:30:38.865Z",
+        "finishedAt": "2026-12-23T03:36:15.733Z",
+        "error": null,
+        "summary": "T078(fe1b6fb)을 승인합니다. ARCH-5의 alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 4건은 메모입니다.\n\n- **지난 지적 반영:** 형식이 잘못된 토큰은 `configure`와 unit의 `ExecStartPre`가 출력 없이 거절합니다. restart가 실패하면 unit을 `disable --now`합니다. 443 포트 결정은 result limits를 통해 coordinator에 넘겼습니다.\n- **위험 사유:** 변경량은 새 모듈·테스트·태스크 파일이고, 재작업분은 지난 지적 두 건에 한정됩니다.\n- **확인한 것:** 대상 테스트 9/9 통과, spec lint 정상, 토큰 패턴의 실제 `grep` 동작.\n- **추가 대조:** 토큰 패턴은 공개된 DNS 모듈 v0.2.4의 두 정규식과 일치합니다. 임시 인증서로 readiness probe 방식을 재현해 맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부됨을 확인했습니다.\n- **미검증:** 실제 Caddy, unit 기동, 443, 인증서 발급, Tailscale. `systemd-analyze` 결과는 worker 기록만 봤고, 전체 검수는 coordinator host에 남깁니다.\n- **coordinator에 남은 결정:** 443 포트(아래), 신뢰할 바이너리의 다이제스트·버전 고정, 비밀번호 없는 sudo를 가진 사용자로 프록시를 실행할지, 호스트 이름 규칙 통일."
       },
       "review": {
-        "id": "694ddf71-69d0-4a6b-a7ba-fe8f6006be33",
+        "id": "f5c1f782-de32-4a62-a59e-95efb90b66e1",
         "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
-        "status": "reviewing",
-        "commit": "2c698658429a65774af56384334bc661aac72e1e",
-        "baseCommit": "c2d50cd1848b55273678d979f31d957c0fa04e57",
-        "submissionId": "f58a0490-a92c-4238-b3a6-a054289db34a",
-        "createdAt": "2026-12-23T03:23:50.822Z"
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T078(fe1b6fb)을 승인합니다. ARCH-5의 alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 4건은 메모입니다.\n\n- **지난 지적 반영:** 형식이 잘못된 토큰은 `configure`와 unit의 `ExecStartPre`가 출력 없이 거절합니다. restart가 실패하면 unit을 `disable --now`합니다. 443 포트 결정은 result limits를 통해 coordinator에 넘겼습니다.\n- **위험 사유:** 변경량은 새 모듈·테스트·태스크 파일이고, 재작업분은 지난 지적 두 건에 한정됩니다.\n- **확인한 것:** 대상 테스트 9/9 통과, spec lint 정상, 토큰 패턴의 실제 `grep` 동작.\n- **추가 대조:** 토큰 패턴은 공개된 DNS 모듈 v0.2.4의 두 정규식과 일치합니다. 임시 인증서로 readiness probe 방식을 재현해 맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부됨을 확인했습니다.\n- **미검증:** 실제 Caddy, unit 기동, 443, 인증서 발급, Tailscale. `systemd-analyze` 결과는 worker 기록만 봤고, 전체 검수는 coordinator host에 남깁니다.\n- **coordinator에 남은 결정:** 443 포트(아래), 신뢰할 바이너리의 다이제스트·버전 고정, 비밀번호 없는 sudo를 가진 사용자로 프록시를 실행할지, 호스트 이름 규칙 통일.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T078 src/hyper-proxy.mjs:135-146 (configText), coordinator 인계",
+            "message": "실제 도메인을 연결하기 전에 정해야 합니다. 이 설정은 모든 주소의 443을 잡는데, 아직 이 후보에 없는 T098의 `serveHttps`도 기본 포트가 443입니다. serve가 켜져 있으면 프록시 restart가 address already in use로 실패할 가능성이 있습니다(미측정). result limits (1)에 이미 있어 T078 수정 요청은 아닙니다. serve 포트나 `bind` 범위를 정하고, 실서버에서 serve를 켠 채 프록시를 시작해 확인하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T079 spec/tasks/T079.hyper-domain-connect.md:23, coordinator 인계",
+            "message": "T079 impl notes는 토큰 파일을 `savePrivate`로 쓰라고 합니다. `savePrivate`는 JSON을 쓰므로 그대로 구현하면 `configure`가 거절해 도메인 연결이 실패합니다. 가짜 프록시를 쓰는 T079 테스트는 이를 잡지 못할 수 있습니다. T079를 시작하기 전에 `CF_API_TOKEN=<token>` 한 줄(0600, `TOKEN_VARIABLE` 사용)로 고치고, 테스트가 파일 내용을 확인하게 하세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T078 src/hyper-proxy.mjs:68-74, 101-104 (findBinary, ownerOnly 문구)",
+            "message": "소유자가 넣은 바이너리는 모듈 버전을 확인하지 않습니다. 모듈 v0.2.2·v0.2.3은 35~50자 형식만 받고 그 밖의 토큰은 오류에 출력하는데, 사전 검사는 `cfut_`/`cfat_` 토큰을 통과시킵니다. 구버전 모듈, 새 형식 토큰, systemd 252 이하가 겹치면 journal에 토큰이 남습니다(limits에 기록됨). 드문 조합이라 통합은 막지 않습니다. 고친다면 `build-info`로 v0.2.4 이상을 요구하거나, 최소한 `ownerOnly` 문구에 버전을 적으세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T078 test/hyper-proxy.test.mjs:161",
+            "message": "`indexOf('ExecStartPre=…')`가 -1이어도 `indexOf('ExecStart=')`보다 작아 단언이 통과합니다. 다음 정규식은 줄 끝의 토큰 파일 경로만 보므로 unit의 패턴이 느슨해져도 테스트가 잡지 못합니다. `ExecStartPre` 줄 전체를 비교하거나 index가 0 이상인지 먼저 단언하세요."
+          }
+        ],
+        "commit": "fe1b6fb2595df2c1dd7ad50c97aad0defd3d96b3",
+        "baseCommit": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
+        "submissionId": "29bf965a-f0c5-40b9-8680-00fd23949c22",
+        "createdAt": "2026-12-23T03:30:38.459Z",
+        "finishedAt": "2026-12-23T03:36:15.688Z"
       },
+      "reviewHistory": [
+        {
+          "id": "694ddf71-69d0-4a6b-a7ba-fe8f6006be33",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T078: 토큰이 로그에 남지 않아야 한다는 acceptance 3이 systemd 252 이하에서 지켜지지 않아 수정이 필요합니다. 코디네이터는 443 포트 공유 가능성과, 실서버에서 프록시가 설치되지 않는 점을 확인해 주세요. 대상 테스트 파일만 다시 실행해 8/8 통과했고, 인증서 probe는 임시 와일드카드 인증서로 확인했습니다(맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부). 위험 사유인 402줄은 새 모듈, 그 테스트, 태스크 파일입니다. 실제 Caddy·systemd unit·443·인증서·Tailscale은 검증하지 않았고 최종 관문은 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T078 src/hyper-proxy.mjs:165; test/hyper-proxy.test.mjs:129-136",
+              "message": "`LogFilterPatterns`는 systemd 253부터 있습니다. 249(Ubuntu 22.04)와 252(Debian 12)는 모르는 키로 무시합니다. 이 호스트의 249에서 man과 바이너리에 이 지시어가 없음을 확인했고, ARCH-1은 systemd가 있는 Linux만 요구합니다.\n재현: 252 이하에서 모듈의 형식 검사에 걸리는 토큰(예: 짧은 값)으로 configure하면 `API token '<토큰>'` 오류가 journal에 그대로 남습니다. unit이 5초마다 재시작하므로 계속 반복됩니다.\n253 이상에서는 필터가 원인 줄 자체를 버려 `lastError`가 이유를 읽지 못합니다. 그런데 테스트는 그 줄이 journal에 있다고 가정합니다.\n필요한 수정: 모듈이 잘못된 형식의 토큰을 받기 전에 값을 출력하지 않고 거절하세요(예: 조용한 `ExecStartPre` 형식 검사, 또는 configure에서 주입한 fs로 파일 형식 확인). 필터는 2차 방어로 두고, 필터에 기대지 않아도 토큰이 기록되지 않는다는 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T078 src/hyper-proxy.mjs:135 (configText)",
+              "message": "검증 공백(미측정): 이 설정은 `bind` 없이 모든 주소의 443을 잡습니다. T098(lane hyper-setup, 미병합)의 `serveHttps`는 컨트롤 평면을 기본값 `tailscale serve --https=443`으로 올립니다. 제가 아는 Tailscale 소스상 커널 네트워킹 모드의 tailscaled는 tailnet 주소의 그 포트를 직접 listen합니다. 이 호스트에는 클라이언트가 없어 확인하지 못했습니다. 맞다면 표준 설치에서 `systemctl restart`가 address already in use로 실패해 도메인 연결이 되지 않습니다.\n이 태스크에서 정할 일은 아닙니다. result limits에 적고, serve 포트(T065) 또는 `bind` 범위의 결정을 coordinator(gusta-update-ssot)에 넘기세요. 실서버에서 serve를 켠 상태로 프록시를 시작해 확인해야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:17,22",
+              "message": "`ARTIFACT.sha256`이 null이라 실서버의 ensureProxy는 설치를 하지 않고 소유자에게 바이너리를 요청합니다. T076의 fail-closed 기록에는 맞지만 ARCH-21의 '서버가 프록시를 설치한다'와 어긋납니다. 신뢰할 아티팩트의 출처는 coordinator의 기획 결정으로 넘기세요.\n또 다운로드 요청에 버전이 고정돼 있지 않아 최신판을 받습니다. 다이제스트를 기록해도 다음 Caddy·모듈 릴리스부터 검사에 실패합니다. 다이제스트를 넣을 때 버전을 고정하거나 자체 배포 아티팩트를 쓰세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:191-195",
+              "message": "restart가 실패해도 unit은 enable된 채 `Restart=on-failure`, `RestartSec=5`로 남습니다. 5초 간격은 기본 start limit(10초에 5회)에 걸리지 않아 무한히 재시작합니다. T079 acceptance는 실패한 단계의 '앞 단계'를 되돌린다고만 적혀 있어 remove가 불리지 않을 수 있습니다. 실패 시 `disable --now`를 하거나, 호출자가 remove해야 한다는 계약을 명시하고 테스트하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:149-171 (unitText)",
+              "message": "공개 요청을 받는 프록시가 비밀번호 없는 sudo를 가진 서비스 사용자로 실행됩니다(T076 기록 그대로). `NoNewPrivileges`는 직접 sudo만 막습니다. 그 사용자의 홈에 있는 자격증명 읽기나 user unit 작성을 통한 우회는 막지 않습니다. ARCH-18의 '공개 요청이 관리자 권한에 닿지 않아야 한다'에 비추어, 별도 사용자나 unit sandbox(ProtectSystem·ProtectHome·InaccessiblePaths)를 쓸지 coordinator가 정하도록 넘기세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:173-174",
+              "message": "`hostName`은 src/hyper-dns.mjs:30과 같은 정의를 다시 만든 것입니다. `isHostName`도 중복 정의이고 규칙이 다릅니다. dns 모듈은 `_`를 허용하지만 proxy는 거부해, DNS 레코드를 만든 뒤 configure에서야 실패합니다. 한 곳에서 export해 함께 쓰세요(hyper-dns.mjs는 이 태스크의 touches 밖입니다)."
+            }
+          ],
+          "commit": "2c698658429a65774af56384334bc661aac72e1e",
+          "baseCommit": "c2d50cd1848b55273678d979f31d957c0fa04e57",
+          "submissionId": "f58a0490-a92c-4238-b3a6-a054289db34a",
+          "createdAt": "2026-12-23T03:23:50.822Z",
+          "finishedAt": "2026-12-23T03:29:51.147Z",
+          "invalidatedAt": "2026-12-23T03:29:51.258Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T078",
-          "commit": "2c698658429a65774af56384334bc661aac72e1e",
-          "at": "2026-12-23T03:23:49.147Z",
+          "commit": "fe1b6fb2595df2c1dd7ad50c97aad0defd3d96b3",
+          "at": "2026-12-23T03:30:36.995Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-23T03:23:48.825Z",
-              "finishedAt": "2026-12-23T03:23:49.004Z"
+              "startedAt": "2026-12-23T03:30:36.734Z",
+              "finishedAt": "2026-12-23T03:30:36.898Z"
             }
           ]
         }
@@ -2391,8 +2454,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-23T03:23:48.825Z",
-          "finishedAt": "2026-12-23T03:23:49.004Z"
+          "startedAt": "2026-12-23T03:30:36.734Z",
+          "finishedAt": "2026-12-23T03:30:36.898Z"
         }
       ]
     }
@@ -23559,6 +23622,651 @@
         "T094",
         "T097"
       ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 690,
+      "at": "2026-12-23T03:28:02.906Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T097",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T03:27:50.500Z",
+            "finishedAt": "2026-12-23T03:28:02.781Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 691,
+      "at": "2026-12-23T03:28:03.083Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T097",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
+        "integratedAt": "2026-12-23T03:28:03.083Z"
+      }
+    },
+    {
+      "sequence": 692,
+      "at": "2026-12-23T03:29:51.147Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T078: 토큰이 로그에 남지 않아야 한다는 acceptance 3이 systemd 252 이하에서 지켜지지 않아 수정이 필요합니다. 코디네이터는 443 포트 공유 가능성과, 실서버에서 프록시가 설치되지 않는 점을 확인해 주세요. 대상 테스트 파일만 다시 실행해 8/8 통과했고, 인증서 probe는 임시 와일드카드 인증서로 확인했습니다(맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부). 위험 사유인 402줄은 새 모듈, 그 테스트, 태스크 파일입니다. 실제 Caddy·systemd unit·443·인증서·Tailscale은 검증하지 않았고 최종 관문은 coordinator host에 남깁니다.",
+        "review": {
+          "id": "694ddf71-69d0-4a6b-a7ba-fe8f6006be33",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T078: 토큰이 로그에 남지 않아야 한다는 acceptance 3이 systemd 252 이하에서 지켜지지 않아 수정이 필요합니다. 코디네이터는 443 포트 공유 가능성과, 실서버에서 프록시가 설치되지 않는 점을 확인해 주세요. 대상 테스트 파일만 다시 실행해 8/8 통과했고, 인증서 probe는 임시 와일드카드 인증서로 확인했습니다(맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부). 위험 사유인 402줄은 새 모듈, 그 테스트, 태스크 파일입니다. 실제 Caddy·systemd unit·443·인증서·Tailscale은 검증하지 않았고 최종 관문은 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T078 src/hyper-proxy.mjs:165; test/hyper-proxy.test.mjs:129-136",
+              "message": "`LogFilterPatterns`는 systemd 253부터 있습니다. 249(Ubuntu 22.04)와 252(Debian 12)는 모르는 키로 무시합니다. 이 호스트의 249에서 man과 바이너리에 이 지시어가 없음을 확인했고, ARCH-1은 systemd가 있는 Linux만 요구합니다.\n재현: 252 이하에서 모듈의 형식 검사에 걸리는 토큰(예: 짧은 값)으로 configure하면 `API token '<토큰>'` 오류가 journal에 그대로 남습니다. unit이 5초마다 재시작하므로 계속 반복됩니다.\n253 이상에서는 필터가 원인 줄 자체를 버려 `lastError`가 이유를 읽지 못합니다. 그런데 테스트는 그 줄이 journal에 있다고 가정합니다.\n필요한 수정: 모듈이 잘못된 형식의 토큰을 받기 전에 값을 출력하지 않고 거절하세요(예: 조용한 `ExecStartPre` 형식 검사, 또는 configure에서 주입한 fs로 파일 형식 확인). 필터는 2차 방어로 두고, 필터에 기대지 않아도 토큰이 기록되지 않는다는 테스트를 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T078 src/hyper-proxy.mjs:135 (configText)",
+              "message": "검증 공백(미측정): 이 설정은 `bind` 없이 모든 주소의 443을 잡습니다. T098(lane hyper-setup, 미병합)의 `serveHttps`는 컨트롤 평면을 기본값 `tailscale serve --https=443`으로 올립니다. 제가 아는 Tailscale 소스상 커널 네트워킹 모드의 tailscaled는 tailnet 주소의 그 포트를 직접 listen합니다. 이 호스트에는 클라이언트가 없어 확인하지 못했습니다. 맞다면 표준 설치에서 `systemctl restart`가 address already in use로 실패해 도메인 연결이 되지 않습니다.\n이 태스크에서 정할 일은 아닙니다. result limits에 적고, serve 포트(T065) 또는 `bind` 범위의 결정을 coordinator(gusta-update-ssot)에 넘기세요. 실서버에서 serve를 켠 상태로 프록시를 시작해 확인해야 합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:17,22",
+              "message": "`ARTIFACT.sha256`이 null이라 실서버의 ensureProxy는 설치를 하지 않고 소유자에게 바이너리를 요청합니다. T076의 fail-closed 기록에는 맞지만 ARCH-21의 '서버가 프록시를 설치한다'와 어긋납니다. 신뢰할 아티팩트의 출처는 coordinator의 기획 결정으로 넘기세요.\n또 다운로드 요청에 버전이 고정돼 있지 않아 최신판을 받습니다. 다이제스트를 기록해도 다음 Caddy·모듈 릴리스부터 검사에 실패합니다. 다이제스트를 넣을 때 버전을 고정하거나 자체 배포 아티팩트를 쓰세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:191-195",
+              "message": "restart가 실패해도 unit은 enable된 채 `Restart=on-failure`, `RestartSec=5`로 남습니다. 5초 간격은 기본 start limit(10초에 5회)에 걸리지 않아 무한히 재시작합니다. T079 acceptance는 실패한 단계의 '앞 단계'를 되돌린다고만 적혀 있어 remove가 불리지 않을 수 있습니다. 실패 시 `disable --now`를 하거나, 호출자가 remove해야 한다는 계약을 명시하고 테스트하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:149-171 (unitText)",
+              "message": "공개 요청을 받는 프록시가 비밀번호 없는 sudo를 가진 서비스 사용자로 실행됩니다(T076 기록 그대로). `NoNewPrivileges`는 직접 sudo만 막습니다. 그 사용자의 홈에 있는 자격증명 읽기나 user unit 작성을 통한 우회는 막지 않습니다. ARCH-18의 '공개 요청이 관리자 권한에 닿지 않아야 한다'에 비추어, 별도 사용자나 unit sandbox(ProtectSystem·ProtectHome·InaccessiblePaths)를 쓸지 coordinator가 정하도록 넘기세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:173-174",
+              "message": "`hostName`은 src/hyper-dns.mjs:30과 같은 정의를 다시 만든 것입니다. `isHostName`도 중복 정의이고 규칙이 다릅니다. dns 모듈은 `_`를 허용하지만 proxy는 거부해, DNS 레코드를 만든 뒤 configure에서야 실패합니다. 한 곳에서 export해 함께 쓰세요(hyper-dns.mjs는 이 태스크의 touches 밖입니다)."
+            }
+          ],
+          "commit": "2c698658429a65774af56384334bc661aac72e1e",
+          "baseCommit": "c2d50cd1848b55273678d979f31d957c0fa04e57",
+          "submissionId": "f58a0490-a92c-4238-b3a6-a054289db34a",
+          "createdAt": "2026-12-23T03:23:50.822Z",
+          "finishedAt": "2026-12-23T03:29:51.147Z"
+        }
+      }
+    },
+    {
+      "sequence": 693,
+      "at": "2026-12-23T03:29:51.189Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "e3770fa4-f0d4-4af5-b2e7-e6efaf31a04b",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:23:51.270Z",
+          "finishedAt": "2026-12-23T03:29:51.189Z",
+          "error": null,
+          "summary": "T078: 토큰이 로그에 남지 않아야 한다는 acceptance 3이 systemd 252 이하에서 지켜지지 않아 수정이 필요합니다. 코디네이터는 443 포트 공유 가능성과, 실서버에서 프록시가 설치되지 않는 점을 확인해 주세요. 대상 테스트 파일만 다시 실행해 8/8 통과했고, 인증서 probe는 임시 와일드카드 인증서로 확인했습니다(맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부). 위험 사유인 402줄은 새 모듈, 그 테스트, 태스크 파일입니다. 실제 Caddy·systemd unit·443·인증서·Tailscale은 검증하지 않았고 최종 관문은 coordinator host에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 694,
+      "at": "2026-12-23T03:29:51.258Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "694ddf71-69d0-4a6b-a7ba-fe8f6006be33",
+            "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T078: 토큰이 로그에 남지 않아야 한다는 acceptance 3이 systemd 252 이하에서 지켜지지 않아 수정이 필요합니다. 코디네이터는 443 포트 공유 가능성과, 실서버에서 프록시가 설치되지 않는 점을 확인해 주세요. 대상 테스트 파일만 다시 실행해 8/8 통과했고, 인증서 probe는 임시 와일드카드 인증서로 확인했습니다(맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부). 위험 사유인 402줄은 새 모듈, 그 테스트, 태스크 파일입니다. 실제 Caddy·systemd unit·443·인증서·Tailscale은 검증하지 않았고 최종 관문은 coordinator host에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T078 src/hyper-proxy.mjs:165; test/hyper-proxy.test.mjs:129-136",
+                "message": "`LogFilterPatterns`는 systemd 253부터 있습니다. 249(Ubuntu 22.04)와 252(Debian 12)는 모르는 키로 무시합니다. 이 호스트의 249에서 man과 바이너리에 이 지시어가 없음을 확인했고, ARCH-1은 systemd가 있는 Linux만 요구합니다.\n재현: 252 이하에서 모듈의 형식 검사에 걸리는 토큰(예: 짧은 값)으로 configure하면 `API token '<토큰>'` 오류가 journal에 그대로 남습니다. unit이 5초마다 재시작하므로 계속 반복됩니다.\n253 이상에서는 필터가 원인 줄 자체를 버려 `lastError`가 이유를 읽지 못합니다. 그런데 테스트는 그 줄이 journal에 있다고 가정합니다.\n필요한 수정: 모듈이 잘못된 형식의 토큰을 받기 전에 값을 출력하지 않고 거절하세요(예: 조용한 `ExecStartPre` 형식 검사, 또는 configure에서 주입한 fs로 파일 형식 확인). 필터는 2차 방어로 두고, 필터에 기대지 않아도 토큰이 기록되지 않는다는 테스트를 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T078 src/hyper-proxy.mjs:135 (configText)",
+                "message": "검증 공백(미측정): 이 설정은 `bind` 없이 모든 주소의 443을 잡습니다. T098(lane hyper-setup, 미병합)의 `serveHttps`는 컨트롤 평면을 기본값 `tailscale serve --https=443`으로 올립니다. 제가 아는 Tailscale 소스상 커널 네트워킹 모드의 tailscaled는 tailnet 주소의 그 포트를 직접 listen합니다. 이 호스트에는 클라이언트가 없어 확인하지 못했습니다. 맞다면 표준 설치에서 `systemctl restart`가 address already in use로 실패해 도메인 연결이 되지 않습니다.\n이 태스크에서 정할 일은 아닙니다. result limits에 적고, serve 포트(T065) 또는 `bind` 범위의 결정을 coordinator(gusta-update-ssot)에 넘기세요. 실서버에서 serve를 켠 상태로 프록시를 시작해 확인해야 합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T078 src/hyper-proxy.mjs:17,22",
+                "message": "`ARTIFACT.sha256`이 null이라 실서버의 ensureProxy는 설치를 하지 않고 소유자에게 바이너리를 요청합니다. T076의 fail-closed 기록에는 맞지만 ARCH-21의 '서버가 프록시를 설치한다'와 어긋납니다. 신뢰할 아티팩트의 출처는 coordinator의 기획 결정으로 넘기세요.\n또 다운로드 요청에 버전이 고정돼 있지 않아 최신판을 받습니다. 다이제스트를 기록해도 다음 Caddy·모듈 릴리스부터 검사에 실패합니다. 다이제스트를 넣을 때 버전을 고정하거나 자체 배포 아티팩트를 쓰세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T078 src/hyper-proxy.mjs:191-195",
+                "message": "restart가 실패해도 unit은 enable된 채 `Restart=on-failure`, `RestartSec=5`로 남습니다. 5초 간격은 기본 start limit(10초에 5회)에 걸리지 않아 무한히 재시작합니다. T079 acceptance는 실패한 단계의 '앞 단계'를 되돌린다고만 적혀 있어 remove가 불리지 않을 수 있습니다. 실패 시 `disable --now`를 하거나, 호출자가 remove해야 한다는 계약을 명시하고 테스트하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T078 src/hyper-proxy.mjs:149-171 (unitText)",
+                "message": "공개 요청을 받는 프록시가 비밀번호 없는 sudo를 가진 서비스 사용자로 실행됩니다(T076 기록 그대로). `NoNewPrivileges`는 직접 sudo만 막습니다. 그 사용자의 홈에 있는 자격증명 읽기나 user unit 작성을 통한 우회는 막지 않습니다. ARCH-18의 '공개 요청이 관리자 권한에 닿지 않아야 한다'에 비추어, 별도 사용자나 unit sandbox(ProtectSystem·ProtectHome·InaccessiblePaths)를 쓸지 coordinator가 정하도록 넘기세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T078 src/hyper-proxy.mjs:173-174",
+                "message": "`hostName`은 src/hyper-dns.mjs:30과 같은 정의를 다시 만든 것입니다. `isHostName`도 중복 정의이고 규칙이 다릅니다. dns 모듈은 `_`를 허용하지만 proxy는 거부해, DNS 레코드를 만든 뒤 configure에서야 실패합니다. 한 곳에서 export해 함께 쓰세요(hyper-dns.mjs는 이 태스크의 touches 밖입니다)."
+              }
+            ],
+            "commit": "2c698658429a65774af56384334bc661aac72e1e",
+            "baseCommit": "c2d50cd1848b55273678d979f31d957c0fa04e57",
+            "submissionId": "f58a0490-a92c-4238-b3a6-a054289db34a",
+            "createdAt": "2026-12-23T03:23:50.822Z",
+            "finishedAt": "2026-12-23T03:29:51.147Z",
+            "invalidatedAt": "2026-12-23T03:29:51.258Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 695,
+      "at": "2026-12-23T03:29:51.485Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "671b5a38-414d-4d7c-895d-df53f3e3c4ea",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:29:51.485Z"
+        }
+      }
+    },
+    {
+      "sequence": 696,
+      "at": "2026-12-23T03:29:51.538Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "671b5a38-414d-4d7c-895d-df53f3e3c4ea",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T03:29:51.485Z"
+        }
+      }
+    },
+    {
+      "sequence": 697,
+      "at": "2026-12-23T03:30:36.356Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 698,
+      "at": "2026-12-23T03:30:36.566Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 699,
+      "at": "2026-12-23T03:30:36.637Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 700,
+      "at": "2026-12-23T03:30:37.102Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
+        "submissionId": "29bf965a-f0c5-40b9-8680-00fd23949c22",
+        "submittedAt": "2026-12-23T03:30:37.102Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "437 changed lines (limit 300)",
+            "reworked after a review or integration failure"
+          ],
+          "lines": 437,
+          "files": 2
+        },
+        "steps": [
+          {
+            "taskId": "T078",
+            "commit": "fe1b6fb2595df2c1dd7ad50c97aad0defd3d96b3",
+            "at": "2026-12-23T03:30:36.995Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T03:30:36.734Z",
+                "finishedAt": "2026-12-23T03:30:36.898Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T03:30:36.734Z",
+            "finishedAt": "2026-12-23T03:30:36.898Z"
+          }
+        ],
+        "verifiedCommit": "fe1b6fb2595df2c1dd7ad50c97aad0defd3d96b3"
+      }
+    },
+    {
+      "sequence": 701,
+      "at": "2026-12-23T03:30:37.144Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "671b5a38-414d-4d7c-895d-df53f3e3c4ea",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:29:51.485Z",
+          "finishedAt": "2026-12-23T03:30:37.144Z",
+          "error": null,
+          "summary": "T078 리뷰 수정: 토큰이 로그에 남는 문제(P2)와 시작 실패 뒤 무한 재시작(P3)을 고쳤습니다. 프록시 테스트 9개(vibe check --tier task)와 spec lint가 통과했습니다.\n\n**고친 것**\n- **토큰 로그 노출:** 형식이 잘못된 토큰은 DNS 모듈에 닿기 전에 값을 출력하지 않고 거절합니다. configure가 먼저 검사하고, unit도 시작할 때마다 ExecStartPre로 다시 검사하므로 systemd 버전과 무관합니다. 허용 형식은 모듈 v0.2.4 소스의 규칙과 같습니다. LogFilterPatterns는 2차 방어로 남겼고, 필터 없이도 거절되는지 보는 테스트를 추가했습니다.\n- **재시작 반복:** 시작에 실패하면 이유를 읽은 뒤 unit을 `disable --now`로 끕니다. 테스트로 확인합니다.\n\n실제 grep으로 가짜 토큰의 맞는 형식과 틀린 형식을 확인했습니다. unit은 systemd 249의 `systemd-analyze verify`로 봤고, 지원하지 않는 LogFilterPatterns와 이 기기에 없는 Caddy 실행 파일만 지적됐습니다.\n\n**코디네이터가 정할 것(result limits에 기록)**\n1. **443 포트:** Tailscale serve(T098)와 겹칠 수 있습니다. 실제 서버에서 serve를 켠 채 프록시를 시작해 확인한 뒤 serve 포트나 `bind` 범위를 정해야 합니다.\n2. **바이너리 출처:** 신뢰할 다이제스트가 없어 실제 서버에서는 아직 자동 설치되지 않고 소유자에게 바이너리를 요청합니다. 이는 ARCH-21과 어긋납니다. 다운로드 요청에 버전이 고정돼 있지 않아, 버전을 고정하거나 직접 배포하는 아티팩트가 필요합니다.\n3. **실행 사용자:** 공개 요청을 받는 프록시가 비밀번호 없는 sudo를 가진 서비스 사용자로 돕니다. 별도 사용자나 unit sandbox를 쓸지 정해야 합니다.\n\n**남은 한계**\n- 소유자가 둔 바이너리의 모듈이 v0.2.4보다 오래되면 새 형식(cfut_/cfat_) 토큰을 오류에 출력할 수 있습니다. 이때는 systemd 253 이상의 로그 필터만 막아 줍니다.\n- 호스트 이름 규칙 중복은 hyper-dns.mjs가 touches 밖이라 그대로 두었습니다. `_`가 든 이름은 여전히 configure에서야 거절됩니다.\n- T079는 토큰 파일을 savePrivate(JSON)가 아니라 `CF_API_TOKEN=<token>` 한 줄로 써야 합니다.\n- 실제 Caddy·systemd 실행·443·인증서·실제 토큰은 써 보지 않았습니다. 전체 테스트·빌드·CI는 공동 최종 관문으로 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 702,
+      "at": "2026-12-23T03:30:38.459Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "f5c1f782-de32-4a62-a59e-95efb90b66e1",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+          "status": "reviewing",
+          "commit": "fe1b6fb2595df2c1dd7ad50c97aad0defd3d96b3",
+          "baseCommit": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
+          "submissionId": "29bf965a-f0c5-40b9-8680-00fd23949c22",
+          "createdAt": "2026-12-23T03:30:38.459Z"
+        }
+      }
+    },
+    {
+      "sequence": 703,
+      "at": "2026-12-23T03:30:38.865Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "e81db797-280e-4400-a7bc-0540310f419c",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:30:38.865Z"
+        }
+      }
+    },
+    {
+      "sequence": 704,
+      "at": "2026-12-23T03:30:38.912Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "e81db797-280e-4400-a7bc-0540310f419c",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:30:38.865Z"
+        }
+      }
+    },
+    {
+      "sequence": 705,
+      "at": "2026-12-23T03:34:47.708Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 706,
+      "at": "2026-12-23T03:34:48.188Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T03:34:48.188Z"
+      }
+    },
+    {
+      "sequence": 707,
+      "at": "2026-12-23T03:34:48.250Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T080",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 708,
+      "at": "2026-12-23T03:34:48.921Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T080",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T03:34:48.921Z"
+      }
+    },
+    {
+      "sequence": 709,
+      "at": "2026-12-23T03:34:48.978Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
+      "taskId": "T083",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 710,
+      "at": "2026-12-23T03:34:49.535Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
+      "taskId": "T083",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T03:34:49.535Z"
+      }
+    },
+    {
+      "sequence": 711,
+      "at": "2026-12-23T03:34:49.594Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T097",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 712,
+      "at": "2026-12-23T03:34:50.210Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b3fb1a3d-fcb6-4c42-b72c-a981e5e546ce",
+      "taskId": "T097",
+      "tasks": [
+        "T086",
+        "T087",
+        "T094",
+        "T097"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T03:34:50.210Z"
+      }
+    },
+    {
+      "sequence": 713,
+      "at": "2026-12-23T03:36:15.688Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "f5c1f782-de32-4a62-a59e-95efb90b66e1",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T078(fe1b6fb)을 승인합니다. ARCH-5의 alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 4건은 메모입니다.\n\n- **지난 지적 반영:** 형식이 잘못된 토큰은 `configure`와 unit의 `ExecStartPre`가 출력 없이 거절합니다. restart가 실패하면 unit을 `disable --now`합니다. 443 포트 결정은 result limits를 통해 coordinator에 넘겼습니다.\n- **위험 사유:** 변경량은 새 모듈·테스트·태스크 파일이고, 재작업분은 지난 지적 두 건에 한정됩니다.\n- **확인한 것:** 대상 테스트 9/9 통과, spec lint 정상, 토큰 패턴의 실제 `grep` 동작.\n- **추가 대조:** 토큰 패턴은 공개된 DNS 모듈 v0.2.4의 두 정규식과 일치합니다. 임시 인증서로 readiness probe 방식을 재현해 맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부됨을 확인했습니다.\n- **미검증:** 실제 Caddy, unit 기동, 443, 인증서 발급, Tailscale. `systemd-analyze` 결과는 worker 기록만 봤고, 전체 검수는 coordinator host에 남깁니다.\n- **coordinator에 남은 결정:** 443 포트(아래), 신뢰할 바이너리의 다이제스트·버전 고정, 비밀번호 없는 sudo를 가진 사용자로 프록시를 실행할지, 호스트 이름 규칙 통일.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:135-146 (configText), coordinator 인계",
+              "message": "실제 도메인을 연결하기 전에 정해야 합니다. 이 설정은 모든 주소의 443을 잡는데, 아직 이 후보에 없는 T098의 `serveHttps`도 기본 포트가 443입니다. serve가 켜져 있으면 프록시 restart가 address already in use로 실패할 가능성이 있습니다(미측정). result limits (1)에 이미 있어 T078 수정 요청은 아닙니다. serve 포트나 `bind` 범위를 정하고, 실서버에서 serve를 켠 채 프록시를 시작해 확인하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T079 spec/tasks/T079.hyper-domain-connect.md:23, coordinator 인계",
+              "message": "T079 impl notes는 토큰 파일을 `savePrivate`로 쓰라고 합니다. `savePrivate`는 JSON을 쓰므로 그대로 구현하면 `configure`가 거절해 도메인 연결이 실패합니다. 가짜 프록시를 쓰는 T079 테스트는 이를 잡지 못할 수 있습니다. T079를 시작하기 전에 `CF_API_TOKEN=<token>` 한 줄(0600, `TOKEN_VARIABLE` 사용)로 고치고, 테스트가 파일 내용을 확인하게 하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 src/hyper-proxy.mjs:68-74, 101-104 (findBinary, ownerOnly 문구)",
+              "message": "소유자가 넣은 바이너리는 모듈 버전을 확인하지 않습니다. 모듈 v0.2.2·v0.2.3은 35~50자 형식만 받고 그 밖의 토큰은 오류에 출력하는데, 사전 검사는 `cfut_`/`cfat_` 토큰을 통과시킵니다. 구버전 모듈, 새 형식 토큰, systemd 252 이하가 겹치면 journal에 토큰이 남습니다(limits에 기록됨). 드문 조합이라 통합은 막지 않습니다. 고친다면 `build-info`로 v0.2.4 이상을 요구하거나, 최소한 `ownerOnly` 문구에 버전을 적으세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T078 test/hyper-proxy.test.mjs:161",
+              "message": "`indexOf('ExecStartPre=…')`가 -1이어도 `indexOf('ExecStart=')`보다 작아 단언이 통과합니다. 다음 정규식은 줄 끝의 토큰 파일 경로만 보므로 unit의 패턴이 느슨해져도 테스트가 잡지 못합니다. `ExecStartPre` 줄 전체를 비교하거나 index가 0 이상인지 먼저 단언하세요."
+            }
+          ],
+          "commit": "fe1b6fb2595df2c1dd7ad50c97aad0defd3d96b3",
+          "baseCommit": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
+          "submissionId": "29bf965a-f0c5-40b9-8680-00fd23949c22",
+          "createdAt": "2026-12-23T03:30:38.459Z",
+          "finishedAt": "2026-12-23T03:36:15.688Z"
+        }
+      }
+    },
+    {
+      "sequence": 714,
+      "at": "2026-12-23T03:36:15.733Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "e81db797-280e-4400-a7bc-0540310f419c",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:30:38.865Z",
+          "finishedAt": "2026-12-23T03:36:15.733Z",
+          "error": null,
+          "summary": "T078(fe1b6fb)을 승인합니다. ARCH-5의 alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 4건은 메모입니다.\n\n- **지난 지적 반영:** 형식이 잘못된 토큰은 `configure`와 unit의 `ExecStartPre`가 출력 없이 거절합니다. restart가 실패하면 unit을 `disable --now`합니다. 443 포트 결정은 result limits를 통해 coordinator에 넘겼습니다.\n- **위험 사유:** 변경량은 새 모듈·테스트·태스크 파일이고, 재작업분은 지난 지적 두 건에 한정됩니다.\n- **확인한 것:** 대상 테스트 9/9 통과, spec lint 정상, 토큰 패턴의 실제 `grep` 동작.\n- **추가 대조:** 토큰 패턴은 공개된 DNS 모듈 v0.2.4의 두 정규식과 일치합니다. 임시 인증서로 readiness probe 방식을 재현해 맞는 이름은 통과, 다른 이름과 신뢰되지 않은 CA는 거부됨을 확인했습니다.\n- **미검증:** 실제 Caddy, unit 기동, 443, 인증서 발급, Tailscale. `systemd-analyze` 결과는 worker 기록만 봤고, 전체 검수는 coordinator host에 남깁니다.\n- **coordinator에 남은 결정:** 443 포트(아래), 신뢰할 바이너리의 다이제스트·버전 고정, 비밀번호 없는 sudo를 가진 사용자로 프록시를 실행할지, 호스트 이름 규칙 통일."
+        }
+      }
+    },
+    {
+      "sequence": 715,
+      "at": "2026-12-23T03:36:15.826Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
