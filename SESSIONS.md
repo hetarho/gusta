@@ -95,6 +95,7 @@ gusta-kind: sessions
 - 261223 parked T073: On a server with the two users, saving settings from a project room cannot write spec/SETTINGS.md (the server runs as the service user and the folder is the project user's). Read from code, not run. Fix after the first real run: write through the project user.
 
 ## log
+- 261223 gusta-update-ssot HYPER ARCH start
 - 261223 sketch hyper-passkey-access start
 - 261223 fix workspace: the Git owner fallback is registered by the hyper users module, so the VSIX reader imports no hyper module
 - 261223 ARCH r14: wording follows the run's decisions (shared sign-in only, project folder ownership, sign-in sharing floor)
@@ -114,4 +115,3 @@ gusta-kind: sessions
 - 261223 T061 integrated
 - 261223 T059 integrated
 - 261223 T079 integrated
-- 261223 T058 integrated
