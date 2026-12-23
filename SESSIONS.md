@@ -153,6 +153,7 @@ gusta-kind: sessions
 - 261223 decided T134 ARCH-15: T134: 맡김 세션 모델 선택을 어디에 적용할지 → 선택: 라우터를 부르는 loop·work run·일회성 세션 호출부 3곳까지 touches를 넓혀 도구를 고정한 실행에도 적용하고, 고른 도구 순서는 바꾸지 않는다. 지원 에포트가 모두 run:보다 높으면 가장 낮은 것을 쓴다. 대안: 라우터만 고치고 호출부는 후속 태스크로 분리(도구를 고정한 실행에서 설정이 무시됨).
 - 261223 suggest T137: T137 touches와 T136 touches가 모델 선택 값을 나르는 파일을 빠뜨렸다: VS Code는 vscode/chat/host.cjs(setup 결과·saveSetup 프레임이 models·model을 버린다)와 view/setup.js, 웹은 hyper/src/app/store.ts(saveSetup 프레임)와 chat/reduce.ts(타입). 착수 전에 touches를 넓힌다. 필드 계약은 T135 result.
 - 261223 decided ARCH-13: 턴 진행 중 보낸 슬래시 명령(/gusta-yammy·/share 포함) 처리 → 선택: 대기시키지 않고 이유를 알림으로 말하며 거절, 일반 메시지만 대기한다. 승인 대기 중인 제안이 있으면 대기 메시지는 결정 뒤에 전달한다(T125). 대안: 명령만 따로 순서대로 실행. 이유: 대기 메시지는 한 메시지로 합쳐 전달하므로 합치면 명령으로 인식되지 않는다.
+- 261223 decided ARCH-13: 실행 중 열린 제안 처리 → 선택: 승인만 거절하고 취소는 받는다. Stop이 실패한 실행에도 띠 닫기를 허용하며 run 프레임에 stopFailed로 알린다. 턴 중 새 실행이 보고되면 기존 실행이 끝났는지 다시 읽고, 아직 실행 중이면 기존 것을 유지하고 알린다(T126). 대안: 취소도 거절. 이유: 열린 제안은 모든 메시지를 막아 대화가 다시 잠긴다.
 
 ## unlanded
 | id | tag | branch | commit | at |
