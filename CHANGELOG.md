@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.25.3
+
+Released: 2026-12-23.
+
+- A project room of the hyper web client has a new-conversation button at the right end of its header, the same as the lobby's. The next message starts a fresh coordinator session without the earlier conversation, which stays in the project's saved history. Files, branches, tasks, reports and previews are untouched. The button is dimmed with the reason while a turn or run works.
+- A room's header has a Yammy button. Its sheet asks how many hours the run takes (1, 2, 4 or 8, the project's `yammy-hours` first), which of the five Yammy scopes it may reach (the project's `yammy-level` first) and an optional text that tells the run what to look at. Confirming sends one `/gusta-yammy` message into the room. The chosen hours and scope hold for that run only and change no setting.
+- `gusta-yammy` takes a scope for one run (`open --level`), kept in the run's record and not written to the settings.
+- These changes passed the full test suite and were not looked at in a browser.
+
 ## 0.25.2
 
 Released: 2026-12-23.
