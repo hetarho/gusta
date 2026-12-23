@@ -26,7 +26,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 19 | 19 | - | 0 |
-| HYPER | 10 | 10 | - | 1 |
+| HYPER | 11 | 11 | - | 1 |
 
 ## review
 | id | st |
@@ -40,6 +40,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T139 | Rooms: a control route starts a new room conversation without a model call and keeps the earlier one | HYPER-27 HYPER-3 HYPER-4 HYPER-18 ARCH-12 ARCH-13 ARCH-17 | - | todo |
+| T140 | Web client: the new-conversation icon in a room's header, asked once in a sheet | HYPER-27 HYPER-24 HYPER-23 HYPER-16 HYPER-10 HYPER-11 HYPER-13 | T139 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -53,4 +55,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T123 (then T124-T137 in dep order; T130 and T133 are explore tasks)
+- gusta-implement-task T139 (then T140)
