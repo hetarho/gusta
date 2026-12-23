@@ -12,7 +12,7 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['agent-check-expiry', 'exclude', 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['orchestrator', 'off', 'default'], ['hyper-bind', '127.0.0.1', 'default'], ['hyper-port', '4600', 'default'], ['hyper-hosts', '-', 'default'], ['hyper-preview-port', '4601', 'default'], ['hyper-preview-base', '-', 'default'], ['hyper-preview-limit', '6', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['agent-check-expiry', 'exclude', 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['orchestrator', 'off', 'default'], ['hyper-bind', '127.0.0.1', 'default'], ['hyper-port', '4600', 'default'], ['hyper-hosts', '-', 'default'], ['hyper-preview-port', '4601', 'default'], ['hyper-dev-port', '4602', 'default'], ['hyper-preview-base', '-', 'default'], ['hyper-preview-limit', '6', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
@@ -67,6 +67,7 @@ test('hyper 설정: 전역 파일의 올바른 값은 읽고, 범위 밖 숫자�
     'hyper-port': [['1024', '65535'], ['1023', '65536', '46.5', 'auto']],
     'hyper-hosts': [['-', 'box.tail.example, 100.64.0.1'], ['*.example.com', 'box/path', 'https://box', 'box,', 'box:443']],
     'hyper-preview-port': [['8080'], ['80', '-']],
+    'hyper-dev-port': [['1024', '65535'], ['1023', '65536', '46.5', '-']],
     'hyper-preview-base': [['preview.example.com'], ['*.example.com', 'https://preview.example.com', 'example.com/p', '10.0.0.1']],
     'hyper-preview-limit': [['1', '50'], ['0', '51', '-1']],
   }
@@ -77,6 +78,8 @@ test('hyper 설정: 전역 파일의 올바른 값은 읽고, 범위 밖 숫자�
     }
     for (const value of invalid) assert.equal(parseSettings(`# SETTINGS\n- ${key}: ${value}\n`).errors.length, 1, `${key}=${value}`)
   }
+  // `gusta config --global` prints each entry with this note.
+  assert.match(effectiveSettings(null).settings.find(item => item.key === 'hyper-dev-port').note, /dev control listener.*gusta config --global/)
 })
 
 test('headless 권한: 기본은 bypass, SETTINGS가 바꾸고, 명시한 --permission-mode가 그 실행만 덮는다', async (t) => {
