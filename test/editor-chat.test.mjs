@@ -697,7 +697,7 @@ test('setup serves the policy, signed-in tools with usage and Yammy scopes, and 
     agy: { available: true, usage: null, usageReason: 'tool-reports-none', models: ['test-agent'], model: null } }
   assert.deepEqual(await read(), {
     policy: { text: DEFAULT_AGENTS_POLICY, tools: ['claude', 'codex', 'agy'], switchAt: 90, source: 'default', warning: null },
-    yammyLevel: 'performance', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
+    yammyLevel: 'performance', yammyHours: '2', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
   })
   assert.doesNotMatch(JSON.stringify(events), /private/)
   await vibeSettings({ root, set: ['agents=Prefer codex, then claude.'] })

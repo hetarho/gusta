@@ -5,7 +5,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
-import { vibeSettings, parseSettings, readSettings } from '../src/settings.mjs'
+import { vibeSettings, parseSettings, readSettings, globalSettingsFile } from '../src/settings.mjs'
 import { policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { vibePush, vibeDeploy, vibeStatus, vibeBeat } from '../src/vibe.mjs'
@@ -103,6 +103,35 @@ test('scope, independent approval, a clean tree and the reviewed commit are requ
   await assert.rejects(run('save', { file }), /미완료/)
   assert.equal((await run('close')).incomplete, false)
   await assert.rejects(run('next'), /마감/)
+})
+
+test('an explicit scope holds for one run only, limits its reviews and survives a reopen', async (t) => {
+  const { root, run, review } = await project(t, { remote: false, level: 'performance' })
+  const global = globalSettingsFile()
+  const files = () => Promise.all([path.join(root, 'spec/SETTINGS.md'), global].map((file) => readFile(file, 'utf8').catch(() => null)))
+  const before = await files()
+  const narrow = await run('open', { level: 'design' })
+  assert.equal(narrow.level, 'design')
+  assert.equal((await run('status')).level, 'design')
+  await assert.rejects(run('save', { file: await review(narrow, 'flow', { level: 'ux' }) }), /범위/)
+  await run('save', { file: await review(narrow, 'visual', { level: 'design' }) })
+  assert.equal((await run('open', { level: 'product' })).level, 'design')
+  assert.equal((await run('open')).level, 'design')
+  assert.equal((await run('next')).level, 'design')
+  await run('close')
+  assert.deepEqual(await files(), before)
+
+  await vibeSettings({ targetRoot: root, set: ['yammy-level=performance'] })
+  assert.equal((await run('open', { tag: 'run02' })).level, 'performance')
+  await vibeSettings({ targetRoot: root, set: ['yammy-level=product'] })
+  assert.equal((await run('open', { tag: 'run03', level: 'quality' })).level, 'quality')
+
+  const allowed = /performance\|quality\|design\|ux\|product/
+  for (const level of ['any', '', 'UX']) await assert.rejects(run('open', { tag: 'run04', level }), allowed)
+  for (const step of ['status', 'next', 'save', 'close', 'list']) await assert.rejects(run(step, { level: 'ux' }), allowed)
+  await assert.rejects(run('status', { tag: 'run04' }), /기록이 없습니다/)
+  const typed = await execute(process.execPath, [cli, 'vibe', 'yammy', 'open', '--tag', 'run05', '--level', 'ux'], { cwd: root })
+  assert.equal(JSON.parse(typed.stdout).level, 'ux')
 })
 
 test('a fresh clone selects exactly one reviewed change and explicit verification gates land and deploy', async (t) => {

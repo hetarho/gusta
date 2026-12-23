@@ -18,6 +18,7 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
   return {
     policy: { text, tools: routed, switchAt, source, warning },
     yammyLevel: read.values['yammy-level'],
+    yammyHours: read.values['yammy-hours'],
     // Signed out only when the tool says so: an unreadable login is never guessed.
     // model null = automatic, also for a saved choice the tool no longer lists: routing ignores it.
     tools: providers.map(({ provider, compatible }) => {

@@ -327,7 +327,7 @@ test('Yammy는 시간 제한 안에서 독립된 후보를 만들고 선택한 S
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
   assert.match(await read('gusta-yammy/SKILL.md'), /gusta-self-improve.*요청·시간·선택/)
   const handler = await read('gusta-self-improve/SKILL.md')
-  for (const phrase of ['vibe yammy open', '--hours', 'vibe yammy status', 'vibe yammy next', 'vibe yammy close', '사용자가 고른 후보만']) assert.ok(handler.includes(phrase), phrase)
+  for (const phrase of ['vibe yammy open', '--hours', '--level', 'vibe yammy status', 'vibe yammy next', 'vibe yammy close', '사용자가 고른 후보만']) assert.ok(handler.includes(phrase), phrase)
   const flow = await read('gusta-self-improve/references/workflow.md')
   for (const phrase of ['--review all --push -', 'vibe yammy save', 'vibe yammy list', 'vibe yammy pick', 'integration finish --solo', '--verified-commit', '--diff-base']) assert.ok(flow.includes(phrase), phrase)
 })

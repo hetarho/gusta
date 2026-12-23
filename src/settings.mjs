@@ -62,7 +62,7 @@ export const SETTINGS = {
   'yammy-hours': { default: '2', values: 'positive hours', accepts: (value) => /^\d+(?:\.\d+)?$/.test(value) && Number(value) * 3600000 >= 1 && Number(value) * 3600000 < 8e15,
     note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only' },
   'yammy-level': { default: 'performance', ...oneOf(...YAMMY_LEVELS),
-    note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. Every candidate still needs a user selection' },
+    note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. An explicit scope overrides this run only. Every candidate still needs a user selection' },
   agents: { default: DEFAULT_AGENTS_POLICY, values: `<one-line policy, 1-${MAX_POLICY_LENGTH} characters without "  #", or ${AGENT_TOOLS.join(',')} in order>`, accepts: acceptsPolicy,
     note: 'natural-language policy for the tools and models of every session gusta starts, saved with its interpretation by gusta agents policy; a comma list means only those tools, in that order' },
   'agents-route': { default: '-', values: '-|<tools> switch:<1-100 or -> text:<digest>', accepts: (value) => value === '-' || parseRoute(value) !== null,

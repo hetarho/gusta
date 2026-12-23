@@ -321,6 +321,7 @@ export async function vibeYammy(options = {}, { now = Date.now, env = process.en
   const { step, tag } = options
   if (!(['list', 'journal'].includes(step) && tag === undefined) && !SESSION_TAG.test(tag ?? '')) fail('vibe yammy에는 영숫자 2~8자의 --tag가 필요합니다.')
   if (options.hours !== undefined && (step !== 'open' || !SETTINGS['yammy-hours'].accepts(options.hours))) fail('open --hours에 양수 시간을 지정하세요.')
+  if (options.level !== undefined && (step !== 'open' || !YAMMY_LEVELS.includes(options.level))) fail(`open --level에 ${YAMMY_LEVELS.join('|')} 중 하나를 지정하세요.`)
   const context = await vibeSession(options)
   if (step === 'list') {
     // Beside the candidates, never among them: the runs another device can go on with, by tag.
@@ -347,7 +348,7 @@ export async function vibeYammy(options = {}, { now = Date.now, env = process.en
       const hours = Number(options.hours ?? context.settings.values['yammy-hours'])
       const base = await baseline(context)
       const deadline = new Date(now() + hours * 3600000).toISOString()
-      return sent(await beginItem(context, { tag, item: 1, hours, deadline, level: context.settings.values['yammy-level'], base,
+      return sent(await beginItem(context, { tag, item: 1, hours, deadline, level: options.level ?? context.settings.values['yammy-level'], base,
         remote: context.remote, publish: context.branches.sessionPush, source: context.root }, file, now))
     }
     if (step === 'status') return status(run, now)

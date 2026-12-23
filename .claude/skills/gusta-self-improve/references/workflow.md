@@ -2,7 +2,7 @@
 
 ## 실행
 
-- 상위 대화가 시간을 관리한다. `vibe yammy open --tag <tag> [--hours <시간>]`의 base·level·deadline을 기록한다. `canStart:false`면 새 배정을 중단한다. 탐색·구현·검토·실패 처리 시간을 합쳐 예산을 지킨다. 시간 지정은 이번 호출에만 적용한다.
+- 상위 대화가 시간을 관리한다. `vibe yammy open --tag <tag> [--hours <시간>] [--level <범위>]`의 base·level·deadline을 기록한다. `canStart:false`면 새 배정을 중단한다. 탐색·구현·검토·실패 처리 시간을 합쳐 예산을 지킨다. 시간·범위 지정은 이번 호출에만 적용한다.
 - 새 worktree의 prepare 실패는 환경 문제로 남긴다. 모든 명령의 실행 한도는 remainingMs 안으로 두고 검토와 저장 시간을 남긴다. 오래 걸리는 명령은 한 번의 완료 대기로 받는다. 하위 세션에는 자기 배정과 남은 시간만 준다.
 - 실제 하위 세션을 쓰거나 `work scout --prompt-file <file> --timeout-ms <ms> --json`으로 읽기 전용 탐색을 한다. 주어진 관심 영역과 level 안에서 근거 있는 문제를 찾는다. 실제 도구가 없으면 독립 검토를 가장하지 않는다.
 - **격리**. Yammy 안에서는 하위 기획 스킬의 정본 발행 대신 후보 브랜치에만 커밋한다. 번호는 `vibe task reserve`로 확보한다. 결정 변경은 후보의 SSOT 초안과 태스크부터, 동작 보존 개선은 review finding과 태스크부터 쓴다. `plan-push`·공동 ready·배포·PR을 하지 않는다.

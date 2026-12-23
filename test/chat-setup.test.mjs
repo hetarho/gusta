@@ -42,6 +42,13 @@ test('setup reads each tool with its selectable models and the current choice or
     [['claude', ['opus', 'sonnet'], 'sonnet'], ['codex', ['sol'], null], ['agy', [], null]])
 })
 
+test('setup reads the saved Yammy hours beside the scope, and never saves them', async t => {
+  const { root, save } = await project(t, '- yammy-hours: 1.5\n- yammy-level: ux\n')
+  const read = await readSetup({ root, env: {} }, { inspect: async () => ({ providers: [] }), catalog })
+  assert.deepEqual([read.yammyHours, read.yammyLevel], ['1.5', 'ux'])
+  await assert.rejects(save({ yammyHours: '8' }), /저장할 수 있습니다/)
+})
+
 test('setup saves the changed choices to the project and keeps the other tools', async t => {
   const { save, written } = await project(t, '- agents-models: codex:sol\n')
   await save({ models: { claude: 'opus' } })

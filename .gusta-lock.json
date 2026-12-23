@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
   "packageVersion": "0.25.2",
-  "installedAt": "2026-12-23T14:56:47.082Z",
+  "installedAt": "2026-12-23T16:10:12.129Z",
   "agents": [
     "claude",
     "shared"
@@ -235,10 +235,10 @@
       "sha256": "2809581e9f25283731d21423b406a208fbcfcb3e569b97b6c15b5ce77d998573"
     },
     ".agents/gusta/gusta-self-improve/references/workflow.md": {
-      "sha256": "bd2f692f7999d32c76d6e86dc7f44d16d95e09223b21d83b6def89d228812b45"
+      "sha256": "e50d960d3ef621f10b0f7a5f7afa818331b22c76baeb46a4f031966f15520e99"
     },
     ".agents/gusta/gusta-self-improve/SKILL.md": {
-      "sha256": "d9ad100a0e62a330c48f745712bdd342cd15eb5cc9f1ae10afecdeb88145db5f"
+      "sha256": "48af0239b8b3888be8a815b73f1897b345b0d236d2b8cf549a7410f1d8536199"
     },
     ".agents/gusta/gusta-send-issue/agents/openai.yaml": {
       "sha256": "f638c3026fd958f90c997d152d06fb889bcb1c5271409d9b42752ab6e098f404"
@@ -508,10 +508,10 @@
       "sha256": "2809581e9f25283731d21423b406a208fbcfcb3e569b97b6c15b5ce77d998573"
     },
     ".claude/skills/gusta-self-improve/references/workflow.md": {
-      "sha256": "bd2f692f7999d32c76d6e86dc7f44d16d95e09223b21d83b6def89d228812b45"
+      "sha256": "e50d960d3ef621f10b0f7a5f7afa818331b22c76baeb46a4f031966f15520e99"
     },
     ".claude/skills/gusta-self-improve/SKILL.md": {
-      "sha256": "b9e3768f0a60f001a6c8ad5eed390cfd4cb918851726c066bcbbf72d7916a73b"
+      "sha256": "02ebf20f3959fbdd284104e4d2e373cc96c7ec7c14e40be8aba939720ebe00c8"
     },
     ".claude/skills/gusta-send-issue/SKILL.md": {
       "sha256": "b1553e05f5b630b311b53a6e419313d965ad72d521125bacccfb56e72d94f51a"

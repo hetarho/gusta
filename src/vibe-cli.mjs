@@ -2,7 +2,7 @@ import { SkillPackageError } from './errors.mjs'
 import { printJSON } from './cli-json.mjs'
 
 const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
-  vibe yammy open --tag <tag> [--hours <hours>]  설정 시간·범위로 격리 실행 시작. 같은 tag는 같은 마감으로 재개(이 기기에 없고 원격에 있으면 받아서)
+  vibe yammy open --tag <tag> [--hours <hours>] [--level <level>]  설정 시간·범위로 격리 실행 시작(--hours·--level은 그 실행만). 같은 tag는 같은 마감으로 재개(이 기기에 없고 원격에 있으면 받아서)
   vibe yammy status|next|close --tag <tag> [--reason <text>]        남은 시간 확인, 동일 기준에서 다음 후보 시작, 또는 마감
                                                 원격 사본(SETTINGS session-push): open·next·save·close가 끝날 때마다 실행 기록과 미검토 후보의 커밋을
                                                 브랜치 밖 refs/gusta/yammy/<tag>/에 올리고 published로 알린다(후보 목록에 나오지 않음). 미검토 커밋 없이 마감하면 지운다
@@ -219,7 +219,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 `
 
 const allowed = {
-  yammy: ['tag', 'hours', 'file', 'commit', 'remote', 'reason'],
+  yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write'],
   loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
