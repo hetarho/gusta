@@ -43,7 +43,6 @@ gusta-registered: true
 | T052 | Bundle the web client's typefaces and set reading sizes | HYPER ARCH | - | todo |
 | T053 | Hyper contract: names for accounts, rights, domain, own screens, memory and instances | ARCH HYPER | - | todo |
 | T054 | Explore: install, second profile, sign-in and identifier of claude | ARCH HYPER | - | todo |
-| T055 | Explore: relay an interactive sign-in through a system pseudo-terminal | ARCH | - | todo |
 | T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
 | T057 | Create the service user and the project user, and run the service as the service user | ARCH HYPER | T056 | todo |
 | T058 | Accounts for every agent tool, with the identifier each tool reports | ARCH HYPER | T054 T101 T102 | todo |
@@ -103,4 +102,5 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
+- gusta-implement-task T053 T066
 - gusta-implement-task T052
