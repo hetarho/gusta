@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 const theme = readFileSync(new URL('./theme.css', import.meta.url), 'utf8');
@@ -27,4 +27,37 @@ const drawnOn = [
 
 it.each(drawnOn)('keeps %s text readable on %s (WCAG AA)', (text, surface) => {
   expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+});
+
+const token = (name: string) => theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1];
+const faces = [...theme.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => ({
+  family: body.match(/font-family:\s*'([^']+)'/)?.[1],
+  file: body.match(/url\('([^']+)'\)/)?.[1] ?? '',
+  swaps: /font-display:\s*swap;/.test(body),
+}));
+
+it.each([['font-sans', 'pretendard'], ['font-mono', 'jetbrains-mono']])('draws --%s with the bundled %s first', (name, licence) => {
+  const family = token(name)?.match(/^"([^"]+)"/)?.[1];
+  const own = faces.filter((face) => face.family === family);
+  expect(own.length).toBeGreaterThan(0);
+  for (const face of own) {
+    expect(face.swaps).toBe(true);
+    expect(face.file).toMatch(/^\.\.\/node_modules\/.+\.woff2$/);
+    expect(existsSync(new URL(face.file, import.meta.url))).toBe(true);
+  }
+  const text = readFileSync(new URL(`../public/fonts/${licence}-OFL.txt`, import.meta.url), 'utf8');
+  expect(text).toContain('SIL OPEN FONT LICENSE Version 1.1');
+});
+
+it('sets the reading sizes as tokens and widens the shell from 768 px', () => {
+  expect(['text-body', 'leading-body', 'measure', 'shell-max'].map(token)).toEqual(['1rem', '1.6', '68ch', '430px']);
+  expect(theme).toMatch(/@media \(width >= 768px\) \{ :root \{ --shell-max: 760px; \} \}/);
+  expect(theme).toMatch(/body \{ @apply [^;]*\btext-body leading-body\b/);
+});
+
+it('caps message text by the line length and the shell by its width', () => {
+  const rule = (selector: string) => theme.split('\n').find((line) => line.trimStart().startsWith(`${selector} {`)) ?? '';
+  expect(rule('.message, .chat-card')).toContain('max-width: var(--measure)');
+  expect(rule('.owner-message')).toContain('var(--measure)');
+  expect(theme).toMatch(/\.shell \{\s*@apply [^;]*max-w-\(--shell-max\)/);
 });
