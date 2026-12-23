@@ -398,3 +398,41 @@ it('sends no request while the lobby is answering or the connection is lost', as
   expect(await store.sendRequest('Check the build')).toBe(false);
   expect(post).not.toHaveBeenCalled();
 });
+
+it('reads the running version when the lobby opens and has none without an answer', async () => {
+  const owner: Record<string, unknown> = { '/api/version': { running: '1.2.0', latest: null } };
+  const { store, get } = await ownerStore(owner);
+  const open = async () => {
+    store.navigate({ stream: 'lobby' });
+    await settled();
+    return store.getState().version;
+  };
+  expect(await open()).toEqual({ running: '1.2.0', latest: null });
+  owner['/api/version'] = { running: '1.2.0', latest: '1.3.0' };
+  expect(await open()).toEqual({ running: '1.2.0', latest: '1.3.0' });
+  delete owner['/api/version'];
+  expect(await open()).toBeNull();
+  owner['/api/version'] = { running: '1.2.0' };
+  await open();
+  get.mockImplementation(async () => { throw new HttpError(500, null); });
+  expect(await open()).toBeNull();
+});
+
+it('posts no frame on the dev instance', async () => {
+  const post = vi.fn(async () => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true, instance: 'dev' } : []) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, _event, onState) => { onState('online'); return () => {}; },
+  });
+  await store.start();
+  expect(store.getState().dev).toBe(true);
+  const view = { stream: 'lobby' };
+  store.editDraft(view.stream, 'Start something');
+  expect(await store.send(view)).toBe(false);
+  expect(await store.sendRequest('Check')).toBe(false);
+  expect(await store.postFrame(view, { type: 'interrupt' })).toBe(false);
+  store.setLanguage('ko');
+  expect(post).not.toHaveBeenCalled();
+});

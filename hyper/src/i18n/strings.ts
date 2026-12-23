@@ -220,6 +220,11 @@ const en = {
   memoryError: 'Could not load the memory.',
   memoryDeleteQuestion: 'Delete this entry for good?',
   delete: 'Delete',
+  devBanner: 'Dev: this is the change being checked, to view only. Say keep or drop in prod’s lobby.',
+  versionRunning: 'GUSTA {version}',
+  versionNewer: '{version} is available',
+  ownerReturned: 'Returned to the previous state',
+  screenSkipped: 'Screen left out',
 };
 
 type Key = keyof typeof en;
@@ -443,6 +448,11 @@ const ko: Record<Key, string> = {
   memoryError: '기억을 불러오지 못했습니다.',
   memoryDeleteQuestion: '이 항목을 완전히 삭제할까요?',
   delete: '삭제',
+  devBanner: 'dev: 확인 중인 변경이며 보기만 할 수 있습니다. prod의 로비에서 유지 또는 폐기를 말해 주세요.',
+  versionRunning: 'GUSTA {version}',
+  versionNewer: '새 버전 {version}이 있습니다',
+  ownerReturned: '이전 상태로 되돌림',
+  screenSkipped: '표시하지 않은 화면',
 };
 
 export type Language = 'ko' | 'en';

@@ -70,7 +70,12 @@ export type State = {
   memory: MemoryEntry[] | null;
   /** 'unavailable': the server has no such route. */
   memoryError: 'unavailable' | 'failed' | null;
+  /** The page shows the dev instance: it starts and continues no session (ARCH-19). */
+  dev: boolean;
+  version: Version | null;
 };
+/** `latest` is null when the server does not know it. */
+export type Version = { running: string; latest: string | null };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
 type NoticeItem = Notice | NoticeEvent;
@@ -130,7 +135,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null,
     ownerScreens: [], additions: null, additionsError: false,
-    memory: null, memoryError: null,
+    memory: null, memoryError: null, dev: false, version: null,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -152,6 +157,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let accountsLoad: symbol | undefined;
   let domainLoad: symbol | undefined;
   let memoryLoad: symbol | undefined;
+  let versionLoad: symbol | undefined;
   let lastRequest = 0;
 
   function readLanguage(): Language | undefined {
@@ -207,7 +213,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null,
-      ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null });
+      ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null });
   }
 
   function onEvent(event: HyperEvent) {
@@ -361,6 +367,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           for (const stream of told.keys()) told.set(stream, undefined);
           void refreshRooms(true);
           void loadOwner();
+          // The server can have restarted as another version.
+          if (state.view?.stream === lobbyStream) void loadVersion();
           if (state.view?.id) void loadRights(state.view.id);
         }
       }
@@ -390,7 +398,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const session = await transport.get<Session>(routes.session.path);
       if (current !== generation) return;
       cliLanguage = language(session.language);
-      set({ lang: chosen ?? cliLanguage });
+      set({ lang: chosen ?? cliLanguage, dev: (session as Session & { instance?: unknown }).instance === 'dev' });
       if (session.paired) await loadHome(current);
       else unpair();
     } catch (error) {
@@ -418,7 +426,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function refreshRunStatus() {
     const view = state.view;
-    if (!view?.id || state.connection !== 'online' || statusRequests.has(view.stream)) return;
+    if (state.dev || !view?.id || state.connection !== 'online' || statusRequests.has(view.stream)) return;
     const room = state.rooms.find(({ id }) => id === view.id);
     const conversation = state.conversations[view.stream];
     if (!room || (!conversation?.run && !(conversation?.active && room.state === 'idle'))) return;
@@ -438,7 +446,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // Posts one frame outside the composer: no send lock and no composer error.
   async function deliver(stream: string, frame: InputFrame) {
-    if (state.phase !== 'home') return false;
+    if (state.phase !== 'home' || state.dev) return false;
     const current = generation;
     try {
       await transport.post(framePath(stream), frame);
@@ -459,7 +467,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const postFrame = (view: View, frame: InputFrame) => postFrames(view, [frame]);
 
   async function postFrames(view: View, frames: InputFrame[]) {
-    if (state.phase !== 'home' || state.connection !== 'online' || state.sending) return false;
+    if (state.phase !== 'home' || state.dev || state.connection !== 'online' || state.sending) return false;
     const current = generation;
     const { stream } = view;
     const sends = frames.some(({ type }) => type === 'send');
@@ -519,7 +527,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // The request of a button on an owner's screen: the same message as if the owner typed it in the lobby.
   async function sendRequest(text: string) {
-    if (isSendBlocked(state.conversations[lobbyStream])) return false;
+    if (state.dev || isSendBlocked(state.conversations[lobbyStream])) return false;
     if (await postFrames({ stream: lobbyStream }, [{ type: 'send', text }])) return true;
     if (state.phase === 'home') restoreDraft(lobbyStream, text);
     return false;
@@ -790,6 +798,24 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cancelSignIn: (id) => ask(() => transport.del(signInPath(routes.signInCancel.path, id))),
   };
 
+  // No line for a server without the route, or one that cannot answer.
+  async function loadVersion() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = versionLoad = Symbol();
+    const latestRequest = () => current === generation && versionLoad === request;
+    try {
+      const { running, latest } = (await transport.get<Partial<Version> | null>(routes.version.path)) ?? {};
+      if (!latestRequest()) return;
+      set({ version: typeof running === 'string' && running
+        ? { running, latest: typeof latest === 'string' && latest ? latest : null } : null });
+    } catch (error) {
+      if (!latestRequest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ version: null });
+    }
+  }
+
   async function loadMemory() {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -852,8 +878,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       set({ view, sendError: false });
       updateUnread();
-      if (view?.stream === lobbyStream) void loadNotices();
-      else void refreshRunStatus();
+      if (view?.stream === lobbyStream) {
+        void loadNotices();
+        void loadVersion();
+      } else void refreshRunStatus();
     },
   };
 }
