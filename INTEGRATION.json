@@ -251,7 +251,7 @@
       "host": "srv2298706",
       "pid": 726686
     },
-    "phase": "checking",
+    "phase": "failed",
     "land": "main",
     "base": "1d9f2982402ace8ebc5e6ee3c502a4432fdeb4dd",
     "cohort": [
@@ -353,14 +353,97 @@
     "at": "2026-12-23T14:22:21.470Z",
     "deadline": "2026-12-23T20:30:03.606Z",
     "candidate": "b6c613e17d234e91387aed744a6b1c35ae6dcd35",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": true,
+        "stale": false,
+        "ms": 457434,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "1d9f2982402ace8ebc5e6ee3c502a4432fdeb4dd",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "b6c613e17d234e91387aed744a6b1c35ae6dcd35",
+        "tree": "4ea69286dee81ba4b6b9e9a6ad3851fe01fc9a76",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-69254936-f764-42d9-9bf2-9824660d4d0c.log",
+        "tail": [
+          "  type: 'test'",
+          "  ...",
+          "# Subtest: a labeled agy account takes every chat turn under its own profile",
+          "ok 1338 - a labeled agy account takes every chat turn under its own profile",
+          "  ---",
+          "  duration_ms: 227.695507",
+          "  type: 'test'",
+          "  ..."
+        ],
+        "failedTests": [],
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": true,
+          "escalated": true
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "b6c613e17d234e91387aed744a6b1c35ae6dcd35",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": true,
+            "stale": false,
+            "ms": 457434,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "1d9f2982402ace8ebc5e6ee3c502a4432fdeb4dd",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "b6c613e17d234e91387aed744a6b1c35ae6dcd35",
+            "tree": "4ea69286dee81ba4b6b9e9a6ad3851fe01fc9a76",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-69254936-f764-42d9-9bf2-9824660d4d0c.log",
+            "tail": [
+              "  type: 'test'",
+              "  ...",
+              "# Subtest: a labeled agy account takes every chat turn under its own profile",
+              "ok 1338 - a labeled agy account takes every chat turn under its own profile",
+              "  ---",
+              "  duration_ms: 227.695507",
+              "  type: 'test'",
+              "  ..."
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": true,
+              "escalated": true
+            }
+          }
+        ],
+        "at": "2026-12-23T14:30:03.846Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-378c2515-85be-4320-b58c-896c56800b82",
     "branch": "integration/378c2515-85be-4320-b58c-896c56800b82",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
