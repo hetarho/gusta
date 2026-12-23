@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| hyper4 | srv2298706 | autopilot | 2026-12-23T12:27Z | 2026-12-23T14:00Z | T131 | gusta-session-start-hyper4-c7d2f838 | 094f99eac68a | c478f6d40531a0247f25be70 |
+| hyper4 | srv2298706 | autopilot | 2026-12-23T12:27Z | 2026-12-23T14:06Z | - | gusta-session-start-hyper4-c7d2f838 | 91473c9fe52e | c478f6d40531a0247f25be70 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -176,8 +176,10 @@ gusta-kind: sessions
 | T129 | hyper4 | gusta-session-start-hyper4-c7d2f838 | ac9c84a559a3 | 2026-12-23T13:48Z |
 | T137 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 43b01fc9ad92 | 2026-12-23T13:51Z |
 | T130 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 19f117b227ff | 2026-12-23T13:58Z |
+| T131 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 91473c9fe52e | 2026-12-23T14:06Z |
 
 ## log
+- 261223 T131 done
 - 261223 T130 done
 - 261223 T137 done
 - 261223 T129 done
@@ -197,4 +199,3 @@ gusta-kind: sessions
 - 261223 T120 done
 - 261223 T119 done
 - 261223 T118 done
-- 261223 gusta-create-task ARCH r17 HYPER r9 → T118 T119 T120 (preview proxy bind outside the private network, port-in-use notice)
