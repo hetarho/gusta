@@ -26,7 +26,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 19 | 19 | - | 0 |
-| HYPER | 11 | 11 | - | 1 |
+| HYPER | 12 | 12 | - | 1 |
 
 ## review
 | id | st |
@@ -40,6 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T145 | Web client: room notices in a bottom sheet opened from one lobby line | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -53,4 +54,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- no runnable task: plan next with gusta-sketch
+- gusta-implement-task T145

@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r11 | One always-on server commands every project and administers itself from the owner's phone.
+> r12 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -188,11 +188,21 @@ gusta-first: [1, 2, 5]
   - While the room's turn or run works the button is dimmed and gives the reason, and nothing is sent. ← one conversation follows one run →=ARCH-13
   - Every paired device →=HYPER-5 may start one, as it may send the message. No other right is added.
   - Typing `/gusta-yammy` in the room works as before. The lobby has no Yammy button. ← the hyper orchestrator never works inside a project →=HYPER-2
+- HYPER-29 [o] The lobby shows the room notices →=HYPER-4 in a sheet of the web client that rises from the bottom of the screen.
+  - While there is a notice, one line above the lobby's conversation names the notices and their count. Pressing it opens the sheet. Without a notice the line is not shown.
+  - The sheet lists every notice, newest first, each with its project, its status, its whole summary and its links →=HYPER-4. No part of a notice is cut off or covered.
+  - A list longer than the sheet scrolls inside the sheet. The sheet stays inside the screen and clear of the safe areas at every screen size and text size →~HYPER-15.
+  - The sheet is the one the web client uses elsewhere →~HYPER-24. It closes with its close button, a press outside it or Escape.
+  - A link to a room, a report or the accounts view opens that view and closes the sheet. A preview link opens the preview and leaves the sheet open.
+  - The sheet never opens by itself. ← it would cover the conversation and the input box
+  - Opening and closing it calls no model →~HYPER-4 and changes no notice.
+  - The upgrade notice →~HYPER-21 keeps its place in the lobby and is not in the sheet.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
+- notices: lobby(notice line) → sheet(list) → owner(room | report | accounts | preview | close)
 - preview: comparison served | branch preview asked → public address → open until closed(limit ⇒ longest-idle stopped)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
@@ -212,6 +222,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r12 261223 HYPER-29+ Room notices listed in the lobby above the conversation, cut off → one line that opens a bottom sheet listing every notice whole.
 - r11 261223 HYPER-3✎ HYPER-24✎ HYPER-25✎ HYPER-27+ HYPER-28+ No new conversation in a room → started from the room's header, refused while the room works, the earlier one kept and not shown. Kept time open for lobby conversations → for lobby and room conversations. A Yammy run starts from a room's header button with hours, scope and an optional text.
 - r10 261223 HYPER-2✎ HYPER-10✎ HYPER-23✎ Hand-over not sent to a locked room because a queued message would act without the result → not sent because the owner steers working work in the room. Usage shown or unknown → a percentage with its time, or the reason in words. Stop takes the send button's place → Stop beside send, send usable while a turn or a run works.
 - r9 261223 HYPER-5✎ HYPER-6✎ Control address and public preview channel on one server unstated → both work at the same time on port 443, the public channel never on an address of the private network. A connection failing on a port in use showed the firewall notice → says the port is in use and names who holds it, never the firewall.
