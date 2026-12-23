@@ -46,7 +46,6 @@ gusta-registered: true
 | T109 | Web client: voice mode is an icon in the tool row and its status takes the row's middle | HYPER | T108 | todo |
 | T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |
 | T112 | Web client: a lobby notice with an update button, and the upgrade's progress and result | HYPER | T113 T107 | todo |
-| T113 | Upgrade: a control route starts it without a model call and its state is readable, also after the restart | HYPER ARCH | T111 | doing@261223.firstuse |
 | T114 | Web client: components take their text and control sizes from the tokens, and a check keeps it so | HYPER | T107 | todo |
 
 ## work
@@ -61,6 +60,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T113
 - gusta-implement-task T106 T107
 - gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains)
