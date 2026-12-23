@@ -250,10 +250,10 @@
       "host": "srv2298706",
       "device": "srv2298706",
       "branch": "gusta-session-start-projsess-166cf124",
-      "head": "ee58c7fbecb61f41edfa1790d61e6824ca51e018",
+      "head": "14cb47c91b1eb26708f4c11aa5acfb0755758b0c",
       "land": "main",
       "status": "working",
-      "at": "2026-12-23T15:50:32.406Z",
+      "at": "2026-12-23T16:00:42.972Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "stop-file"
