@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T143 | Yammy: a run takes its scope for that run only, and the setup reply carries the saved hours | HYPER ARCH | - | todo |
 | T144 | Web client: a Yammy button in a room's header with a sheet for hours, scope and an optional text | HYPER ARCH | T142 T143 | todo |
 
 ## work
@@ -55,4 +54,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T143
+- gusta-implement-task T144
