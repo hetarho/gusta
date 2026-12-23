@@ -33,8 +33,7 @@ export interface Transport {
     onState: (state: Connection | 'unpaired') => void): () => void;
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body: unknown): Promise<T>;
-  /** createTransport and the mock always have it. A test's fake may leave it out. */
-  del?<T>(path: string): Promise<T>;
+  del<T>(path: string): Promise<T>;
 }
 
 export class HttpError extends Error {
@@ -47,7 +46,7 @@ export function createTransport({
   request = globalThis.fetch.bind(globalThis),
   EventStream = globalThis.EventSource,
   retryMs = 1500,
-} = {}): Required<Transport> {
+} = {}): Transport {
   async function json<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await request(path, { ...init, credentials: 'same-origin', cache: 'no-store' });
     const data = await response.json().catch(() => undefined);

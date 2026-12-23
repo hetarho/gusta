@@ -22,7 +22,7 @@ const previews = ({ rooms }: MockState, project: string) => (rooms[project]?.pre
   .filter(({ state }) => state === 'live')
   .map(({ id, name, kind, url }) => ({ id, project, name, kind, url }));
 
-export function createMockTransport(engine: MockEngine): Required<Transport> {
+export function createMockTransport(engine: MockEngine): Transport {
   let cursor = 0;
   const published = new Set<string>();
   return {

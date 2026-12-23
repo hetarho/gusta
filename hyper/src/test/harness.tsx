@@ -38,6 +38,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
   const store = createStore({
     get: get as Transport['get'],
     post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _after, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   }, storage, { prepare, clock: () => 1000 });
   const initialHistory = window.history.state;

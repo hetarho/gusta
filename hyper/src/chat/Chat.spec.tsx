@@ -36,6 +36,7 @@ async function renderApp(test: (app: {
         : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
           : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T,
     post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   });
   const initialHistory = window.history.state;

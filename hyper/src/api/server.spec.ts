@@ -3,7 +3,7 @@
 import { expect, it } from 'vitest';
 import { createStore } from '../app/store';
 import server from './__fixtures__/server.json';
-import { routes, systemStream, type HyperEvent, type Transport } from './transport';
+import { HttpError, routes, systemStream, type HyperEvent, type Transport } from './transport';
 
 const { project } = server;
 
@@ -20,6 +20,7 @@ async function started() {
   const store = createStore({
     get: (async (path: string) => answers[path]) as Transport['get'],
     post: (async () => ({})) as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
     events: (_streams, _after, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
   });
   await store.start();
