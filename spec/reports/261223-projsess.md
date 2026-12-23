@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - session -: cancelled (stop-file) · claude[default] (151291925e49)
 - planning T141 T142 T143 T144: completed · claude[default] (66b7b0675045)
+- task T141: completed · claude[default]/opus@medium (47c946fd00d9)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -134,6 +135,7 @@ gusta-kind: report
 - 261223 decided HYPER-28: Yammy 버튼의 "계층"은 SETTINGS yammy-level의 누적 범위 다섯 단계로 읽었다. 고른 시간·범위는 그 실행에만 적용하고 프로젝트 설정은 바꾸지 않는다(저장된 값보다 넓은 범위도 고를 수 있다). 대안: 고른 값을 설정에 저장 / 저장된 범위 이하만 고르게 한다. 이유: 설정은 시트의 Save나 소유자의 요청으로만 바뀐다(ARCH-9·ARCH-14), 범위는 실험 상한일 뿐이고 후보는 여전히 소유자가 골라야 반영된다. 이를 위해 vibe yammy open에 --level을 더한다(T143).
 - 261223 decided HYPER-28: Yammy 버튼의 시간은 1·2·4·8시간 중 고르고 프로젝트의 yammy-hours를 먼저 선택해 둔다(네 값에 없으면 선택지로 더한다). 마감은 시작 시각+그 시간이다. 대안: 숫자 직접 입력 / 다른 간격. 이유: 폰에서 한 번 눌러 고르기 쉽고, 기존 --hours가 실행별 마감을 이미 정한다.
 - 261223 decided HYPER-28: Yammy 버튼은 룸 헤더의 새 대화 아이콘 바로 앞 "Yammy" 글자 버튼으로 두고, 확인하면 시간·범위·텍스트를 담은 /gusta-yammy 메시지 하나를 소유자 메시지로 룸에 보낸다(새 서버 라우트 없음). 텍스트는 Yammy가 볼 초점이고 비워도 시작한다. 턴·실행 중에는 흐리게 두고 이유를 보여 주며 보내지 않는다. 권한은 메시지를 보낼 수 있는 페어링된 기기 전부다. 로비에는 버튼이 없고, 직접 /gusta-yammy를 입력하는 경로는 그대로다. 대안: 전용 서버 라우트로 실행을 직접 연다. 이유: 한 대화=한 세션(ARCH-12)이라 실행이 대화에 남아야 하고, 띠·중단·요약 카드(ARCH-13)를 그대로 쓴다.
+- 261223 decided HYPER-27: 새 대화 뒤에도 답하지 않은 작업 묶음 질문은 프로젝트 상태라서, 다음 메시지로 엔진이 열리면 작업방에 다시 보인다 → 선택: 그대로 둔다(T141). 대안: 새 대화에서는 숨긴다. 이유: 숨기면 그 답을 기다리는 작업이 조용히 멈춘다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -144,6 +146,7 @@ gusta-kind: report
 
 ## checks
 - time: 2m — failed 2m/1, gate 0m, CI 0m, host 0m
+- review T141 (unit 2): approved by claude[default]/sonnet@max, 2 findings
 
 ## next
 - loop stopped: stop-file
