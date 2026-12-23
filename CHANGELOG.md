@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.4
+
+Released: 2026-12-23.
+
+- Room notices in the lobby of the hyper web client open in a bottom sheet. The lobby shows one line with the number of notices above the conversation, and pressing it opens the sheet, where a long list scrolls inside the sheet. The sheet closes by its close button, a press outside or Escape. A room, report or accounts link opens that screen and closes the sheet. The update notice stays in the lobby as before.
+- The upgrade report and the always-allowed list in the lobby may take up to half the screen height, where they were cut at about a quarter.
+- This change passed the full test suite and was not looked at in a browser.
+
 ## 0.25.3
 
 Released: 2026-12-23.
