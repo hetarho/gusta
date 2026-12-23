@@ -46,7 +46,7 @@ function deviceCookie(token, headers) {
   return `${DEVICE_COOKIE}=${token}; Path=/; Max-Age=${PAIRING.cookieSeconds}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`
 }
 
-export async function create({ env, clock, deps }) {
+export async function create({ env, clock, deps, instance = 'prod' }) {
   const fs = deps.fs ?? nodeFs
   const random = deps.randomBytes ?? randomBytes
   const t = translator(await readUiLanguage())
@@ -84,6 +84,8 @@ export async function create({ env, clock, deps }) {
 
   // The device and the token that a request's cookie names, or null.
   function find(headers) {
+    // A separate dev process must see pairings and revocations made by prod immediately.
+    if (instance === 'dev') devices = load()
     for (const token of cookieTokens(headers.cookie)) {
       const hash = digest(token)
       const device = devices.find(({ tokenHash }) => timingSafeEqual(Buffer.from(tokenHash, 'hex'), hash))
@@ -94,12 +96,14 @@ export async function create({ env, clock, deps }) {
 
   return {
     mint() {
+      if (instance === 'dev') throw refuse(409, 'The dev instance is view-only.')
       const code = randomCode(random)
       pending = { digest: digest(code), expiresAt: clock() + PAIRING.codeTtlMs, triesLeft: PAIRING.maxAttempts }
       return { code, expiresAt: new Date(pending.expiresAt).toISOString() }
     },
     // Returns the Set-Cookie value of the new device.
     pair(code, headers) {
+      if (instance === 'dev') throw refuse(409, 'The dev instance is view-only.')
       if (typeof code !== 'string' || !/^\d+$/.test(code) || code.length !== PAIRING.codeLength) {
         throw refuse(400, `Enter the ${PAIRING.codeLength}-digit code.`)
       }
@@ -120,7 +124,7 @@ export async function create({ env, clock, deps }) {
     authenticate(headers) {
       const { device } = find(headers) ?? {}
       if (!device) return null
-      if (clock() - Date.parse(device.lastSeenAt) >= PAIRING.touchMs) {
+      if (instance !== 'dev' && clock() - Date.parse(device.lastSeenAt) >= PAIRING.touchMs) {
         try { save(devices.map(other => other === device ? { ...device, lastSeenAt: now() } : other)) }
         catch (error) { process.emitWarning(`The hyper orchestrator cannot update ${file}: ${error.code}`) }
       }
@@ -128,11 +132,13 @@ export async function create({ env, clock, deps }) {
     },
     // The same cookie with a new lifetime, or null when the device is not paired.
     renew(headers) {
+      if (instance === 'dev') return null
       const { token } = find(headers) ?? {}
       return token ? deviceCookie(token, headers) : null
     },
     list: () => devices.map(shown),
     revoke(id) {
+      if (instance === 'dev') throw refuse(409, 'The dev instance is view-only.')
       const device = devices.find(other => other.id === id)
       if (!device) throw refuse(404, `No paired device has the id ${id}.`)
       save(devices.filter(other => other !== device))
@@ -149,9 +155,10 @@ export function routes(context, pairing) {
   const { pairCode, devices } = CONTRACT.localRoutes
   return [
     { ...session, handler: async (request, { headers, setHeader }) => {
+      if (context.instance === 'dev') return { paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev' }
       const cookie = pairing.renew(headers)
       if (cookie) setHeader('set-cookie', cookie)
-      return { paired: Boolean(cookie), language: await readUiLanguage() }
+      return { paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod' }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {
       setHeader('set-cookie', pairing.pair(body?.code, headers))

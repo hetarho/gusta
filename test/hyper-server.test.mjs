@@ -74,7 +74,7 @@ test('an unpaired device gets 401 from every route but session and pair', async 
     assert.ok(!response.text.includes('secret'))
   }
   assert.equal(calls, 0)
-  assert.deepEqual((await call('GET', session.path)).json(), { paired: false, language: 'en' })
+  assert.deepEqual((await call('GET', session.path)).json(), { paired: false, language: 'en', instance: 'prod' })
   assert.equal((await call(pairRoute.method, pairRoute.path, { body: { code: '000000' } })).status, 403)
 
   const headers = await pair()

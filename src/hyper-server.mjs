@@ -9,8 +9,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { CLIENT_DIST, CONTRACT, hyperStateDir, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
+import { CLIENT_DIST, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
+import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
+import { serveHttps } from './hyper-network.mjs'
 import * as pairingModule from './hyper-pairing.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, globalSettingsFile, readGlobalSettings } from './settings.mjs'
@@ -217,21 +219,24 @@ function record(file, server, fs, t) {
  * `settings` maps each setting key to its value.
  * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log.
  */
-export async function createHyperServer({ env = process.env, root, settings, deps = {} }) {
+export async function createHyperServer({ env = process.env, root, settings, instance = env[INSTANCE_ENV] ?? 'prod', deps = {} }) {
   const {
     fs = nodeFs, clock = Date.now, randomBytes: random = randomBytes, lookup = dnsLookup, createServer = http.createServer,
     loadModule: load = loadModule, clientDist = CLIENT_DIST, uptime = os.uptime, alive = processAlive,
     log = text => process.stderr.write(text),
   } = deps
   const t = translator(await readUiLanguage())
-  const file = serverFile(env)
+  if (!CONTRACT.instances.includes(instance)) throw new SkillPackageError(`Unknown hyper instance: ${instance}`)
+  validateHyperPorts(settings)
+  const file = instance === 'dev' ? path.join(hyperStateDir(env), 'server-dev.json') : serverFile(env)
   const bind = await resolveBind(settings['hyper-bind'], lookup, t)
   refuseSecondServer(file, { fs, clock, uptime, alive, t })
 
-  const journal = createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs })
-  const context = { env, root, settings, journal, services: {}, clock, deps, instance: 'prod' }
-  const localToken = random(32).toString('base64url')
-  const localDigest = digest(localToken)
+  const journal = instance === 'prod' ? createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs }) : undefined
+  const context = { env, root, settings, journal, services: {}, clock, deps, instance }
+  const identity = random(32).toString('base64url')
+  const localToken = instance === 'prod' ? identity : null
+  const localDigest = localToken && digest(localToken)
   const names = settings['hyper-hosts'] ?? '-'
   const hosts = new Set([bind, 'localhost', ...(names === '-' ? [] : names.split(',').map(name => name.trim()))].map(canonicalHost))
   const routes = []
@@ -239,6 +244,7 @@ export async function createHyperServer({ env = process.env, root, settings, dep
   const started = []
   let pairing
   let server
+  let loopback
   let closing
 
   async function answer(req, res) {
@@ -251,8 +257,13 @@ export async function createHyperServer({ env = process.env, root, settings, dep
 
     const api = under(pathname, '/api')
     const channel = under(pathname, '/project')
+    let devRoute
+    if (instance === 'dev' && (api || channel || under(pathname, '/local'))) {
+      devRoute = Object.entries(CONTRACT.routes).find(([name, route]) => DEV_ROUTES[name] && route.method === method && matchRoute({ segments: route.path.split('/') }, pathname))?.[0]
+      if (!devRoute) throw devRefusal()
+    }
     if (!api && !channel && !under(pathname, '/local')) {
-      if (!reads) throw refuse(405, 'Only GET is allowed here.')
+      if (!reads) throw instance === 'dev' ? devRefusal() : refuse(405, 'Only GET is allowed here.')
       const asset = method === 'GET' && routes.find(route => route.raw && route.pattern === pathname)
       if (!asset) return sendStatic(res, pathname, path.resolve(clientDist), fs)
       const { type, body } = await asset.handler({ params: {}, query: new URLSearchParams(search), body: undefined })
@@ -277,6 +288,9 @@ export async function createHyperServer({ env = process.env, root, settings, dep
 
     const query = new URLSearchParams(search)
     const { events } = CONTRACT.routes
+    if (instance === 'dev' && DEV_ROUTES[devRoute] === 'prod') {
+      return (deps.forwardDevRead ?? forwardDevRead)(req, res, { env, request: deps.prodRequest, readFile: deps.readProdFile })
+    }
     if (method === events.method && pathname === events.path) {
       const stream = { device, stop: startStream(req, res, query, context) }
       streams.add(stream)
@@ -319,9 +333,10 @@ export async function createHyperServer({ env = process.env, root, settings, dep
 
   async function shutdown() {
     for (const { stop } of streams) stop()
-    if (server?.listening) {
-      const closed = new Promise(resolve => server.close(resolve))
-      server.closeAllConnections()
+    for (const listener of [loopback, server]) {
+      if (!listener?.listening) continue
+      const closed = new Promise(resolve => listener.close(resolve))
+      listener.closeAllConnections()
       await closed
     }
     for (const service of started.reverse()) {
@@ -329,7 +344,8 @@ export async function createHyperServer({ env = process.env, root, settings, dep
     }
     try {
       // Another server's file stays.
-      if (JSON.parse(fs.readFileSync(file, 'utf8')).localToken === localToken) fs.rmSync(file, { force: true })
+      const recorded = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if ((instance === 'dev' ? recorded.serverId : recorded.localToken) === identity) fs.rmSync(file, { force: true })
     } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error }
   }
   const close = () => closing ??= shutdown()
@@ -337,33 +353,56 @@ export async function createHyperServer({ env = process.env, root, settings, dep
   try {
     pairing = await pairingModule.create(context)
     pairing.onRevoke(id => { for (const { device, stop } of streams) if (device === id) stop() })
-    addRoutes(routes, pairingModule.routes(context, pairing), true)
-    for (const [name, specifier] of Object.entries(SERVICES)) {
-      const module = await load(specifier)
-      if (!module) continue
-      const service = await module.create(context)
-      started.push(service)
-      context.services[name] = service
-      addRoutes(routes, await module.routes?.(context, service) ?? [])
+    const pairingRoutes = pairingModule.routes(context, pairing)
+    addRoutes(routes, instance === 'dev' ? pairingRoutes.filter(route => route.path === CONTRACT.routes.session.path) : pairingRoutes, true)
+    if (instance === 'dev') {
+      for (const name of Object.keys(SERVICES)) if (!DEV_SERVICES[name]) throw new Error(`No dev service policy for ${name}`)
+      const owner = await (deps.createDevOwner ?? createDevOwner)(context)
+      context.services.owner = owner
+      addRoutes(routes, [
+        { method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: async () => ({ type: 'text/css; charset=utf-8', body: await owner.theme() }) },
+        { ...CONTRACT.routes.ownerScreens, handler: () => owner.screens() },
+        { ...CONTRACT.routes.additions, handler: () => owner.additions() },
+      ])
+      fs.mkdirSync(hyperStateDir(env), { recursive: true, mode: 0o700 })
+    } else {
+      for (const [name, specifier] of Object.entries(SERVICES)) {
+        const module = await load(specifier)
+        if (!module) continue
+        const service = await module.create(context)
+        started.push(service)
+        context.services[name] = service
+        addRoutes(routes, await module.routes?.(context, service) ?? [])
+      }
     }
     server = createServer(handle)
-    const port = Number(settings['hyper-port'])
+    const portKey = instance === 'dev' ? 'hyper-dev-port' : 'hyper-port'
+    const port = Number(settings[portKey])
     await new Promise((resolve, reject) => {
       server.once('error', reject)
       server.listen({ host: bind, port }, () => { server.off('error', reject); resolve() })
     }).catch(error => {
       if (error.code !== 'EADDRINUSE') throw error
       throw new SkillPackageError(t(
-        `Port ${port} on ${bind} is in use. Choose another: gusta config set --global hyper-port <port>`,
-        `${bind}의 포트 ${port}을(를) 이미 쓰고 있습니다. 다른 포트를 정하세요: gusta config set --global hyper-port <포트>`,
+        `Port ${port} on ${bind} is in use. Choose another: gusta config set --global ${portKey} <port>`,
+        `${bind}의 포트 ${port}을(를) 이미 쓰고 있습니다. 다른 포트를 정하세요: gusta config set --global ${portKey} <포트>`,
       ))
     })
     const { address, port: bound } = server.address()
+    // The private-network HTTPS helper targets IPv4 loopback even if hyper-bind is another address.
+    if (instance === 'dev' && address !== '127.0.0.1') {
+      loopback = createServer(handle)
+      await new Promise((resolve, reject) => {
+        loopback.once('error', reject)
+        loopback.listen({ host: '127.0.0.1', port: bound }, () => { loopback.off('error', reject); resolve() })
+      })
+    }
     const control = { host: address, port: bound }
     context.controlUrl = `http://${canonicalHost(address)}:${bound}`
+    if (instance === 'dev') await deps.beforeDevRecord?.(control)
     record(file, {
-      pid: process.pid, root, control, preview: { port: Number(settings['hyper-preview-port']) },
-      localToken, startedAt: new Date(clock()).toISOString(),
+      pid: process.pid, root, control, ...(instance === 'prod' ? { preview: { port: Number(settings['hyper-preview-port']) }, localToken } : { instance, serverId: identity }),
+      startedAt: new Date(clock()).toISOString(),
     }, fs, t)
     context.services.rooms?.resume?.().catch(error => log(`The rooms with a working run did not open: ${error?.name} ${error?.code ?? ''}\n`))
     return { context, control, close }
@@ -374,22 +413,29 @@ export async function createHyperServer({ env = process.env, root, settings, dep
 }
 
 export async function serveCLI(command, args, deps = {}) {
-  if (args.length) throw new SkillPackageError('gusta hyper serve')
+  if (args.length && (args.length !== 2 || args[0] !== '--instance' || !CONTRACT.instances.includes(args[1]))) throw new SkillPackageError('gusta hyper serve [--instance prod|dev]')
   const t = translator(await readUiLanguage())
   // The server belongs to the machine, so a project's settings do not count.
-  const { settings, errors } = effectiveSettings(null, null, await readGlobalSettings())
+  const { settings, errors } = effectiveSettings(null, null, await (deps.readGlobalSettings ?? readGlobalSettings)())
   if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
+  const serverDeps = { ...deps, beforeDevRecord: async ({ port }) => {
+    const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
+    if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
+  } }
   const server = await createHyperServer({
-    root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps,
+    env: deps.env ?? process.env, instance: args[1] ?? (deps.env ?? process.env)[INSTANCE_ENV] ?? 'prod',
+    root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps: serverDeps,
   })
-  const stopped = new Promise(resolve => { for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, resolve) })
+  const stopped = deps.waitForStop ? deps.waitForStop() : new Promise(resolve => { for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, resolve) })
   const address = server.context.controlUrl
-  process.stdout.write(t(
+  const write = deps.write ?? (text => process.stdout.write(text))
+  write(server.context.instance === 'dev' ? `The dev control plane is running at ${address} (view-only).\n` : t(
     `The hyper orchestrator is running at ${address}\nPair a device: run gusta hyper pair in another terminal.\n`,
     `hyper orchestrator 실행 중: ${address}\n기기 연결: 다른 터미널에서 gusta hyper pair를 실행하세요.\n`,
   ))
   await stopped
   await server.close()
   // Project work that keeps running may hold this process open.
-  process.exit(0)
+  if (deps.exit) deps.exit(0)
+  else process.exit(0)
 }

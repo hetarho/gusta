@@ -10,6 +10,19 @@ export const SERVICE = { readyMs: 15000 }
 const unit = 'gusta-hyper.service'
 const quote = value => '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('\n', '\\n') + '"'
 
+// Both instances use the same unit format. Only prod is enabled across reboots.
+export async function writeHyperUnit({ name, root, home, env, PATH, executable, instance = 'prod', fs = { mkdir, writeFile } }) {
+  if (/[\r\n]/.test(root)) throw new Error('The root folder cannot contain a newline.')
+  const dir = path.join(home, '.config', 'systemd', 'user')
+  const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME, XDG_DATA_HOME: env.XDG_DATA_HOME })
+    .filter(([, value]) => value !== undefined).map(([key, value]) => `Environment=${quote(`${key}=${value}`)}\n`).join('')
+  const description = instance === 'dev' ? 'GUSTA hyper dev control plane' : 'GUSTA hyper orchestrator'
+  const args = instance === 'dev' ? ' hyper serve --instance dev' : ' hyper serve'
+  const contents = `[Unit]\nDescription=${description}\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(executable)}${args}\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
+  await fs.mkdir(dir, { recursive: true })
+  await fs.writeFile(path.join(dir, name), contents)
+}
+
 export async function serviceCLI(command, args = [], deps = {}) {
   if (args.length) throw new Error(`Unexpected arguments: ${args.join(' ')}`)
   const env = deps.env ?? process.env, root = deps.root ?? process.cwd(), fs = deps.fs ?? { mkdir, readFile, writeFile }
@@ -50,12 +63,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
     const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
     const missing = rows.filter(row => row.status === 'missing')
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
-    const dir = path.join(home, '.config', 'systemd', 'user')
-    const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME })
-      .filter(([, value]) => value !== undefined).map(([key, value]) => `Environment=${quote(`${key}=${value}`)}\n`).join('')
-    const contents = `[Unit]\nDescription=GUSTA hyper orchestrator\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(HYPER_RUNTIME.gusta)} hyper serve\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
-    await fs.mkdir(dir, { recursive: true })
-    await fs.writeFile(path.join(dir, unit), contents)
+    await writeHyperUnit({ name: unit, root, home, env, PATH, executable: HYPER_RUNTIME.gusta, fs })
     for (const argv of [['--user', 'daemon-reload'], ['--user', 'enable', '--now', unit]]) {
       const result = await call('systemctl', argv)
       if (result.code !== 0) return fail(`systemctl ${argv.join(' ')} failed: ${result.stderr}`)

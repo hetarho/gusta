@@ -91,6 +91,30 @@ test('the cookie is closed to scripts and other sites, and Secure behind HTTPS',
   assert.equal(pairing.renew({}), null)
 })
 
+test('dev reads prod devices afresh without touching, renewing, pairing or revoking', async t => {
+  const { pairing, file, time } = await setup(t)
+  const env = { XDG_STATE_HOME: path.dirname(path.dirname(path.dirname(file))) }
+  const dev = await create({ env, clock: () => time.now, deps: {}, instance: 'dev' })
+  const headers = cookieOf(pairing.pair(pairing.mint().code, {}))
+  const before = readFileSync(file, 'utf8')
+  time.now += PAIRING.touchMs * 2
+  const id = dev.authenticate(headers)
+  assert.ok(id)
+  assert.equal(dev.renew(headers), null)
+  assert.throws(() => dev.mint(), { statusCode: 409 })
+  assert.throws(() => dev.pair('000000', {}), { statusCode: 409 })
+  assert.throws(() => dev.revoke(id), { statusCode: 409 })
+  assert.equal(readFileSync(file, 'utf8'), before)
+  pairing.revoke(id)
+  const revoked = readFileSync(file, 'utf8')
+  assert.equal(dev.authenticate(headers), null)
+  assert.equal(readFileSync(file, 'utf8'), revoked)
+  const next = cookieOf(pairing.pair(pairing.mint().code, {}))
+  const paired = readFileSync(file, 'utf8')
+  assert.ok(dev.authenticate(next))
+  assert.equal(readFileSync(file, 'utf8'), paired)
+})
+
 test('the label never repeats text of the device', async t => {
   const { pairing } = await setup(t)
   pairing.pair(pairing.mint().code, { 'user-agent': '\u009b31m evil' })
