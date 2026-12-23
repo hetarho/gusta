@@ -193,8 +193,8 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
     leave()
   }
   if (ui.hyperRoot) {
-    const { serviceCLI } = await import('./hyper-service.mjs')
-    await serviceCLI('start', [], { root: ui.hyperRoot })
+    const { firstRunCLI } = await import('./hyper-first-run.mjs')
+    await (options.firstRun ?? firstRunCLI)('setup')
   }
   if (ui.launch) {
     const { terminalSession } = await import('./orchestrator.mjs')

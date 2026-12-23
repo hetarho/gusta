@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T05:01:22.102Z",
-  "sourceCommit": "a44a0f6a27cb18b74ca0ab4c939d362dd7e71621",
+  "snapshotAt": "2026-12-23T05:20:29.083Z",
+  "sourceCommit": "e78a13f8f47b3fd4dbf68f7f3e8ad2dd358ad53e",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -114,39 +114,14 @@
   },
   "summary": {
     "total": 43,
-    "completed": 33,
-    "remaining": 10,
-    "running": 0,
-    "review": 0,
+    "completed": 35,
+    "remaining": 8,
+    "running": 4,
+    "review": 1,
     "blocked": 0,
-    "unassigned": 10
+    "unassigned": 3
   },
   "tasks": [
-    {
-      "id": "T064",
-      "title": "First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code",
-      "dep": [
-        "T053",
-        "T054",
-        "T101",
-        "T102",
-        "T056",
-        "T057",
-        "T059"
-      ],
-      "lane": "hyper-first-run",
-      "status": "todo"
-    },
-    {
-      "id": "T065",
-      "title": "First run: the signed-in agent installs the rest, and the run waits for the owner-only steps",
-      "dep": [
-        "T064",
-        "T098"
-      ],
-      "lane": "hyper-first-run",
-      "status": "todo"
-    },
     {
       "id": "T073",
       "title": "Run project sessions and preview servers as the project user",
@@ -166,7 +141,7 @@
         "T058",
         "T067"
       ],
-      "status": "todo"
+      "status": "reviewing"
     },
     {
       "id": "T075",
@@ -187,7 +162,7 @@
         "T098"
       ],
       "lane": "hyper-dev",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T089",
@@ -196,7 +171,7 @@
         "T088"
       ],
       "lane": "hyper-dev",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T090",
@@ -205,7 +180,7 @@
         "T089"
       ],
       "lane": "hyper-dev",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T091",
@@ -214,7 +189,7 @@
         "T090"
       ],
       "lane": "hyper-dev",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T096",
@@ -534,6 +509,8 @@
       "submittedBase": "8beda438e2132e4f076ca0f8fedd74520a4a86f1",
       "submissionId": "cb5cfb2c-4c3f-49cf-a1a8-c4a10462df6c",
       "submittedAt": "2026-12-23T04:42:53.127Z",
+      "integratedCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+      "integratedAt": "2026-12-23T05:01:30.962Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1079,6 +1056,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T04:42:52.390Z",
           "finishedAt": "2026-12-23T04:42:52.623Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T05:01:22.472Z",
+          "finishedAt": "2026-12-23T05:01:30.549Z"
         }
       ]
     },
@@ -3575,6 +3559,228 @@
           "finishedAt": "2026-12-23T04:53:14.464Z"
         }
       ]
+    },
+    {
+      "id": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "group": "owncloud",
+      "taskId": "T074",
+      "tasks": [
+        "T074"
+      ],
+      "lane": null,
+      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
+      "contributors": [
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
+      ],
+      "status": "reviewing",
+      "reason": null,
+      "createdAt": "2026-12-23T05:01:33.357Z",
+      "startCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+      "verifiedCommit": "a479ac95ee8aded611a7753bc028ae71e5de3188",
+      "submittedBase": "e78a13f8f47b3fd4dbf68f7f3e8ad2dd358ad53e",
+      "submissionId": "f247b7cf-c36d-4f6c-ba3a-824b0c8ba696",
+      "submittedAt": "2026-12-23T05:18:47.169Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "449 changed lines (limit 300)",
+          "outside touches: src/accounts-cli.mjs src/hyper-service.mjs",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 449,
+        "files": 8
+      },
+      "dispatch": {
+        "id": "d8be90e1-0971-4d97-ad9d-8c10549eee65",
+        "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "startedAt": "2026-12-23T05:18:49.566Z"
+      },
+      "review": {
+        "id": "68225fbc-cea1-4c8c-acdc-ff625d369a5d",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+        "status": "reviewing",
+        "commit": "a479ac95ee8aded611a7753bc028ae71e5de3188",
+        "baseCommit": "e78a13f8f47b3fd4dbf68f7f3e8ad2dd358ad53e",
+        "submissionId": "f247b7cf-c36d-4f6c-ba3a-824b0c8ba696",
+        "createdAt": "2026-12-23T05:18:49.065Z"
+      },
+      "steps": [
+        {
+          "taskId": "T074",
+          "commit": "a479ac95ee8aded611a7753bc028ae71e5de3188",
+          "at": "2026-12-23T05:18:47.028Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T05:18:46.740Z",
+              "finishedAt": "2026-12-23T05:18:46.911Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T05:18:46.740Z",
+          "finishedAt": "2026-12-23T05:18:46.911Z"
+        }
+      ]
+    },
+    {
+      "id": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "group": "owncloud",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "lane": "hyper-first-run",
+      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
+      "contributors": [
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-23T05:01:34.480Z",
+      "startCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+      "verifiedCommit": "2a0b3be12d8cbd3723cd44b9e92be1f5012db972",
+      "submittedBase": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+      "submissionId": "198d13f9-7c92-4f08-ba50-00b8eb7bcc50",
+      "submittedAt": "2026-12-23T05:09:51.496Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "913 changed lines (limit 300)",
+          "autopilot decisions awaiting the owner"
+        ],
+        "lines": 913,
+        "files": 8
+      },
+      "dispatch": {
+        "id": "8a70a538-e383-4f39-931f-520a16bf979d",
+        "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-23T05:09:54.097Z",
+        "finishedAt": "2026-12-23T05:20:28.231Z",
+        "error": null,
+        "summary": "승인합니다(T064·T065, 2a0b3be). P1·P2 결함은 찾지 못했고 아래 P3 note는 통합을 막지 않습니다.\n\n`gusta hyper` 하나로 확인 → 사용자 생성 → 도구 설치·로그인 → 나머지 설치 → 사설망·HTTPS → Git 로그인 → 시작·페어링을 이어 갑니다. 이미 실행 중인 서버에서는 상태만 보여 줍니다.\n\n확인한 점:\n- 코드상 root·일반 계정에서 서비스 사용자로 넘어갑니다.\n- Git 로그인은 프로젝트 사용자로만 실행합니다.\n- 준비 지시문은 소유자 전용 단계와 자격 증명 기록을 금지합니다.\n- risk.reasons의 결정 중 두 태스크에 해당하는 261223 결정(전용 사용자, 이전 서버 안내 후 확인, gh 로그인 건너뛰기, 3초 확인)은 구현과 맞습니다.\n\n검증 근거와 한계:\n- 작업자 로그에서 영향 테스트 41/41(T064)·49/49(T065) 통과를 확인했습니다. attempt의 verification 기록에는 lint만 있습니다.\n- 읽기 전용이라 테스트를 다시 돌리지 않았습니다.\n- 실제 설치·로그인·사설망·systemd는 모두 대역으로만 검증됐습니다.\n- 이 빌드에는 hyper-launch.mjs가 없어 실제 실행은 시작 단계에서 멈춥니다. 전체 흐름은 T073 뒤 실제 호스트에서 확인해야 합니다."
+      },
+      "review": {
+        "id": "16a98054-cc22-4b81-9ed4-e85ba1729a5f",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "승인합니다(T064·T065, 2a0b3be). P1·P2 결함은 찾지 못했고 아래 P3 note는 통합을 막지 않습니다.\n\n`gusta hyper` 하나로 확인 → 사용자 생성 → 도구 설치·로그인 → 나머지 설치 → 사설망·HTTPS → Git 로그인 → 시작·페어링을 이어 갑니다. 이미 실행 중인 서버에서는 상태만 보여 줍니다.\n\n확인한 점:\n- 코드상 root·일반 계정에서 서비스 사용자로 넘어갑니다.\n- Git 로그인은 프로젝트 사용자로만 실행합니다.\n- 준비 지시문은 소유자 전용 단계와 자격 증명 기록을 금지합니다.\n- risk.reasons의 결정 중 두 태스크에 해당하는 261223 결정(전용 사용자, 이전 서버 안내 후 확인, gh 로그인 건너뛰기, 3초 확인)은 구현과 맞습니다.\n\n검증 근거와 한계:\n- 작업자 로그에서 영향 테스트 41/41(T064)·49/49(T065) 통과를 확인했습니다. attempt의 verification 기록에는 lint만 있습니다.\n- 읽기 전용이라 테스트를 다시 돌리지 않았습니다.\n- 실제 설치·로그인·사설망·systemd는 모두 대역으로만 검증됐습니다.\n- 이 빌드에는 hyper-launch.mjs가 없어 실제 실행은 시작 단계에서 멈춥니다. 전체 흐름은 T073 뒤 실제 호스트에서 확인해야 합니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/hyper-first-run.mjs:379",
+            "message": "T064: 질문에 답하거나 sudo 암호(:387)를 넣은 뒤에도 단계가 `running`으로 돌아오지 않습니다. 새 서버에서는 도구를 고른 뒤 설치하는 내내(최대 20분, 설치 출력 없음) `owner-only · Install an agent tool`로 보입니다. test/hyper-first-run.test.mjs:129의 기대 출력도 `running → owner-only → done`입니다. 수정안: 질문이나 `sudo -v`가 끝나면 `running`으로 되돌리고 기대 출력을 갱신합니다. 실행 자체는 정상이라 alpha 기준(ARCH-5)에서는 note로 두지만, 눈에 가장 잘 띄므로 후속 수정을 권합니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/tui-model.mjs:222",
+            "message": "T064: 터미널 화면 메뉴는 아직 '<현재 폴더>에서 서버를 시작합니다'라고 안내합니다. 이제 이 항목은 첫 실행(전용 사용자와 sudo 규칙 생성, 루트 /srv/gusta)을 시작하며, 암호 없는 sudo에서는 추가 확인 없이 진행합니다. touches 밖이고 result limits에 적혀 있습니다. 조정자가 문구 수정을 후속 태스크로 넘겨 주세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-prepare.mjs:47",
+            "message": "T065: instructions 대화에는 `onPlan`이 없어(src/editor-chat.mjs:94) `plan` 프레임이 오지 않으므로 이 분기는 실행되지 않습니다. test/hyper-prepare.test.mjs:33이 기대하는 'Install Git'·'Check again'은 실제 화면에 나오지 않고, 'Running a command' 같은 활동 종류만 보입니다(limits에 명시됨). 분기와 가짜 plan 프레임을 지우거나, 단계 제목이 필요하면 엔진이 plan을 보내도록 후속에서 다루세요."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-first-run.mjs:123",
+            "message": "T065: `chooseInTerminal`은 Esc·Ctrl-C에 `null`(나감)을 돌려주지만, 도구 추가·사설망·GitHub·추가 로그인 질문은 이를 '아니요/건너뛰기'로 처리합니다. 예를 들어 '도구를 더 추가할까요?'에서 Ctrl-C를 누르면 멈추지 않고 도구 설치로 넘어갑니다. `null`이면 실행을 멈추는 편이 안전합니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-first-run.mjs:112",
+            "message": "T065: 추가 도구 선택은 메모리에만 남습니다. 설치 단계가 실패해 다시 실행하면 첫 도구가 이미 로그인돼 질문을 건너뛰므로, 요청한 추가 도구는 알림 없이 설치·로그인 제안에서 빠집니다. limits에 적힌 동작이며, 선택을 저장하거나 다시 묻는 것은 후속 개선입니다."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-first-run.mjs:128",
+            "message": "T064: claude·codex 설치에는 시스템 폴더의 npm이 필요합니다. /opt 사본에는 node만 복사하므로, Node를 nvm 같은 사용자 폴더에 설치한 서버는 도구 설치에서 멈춥니다(안내 메시지는 나옵니다). HYPER-8의 'Node.js와 GUSTA만 있으면 된다'와 어긋날 수 있는 기획 공백입니다. 조정자가 gusta-update-ssot로 조건을 명시할지, 서버 사본에 npm을 싣는 태스크를 둘지 정해 주세요."
+          }
+        ],
+        "commit": "2a0b3be12d8cbd3723cd44b9e92be1f5012db972",
+        "baseCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+        "submissionId": "198d13f9-7c92-4f08-ba50-00b8eb7bcc50",
+        "createdAt": "2026-12-23T05:09:53.634Z",
+        "finishedAt": "2026-12-23T05:20:28.153Z"
+      },
+      "steps": [
+        {
+          "taskId": "T064",
+          "commit": "68a46186b6a687c96ed291e69169af58e135eb2f",
+          "at": "2026-12-23T05:06:17.349Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T05:06:17.052Z",
+              "finishedAt": "2026-12-23T05:06:17.238Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T065",
+          "commit": "2a0b3be12d8cbd3723cd44b9e92be1f5012db972",
+          "at": "2026-12-23T05:09:51.366Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T05:09:51.087Z",
+              "finishedAt": "2026-12-23T05:09:51.269Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T05:09:51.087Z",
+          "finishedAt": "2026-12-23T05:09:51.269Z"
+        }
+      ]
+    },
+    {
+      "id": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "group": "owncloud",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "lane": "hyper-dev",
+      "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3",
+      "contributors": [
+        "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3"
+      ],
+      "status": "doing",
+      "reason": null,
+      "createdAt": "2026-12-23T05:01:35.583Z",
+      "startCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+      "dispatch": {
+        "id": "a8fbced3-e8ea-495c-a75c-b4b6f9e8e330",
+        "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+        "role": "worker",
+        "slot": 3,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "running",
+        "startedAt": "2026-12-23T05:12:52.444Z"
+      }
     }
   ],
   "history": [
@@ -37298,6 +37504,1238 @@
         "T098",
         "T056",
         "T057"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1071,
+      "at": "2026-12-23T05:01:30.681Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T05:01:22.472Z",
+            "finishedAt": "2026-12-23T05:01:30.549Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1072,
+      "at": "2026-12-23T05:01:30.962Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+        "integratedAt": "2026-12-23T05:01:30.962Z"
+      }
+    },
+    {
+      "sequence": 1073,
+      "at": "2026-12-23T05:01:33.357Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+        "group": "owncloud",
+        "taskId": "T074",
+        "tasks": [
+          "T074"
+        ],
+        "lane": null,
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T05:01:33.357Z",
+        "startCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb"
+      }
+    },
+    {
+      "sequence": 1074,
+      "at": "2026-12-23T05:01:33.806Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1075,
+      "at": "2026-12-23T05:01:34.141Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "50699040-6754-4244-a2af-0fb5bf7c34d9",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:01:34.141Z"
+        }
+      }
+    },
+    {
+      "sequence": 1076,
+      "at": "2026-12-23T05:01:34.224Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "50699040-6754-4244-a2af-0fb5bf7c34d9",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T05:01:34.141Z"
+        }
+      }
+    },
+    {
+      "sequence": 1077,
+      "at": "2026-12-23T05:01:34.480Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T064",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "f733d27f-a80d-458e-8c2d-884d11b38253",
+        "group": "owncloud",
+        "taskId": "T064",
+        "tasks": [
+          "T064",
+          "T065"
+        ],
+        "lane": "hyper-first-run",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T05:01:34.480Z",
+        "startCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb"
+      }
+    },
+    {
+      "sequence": 1078,
+      "at": "2026-12-23T05:01:34.940Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T064",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1079,
+      "at": "2026-12-23T05:01:35.255Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T064",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5af9e429-78ba-4548-9e70-892e2dc93d92",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:01:35.255Z"
+        }
+      }
+    },
+    {
+      "sequence": 1080,
+      "at": "2026-12-23T05:01:35.337Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T064",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5af9e429-78ba-4548-9e70-892e2dc93d92",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T05:01:35.255Z"
+        }
+      }
+    },
+    {
+      "sequence": 1081,
+      "at": "2026-12-23T05:01:35.583Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+        "group": "owncloud",
+        "taskId": "T088",
+        "tasks": [
+          "T088",
+          "T089",
+          "T090",
+          "T091"
+        ],
+        "lane": "hyper-dev",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3",
+        "contributors": [
+          "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T05:01:35.583Z",
+        "startCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb"
+      }
+    },
+    {
+      "sequence": 1082,
+      "at": "2026-12-23T05:01:36.045Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1083,
+      "at": "2026-12-23T05:01:36.349Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "89ce7002-e9e5-4fc1-a58a-8b9529b0e8a4",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:01:36.349Z"
+        }
+      }
+    },
+    {
+      "sequence": 1084,
+      "at": "2026-12-23T05:01:36.425Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "89ce7002-e9e5-4fc1-a58a-8b9529b0e8a4",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-23T05:01:36.349Z"
+        }
+      }
+    },
+    {
+      "sequence": 1085,
+      "at": "2026-12-23T05:01:54.146Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 서비스 사용자(관리자 권한이 있는 로비)와 프로젝트 사용자가 계정에서 무엇을 공유하게 할까요? 지금 ARCH-18대로 프로필 폴더 전체를 공유하면 프로젝트 세션이 심은 hook·MCP 명령이 로비에서 관리자 권한으로 실행될 수 있습니다."
+      }
+    },
+    {
+      "sequence": 1086,
+      "at": "2026-12-23T05:01:54.221Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "50699040-6754-4244-a2af-0fb5bf7c34d9",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:01:34.141Z",
+          "finishedAt": "2026-12-23T05:01:54.221Z",
+          "error": null,
+          "summary": "T074는 구현하지 않았습니다. 파일을 고치지 않았고 `vibe check`와 테스트도 실행하지 않았습니다.\n\n막힌 이유: 조정 브랜치 SESSIONS.md의 주차 항목(ARCH-18 T074)이 \"정하기 전에는 T074를 구현하지 않는다\"고 적고 있고, 아직 열려 있습니다. ARCH-18(r13)의 문구도 여전히 \"Both users use the same account profile folders\"입니다.\n\n충돌 내용:\n- T067 기록(docs/design-notes.md \"Shared account profile exploration\")은 id-mapped mount를 공유 방식으로 지목합니다. 공유 그룹과 POSIX ACL은 첫 토큰 갱신에서 깨집니다. id-mapped mount 자체는 설계로만 확인했고, root나 두 번째 사용자로 실행해 보지 않았습니다.\n- 폴더 전체를 공유하면 프로젝트 세션이 프로필에 hook이나 MCP 명령을 심을 수 있습니다. 로비 세션이 그 명령을 관리자 권한으로 실행할 수 있어 ARCH-18의 권한 분리와 어긋납니다. claude hook과 codex MCP 명령이 프로필에서 실행되는 것은 T067이 사용자 한 명으로 실측했습니다.\n- 추천안(로그인 정보만 공유)은 ARCH-18 문구와 T074의 goal·acceptance를 먼저 바꿔야 합니다. 보안 정책이라 워커가 코드로 정할 수 없습니다.\n\n결정 뒤에는 ARCH-18과 T074를 먼저 고치고 다시 배정해야 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1087,
+      "at": "2026-12-23T05:06:16.548Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T064",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1088,
+      "at": "2026-12-23T05:06:16.803Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T064",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1089,
+      "at": "2026-12-23T05:06:16.920Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T064",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1090,
+      "at": "2026-12-23T05:06:17.389Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T065",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T064",
+            "commit": "68a46186b6a687c96ed291e69169af58e135eb2f",
+            "at": "2026-12-23T05:06:17.349Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:06:17.052Z",
+                "finishedAt": "2026-12-23T05:06:17.238Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1091,
+      "at": "2026-12-23T05:06:17.461Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5af9e429-78ba-4548-9e70-892e2dc93d92",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:01:35.255Z",
+          "finishedAt": "2026-12-23T05:06:17.461Z",
+          "error": null,
+          "summary": "T064 구현을 마쳤습니다. 명령 없이 `gusta hyper`를 실행하면 서버 확인 → 사용자 만들기 → 도구 선택·설치 → 로그인 → 시작 → 연결 코드 순서로 진행합니다.\n\n**동작**\n- root나 소유자 계정으로 시작하면 두 사용자를 만들고, 나머지는 서비스 사용자로 이어서 실행합니다.\n- 이미 실행 중인 서버에서는 아무것도 바꾸지 않고 서비스 상태, 제어 주소, 연결된 기기 수, 점검 줄만 보여 줍니다.\n- 소유자 계정으로 서버를 돌린 적이 있으면 다시 설정해야 한다고 알리고, 계속할지 먼저 묻습니다.\n- 로그인 뒤에도 `missing` 줄이 남으면 시작 단계에서 그 줄을 출력하고 종료 코드 1로 끝냅니다.\n- 터미널 화면의 hyper 항목도 이 흐름을 실행합니다. `--help`는 그대로 도움말입니다.\n- T065가 단계를 끼워 넣을 수 있게 `FIRST_RUN_STEPS`를 내보냈습니다.\n\n**과제에 없던 추가**\n- sudo에 비밀번호가 필요하면 `sudo -v`로 한 번 묻습니다. 그래도 권한이 없으면 실행할 명령을 보여 줍니다.\n- 소유자의 화면 언어를 서비스 사용자에게도 저장합니다.\n\n**검증**: `vibe check --tier task`가 통과했습니다(lint, 첫 실행·hyper-cli·tui 테스트 41개).\n\n**한계**\n- 실제 도구 설치, 사용자 생성, 로그인, sudo, systemd는 실행하지 않았고 테스트에서는 모두 주입했습니다.\n- 이 빌드에는 `src/hyper-launch.mjs`가 없어서 실제로 실행하면 시작 단계에서 그 이유를 보여 주고 멈춥니다.\n- claude와 codex 설치에는 시스템 폴더의 npm이 필요합니다. nvm처럼 한 사용자에게만 설치된 npm이면 안내와 함께 실패합니다.\n- `src/tui-model.mjs`의 메뉴 설명은 touches 밖이라 아직 '선택한 폴더에서 시작'이라고 나옵니다.\n- 전체 검사(batch)와 CI는 실행하지 않았고 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1092,
+      "at": "2026-12-23T05:06:17.983Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9c9495a6-0da1-4834-8543-93d58057d2f5",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:06:17.983Z"
+        }
+      }
+    },
+    {
+      "sequence": 1093,
+      "at": "2026-12-23T05:06:18.063Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9c9495a6-0da1-4834-8543-93d58057d2f5",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T05:06:17.983Z"
+        }
+      }
+    },
+    {
+      "sequence": 1094,
+      "at": "2026-12-23T05:07:09.878Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: 서로 다른 prod와 dev 버전의 HTTP/SSE 호환성을 어떤 계약으로 판정할까요?"
+      }
+    },
+    {
+      "sequence": 1095,
+      "at": "2026-12-23T05:07:09.952Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "89ce7002-e9e5-4fc1-a58a-8b9529b0e8a4",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:01:36.349Z",
+          "finishedAt": "2026-12-23T05:07:09.951Z",
+          "error": null,
+          "summary": "T088의 view-only dev 서버, 기기 공유, prod 읽기 전달 및 별도 서비스를 구현했습니다. 격리된 작업 단위 검사 6개와 spec lint가 통과했습니다. 다만 서로 다른 버전의 HTTP/SSE 호환성을 판정할 계약이 없어 T081이 요구한 안전한 거절을 완성하지 못했습니다. 변경 사항은 미커밋 상태로 보존했으며, 소켓 기반 검사와 전체 검수는 최종 관문에 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1096,
+      "at": "2026-12-23T05:09:50.587Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1097,
+      "at": "2026-12-23T05:09:50.849Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1098,
+      "at": "2026-12-23T05:09:50.974Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1099,
+      "at": "2026-12-23T05:09:51.496Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T064",
+            "commit": "68a46186b6a687c96ed291e69169af58e135eb2f",
+            "at": "2026-12-23T05:06:17.349Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:06:17.052Z",
+                "finishedAt": "2026-12-23T05:06:17.238Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T065",
+            "commit": "2a0b3be12d8cbd3723cd44b9e92be1f5012db972",
+            "at": "2026-12-23T05:09:51.366Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:09:51.087Z",
+                "finishedAt": "2026-12-23T05:09:51.269Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "2a0b3be12d8cbd3723cd44b9e92be1f5012db972",
+        "submittedBase": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+        "submissionId": "198d13f9-7c92-4f08-ba50-00b8eb7bcc50",
+        "submittedAt": "2026-12-23T05:09:51.496Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "913 changed lines (limit 300)",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 913,
+          "files": 8
+        },
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T05:09:51.087Z",
+            "finishedAt": "2026-12-23T05:09:51.269Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1100,
+      "at": "2026-12-23T05:09:51.576Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "9c9495a6-0da1-4834-8543-93d58057d2f5",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:06:17.983Z",
+          "finishedAt": "2026-12-23T05:09:51.576Z",
+          "error": null,
+          "summary": "T065 구현을 마쳤습니다. 도구에 로그인하면 `gusta hyper`가 나머지 준비를 이어서 하고, 소유자 차례에서만 기다린 뒤 연결 코드까지 진행합니다.\n\n**더한 단계**(로그인과 시작 사이)\n- **필요한 것 설치**: 점검에 `missing`이 있으면 로그인한 도구의 세션을 하나만 엽니다. 다시 점검해 빠진 것이 없어야 완료되고, 처음부터 없으면 세션을 열지 않습니다.\n- **사설망 연결**: 승인 링크를 보여 주고 3초마다 모델 호출 없이 상태를 확인합니다. 연결되면 HTTPS를 켜고 `hyper-hosts`에 이름을 저장합니다. 이미 다른 방법으로 접속하는 서버라면 먼저 묻습니다.\n- **Git 호스트 로그인**: `gh` 로그인을 프로젝트 사용자로만 실행합니다. 건너뛰거나 실패해도 다음 단계로 갑니다.\n- **추가 도구 로그인**: 도구를 고를 때 더 추가한 도구는 에이전트가 설치하고, 로그인은 소유자에게 묻습니다.\n- 마지막 연결 코드와 함께 사설망 HTTPS 주소도 보여 줍니다.\n\n**검증**: `vibe check --tier task`가 통과했습니다(lint, 첫 실행·준비·hyper-cli·tui 테스트 49개).\n\n**한계**\n- 실제 사설망 연결, 패키지 설치, GitHub 로그인, 모델 호출은 하지 않았고 테스트에서는 모두 주입했습니다.\n- 이 기기에 `gh`가 없어서 두 명령은 공개 문서대로 적었고 실행해 보지 못했습니다.\n- 이런 세션에서는 대화 엔진이 계획 단계를 보내지 않아 '명령을 실행하는 중' 같은 활동만 표시됩니다.\n- 준비 작업은 로비와 같은 대화에 기록됩니다. 별도 대화로 열면 소유자의 로비 대화가 밀려나기 때문입니다.\n- 이미 로그인된 도구로 다시 실행하면 추가 도구를 묻지 않습니다.\n- `hyper-bind`를 직접 바꾼 서버에서는 사설망을 자동으로 설정하지 않습니다.\n- `src/hyper-launch.mjs`가 아직 없어서 실제로 실행하면 시작 단계에서 멈춥니다.\n- 전체 검사(batch)와 CI는 실행하지 않았고 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1101,
+      "at": "2026-12-23T05:09:53.634Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "16a98054-cc22-4b81-9ed4-e85ba1729a5f",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "reviewing",
+          "commit": "2a0b3be12d8cbd3723cd44b9e92be1f5012db972",
+          "baseCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+          "submissionId": "198d13f9-7c92-4f08-ba50-00b8eb7bcc50",
+          "createdAt": "2026-12-23T05:09:53.634Z"
+        }
+      }
+    },
+    {
+      "sequence": 1102,
+      "at": "2026-12-23T05:09:54.097Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8a70a538-e383-4f39-931f-520a16bf979d",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:09:54.097Z"
+        }
+      }
+    },
+    {
+      "sequence": 1103,
+      "at": "2026-12-23T05:09:54.172Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8a70a538-e383-4f39-931f-520a16bf979d",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T05:09:54.097Z"
+        }
+      }
+    },
+    {
+      "sequence": 1104,
+      "at": "2026-12-23T05:12:50.148Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1105,
+      "at": "2026-12-23T05:12:50.416Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1106,
+      "at": "2026-12-23T05:12:51.657Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "988ea4e6-e83a-49ee-a3fc-6f4d8d398714",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:12:51.657Z"
+        }
+      }
+    },
+    {
+      "sequence": 1107,
+      "at": "2026-12-23T05:12:51.745Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "988ea4e6-e83a-49ee-a3fc-6f4d8d398714",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T05:12:51.657Z"
+        }
+      }
+    },
+    {
+      "sequence": 1108,
+      "at": "2026-12-23T05:12:52.444Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a8fbced3-e8ea-495c-a75c-b4b6f9e8e330",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:12:52.444Z"
+        }
+      }
+    },
+    {
+      "sequence": 1109,
+      "at": "2026-12-23T05:12:52.550Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "5bd17ca0-58bd-4f44-befa-78e3fcd7047f",
+      "taskId": "T088",
+      "tasks": [
+        "T088",
+        "T089",
+        "T090",
+        "T091"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a8fbced3-e8ea-495c-a75c-b4b6f9e8e330",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-23T05:12:52.444Z"
+        }
+      }
+    },
+    {
+      "sequence": 1110,
+      "at": "2026-12-23T05:18:46.208Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1111,
+      "at": "2026-12-23T05:18:46.485Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1112,
+      "at": "2026-12-23T05:18:46.612Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1113,
+      "at": "2026-12-23T05:18:47.169Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "a479ac95ee8aded611a7753bc028ae71e5de3188",
+        "submittedBase": "e78a13f8f47b3fd4dbf68f7f3e8ad2dd358ad53e",
+        "submissionId": "f247b7cf-c36d-4f6c-ba3a-824b0c8ba696",
+        "submittedAt": "2026-12-23T05:18:47.169Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "449 changed lines (limit 300)",
+            "outside touches: src/accounts-cli.mjs src/hyper-service.mjs",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 449,
+          "files": 8
+        },
+        "steps": [
+          {
+            "taskId": "T074",
+            "commit": "a479ac95ee8aded611a7753bc028ae71e5de3188",
+            "at": "2026-12-23T05:18:47.028Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T05:18:46.740Z",
+                "finishedAt": "2026-12-23T05:18:46.911Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T05:18:46.740Z",
+            "finishedAt": "2026-12-23T05:18:46.911Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1114,
+      "at": "2026-12-23T05:18:47.243Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "988ea4e6-e83a-49ee-a3fc-6f4d8d398714",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:12:51.657Z",
+          "finishedAt": "2026-12-23T05:18:47.243Z",
+          "error": null,
+          "summary": "T074를 구현했습니다. 두 사용자가 있는 서버에서 claude·codex 계정은 로그인 정보만 공유하고, 설정·hook·기록은 사용자마다 따로 둡니다. root, 실제 두 번째 사용자, 실제 매핑 마운트로는 실행하지 못했습니다. `vibe check --tier task`(spec lint + 관련 테스트 90개)는 통과했습니다.\n\n**동작**\n- `ensureProfiles`가 `/var/lib/gusta-accounts/profiles`에 계정별 로그인 폴더를 만들고, 소유자를 바꿔 보이는 마운트로 프로젝트 사용자에게 엽니다. 재부팅 때는 systemd 서비스가 다시 마운트합니다.\n- 기존 로그인은 복사하지 않고 옮기므로 소유자가 다시 로그인하지 않습니다.\n- 마운트할 수 없으면 만든 것을 되돌리고 로비는 계속 동작합니다. 공유 폴더에서 링크나 설정 파일이 나오면 설정을 거절하고 알립니다.\n- `gusta hyper doctor`의 `account-profiles` 줄이 이유와 해결 명령을 보여 줍니다.\n- agy는 공유하지 않으며, 계정 목록에 로비 전용이라고 표시합니다.\n\n**touches 밖 수정 2건**\n- `src/accounts-cli.mjs`: 완료기준이 요구한 로비 전용 표시를 계정 목록에 출력합니다.\n- `src/hyper-service.mjs`: `account-profiles`가 missing이어도 서버가 시작되게 했습니다. 막으면 로비까지 멈추기 때문입니다.\n\n**남은 한계**\n- 일회용 서버에서 확인할 명령은 태스크 result에 적었습니다.\n- codex가 토큰을 갱신할 때도 링크가 유지되는지는 재지 않았습니다. 지어낸 API 키로 로그인했을 때는 유지됐습니다.\n- 서비스 사용자로 `codex logout`한 뒤의 새 로그인은 `gusta hyper`를 다시 실행해야 공유됩니다.\n- 웹 클라이언트의 계정 화면에는 로비 전용 표시가 없습니다.\n- `docs/design-notes.md`는 아직 이 선택을 미정으로 적고 있습니다.\n- 전체 스위트·빌드·패키징은 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1115,
+      "at": "2026-12-23T05:18:49.065Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "68225fbc-cea1-4c8c-acdc-ff625d369a5d",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "reviewing",
+          "commit": "a479ac95ee8aded611a7753bc028ae71e5de3188",
+          "baseCommit": "e78a13f8f47b3fd4dbf68f7f3e8ad2dd358ad53e",
+          "submissionId": "f247b7cf-c36d-4f6c-ba3a-824b0c8ba696",
+          "createdAt": "2026-12-23T05:18:49.065Z"
+        }
+      }
+    },
+    {
+      "sequence": 1116,
+      "at": "2026-12-23T05:18:49.566Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d8be90e1-0971-4d97-ad9d-8c10549eee65",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T05:18:49.566Z"
+        }
+      }
+    },
+    {
+      "sequence": 1117,
+      "at": "2026-12-23T05:18:49.648Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "e020b6ff-05e8-47f6-b64c-88981eff4c87",
+      "taskId": "T074",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d8be90e1-0971-4d97-ad9d-8c10549eee65",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T05:18:49.566Z"
+        }
+      }
+    },
+    {
+      "sequence": 1118,
+      "at": "2026-12-23T05:20:28.153Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "16a98054-cc22-4b81-9ed4-e85ba1729a5f",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "승인합니다(T064·T065, 2a0b3be). P1·P2 결함은 찾지 못했고 아래 P3 note는 통합을 막지 않습니다.\n\n`gusta hyper` 하나로 확인 → 사용자 생성 → 도구 설치·로그인 → 나머지 설치 → 사설망·HTTPS → Git 로그인 → 시작·페어링을 이어 갑니다. 이미 실행 중인 서버에서는 상태만 보여 줍니다.\n\n확인한 점:\n- 코드상 root·일반 계정에서 서비스 사용자로 넘어갑니다.\n- Git 로그인은 프로젝트 사용자로만 실행합니다.\n- 준비 지시문은 소유자 전용 단계와 자격 증명 기록을 금지합니다.\n- risk.reasons의 결정 중 두 태스크에 해당하는 261223 결정(전용 사용자, 이전 서버 안내 후 확인, gh 로그인 건너뛰기, 3초 확인)은 구현과 맞습니다.\n\n검증 근거와 한계:\n- 작업자 로그에서 영향 테스트 41/41(T064)·49/49(T065) 통과를 확인했습니다. attempt의 verification 기록에는 lint만 있습니다.\n- 읽기 전용이라 테스트를 다시 돌리지 않았습니다.\n- 실제 설치·로그인·사설망·systemd는 모두 대역으로만 검증됐습니다.\n- 이 빌드에는 hyper-launch.mjs가 없어 실제 실행은 시작 단계에서 멈춥니다. 전체 흐름은 T073 뒤 실제 호스트에서 확인해야 합니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/hyper-first-run.mjs:379",
+              "message": "T064: 질문에 답하거나 sudo 암호(:387)를 넣은 뒤에도 단계가 `running`으로 돌아오지 않습니다. 새 서버에서는 도구를 고른 뒤 설치하는 내내(최대 20분, 설치 출력 없음) `owner-only · Install an agent tool`로 보입니다. test/hyper-first-run.test.mjs:129의 기대 출력도 `running → owner-only → done`입니다. 수정안: 질문이나 `sudo -v`가 끝나면 `running`으로 되돌리고 기대 출력을 갱신합니다. 실행 자체는 정상이라 alpha 기준(ARCH-5)에서는 note로 두지만, 눈에 가장 잘 띄므로 후속 수정을 권합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/tui-model.mjs:222",
+              "message": "T064: 터미널 화면 메뉴는 아직 '<현재 폴더>에서 서버를 시작합니다'라고 안내합니다. 이제 이 항목은 첫 실행(전용 사용자와 sudo 규칙 생성, 루트 /srv/gusta)을 시작하며, 암호 없는 sudo에서는 추가 확인 없이 진행합니다. touches 밖이고 result limits에 적혀 있습니다. 조정자가 문구 수정을 후속 태스크로 넘겨 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-prepare.mjs:47",
+              "message": "T065: instructions 대화에는 `onPlan`이 없어(src/editor-chat.mjs:94) `plan` 프레임이 오지 않으므로 이 분기는 실행되지 않습니다. test/hyper-prepare.test.mjs:33이 기대하는 'Install Git'·'Check again'은 실제 화면에 나오지 않고, 'Running a command' 같은 활동 종류만 보입니다(limits에 명시됨). 분기와 가짜 plan 프레임을 지우거나, 단계 제목이 필요하면 엔진이 plan을 보내도록 후속에서 다루세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-first-run.mjs:123",
+              "message": "T065: `chooseInTerminal`은 Esc·Ctrl-C에 `null`(나감)을 돌려주지만, 도구 추가·사설망·GitHub·추가 로그인 질문은 이를 '아니요/건너뛰기'로 처리합니다. 예를 들어 '도구를 더 추가할까요?'에서 Ctrl-C를 누르면 멈추지 않고 도구 설치로 넘어갑니다. `null`이면 실행을 멈추는 편이 안전합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-first-run.mjs:112",
+              "message": "T065: 추가 도구 선택은 메모리에만 남습니다. 설치 단계가 실패해 다시 실행하면 첫 도구가 이미 로그인돼 질문을 건너뛰므로, 요청한 추가 도구는 알림 없이 설치·로그인 제안에서 빠집니다. limits에 적힌 동작이며, 선택을 저장하거나 다시 묻는 것은 후속 개선입니다."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-first-run.mjs:128",
+              "message": "T064: claude·codex 설치에는 시스템 폴더의 npm이 필요합니다. /opt 사본에는 node만 복사하므로, Node를 nvm 같은 사용자 폴더에 설치한 서버는 도구 설치에서 멈춥니다(안내 메시지는 나옵니다). HYPER-8의 'Node.js와 GUSTA만 있으면 된다'와 어긋날 수 있는 기획 공백입니다. 조정자가 gusta-update-ssot로 조건을 명시할지, 서버 사본에 npm을 싣는 태스크를 둘지 정해 주세요."
+            }
+          ],
+          "commit": "2a0b3be12d8cbd3723cd44b9e92be1f5012db972",
+          "baseCommit": "1ec757d2babb2caaaf15bbc9f9327b65aece6adb",
+          "submissionId": "198d13f9-7c92-4f08-ba50-00b8eb7bcc50",
+          "createdAt": "2026-12-23T05:09:53.634Z",
+          "finishedAt": "2026-12-23T05:20:28.153Z"
+        }
+      }
+    },
+    {
+      "sequence": 1119,
+      "at": "2026-12-23T05:20:28.231Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "8a70a538-e383-4f39-931f-520a16bf979d",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T05:09:54.097Z",
+          "finishedAt": "2026-12-23T05:20:28.231Z",
+          "error": null,
+          "summary": "승인합니다(T064·T065, 2a0b3be). P1·P2 결함은 찾지 못했고 아래 P3 note는 통합을 막지 않습니다.\n\n`gusta hyper` 하나로 확인 → 사용자 생성 → 도구 설치·로그인 → 나머지 설치 → 사설망·HTTPS → Git 로그인 → 시작·페어링을 이어 갑니다. 이미 실행 중인 서버에서는 상태만 보여 줍니다.\n\n확인한 점:\n- 코드상 root·일반 계정에서 서비스 사용자로 넘어갑니다.\n- Git 로그인은 프로젝트 사용자로만 실행합니다.\n- 준비 지시문은 소유자 전용 단계와 자격 증명 기록을 금지합니다.\n- risk.reasons의 결정 중 두 태스크에 해당하는 261223 결정(전용 사용자, 이전 서버 안내 후 확인, gh 로그인 건너뛰기, 3초 확인)은 구현과 맞습니다.\n\n검증 근거와 한계:\n- 작업자 로그에서 영향 테스트 41/41(T064)·49/49(T065) 통과를 확인했습니다. attempt의 verification 기록에는 lint만 있습니다.\n- 읽기 전용이라 테스트를 다시 돌리지 않았습니다.\n- 실제 설치·로그인·사설망·systemd는 모두 대역으로만 검증됐습니다.\n- 이 빌드에는 hyper-launch.mjs가 없어 실제 실행은 시작 단계에서 멈춥니다. 전체 흐름은 T073 뒤 실제 호스트에서 확인해야 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1120,
+      "at": "2026-12-23T05:20:28.401Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "f733d27f-a80d-458e-8c2d-884d11b38253",
+      "taskId": "T065",
+      "tasks": [
+        "T064",
+        "T065"
       ],
       "previousStatus": "approved",
       "status": "integrating",
