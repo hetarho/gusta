@@ -65,7 +65,6 @@ gusta-kind: sessions
 - 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
 - 261223 decided ARCH-16: 웹 터미널 래퍼 선택 → util-linux script (alt: python3 pty | socat | unbuffer); 기본 에코와 종료 전파 범위는 구현에서 검증
 - 261223 decided T066: Which launcher design? → propose sudo to a transient systemd service under the project user, with a clean allowlisted environment and separately managed detached work (alt: sudo plus process groups | direct setpriv). Real cross-user pipes, cgroup termination and restart are not measured and remain implementation prerequisites.
-- 261223 parked ARCH-18: Literal “Nothing else is shared between them” conflicts with the required progress exchange and service-side report/run-state reads from project-owned files. Resolve wording: allow narrowly scoped project-to-server data and project folders, or move those views to a project-channel broker; preserve service/owner file secrecy and channel isolation.
 - 261223 suggest T073: The exploration found cross-user progress/report access and server-side preview Git/stop handling outside T073 touches. Assign those changes to their owning tasks before enabling the project channel; do not run a project-supplied preview stop command as the service user. Cross-user launch, ownership and clone remain unmeasured, so T073 must follow its stated blocking condition.
 - 261223 decided T076: Select Caddy download service with Cloudflare module for exploration (alternatives: package add-package and xcaddy); verify provenance and module before installation, and use loopback TLS readiness. Real domain, 443 and trusted digest remain unmeasured.
 - 261223 decided T056: 사설망 클라이언트 없이 hyper-hosts만 있을 때 준비 판정 → 이름 하나가 이 서버의 주소로 풀리면 ready, 아니면 owner-only로 두고 이름 확인을 안내한다. owner-only는 start를 막지 않는다 (alt: 값이 있으면 ready / 직접 설정을 밝히는 새 설정). 이유: 예전에 남은 이름을 ready로 보지 않는다
@@ -85,6 +84,7 @@ gusta-kind: sessions
 | T081 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a8ba78ae892a | 2026-12-23T02:45Z |
 
 ## log
+- 261223 ARCH-18 wording fixed at r13: the server reads a project folder for state, progress and reports; the second user reads nothing else of the service user
 - 261223 T081 done
 - 261223 T076 done
 - 261223 T066 done
@@ -104,4 +104,3 @@ gusta-kind: sessions
 - 261223 ideation hyper-own-cloud converted
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
 - 261223 gusta-create-task ARCH HYPER start
-- 261223 ARCH r9 and HYPER r4: first run, administrator lobby, preview domain, own screens, learning
