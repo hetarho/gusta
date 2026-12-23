@@ -1,0 +1,61 @@
+// The signed-in agent installs what the check still reports missing (HYPER-8). It works as the lobby does: as the
+// service user, in the root folder and in the lobby's own conversation, so the administrator knows later what it installed.
+import { ACTIVITIES, activityLabel } from './chat-activity.mjs'
+import { editorChat } from './editor-chat.mjs'
+import { HYPER_RUNTIME, HYPER_USERS } from './hyper-users.mjs'
+import { clean } from './tui-view.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
+
+// The unattended installations of docs/design-notes.md "Agent tool profile exploration". ~/.local/bin is on the
+// service user's PATH.
+export const INSTALL = {
+  claude: 'npm install -g --prefix "$HOME/.local" @anthropic-ai/claude-code',
+  codex: 'npm install -g --prefix "$HOME/.local" @openai/codex',
+  agy: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+}
+
+export const PREPARE_INSTRUCTION = `You are the administrator of this server. You prepare it for GUSTA's hyper orchestrator. Nobody can answer you during this turn, so never ask a question.
+
+Install the requirements that the message lists by id, and nothing else:
+- git: Git.
+- containers: Docker, with its command line client.
+- private-network: the Tailscale client, with its system service enabled and running. Install it only. The owner joins the network later.
+- agent-<tool>: that agent tool, with the command the message gives, without sudo.
+- any other id: follow the "next" text of its row in the check.
+
+How to work:
+- Use the system package manager, or the vendor's official package source when the system has no package. Use \`sudo -n\` for administrator rights and unattended options, so that no command waits for an answer.
+- After the installations run \`${HYPER_RUNTIME.gusta} hyper doctor --json\`. Repeat until no listed row has the status "missing". Stop when a row stays missing after you tried its reasonable fixes, and say why.
+
+Never do any of these:
+- An owner-only step: signing in to an agent tool or a Git host, joining or approving the private network, or setting hyper-hosts. A row with the status "owner-only" is not yours.
+- Writing a credential, token, key or sign-in link anywhere: not to the root folder, a project folder, the spec, a report or any other file, and not in your answer.
+- Reading or changing a project's files, or changing the users ${HYPER_USERS.service} and ${HYPER_USERS.project}, their groups or their sudo rules. Never add a user to the docker group.
+- Opening a port to the public internet, removing software or deleting data.
+
+At the end report in a few short lines what you installed and what is still missing.`
+
+// Runs one turn of `tool`. `missing`: the row ids of the check, with agent-<tool> for a tool the owner asked for.
+// `emit(line)` hears each step in the owner's words. Resolves to {ok, report}: whether the turn ended without an
+// error, and what the agent said. Only a new check tells whether the server is prepared.
+export async function prepare({ root, tool, missing, emit, deps = {} }) {
+  const { env = process.env, language = await readUiLanguage() } = deps, t = translator(language)
+  let answer = null, activity, step
+  // No text of the agent and no command is shown: only the kind of work, or the title of a plan step.
+  function frame(event) {
+    if (event.type === 'answer' || event.type === 'fatal') answer = { ok: event.type === 'answer' && !event.error, report: String(event.text ?? '').split('\n').map(clean).join('\n').trim() }
+    const plan = event.type === 'plan' ? event.snapshot?.plan : null
+    const title = plan?.steps[plan.completed]
+    if (title && title !== step) emit(clean(step = title))
+    if (event.type !== 'progress' || event.activity === activity || !ACTIVITIES.includes(event.activity)) return
+    activity = event.activity
+    if (!['thinking', 'answering'].includes(activity)) emit(activityLabel(activity, t))
+  }
+  const engine = await (deps.editorChat ?? editorChat)({ targetRoot: root, env, emit: frame, language, instructions: PREPARE_INSTRUCTION,
+    provider: tool, lobby: true, access: 'bypass' })
+  try {
+    const lines = missing.map(id => { const command = INSTALL[id.replace(/^agent-/, '')]; return `- ${id}${command ? `: ${command}` : ''}` })
+    await engine.receive({ type: 'send', text: `Install these requirements on this server:\n${lines.join('\n')}\nReport in ${language === 'ko' ? 'Korean' : 'English'}.` })
+  } finally { engine.dispose() }
+  return answer ?? { ok: false, report: '' }
+}

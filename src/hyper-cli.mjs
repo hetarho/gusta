@@ -21,7 +21,8 @@ const HELP_EN = `gusta hyper — one always-on server for all your projects, use
   gusta hyper rooms                       Show the state of each project's room
   gusta hyper handover                    Hand a request to a project
   gusta hyper preview <start|stop|list>   Serve a branch preview
-  gusta hyper setup                       Set up this server step by step
+  gusta hyper setup                       Set up this server step by step, or show its status.
+                                          The same as gusta hyper with no command
   gusta hyper request --kind <kind>       Ask the owner for administrator rights
   gusta hyper rights                      List rights requests and record how they ended
   gusta hyper containers                  Prepare containers for project work
@@ -45,7 +46,8 @@ const HELP_KO = `gusta hyper — 모든 프로젝트를 맡아 늘 켜 두고 �
   gusta hyper rooms                       프로젝트 방의 상태
   gusta hyper handover                    프로젝트에 요청 넘기기
   gusta hyper preview <start|stop|list>   브랜치 미리보기 열기
-  gusta hyper setup                       서버를 단계별로 설정
+  gusta hyper setup                       서버를 단계별로 설정하거나 상태를 표시.
+                                          명령 없이 gusta hyper만 실행해도 같습니다
   gusta hyper request --kind <kind>       소유자에게 관리자 권한 요청
   gusta hyper rights                      권한 요청 조회·처리 결과 기록
   gusta hyper containers                  프로젝트용 컨테이너 준비
@@ -118,9 +120,9 @@ export async function runModule(label, { module, run }, args, load = loadModule)
 }
 
 export async function hyperCLI(args, deps = {}) {
-  const [command, ...rest] = args
+  const [command = 'setup', ...rest] = args
   const t = translator(await readUiLanguage())
-  if (!command || ['help', '-h', '--help'].includes(command)) {
+  if (['help', '-h', '--help'].includes(command)) {
     process.stdout.write(t(HELP_EN, HELP_KO))
     return
   }

@@ -335,6 +335,25 @@ test('hyper entry leaves the menu with the selected root', async t => {
   assert.equal(ui.launch, undefined)
 })
 
+test('the hyper entry gives the terminal back and runs the first run', async t => {
+  const root = await project(t)
+  const input = new PassThrough(), output = new PassThrough()
+  input.isTTY = output.isTTY = true
+  input.setRawMode = value => { input.isRaw = value }
+  let screen = ''
+  output.on('data', chunk => { screen += chunk })
+  const shown = async pattern => { while (!pattern.test(screen)) await once(output, 'data') }
+  const runs = []
+  const session = runTUI({ targetRoot: root, choiceRequest, firstRun: async command => { runs.push([command, input.isRaw, screen.endsWith('\x1b[?1049l')]) } }, { input, output })
+  await shown(/\x1b\[\?1049h/)
+  screen = ''
+  input.write('/hyper')
+  await shown(/Hyper orchestrator/)
+  input.write('\r')
+  await session
+  assert.deepEqual(runs, [['setup', false, true]])
+})
+
 // An in-memory registry and probes: no profile folder is created and no tool runs.
 function fakeAccounts(single = 'agy') {
   const entries = [{ tool: 'codex', label: 'team', dir: '/secret/profiles/codex-team' }]
