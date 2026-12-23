@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-23T23:47Z | T146 | gusta-session-start-upgfix-d4d41d0a | 8fe2dad40c95 | 7e0aae8f41b806da8ed30aa4 |
+| upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-23T23:53Z | - | gusta-session-start-upgfix-d4d41d0a | 72a95d2299a1 | 7e0aae8f41b806da8ed30aa4 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -177,7 +177,13 @@ gusta-kind: sessions
 - 261223 decided HYPER-9: 서버 정지·재시작 때 열려 있던 로비·방 턴은 에이전트 프로세스와 함께 끝내고, 다음 시작 뒤 끊긴 것으로(이유와 함께) 보여 준다. 대안: 재시작 뒤 턴을 이어서 다시 실행. 이유: 관리 명령을 두 번 실행할 위험이 없고 소유자가 다음 메시지로 이어 갈 수 있다
 - 261223 decided T146 HYPER-9: 서버가 멈출 때 로비 턴의 남은 프로세스를 어떻게 끝낼까 → 선택: 서버가 턴의 도구 종료를 기다리고, prod unit을 KillMode=mixed(정지 제한 30초)로 바꿔 죽은 서버의 것까지 끝낸다. dev·watcher unit은 그대로다. 대안: KillMode=process를 두고 정지 때만 끝낸다(서버가 강제 종료되면 남는다). 이유: 방의 턴과 실행은 별도 시스템 unit이라 영향이 없다. 로비가 서비스 없이 뒤에 띄운 프로세스는 서버와 함께 끝난다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T146 | upgfix | gusta-session-start-upgfix-d4d41d0a | 72a95d2299a1 | 2026-12-23T23:53Z |
+
 ## log
+- 261223 T146 done
 - 261223 T146 parked note closed: the owner confirmed in chat that this server's systemd unit is not changed directly; the unit template change reaches it at the next move
 - 261223 gusta-update-ssot HYPER r13: HYPER-9✎ HYPER-20✎ HYPER-21✎; gusta-create-task T146 T147 T148
 - 261223 gusta-update-ssot HYPER start
@@ -197,4 +203,3 @@ gusta-kind: sessions
 - 261223 T131 done
 - 261223 T130 done
 - 261223 T137 done
-- 261223 T129 done
