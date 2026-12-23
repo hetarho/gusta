@@ -97,6 +97,22 @@
       "verificationCommands": [],
       "landed": "935f2d198bf37228f282bc4f74242c81c7c6af4b",
       "reason": "session-ended"
+    },
+    "bb15fb316e2b1a8614dba879": {
+      "id": "bb15fb316e2b1a8614dba879",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "owncloud",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-owncloud-41739e1e",
+      "head": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T01:39:41.332Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
