@@ -177,6 +177,26 @@ test('a failed installation and a missing requirement stop the run with the reas
   assert.deepEqual([s.names(), process.exitCode], [['prepare'], 1])
 })
 
+test('a server that cannot share the sign-ins still starts and pairs, and the owner reads why', async t => {
+  const s = await server(t, { missing: ['account-profiles'], stuck: ['account-profiles'] })
+  const create = s.deps.ensureUsers
+  s.deps.ensureUsers = async () => ({ ...await create(), unshared: 'mount: permission denied.' })
+  await firstRunCLI('setup', [], s.deps)
+  assert.equal(process.exitCode, 0)
+  assert.deepEqual(s.names(), ['users', 'terminal', 'install', 'sign-in', 'https', 'service', 'pair'])
+  // Before the service user continues, and again at the end of what it shows.
+  const [before, after] = s.text().split('Project sessions cannot use the signed-in accounts yet: mount: permission denied.\n')
+  assert.ok(before.endsWith('running · Create the users\n'))
+  assert.match(after, /done · Pair a device\n\nmissing: account-profiles — Install account-profiles\.\n[\s\S]*Code: 123456/)
+
+  // With something else to install, the agent gets only that.
+  const both = await server(t, { users: true, uid: 990, installed: ['codex'], signedIn: ['codex'], missing: ['containers', 'account-profiles'], stuck: ['account-profiles'] })
+  await firstRunCLI('setup', [], both.deps)
+  assert.deepEqual(both.events.find(([name]) => name === 'prepare'), ['prepare', 'codex', ['containers']])
+  assert.match(both.text(), /\(1 to prepare\)[\s\S]*Installed\.\nmissing: account-profiles[\s\S]*Code: 123456/)
+  assert.equal(process.exitCode, 0)
+})
+
 test('a running server shows its status and changes nothing', async t => {
   for (const uid of [990, 0, 1000]) {
     const s = await server(t, { users: true, active: true, uid, missing: ['containers'] })

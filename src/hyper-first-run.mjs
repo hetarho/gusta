@@ -10,7 +10,7 @@ import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { serverFile } from './hyper-contract.mjs'
-import { inspect } from './hyper-doctor.mjs'
+import { blockingRows, inspect } from './hyper-doctor.mjs'
 import { networkStatus, serveHttps, startJoin } from './hyper-network.mjs'
 import { pairingCLI } from './hyper-pairing.mjs'
 import { INSTALL, prepare } from './hyper-prepare.mjs'
@@ -56,7 +56,7 @@ async function checkStep(context) {
   const { t } = context, rows = await context.inspect()
   const node = rows.find(row => row.id === 'node')
   if (node?.status === 'missing') return { state: 'failed', text: node.next }
-  const missing = rows.filter(row => row.status === 'missing').length
+  const missing = blockingRows(rows).length
   return { state: 'done', note: missing ? t(`${missing} to prepare`, `준비할 것 ${missing}개`) : undefined }
 }
 
@@ -80,6 +80,8 @@ async function usersStep(context) {
   const result = await (deps.ensureUsers ?? ensureUsers)({ call, uid, fs: deps.fs })
   if (result.failed) return { state: 'failed', text: result.failed }
   if (result.ownerOnly) return { state: 'owner', text: [t('Run these as an administrator, then run gusta hyper again:', '관리자로 다음 명령을 실행한 뒤 gusta hyper를 다시 실행하세요:'), ...result.ownerOnly].join('\n') }
+  // The service user continues below this, and can tell only that the accounts are not shared, not what failed here.
+  if (result.unshared) context.show(t(`Project sessions cannot use the signed-in accounts yet: ${result.unshared}`, `프로젝트 세션은 아직 로그인된 계정을 쓸 수 없습니다: ${result.unshared}`))
   // The service user has settings of its own, where the owner's language is not known yet.
   if (context.language !== 'en') {
     const [command, ...args] = await asServiceUser([HYPER_RUNTIME.gusta, 'language', context.language], { call, uid }) ?? ['false']
@@ -151,18 +153,21 @@ async function signInStep(context) {
 async function prepareStep(context) {
   const { t, deps, root, env, language, moreTools } = context
   // The check has a row agent-<tool> for each installed tool.
+  // A missing row that stops nothing is for the owner to read. The agent never gets it.
+  let notes
   const lacking = async () => {
-    const rows = await context.inspect()
-    return [...rows.filter(row => row.status === 'missing'), ...moreTools.map(tool => `agent-${tool}`).filter(id => !rows.some(row => row.id === id))
+    const rows = await context.inspect(), blocking = blockingRows(rows)
+    notes = rows.filter(row => row.status === 'missing' && !blocking.includes(row)).map(rowLine)
+    return [...blocking, ...moreTools.map(tool => `agent-${tool}`).filter(id => !rows.some(row => row.id === id))
       .map(id => ({ id, status: 'missing', next: t('Install this agent tool.', '이 에이전트 도구를 설치하세요.') }))]
   }
   const missing = await lacking()
-  if (!missing.length) return { state: 'done' }
+  if (!missing.length) return { state: 'done', ...(notes.length ? { text: notes.join('\n') } : {}) }
   context.show(t(`${context.tool} installs: ${missing.map(({ id }) => id).join(', ')}`, `${context.tool}이(가) 설치합니다: ${missing.map(({ id }) => id).join(', ')}`))
   const { report } = await (deps.prepare ?? prepare)({ root, tool: context.tool, missing: missing.map(({ id }) => id),
     emit: line => context.show(`  · ${line}`), deps: { env, language, editorChat: deps.editorChat } })
   const left = await lacking()
-  return left.length ? { state: 'failed', text: [report, ...left.map(rowLine)].filter(Boolean).join('\n') } : { state: 'done', text: report }
+  return { state: left.length ? 'failed' : 'done', text: [report, ...left.map(rowLine), ...notes].filter(Boolean).join('\n') }
 }
 
 async function networkStep(context) {
@@ -240,7 +245,7 @@ async function moreSignInsStep(context) {
 }
 
 async function startStep(context) {
-  const rows = await context.inspect(), missing = rows.filter(row => row.status === 'missing')
+  const rows = await context.inspect(), missing = blockingRows(rows)
   if (missing.length) return { state: 'failed', text: missing.map(rowLine).join('\n') }
   // serviceCLI reports a refusal through the exit code.
   const before = process.exitCode
