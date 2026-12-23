@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r9 | One always-on server commands every project and administers itself from the owner's phone.
+> r10 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -15,7 +15,7 @@ gusta-first: [1, 2, 5]
   - It picks the project a request belongs to and hands the request to that project's coordinator. It never edits, commits or runs checks in a project.
   - Handing over puts the request into the project's room as the owner's message. The project then works exactly as if the owner had sent `/gusta <request>` in that project: its own routing, planning, delegation and sub-sessions apply.
   - A request that names several projects becomes one hand-over per project. A request whose project is unclear is asked back in the lobby.
-  - A hand-over to a room that is mid-turn or locked by a run →=ARCH-13 is not sent. The lobby tells the owner that room's status. ← a queued message would act without the run's result
+  - A hand-over to a room whose turn or run works →=ARCH-13 is not sent. The lobby tells the owner that room's status. ← the owner steers working work in the room itself →=HYPER-3
 - HYPER-3 [o] The web client has a lobby and one room per project.
   - Lobby: the owner's current conversation with the hyper orchestrator →~HYPER-24. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15.
   - Room: the project's Chat conversation with its coordinator →=ARCH-12. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
@@ -68,6 +68,7 @@ gusta-first: [1, 2, 5]
 - HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room opens full-screen with three views: Chat, Previews and Report.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
+  - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
   - Motion is quick and functional and follows the phone's reduced-motion setting. Touch targets are at least 36 CSS px.
 - HYPER-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
@@ -143,7 +144,7 @@ gusta-first: [1, 2, 5]
   - It learns within turns the owner started. No model is called to learn while the server waits →=HYPER-4.
 - HYPER-23 [o] The lobby and a room take the owner's message through one rounded input box.
   - The box holds the text field and, under it, one low tool row. The text field starts at one line, grows with its content up to 6 lines and then scrolls inside.
-  - The tool row has the photo attachment →~HYPER-11 and voice mode →=HYPER-12 icons close together at its left and a small send button at its right end. They are icons, not text buttons, and keep their accessible names. Stop takes the send button's place while a turn runs.
+  - The tool row has the photo attachment →~HYPER-11 and voice mode →=HYPER-12 icons close together at its left and a small send button at its right end, with Stop beside it. They are icons, not text buttons, and keep their accessible names. Stop is dimmed while no turn works. Send stays usable while a turn or a run works →=ARCH-13.
   - No tool appears, disappears or moves with state. State is shown in place: voice mode on is emphasized and a send with nothing to send is dimmed.
   - The middle of the tool row shows voice mode's status and the reason a tool is disabled, in one line that adds no height. Pressing the status cancels a pending voice message or interrupts the reading.
   - The text field has no visible label. Its placeholder and its accessible name say what it is for.
@@ -190,6 +191,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r10 261223 HYPER-2✎ HYPER-10✎ HYPER-23✎ Hand-over not sent to a locked room because a queued message would act without the result → not sent because the owner steers working work in the room. Usage shown or unknown → a percentage with its time, or the reason in words. Stop takes the send button's place → Stop beside send, send usable while a turn or a run works.
 - r9 261223 HYPER-5✎ HYPER-6✎ Control address and public preview channel on one server unstated → both work at the same time on port 443, the public channel never on an address of the private network. A connection failing on a port in use showed the firewall notice → says the port is in use and names who holds it, never the firewall.
 - r8 261223 HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ Lobby is one coordinator session → the current conversation, one session each; the owner starts a new one from the header and the earlier one stays saved. How long an earlier lobby conversation is kept is open. A warning tone only → also a positive tone. Sign-in state is told apart by colour, weight and shape.
 - r7 261223 HYPER-8✎ HYPER-10✎ HYPER-15✎ HYPER-16✎ HYPER-19✎ HYPER-21✎ HYPER-23+ First run's end screen unstated → only the owner steps still open. Touch targets 44 px → 36 CSS px. Reading sizes unstated → 14 CSS px body following the device's text size. Colour and typeface tokens → also sizes, within a range. Upgrade by asking → also by an update button, moving to prod unasked when every addition is kept. One rounded input box with a tool row.
