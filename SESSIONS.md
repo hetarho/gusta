@@ -101,6 +101,7 @@ gusta-kind: sessions
 - 261223 decided T103: 배포판 gh가 2.45·2.46일 때 → 에이전트 지시문이 GitHub 공식 저장소를 쓰게 한다 (alt: 시스템 패키지 그대로). 이유: GitHub 설치 문서(cli/cli docs/install_linux.md, 2026-12-23)가 Debian·Ubuntu 커뮤니티 2.45·2.46은 동작하지 않는다고 적었다
 - 261223 decided ARCH-21 T105: 미리보기 프록시 실행 파일을 두는 곳·빌드 시점·대상·권한 → 이 저장소의 GitHub release 자산, 고정 파일이 바뀐 push와 수동 실행, linux x64·arm64, 저장소 기본 토큰의 release 쓰기 권한만 (alt: 별도 npm 패키지 / x64만). 이유: 새 비밀 값과 새 배포 경로가 없고, release 태그는 기존 CI·배포 workflow를 시작하지 않는다
 - 261223 decided ARCH-21 T104 T105: 프록시 버전·SHA-256을 적는 자리 → src/hyper-proxy-artifact.json 한 파일(버전·Go·release 태그·구조별 SHA-256). 같은 release가 이미 있으면 workflow는 올리지 않고 SHA-256만 대조한다 (alt: 버전 파일과 해시 파일을 나눔). 이유: SHA-256 기록이 값 두 개만 바꾸는 커밋이 되고, 그 커밋이 workflow를 다시 돌려도 재현성 검사로만 끝난다
+- 261223 decided HYPER-8 T106: 첫 실행 끝 화면의 남은 할 일을 만드는 방법 → 설치 단계는 설치한 것만 보이고, 끝 목록은 그 시점의 점검(gusta hyper doctor와 같은 판정)에서 만든다. containers 행은 상태 owner-only를 유지하고 '아직 때가 아님' 표시를 단다 (alt: 에이전트 지시문만 고침 / 점검에 네 번째 상태 추가). 이유: 에이전트 글에 기대지 않고, 점검의 세 상태 계약을 바꾸지 않는다
 
 ## log
 - 261223 gusta-update-ssot HYPER ARCH start
