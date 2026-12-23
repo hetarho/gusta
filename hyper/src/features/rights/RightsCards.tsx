@@ -59,9 +59,9 @@ function Card({ lang, request, online, answer }: {
 }
 
 /** Every request the server keeps that the owner was asked about, newest last. */
-export function RightsCards({ lang, requests, waited, online, answer }: {
-  lang: Language; requests: RightsRequest[]; waited: readonly string[]; online: boolean; answer: AnswerRights;
+export function RightsCards({ lang, requests, online, answer }: {
+  lang: Language; requests: RightsRequest[]; online: boolean; answer: AnswerRights;
 }) {
-  return requests.filter((request) => !automatic(request, waited)).map((request) =>
+  return requests.filter((request) => !automatic(request)).map((request) =>
     <Card key={request.id} lang={lang} request={request} online={online} answer={answer} />);
 }

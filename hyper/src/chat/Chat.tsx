@@ -84,8 +84,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
             </div>
           </section>
         )}
-        {view.id && rights && <RightsCards lang={lang} requests={rights.requests} waited={state.rightsWaited[view.id] ?? []}
-          online={state.connection === 'online'} answer={store.answerRights} />}
+        {rights && <RightsCards lang={lang} requests={rights.requests} online={state.connection === 'online'}
+          answer={store.answerRights} />}
       </div>
       <motion.div layout={!reduceMotion} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
         {locked ? (

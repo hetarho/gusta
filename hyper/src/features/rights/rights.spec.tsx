@@ -17,7 +17,7 @@ let server: { requests: object[]; always: string[] };
 let app: Awaited<ReturnType<typeof open>>;
 
 // The harness answers no DELETE, so this spec mounts the client itself.
-async function open({ failing = false, storage }: { failing?: boolean; storage?: Map<string, string> } = {}) {
+async function open({ failing = false } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
@@ -37,7 +37,7 @@ async function open({ failing = false, storage }: { failing?: boolean; storage?:
   const store = createStore({
     get: get as Transport['get'], post: post as Transport['post'], del: del as Transport['del'],
     events: (_streams, _after, onEvent, onState) => { deliver = onEvent; connection = onState; onState('online'); return () => {}; },
-  }, storage && { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); } });
+  });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -73,7 +73,7 @@ afterEach(async () => {
 });
 
 const actions = ['Allow once', 'Always allow this kind for this project', 'Refuse'];
-const answered = (state: string, extra: object = {}) => ({ ...request, state, ...extra });
+const answered = (state: string, extra: object = {}) => ({ ...request, state, answer: 'once', ...extra });
 
 it('shows a waiting request with its kind and reason as text, above the composer', async () => {
   app = await open();
@@ -129,26 +129,18 @@ it('keeps every answered request the server retains, newest last', async () => {
 });
 
 it('shows no card for a request the server allowed by itself', async () => {
-  server = { requests: [answered('done', { answer: 'always', result: 'Ready.' })], always: ['system-package'] };
+  server = { requests: [answered('done', { answer: null, result: 'Ready.' })], always: ['system-package'] };
   app = await open();
   expect(app.cards()).toEqual([]);
-  const later = answered('allowed', { id: 'r2', answer: 'always' });
+  const later = answered('allowed', { id: 'r2', answer: null });
   server = { requests: [...server.requests, later], always: ['system-package'] };
   await app.emit(later);
   expect(app.cards()).toEqual([]);
 });
 
-it('keeps the outcome of a request the owner always allowed, also after the page is opened again', async () => {
-  const storage = new Map<string, string>();
-  app = await open({ storage });
-  await app.click('Always allow this kind for this project');
-  server = { requests: [answered('allowed', { answer: 'always' })], always: ['system-package'] };
-  await app.emit(server.requests[0]);
-  expect(app.cards()).toHaveLength(1);
-  await app.unmount();
-
+it('shows the outcome of a request the owner always allowed on another device', async () => {
   server = { requests: [answered('done', { answer: 'always', result: 'Ready.' })], always: ['system-package'] };
-  app = await open({ storage });
+  app = await open();
   expect(app.cards()[0].textContent).toContain('Ready.');
 });
 

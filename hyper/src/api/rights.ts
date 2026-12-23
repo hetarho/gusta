@@ -10,7 +10,7 @@ export type RightsRequest = {
   reason: string;
   at: string;
   state: RightsState;
-  /** null while the request waits. */
+  /** What the owner answered: null while the request waits and on an automatic approval. */
   answer: RightsAnswer | null;
   /** What the owner said with a refusal. */
   words: string;
@@ -52,12 +52,8 @@ export function applyRightsChange(requests: RightsRequest[], change: RightsReque
   return oldestFirst([...requests.filter(({ id }) => id !== change.id), change]);
 }
 
-/**
- * A request the server allowed by itself, which gets no card (HYPER-18). The server marks it `always`, as it
- * marks the owner's own "always", so only a request that was seen waiting is known to be the owner's.
- */
-export const automatic = ({ id, state, answer }: RightsRequest, waited: readonly string[]) =>
-  state !== 'waiting' && answer === 'always' && !waited.includes(id);
+/** A request the server allowed by itself, which gets no card (HYPER-18): it never had an answer of the owner. */
+export const automatic = ({ state, answer }: RightsRequest) => state !== 'waiting' && answer === null;
 
 export const rightsPath = (template: string, values: Record<string, string>) =>
   template.replace(/:(\w+)/g, (match, name) => name in values ? encodeURIComponent(values[name]) : match);
