@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r9 | Development and verification rules for the GUSTA kit.
+> r10 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -98,16 +98,18 @@ gusta-first: [1, 3, 5]
   - Theme values and screen definitions are read from the owner's folder →=ARCH-19 and need no build.
 - ARCH-18 [o] Administrator rights belong to the lobby session alone.
   - The hyper server and the lobby session run as the service user, which may use administrator rights without a password.
-  - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files, the owner's folder or another project's folder. ← text inside a project and requests from the public must not reach administrator rights
+  - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files or the owner's folder. ← text inside a project and requests from the public must not reach administrator rights
   - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
-  - A project session reaches the server only through the rights request →=HYPER-18. The server never runs text from a request as a command.
+  - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
   - Both users use the same account profile folders →=ARCH-16. Nothing else is shared between them.
+  - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
   - Containers for a project run rootless under the second user. The second user never joins a group that controls a system-wide container daemon. ← that group equals administrator rights
 - ARCH-19 [o] The hyper orchestrator runs two instances of the control plane, prod and dev, and keeps the owner's additions outside the package.
   - prod serves the owner. dev serves a change being checked: changed theme values or screen definitions, or a new GUSTA version with the owner's additions migrated onto it.
   - dev listens on its own port on the same address and host names and shares prod's paired devices. It shows the same rooms and history and never starts or continues a session. ← two instances must not drive one session
   - The owner's folder holds theme values, screen definitions and one list of the owner's additions. Each entry of the list names the addition, its purpose, its files and the catalog version it was written for.
-  - The owner's folder is a Git repository on the server. prod reads one commit of it and dev reads the working tree. Promotion moves prod to dev's commit and keeps the previous commit as the return point.
+  - The owner's folder is a Git repository on the server. For theme values, screen definitions and the list of additions, prod reads one commit and dev reads the working tree. Promotion moves prod to dev's commit and keeps the previous commit as the return point.
+  - Memory and procedures →=ARCH-20 are read from the working tree by both instances and stay outside promotion and return.
   - A GUSTA upgrade installs the new version beside the running one. dev runs it first. prod keeps the running version until promotion.
   - After a promotion prod must pass its start check within a set time. Failing that, it returns to the previous version and commit by itself and tells the owner in the lobby. ← the phone is the only way in
   - The package never writes into the owner's folder outside a migration, and an upgrade never overwrites it.
@@ -125,6 +127,7 @@ gusta-first: [1, 3, 5]
   - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r10 261223 ARCH-18✎ ARCH-19✎ Server reached through the rights request only → through a project channel for rights requests, previews and account events. No access to another project's folder → not required. Git host credentials unplaced → the second user's alone. prod reads one commit of the whole folder → of theme, screens and the additions list; memory and procedures stay outside.
 - r9 261223 ARCH-1✎ ARCH-16✎ ARCH-17✎ ARCH-18+ ARCH-19+ ARCH-20+ ARCH-21+ Android Chrome → Android and desktop Chrome. Owner's user services → a dedicated service user's, set up with Tailscale and Cloudflare. Accounts for two tools, sign-in command printed → every tool, signed in from the terminal screen and the web client. Web client gains bundled typefaces and screen definitions.
 - r8 261222 ARCH-1✎ Hyper orchestrator host baseline: unresolved → Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1, Git 2.53.0.
 - r7 261222 ARCH-2✎ ARCH-5✎ ARCH-17✎ Shared Chat view without a build step → separate React web client in `hyper/`, built with Vite, Tailwind CSS and Motion. No web client folder → `hyper/` package. Verification gains the client check.

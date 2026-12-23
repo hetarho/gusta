@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 9 | 9 | - | 0 |
-| HYPER | 4 | 4 | - | 0 |
+| ARCH | 10 | 9 | ARCH-18✎ ARCH-19✎ | 0 |
+| HYPER | 5 | 4 | HYPER-4✎ HYPER-7✎ HYPER-21✎ | 0 |
 
 ## review
 | id | st |
@@ -104,3 +104,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T051
 - gusta-implement-task T052
+- gusta-create-task ARCH HYPER
