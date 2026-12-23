@@ -53,10 +53,10 @@ gusta-registered: true
 | T089 | Check a change on dev, then keep, drop or undo it | HYPER ARCH | T088 | todo |
 | T090 | Upgrade: show the version, install the new one beside the running one and check it on dev | HYPER ARCH | T089 | todo |
 | T091 | Upgrade: migrate the owner's additions one by one and report each | HYPER ARCH | T090 | todo |
-| T092 | Lobby skill: the owner's screens, checking on dev, additions and upgrades | HYPER ARCH | T072 T089 T091 | todo |
+| T092 | Lobby skill: the owner's screens, checking on dev, additions and upgrades | HYPER ARCH | T072 | todo |
 | T093 | The administrator's memory and procedures: store, command and routes | ARCH HYPER | T085 | todo |
 | T095 | Lobby skill: memory, procedures and proposals for its own screens | HYPER ARCH | T092 T093 | todo |
-| T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T095 | todo |
+| T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T091 T095 | todo |
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 | T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
 
