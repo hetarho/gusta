@@ -39,3 +39,11 @@ it('names font families in the theme file only', () => {
   const matches = files.filter((file) => /font-family|fontFamily|\bfont-\[/.test(readFileSync(new URL(file, root), 'utf8')));
   expect(matches).toEqual([]);
 });
+
+it('keeps the owner screen renderer away from the store, the transport and stated colours', () => {
+  const root = new URL('./owner/', import.meta.url);
+  const files = readdirSync(root).filter((file) => /\.tsx?$/.test(file) && !/\.spec\./.test(file));
+  expect(files).not.toEqual([]);
+  const forbidden = /from '\.\.\/(?:app|api)\/|\b(?:fetch|EventSource|XMLHttpRequest|sendBeacon)\b|#[\da-f]{3,8}\b|\brgb\(|\bstyle=/i;
+  expect(files.filter((file) => forbidden.test(readFileSync(new URL(file, root), 'utf8')))).toEqual([]);
+});
