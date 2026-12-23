@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-projsess
-> mode:autopilot | host:srv2298706 | from:2026-12-23T15:42:33.260Z | to:2026-12-23T15:44:29.842Z | push:-
+> mode:autopilot | host:srv2298706 | from:2026-12-23T15:42:33.260Z | to:- | push:-
 
 ## done
 - session -: cancelled (stop-file) · claude[default] (151291925e49)
