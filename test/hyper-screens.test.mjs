@@ -155,6 +155,22 @@ test('each fault keeps its whole place', () => {
   assert.deepEqual(found(definition => { for (const name of names) definition.actions[name] = { request: 'Go', route: '/api' } }), names.map(name => ['property', 'route', `/actions/${name}/route`]))
 })
 
+test('two long names with a script block are told apart by their place', () => {
+  const names = ['a', 'b'].map(end => `<script>${'x'.repeat(130)}${end}`)
+  const places = found(definition => { for (const name of names) definition.data[name] = 1 }).map(([kind, , where]) => [kind, where])
+  assert.deepEqual(places.sort(), names.map(name => ['text', `/data/${name}`]))
+})
+
+test('the size of deeply nested data is measured, not guessed', () => {
+  const nested = depth => JSON.parse('{"a":'.repeat(depth) + '1' + '}'.repeat(depth))
+  const deep = extra => ({ format: 1, catalog: 1, id: 'deep', title: 'é"', data: { deep: nested(5000), pad: 'x'.repeat(extra) }, parts: [{ id: 'root', part: 'divider' }] })
+  assert.deepEqual(validateDefinition(deep(0)), { ok: true, missing: [] })
+  // 6 bytes a level and the 1, in place of the 0 that stands for them.
+  const room = SCREEN.maxBytes - Buffer.byteLength(JSON.stringify({ ...deep(0), data: { deep: 0, pad: '' } })) - 5000 * 6
+  assert.equal(validateDefinition(deep(room)).ok, true)
+  assert.deepEqual(validateDefinition(deep(room + 1)).missing.map(({ name }) => name), ['maxBytes'])
+})
+
 test('the parts form one tree within the limits', () => {
   const chain = length => Array.from({ length }, (_, at) => ({ id: at ? `p${at}` : 'root', part: 'column', children: at < length - 1 ? [`p${at + 1}`] : [] }))
   const wide = length => [{ id: 'root', part: 'column', children: Array.from({ length: length - 1 }, (_, at) => `p${at}`) }, ...Array.from({ length: length - 1 }, (_, at) => ({ id: `p${at}`, part: 'divider' }))]
@@ -187,14 +203,16 @@ test('the catalog holds the tokens, defaults and typefaces of the client\'s them
   const block = theme.match(/@theme \{([^}]*)\}/)[1]
   const tokens = [...block.matchAll(/--((?:color|font)-[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
   assert.ok(tokens.length)
+  // The contrast check knows this one see-through surface besides the tokens.
+  assert.deepEqual(theme.match(/\bbg-[\w-]+\/\d+/g), ['bg-canvas/80'])
   assert.deepEqual(CATALOG.themeTokens.map(token => [token.name, token.default]), tokens)
   assert.deepEqual(validateTheme(Object.fromEntries(tokens)), { ok: true, errors: [], warnings: [] })
 })
 
 test('theme values are the client\'s tokens with a colour or a known typeface stack', () => {
   assert.deepEqual(validateTheme({}), { ok: true, errors: [], warnings: [] })
-  for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)', 'rgb(12.5 50 100 / 0.5)', 'rgb(255.0 .5 0 / 1.0)']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
-  for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 255.5 / 1)', 'rgb(1. 2 3 / 1)', 'rgb(1 2 3 / 1.1)', 'rgb(1 2 3 / 2)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
+  for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)', 'rgb(12.5 50 100 / 0.5)', 'rgb(255.0 .5 0 / 1.0)', 'rgb(100% 0% 0% / 50%)', 'RGB(255 0 0 / 0.5)', '#ABCDEF']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
+  for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 255.5 / 1)', 'rgb(1. 2 3 / 1)', 'rgb(1 2 3 / 1.1)', 'rgb(1 2 3 / 2)', 'rgb(101% 0% 0% / 1)', 'rgb(1 2 3 / 101%)', 'rgb(1 2 3 / %)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
   for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif', "'Pretendard Variable', cursive", 'fantasy']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
   for (const stack of ['', 'Papyrus', '"SF Mono', "'SF Mono", `'SF Mono"`, "'Papyrus'", 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
   for (const token of ['text-body', '--color-ink', 'color-new', '__proto__']) {
@@ -211,8 +229,7 @@ test('text that is hard to read passes with a warning', () => {
   assert.deepEqual(pairs({ 'color-accent': '#767676', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), [])
   assert.deepEqual(pairs({ 'color-accent': '#777', 'color-on-accent': '#fff' }).filter(pair => pair.startsWith('color-on-accent')), ['color-on-accent on color-accent'])
   // A see-through canvas is laid over black once: #444 on it is about 2.47:1.
-  assert.ok(pairs({ 'color-canvas': '#ffffff80', 'color-ink': '#444' }).includes('color-ink on color-canvas'))
-  const [canvas] = validateTheme({ 'color-canvas': '#ffffff80', 'color-ink': '#444' }).warnings
+  const canvas = validateTheme({ 'color-canvas': '#ffffff80', 'color-muted': '#444' }).warnings.find(({ text, surface }) => text === 'color-muted' && surface === 'color-canvas')
   assert.equal(canvas.contrast.toFixed(2), '2.47')
   // A see-through surface is judged on what lies under it: raised on the panel, and a message on the panel.
   const raised = validateTheme({ 'color-canvas': '#000', 'color-panel': '#fff', 'color-raised': '#00000080', 'color-ink': '#757575' }).warnings
@@ -223,6 +240,14 @@ test('text that is hard to read passes with a warning', () => {
   const white = Object.fromEntries(['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, '#fff']))
   const chip = validateTheme({ ...glass, ...white, 'color-on-accent': '#000' }).warnings.find(({ text, surface }) => text === 'color-ink' && surface === 'color-raised')
   assert.ok(chip.contrast <= 4.15, String(chip.contrast))
+  // Percentages and capitals weigh the same as the plain numbers.
+  assert.deepEqual(validateTheme({ 'color-ink': 'RGB(20% 20% 20% / 50%)' }).warnings, validateTheme({ 'color-ink': 'rgb(51 51 51 / 0.5)' }).warnings)
+  // The button on an attached image: 80% of a white canvas over a black image is #ccc. Only ink is drawn there.
+  const grey = Object.fromEntries(['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, '#757575']))
+  const onImage = validateTheme({ 'color-canvas': '#fff', 'color-panel': '#000', 'color-raised': '#000', ...grey, 'color-on-accent': '#000' }).warnings
+  assert.deepEqual(onImage.map(({ text, surface, contrast }) => [text, surface, contrast.toFixed(2)]), [['color-ink', 'color-canvas', '2.87']])
+  // No image at either end is the worst here: a grey one matches the text.
+  assert.equal(validateTheme({ 'color-canvas': 'rgb(0 0 0 / 0)', 'color-panel': '#000', 'color-raised': '#000', 'color-ink': '#808080' }).warnings[0].contrast.toFixed(2), '1.00')
   // Nearly see-through text is as dark as its surface.
   assert.equal(pairs({ 'color-ink': 'rgb(255 255 255 / 0.1)' }).length, 3)
 })
@@ -244,6 +269,8 @@ test('gusta hyper screens check prints ok or the missing list per file and exits
 
   const bad = await file('bad.json', changed((_, part) => { part('line').part = 'chart' }))
   const badTheme = await file('bad-theme.json', { format: 2, values: { 'color-new': '#000' } })
+  const mixed = await run('check', await file('mixed.json', { ...screen(), values: {} }), await file('titled.json', { format: 1, title: 'Night', values: {} }))
+  assert.match(mixed.stdout, /^refused {2}mixed\.json\n {2}- property "values" at \/values: .*\nrefused {2}titled\.json\n {2}- property "title" at \/title: .*\n$/)
   const refused = await run('check', bad, good, badTheme, await file('broken.json', '{'), 'absent.json')
   assert.equal(refused.code, 1)
   assert.match(refused.stdout, /^refused {2}bad\.json\n {2}- part "chart" at \/parts\/2\/part: expected one of: column, .*\nok {2}good\.json\nrefused {2}bad-theme\.json\n {2}- format "2" at \/format: .*\n {2}- token "color-new" at \/values\/color-new: .*\nrefused {2}broken\.json\n {2}- file "JSON": .*\nrefused {2}absent\.json\n {2}- file "ENOENT": .*\n$/)

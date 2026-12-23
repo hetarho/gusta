@@ -84,16 +84,32 @@ function checkStrings(definition, add) {
       if (block.test(value)) add('text', value, where, 'text without a script or style block')
     } else if (value !== null && typeof value === 'object') {
       for (const [key, inner] of Object.entries(value)) {
-        if (block.test(key)) add('text', key, where, 'a name without a script or style block')
+        if (block.test(key)) add('text', key, where + segment(key), 'a name without a script or style block')
         open.push([inner, where + segment(key)])
       }
     }
   }
 }
 
-function jsonBytes(value) {
-  try { return Buffer.byteLength(JSON.stringify(value)) }
-  catch { return Infinity } // Nested too deep to write.
+// Whether the value takes more than `max` bytes as JSON without spaces. Iterative for the same reason.
+function exceedsBytes(value, max) {
+  const open = [value]
+  let bytes = 0
+  while (open.length && bytes <= max) {
+    const next = open.pop()
+    if (next === null || typeof next !== 'object') {
+      bytes += Buffer.byteLength(JSON.stringify(next) ?? 'null')
+      continue
+    }
+    const isList = Array.isArray(next)
+    const keys = isList ? [] : Object.keys(next).filter(key => next[key] !== undefined)
+    const count = isList ? next.length : keys.length
+    bytes += 2 + Math.max(0, count - 1) // The brackets and the commas.
+    if (bytes > max) break
+    for (const key of keys) bytes += Buffer.byteLength(JSON.stringify(key)) + 1
+    for (let at = 0; at < count; at++) open.push(next[isList ? at : keys[at]])
+  }
+  return bytes > max
 }
 
 /** @returns {{ok: boolean, missing: Missing[]}} */
@@ -105,7 +121,7 @@ export function validateDefinition(definition, catalog = CATALOG) {
     add('format', definition, '', 'a JSON object')
     return done()
   }
-  if (jsonBytes(definition) > limits.maxBytes) {
+  if (exceedsBytes(definition, limits.maxBytes)) {
     add('limit', 'maxBytes', '', `at most ${limits.maxBytes} bytes`)
     return done()
   }
@@ -311,9 +327,12 @@ function parseColor(value) {
     const digits = hex[1] ? hex[1].replace(/./g, '$&$&') : hex[2]
     return [...[0, 2, 4].map(at => parseInt(digits.slice(at, at + 2), 16)), hex[3] ? parseInt(hex[3], 16) / 255 : 1]
   }
-  const number = String.raw`(\d+(?:\.\d+)?|\.\d+)`
-  const parts = value.match(new RegExp(`^rgb\\( *${number} +${number} +${number} */ *${number} *\\)$`))?.slice(1).map(Number)
-  return parts && parts.slice(0, 3).every(channel => channel <= 255) && parts[3] <= 1 ? parts : null
+  const number = String.raw`((?:\d+(?:\.\d+)?|\.\d+)%?)`
+  const parts = value.match(new RegExp(`^rgb\\( *${number} +${number} +${number} */ *${number} *\\)$`, 'i'))?.slice(1)
+  if (!parts) return null
+  const full = [255, 255, 255, 1] // What 100% stands for.
+  const color = parts.map((part, at) => part.endsWith('%') ? parseFloat(part) * full[at] / 100 : Number(part))
+  return color.every((channel, at) => channel <= full[at]) ? color : null
 }
 
 const isTypeface = (value, families) => typeof value === 'string' && value.split(',').every(name => {
@@ -345,10 +364,18 @@ function grounds(colors) {
   return [...all, ...all.map(ground => lay('color-accent', ground))]
 }
 
+// The button that removes an attached image is ink text on 80% of the canvas (hyper/src/theme.css), over an image of
+// any colour. The greys reach every brightness an image can have.
+function imageGrounds(colors) {
+  const [r, g, b, alpha] = colors['color-canvas']
+  return Array.from({ length: 256 }, (_, grey) => ({ top: 'color-canvas', color: over([r, g, b, alpha * 0.8], [grey, grey, grey]) }))
+}
+
 function contrastWarnings(values, catalog) {
   const colors = Object.fromEntries(catalog.themeTokens.filter(({ type }) => type === 'color')
     .map(token => [token.name, parseColor(Object.hasOwn(values, token.name) ? values[token.name] : token.default)]))
   const all = grounds(colors)
+  const inkGrounds = [...all, ...imageGrounds(colors)]
   const contrastOn = (text, ground) => {
     const [low, high] = [luminance(ground), luminance(over(text, ground))].sort((a, b) => a - b)
     return (high + 0.05) / (low + 0.05)
@@ -356,7 +383,7 @@ function contrastWarnings(values, catalog) {
   return catalog.contrast.flatMap(({ text, on }) => text.flatMap(name => on.map(surface => ({
     text: name,
     surface,
-    contrast: Math.min(...all.filter(({ top }) => top === surface).map(({ color }) => contrastOn(colors[name], color))), // The worst place decides.
+    contrast: Math.min(...(name === 'color-ink' ? inkGrounds : all).filter(({ top }) => top === surface).map(({ color }) => contrastOn(colors[name], color))), // The worst place decides.
   })))).filter(({ contrast }) => contrast < MIN_CONTRAST)
 }
 
@@ -402,6 +429,12 @@ export function parseScreenFile(bytes) {
   return { missing }
 }
 
+// A theme file has `values`. A definition that has them by mistake is still told by its own fields.
+function isThemeFile(document) {
+  if (!isObject(document) || !Object.hasOwn(document, 'values') || Object.hasOwn(document, 'parts')) return false
+  return ['catalog', 'id', 'title', 'data', 'actions'].filter(key => Object.hasOwn(document, key)).length < 2
+}
+
 async function checkFile(file) {
   const chunks = []
   // `end` is inclusive: one byte over the limit is enough to refuse.
@@ -412,7 +445,7 @@ async function checkFile(file) {
   }
   const { document, missing } = parseScreenFile(Buffer.concat(chunks))
   if (missing) return { missing }
-  return isObject(document) && Object.hasOwn(document, 'values') ? validateThemeFile(document) : validateDefinition(document)
+  return isThemeFile(document) ? validateThemeFile(document) : validateDefinition(document)
 }
 
 export async function screensCLI(_command, [step, ...args], { stdout = process.stdout } = {}) {
