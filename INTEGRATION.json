@@ -162,10 +162,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-proxyget-837dd544",
-      "head": "0728798c380a356bf1c46c81bbc6a94742728ad2",
+      "head": "2847f2a7cb709113d317d2e832944fdfaf7cc724",
       "land": "main",
       "status": "working",
-      "at": "2026-12-23T08:27:26.491Z",
+      "at": "2026-12-23T08:28:55.371Z",
       "agentChecks": [],
       "verificationCommands": []
     }
