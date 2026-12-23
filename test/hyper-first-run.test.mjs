@@ -4,16 +4,20 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
-import { FIRST_RUN_STEPS, INSTALL, chooseInTerminal, firstRunCLI } from '../src/hyper-first-run.mjs'
+import { FIRST_RUN, FIRST_RUN_STEPS, GIT_HOST, chooseInTerminal, firstRunCLI } from '../src/hyper-first-run.mjs'
+import { INSTALL } from '../src/hyper-prepare.mjs'
 import { HYPER_USERS } from '../src/hyper-users.mjs'
+import { vibeSettings } from '../src/settings.mjs'
 
-const ORDER = ['Check the server', 'Create the users', 'Install an agent tool', 'Sign in to the tool', 'Start the server', 'Pair a device']
+const ORDER = ['Check the server', 'Create the users', 'Install an agent tool', 'Sign in to the tool', 'Install what is missing', 'Join the private network', 'Sign in to the Git host', 'Sign in to other tools', 'Start the server', 'Pair a device']
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
+const backend = (BackendState, more) => ok(JSON.stringify({ BackendState, ...more }))
+const joined = backend('Running', { Self: { DNSName: 'box.tail-example.ts.net.' } })
 const no = (stderr = '') => ({ code: 1, stdout: '', stderr })
 
 // A server that remembers what the run did to it. No command runs, and only the global settings of a temporary
 // folder reach the disk.
-async function server(t, { users = false, active = false, installed = [], signedIn = [], signs = true, missing = [], old = false, uid = 0, sudo = true, installs = true } = {}) {
+async function server(t, { users = false, active = false, installed = [], signedIn = [], signs = true, missing = [], stuck = [], old = false, network = [joined], serves = [ok('Available within your tailnet:')], gitReady = false, client = true, uid = 0, sudo = true, installs = true } = {}) {
   const config = await mkdtemp(path.join(tmpdir(), 'gusta-first-run-')), before = { config: process.env.XDG_CONFIG_HOME, code: process.exitCode }
   process.env.XDG_CONFIG_HOME = config
   process.exitCode = 0
@@ -23,13 +27,19 @@ async function server(t, { users = false, active = false, installed = [], signed
     process.exitCode = before.code
     await rm(config, { recursive: true, force: true })
   })
-  const state = { users, active, installed: new Set(installed), signedIn: new Set(signedIn) }
+  const state = { users, active, installed: new Set(installed), signedIn: new Set(signedIn), gitReady }
   const commands = [], events = [], writes = [], asked = []
   let text = '', clock = 0
   const call = async (command, args, options) => {
     commands.push([command, ...args].join(' '))
     if (command === 'sudo' && args[1] === 'true') return sudo ? ok() : no('a password is required')
+    if ([command, ...args].includes('tailscale')) {
+      if (!args.includes('serve')) return network.length > 1 ? network.shift() : network[0]
+      events.push(['https', args.at(-1)])
+      return serves.length > 1 ? serves.shift() : serves[0]
+    }
     if (command === 'runuser' || command === 'sudo') return call(...unwrap(args), options)
+    if (command === 'gh') { events.push(['gh', args.join(' ')]); return client ? ok() : no('gh: command not found') }
     const last = args.at(-1), project = last?.endsWith('-work')
     if (command === 'getent') return state.users ? ok(project ? 'gusta-work:x:991:991::/home/gusta-work:/bin/bash' : 'gusta:x:990:990::/home/gusta:/bin/bash') : no()
     if (command === 'stat') return !state.users ? no() : ok(args[1].endsWith('%n') ? args.slice(2).map(file => `${file === '/home/gusta' ? 990 : 0} 41ed ${file}`).join('\n') : '0 41ed')
@@ -48,9 +58,23 @@ async function server(t, { users = false, active = false, installed = [], signed
   const deps = {
     uid, call, language: 'en', platform: 'linux', home: '/home/owner', env: { PATH: '/bin', XDG_STATE_HOME: '/state' },
     output: { write: chunk => { text += chunk } },
-    now: () => clock, sleep: async ms => { clock += ms },
+    now: () => clock, sleep: async ms => { clock += ms; events.push(['wait', ms]) },
     load: async () => ({ projectLauncher() {} }),
-    choose: async (question, options) => { asked.push([question, options]); return deps.answer ?? 1 },
+    choose: async (question, options) => {
+      asked.push([question, options]) 
+      const [, answer] = Object.entries(deps.answers).find(([part]) => question.includes(part)) ?? []
+      return Array.isArray(answer) ? answer.shift() : answer ?? 0
+    },
+    // Codex, no other tool, and no Git host sign-in.
+    answers: { 'Which agent tool': 1, 'Sign in to GitHub': 1, 'Owner: sign in to the Git host': 1 },
+    // The agent installs what the check misses.
+    prepare: async ({ tool, missing: ids, emit }) => {
+      events.push(['prepare', tool, ids])
+      emit('Running a command')
+      missing = missing.filter(id => stuck.includes(id))
+      for (const id of ids) if (id.startsWith('agent-')) state.installed.add(id.slice(6))
+      return { ok: true, report: 'Installed.' }
+    },
     // What runs in the terminal as the service user is this same program.
     inTerminal: async (command, args, { cwd } = {}) => {
       events.push(['terminal', command, args.slice(args.indexOf('--') + 1).join(' '), cwd])
@@ -62,10 +86,19 @@ async function server(t, { users = false, active = false, installed = [], signed
     ensureUsers: async () => { events.push(['users']); state.users = true; return { ran: ['useradd'] } },
     inspect: async ({ deps: { root } }) => {
       events.push(['inspect', root])
-      return [{ id: 'node', status: 'ready', next: 'Node.js is ready.' }, ...missing.map(id => ({ id, status: 'missing', next: `Install ${id}.` })), { id: 'git-auth', status: 'owner-only', next: 'Owner: sign in to the Git host.' }]
+      return [{ id: 'node', status: 'ready', next: 'Node.js is ready.' }, ...missing.map(id => ({ id, status: 'missing', next: `Install ${id}.` })), ...[...state.installed].map(tool => ({ id: `agent-${tool}`, status: 'ready', next: `${tool} is installed.` })), state.gitReady ? { id: 'git-auth', status: 'ready', next: 'Ready.' } : { id: 'git-auth', status: 'owner-only', next: 'Owner: sign in to the Git host.' }]
     },
     catalog: async () => ({ tools: ['claude', 'codex', 'agy'].map(tool => ({ tool, installed: state.installed.has(tool), loggedIn: state.signedIn.has(tool) })) }),
-    signIn: async request => { events.push(['sign-in', request.tool, request.label]); if (signs) state.signedIn.add(request.tool); return signs },
+    signIn: async request => {
+      if (request.command) {
+        events.push(['git-sign-in', request.command.argv.join(' ')])
+        state.gitReady = signs
+        return request.probe()
+      }
+      events.push(['sign-in', request.tool, request.label]); 
+      if (signs) state.signedIn.add(request.tool)
+      return signs
+    },
     callLocal: async () => { if (!state.active) throw Error('not running'); return { devices: [{}, {}] } },
     pairingCLI: async (command, _args, { write }) => { events.push([command]); write('Code: 123456\n') },
     fs: {
@@ -74,7 +107,7 @@ async function server(t, { users = false, active = false, installed = [], signed
       readFile: async file => { if (file.endsWith('server.json') ? state.active : old && file.endsWith('gusta-hyper.service')) return JSON.stringify({ control }); throw Object.assign(new Error('absent'), { code: 'ENOENT' }) },
     },
   }
-  return { deps, state, commands, events, writes, asked, config, text: () => text, clear: () => { text = ''; events.length = 0; commands.length = 0 }, names: () => events.map(([name]) => name).filter(name => name !== 'inspect') }
+  return { deps, state, commands, events, writes, asked, config, text: () => text, clear: () => { text = ''; events.length = 0; commands.length = 0 }, names: () => events.map(([name]) => name).filter(name => !['inspect', 'wait', 'gh'].includes(name)) }
 }
 // The command behind runuser or sudo and the variables they set.
 function unwrap(args) {
@@ -93,10 +126,12 @@ test('an unprepared server goes from root through every step to a pairing code',
   const [outer, ...rest] = s.text().split(/(?<=running · Create the users\n)/)
   const waiting = ORDER.map(title => `waiting · ${title}\n`).join('')
   assert.equal(outer, `${waiting}running · Check the server\ndone · Check the server\nrunning · Create the users\n`)
-  const steps = ORDER.map((title, at) => `running · ${title}\n${at === 2 ? `owner-only · ${title}\n` : ''}${at === 3 ? `owner-only · ${title}\n\nSign in to codex: open the link it shows and follow it.\n` : ''}done · ${title}${at === 2 ? ' (codex)' : ''}\n`)
-  assert.equal(rest.join(''), `${waiting}${steps.join('')}\nCode: 123456\n`)
-  assert.deepEqual(FIRST_RUN_STEPS.map(({ id }) => id), ['check', 'users', 'tool', 'sign-in', 'start', 'pair'])
-  assert.deepEqual(s.names(), ['users', 'terminal', 'install', 'sign-in', 'service', 'pair'])
+  const between = { 2: `owner-only · ${ORDER[2]}\n`, 3: `owner-only · ${ORDER[3]}\n\nSign in to codex: open the link it shows and follow it.\n`, 6: `owner-only · ${ORDER[6]}\n` }
+  const notes = { 2: ' (codex)', 5: ' (box.tail-example.ts.net)', 6: ' (skipped)' }
+  const steps = ORDER.map((title, at) => `running · ${title}\n${between[at] ?? ''}done · ${title}${notes[at] ?? ''}\n`)
+  assert.equal(rest.join(''), `${waiting}${steps.join('')}\nOwner: sign in to the Git host.\n\nCode: 123456\nOn your private network: https://box.tail-example.ts.net\n`)
+  assert.deepEqual(FIRST_RUN_STEPS.map(({ id }) => id), ['check', 'users', 'tool', 'sign-in', 'prepare', 'network', 'git-host', 'more-sign-ins', 'start', 'pair'])
+  assert.deepEqual(s.names(), ['users', 'terminal', 'install', 'sign-in', 'https', 'service', 'pair'])
   const [, program, line, cwd] = s.events.find(([name]) => name === 'terminal')
   assert.deepEqual([program, cwd], ['runuser', HYPER_USERS.root])
   assert.match(line, /\/opt\/gusta-hyper\/bin\/gusta hyper setup$/)
@@ -114,8 +149,8 @@ test('the install commands are the ones the exploration recorded', async () => {
 test('the service user creates nothing, and a signed-in tool skips the choice and the sign-in', async t => {
   const s = await server(t, { users: true, uid: 990, installed: ['agy'], signedIn: ['agy'] })
   await firstRunCLI('setup', [], s.deps)
-  assert.deepEqual(s.names(), ['service', 'pair'])
-  assert.deepEqual(s.asked, [])
+  assert.deepEqual(s.names(), ['https', 'service', 'pair'])
+  assert.deepEqual(s.asked.map(([question]) => question.slice(0, 17)), ['Sign in to GitHub'])
   assert.match(s.text(), /done · Install an agent tool \(agy\)[\s\S]*done · Sign in to the tool[\s\S]*Code: 123456/)
   // Programs come from the service user's own folders, also after a plain login.
   assert.match(s.deps.env.PATH, /^\/opt\/gusta-hyper\/bin:\/home\/gusta\/\.local\/bin:/)
@@ -136,10 +171,10 @@ test('a failed installation and a missing requirement stop the run with the reas
   await firstRunCLI('setup', [], broken.deps)
   assert.match(broken.text(), /failed · Install an agent tool\n\nnpm install [\s\S]*npm: command not found\nThe service user needs this program/)
   assert.deepEqual([broken.names(), process.exitCode], [[], 1])
-  const s = await server(t, { users: true, uid: 990, installed: ['claude'], signedIn: ['claude'], missing: ['containers'] })
+  const s = await server(t, { users: true, uid: 990, installed: ['claude'], signedIn: ['claude'], missing: ['containers'], stuck: ['containers'] })
   await firstRunCLI('setup', [], s.deps)
-  assert.match(s.text(), /done · Check the server \(1 to prepare\)[\s\S]*failed · Start the server\n\nmissing: containers — Install containers\.\n$/)
-  assert.deepEqual([s.names(), process.exitCode], [[], 1])
+  assert.match(s.text(), /done · Check the server \(1 to prepare\)[\s\S]*failed · Install what is missing\n\nInstalled\.\nmissing: containers — Install containers\.\n$/)
+  assert.deepEqual([s.names(), process.exitCode], [['prepare'], 1])
 })
 
 test('a running server shows its status and changes nothing', async t => {
@@ -164,13 +199,12 @@ test('without administrator rights the owner enters a password, or gets the comm
 
 test('an account that ran a server before is told and asked before anything changes', async t => {
   const s = await server(t, { uid: 1000, old: true })
-  s.deps.answer = 0
   await firstRunCLI('setup', [], s.deps)
   assert.match(s.asked[0][0], /dedicated user gusta[\s\S]*projects, devices and accounts again[\s\S]*Nothing is moved or deleted/)
   assert.deepEqual([s.names(), s.writes], [[], []])
-  s.deps.answer = 1
+  s.deps.answers['dedicated user'] = 1
   await firstRunCLI('setup', [], s.deps)
-  assert.deepEqual(s.names(), ['users', 'terminal', 'install', 'sign-in', 'service', 'pair'])
+  assert.deepEqual(s.names(), ['users', 'terminal', 'install', 'sign-in', 'https', 'service', 'pair'])
 })
 
 test('no step writes a credential', async t => {
@@ -195,12 +229,86 @@ test('the language of the owner reaches the service user', async t => {
 test('a terminal redraws the list in place, below what the owner was shown', async t => {
   const s = await server(t, { users: true, uid: 990, installed: ['claude'], signs: false })
   s.deps.output.isTTY = true
-  s.deps.answer = 0
+  s.deps.answers['Which agent tool'] = 0
   await firstRunCLI('setup', [], s.deps)
   const [before, after] = s.text().split('Sign in to claude: open the link it shows and follow it.\n')
-  assert.ok(before.includes('\x1b[6A\x1b[0J'))
+  assert.ok(before.includes('\x1b[10A\x1b[0J'))
   assert.ok(after.startsWith('done · Check the server\n'))
-  assert.ok(after.includes('failed · Sign in to the tool\nwaiting · Start the server\n'))
+  assert.ok(after.includes('failed · Sign in to the tool\nwaiting · Install what is missing\n'))
+})
+
+const link = 'https://login.tailscale.com/a/0123456789abcdef'
+const ready = { users: true, uid: 990, installed: ['claude'], signedIn: ['claude'], gitReady: true }
+
+test('the join waits for the owner without a model call, then HTTPS and the host name follow', async t => {
+  const waiting = backend('NeedsLogin', { AuthURL: link })
+  const off = no('Serve is not enabled on your tailnet. To enable, visit: https://login.tailscale.com/f/serve?node=x')
+  const s = await server(t, { ...ready, network: [backend('NeedsLogin'), backend('NeedsLogin'), ok(), waiting, waiting, waiting, joined], serves: [off, ok()] })
+  await firstRunCLI('setup', [], s.deps)
+  assert.equal(process.exitCode, 0)
+  assert.equal(s.text().split(link).length, 2, 'the link is shown once')
+  assert.match(s.text(), /owner-only · Join the private network\n\nOpen this link[^\n]*abcdef\n\nTurn on HTTPS[^\n]*\/f\/serve[^\n]*\ndone · Join the private network \(box\.tail-example\.ts\.net\)/)
+  assert.deepEqual([FIRST_RUN.pollMs, s.events.filter(([name]) => name === 'wait').slice(0, 4)], [3000, Array(4).fill(['wait', 3000])])
+  // No session of an agent tool: only the client's own commands ran while it waited.
+  assert.deepEqual(s.names(), ['https', 'https', 'service', 'pair'])
+  assert.ok(s.events.filter(([name]) => name === 'https').every(([, target]) => target === 'http://127.0.0.1:4600'))
+  assert.match(await readFile(path.join(s.config, 'gusta/SETTINGS.md'), 'utf8'), /hyper-hosts: box\.tail-example\.ts\.net/)
+  assert.match(s.text(), /Code: 123456\nOn your private network: https:\/\/box\.tail-example\.ts\.net\n$/)
+})
+
+test('a server its owner reaches another way keeps its network until the owner agrees', async t => {
+  const s = await server(t, ready), saved = () => readFile(path.join(s.config, 'gusta/SETTINGS.md'), 'utf8')
+  await vibeSettings({ global: true, set: ['hyper-hosts=box.example'] })
+  await firstRunCLI('setup', [], s.deps)
+  assert.match(s.asked[0][0], /already reached another way \(box\.example\)/)
+  assert.deepEqual(s.names(), ['service', 'pair'])
+  s.state.active = false
+  s.deps.answers['another way'] = 1
+  await firstRunCLI('setup', [], s.deps)
+  assert.match(await saved(), /hyper-hosts: box\.example,box\.tail-example\.ts\.net/)
+  await vibeSettings({ global: true, set: ['hyper-bind=10.0.0.5'] })
+  s.state.active = false
+  s.clear()
+  await firstRunCLI('setup', [], s.deps)
+  assert.deepEqual(s.names(), ['service', 'pair'])
+})
+
+test('the Git host sign-in runs as the project user, and the run goes on with or without it', async t => {
+  const signIn = 'sudo -n -H -u gusta-work -- gh auth login --hostname github.com --git-protocol https --web'
+  const s = await server(t, { ...ready, gitReady: false })
+  s.deps.answers['Sign in to GitHub'] = 0
+  await firstRunCLI('setup', [], s.deps)
+  assert.deepEqual(s.events.find(([name]) => name === 'git-sign-in'), ['git-sign-in', signIn])
+  assert.deepEqual(s.events.filter(([name]) => name === 'gh'), [['gh', '--version'], ['gh', GIT_HOST.useInGit.slice(1).join(' ')]])
+  const refused = await server(t, { ...ready, gitReady: false, signs: false })
+  refused.deps.answers['Sign in to GitHub'] = [0, 1]
+  await firstRunCLI('setup', [], refused.deps)
+  const without = await server(t, { ...ready, gitReady: false, client: false })
+  await firstRunCLI('setup', [], without.deps)
+  assert.deepEqual(without.asked[0][1], ['Check again', 'Skip for now'])
+  for (const run of [refused, without]) assert.match(run.text(), /done · Sign in to the Git host \(skipped\)[\s\S]*Owner: sign in to the Git host\.\n\nCode: 123456/)
+  // Nothing of the Git host ever runs as the service user.
+  for (const run of [s, refused, without]) {
+    const lines = run.commands.filter(line => /\bgh\b/.test(line) && !line.startsWith('gh ')) // unwrap() records the inner command too
+    assert.ok(lines.length && lines.every(line => line.startsWith('sudo -n -H -u gusta-work -- gh ')))
+    assert.equal(lines.length, run.commands.filter(line => line.startsWith('gh ')).length)
+    assert.equal(process.exitCode, 0)
+  }
+})
+
+test('another tool the owner asked for is installed by the agent and its sign-in is offered', async t => {
+  for (const [answer, signed] of [[0, true], [1, false]]) {
+    const s = await server(t, { users: true, uid: 990, gitReady: true, missing: ['git'] })
+    Object.assign(s.deps.answers, { 'Add another': [2, 0], 'Sign in to agy': answer })
+    await firstRunCLI('setup', [], s.deps)
+    assert.equal(process.exitCode, 0)
+    assert.deepEqual(s.asked[1][1], ['No, go on', 'Claude', 'Antigravity (agy)'])
+    assert.deepEqual(s.events.find(([name]) => name === 'prepare'), ['prepare', 'codex', ['git', 'agent-agy']])
+    assert.match(s.text(), /codex installs: git, agent-agy\n  · Running a command\ndone · Install what is missing/)
+    assert.match(s.text(), /owner-only · Sign in to other tools\n/)
+    assert.deepEqual(s.events.filter(([name]) => name === 'sign-in').map(([, tool]) => tool), signed ? ['codex', 'agy'] : ['codex'])
+    assert.equal(/not signed in: agy[\s\S]*sign-in agy\n/.test(s.text()), !signed)
+  }
 })
 
 test('a choice takes arrow keys or a digit and gives the terminal back', async () => {

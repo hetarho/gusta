@@ -11,19 +11,23 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { serverFile } from './hyper-contract.mjs'
 import { inspect } from './hyper-doctor.mjs'
+import { networkStatus, serveHttps, startJoin } from './hyper-network.mjs'
 import { pairingCLI } from './hyper-pairing.mjs'
+import { INSTALL, prepare } from './hyper-prepare.mjs'
 import { serviceCLI } from './hyper-service.mjs'
-import { HYPER_RUNTIME, HYPER_USERS, asServiceUser, ensureUsers, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath } from './hyper-users.mjs'
+import { HYPER_RUNTIME, HYPER_USERS, asProjectUser, asServiceUser, ensureUsers, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath } from './hyper-users.mjs'
 import { AGENT_TOOLS, PROVIDERS } from './providers.mjs'
-import { effectiveSettings, readGlobalSettings, vibeSettings } from './settings.mjs'
+import { SETTINGS, effectiveSettings, readGlobalSettings, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
-// The unattended installations of docs/design-notes.md "Agent tool profile exploration". ~/.local/bin is on the
-// service user's PATH.
-export const INSTALL = {
-  claude: 'npm install -g --prefix "$HOME/.local" @anthropic-ai/claude-code',
-  codex: 'npm install -g --prefix "$HOME/.local" @openai/codex',
-  agy: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+export const FIRST_RUN = { pollMs: 3000 }
+// GitHub's client, as https://cli.github.com/manual/gh_auth_login and .../gh_auth_setup-git describe it (read 2026-12-23).
+// `--web` prints a one-time code and an address that open on any device. Without a browser here it goes on waiting.
+// The second command makes Git use that sign-in.
+export const GIT_HOST = {
+  present: ['gh', '--version'],
+  signIn: ['gh', 'auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web'],
+  useInGit: ['gh', 'auth', 'setup-git', '--hostname', 'github.com'],
 }
 const INSTALL_MS = 20 * 60_000
 const UNIT = 'gusta-hyper.service' // as src/hyper-service.mjs names it
@@ -33,12 +37,17 @@ const said = result => (result.stderr || result.stdout || `exit code ${result.co
 
 // The steps in order. `run(context)` returns {state, note?, text?}: `done`, `owner` (text: what to open or enter),
 // `failed` (text: why), or `handed-over` when another process did the rest. Only `done` lets the next step run.
-// `context.ownerTurn(text)` shows a running step as owner-only while the owner acts in this terminal.
+// `context.ownerTurn(text)` shows a running step as owner-only while the owner acts in this terminal or elsewhere.
+// `context.show(text)` writes below the list.
 export const FIRST_RUN_STEPS = [
   { id: 'check', title: ['Check the server', '서버 확인'], run: checkStep },
   { id: 'users', title: ['Create the users', '사용자 만들기'], run: usersStep },
   { id: 'tool', title: ['Install an agent tool', '에이전트 도구 설치'], run: toolStep },
   { id: 'sign-in', title: ['Sign in to the tool', '도구에 로그인'], run: signInStep },
+  { id: 'prepare', title: ['Install what is missing', '필요한 것 설치'], run: prepareStep },
+  { id: 'network', title: ['Join the private network', '사설망 연결'], run: networkStep },
+  { id: 'git-host', title: ['Sign in to the Git host', 'Git 호스트 로그인'], run: gitHostStep },
+  { id: 'more-sign-ins', title: ['Sign in to other tools', '추가 도구 로그인'], run: moreSignInsStep },
   { id: 'start', title: ['Start the server', '서버 시작'], run: startStep },
   { id: 'pair', title: ['Pair a device', '기기 연결'], run: pairStep },
 ]
@@ -86,9 +95,17 @@ async function earlierServer({ deps, env }) {
   return (await Promise.all(files.map(file => read(file, 'utf8').then(() => true, () => false)))).includes(true)
 }
 
+const globalSettings = async () => Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
+
+// Returns null, or the failed result of a settings file that has errors.
+async function saveSetting(key, value) {
+  const saved = await vibeSettings({ global: true, set: [`${key}=${value}`] })
+  return saved.ok ? null : { state: 'failed', text: [saved.file, ...saved.errors].join('\n') }
+}
+
 async function toolStep(context) {
   const { t, call, env, deps } = context
-  const settings = Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
+  const settings = await globalSettings()
   const read = async () => (await (deps.catalog ?? agentCatalog)({ env, targetRoot: context.root },
     { call: deps.call, agents: settings.agents, route: settings['agents-route'], limits: async () => null })).tools
   const tools = await read(), found = name => tools.find(({ tool }) => tool === name)
@@ -96,9 +113,16 @@ async function toolStep(context) {
   context.signedIn = Boolean(name)
   if (!name) {
     const question = t('Which agent tool should this server use?', '이 서버에서 어떤 에이전트 도구를 쓸까요?')
-    const picked = await context.choose(question, AGENT_TOOLS.map(tool => `${PROVIDERS[tool].label}${found(tool)?.installed ? t(' — installed', ' — 설치됨') : ''}`))
+    const label = tool => `${PROVIDERS[tool].label}${found(tool)?.installed ? t(' — installed', ' — 설치됨') : ''}`
+    const picked = await context.choose(question, AGENT_TOOLS.map(label))
     if (picked === undefined || picked === null) return { state: 'owner', text: picked === null ? t('Run gusta hyper again and choose an agent tool.', 'gusta hyper를 다시 실행해 에이전트 도구를 고르세요.') : `${question}\n${context.needsTerminal}` }
     name = AGENT_TOOLS[picked]
+    // The signed-in agent installs these later.
+    for (let rest; (rest = AGENT_TOOLS.filter(tool => tool !== name && !context.moreTools.includes(tool))).length;) {
+      const more = await context.choose(t('Add another agent tool?', '에이전트 도구를 더 추가할까요?'), [t('No, go on', '아니요, 계속'), ...rest.map(label)])
+      if (!more) break
+      context.moreTools.push(rest[more - 1])
+    }
     if (!found(name)?.installed) {
       // pipefail: a failed download must not pass as an empty script that succeeds.
       const result = await call('bash', ['-c', `set -o pipefail; ${INSTALL[name]}`], { timeout: INSTALL_MS })
@@ -110,8 +134,8 @@ async function toolStep(context) {
   }
   context.tool = name
   if (settings.orchestrator === 'off') {
-    const saved = await vibeSettings({ global: true, set: [`orchestrator=${name}`] })
-    if (!saved.ok) return { state: 'failed', text: [saved.file, ...saved.errors].join('\n') }
+    const failed = await saveSetting('orchestrator', name)
+    if (failed) return failed
   }
   return { state: 'done', note: name }
 }
@@ -122,6 +146,97 @@ async function signInStep(context) {
   context.ownerTurn(t(`Sign in to ${tool}: open the link it shows and follow it.`, `${tool}에 로그인하세요. 표시되는 링크를 열고 안내를 따르면 됩니다.`))
   if (await (deps.signIn ?? signInTerminal)({ tool, label: DEFAULT_ACCOUNT }) === true) return { state: 'done' }
   return { state: 'failed', text: t(`${tool} is not signed in. Run gusta hyper again to retry.`, `${tool}에 로그인되지 않았습니다. gusta hyper를 다시 실행하세요.`) }
+}
+
+async function prepareStep(context) {
+  const { t, deps, root, env, language, moreTools } = context
+  // The check has a row agent-<tool> for each installed tool.
+  const lacking = async () => {
+    const rows = await context.inspect()
+    return [...rows.filter(row => row.status === 'missing'), ...moreTools.map(tool => `agent-${tool}`).filter(id => !rows.some(row => row.id === id))
+      .map(id => ({ id, status: 'missing', next: t('Install this agent tool.', '이 에이전트 도구를 설치하세요.') }))]
+  }
+  const missing = await lacking()
+  if (!missing.length) return { state: 'done' }
+  context.show(t(`${context.tool} installs: ${missing.map(({ id }) => id).join(', ')}`, `${context.tool}이(가) 설치합니다: ${missing.map(({ id }) => id).join(', ')}`))
+  const { report } = await (deps.prepare ?? prepare)({ root, tool: context.tool, missing: missing.map(({ id }) => id),
+    emit: line => context.show(`  · ${line}`), deps: { env, language, editorChat: deps.editorChat } })
+  const left = await lacking()
+  return left.length ? { state: 'failed', text: [report, ...left.map(rowLine)].filter(Boolean).join('\n') } : { state: 'done', text: report }
+}
+
+async function networkStep(context) {
+  const { t, call, uid, sleep } = context, settings = await globalSettings()
+  const hosts = settings['hyper-hosts'] === '-' ? [] : settings['hyper-hosts'].split(',').map(name => name.trim()).filter(Boolean)
+  let network = await networkStatus({ call })
+  // The check accepts a private network the owner set up by hand.
+  if (network.state === 'absent') return hosts.length ? { state: 'done', note: t('your own network', '직접 설정한 네트워크') } : { state: 'failed', text: t('The private network client is not installed.', '사설망 클라이언트가 설치되어 있지 않습니다.') }
+  // HTTPS goes in front of the loopback address only. An owner who set another one reaches the server there.
+  if (settings['hyper-bind'] !== SETTINGS['hyper-bind'].default) return { state: 'done', note: t(`your own address, ${settings['hyper-bind']}`, `직접 설정한 주소 ${settings['hyper-bind']}`) }
+  if (hosts.length && !(network.state === 'joined' && hosts.includes(network.name))) {
+    const question = t(`This server is already reached another way (${hosts.join(', ')}). Also set up Tailscale with HTTPS on it?`,
+      `이 서버에는 이미 다른 방법으로 접속하도록 설정되어 있습니다(${hosts.join(', ')}). Tailscale과 HTTPS도 설정할까요?`)
+    if (await context.choose(question, [t('No, leave the network as it is', '아니요, 네트워크를 그대로 둡니다'), t('Yes, set it up', '예, 설정합니다')]) !== 1) return { state: 'done', note: t('left as it is', '그대로 둠') }
+  }
+  let shown
+  const tell = (link, text) => { if (link !== shown) context.ownerTurn(text); shown = link }
+  if (network.state !== 'joined') network = await startJoin({ call, uid })
+  while (network.state !== 'joined') {
+    if (['absent', 'failed'].includes(network.state)) return { state: 'failed', text: network.message ?? t('The private network client is gone.', '사설망 클라이언트가 없어졌습니다.') }
+    tell(network.link ?? null, network.link
+      ? t(`Open this link on any device and approve this server: ${network.link}`, `아무 기기에서나 이 링크를 열어 이 서버를 승인하세요: ${network.link}`)
+      : t('Waiting for the private network. If this takes long, run sudo tailscale up in another terminal.', '사설망 연결을 기다립니다. 오래 걸리면 다른 터미널에서 sudo tailscale up을 실행하세요.'))
+    await sleep(FIRST_RUN.pollMs)
+    network = await networkStatus({ call })
+  }
+  const { name } = network
+  for (;;) {
+    const served = await serveHttps({ port: Number(settings['hyper-port']), call, uid })
+    if (served.state === 'serving') break
+    if (served.state !== 'owner-only') return { state: 'failed', text: served.message }
+    tell(served.link ?? served.message, t(`Turn on HTTPS for your private network: ${served.link ?? served.message}`, `사설망의 HTTPS를 켜세요: ${served.link ?? served.message}`))
+    await sleep(FIRST_RUN.pollMs)
+  }
+  if (!hosts.includes(name)) {
+    const failed = await saveSetting('hyper-hosts', [...hosts, name].join(','))
+    if (failed) return failed
+  }
+  context.address = `https://${name}`
+  return { state: 'done', note: name }
+}
+
+// The project user alone signs in (ARCH-18). Without a sign-in the run goes on, and the check keeps showing the row.
+async function gitHostStep(context) {
+  const { t, deps, call, uid, env } = context
+  const row = async () => (await context.inspect()).find(({ id }) => id === 'git-auth')
+  const ready = async () => (await row())?.status === 'ready'
+  const asProject = argv => asProjectUser(argv, { call, uid })
+  const runs = async argv => { const command = await asProject(argv); return command ? call(command[0], command.slice(1)) : { code: 1, stdout: '', stderr: '' } }
+  const skipped = { state: 'done', note: t('skipped', '건너뜀') }
+  for (let current; (current = await row()) && current.status !== 'ready';) {
+    const client = (await runs(GIT_HOST.present)).code === 0
+    const question = client ? t('Sign in to GitHub for project work? The code it shows opens on any device.', '프로젝트 작업에 쓸 GitHub에 로그인할까요? 표시되는 코드는 아무 기기에서나 입력할 수 있습니다.') : current.next
+    const answer = await context.choose(question, [client ? t('Sign in', '로그인') : t('Check again', '다시 확인'), t('Skip for now', '지금은 건너뛰기')])
+    if (answer !== 0) return { ...skipped, text: current.next }
+    if (!client) continue
+    if (!await (deps.signIn ?? signInTerminal)({ command: { argv: await asProject(GIT_HOST.signIn), env }, probe: ready })) continue
+    const linked = await runs(GIT_HOST.useInGit)
+    if (linked.code !== 0) return { state: 'done', text: t(
+      `Git does not use the GitHub sign-in yet: ${said(linked)}\nRun: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`,
+      `Git이 아직 GitHub 로그인을 쓰지 않습니다: ${said(linked)}\n실행할 명령: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`) }
+  }
+  return { state: 'done' }
+}
+
+async function moreSignInsStep(context) {
+  const { t, deps, env, moreTools } = context, skipped = []
+  for (const tool of moreTools) {
+    const answer = await context.choose(t(`Sign in to ${tool} now?`, `지금 ${tool}에 로그인할까요?`), [t('Sign in', '로그인'), t('Skip for now', '지금은 건너뛰기')])
+    if (answer !== 0 || await (deps.signIn ?? signInTerminal)({ tool, label: DEFAULT_ACCOUNT }) !== true) skipped.push(tool)
+  }
+  if (!skipped.length) return { state: 'done' }
+  const command = tool => `sudo -H -u ${HYPER_USERS.service} -- env PATH=${env.PATH} gusta agents accounts sign-in ${tool}`
+  return { state: 'done', note: t(`not signed in: ${skipped.join(', ')}`, `로그인 안 됨: ${skipped.join(', ')}`), text: [t('Sign in later with:', '나중에 로그인하는 명령:'), ...skipped.map(command)].join('\n') }
 }
 
 async function startStep(context) {
@@ -137,10 +252,10 @@ async function startStep(context) {
   } finally { process.exitCode = before }
 }
 
-async function pairStep({ deps, env }) {
+async function pairStep({ deps, env, address, t }) {
   let text = ''
   await (deps.pairingCLI ?? pairingCLI)('pair', [], { env, call: deps.callLocal, write: chunk => { text += chunk } })
-  return { state: 'done', text: text.trim() }
+  return { state: 'done', text: `${text.trim()}${address ? t(`\nOn your private network: ${address}`, `\n사설망 주소: ${address}`) : ''}` }
 }
 
 const rowLine = ({ id, status, next }) => `${status}: ${id} — ${next}`
@@ -159,6 +274,8 @@ function progress(steps, { output, t }) {
   else for (const step of steps) output.write(line(step))
   return {
     set(step, state, note) {
+      const before = states.get(step.id)
+      if (before.state === state && before.note === note) return
       states.set(step.id, { state, note })
       if (output.isTTY) draw()
       else output.write(line(step))
@@ -173,6 +290,10 @@ async function runSteps(steps, context) {
   const { output } = context, list = progress(steps, context), texts = []
   context.erase = list.erase
   for (const step of steps) {
+    context.show = text => {
+      list.release()
+      output.write(`${text}\n`)
+    }
     context.ownerTurn = text => {
       list.set(step, 'owner')
       list.release()
@@ -250,7 +371,9 @@ export async function firstRunCLI(_command, args = [], deps = {}) {
     needsTerminal: t('Run gusta hyper in a terminal to answer.', '터미널에서 gusta hyper를 실행해 답하세요.'),
     serviceDeps: { root, env, uid, platform, call, home: service?.home, fs: deps.fs, now: deps.now, sleep: deps.sleep, load: deps.load, callLocal: deps.callLocal },
     inspect: () => (deps.inspect ?? inspect)({ env, deps: { root, uid, platform, language, ...(deps.call ? { call } : {}) } }),
-    ownerTurn: () => {}, erase: () => {},
+    sleep: deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms))),
+    moreTools: [], // agent tools the owner wants besides the first
+    ownerTurn: () => {}, show: () => {}, erase: () => {},
     // The index of the answer, null when the owner leaves, undefined without a terminal to ask in.
     async choose(question, options) {
       context.ownerTurn()
