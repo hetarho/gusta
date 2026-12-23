@@ -252,8 +252,8 @@
       "branch": "gusta-session-start-projsess-166cf124",
       "head": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T16:26:31.364Z",
+      "status": "ready",
+      "at": "2026-12-23T16:26:34.766Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "stop-file"
