@@ -43,7 +43,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const settings = deps.settings ?? Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
   const language = deps.language ?? await readUiLanguage(), t = translator(language)
   const rows = []
-  const row = (id, status, en, ko) => rows.push({ id, status, next: t(en, ko) })
+  const row = (id, status, en, ko, more) => rows.push({ id, status, next: t(en, ko), ...more })
   const nodeOK = Number((deps.nodeVersion ?? process.versions.node).split('.')[0]) >= 20
   row('node', nodeOK ? 'ready' : 'missing', nodeOK ? 'Node.js is ready.' : 'Install Node.js 20 or newer.', nodeOK ? 'Node.js가 준비되었습니다.' : 'Node.js 20 이상을 설치하세요.')
   const git = await call('git', ['--version'])
@@ -86,7 +86,8 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   try { containers = await (deps.containerStatus ?? containerStatus)({ call, users, uid }) }
   catch (error) { containers = { ready: false, missing: [error.message] } }
   const detail = containers.missing.join(', ')
-  row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`)
+  // Preparing containers is due only after an approved container request (HYPER-18).
+  row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`, containers.ready ? {} : { later: true })
   await gitRows({ call, platform, users, uid, row })
   row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'hyper-hosts 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
   return rows
@@ -159,6 +160,11 @@ async function gitRows({ call, platform, users, uid, row }) {
 export const blockingRows = rows => agentRows(rows).filter(row => row.id !== 'git-client')
 // The rows the first run has the agent install.
 export const agentRows = rows => rows.filter(row => row.status === 'missing' && row.id !== 'account-profiles')
+// The rows the owner must act on now: the owner-only ones that are due, and the missing ones the agent never gets.
+export function openOwnerRows(rows) {
+  const agents = agentRows(rows)
+  return rows.filter(row => row.status === 'owner-only' ? !row.later : row.status === 'missing' && !agents.includes(row))
+}
 
 export async function doctorCLI(_command, args, deps = {}) {
   const { values } = parseArgs({ args, options: { json: { type: 'boolean' } } })

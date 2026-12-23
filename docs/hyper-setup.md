@@ -11,7 +11,7 @@ sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
-It checks the server, creates two users, installs the agent tool you choose and signs it in. That agent then installs what is still missing, such as Git, the GitHub client (`gh`), the Tailscale client and the container runtime. The server starts and shows a pairing code. If a step stops, do what it shows and run `gusta hyper` again. On a running server the same command shows its status.
+It checks the server, creates two users, installs the agent tool you choose and signs it in. That agent then installs what is still missing, such as Git, the GitHub client (`gh`), the Tailscale client and the container runtime. The server starts and shows a pairing code, with what the agent installed and only the steps of yours that are still open. If a step stops, do what it shows and run `gusta hyper` again. On a running server the same command shows its status.
 
 Do only the steps it shows as yours:
 
@@ -78,9 +78,11 @@ Without a domain, preview addresses are `http://<label>.<host>:4601` on the addr
 
 To open previews publicly under your own domain, using Cloudflare:
 
-1. Put a Caddy build that has the Cloudflare DNS module at `/usr/local/bin/caddy`. GUSTA does not download it yet.
+1. While the GUSTA package records no SHA-256 for your server's architecture, put a Caddy build that has the Cloudflare DNS module at `/usr/local/bin/caddy`. None is recorded yet, so every architecture needs this step.
 2. In Cloudflare, make a token from the "Edit zone DNS" template and select only that one zone. The server cannot see a token's other permissions.
 3. In Settings in the web client, enter the preview base, such as `preview.example.com`, and the token.
+
+A Caddy with that module that is already on the server is used as it is. Without one, on x64 or arm64 with a recorded SHA-256, the server downloads the binary this project builds, and runs it only after its SHA-256 equals the recorded one.
 
 The server creates the wildcard record, gets the certificate and sets the base. It never shows the token again. The automatic setup needs the server's public address on one of its own network interfaces; behind address translation, set the channel up by hand (below). Disconnect in the same place to close the previews to the public. The lobby can use `gusta hyper domain`; that command works only as the user `gusta`, not from your own shell.
 
@@ -109,7 +111,7 @@ GUSTA is at the alpha stage.
 
 **An older server that ran under your own account is set up again.** The first run says so and asks before it goes on. Projects, devices and accounts are added again under the new users; nothing is moved or deleted.
 
-Not yet tried on a real server: the whole first run, account sharing between the two users, containers, changing screens and upgrading through dev and prod, and the preview proxy, including next to Tailscale's HTTPS on port 443.
+Not yet tried on a real server: the whole first run, account sharing between the two users, containers, changing screens and upgrading through dev and prod, and the preview proxy, including its download and running next to Tailscale's HTTPS on port 443.
 
 ## Set up by hand
 
@@ -133,7 +135,7 @@ sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
-서버를 확인하고, 사용자 두 명을 만들고, 고른 에이전트 도구를 설치해 로그인합니다. 그다음에는 그 에이전트가 Git, GitHub 클라이언트(`gh`), Tailscale 클라이언트, 컨테이너 런타임처럼 빠진 것을 설치합니다. 마지막으로 서버가 시작되고 페어링 코드가 나옵니다. 단계가 멈추면 안내대로 한 뒤 `gusta hyper`를 다시 실행하세요. 실행 중인 서버에서는 같은 명령이 상태를 보여 줍니다.
+서버를 확인하고, 사용자 두 명을 만들고, 고른 에이전트 도구를 설치해 로그인합니다. 그다음에는 그 에이전트가 Git, GitHub 클라이언트(`gh`), Tailscale 클라이언트, 컨테이너 런타임처럼 빠진 것을 설치합니다. 마지막으로 서버가 시작되고, 에이전트가 설치한 것과 아직 남은 소유자의 할 일만 함께 페어링 코드가 나옵니다. 단계가 멈추면 안내대로 한 뒤 `gusta hyper`를 다시 실행하세요. 실행 중인 서버에서는 같은 명령이 상태를 보여 줍니다.
 
 직접 할 일은 화면에 소유자 차례로 나오는 것뿐입니다.
 
@@ -200,9 +202,11 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음을 합니다.
 
-1. Cloudflare DNS 모듈이 든 Caddy를 `/usr/local/bin/caddy`에 둡니다. GUSTA는 아직 내려받지 않습니다.
+1. GUSTA 패키지에 서버 구조의 SHA-256이 기록되어 있지 않으면 Cloudflare DNS 모듈이 든 Caddy를 `/usr/local/bin/caddy`에 둡니다. 아직 기록된 값이 없어 모든 구조에서 이 단계가 필요합니다.
 2. Cloudflare에서 "Edit zone DNS" 템플릿으로 토큰을 만들고 그 zone 하나만 선택합니다. 서버는 토큰의 다른 권한을 볼 수 없습니다.
 3. 웹 클라이언트의 설정에서 `preview.example.com` 같은 미리보기 기준 이름과 토큰을 넣습니다.
+
+서버에 그 모듈이 든 Caddy가 이미 있으면 그대로 씁니다. 없고 SHA-256이 기록된 x64·arm64라면 서버가 이 프로젝트에서 빌드한 실행 파일을 내려받고, SHA-256이 기록된 값과 같을 때만 실행합니다.
 
 서버가 와일드카드 레코드를 만들고 인증서를 받은 뒤 기준 이름을 설정합니다. 토큰은 다시 보여 주지 않습니다. 자동 설정은 서버의 공인 주소가 자신의 네트워크 인터페이스에 있어야 합니다. 주소 변환(NAT) 뒤라면 아래처럼 직접 설정하세요. 같은 곳에서 연결을 해제하면 공개 미리보기가 닫힙니다. 로비는 `gusta hyper domain`을 쓸 수 있습니다. 이 명령은 `gusta` 사용자로만 동작하며 소유자의 셸에서는 안 됩니다.
 
@@ -231,7 +235,7 @@ GUSTA는 alpha 단계입니다.
 
 **소유자 계정으로 실행하던 이전 서버는 다시 설정합니다.** 첫 실행이 이를 알리고 계속할지 묻습니다. 프로젝트·기기·계정은 새 사용자 아래에 다시 추가하며, 옮기거나 지우는 것은 없습니다.
 
-실제 서버에서 아직 시험하지 않은 것: 첫 실행 전체, 두 사용자의 계정 공유, 컨테이너, dev와 prod를 거치는 화면 변경과 업그레이드, 미리보기 프록시(443 포트의 Tailscale HTTPS와 함께 쓰는 경우 포함).
+실제 서버에서 아직 시험하지 않은 것: 첫 실행 전체, 두 사용자의 계정 공유, 컨테이너, dev와 prod를 거치는 화면 변경과 업그레이드, 미리보기 프록시(내려받기와 443 포트의 Tailscale HTTPS와 함께 쓰는 경우 포함).
 
 ### 직접 설정하기
 

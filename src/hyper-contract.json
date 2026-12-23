@@ -1,6 +1,6 @@
 {
   "streams": ["lobby", "room:<projectId>", "system"],
-  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
   "noticeKinds": ["done", "question", "stopped", "account-switch", "sign-in", "preview-failed", "rights", "screen-skipped", "owner-returned"],
   "previewKinds": ["branch", "variant", "sketch"],
@@ -15,6 +15,7 @@
     "roomFrame": { "method": "POST", "path": "/api/rooms/:id/frame" },
     "report": { "method": "GET", "path": "/api/rooms/:id/reports/:name" },
     "lobbyFrame": { "method": "POST", "path": "/api/lobby/frame" },
+    "newLobbyConversation": { "method": "POST", "path": "/api/lobby/conversation" },
     "notices": { "method": "GET", "path": "/api/notices" },
     "projects": { "method": "GET", "path": "/api/projects" },
     "addProject": { "method": "POST", "path": "/api/projects" },
@@ -39,6 +40,8 @@
     "ownerScreens": { "method": "GET", "path": "/api/owner/screens" },
     "additions": { "method": "GET", "path": "/api/owner/additions" },
     "version": { "method": "GET", "path": "/api/version" },
+    "upgrade": { "method": "GET", "path": "/api/upgrade" },
+    "startUpgrade": { "method": "POST", "path": "/api/upgrade" },
     "memory": { "method": "GET", "path": "/api/memory" },
     "deleteMemory": { "method": "DELETE", "path": "/api/memory/:id" }
   },
@@ -56,6 +59,7 @@
     "rights": "/local/rights",
     "domain": "/local/domain",
     "owner": "/local/owner",
+    "upgrade": "/local/upgrade",
     "memory": "/local/memory"
   },
   "projectRoutes": {

@@ -43,7 +43,11 @@
    - 그대로 유지(kept)
    - 바뀜(changed): 무엇이 바뀌었는지
    - 불가(not possible): 왜인지
-3. 출력된 dev 링크를 주고, '주인의 답'대로 keep·drop한다.
+3. 출력에 따라 마무리한다.
+   - `Kept version`: 추가분이 모두 그대로라 prod까지 옮겨졌다. 결과를 전하고 keep을 묻지 않는다.
+   - `prod returned`: 새 버전이 뜨지 않아 prod가 이전 버전으로 돌아갔다고 전한다. 후보는 남아 있으니 다시 keep할지 drop할지 묻는다.
+   - `Prod moves to`에서 끊겼다(prod 재시작): `gusta hyper upgrade status`의 `Current`로 결과를 확인해 전한다.
+   - `Check <링크>`: dev 링크를 주고 '주인의 답'대로 keep·drop한다. `The move to prod failed`가 있으면 이유도 전한다.
 
 - 업그레이드 중에는 어떤 추가분도 손으로 고치지 않는다.
 - 불가로 보고된 추가분은 꺼진 채 목록에 남는다.

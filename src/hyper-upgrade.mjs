@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { checkUpdate, newer } from './cli-update.mjs'
 import { MIGRATIONS } from './hyper-catalog-migrations.mjs'
+import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { startDev, stopDev } from './hyper-dev.mjs'
 import { openOwner } from './hyper-owner.mjs'
@@ -21,9 +22,13 @@ const execute = promisify(execFile)
 export const upgradeCandidateFile = env => path.join(hyperStateDir(env), 'upgrade-candidate.json')
 export const upgradeReportFile = env => path.join(hyperStateDir(env), 'upgrade-report.json')
 export const upgradeBackupFile = env => path.join(hyperStateDir(env), 'upgrade-backup.json')
+export const upgradeRunFile = env => path.join(hyperStateDir(env), 'upgrade-run.json')
 export const previousVersionFile = env => path.join(hyperStateDir(env), 'owner-previous-version.json')
 export { versionRoot }
 const versionOK = value => value === '0.0.0' || newer(value, '0.0.0')
+
+// Its message is this module's own text, so the owner may read it. Any other error's text can hold anything.
+export class UpgradeRefusal extends Error { statusCode = 409 }
 
 async function readIfPresent(files, file) {
   try { return await files.readFile(file, 'utf8') }
@@ -37,6 +42,83 @@ export async function writeRecord(file, value, files = fs) {
     await files.writeFile(temp, `${JSON.stringify(value)}\n`, { mode: 0o600 })
     await files.rename(temp, file)
   } finally { await files.rm(temp, { force: true }) }
+}
+
+const STATES = ['idle', 'running', 'waiting', 'moving', 'done', 'failed']
+
+// What the client gets: the record without the fields that only find its writer.
+function publicState(record) {
+  if (!STATES.includes(record?.state)) return { state: 'idle', from: null, to: null, step: null }
+  const { state, from = null, to = null, step = null } = record
+  const extra = ['reason', 'report', 'address'].filter(key => record[key] !== undefined).map(key => [key, record[key]])
+  return { state, from, to, step, ...Object.fromEntries(extra) }
+}
+
+export async function readUpgradeRun(env, files = fs) {
+  // A torn record names nothing.
+  try { return JSON.parse(await readIfPresent(files, upgradeRunFile(env))) }
+  catch (error) { if (error instanceof SyntaxError) return null; throw error }
+}
+
+async function saveUpgradeRun(env, files, state) {
+  if (JSON.stringify(publicState(await readUpgradeRun(env, files))) === JSON.stringify(publicState(state))) return
+  await files.mkdir(hyperStateDir(env), { recursive: true, mode: 0o700 })
+  await writeRecord(upgradeRunFile(env), { ...publicState(state), pid: process.pid, at: new Date().toISOString() }, files)
+}
+
+// How a command reports. The running server reads the record at once, so the lobby follows a terminal's upgrade too.
+export const recordReporter = ({ env, files = fs, call = callLocal }) => async state => {
+  await saveUpgradeRun(env, files, state)
+  try { await call(CONTRACT.localRoutes.upgrade, undefined, { env, signal: AbortSignal.timeout(2000) }) } catch { /* No server runs, or an older one. */ }
+}
+
+// A state that cannot be written never stops an upgrade.
+export const teller = report => async state => {
+  try { await report(state) } catch (error) { process.emitWarning(`The upgrade state could not be recorded (${error?.code ?? error?.name}).`) }
+}
+
+const returnedReason = ({ from, to }) => `prod did not start on ${to} and returned to ${from}`
+
+function failureReason(error, step) {
+  const code = /^[A-Z][A-Z0-9_]{1,40}$/.test(error?.code) ? ` (${error.code})` : ''
+  if (error instanceof UpgradeRefusal) return error.message
+  const reason = `The upgrade ended with an error${step ? ` in the step ${step}` : ' before its first step'}${code}.`
+  return error?.cleanup ? `${reason} ${error.cleanup}` : reason
+}
+
+// The move restarts prod and can end this process. The next server then settles the state from the record.
+export async function reportMove({ tell, env, files = fs, from, to, report, address }, move) {
+  const { transactionFile } = await import('./hyper-promote.mjs')
+  await tell({ state: 'moving', from, to, report })
+  let result
+  try { result = await move() } catch (error) {
+    // With a transaction left, the watcher still ends the move.
+    if (await readIfPresent(files, transactionFile(env)) === null) await tell({ state: 'waiting', from, to, report, address, reason: 'The move to prod could not start.' })
+    throw error
+  }
+  await tell(result.state === 'kept' ? { state: 'done', from, to, report } : { state: 'failed', from, to, report, reason: returnedReason({ from, to }) })
+  return result
+}
+
+// What a record means now: its writer may be gone, and a move ends in another process than it began.
+async function settleRun(record, { env, files, version, writerAlive }) {
+  const state = publicState(record)
+  const failed = reason => ({ ...state, state: 'failed', step: null, reason })
+  if (state.state === 'running') return writerAlive(record) ? state : failed(`The upgrade stopped in the step ${state.step}.`)
+  if (!['moving', 'done'].includes(state.state)) return state
+  if (version === state.to) return { ...state, state: 'done' }
+  const { transactionFile, resultFile } = await import('./hyper-promote.mjs')
+  // In this order: the watcher writes the result before it removes the transaction.
+  const move = JSON.parse(await readIfPresent(files, transactionFile(env)))
+  if (move) {
+    if (!move.undo && move.toVersion === state.to && move.phase === 'restoring') return failed(returnedReason(state))
+    if (state.state === 'moving') return state
+  }
+  const result = JSON.parse(await readIfPresent(files, resultFile(env)))
+  if (['returned', 'failed'].includes(result?.state) && result.version === state.from) return failed(returnedReason(state))
+  // The owner undid it, or another version was installed since.
+  if (state.state === 'done') return publicState(null)
+  return writerAlive(record) ? state : failed(`The move to ${state.to} did not start.`)
 }
 
 // `baseOnly` is true until the start that wrote the record has finished.
@@ -211,11 +293,72 @@ export async function create(context) {
     }
     return { current: info.version, latest: value }
   }
-  return { version }
+
+  const { env, journal } = context, own = context.deps?.upgrade ?? {}, files = own.fs ?? fs
+  let active = false // an upgrade of this process
+  // A record from before the last boot, or of an earlier process with this pid, has no writer.
+  const writerAlive = record => record.pid === (own.pid ?? process.pid) ? active
+    : (own.alive ?? processAlive)(record.pid) && !(Date.parse(record.at) < Date.now() - uptime() * 1000)
+  let shown = null, turn = Promise.resolve()
+  // One at a time, so a change is written once and becomes one event.
+  function inTurn(work) {
+    const next = turn.then(work)
+    turn = next.catch(() => {})
+    return next
+  }
+  async function change(state) {
+    await saveUpgradeRun(env, files, state)
+    const next = publicState(state), text = JSON.stringify(next)
+    if (text !== shown) { shown = text; journal.append('system', 'upgrade', next) }
+    return next
+  }
+  const state = () => inTurn(async () => {
+    const record = await readUpgradeRun(env, files)
+    shown ??= JSON.stringify(publicState(record))
+    return change(await settleRun(record, { env, files, version: info.version, writerAlive }))
+  })
+  const report = next => inTurn(() => change(next))
+
+  async function start() {
+    if (context.instance === 'dev') throw new UpgradeRefusal('The dev instance never starts an upgrade.')
+    if (active) throw new UpgradeRefusal('An upgrade is already running.')
+    active = true
+    let run
+    try {
+      const before = await state()
+      if (['running', 'moving'].includes(before.state)) throw new UpgradeRefusal('An upgrade is already running.')
+      if (before.state === 'waiting') throw new UpgradeRefusal(`Version ${before.to} waits on dev. Answer keep or drop in the lobby first.`)
+      const { current, latest } = await version()
+      if (!latest || !newer(latest, current)) throw new UpgradeRefusal('There is no newer published version.')
+      let begun = false, begin
+      const first = new Promise(resolve => { begin = resolve })
+      run = upgradeCLI('upgrade', ['start', '--to', latest], { root: context.root, ...own, env, skipServiceUser: true, output: () => {}, getPackageInfo: async () => info,
+        report: async next => { begun = true; try { await report(next) } finally { begin() } } })
+        .catch(async error => {
+          if (!begun && error instanceof UpgradeRefusal) throw error
+          process.emitWarning(`The upgrade stopped (${error?.code ?? error?.name}).`)
+          if (!begun) await teller(report)({ state: 'failed', from: current, to: latest, reason: failureReason(error) })
+        })
+        .finally(() => { active = false })
+      // The answer waits for the checks before the first step only.
+      await Promise.race([first, run])
+    } catch (error) { if (!run) active = false; throw error }
+    return state()
+  }
+
+  // The start after a move tells its result.
+  if (journal) await state().catch(error => process.emitWarning(`The upgrade state could not be read (${error?.code ?? error?.name}).`))
+  return { version, state, start }
 }
 
 export function routes(_context, service) {
-  return [{ ...CONTRACT.routes.version, handler: () => service.version() }]
+  const { version, upgrade, startUpgrade } = CONTRACT.routes
+  return [
+    { ...version, handler: () => service.version() },
+    { ...upgrade, handler: () => service.state() },
+    { ...startUpgrade, handler: () => service.start() },
+    { method: 'GET', path: CONTRACT.localRoutes.upgrade, local: true, handler: () => service.state() },
+  ]
 }
 
 async function installPackage({ prefix, name, version, env }) {
@@ -246,22 +389,25 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
     return status
   }
   const version = rest[1] ?? (await service.version()).latest
-  if (!versionOK(version) || !newer(version, current)) throw new Error('Choose a newer published version as major.minor.patch.')
-  const { transactionFile, withMove } = await import('./hyper-promote.mjs')
+  if (!versionOK(version) || !newer(version, current)) throw new UpgradeRefusal('Choose a newer published version as major.minor.patch.')
+  const { keepVersion, transactionFile, withMove } = await import('./hyper-promote.mjs')
+  const tell = teller(deps.report ?? recordReporter({ env, files, call: deps.callLocal }))
+  let step
+  const enter = name => { step = name; return tell({ state: 'running', from: current, to: version, step }) }
   return withMove(env, files, async () => {
-    if (await readIfPresent(files, transactionFile(env)) !== null) throw new Error('An earlier owner move awaits recovery.')
+    if (await readIfPresent(files, transactionFile(env)) !== null) throw new UpgradeRefusal('An earlier owner move awaits recovery.')
     const owner = deps.owner ?? await openOwner({ env })
     const stop = () => (deps.stopDev ?? stopDev)({ ...deps, env })
     const earlier = await readUpgradeCandidate(env, files)
-    if (earlier && !earlier.baseOnly) throw new Error('A version candidate is already being checked.')
+    if (earlier && !earlier.baseOnly) throw new UpgradeRefusal('A version candidate is already being checked. Keep or drop it first.')
     if (earlier) {
       await stop()
       await discardUpgradeCandidate(env, files, owner)
     }
-    if ((await owner.candidate()).commit) throw new Error('Keep or drop the existing owner candidate before upgrading.')
-    if (await devRunning(env, files, deps.alive)) throw new Error('A dev instance is already being checked. Keep or drop it first.')
+    if ((await owner.candidate()).commit) throw new UpgradeRefusal('Keep or drop the existing owner candidate before upgrading.')
+    if (await devRunning(env, files, deps.alive)) throw new UpgradeRefusal('A dev instance is already being checked. Keep or drop it first.')
     const candidateFile = upgradeCandidateFile(env), versions = versionRoot(env), destination = path.join(versions, version)
-    if (await versionInUse(destination, env, files, deps.home ?? homedir())) throw new Error(`Version ${version} is still in use as the running or return version.`)
+    if (await versionInUse(destination, env, files, deps.home ?? homedir())) throw new UpgradeRefusal(`Version ${version} is still in use as the running or return version.`)
     await files.mkdir(path.dirname(candidateFile), { recursive: true, mode: 0o700 })
     await files.mkdir(versions, { recursive: true, mode: 0o700 })
     // Without a record, a backup or an install folder is left over.
@@ -270,32 +416,33 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
     const executable = path.join(destination, 'node_modules', ...info.name.split('/'), 'bin', 'gusta.mjs')
     const candidate = { version, from: current, executable, directory: destination, baseOnly: true }
     await writeRecord(candidateFile, candidate, files)
-    let temporary, installed = false
+    let temporary, installed = false, dev, report
+    await enter('install')
     try {
       temporary = await files.mkdtemp(path.join(versions, '.install-'))
       await (deps.installPackage ?? installPackage)({ prefix: temporary, name: info.name, version, env })
       const packageDir = path.join(temporary, 'node_modules', ...info.name.split('/'))
       const metadata = JSON.parse(await files.readFile(path.join(packageDir, 'package.json'), 'utf8'))
-      if (metadata.name !== info.name || metadata.version !== version) throw new Error('The installed package has the wrong name or version.')
+      if (metadata.name !== info.name || metadata.version !== version) throw new UpgradeRefusal('The installed package has the wrong name or version.')
       await files.access(path.join(packageDir, 'bin', 'gusta.mjs'))
       await files.rm(destination, { recursive: true, force: true })
       await files.rename(temporary, destination)
       installed = true
-      const dev = await (deps.startDev ?? startDev)({ ...deps, env, executable })
+      await enter('dev')
+      dev = await (deps.startDev ?? startDev)({ ...deps, env, executable })
+      await enter('migrate')
       const before = await owner.migrationData()
       await writeRecord(upgradeBackupFile(env), before.backup, files)
       const target = deps.loadMigration ? await deps.loadMigration(executable) : await import(pathToFileURL(path.join(path.dirname(path.dirname(executable)), 'src/hyper-upgrade.mjs')).href)
-      if (typeof target.migrateAdditions !== 'function') throw new Error('The new version cannot migrate owner additions.')
+      if (typeof target.migrateAdditions !== 'function') throw new UpgradeRefusal('The new version cannot migrate owner additions.')
       const migration = await target.migrateAdditions({ owner })
-      const report = { from: current, to: version, at: new Date((deps.now ?? Date.now)()).toISOString(), additions: migration.additions }
+      report = { from: current, to: version, at: new Date((deps.now ?? Date.now)()).toISOString(), additions: migration.additions }
       await files.writeFile(upgradeReportFile(env), `${JSON.stringify(report)}\n`, { mode: 0o600 })
       // Kept in the record: a returned promotion removes the candidate ref, and a second keep needs it.
       if (migration.changed) candidate.commit = await owner.commitCandidate()
       else await files.rm(upgradeBackupFile(env), { force: true })
       candidate.baseOnly = false
       await writeRecord(candidateFile, candidate, files)
-      output(`${reportText(report)}Check ${dev.address}\n`)
-      return { ...candidate, address: dev.address, report }
     } catch (error) {
       try {
         if (installed) {
@@ -305,8 +452,32 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
           if (temporary) await files.rm(temporary, { recursive: true, force: true })
           await files.rm(candidateFile, { force: true })
         }
-      } catch { error.message += ' Cleanup did not finish: run gusta hyper owner drop.' }
+      } catch {
+        error.cleanup = 'Cleanup did not finish: run gusta hyper owner drop.'
+        error.message += ` ${error.cleanup}`
+      }
+      await tell({ state: 'failed', from: current, to: version, reason: failureReason(error, step) })
       throw error
+    }
+    // From here a failure keeps the candidate: the version works on dev and the owner can still keep or drop it.
+    const done = { ...candidate, address: dev.address, report }
+    if (!report.additions.every(item => item.result === 'kept')) {
+      await tell({ state: 'waiting', from: current, to: version, report, address: dev.address })
+      output(`${reportText(report)}Check ${dev.address}\n`)
+      return { ...done, moved: false }
+    }
+    // Said first: the restart of prod can end this command.
+    output(`${reportText(report)}Prod moves to ${version} now. If it does not start, it returns to ${current} by itself.\n`)
+    const waits = 'The candidate waits for gusta hyper owner keep or drop.'
+    try {
+      const result = await reportMove({ tell, env, files, from: current, to: version, report, address: dev.address },
+        () => (deps.keepVersion ?? keepVersion)({ candidate, owner, env, files, deps }))
+      const moved = result.state === 'kept'
+      output(`${result.message}\n${moved ? '' : `${waits}\n`}`)
+      return { ...done, moved }
+    } catch (error) {
+      output(`The move to prod failed: ${error.message}\n${waits} Check ${dev.address}\n`)
+      return { ...done, moved: false }
     }
   })
 }

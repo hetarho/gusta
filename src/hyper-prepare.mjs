@@ -36,7 +36,7 @@ Never do any of these:
 - Reading or changing a project's files, or changing the users ${HYPER_USERS.service} and ${HYPER_USERS.project}, their groups or their sudo rules. Never add a user to the docker group.
 - Opening a port to the public internet, removing software or deleting data.
 
-At the end report in a few short lines what you installed and what is still missing.`
+At the end report in a few short lines what you installed and, for a listed requirement that is still missing, why. Do not list owner-only steps or anything the message did not list.`
 
 // Runs one turn of `tool`. `missing`: the row ids of the check, with agent-<tool> for a tool the owner asked for.
 // `emit(line)` hears each step in the owner's words. Resolves to {ok, report}: whether the turn ended without an

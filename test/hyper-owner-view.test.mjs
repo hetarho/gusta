@@ -38,8 +38,8 @@ test('the stylesheet sets checked values only and is empty without a theme', asy
   const made = await folder(t)
   const { service, notices } = await serviceOf(made, 'dev')
   assert.equal(await service.theme(), '')
-  await made.write('theme.json', { format: 1, values: { 'color-canvas': '#123', 'color-ink': 'rgb(1 2 3 / 0.5)' } })
-  assert.equal(await service.theme(), ':root {\n  --color-canvas: #123;\n  --color-ink: rgb(1 2 3 / 0.5);\n}\n')
+  await made.write('theme.json', { format: 1, values: { 'color-canvas': '#123', 'color-ink': 'rgb(1 2 3 / 0.5)', 'text-body': '1rem' } })
+  assert.equal(await service.theme(), ':root {\n  --color-canvas: #123;\n  --color-ink: rgb(1 2 3 / 0.5);\n  --text-body: 1rem;\n}\n')
   for (const values of [
     { 'color-canvas': '#123', 'color-ink': 'red;} body{display:none' },
     { 'color-canvas;} body{x': '#123' },

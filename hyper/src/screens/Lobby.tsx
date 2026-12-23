@@ -2,6 +2,7 @@ import { roomStream, type Notice } from '../api/transport';
 import { reportName } from '../api/reports';
 import type { View } from '../app/store';
 import { safeLink } from '../chat/Report';
+import { UpgradeNotice, type UpgradeProps } from '../features/upgrade/UpgradeNotice';
 import { t, type Language } from '../i18n/strings';
 
 const noticeLabels = {
@@ -10,10 +11,18 @@ const noticeLabels = {
   'owner-returned': 'ownerReturned', 'screen-skipped': 'screenSkipped', rights: 'rightsRequest',
 } as const;
 
-export function Lobby({ notices, lang, open }: {
-  notices: Notice[]; lang: Language; open: (view: View) => void;
+export function Lobby({ notices, lang, open, upgrade }: {
+  notices: Notice[]; lang: Language; open: (view: View) => void; upgrade: UpgradeProps;
 }) {
-  if (!notices.length) return null;
+  return (
+    <>
+      <UpgradeNotice lang={lang} {...upgrade} />
+      {notices.length > 0 && <NoticeList notices={notices} lang={lang} open={open} />}
+    </>
+  );
+}
+
+function NoticeList({ notices, lang, open }: { notices: Notice[]; lang: Language; open: (view: View) => void }) {
   return (
     <details className="lobby-notices" open>
       <summary>{t(lang, 'notices')}</summary>

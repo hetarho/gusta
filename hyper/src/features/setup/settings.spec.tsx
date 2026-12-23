@@ -78,6 +78,15 @@ it('sends a changed policy, its scope and the request to the coordinator as one 
   expect(sheet()).toBeNull();
 });
 
+it('marks the sign-in state of each tool in the agents sheet', async () => {
+  await suggest(agents);
+  await app.click('Change and run again');
+  await reply(1000, { result: info });
+  expect([...sheet()!.querySelectorAll('.setup-tools .sign-in-state')]
+    .map((mark) => [mark.getAttribute('data-state'), mark.textContent]))
+    .toEqual([['in', 'Signed in'], ['out', 'Check sign-in or installation']]);
+});
+
 it('returns the request to the composer on Cancel and saves nothing', async () => {
   await suggest(yammy);
   await app.click('Change and run again');

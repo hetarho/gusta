@@ -7,11 +7,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { skillBody } from '../src/agent-adapter.mjs'
 import { addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { openConversation } from '../src/conversations.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
-import { hyperStateDir } from '../src/hyper-contract.mjs'
+import { CONTRACT, hyperStateDir } from '../src/hyper-contract.mjs'
 import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
+import { setUiLanguage } from '../src/ui-language.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
@@ -35,11 +37,45 @@ async function lobby(t, deps = {}) {
   function start(env = process.env) {
     const service = create({ ...context, env })
     t.after(() => service.dispose())
-    const route = routes(context, service).find(entry => entry.path === '/api/lobby/frame')
-    assert.equal(route.method, 'POST')
-    return { service, post: body => route.handler({ body }) }
+    const mounted = name => {
+      const { method, path } = CONTRACT.routes[name]
+      const route = routes(context, service).find(entry => entry.path === path)
+      assert.equal(route.method, method)
+      return body => route.handler({ body })
+    }
+    return { service, post: mounted('lobbyFrame'), startOver: mounted('newLobbyConversation') }
   }
   return { root, frames, start }
+}
+
+// Sends a message to the real engine and waits for its answer.
+async function ask(frames, post, text) {
+  const answers = () => frames.filter(({ data }) => data.type === 'answer').map(({ data }) => data)
+  const count = answers().length
+  await post({ type: 'send', text })
+  for (let attempt = 0; answers().length === count; attempt++) {
+    assert.ok(attempt < 400, 'no answer')
+    await delay(25)
+  }
+  assert.equal(answers().at(-1).error, false, answers().at(-1).text)
+}
+
+// An engine that reports the conversation it is on, as the real one does: an id the store lacks gets another one.
+function fakeEngine(saved = []) {
+  const opened = [], received = []
+  let disposals = 0, emit
+  return { opened, received, disposals: () => disposals, answer: () => emit({ type: 'answer', text: 'done' }),
+    async editorChat(options) {
+      ({ emit } = options)
+      const conversation = saved.includes(options.conversation) ? options.conversation : `blank-${opened.length}`
+      opened.push(options.conversation)
+      emit({ type: 'ready', provider: 'claude', images: { count: 2 }, conversation })
+      emit({ type: 'history', conversation, messages: [] })
+      return { dispose() { disposals++ }, async receive(frame) {
+        received.push(frame)
+        if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
+      } }
+    } }
 }
 
 test('a posted frame reaches one engine with the hyper role on the root folder, and its frames go to stream lobby', async t => {
@@ -202,24 +238,131 @@ test('the real engine opens on a folder that is not a Git repository, gives the 
   const { root, frames, start } = await lobby(t)
   const { env, calls } = await fakeCoordinator(root, 'claude')
   const { post } = start(env)
-  const answers = () => frames.filter(({ data }) => data.type === 'answer').map(({ data }) => data)
-  async function ask(text) {
-    const count = answers().length
-    await post({ type: 'send', text })
-    for (let attempt = 0; answers().length === count; attempt++) {
-      assert.ok(attempt < 400, 'no answer')
-      await delay(25)
-    }
-    assert.equal(answers().at(-1).error, false, answers().at(-1).text)
-  }
-  await ask('add login to shop')
-  await ask('/gusta-yammy shop')
+  await ask(frames, post, 'add login to shop')
+  await ask(frames, post, '/gusta-yammy shop')
   const [first, second] = await calls()
   assert.ok(first.prompt.startsWith(role))
   assert.doesNotMatch(first.prompt, /You coordinate GUSTA inside a chat|GUSTA_CHAT_PROGRESS|hyper preview start/)
   assert.equal(first.args[first.args.indexOf('--permission-mode') + 1], 'bypassPermissions')
   assert.equal(second.prompt, 'User: /gusta-yammy shop')
   assert.ok(second.args.includes('--resume'))
+})
+
+test('a new conversation empties the lobby without opening an engine, and the next message opens another one', async t => {
+  const engine = fakeEngine()
+  const { frames, start } = await lobby(t, { editorChat: engine.editorChat, agentCatalog: () => assert.fail('an account was selected') })
+  const { service, post, startOver } = start()
+  await startOver()
+  assert.deepEqual(frames.splice(0).map(({ stream, kind, data }) => [stream, kind, data]),
+    [['lobby', 'frame', { type: 'ready' }], ['lobby', 'frame', { type: 'history', messages: [] }]])
+  assert.equal(engine.opened.length, 0)
+  await post({ type: 'send', text: 'one' })
+  engine.answer()
+  const count = frames.length
+  assert.equal(await startOver(), undefined)
+  assert.deepEqual(frames.slice(count).map(({ data }) => data),
+    [{ type: 'ready', provider: 'claude', images: { count: 2 } }, { type: 'history', messages: [] }])
+  assert.deepEqual([engine.opened.length, engine.disposals(), engine.received.length], [1, 1, 1])
+  await post({ type: 'send', text: 'two' })
+  assert.equal(engine.opened.length, 2)
+  assert.ok(engine.opened[1])
+  assert.notEqual(engine.opened[1], 'blank-0')
+  engine.answer()
+  await startOver()
+  assert.equal(await service.administer('work'), true)
+  assert.equal(engine.opened.length, 3)
+  assert.equal(service.turn(), null)
+  assert.deepEqual(engine.received.map(({ text }) => text), ['one', 'two', 'work'])
+})
+
+test('no new conversation starts while a turn runs or images wait for their message', async t => {
+  const engine = fakeEngine()
+  const { frames, start } = await lobby(t, { editorChat: engine.editorChat })
+  const { service, post, startOver } = start()
+  const file = path.join(hyperStateDir(process.env), 'lobby', 'conversation.json')
+  async function refused(reason) {
+    const count = frames.length, stored = await readFile(file, 'utf8')
+    await assert.rejects(startOver(), error => {
+      assert.deepEqual([error.statusCode, error.data], [409, { state: 'working' }])
+      assert.match(error.message, reason)
+      return true
+    })
+    assert.deepEqual([frames.length, engine.disposals(), await readFile(file, 'utf8')], [count, 0, stored])
+  }
+  await setUiLanguage('en')
+  await post({ type: 'send', text: 'owner' })
+  await refused(/^The lobby is answering/)
+  engine.answer()
+  await setUiLanguage('ko')
+  assert.equal(await service.administer('work'), true)
+  await refused(/^로비가 메시지에 답하고/)
+  engine.answer()
+  await post({ type: 'attach', index: 0 })
+  await refused(/./)
+  await post({ type: 'send', text: 'owner', images: 1 })
+  engine.answer()
+  await startOver()
+  assert.equal(engine.disposals(), 1)
+})
+
+test('a message sent together with a new conversation is never lost', async t => {
+  for (const order of ['message first', 'new conversation first']) {
+    const engine = fakeEngine()
+    const { start } = await lobby(t, { editorChat: engine.editorChat })
+    const { post, startOver } = start()
+    await post({ type: 'models' })
+    const calls = [() => post({ type: 'send', text: 'hello' }), startOver]
+    if (order !== 'message first') calls.reverse()
+    const results = await Promise.allSettled(calls.map(call => call()))
+    const [message, fresh] = order === 'message first' ? results : results.reverse()
+    assert.equal(message.status, 'fulfilled', order)
+    // Either the message took the earlier engine and the new conversation was refused, or it opened the next one.
+    assert.equal(engine.received.filter(({ type }) => type === 'send').length, 1, order)
+    assert.deepEqual([engine.opened.length, engine.disposals()], fresh.status === 'fulfilled' ? [2, 1] : [1, 0], order)
+  }
+})
+
+test('a restarted server stays on the new conversation, before and after its first message', async t => {
+  const engine = fakeEngine(['blank-1'])
+  const { start } = await lobby(t, { editorChat: engine.editorChat })
+  const first = start()
+  await first.post({ type: 'send', text: 'one' })
+  engine.answer()
+  await first.startOver()
+  first.service.dispose()
+  const second = start()
+  await second.post({ type: 'send', text: 'two' })
+  engine.answer()
+  second.service.dispose()
+  await start().post({ type: 'send', text: 'three' })
+  const [before, unsaved, saved] = engine.opened
+  assert.equal(before, undefined)
+  assert.match(unsaved, /^[0-9a-f-]{36}$/)
+  assert.equal(saved, 'blank-1')
+})
+
+test('the real engine carries nothing into a new conversation and keeps the earlier one in the store', async t => {
+  const { root, frames, start } = await lobby(t)
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  const first = start(env)
+  const conversations = () => frames.filter(({ data }) => data.type === 'ready' && data.conversation).map(({ data }) => data.conversation)
+  await ask(frames, first.post, 'add login to shop')
+  await first.startOver()
+  assert.equal((await calls()).length, 1)
+  await ask(frames, first.post, 'what is running')
+  const [earlier, current] = conversations()
+  assert.notEqual(current, earlier)
+  const [, fresh] = await calls()
+  assert.ok(fresh.prompt.startsWith(role))
+  assert.ok(!fresh.args.includes('--resume'))
+  assert.doesNotMatch(fresh.prompt, /add login to shop|Prior conversation/)
+  const texts = async id => (await (await openConversation(root, id)).snapshot()).messages.filter(({ who }) => who === 'user').map(({ text }) => text)
+  assert.deepEqual(await texts(earlier), ['add login to shop'])
+  assert.deepEqual(await texts(current), ['what is running'])
+  first.service.dispose()
+  await ask(frames, start(env).post, 'and now')
+  assert.equal(conversations().at(-1), current)
+  assert.deepEqual(await texts(current), ['what is running', 'and now'])
 })
 
 test('lobby uses the newest project observation and an unobserved tool stays eligible', async t => {

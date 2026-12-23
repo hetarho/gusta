@@ -3,6 +3,7 @@
 // The token file is an env file the caller writes, one line `CF_API_TOKEN=<token>`. Only the proxy reads it.
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
@@ -12,14 +13,10 @@ import { translator } from './ui-language.mjs'
 export const PROXY = { certificateMs: 5 * 60_000, pollMs: 3000 }
 export const TOKEN_VARIABLE = 'CF_API_TOKEN'
 
-const MODULE = 'github.com/caddy-dns/cloudflare'
-const DOWNLOAD = {
-  url: `https://caddyserver.com/api/download?os=linux&arch=amd64&p=${encodeURIComponent(MODULE)}`,
-  timeoutMs: 5 * 60_000,
-}
-// The service builds the binary on request and publishes no digest for it. Until a digest from an
-// independent source is recorded here, nothing is downloaded and the owner supplies the binary.
-const ARTIFACT = { sha256: null, version: 'v2.11.9', moduleVersion: 'v0.2.4' }
+// The pinned build: versions, the release that holds it and one SHA-256 per architecture. Without a
+// SHA-256 for the architecture nothing is downloaded and the owner supplies the binary.
+export const ARTIFACT = JSON.parse(readFileSync(new URL('./hyper-proxy-artifact.json', import.meta.url), 'utf8'))
+const DOWNLOAD_MS = 5 * 60_000
 
 const NAME = 'gusta-preview-proxy'
 const UNIT = `${NAME}.service`
@@ -99,28 +96,34 @@ export function ensureProxy(deps = {}) {
     if (await findBinary(run)) return { ok: true }
     const artifact = deps.artifact ?? ARTIFACT
     const byHand = t(
-      `Put a Caddy binary you trust, built with ${MODULE}, at ${OWNER_BINARY}, then connect the domain again.`,
-      `신뢰하는 Caddy 실행 파일(${MODULE} 모듈 포함)을 ${OWNER_BINARY}에 두고 도메인을 다시 연결하세요.`,
+      `Put a Caddy binary you trust, built with ${artifact.module}, at ${OWNER_BINARY}, then connect the domain again.`,
+      `신뢰하는 Caddy 실행 파일(${artifact.module} 모듈 포함)을 ${OWNER_BINARY}에 두고 도메인을 다시 연결하세요.`,
     )
-    if ((deps.platform ?? process.platform) !== 'linux' || (deps.arch ?? process.arch) !== 'x64')
-      throw new Refusal(t('The proxy is installed automatically on Linux x64 only.', '프록시 자동 설치는 Linux x64에서만 됩니다.'), byHand)
-    if (!artifact.sha256)
-      throw new Refusal(t('The proxy was not downloaded: there is no trusted digest to check it against.', '대조할 신뢰된 다이제스트가 없어 프록시를 내려받지 않았습니다.'), byHand)
+    const arch = deps.arch ?? process.arch
+    const asset = (deps.platform ?? process.platform) === 'linux' && artifact.assets[arch]
+    if (!asset)
+      throw new Refusal(t('The proxy is installed automatically on Linux x64 and arm64 only.', '프록시 자동 설치는 Linux x64와 arm64에서만 됩니다.'), byHand)
+    if (!asset.sha256) throw new Refusal(t(
+      `The proxy was not downloaded: there is no trusted digest for ${arch} to check it against.`,
+      `${arch}용으로 대조할 신뢰된 다이제스트가 없어 프록시를 내려받지 않았습니다.`,
+    ), byHand)
 
     let bytes
     try {
-      const response = await (deps.fetch ?? globalThis.fetch)(DOWNLOAD.url, { redirect: 'error', signal: AbortSignal.timeout(DOWNLOAD.timeoutMs) })
+      // The release download redirects to another host. The SHA-256 decides, not the address.
+      const url = `${artifact.base}/${artifact.release}/${asset.name}`
+      const response = await (deps.fetch ?? globalThis.fetch)(url, { redirect: 'follow', signal: AbortSignal.timeout(DOWNLOAD_MS) })
       if (response.ok) bytes = Buffer.from(await response.arrayBuffer())
     } catch { /* reported below */ }
     if (!bytes) throw new Refusal(t('The proxy could not be downloaded. Try again later.', '프록시를 내려받지 못했습니다. 잠시 뒤 다시 시도하세요.'))
     const refused = () => new Refusal(t('The downloaded proxy failed its check and is not used.', '내려받은 프록시가 검사를 통과하지 못해 쓰지 않습니다.'), byHand)
     // Before anything runs it or gives it a place on the system.
-    if (createHash('sha256').update(bytes).digest('hex') !== artifact.sha256) throw refused()
+    if (createHash('sha256').update(bytes).digest('hex') !== asset.sha256) throw refused()
     await place(ctx, [{ file: BINARY, content: bytes, mode: '0755' }])
     const version = await run(BINARY, ['version'])
     const build = await run(BINARY, ['build-info'])
-    const dependency = build.stdout.split('\n').map(line => line.trim().split(/\s+/)).find(words => words.includes(MODULE))
-    const intended = version.code === 0 && version.stdout.trim().split(/\s+/)[0] === artifact.version &&
+    const dependency = build.stdout.split('\n').map(line => line.trim().split(/\s+/)).find(words => words.includes(artifact.module))
+    const intended = version.code === 0 && version.stdout.trim().split(/\s+/)[0] === artifact.caddy &&
       build.code === 0 && dependency?.includes(artifact.moduleVersion)
     if (!intended || await findBinary(run) !== BINARY) {
       await admin('rm', '-f', BINARY)

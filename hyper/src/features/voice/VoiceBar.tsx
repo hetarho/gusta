@@ -1,26 +1,37 @@
+// Voice mode in the input box's tool row: an icon that stays in place and one line saying what it does.
+import { MicrophoneIcon } from '../../chat/icons';
 import { t, type Language } from '../../i18n/strings';
 import type { useVoice } from './useVoice';
 
-export function VoiceBar({ lang, unavailable, phase, failed, toggle, cancel, interrupt }: {
-  lang: Language; unavailable?: 'voiceNeedsHttps' | 'voiceUnsupported';
-} & ReturnType<typeof useVoice>) {
+type Voice = ReturnType<typeof useVoice>;
+type Unavailable = 'voiceNeedsHttps' | 'voiceUnsupported';
+
+const PHASE_TEXT = {
+  off: undefined, listening: 'listening', pausing: 'sendsAfterPause', sending: 'waitingReply', speaking: 'readingReply',
+} as const;
+
+export function VoiceToggle({ lang, unavailable, statusId, phase, toggle }: {
+  lang: Language; unavailable?: Unavailable; statusId: string;
+} & Pick<Voice, 'phase' | 'toggle'>) {
+  return (
+    <button type="button" className="tool" aria-label={t(lang, 'voiceMode')} aria-pressed={phase !== 'off'}
+      aria-describedby={unavailable ? statusId : undefined} disabled={Boolean(unavailable)} onClick={toggle}>
+      <MicrophoneIcon />
+    </button>
+  );
+}
+
+export function VoiceStatus({ lang, unavailable, id, phase, failed, cancel, interrupt }: {
+  lang: Language; unavailable?: Unavailable; id: string;
+} & Pick<Voice, 'phase' | 'failed' | 'cancel' | 'interrupt'>) {
   // These are exactly the phases with a recognition session.
   const hearing = phase === 'listening' || phase === 'pausing' || phase === 'speaking';
-  return (
-    <div className="voice-bar">
-      <button type="button" aria-pressed={phase !== 'off'} disabled={Boolean(unavailable)} onClick={toggle}>
-        {t(lang, 'voiceMode')}
-      </button>
-      {hearing && <span className="voice-live" role="status">
-        {t(lang, phase === 'pausing' ? 'sendsAfterPause' : 'listening')}
-      </span>}
-      {phase === 'pausing' && <button type="button" onClick={cancel}>{t(lang, 'cancel')}</button>}
-      {phase === 'sending' && <span role="status">{t(lang, 'waitingReply')}</span>}
-      {phase === 'speaking' && <button type="button" className="voice-speaking" onClick={interrupt}>
-        {t(lang, 'readingReply')}
-      </button>}
-      {unavailable && <span>{t(lang, unavailable)}</span>}
-      {failed && <span className="error" role="alert">{t(lang, 'voiceFailed')}</span>}
-    </div>
-  );
+  const className = hearing ? 'voice-status voice-live' : 'voice-status';
+  const action = phase === 'pausing' ? cancel : phase === 'speaking' ? interrupt : undefined;
+  const key = unavailable ?? (failed ? 'voiceFailed' : PHASE_TEXT[phase]);
+  const text = key && t(lang, key);
+  if (action) return <button type="button" id={id} className={className} onClick={action}>{text}</button>;
+  // A new element for a failure: a role that only changes on a standing one may go unannounced.
+  return failed ? <span key="failed" id={id} className="voice-status error" role="alert">{text}</span>
+    : <span id={id} className={className} role="status">{text}</span>;
 }

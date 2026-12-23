@@ -2,7 +2,9 @@ import { accounts } from './accounts.mjs'
 import { agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-// The lobby: the owner's one conversation with the hyper orchestrator (HYPER-2, HYPER-3).
+// The lobby: the owner's current conversation with the hyper orchestrator (HYPER-2, HYPER-3).
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
@@ -30,7 +32,7 @@ export function lobbyProvider(configured, { policy, tools }) {
   return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
 }
 
-const lobbyLimitsDirectory = env => path.join(hyperStateDir(env), 'lobby')
+const lobbyDirectory = env => path.join(hyperStateDir(env), 'lobby')
 
 export async function accountUsage({ env = process.env, services, deps = {} }) {
   const { limitsRuntime: runtime = limitsRuntime, readLimits: read = readLimits } = deps
@@ -40,7 +42,7 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
       const directory = await runtime(root)
       return directory ? read(directory) : null
     }),
-    read(lobbyLimitsDirectory(env)),
+    read(lobbyDirectory(env)),
   ])
   const usage = Object.create(null), limits = new Map()
   const time = entry => Date.parse(entry.at ?? entry.since ?? entry.resetAt)
@@ -68,8 +70,40 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let ends = null
   // The open turn the owner started, as the journal id of their message. `owned`: that message is on its way.
   let turn = null, owned = false
+  // The conversation the lobby is on. Without one the engine takes the newest of the root folder.
+  const choiceFile = path.join(lobbyDirectory(env), 'conversation.json')
+  let conversation = storedChoice()
+  // What the engine said it can do, for the frames of a new conversation.
+  let lastReady = { type: 'ready' }
+
+  // A missing or damaged file only loses the choice.
+  function storedChoice() {
+    try {
+      const id = JSON.parse(readFileSync(choiceFile, 'utf8'))?.conversation
+      return typeof id === 'string' ? id : undefined
+    } catch (error) {
+      if (error.code === 'ENOENT' || error instanceof SyntaxError) return undefined
+      throw error
+    }
+  }
+
+  function remember(id) {
+    if (!id || id === conversation) return
+    conversation = id
+    try {
+      mkdirSync(path.dirname(choiceFile), { recursive: true, mode: 0o700 })
+      writeFileSync(`${choiceFile}.tmp`, JSON.stringify({ conversation }) + '\n', { mode: 0o600 })
+      renameSync(`${choiceFile}.tmp`, choiceFile)
+    } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${choiceFile}: ${error.code}`) }
+  }
 
   function emit(frame) {
+    if (frame.type === 'ready') {
+      const { conversation: id, ...rest } = frame
+      // The engine opens a blank conversation under an id of its own when the store does not hold the one asked for.
+      remember(id)
+      lastReady = rest
+    }
     if (frame.type === 'start') { working = true; startedAt = clock(); used = null; began?.() }
     if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
     if (['answer', 'fatal'].includes(frame.type)) {
@@ -133,7 +167,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
       provider: route.tool, account: route.account, selectRoute: async failed => used = (await select(failed)).route,
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
-      lobby: true, limitsDirectory: lobbyLimitsDirectory(cleaned), access: 'bypass' })
+      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass' })
     if (disposed) opened.dispose()
     return engine = opened
   }
@@ -151,7 +185,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (!CLIENT_FRAMES.includes(frame?.type)) refuse(400, 'The lobby does not take this frame.')
       // The root folder is not a project: it has no settings file of its own.
       if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
-      const chat = await ready()
+      let chat
+      // A new conversation can drop the engine while this waits for it.
+      do chat = await ready()
+      while (chat !== engine && !disposed)
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
       // The engine drops a message that arrives mid-turn, so say it was not taken.
       if (frame.type === 'send' && working) refuse(409, 'The lobby is answering another message.', { state: 'working' })
@@ -169,7 +206,9 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     async administer(text, ended) {
       const free = () => !disposed && !working && !attached
       if (!free()) return false
-      const chat = await ready()
+      let chat
+      do chat = await ready()
+      while (chat !== engine && !disposed)
       if (!free()) return false
       try {
         return await new Promise(resolve => {
@@ -181,6 +220,22 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         })
       } finally { began = null }
     },
+    // Puts the lobby on a new, empty conversation. The earlier one stays in the store (HYPER-24).
+    // No engine opens here: the next message opens it.
+    async newConversation() {
+      const busy = () => working || owned || began || attached
+      while (!busy() && opening && !engine) await opening.catch(() => {})
+      if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
+      if (busy()) {
+        const t = translator(await readUiLanguage())
+        refuse(409, t('The lobby is answering a message. Start a new conversation when it is done.', '로비가 메시지에 답하고 있습니다. 답변이 끝난 뒤 새 대화를 시작하세요.'), { state: 'working' })
+      }
+      engine?.dispose()
+      engine = opening = null
+      remember(randomUUID())
+      emit(lastReady)
+      emit({ type: 'history', messages: [] })
+    },
     dispose() {
       disposed = true
       engine?.dispose()
@@ -191,5 +246,6 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
 // The hand-over routes have no service of their own, so the lobby mounts them.
 export const routes = (context, lobby) => [
   { ...CONTRACT.routes.lobbyFrame, handler: ({ body }) => lobby.receive(body) },
+  { ...CONTRACT.routes.newLobbyConversation, handler: () => lobby.newConversation() },
   ...handoverRoutes(context),
 ]

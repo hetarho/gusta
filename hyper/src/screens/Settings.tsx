@@ -49,7 +49,7 @@ function PairDevice({ lang, online, pairCode }: PairProps) {
       <strong>{t(lang, 'pairAnother')}</strong>
       {made && left > 0 && (
         <div role="status">
-          <p className="font-mono text-2xl tracking-widest">{made.code}</p>
+          <p className="font-mono text-heading tracking-widest">{made.code}</p>
           <p>{fill(t(lang, 'codeExpires'), { n: Math.ceil(left / MINUTE) })}</p>
         </div>
       )}
