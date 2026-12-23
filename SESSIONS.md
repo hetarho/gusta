@@ -157,26 +157,6 @@ gusta-kind: sessions
 - 261223 decided T132: 시트에 이유를 보이려면 src/chat-setup.mjs가 usageReason을 넘겨야 함 → touches에 chat-setup.mjs·sheet.ts·테스트 2개를 추가 (alt: 시트는 이유 없이 두고 주차)
 - 261223 suggest T136: saveSetup 는 yammy-level 을 항상 쓴다. 방에서 모델만 저장해도 현재 값이 프로젝트에 고정되고, 모든 프로젝트를 고르면 프로젝트 값이 전역에 덮인다. 바뀐 때만 쓰도록 src/chat-setup.mjs 와 두 sheet 에서 yammyLevel 을 선택 필드로 바꾸는 태스크를 권한다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T123 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 0014d8de7d7b | 2026-12-23T12:40Z |
-| T124 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 2e858a4910b0 | 2026-12-23T12:46Z |
-| T133 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 0e22d2f2fed8 | 2026-12-23T12:52Z |
-| T138 | hyper4 | gusta-session-start-hyper4-c7d2f838 | dc21bdedb130 | 2026-12-23T12:55Z |
-| T134 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 1a95b3a836b1 | 2026-12-23T13:03Z |
-| T135 | hyper4 | gusta-session-start-hyper4-c7d2f838 | de720e5cb9a9 | 2026-12-23T13:13Z |
-| T125 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 7ddd77bc78c1 | 2026-12-23T13:19Z |
-| T126 | hyper4 | gusta-session-start-hyper4-c7d2f838 | d74233e51f29 | 2026-12-23T13:28Z |
-| T127 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 6b667bf926c8 | 2026-12-23T13:33Z |
-| T128 | hyper4 | gusta-session-start-hyper4-c7d2f838 | e07f002d59e4 | 2026-12-23T13:41Z |
-| T129 | hyper4 | gusta-session-start-hyper4-c7d2f838 | ac9c84a559a3 | 2026-12-23T13:48Z |
-| T137 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 43b01fc9ad92 | 2026-12-23T13:51Z |
-| T130 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 19f117b227ff | 2026-12-23T13:58Z |
-| T131 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 91473c9fe52e | 2026-12-23T14:06Z |
-| T132 | hyper4 | gusta-session-start-hyper4-c7d2f838 | d6010064d964 | 2026-12-23T14:13Z |
-| T136 | hyper4 | gusta-session-start-hyper4-c7d2f838 | 9342fb42daa9 | 2026-12-23T14:19Z |
-
 ## log
 - 261223 T136 done
 - 261223 T132 done
