@@ -178,6 +178,7 @@ gusta-kind: sessions
 - 261223 parked T146: 유닛 템플릿이 바뀌면 이 서버에는 다음 승격이 유닛 파일을 다시 쓸 때 적용된다. 이 서버의 systemd 유닛(KillMode 등)을 직접 고치거나 재시작하는 일은 하지 않고 주차한다 — 필요하면 소유자가 로비에서 요청
 
 ## log
+- 261223 gusta-update-ssot HYPER r13: HYPER-9✎ HYPER-20✎ HYPER-21✎; gusta-create-task T146 T147 T148
 - 261223 gusta-update-ssot HYPER start
 - 261223 fix hyper upgrade: the install asks the registry instead of a stale npm cache
 - 261223 T145 done
@@ -197,4 +198,3 @@ gusta-kind: sessions
 - 261223 T137 done
 - 261223 T129 done
 - 261223 T128 done
-- 261223 T127 done
