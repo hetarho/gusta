@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r4 | One always-on server commands every project and administers itself from the owner's phone.
+> r5 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -23,7 +23,7 @@ gusta-first: [1, 2, 5]
 - HYPER-4 [o] Notices reach the lobby without a model call.
   - A notice is posted when a room's turn ends, a room asks the owner a question, a project asks for rights →~HYPER-18, a run ends or stops, a session changes account →=ARCH-16, a sign-in expires or a preview fails to start.
   - A notice carries the project, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the room, the report and the previews.
-  - The hyper orchestrator's model is called only for an owner message in the lobby. ← no quota is spent while waiting
+  - The hyper orchestrator's model is called only for an owner message in the lobby, a button on one of the owner's screens →~HYPER-19 or an allowed rights request →~HYPER-18. ← no quota is spent while waiting
 - HYPER-5 [o] The server has two planes, control and preview, and nothing crosses between them.
   - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
   - A device controls the server only after pairing. The first visit from a device is refused until the owner enters a one-time code. The server's terminal shows a code, and a paired device can show one for another device. A code works once and expires after 10 minutes. The owner can list and revoke paired devices.
@@ -40,7 +40,7 @@ gusta-first: [1, 2, 5]
   - An owner whose DNS provider the automatic setup does not support →=ARCH-1 sets the public base address and its channel by hand.
 - HYPER-7 [o] The owner adds and removes projects through the hyper orchestrator.
   - Adding by Git URL, in the lobby or the terminal, clones the repository under the root folder and registers it in the machine's project registry. A Git repository already under the root is added by name.
-  - Cloning uses the Git credentials the owner set up on the server. A failed clone reports the reason and registers nothing.
+  - Cloning, fetching and pushing use the Git credentials the owner set up for project work →=ARCH-18. A failed clone reports the reason and registers nothing.
   - A project needs no GUSTA spec to be added. Its coordinator starts it like any new project, with skills installed →=ARCH-7.
   - Removing a project unregisters it and closes its room and previews. It never deletes the folder or the conversation history.
 - HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
@@ -120,7 +120,7 @@ gusta-first: [1, 2, 5]
 - HYPER-21 [o] GUSTA's base and the owner's additions stay apart, and a version upgrade migrates the additions.
   - Every addition the owner keeps is entered in the list of additions with its purpose →=ARCH-19. The web client shows the list, and the owner removes an addition by asking.
   - The lobby shows the running GUSTA version and whether a newer one exists. The owner starts an upgrade by asking.
-  - An upgrade puts the new base on dev first, without additions. The administrator then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why).
+  - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=HYPER-19.
   - The owner checks dev and decides →=HYPER-20. Until then prod keeps the previous version with every addition.
   - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
 - HYPER-22 [o] The hyper orchestrator learns from its conversations with the owner.
@@ -150,6 +150,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r5 261223 HYPER-4✎ HYPER-7✎ HYPER-21✎ Model called for a lobby message only → also for an owner's screen button and an allowed rights request. Cloning with the owner's server credentials → cloning, fetching and pushing with the project work credentials. Administrator migrates additions → the upgrade command does.
 - r4 261223 HYPER-2✎ HYPER-4✎ HYPER-5✎ HYPER-6✎ HYPER-8✎ HYPER-9✎ HYPER-10✎ HYPER-13✎ HYPER-15✎ HYPER-16✎ HYPER-17+ HYPER-18+ HYPER-19+ HYPER-20+ HYPER-21+ HYPER-22+ Pasted preparation instruction → `gusta hyper` first run. Owner's account service → dedicated service user. Terminal pairing code → also from a paired device. Owner-prepared public channel → domain connected in the web client. Sign-in on the server → accounts view. Site type stacks → bundled open-source typefaces.
 - r3 261223 HYPER-15+ HYPER-16+ The web client's default look follows the GUSTA site's default theme and is dark only. The look is the owner's to change and its colours and typefaces live in one theme file.
 - r2 261222 HYPER-5✎ HYPER-6✎ HYPER-11✎ HYPER-12✎ HYPER-14✎ Comparison pages on the control plane → variants listed in the room's Previews view with the choice stated in the room. Yammy candidates published when served → opened on request as branch previews. The control plane gains the host-name list and HTTPS from the private network; install and voice need HTTPS.

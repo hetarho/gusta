@@ -11,6 +11,7 @@ The own-cloud server is run from the web client. These directions were left out 
 - [?] Self-change of server behaviour, skills and the execution engine ← the first version changes screens only
 - [?] Push notifications for approval requests ← without them a request waits until the owner opens the client
 - [?] Automatic setup for DNS providers other than the first one
+- [?] Isolation between projects on the server: one user per project or separate mounts per session ← the first version keeps every project under one unprivileged user
 
 ## shape
 - -
