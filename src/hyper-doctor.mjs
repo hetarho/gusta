@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { promisify, parseArgs } from 'node:util'
 import { agentCatalog } from './agent-catalog.mjs'
 import { CLIENT_DIST, loadModule } from './hyper-contract.mjs'
-import { NETWORKS, networkStatus } from './hyper-network.mjs'
+import { networkStatus } from './hyper-network.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -59,7 +59,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
   const accounts = platform === 'linux' ? await users?.inspectUsers({ call }) : null
   if (platform === 'linux') userRows({ found: accounts, users, row })
-  const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-' ? settings['hyper-hosts'].split(',').map(host => host.trim()) : null
+  const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-'
   // The server reads the settings of the service user, not those of the owner who types this.
   const setHosts = `${accounts?.service ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta}` : 'gusta'} config set --global hyper-hosts <name>`
   await networkRow({ call, hosts, row })
@@ -88,10 +88,7 @@ async function networkRow({ call, hosts, row }) {
   if (state === 'needs-approval') return link
     ? add('owner-only', `Owner: approve the join of this server: ${link}`, `소유자: 이 서버의 참여를 승인하세요: ${link}`)
     : add('owner-only', 'Owner: run sudo tailscale up and open the link it prints.', '소유자: sudo tailscale up을 실행하고 출력된 링크를 여세요.')
-  // A name Tailscale gave out is left over from it and names no other network.
-  const own = hosts?.some(host => !NETWORKS.tailscale.ownName.test(host))
-  if (state === 'absent' && own) return add('ready', 'Your own private network is used, under the name in hyper-hosts.', '소유자가 직접 설정한 사설망을 hyper-hosts의 이름으로 씁니다.')
-  if (state === 'absent' && hosts) return add('missing', 'hyper-hosts names a Tailscale host, but Tailscale is not installed. Install it, or set the name of your own private network in hyper-hosts.', 'hyper-hosts가 Tailscale 이름을 가리키지만 Tailscale이 없습니다. Tailscale을 설치하거나 직접 설정한 사설망의 이름을 hyper-hosts에 넣으세요.')
+  if (state === 'absent' && hosts) return add('ready', 'Your own private network is used, under the name in hyper-hosts.', '소유자가 직접 설정한 사설망을 hyper-hosts의 이름으로 씁니다.')
   if (state === 'absent') return add('missing', 'Install Tailscale. With another private network set up by hand, set hyper-hosts instead.', 'Tailscale을 설치하세요. 다른 사설망을 직접 설정했다면 대신 hyper-hosts를 설정하세요.')
   const why = message.replaceAll(/\s+/g, ' ')
   return add('missing', `Connect the private network with sudo tailscale up. ${why}`, `sudo tailscale up으로 사설 네트워크를 연결하세요. ${why}`)

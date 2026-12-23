@@ -14,7 +14,7 @@ const clean = 'env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_
 const ghProbe = `${asProject} ${clean} gh auth status`
 const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
 const usersWhen = exists => ({ ...realUsers, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
-const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), 'docker --version': ok('Docker'), [ghProbe]: no(), [sshProbe]: no(2) }
+const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), 'docker --version': ok('Docker'), [ghProbe]: no(), [sshProbe]: no(2) }
 const commands = []
 const probe = (more = {}) => async (cmd, args) => {
   const key = [cmd, ...args].join(' ')
@@ -77,9 +77,6 @@ test('private network and container rows follow their probes', async () => {
   const own = (await rowsWith({ settings: { ...settings, 'hyper-hosts': 'box.example.test' } }, { 'tailscale status --json': { ...no(), missing: true } }))['private-network']
   assert.equal(own.status, 'ready')
   assert.match(own.next, /own private network/)
-  const left = (await rowsWith({ settings: { ...settings, 'hyper-hosts': 'box.tail-example.ts.net' } }, { 'tailscale status --json': { ...no(), missing: true } }))['private-network']
-  assert.equal(left.status, 'missing')
-  assert.match(left.next, /names a Tailscale host/)
   assert.ok((await rowsWith())['hyper-hosts'].next.includes('run sudo -H -u gusta -- /opt/gusta-hyper/bin/gusta config set --global hyper-hosts <name>'))
   assert.ok((await rowsWith({ users: null }))['hyper-hosts'].next.includes('run gusta config set --global hyper-hosts <name>'))
   const waiting = await status(ok(JSON.stringify({ BackendState: 'NeedsLogin', AuthURL: link })))

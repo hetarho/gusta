@@ -18,8 +18,6 @@ export const NETWORKS = {
     serveSeconds: 20,
     served: /Available within your tailnet/,
     httpsOff: /not enabled on your tailnet|to enable, visit|\/f\/serve|HTTPS[^\n]*(not enabled|disabled|must be enabled)/i,
-    // Every machine name the client gives out by itself.
-    ownName: /\.ts\.net$/i,
     // HYPER-5: the sub-command that opens a port to the public internet.
     publicExposure: 'funnel',
   },
@@ -69,26 +67,28 @@ export async function networkStatus({ call = run } = {}) {
   return { state: 'stopped', backend, message: `Private network client state: ${backend ?? 'unknown'}` }
 }
 
-// The link a join printed, kept per runner while the client's status does not carry it: pass the same `call` again.
-const printedLinks = new WeakMap()
+// The link of a waiting join, kept per runner while the client's status does not carry it: pass the same `call` again.
+const joinLinks = new WeakMap()
+
+function remember(call, result) {
+  if (result.link) joinLinks.set(call, result.link)
+  else if (result.state !== 'failed') joinLinks.delete(call)
+  return result
+}
 
 // Starts the join unless the machine has joined or a link already waits for the owner.
 export async function startJoin({ call = run, uid = process.getuid?.() } = {}) {
   const before = await networkStatus({ call })
   if (['absent', 'failed', 'joined'].includes(before.state) || before.link) {
-    if (before.state !== 'failed') printedLinks.delete(call)
-    return before
+    return remember(call, before)
   }
   // The client passes through other states while the join waits; only Stopped means that someone ended it.
-  if (before.backend !== 'Stopped' && printedLinks.has(call)) return { state: 'needs-approval', link: printedLinks.get(call) }
+  if (before.backend !== 'Stopped' && joinLinks.has(call)) return { state: 'needs-approval', link: joinLinks.get(call) }
   const up = await ask(call, tailscale.join, { sudo: uid !== 0 })
   const after = await networkStatus({ call })
-  if (after.state === 'joined' || after.link) return after
+  if (after.state === 'joined' || after.link) return remember(call, after)
   const link = `${up.stderr}\n${up.stdout}`.match(tailscale.joinLink)?.[1]
-  if (link) {
-    printedLinks.set(call, link)
-    return { state: 'needs-approval', link }
-  }
+  if (link) return remember(call, { state: 'needs-approval', link })
   return up.code === 0 ? after : failed(said(up))
 }
 

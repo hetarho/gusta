@@ -1,6 +1,8 @@
-import { readFile } from 'node:fs/promises'
+import { lstat, readFile } from 'node:fs/promises'
 import http from 'node:http'
 import { isIP } from 'node:net'
+import path from 'node:path'
+import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, PROJECT_ENV, loadModule, serverFile } from './hyper-contract.mjs'
 import { handToServiceUser, inspectUsers, sharedRights } from './hyper-users.mjs'
@@ -61,13 +63,49 @@ const LOCAL_COMMANDS = {
   doctor: { withoutCopy: true },
 }
 
-// Why this account may not run `gusta hyper preview` on a server with its own users, or null.
-// Starting one runs the project's code, which never runs as the service user (ARCH-18). A project session has a token.
-async function previewRefusal(step, { t, env, call, uid = process.getuid?.(), platform = process.platform }) {
-  if (platform !== 'linux' || env[PROJECT_ENV.token]) return null
-  const { service } = await inspectUsers({ call })
-  if (!service || (uid === service.uid && step !== 'start')) return null
-  return t('Previews of this server are opened by a project\'s own session. Ask for it in the project\'s room.', '이 서버의 미리보기는 프로젝트 자신의 세션이 엽니다. 프로젝트 방에서 요청하세요.')
+// How `gusta hyper preview` runs on this account: {refused: message}, {handOver: true} to the service user,
+// {ownServer: true} as the service user, or {} as usual.
+// Starting one runs the project's code, so root and the service user never do, whatever the environment claims (ARCH-18).
+async function previewRoute(step, { t, env, call, uid = process.getuid?.(), platform = process.platform }) {
+  if (platform !== 'linux') return {}
+  const { service } = await inspectUsers({ call }), token = env[PROJECT_ENV.token]
+  if (step === 'start') return uid === 0 || (service && (uid === service.uid || !token))
+    ? { refused: t('A preview runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.', '미리보기는 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.') } : {}
+  if (!service || !['list', 'stop'].includes(step)) return {}
+  if (uid === service.uid) return { ownServer: true }
+  return token ? {} : { handOver: true }
+}
+
+// The main checkout of the project that holds `folder`, read without Git: Git would run what a project's configuration
+// names, here with administrator rights.
+async function projectFolder(folder) {
+  for (let at = path.resolve(folder); ; at = path.dirname(at)) {
+    const entry = path.join(at, '.git'), found = await lstat(entry).catch(() => null)
+    if (found?.isDirectory()) return at
+    if (found?.isFile()) {
+      const link = (await readFile(entry, 'utf8')).match(/^gitdir: (.+)$/m)?.[1]
+      return (link && path.resolve(at, link).match(/^(.*)\/\.git\/worktrees\/[^/]+$/)?.[1]) || at
+    }
+    if (at === path.dirname(at)) return null
+  }
+}
+
+// `preview list` and `preview stop` for the owner: they only ask the running server.
+async function serverPreviews([step, ...args], { t, load = loadModule, env = process.env, stdout = process.stdout }) {
+  let parsed
+  try { parsed = parseArgs({ args, options: { target: { type: 'string' }, json: { type: 'boolean' } }, allowPositionals: step === 'stop' }) }
+  catch (error) { throw new SkillPackageError(error.message) }
+  const { values, positionals: [wanted] } = parsed
+  const root = await projectFolder(values.target ?? process.cwd())
+  if (!root) throw new SkillPackageError(t('Run this in a project folder.', '프로젝트 폴더에서 실행하세요.'))
+  const { previewsOf, withdraw } = await load('./hyper-preview-sources.mjs')
+  const previews = await previewsOf(root, { env })
+  const print = (value, text) => { stdout.write(`${values.json ? JSON.stringify(value) : text}\n`) }
+  if (step === 'list') return print(previews, previews.map(({ id, kind, name, url }) => `${id}  ${kind}  ${name}  ${url}`).join('\n') || t('No open previews.', '열린 미리보기가 없습니다.'))
+  const found = previews.find(({ id }) => id === wanted) ?? previews.find(({ kind, name }) => kind === 'branch' && name === wanted)
+  if (!found) throw new SkillPackageError(t(`This project has no open preview ${wanted ?? ''}.`, `이 프로젝트에 열린 미리보기 ${wanted ?? ''}가 없습니다.`))
+  if (!await withdraw({ root, id: found.id }, { env })) throw new SkillPackageError(t(`The hyper orchestrator did not close ${wanted}.`, `hyper orchestrator가 ${wanted}를 닫지 못했습니다.`))
+  print(found, t(`Closed: ${found.name}`, `닫음: ${found.name}`))
 }
 
 // Runs a command whose module may be missing from this build.
@@ -89,11 +127,12 @@ export async function hyperCLI(args, deps = {}) {
     const known = Object.keys(HYPER_COMMANDS).join(', ')
     throw new SkillPackageError(t(`Unknown command: gusta hyper ${command}. Use one of: ${known}`, `알 수 없는 명령입니다: gusta hyper ${command}. 사용할 수 있는 명령: ${known}`))
   }
-  const handOver = Object.hasOwn(LOCAL_COMMANDS, command) && LOCAL_COMMANDS[command]
+  const preview = command === 'preview' ? await previewRoute(rest[0], { t, env: deps.env ?? process.env, ...deps.serviceUser }) : {}
+  const handOver = Object.hasOwn(LOCAL_COMMANDS, command) ? LOCAL_COMMANDS[command] : preview.handOver && {}
   if (handOver && await handToServiceUser(args, { ...handOver, ...deps.serviceUser })) return
-  const refusal = command === 'serve' ? await sharedRights(deps.serviceUser)
-    : command === 'preview' ? await previewRefusal(rest[0], { t, env: deps.env ?? process.env, ...deps.serviceUser }) : null
-  if (refusal) throw new SkillPackageError(refusal)
+  const refused = command === 'serve' ? await sharedRights(deps.serviceUser) : preview.refused
+  if (refused) throw new SkillPackageError(refused)
+  if (preview.ownServer) return serverPreviews(rest, { t, ...deps })
   return runModule(`gusta hyper ${command}`, HYPER_COMMANDS[command], [command, rest, deps], deps.load)
 }
 

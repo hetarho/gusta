@@ -4,7 +4,7 @@ import path from 'node:path'
 import { inspect } from './hyper-doctor.mjs'
 import { serverFile } from './hyper-contract.mjs'
 import { callLocal } from './hyper-cli.mjs'
-import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, sharedRights } from './hyper-users.mjs'
+import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, sharedRights } from './hyper-users.mjs'
 
 export const SERVICE = { readyMs: 15000 }
 const unit = 'gusta-hyper.service'
@@ -45,11 +45,13 @@ export async function serviceCLI(command, args = [], deps = {}) {
     if (shared) return fail(shared)
     if (!await runtimeVersion({ call })) return fail(NO_COPY)
     if (/[\r\n]/.test(root)) return fail('The root folder cannot contain a newline.')
-    const rows = await (deps.inspect ?? inspect)({ env, deps: { root } })
+    // The caller's PATH may name folders that project work can write to, so the check and the unit use a fixed one.
+    const home = deps.home ?? homedir(), PATH = servicePath(home)
+    const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
     const missing = rows.filter(row => row.status === 'missing')
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
-    const dir = path.join(deps.home ?? homedir(), '.config', 'systemd', 'user')
-    const environment = Object.entries({ PATH: [HYPER_RUNTIME.bin, env.PATH].filter(Boolean).join(':'), XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME })
+    const dir = path.join(home, '.config', 'systemd', 'user')
+    const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME })
       .filter(([, value]) => value !== undefined).map(([key, value]) => `Environment=${quote(`${key}=${value}`)}\n`).join('')
     const contents = `[Unit]\nDescription=GUSTA hyper orchestrator\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(HYPER_RUNTIME.gusta)} hyper serve\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
     await fs.mkdir(dir, { recursive: true })

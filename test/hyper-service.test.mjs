@@ -9,7 +9,7 @@ function fixture() {
   const calls = []
   const deps = { root: '/work space', home: '/home/test', platform: 'linux', uid: 990, load: async () => ({}), env: { PATH: '/bin:/home/test/my bin', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
-    call: async (cmd, args) => { calls.push([cmd, ...args]); if (cmd === 'getent') return { code: 0, stdout: 'gusta:x:990:990::/home/gusta:/bin/bash\n', stderr: '' }; if (cmd === 'cat') return { code: 0, stdout: args[0].endsWith('/version') ? 'one\n' : '990\n', stderr: '' }; if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
+    call: async (cmd, args) => { calls.push([cmd, ...args]); if (cmd === 'getent') return { code: 0, stdout: 'gusta:x:990:990::/home/gusta:/bin/bash\n', stderr: '' }; if (cmd === 'stat') return { code: 0, stdout: '0 41ed\n', stderr: '' }; if (cmd === 'cat') return { code: 0, stdout: args[0].endsWith('/version') ? 'one\n' : '990\n', stderr: '' }; if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
     fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
     callLocal: async route => { assert.equal(route, '/local/devices'); if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
   return { deps, calls, output: () => output, file: () => file }
@@ -19,12 +19,13 @@ test('start installs a persistent unit, reports address and does not reinstall o
   const f = fixture()
   await serviceCLI('start', [], f.deps)
   assert.match(f.file(), /WorkingDirectory=\/work space\n/)
-  assert.match(f.file(), /Environment="PATH=\/opt\/gusta-hyper\/bin:\/bin:\/home\/test\/my bin"/)
+  assert.match(f.file(), /Environment="PATH=\/opt\/gusta-hyper\/bin:\/home\/test\/.local\/bin:\/usr\/local\/sbin:[^"]*:\/bin"\n/)
   assert.match(f.file(), /Environment="XDG_STATE_HOME=\/state path"/)
   assert.match(f.file(), /Environment="XDG_CONFIG_HOME=\/config%%path"/)
   assert.match(f.file(), /ExecStart="\/opt\/gusta-hyper\/bin\/gusta" hyper serve\n/)
   assert.match(f.file(), /Restart=on-failure\nKillMode=process/)
   assert.match(f.file(), /WantedBy=default.target/)
+  assert.doesNotMatch(f.file(), /my bin/)
   assert.match(f.output(), /127\.0\.0\.1:4600[\s\S]*gusta hyper pair/)
   await serviceCLI('start', [], f.deps)
   assert.match(f.output(), /Already running/)
@@ -91,7 +92,7 @@ test('root and other users hand the command to the service user', async () => {
       const [[cmd, args, cwd]] = handed
       assert.equal(args.includes('-n'), false, 'sudo may ask for the password in this terminal')
       assert.deepEqual([handed.length, cmd, cwd], [1, program, '/work space'])
-      assert.deepEqual([args[args.indexOf('--') - 1], args.at(-4), ...args.slice(-3)], ['gusta', 'XDG_RUNTIME_DIR=/run/user/990', '/opt/gusta-hyper/bin/gusta', 'hyper', command])
+      assert.deepEqual([args[args.indexOf('--') - 1], args.at(-5), ...args.slice(-3)], ['gusta', 'XDG_RUNTIME_DIR=/run/user/990', '/opt/gusta-hyper/bin/gusta', 'hyper', command])
       assert.equal(f.calls.some(call => call[0] === 'systemctl'), false)
     }
   } finally { process.exitCode = before }
@@ -104,7 +105,7 @@ test('without the service user start points to the first run and stop still work
     await serviceCLI('start', [], { ...f.deps, call })
     assert.match(f.output(), /gusta does not exist\. Run gusta hyper first/)
     assert.equal(process.exitCode, 1)
-    assert.deepEqual(f.calls, [])
+    assert.equal(f.calls.some(([command]) => command === 'systemctl'), false)
     await serviceCLI('stop', [], { ...f.deps, call })
     assert.match(f.output(), /Service stopped/)
   } finally { process.exitCode = before }

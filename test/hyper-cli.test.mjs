@@ -60,7 +60,7 @@ test('each command reaches the export the table names with its name and argument
 test('local commands re-run as the service user from any other account', async () => {
   const before = process.exitCode
   const answers = { 'getent passwd gusta': 'gusta:x:990:990::/home/gusta:/bin/bash\n', 'cat /etc/gusta-hyper/gusta': '990\n', 'cat /opt/gusta-hyper/version': 'one\n' }
-  const call = async (command, args) => { const stdout = answers[[command, ...args].join(' ')]; return { code: stdout ? 0 : 1, stdout: stdout ?? '', stderr: '' } }
+  const call = async (command, args) => { if (command === 'find' || (command === 'stat' && !args.at(-1).endsWith('-work'))) return { code: 0, stdout: command === 'stat' ? '0 41ed\n' : '', stderr: '' }; const stdout = answers[[command, ...args].join(' ')]; return { code: stdout ? 0 : 1, stdout: stdout ?? '', stderr: '' } }
   const load = async () => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : () => 'direct' })
   const typed = async (command, serviceUser, { rest = ['x', '--json'], env = {} } = {}) => {
     const handed = []
@@ -83,17 +83,39 @@ test('local commands re-run as the service user from any other account', async (
     const noUser = { uid: 1000, call: async () => ({ code: 2, stdout: '', stderr: '' }) }
     assert.deepEqual(await typed('pair', noUser), { result: 'direct', handed: [] })
     const direct = { result: 'direct', handed: [] }
-    const noCopy = { uid: 1000, call: async (...line) => line[1][0].endsWith('/version') ? { code: 1, stdout: '', stderr: '' } : call(...line) }
+    const noCopy = { uid: 1000, call: async (...line) => line[1].at(-1) === '/opt/gusta-hyper' ? { code: 1, stdout: '', stderr: '' } : call(...line) }
     assert.deepEqual(await typed('doctor', noCopy), direct)
     // Serving and previews never run project code with the service user's rights.
-    assert.deepEqual(await typed('serve', { uid: 1000 }), direct)
-    for (const uid of [0, 990]) await assert.rejects(typed('serve', { uid }), /administrator rights/)
+    assert.deepEqual(await typed('serve', noUser), direct)
+    for (const uid of [0, 990, 1000]) await assert.rejects(typed('serve', { uid }), /administrator rights/)
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, { rest: ['start'] }), /project's room|프로젝트 방/)
-    await assert.rejects(typed('preview', { uid: 1000 }, { rest: ['list'] }), /project's room|프로젝트 방/)
-    assert.deepEqual(await typed('preview', { uid: 990 }, { rest: ['list'] }), direct)
-    assert.deepEqual(await typed('preview', { uid: 991 }, { rest: ['start'], env: { GUSTA_HYPER_PROJECT_TOKEN: 'x' } }), direct)
+    const token = { rest: ['start'], env: { GUSTA_HYPER_PROJECT_TOKEN: 'x' } }
+    for (const uid of [0, 990]) await assert.rejects(typed('preview', { uid }, token), /project's room|프로젝트 방/)
+    assert.deepEqual(await typed('preview', { uid: 991 }, token), direct)
+    for (const step of ['list', 'stop']) assert.deepEqual((await typed('preview', { uid: 1000 }, { rest: [step] })).handed[0][1].slice(-3), ['hyper', 'preview', step])
     assert.deepEqual(await typed('preview', noUser, { rest: ['start'] }), direct)
   } finally { process.exitCode = before }
+})
+
+test('the service user lists and stops the previews of a project without running Git', async t => {
+  const dir = await folder(t), main = path.join(dir, 'project'), tree = path.join(dir, 'tree')
+  await mkdir(path.join(main, '.git', 'worktrees', 'tree'), { recursive: true })
+  await mkdir(path.join(main, 'src'))
+  await mkdir(tree)
+  await writeFile(path.join(tree, '.git'), `gitdir: ${main}/.git/worktrees/tree\n`)
+  const open = { id: 'p1', kind: 'branch', name: 'topic', url: 'http://p1.test/' }, asked = []
+  const load = async file => {
+    assert.equal(file, './hyper-preview-sources.mjs')
+    return { previewsOf: async root => { asked.push(root); return [open] }, withdraw: async which => { asked.push(which); return {} } }
+  }
+  const call = async (command, args) => ({ code: args.at(-1).endsWith('-work') ? 1 : 0, stderr: '', stdout: { getent: 'gusta:x:990:990::/home/gusta:/bin/bash', stat: '0 41ed', cat: '990' }[command] ?? '' })
+  let text = ''
+  const preview = (...rest) => hyperCLI(['preview', ...rest], { load, env: {}, stdout: { write: chunk => { text += chunk } }, serviceUser: { call, uid: 990, platform: 'linux' } })
+  await preview('list', '--target', path.join(main, 'src'))
+  await preview('stop', 'topic', '--target', tree)
+  assert.match(text, /^p1  branch  topic  http:\/\/p1\.test\/\n.*topic\n$/)
+  assert.deepEqual(asked, [main, main, { root: main, id: 'p1' }])
+  await assert.rejects(preview('stop', 'other', '--target', main), /other/)
 })
 
 test('the contract finds modules, state files and projects', async t => {
