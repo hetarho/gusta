@@ -48,29 +48,22 @@ gusta-registered: true
 | T061 | Accounts in the terminal screen and a sign-in command | ARCH HYPER | T058 T059 | todo |
 | T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
-| T067 | Explore: one set of account profile folders used by two users | ARCH | T054 T101 T102 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
 | T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
-| T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
 | T084 | The owner's folder: a Git repository with a prod commit, a candidate and a return point | ARCH HYPER | T053 T083 | todo |
 | T085 | Serve the owner's theme, screens and additions, and the commands that list them | ARCH HYPER | T084 | todo |
-| T086 | Web client: draw a screen definition from the catalog and apply the owner's theme | ARCH HYPER | T053 T083 | todo |
-| T087 | Web client: the owner's screens on home and the list of additions | HYPER ARCH | T086 | todo |
 | T088 | The dev instance of the control plane | ARCH HYPER | T081 T082 T085 T098 | todo |
 | T089 | Check a change on dev, then keep, drop or undo it | HYPER ARCH | T088 | todo |
 | T090 | Upgrade: show the version, install the new one beside the running one and check it on dev | HYPER ARCH | T089 | todo |
 | T091 | Upgrade: migrate the owner's additions one by one and report each | HYPER ARCH | T090 | todo |
 | T092 | Lobby skill: the owner's screens, checking on dev, additions and upgrades | HYPER ARCH | T072 T089 T091 | todo |
 | T093 | The administrator's memory and procedures: store, command and routes | ARCH HYPER | T085 | todo |
-| T094 | Web client: read and delete memory and procedures | HYPER ARCH | T053 | todo |
 | T095 | Lobby skill: memory, procedures and proposals for its own screens | HYPER ARCH | T092 T093 | todo |
 | T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T095 | todo |
-| T097 | Web client: the dev instance banner, the running version and the new notices | ARCH HYPER | T087 | todo |
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 | T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
-| T102 | Explore: install, second profile, sign-in and identifier of agy | ARCH HYPER | T054 T101 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -81,9 +74,10 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 51 | 14 | 37 | 4 | 3 | 0 | 2026-12-23T03:12:21.609Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 19 | 24 | 0 | 3 | 5 | 2026-12-23T03:37:26.433Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
 - gusta-implement-task T077
 - gusta-implement-task T053
+- gusta-implement-task T058

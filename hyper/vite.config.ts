@@ -7,6 +7,9 @@ export default defineConfig({
   base: './',
   test: { environment: 'jsdom' },
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { '@contract': fileURLToPath(new URL('../src/hyper-contract.json', import.meta.url)) } },
+  resolve: { alias: {
+    '@contract': fileURLToPath(new URL('../src/hyper-contract.json', import.meta.url)),
+    '@catalog': fileURLToPath(new URL('../src/hyper-catalog.json', import.meta.url)),
+  } },
   server: { fs: { allow: ['..'] } },
 });

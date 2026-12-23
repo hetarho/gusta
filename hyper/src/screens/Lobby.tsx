@@ -7,6 +7,7 @@ import { t, type Language } from '../i18n/strings';
 const noticeLabels = {
   done: 'done', question: 'question', stopped: 'stopped', 'account-switch': 'accountSwitch',
   'sign-in': 'signIn', 'preview-failed': 'previewFailed',
+  'owner-returned': 'ownerReturned', 'screen-skipped': 'screenSkipped', rights: 'rightsRequest',
 } as const;
 
 export function Lobby({ notices, lang, open }: {
@@ -30,6 +31,9 @@ export function Lobby({ notices, lang, open }: {
                 {view && <button onClick={() => open(view)}>
                   {t(lang, 'openRoom')}
                 </button>}
+                {(links as { accounts?: unknown } | undefined)?.accounts === true && (
+                  <button onClick={() => open({ stream: 'accounts', screen: 'accounts' })}>{t(lang, 'accounts')}</button>
+                )}
                 {view && report && <button onClick={() => open({ ...view, report })}>{t(lang, 'report')}</button>}
                 {links?.previews?.map((preview, i) => {
                   const href = safeLink(typeof preview === 'string' ? preview : preview.url);

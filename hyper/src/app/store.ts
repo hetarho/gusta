@@ -10,6 +10,7 @@ import {
   applyDomainEvent, readDomain, type Domain, type DomainActions, type DomainProgress,
 } from '../api/domain';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
+import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import {
   applyRightsChange, readRights, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
@@ -23,7 +24,16 @@ import {
 import { canSave, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import { language, type Language } from '../i18n/strings';
 
-export type View = { stream: string; id?: string; title?: string; report?: string; screen?: 'accounts' | 'settings' };
+export type View = {
+  stream: string; id?: string; title?: string; report?: string;
+  screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
+  /** Of an owner's screen. `id` is a room's. */
+  screenId?: string;
+};
+export type OwnerScreen = { id: string; title: string; definition: unknown };
+export type Addition = { name: string; purpose: string; off: boolean };
+
+export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
 export type State = {
   phase: 'loading' | 'unavailable' | 'pair' | 'home';
   lang: Language;
@@ -54,7 +64,18 @@ export type State = {
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
+  ownerScreens: OwnerScreen[];
+  additions: Addition[] | null;
+  additionsError: boolean;
+  memory: MemoryEntry[] | null;
+  /** 'unavailable': the server has no such route. */
+  memoryError: 'unavailable' | 'failed' | null;
+  /** The page shows the dev instance: it starts and continues no session (ARCH-19). */
+  dev: boolean;
+  version: Version | null;
 };
+/** `latest` is null when the server does not know it. */
+export type Version = { running: string; latest: string | null };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
 type NoticeItem = Notice | NoticeEvent;
@@ -68,6 +89,16 @@ function readPairCode(data: unknown): PairCode | undefined {
 export function isSendBlocked(conversation?: Conversation, room?: Room) {
   return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
 }
+
+/** The entries `read` accepts, or undefined when the reply holds no such list. */
+function readList<T>(data: unknown, key: string, read: (entry: Record<string, unknown>) => T | undefined) {
+  const list = (data as Record<string, unknown> | null)?.[key];
+  return Array.isArray(list) ? list.flatMap((entry) => read((entry ?? {}) as Record<string, unknown>) ?? []) : undefined;
+}
+const readScreen = ({ id, title, definition }: Record<string, unknown>): OwnerScreen | undefined =>
+  typeof id === 'string' && id && typeof title === 'string' ? { id, title, definition } : undefined;
+const readAddition = ({ name, purpose, off }: Record<string, unknown>): Addition | undefined =>
+  typeof name === 'string' && typeof purpose === 'string' ? { name, purpose, off: Boolean(off) } : undefined;
 
 const roomList = (data: Room[] | { rooms: Room[] }) => Array.isArray(data) ? data : data.rooms;
 
@@ -103,6 +134,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null,
+    ownerScreens: [], additions: null, additionsError: false,
+    memory: null, memoryError: null, dev: false, version: null,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -112,6 +145,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let stopEvents: (() => void) | undefined;
   const statusRequests = new Map<string, symbol>();
   let roomRefresh: { generation: number; pending: boolean; reconnected: boolean } | undefined;
+  let ownerRefresh: { generation: number; pending: boolean } | undefined;
   // Streams this page opened, and the language each engine was last told (undefined = not sure).
   const opened = new Set<string>();
   const told = new Map<string, Language | undefined>();
@@ -122,6 +156,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const rightsLoads = new Map<string, symbol>();
   let accountsLoad: symbol | undefined;
   let domainLoad: symbol | undefined;
+  let memoryLoad: symbol | undefined;
+  let versionLoad: symbol | undefined;
   let lastRequest = 0;
 
   function readLanguage(): Language | undefined {
@@ -176,7 +212,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
-      domain: null, domainError: false, domainProgress: null });
+      domain: null, domainError: false, domainProgress: null,
+      ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null });
   }
 
   function onEvent(event: HyperEvent) {
@@ -186,6 +223,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
     if (event.kind === 'domain') onDomain(event.data);
+    if (event.kind === 'owner') void loadOwner();
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
@@ -272,6 +310,49 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  // A server without a route has nothing of that kind. Undefined: the list could not be read.
+  async function readOwnerList<T>(path: string, key: string, read: (entry: Record<string, unknown>) => T | undefined) {
+    const current = generation;
+    try {
+      return readList(await transport.get(path), key, read);
+    } catch (error) {
+      if (!(error instanceof HttpError)) return undefined;
+      if (error.status === 401 && current === generation) unpair();
+      return error.status === 404 ? [] : undefined;
+    }
+  }
+
+  // The owner's screens and additions. Replayed events share one more read instead of one each.
+  async function loadOwner() {
+    if (state.phase !== 'home') return;
+    if (ownerRefresh?.generation === generation) {
+      ownerRefresh.pending = true;
+      return;
+    }
+    const refresh = { generation, pending: false };
+    ownerRefresh = refresh;
+    try {
+      do {
+        refresh.pending = false;
+        const [screens, additions] = await Promise.all([
+          readOwnerList(routes.ownerScreens.path, 'screens', readScreen),
+          readOwnerList(routes.additions.path, 'additions', readAddition),
+        ]);
+        if (refresh.generation !== generation) return;
+        if (refresh.pending) continue;
+        const gone = screens && state.view?.screen === 'owner' && !screens.some(({ id }) => id === state.view?.screenId);
+        set({
+          ...(screens ? { ownerScreens: screens } : {}),
+          ...(additions ? { additions } : {}),
+          additionsError: !additions,
+          ...(gone ? { view: null } : {}),
+        });
+      } while (refresh.pending && refresh.generation === generation);
+    } finally {
+      if (ownerRefresh === refresh) ownerRefresh = undefined;
+    }
+  }
+
   function subscribeEvents() {
     const current = generation;
     stopEvents = transport.events([], cursor, onEvent, (connection) => {
@@ -285,6 +366,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           // The server can have restarted, with new engines.
           for (const stream of told.keys()) told.set(stream, undefined);
           void refreshRooms(true);
+          void loadOwner();
+          // The server can have restarted as another version.
+          if (state.view?.stream === lobbyStream) void loadVersion();
           if (state.view?.id) void loadRights(state.view.id);
         }
       }
@@ -298,6 +382,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current !== generation) return;
       set({ phase: 'home', rooms: roomList(response), connection: 'connecting' });
       subscribeEvents();
+      void loadOwner();
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -313,7 +398,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const session = await transport.get<Session>(routes.session.path);
       if (current !== generation) return;
       cliLanguage = language(session.language);
-      set({ lang: chosen ?? cliLanguage });
+      set({ lang: chosen ?? cliLanguage, dev: (session as Session & { instance?: unknown }).instance === 'dev' });
       if (session.paired) await loadHome(current);
       else unpair();
     } catch (error) {
@@ -341,7 +426,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function refreshRunStatus() {
     const view = state.view;
-    if (!view?.id || state.connection !== 'online' || statusRequests.has(view.stream)) return;
+    if (state.dev || !view?.id || state.connection !== 'online' || statusRequests.has(view.stream)) return;
     const room = state.rooms.find(({ id }) => id === view.id);
     const conversation = state.conversations[view.stream];
     if (!room || (!conversation?.run && !(conversation?.active && room.state === 'idle'))) return;
@@ -361,7 +446,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // Posts one frame outside the composer: no send lock and no composer error.
   async function deliver(stream: string, frame: InputFrame) {
-    if (state.phase !== 'home') return false;
+    if (state.phase !== 'home' || state.dev) return false;
     const current = generation;
     try {
       await transport.post(framePath(stream), frame);
@@ -382,7 +467,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const postFrame = (view: View, frame: InputFrame) => postFrames(view, [frame]);
 
   async function postFrames(view: View, frames: InputFrame[]) {
-    if (state.phase !== 'home' || state.connection !== 'online' || state.sending) return false;
+    if (state.phase !== 'home' || state.dev || state.connection !== 'online' || state.sending) return false;
     const current = generation;
     const { stream } = view;
     const sends = frames.some(({ type }) => type === 'send');
@@ -438,6 +523,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       setImageIssue(stream);
     }
     return true;
+  }
+
+  // The request of a button on an owner's screen: the same message as if the owner typed it in the lobby.
+  async function sendRequest(text: string) {
+    if (state.dev || isSendBlocked(state.conversations[lobbyStream])) return false;
+    if (await postFrames({ stream: lobbyStream }, [{ type: 'send', text }])) return true;
+    if (state.phase === 'home') restoreDraft(lobbyStream, text);
+    return false;
   }
 
   function editDraft(stream: string, text: string) {
@@ -705,6 +798,49 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cancelSignIn: (id) => ask(() => transport.del(signInPath(routes.signInCancel.path, id))),
   };
 
+  // No line for a server without the route, or one that cannot answer.
+  async function loadVersion() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = versionLoad = Symbol();
+    const latestRequest = () => current === generation && versionLoad === request;
+    try {
+      const { running, latest } = (await transport.get<Partial<Version> | null>(routes.version.path)) ?? {};
+      if (!latestRequest()) return;
+      set({ version: typeof running === 'string' && running
+        ? { running, latest: typeof latest === 'string' && latest ? latest : null } : null });
+    } catch (error) {
+      if (!latestRequest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ version: null });
+    }
+  }
+
+  async function loadMemory() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = memoryLoad = Symbol();
+    try {
+      const memory = readMemory(await transport.get(routes.memory.path));
+      if (current !== generation || memoryLoad !== request) return;
+      set(memory ? { memory, memoryError: null } : { memoryError: 'failed' });
+    } catch (error) {
+      if (current !== generation || memoryLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ memoryError: error instanceof HttpError && error.status === 404 ? 'unavailable' : 'failed' });
+    }
+  }
+
+  async function deleteMemory(id: string) {
+    const answer = await ask(() => transport.del(memoryPath(routes.deleteMemory.path, id)));
+    if (answer.ok) {
+      set({ memory: state.memory?.filter((entry) => entry.id !== id) ?? null });
+      // A list asked for before the delete must not bring the entry back.
+      void loadMemory();
+    }
+    return answer;
+  }
+
   async function loadAccounts() {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -723,7 +859,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
-    loadRights, answerRights, withdrawRights, domainActions,
+    loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     stop() { generation++; disconnect(); },
     getState: () => state,
@@ -731,7 +867,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    navigate(view: View | null) {
+    navigate(next: View | null) {
+      // A history entry can name a screen that is gone.
+      const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
       if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
       if (view && !view.screen) {
         markRead(view.stream);
@@ -740,8 +878,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       set({ view, sendError: false });
       updateUnread();
-      if (view?.stream === lobbyStream) void loadNotices();
-      else void refreshRunStatus();
+      if (view?.stream === lobbyStream) {
+        void loadNotices();
+        void loadVersion();
+      } else void refreshRunStatus();
     },
   };
 }

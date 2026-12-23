@@ -1,0 +1,195 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import path from 'node:path'
+import { PROXY, configure, ensureProxy, remove, waitCertificate } from '../src/hyper-proxy.mjs'
+
+const TOKEN = 'made-up-token-0123456789-0123456789-abcd'
+const MANAGED = '/usr/local/lib/gusta-preview-proxy/caddy'
+const OWNER = '/usr/local/bin/caddy'
+const CONFIG = '/etc/gusta-preview-proxy/Caddyfile'
+const UNIT = '/etc/systemd/system/gusta-preview-proxy.service'
+const TOKEN_FILE = '/home/gusta/.config/gusta/hyper-dns-token'
+const GOOD = { modules: 'http.handlers.reverse_proxy\ndns.providers.cloudflare\n', version: 'v2.11.9 h1:x\n', build: 'dep\tgithub.com/caddy-dns/cloudflare\tv0.2.4\th1:y\n' }
+const bytes = Buffer.from('proxy binary')
+const artifact = { sha256: createHash('sha256').update(bytes).digest('hex'), version: 'v2.11.9', moduleVersion: 'v0.2.4' }
+const input = { base: 'preview.example.com', previewPort: 18081, tokenFile: TOKEN_FILE }
+
+// A machine in memory: files by path, the commands sent and what each present binary answers.
+function machine({ binaries = {}, downloaded = GOOD, journal = '', fail } = {}) {
+  const files = new Map(Object.keys(binaries).map(file => [file, 'owner binary']))
+  files.set(TOKEN_FILE, `CF_API_TOKEN=${TOKEN}\n`)
+  const answers = { ...binaries }, commands = [], fetched = []
+  let clock = 0
+  const missing = () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }) }
+  const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
+  const deps = {
+    artifact, platform: 'linux', arch: 'x64', user: 'gusta',
+    now: () => clock, sleep: async ms => { clock += ms },
+    fetch: async url => { fetched.push(url); return new Response(bytes) },
+    fs: {
+      access: async file => { if (![...files.keys()].some(known => known === file || known.startsWith(`${file}/`))) missing() },
+      mkdtemp: async prefix => `${prefix}1`,
+      writeFile: async (file, content) => { files.set(file, content) },
+      rm: async dir => { for (const file of files.keys()) if (file.startsWith(`${dir}/`)) files.delete(file) },
+    },
+    run: async (command, args) => {
+      commands.push([command, ...args].join(' '))
+      if (command === 'grep') {
+        const [flags, pattern, file] = args
+        assert.equal(flags, '-Eqsx')
+        const found = (files.get(file) ?? '').split('\n').some(line => new RegExp(`^(?:${pattern})$`).test(line))
+        return { code: found ? 0 : 1, stdout: '', stderr: '' }
+      }
+      if (command !== 'sudo') {
+        const answer = files.has(command) && answers[command]
+        if (!answer) return { code: 1, stdout: '', stderr: '' }
+        return ok({ 'list-modules': answer.modules, version: answer.version, 'build-info': answer.build }[args[0]])
+      }
+      const [, name, ...rest] = args
+      if (fail?.(args.slice(1).join(' '))) return { code: 1, stdout: '', stderr: `bad ${TOKEN}` }
+      if (name === 'install') {
+        const [from, to] = rest.slice(-2)
+        files.set(to, files.get(from))
+        if (path.basename(to) === 'caddy') answers[to] = downloaded
+      }
+      if (name === 'rm') for (const file of rest) files.delete(file)
+      return ok(name === 'journalctl' ? journal : '')
+    },
+  }
+  return { deps, files, commands, fetched, changes: () => commands.filter(line => line.startsWith('sudo') && !line.includes('journalctl')) }
+}
+
+test('a missing proxy or module is downloaded, checked and installed; a complete one is left alone', async () => {
+  for (const binaries of [{}, { [OWNER]: { ...GOOD, modules: 'http.handlers.reverse_proxy\n' } }]) {
+    const m = machine({ binaries })
+    assert.deepEqual(await ensureProxy(m.deps), { ok: true })
+    assert.deepEqual(m.fetched, ['https://caddyserver.com/api/download?os=linux&arch=amd64&p=github.com%2Fcaddy-dns%2Fcloudflare'])
+    assert.equal(m.changes().length, 1)
+    assert.match(m.changes()[0], new RegExp(`^sudo -n install -D -o root -g root -m 0755 \\S+ ${MANAGED}$`))
+    assert.deepEqual(m.files.get(MANAGED), bytes)
+  }
+  const m = machine({ binaries: { [OWNER]: GOOD } })
+  assert.deepEqual(await ensureProxy(m.deps), { ok: true })
+  assert.deepEqual([m.fetched, m.changes()], [[], []])
+})
+
+test('a download that fails the check is never run or kept', async () => {
+  const wrong = machine()
+  const result = await ensureProxy({ ...wrong.deps, artifact: { ...artifact, sha256: '0'.repeat(64) } })
+  assert.equal(result.ok, false)
+  assert.match(result.ownerOnly, /\/usr\/local\/bin\/caddy/)
+  assert.deepEqual(wrong.changes(), [])
+  assert.equal(wrong.commands.some(line => line.endsWith(' version')), false)
+
+  for (const downloaded of [{ ...GOOD, version: 'v2.0.0 h1:x\n' }, { ...GOOD, build: '' }, { ...GOOD, modules: '' }]) {
+    const m = machine({ downloaded })
+    assert.equal((await ensureProxy(m.deps)).ok, false)
+    assert.equal(m.files.has(MANAGED), false)
+  }
+})
+
+test('without a trusted digest nothing is downloaded and the owner is told what to do', async () => {
+  const m = machine()
+  const result = await ensureProxy({ ...m.deps, artifact: undefined })
+  assert.equal(result.ok, false)
+  assert.match(result.reason, /no trusted digest/)
+  assert.match(result.ownerOnly, /\/usr\/local\/bin\/caddy/)
+  assert.deepEqual([m.fetched, m.changes()], [[], []])
+})
+
+test('the configuration is one wildcard site that forwards to the preview listener only', async () => {
+  const m = machine({ binaries: { [OWNER]: GOOD } })
+  // Extra values a caller might hold never reach the text.
+  const result = await configure({ ...input, controlPort: 4600, devPort: 4601, host: 'control.example.net' }, m.deps)
+  assert.equal(result.ok, true)
+  assert.match(result.ownerOnly, /443/)
+  assert.equal(m.files.get(CONFIG), `{
+    admin off
+    auto_https disable_redirects
+}
+
+*.preview.example.com {
+    tls {
+        dns cloudflare {env.CF_API_TOKEN}
+    }
+    reverse_proxy 127.0.0.1:18081
+}
+`)
+  const unit = m.files.get(UNIT)
+  assert.match(unit, /^User=gusta$/m)
+  assert.match(unit, /^AmbientCapabilities=CAP_NET_BIND_SERVICE$/m)
+  assert.ok(unit.includes(`ExecStart=${OWNER} run --envfile "${TOKEN_FILE}" --config ${CONFIG} --adapter caddyfile\n`))
+  assert.deepEqual(m.changes().slice(-3), ['daemon-reload', 'enable gusta-preview-proxy.service', 'restart gusta-preview-proxy.service'].map(args => `sudo -n systemctl ${args}`))
+})
+
+test('values that could add another site or upstream are refused before anything is written', async () => {
+  for (const bad of [{ base: 'a.example.com {\n}\nb.example.com' }, { base: 'example.com, *.example.net' }, { previewPort: '18081 127.0.0.1:4600' }, { previewPort: 0 }, { tokenFile: '/x\nUser=root' }]) {
+    const m = machine({ binaries: { [OWNER]: GOOD } })
+    assert.equal((await configure({ ...input, ...bad }, m.deps)).ok, false)
+    assert.deepEqual(m.changes(), [])
+  }
+})
+
+test('the token stays in its file: no configuration, unit, command or reason carries it', async () => {
+  const journal = `Error: loading: API token '${TOKEN}' appears invalid\n`
+  const m = machine({ binaries: { [OWNER]: GOOD }, journal, fail: line => line.startsWith('systemctl restart') })
+  const refused = await configure(input, m.deps)
+  assert.equal(refused.ok, false)
+  assert.match(refused.reason, /appears invalid/)
+  assert.equal(m.changes().at(-1), 'sudo -n systemctl disable --now gusta-preview-proxy.service')
+  const late = await waitCertificate(input, { ...m.deps, probe: async () => false })
+  for (const text of [m.files.get(CONFIG), m.files.get(UNIT), ...m.commands, refused.reason, late.reason]) assert.equal(text.includes(TOKEN), false)
+  assert.match(m.files.get(UNIT), /^LogFilterPatterns=~API token$/m)
+  assert.equal(m.files.get(TOKEN_FILE), `CF_API_TOKEN=${TOKEN}\n`)
+})
+
+test('a token the DNS module would print is refused silently before the proxy starts, on any systemd', async () => {
+  for (const text of ['CF_API_TOKEN=short\n', `CF_API_TOKEN="${TOKEN}"\n`, `${JSON.stringify(TOKEN)}\n`, '']) {
+    const m = machine({ binaries: { [OWNER]: GOOD } })
+    m.files.set(TOKEN_FILE, text)
+    const result = await configure(input, m.deps)
+    assert.equal(result.ok, false)
+    assert.equal(result.reason.includes('short') || result.reason.includes(TOKEN), false)
+    assert.deepEqual(m.changes(), [])
+  }
+  const m = machine({ binaries: { [OWNER]: GOOD } })
+  m.files.set(TOKEN_FILE, `CF_API_TOKEN=cfut_${'a'.repeat(48)}\n`)
+  assert.equal((await configure(input, m.deps)).ok, true)
+  // The unit repeats the check at every start, ahead of the proxy.
+  const unit = m.files.get(UNIT)
+  assert.ok(unit.indexOf('ExecStartPre=grep "-Eqsx" "CF_API_TOKEN=(') < unit.indexOf('ExecStart='))
+  assert.match(unit, new RegExp(`^ExecStartPre=.* "${TOKEN_FILE}"$`, 'm'))
+})
+
+test('the certificate wait ends with the probe or with the last error line at the deadline', async () => {
+  assert.deepEqual(PROXY, { certificateMs: 300_000, pollMs: 3000 })
+  const m = machine({ journal: '{"level":"error","msg":"first"}\n{"level":"error","msg":"last"}\n{"level":"info","msg":"retrying"}\n' })
+  const names = []
+  const ready = await waitCertificate(input, { ...m.deps, probe: async ({ servername }) => names.push(servername) === 3 })
+  assert.deepEqual(ready, { ok: true })
+  assert.deepEqual(names, Array(3).fill('check.preview.example.com'))
+  assert.equal(m.deps.now(), 2 * PROXY.pollMs)
+
+  const start = m.deps.now()
+  assert.deepEqual(await waitCertificate(input, { ...m.deps, probe: async () => false }), { ok: false, reason: '{"level":"error","msg":"last"}' })
+  assert.equal(m.deps.now() - start, PROXY.certificateMs)
+})
+
+test('remove stops the site and deletes only what this module wrote', async () => {
+  const m = machine()
+  await ensureProxy(m.deps)
+  await configure(input, m.deps)
+  m.files.set(OWNER, 'owner binary')
+  m.files.set('/etc/caddy/Caddyfile', 'owner site')
+  const before = m.changes().length
+  assert.deepEqual(await remove(m.deps), { ok: true })
+  assert.equal(m.changes()[before], 'sudo -n systemctl disable --now gusta-preview-proxy.service')
+  assert.deepEqual([...m.files.keys()].sort(), [TOKEN_FILE, OWNER, '/etc/caddy/Caddyfile'].sort())
+  assert.deepEqual(await remove(m.deps), { ok: true })
+
+  const stuck = machine({ binaries: { [OWNER]: GOOD }, fail: line => line.startsWith('systemctl disable') })
+  await configure(input, stuck.deps)
+  assert.equal((await remove(stuck.deps)).ok, false)
+  assert.ok(stuck.files.has(UNIT))
+})
