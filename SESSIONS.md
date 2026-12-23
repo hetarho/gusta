@@ -54,6 +54,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-21 HYPER-6 T077 T079: 미리보기 도메인을 연결할 때 소유자가 넣는 값 → 미리보기 기준 호스트 이름 자체와 토큰이고 zone은 토큰에서 찾는다 (alt: 도메인만 넣고 preview 하위 이름으로 고정). zone을 둘 이상 보는 토큰은 거절하고 zone 한정 토큰 만드는 법을 안내한다. 손으로 만든 와일드카드 레코드는 지우지 않고 충돌로 보고한다. 토큰은 서비스 사용자만 읽는 0600 파일에만 두고 로비 에이전트에게 주지 않는다
 - 261223 decided ARCH-17 HYPER-19 T083: 화면 카탈로그 1판 → 부품 column·row·card·heading·text·badge·divider·list·button·link, 데이터 출처는 rooms 하나, 링크 대상은 lobby·room·screen·accounts·settings (alt: 입력 부품·출처를 더 넣는다). 정의 형식은 A2UI 모델을 따르되 전송 호환은 요구하지 않는다. 대비가 낮은 소유자 테마 값은 거절이 아니라 경고 (alt: 거절). 내장 화면 id와 같은 정의는 거절한다
 - 261223 decided ARCH-19 HYPER-20 T084 T088 T089 T085: 소유자 폴더와 dev 인스턴스 → 폴더는 서비스 사용자의 XDG 데이터 폴더 아래 Git 저장소(0700)이고 prod 커밋은 refs/gusta/prod, 되돌릴 지점은 refs/gusta/previous. dev는 후보를 확인하는 동안에만 돈다 (alt: 항상 켜 둔다). 승격 뒤 시작 검사는 60초이고 실패하면 스스로 되돌린 뒤 로비에 알린다. 소유자 테마는 페어링 전에도 /owner/theme.css로 제공한다 (alt: 페어링 뒤에만). 브라우저 바·설치 화면 색은 기본 토큰 그대로다
+- 261223 decided HYPER-13 HYPER-22 T060 T063 T093 T090: 계정·기기·기억의 웹 경로 → 로그인 중계 화면은 메모리에서 폴링하고 저널에 쓰지 않는다 (alt: 이벤트 스트림). 기기 목록·해제는 관리자가 요청받아 실행하는 CLI로 두고 웹에는 페어링 코드 발급만 더한다 (alt: 웹 설정 화면에서 해제). 기억의 from은 그 턴을 연 로비 메시지의 저널 id이고 소유자가 연 턴 밖에서는 저장하지 않는다. 기억 한 건은 제목 120자·본문 8KB. 새 버전 확인은 6시간마다
 
 ## log
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
