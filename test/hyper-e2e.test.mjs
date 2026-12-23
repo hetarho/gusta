@@ -247,7 +247,7 @@ test('gusta hyper serve serves the built client and the session', { timeout: 200
   })))
   mkdirSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta'), { recursive: true })
   writeFileSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta/SETTINGS.md'), `# SETTINGS\n\n- hyper-port: ${free[0]}\n- hyper-preview-port: ${free[1]}\n`)
-  const child = spawn(process.execPath, [CLI, 'hyper', 'serve'], { cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [CLI, 'hyper', 'serve'], { cwd: root, env: { ...process.env, GUSTA_HYPER_DEV: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
   const ended = new Promise(resolve => child.once('exit', resolve))
   t.after(async () => { child.kill('SIGKILL'); await ended })
   let output = ''

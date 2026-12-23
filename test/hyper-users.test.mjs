@@ -241,7 +241,6 @@ test('the server runs only as the service user and only with project sessions of
   assert.match(await refusal(990, { users: ['gusta'] }), /Project sessions cannot run as gusta-work/)
   assert.match(await refusal(990, { sudo: false }), /cannot run as gusta-work: sudo: a password is required/)
   assert.match(await refusal(990, { groups: 'gusta-work docker' }), /Remove it from: docker/)
-  assert.equal(await refusal(1000, { users: [] }), null)
 })
 
 test('a private file of the caller reaches the service user through a pipe', async t => {

@@ -129,7 +129,7 @@ export async function hyperCLI(args, deps = {}) {
   const preview = command === 'preview' ? await previewRoute(rest[0], { t, ...deps.serviceUser }) : {}
   const handOver = Object.hasOwn(LOCAL_COMMANDS, command) ? LOCAL_COMMANDS[command] : preview.handOver && {}
   if (handOver && await handToServiceUser(args, { ...handOver, ...deps.serviceUser })) return
-  const refused = command === 'serve' ? await serveRefusal(deps.serviceUser) : preview.refused
+  const refused = command === 'serve' ? await serveRefusal({ dev: (deps.env ?? process.env).GUSTA_HYPER_DEV === '1', ...deps.serviceUser }) : preview.refused
   if (refused) throw new SkillPackageError(refused)
   if (preview.ownServer) return serverPreviews(rest, { t, ...deps })
   return runModule(`gusta hyper ${command}`, HYPER_COMMANDS[command], [command, rest, deps], deps.load)

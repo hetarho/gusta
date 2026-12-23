@@ -151,10 +151,11 @@ export async function servicePath({ uid, home }, { call = run } = {}) {
 // Why this account may not run the server on Linux, or null. The server runs as the service user, and only when it can
 // start project sessions as the project user: with its own rights they would reach administrator rights (ARCH-18).
 // src/hyper-launch.mjs starts them there; its `projectLauncher` is the sign that this build can.
-export async function serveRefusal({ call = run, uid = process.getuid?.(), platform = process.platform, load = loadModule } = {}) {
+// `dev` is the caller's word that this is a development run: only where neither user exists, sessions run as the caller.
+export async function serveRefusal({ call = run, uid = process.getuid?.(), platform = process.platform, load = loadModule, dev = false } = {}) {
   if (platform !== 'linux') return null
   const { service, project, problems } = await inspectUsers({ call })
-  if (!service && uid !== 0) return null
+  if (dev && uid !== 0 && !service && !project) return null
   if (uid !== service?.uid) return `The server runs only as ${HYPER_USERS.service}: project sessions would get administrator rights from this account. Run gusta hyper, then gusta hyper start.`
   if (problems.length) return problems.map(problem => problem.en).join('\n')
   const launcher = await load('./hyper-launch.mjs')

@@ -86,7 +86,6 @@ test('local commands re-run as the service user from any other account', async (
     const noCopy = { uid: 1000, call: async (...line) => line[1].at(-1) === '/opt/gusta-hyper' ? { code: 1, stdout: '', stderr: '' } : call(...line) }
     assert.deepEqual(await typed('doctor', noCopy), direct)
     // Serving and previews never run project code with the service user's rights.
-    assert.deepEqual(await typed('serve', noUser), direct)
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('serve', { uid }), /administrator rights/)
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, { rest: ['start'] }), /project's room|프로젝트 방/)
     const token = { rest: ['start'], env: { GUSTA_HYPER_PROJECT_TOKEN: 'x' } }

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { hyperCLI } from '../src/hyper-cli.mjs'
 import { serviceCLI, SERVICE } from '../src/hyper-service.mjs'
 import { inspect } from '../src/hyper-doctor.mjs'
 import * as users from '../src/hyper-users.mjs'
@@ -102,6 +103,22 @@ test('root and other users hand the command to the service user', async () => {
       assert.equal(f.calls.some(call => call[0] === 'systemctl'), false)
     }
   } finally { process.exitCode = before }
+})
+
+test('serve on Linux without the two users needs a declared development run and never runs as root', async () => {
+  const known = (...names) => async (cmd, args) => {
+    const name = args.at(-1).split('/').at(-1), id = { gusta: 990, 'gusta-work': 991 }[name]
+    if (cmd === 'getent' && names.includes(name)) return { code: 0, stdout: `${name}:x:${id}:${id}::/home/${name}:/bin/bash`, stderr: '' }
+    if (cmd === 'stat') return { code: 0, stdout: '0 41ed', stderr: '' }
+    return cmd === 'cat' && names.includes(name) ? { code: 0, stdout: String(id), stderr: '' } : { code: 2, stdout: '', stderr: '' }
+  }
+  const serve = (uid, env, call = known()) => hyperCLI(['serve'], { env, load: async () => ({ serveCLI: () => 'served' }), serviceUser: { call, uid, platform: 'linux' } })
+  for (const uid of [0, 1000]) for (const env of [{}, { GUSTA_HYPER_DEV: '0' }]) await assert.rejects(serve(uid, env), /Run gusta hyper, then/)
+  const dev = { GUSTA_HYPER_DEV: '1' }
+  assert.equal(await serve(1000, dev), 'served')
+  await assert.rejects(serve(0, dev), /Run gusta hyper, then/)
+  // A server set up in part or in full is no development machine.
+  for (const names of [['gusta'], ['gusta-work'], ['gusta', 'gusta-work']]) await assert.rejects(serve(1000, dev, known(...names)), /Run gusta hyper, then/)
 })
 
 test('without the service user start points to the first run and stop still works', async () => {
