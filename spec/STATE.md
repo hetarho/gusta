@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 16 | 16 | - | 0 |
-| HYPER | 8 | 8 | - | 1 |
+| ARCH | 17 | 17 | - | 0 |
+| HYPER | 9 | 9 | - | 1 |
 
 ## review
 | id | st |
@@ -40,6 +40,9 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T118 | Preview proxy listens outside the private network | ARCH HYPER | - | todo |
+| T119 | Port 443 in use: name who holds it, no firewall notice | HYPER ARCH | T118 | todo |
+| T120 | Proxy listening addresses are worked out again at server start | ARCH HYPER | T118 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -53,4 +56,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains; T115 after T113, T116 after T115 T109 T112 T114, T117 after T109 T110 T114)
+- gusta-implement-task T118 (then T119, T120)
