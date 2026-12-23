@@ -203,7 +203,107 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "ee48d78d-d213-47db-b3f3-f4576225c127",
+    "owner": "firstuse",
+    "ownerId": "8852de900c35ece16d23e6be",
+    "agentExpiry": "exclude",
+    "via": "merge",
+    "executor": {
+      "host": "hq-dev1-pve2-vm2",
+      "pid": 2129171
+    },
+    "phase": "preparing",
+    "land": "main",
+    "base": "7d943660e7f22b3615b4fecf747c4a01fdc8130c",
+    "upstream": "cabb847bd66bf394d4b82d8e06b44a33a5b4f7f6",
+    "cohort": [
+      {
+        "id": "8852de900c35ece16d23e6be",
+        "tag": "firstuse",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-firstuse-c114bc76",
+        "head": "ff172397f2b865068ee50dea888b49a2c9c7ea1e",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "3a3aff6a075e917bff6e9e0f",
+        "tag": "lobbynew",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-lobbynew-99059864",
+        "head": "574ad27635d5e4f9b5d645a4a8c99fce1983e717",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "deferred": [
+      {
+        "id": "a5bf18d1972f24ceafa56115",
+        "tag": "chatset",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-chatset-43f4ad45",
+        "status": "paused",
+        "at": "2026-12-22T06:18:51.822Z",
+        "reason": "session-ended"
+      },
+      {
+        "id": "c27e0ab5b03719491a228ee8",
+        "tag": "c1441b04",
+        "host": "ihaelam-ui-MacBookPro",
+        "branch": "work/hyper",
+        "status": "working",
+        "at": "2026-12-22T13:17:35.825Z",
+        "reason": "no-signal"
+      },
+      {
+        "id": "70801b86c5bbcdc1c4b629da",
+        "tag": "hyprlook",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-hyprlook-1ae21c01",
+        "status": "paused",
+        "at": "2026-12-23T00:20:31.416Z",
+        "reason": "session-ended"
+      },
+      {
+        "id": "838fd5afd1aaa383478014d7",
+        "tag": "ownexpl",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-ownexpl-3100e4b5",
+        "status": "paused",
+        "at": "2026-12-23T03:34:44.965Z",
+        "reason": "session-ended"
+      },
+      {
+        "id": "947db37bf121e8f1fa14c7c0",
+        "tag": "ghmiss",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-ghmiss-1529a7af",
+        "status": "paused",
+        "at": "2026-12-23T08:22:57.143Z",
+        "reason": "session-ended"
+      },
+      {
+        "id": "280800651951036f1d59dd57",
+        "tag": "proxyget",
+        "host": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-proxyget-837dd544",
+        "status": "paused",
+        "at": "2026-12-23T08:29:55.787Z",
+        "reason": "session-ended"
+      }
+    ],
+    "at": "2026-12-23T09:26:25.207Z",
+    "deadline": "2026-12-23T16:30:10.188Z",
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "a6dfd796-5f5e-494d-afa8-6d4f9bc26657",
