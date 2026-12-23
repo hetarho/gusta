@@ -276,6 +276,22 @@
       "verificationCommands": [],
       "landed": "2365c0816c662203714aafec2826788f7d75da35",
       "reason": "session-ended"
+    },
+    "7e0aae8f41b806da8ed30aa4": {
+      "id": "7e0aae8f41b806da8ed30aa4",
+      "owner": "71abf38b-5bd2-4741-be7d-4ba0b90da2e7",
+      "tag": "upgfix",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2298706",
+      "device": "srv2298706",
+      "branch": "gusta-session-start-upgfix-d4d41d0a",
+      "head": "5633c2167afcd4c30fc3c7be7091bf3ced0fc1ae",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T23:13:20.545Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
