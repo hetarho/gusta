@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-lobbynew
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T08:47:25.376Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T08:47:25.376Z | to:2026-12-23T08:57:58.069Z | push:-
 
 ## done
 - planning T115 T116 T117: completed · claude (d7a8d434c635)
@@ -106,6 +106,10 @@ gusta-kind: report
 - 261223 parked HYPER-25: data retention of earlier lobby conversations: the saved history keeps the newest 40 conversations of a folder, so the 41st new lobby conversation drops the oldest. T115 leaves that limit as it is. Needs the owner's choice: keep every one | keep the limit | let the owner delete them
 
 ## checks
+- time: 11m — planning 10m/1 (model 10m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T115 T116 T117 10m; input 4.3M tokens, cache read 96%
+- task checks: 1 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: max-units
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-lobbynew-99059864 at 85adbfc553adb35435a0492a0affc179e7259417
