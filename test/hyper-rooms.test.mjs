@@ -423,7 +423,7 @@ function projectUser(t, answers = {}) {
   for (const name of ['work', 'profiles/claude-default', 'profiles/codex-default']) mkdirSync(path.join(shared, name), { recursive: true })
   const invoked = []
   const users = {
-    project: { uid: process.getuid?.(), home: '/home/gusta-work' }, path: async () => '/usr/bin',
+    project: { uid: process.getuid?.(), home: '/home/gusta-work' }, path: async () => '/usr/bin', copy: '/opt/gusta-hyper',
     admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
     invoke: async (module, name, ...args) => { invoked.push([module, name, ...args]); return answers[name] },
   }

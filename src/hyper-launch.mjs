@@ -51,6 +51,8 @@ export function projectLauncher({ users, env, shared }) {
   return {
     // Where the server asks a tool about its accounts and models. In the project's folder it would read the project's settings.
     outside: hyperStateDir(env),
+    // The GUSTA that the project user can read. The server's own may be in the closed home of the service user.
+    get cli() { return path.join(users.copy, 'gusta/bin/gusta.mjs') },
     // The tools of the service user are closed to the project user, who gets a copy of its own when it has none.
     async ensure(tool) {
       const present = async () => (await shell(`command -v ${tool}`)).code === 0

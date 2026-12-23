@@ -48,6 +48,28 @@ test('role text replaces the project rules, and edit access still runs gusta hyp
   assert.equal(allowed(plain), 'Read,Glob,Grep')
 })
 
+test('under a launcher every CLI path is the copy the project user reads, not the server\'s own package', async t => {
+  const cli = '/opt/gusta-hyper-running/gusta/bin/gusta.mjs'
+  // Starts the tool as the caller would, so only the path differs.
+  const launcher = env => ({ cli, prepare: async ({ tool, args }) => ({ command: tool, args, env, release() {} }) })
+  const turn = async options => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+    t.after(() => rm(root, { recursive: true, force: true }))
+    const { env, calls } = await fakeCoordinator(root, 'claude')
+    delete env.GUSTA_HYPER
+    await cliCoordinator({ root, provider: 'claude', language: 'en', progress() {}, env, launcher: launcher(env), ...options }).ask('one', undefined, new AbortController().signal)
+    return (await calls())[0]
+  }
+  const paths = text => text.match(/node "[^"]*"/g)
+  const bypass = await turn({ access: 'bypass' })
+  assert.deepEqual(paths(bypass.prompt), [`node "${cli}"`])
+  assert.match(bypass.prompt, /Use the bundled GUSTA CLI \(node "/)
+  assert.deepEqual(paths((await turn({ access: 'acceptEdits' })).prompt), [`node "${cli}"`])
+  const role = await turn({ access: 'acceptEdits', instructions: 'Only assign.' })
+  assert.deepEqual(paths(role.prompt), [`node "${cli}"`])
+  assert.deepEqual(paths(role.args[role.args.indexOf('--allowedTools') + 1]), [`node "${cli}"`])
+})
+
 test('a labeled agy account takes every chat turn under its own profile', async t => {
   const config = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-config-'))
   const previous = process.env.XDG_CONFIG_HOME

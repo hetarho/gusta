@@ -26,7 +26,7 @@ const guide = `You coordinate GUSTA inside a chat. Answer in the user's language
 // ARCH-14: what the user asks for in this chat is the consent to change a setting.
 const settingRule = 'Change settings only when the user asks in this chat: a named key and value, or acceptance of values you just proposed. Use `gusta vibe settings --set <key>=<value>` (`--global` only when the user names all projects) and, for agents, `gusta agents policy --set <text> --tools <list> --switch <n|->`, stating your interpretation. Add `--exclude-account <tool>/<label>` for each account the owner excludes. Report the old and new values.'
 
-const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+const ownCli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
 
 // Pasted images go to the coordinator as files only for this turn, in a
@@ -48,15 +48,15 @@ async function stageImages(images) {
     throw error
   }
 }
-const routing = `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
-const editSettings = `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
+const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
+const editSettings = cli => `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
 
 // A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.
 const hyperPreview = "This conversation runs under the hyper orchestrator. To show a branch preview, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
 // The project's sessions hold no administrator rights there (ARCH-18).
 const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta hyper request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
 // A coordinator with its own role text hands work over with `gusta hyper` and runs nothing else.
-const roleCommands = `Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, say that this conversation needs the GUSTA setting permission-mode=bypass.`
+const roleCommands = cli => `Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, say that this conversation needs the GUSTA setting permission-mode=bypass.`
 
 export async function yammyPlan(root, provider, t) {
   const { skill, candidates } = await coordinatorSkill(root, provider, 'gusta-yammy')
@@ -83,6 +83,8 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && env[PROJECT_ENV.token] && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
+  // The server's own package may be in a home that is closed to the project user, who runs the launcher's copy.
+  const cli = launcher?.cli ?? ownCli
   const claude = provider === 'claude'
   const agy = provider === 'agy'
   const writes = access === 'bypass' || access === 'acceptEdits'
@@ -98,13 +100,13 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
     const { entry, values, policy } = await yammyPlan(root, provider, t)
     const command = provider === 'codex' ? '$' + request.slice(1) : request
     const preferences = await preferencePrompt(root, { planning: true })
-    return run(preferences + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
+    return run(preferences + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing(cli)}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
       signal, { agents: policyStamp(policy), access: bypass ? values['permission-mode'] : 'acceptEdits' })
   }
   async function firstTurn() {
-    if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands + '\n'
+    if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n'
     const preferences = await preferencePrompt(root, { interactive: true })
-    const rules = bypass ? direct + '\n' + routing : writes ? direct + ' ' + editOnly + ' ' + editSettings : agy ? plan + ' ' + readOnlyNote : plan
+    const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
     return preferences + rules + '\n' + guide + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {

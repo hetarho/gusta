@@ -18,7 +18,7 @@ function machine(t, { shared = ['claude-default', 'claude-team', 'codex-default'
   for (const name of ['work', ...shared.map(name => `profiles/${name}`)]) mkdirSync(path.join(base, 'shared', name), { recursive: true })
   const commands = []
   const users = {
-    project: { uid: process.getuid?.(), home: '/home/gusta-work' },
+    project: { uid: process.getuid?.(), home: '/home/gusta-work' }, copy: '/opt/gusta-hyper-running',
     path: async () => '/opt/gusta-hyper/bin:/usr/bin',
     admin: async argv => { commands.push(['admin', ...argv]); return { code: 0 } },
     as: async argv => { commands.push(['project', ...argv]); return { code: 0 } },
@@ -81,7 +81,7 @@ test('the project user gets its own copy of a tool once, and a failed installati
 })
 
 test('only a tool and an account whose sign-in is shared start a session', linux, async t => {
-  const { base, folder, prepare } = machine(t)
+  const { base, folder, launcher, prepare } = machine(t)
   await assert.rejects(prepare({ tool: 'agy' }), /agy works only in the lobby.*claude or codex/)
   await assert.rejects(prepare({ account: 'other' }), /claude\/other is not shared/)
   await assert.rejects(prepare({ tool: 'codex', account: 'team' }), /codex\/team is not shared/)
@@ -90,6 +90,7 @@ test('only a tool and an account whose sign-in is shared start a session', linux
   rmSync(path.join(base, 'shared/work'), { recursive: true })
   await assert.rejects(prepare(), /claude\/default is not shared/)
   assert.throws(() => readdirSync(folder), { code: 'ENOENT' })
+  assert.equal(launcher.cli, '/opt/gusta-hyper-running/gusta/bin/gusta.mjs')
   assert.equal(projectLauncher({ users: null, env: {} }), null)
 })
 

@@ -52,7 +52,6 @@ gusta-registered: true
 | T135 | Read and save the model choices in the Chat setup and on the owner's ask | ARCH | T134 | todo |
 | T136 | Web client: choose the delegated model per tool in the agents sheet | ARCH HYPER | T135 T132 | todo |
 | T137 | Editor Chat: choose the delegated model per tool in the agents sheet | ARCH | T135 T129 | todo |
-| T138 | Fix review findings of T133 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,7 +65,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T138
 - gusta-implement-task T134
 - gusta-implement-task T125 T130
 - gusta-implement-task T123 (then T124-T137 in dep order; T130 and T133 are explore tasks)
