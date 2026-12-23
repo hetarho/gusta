@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T125 | Keep messages sent during a turn and deliver them when it ends | ARCH | - | todo |
+| T125 | Keep messages sent during a turn and deliver them when it ends | ARCH | - | doing@261223.hyper4 |
 | T126 | Take messages while a run works and show an unreadable run as such | ARCH | T125 | todo |
 | T127 | Let a room take the owner's message while its turn or run works | ARCH HYPER | T126 | todo |
 | T128 | Web client: send while working, Stop beside send, band above the box | ARCH HYPER | T127 | todo |

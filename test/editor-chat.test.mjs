@@ -102,6 +102,12 @@ test('chat is scoped to its working directory, is not recursive and binds each a
   assert.ok((await workRunStatus(group)).running)
   await session.receive({ type: 'decision', id: approval.id, approve: false })
   assert.equal(setup.events.at(-1).approval, null)
+  // A message sent while the proposal is prepared waits for its decision.
+  await Promise.all(['/stop sample', 'after it'].map(text => session.receive({ type: 'send', text })))
+  assert.equal(setup.events.at(-1).approval.action, 'stop')
+  await session.receive({ type: 'decision', id: setup.events.at(-1).approval.id, approve: false })
+  assert.ok(setup.events.at(-3).delivered)
+  assert.equal(setup.events.at(-2).text, 'after it')
   await session.receive({ type: 'send', text: '/stop sample' })
   assert.notEqual(setup.events.at(-1).approval.id, approval.id)
   await session.receive({ type: 'decision', id: approval.id, approve: true })
@@ -804,7 +810,9 @@ if (prompt.includes('User: open a run')) {
 if (prompt.endsWith('then wait')) setInterval(() => {}, 1000)
 // The turn watcher reads once a second: fail only after it has read the report.
 else if (prompt.endsWith('then fail')) setTimeout(() => process.exit(1), 1500)
-else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: '답변입니다.' }))
+else if (prompt.endsWith('until released')) setInterval(() => { if (fs.existsSync(${JSON.stringify(path.join(bin, 'release'))})) { answer(); process.exit(0) } }, 20)
+else answer()
+function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: '답변입니다.' })) }
 `, { mode: 0o755 })
   const env = { ...setup.env, PATH: bin + path.delimiter + setup.env.PATH }
   const run = { working: true, queries: [], stops: [], summaries: 0 }
@@ -830,7 +838,8 @@ else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id
   const prompts = async () => (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line))
   const runs = () => events.filter(event => event.type === 'run')
   const ended = () => runs().some(event => event.state === 'ended')
-  return { root, events, run, status, summary, open, until, prompts, runs, ended }
+  const release = () => writeFile(path.join(bin, 'release'), '')
+  return { root, events, run, status, summary, open, until, prompts, runs, ended, release }
 }
 const RESULT = /Yammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/
 
@@ -934,6 +943,89 @@ test('an interrupt during a Yammy turn stops the run it reported; a failed turn 
   await session.receive({ type: 'stopRun' })
   assert.equal(run.stops.length, 2)
   assert.equal(runs().at(-1).state, 'ended')
+})
+
+test('messages sent during a turn wait, can be withdrawn and reach the coordinator together as the next turn', async t => {
+  const { events, open, until, prompts, release } = await reportingChat(t)
+  const session = await open()
+  assert.equal(events.find(event => event.type === 'ready').waiting, true)
+  const turn = session.send('work until released')
+  await until(async () => (await prompts()).length === 1)
+  const from = events.length
+  for (const text of ['first', ' second ', 'third\nline']) await session.send(text)
+  const held = events.slice(from).filter(event => event.type !== 'progress')
+  assert.deepEqual(held.map(({ type, text }) => [type, text]), [['waiting', 'first'], ['waiting', 'second'], ['waiting', 'third\nline']])
+  const ids = held.map(event => event.id)
+  assert.equal(new Set(ids).size, 3)
+  await session.receive({ type: 'withdraw', id: 'unknown' })
+  await session.receive({ type: 'withdraw', id: ids[1] })
+  await session.receive({ type: 'withdraw', id: ids[1] })
+  assert.deepEqual(events.filter(event => event.withdrawn), [{ type: 'waiting', id: ids[1], withdrawn: true }])
+  await release()
+  await turn
+  const answered = events.findIndex(event => event.type === 'answer')
+  assert.deepEqual(events.slice(answered + 1).filter(event => event.type !== 'progress').slice(0, 3), [
+    { type: 'waiting', id: ids[0], delivered: true }, { type: 'waiting', id: ids[2], delivered: true },
+    { type: 'start', text: 'first\n\nthird\nline', speaker: 'claude' }])
+  assert.equal((await prompts()).length, 2)
+  assert.ok((await prompts())[1].endsWith('User: first\n\nthird\nline'))
+  assert.deepEqual(saved(events), ['work until released', 'first\n\nthird\nline'])
+  await session.receive({ type: 'withdraw', id: ids[0] })
+  assert.equal(events.filter(event => event.withdrawn).length, 1)
+})
+
+test('waiting messages survive Stop, keep one length limit and take no image or command; a closed chat drops them', async t => {
+  const { events, open, until, prompts } = await reportingChat(t)
+  const session = await open()
+  const turn = session.send('think, then wait')
+  await until(async () => (await prompts()).length === 1)
+  const refused = async (message, reason) => {
+    const from = events.length
+    await session.receive(message)
+    const [notice, ...rest] = events.slice(from).filter(event => event.type !== 'progress')
+    assert.deepEqual([notice.type, rest.length], ['notice', 0])
+    assert.match(notice.text, reason)
+  }
+  await session.send('x'.repeat(23000))
+  await refused({ type: 'send', text: 'y'.repeat(999) }, /24,000 characters in total/)
+  await session.receive({ type: 'attach', index: 0, mediaType: 'image/png', data: 'AAAA' })
+  await refused({ type: 'send', text: 'look', images: 1 }, /Images cannot wait/)
+  for (const text of ['/clear', '/approve']) await refused({ type: 'send', text }, /Commands cannot wait/)
+  const from = events.length
+  await session.receive({ type: 'decision', id: 'any', approve: true })
+  assert.equal(events.length, from)
+  // The two characters between the messages count too.
+  await session.send('y'.repeat(998))
+  assert.equal(events.filter(event => event.type === 'waiting').length, 2)
+  await session.receive({ type: 'interrupt' })
+  await turn
+  const [stopped, delivered] = events.filter(event => event.type === 'answer')
+  assert.deepEqual([stopped.error, delivered.error], [true, false])
+  const joined = 'x'.repeat(23000) + '\n\n' + 'y'.repeat(998)
+  assert.equal((await prompts()).length, 2)
+  assert.ok((await prompts())[1].endsWith('User: ' + joined))
+
+  const last = session.send('again, then wait')
+  await until(async () => (await prompts()).length === 3)
+  await session.send('never delivered')
+  session.dispose()
+  await last
+  assert.equal((await prompts()).length, 3)
+})
+
+test('a message waiting when its turn starts a run is delivered with the result once the run ends', async t => {
+  const { events, run, open, until, prompts, runs, release } = await reportingChat(t)
+  const session = await open()
+  const turn = session.send('open a run until released')
+  await until(() => events.some(event => event.type === 'plan'))
+  await session.send('and this')
+  await release()
+  await turn
+  assert.equal(runs().at(-1).state, 'working')
+  assert.equal((await prompts()).length, 1)
+  run.working = false
+  await until(() => events.filter(event => event.type === 'answer').length === 2)
+  assert.match((await prompts())[1], /User: and this\n\nYammy run result/)
 })
 
 test('a chosen coordinator outside the worker policy uses another account after a provider limit', async t => {

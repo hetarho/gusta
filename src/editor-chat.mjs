@@ -98,7 +98,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
-  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, projectRootInstall: true, images: IMAGE_LIMIT,
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, waiting: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
   function runEvent() {
@@ -128,7 +128,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     try { if (await look(seen) || always) runEvent() }
     catch { if (always) runEvent() /* Stay locked and read it again. */ }
     clearTimeout(timer)
-    if (!disposed && locked()) timer = setTimeout(() => inOrder(() => check()), yammy.pollMs)
+    if (disposed) return
+    if (locked()) timer = setTimeout(() => inOrder(() => check()), yammy.pollMs)
+    // Not awaited: the turn it starts queues behind this check.
+    else deliver().catch(() => {})
   }
   async function stopYammy({ tag, works }) {
     try { await yammy.stopRun({ root, tag, works }) }
@@ -222,9 +225,42 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const comparable = agentList(current)?.join(',') ?? current
     return comparable === suggestion.value ? undefined : { ...suggestion, current }
   }
+  // Messages sent during a turn, in the order sent. They live in this process only (ARCH-13).
+  // Frames: `waiting` { id, text }, then { id, withdrawn: true } or { id, delivered: true }.
+  let waiting = []
+  const joined = entries => entries.map(entry => entry.text).join('\n\n')
+  function hold(message) {
+    const refuse = text => send({ type: 'notice', text })
+    if (message.images) return refuse(t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
+    const text = message.text.trim()
+    if (!text) return
+    // Joined with other messages, a command would no longer be one.
+    if (text.startsWith('/')) return refuse(t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
+    const entry = { id: randomUUID(), text }
+    if (joined([...waiting, entry]).length > MESSAGE_LIMIT) {
+      return refuse(t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.'))
+    }
+    waiting.push(entry)
+    send({ type: 'waiting', ...entry })
+  }
+  function withdraw({ id }) {
+    const index = waiting.findIndex(entry => entry.id === id)
+    if (index < 0) return
+    waiting.splice(index, 1)
+    send({ type: 'waiting', id, withdrawn: true })
+  }
+  // An open proposal refuses every message, so they wait for its decision too.
+  async function deliver() {
+    if (disposed || active || locked() || chat.pending || !waiting.length) return
+    const delivered = waiting
+    waiting = []
+    await turn(joined(delivered), { delivered })
+  }
   let staged = []
   function attach(message) {
-    const image = !active && staged.length < IMAGE_LIMIT.count && message.index === staged.length && readImage(message)
+    // The message these images belong to is refused with its own notice.
+    if (active) return
+    const image = staged.length < IMAGE_LIMIT.count && message.index === staged.length && readImage(message)
     if (image) staged.push(image)
     else {
       staged = []
@@ -234,7 +270,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   async function submit(message) {
     const images = message.type === 'send' ? staged : []
     staged = []
-    if (disposed || active) return
+    if (disposed) return
+    // A message sent before the waiting ones are delivered keeps its place behind them.
+    if (message.type === 'send' && typeof message.text === 'string' && (active || waiting.length && !message.text.trim().startsWith('/'))) return hold(message)
+    if (active) return
     if (locked()) {
       if (message.type === 'send' || message.type === 'decision') runEvent()
       return
@@ -259,7 +298,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
       return
     }
-    const approved = line === '/approve' ? approval : null
+    return turn(line, { approved: line === '/approve' ? approval : null, expectedDecision: message.expectedDecision, images })
+  }
+  async function turn(line, { approved = null, expectedDecision, images = [], delivered = [] }) {
     const fromCoordinator = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line)
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
@@ -269,10 +310,11 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     reported = null
     interrupted = false
     const { signal } = active
+    for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     send({ type: 'start', text: line, speaker })
     let text, setting, failure, error = false
     try {
-      text = await chat.turn(line, signal, message.expectedDecision, images)
+      text = await chat.turn(line, signal, expectedDecision, images)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
         else await conversation.append({ user: line, answer: text, provider: chat.provider, history: chat.history })
@@ -299,13 +341,15 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
     if (passed) await inOrder(() => conversation.runs(conversation.id, null))
-    if (!started) return
-    const stop = interrupted
-    await inOrder(async () => {
-      await conversation.runs(conversation.id, started)
-      if (stop) await stopYammy(started)
-      if (!disposed) await check({ seen: !error && !stop, always: true })
-    })
+    if (started) {
+      const stop = interrupted
+      await inOrder(async () => {
+        await conversation.runs(conversation.id, started)
+        if (stop) await stopYammy(started)
+        if (!disposed) await check({ seen: !error && !stop, always: true })
+      })
+    }
+    await deliver()
   }
   // A closed Chat leaves the run working: reopening it finds the lock again.
   if (stored) inOrder(() => check({ always: true }))
@@ -332,8 +376,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (message.type === 'monitor') return monitor(message)
       if (message.type === 'setup' || message.type === 'saveSetup') return setup(message)
       if (message.type === 'attach') return attach(message)
+      if (message.type === 'withdraw') return withdraw(message)
       return submit(message)
     },
-    dispose() { disposed = true; clearTimeout(timer); unwatch(); active?.abort(); discovery.abort() },
+    dispose() { disposed = true; waiting = []; clearTimeout(timer); unwatch(); active?.abort(); discovery.abort() },
   }
 }
