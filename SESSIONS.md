@@ -39,6 +39,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-15: 밝은 테마 → 넣지 않는다. 클라이언트는 dark 전용으로 둔다 (alt: 밝은 테마 추가)
 - 261223 decided HYPER-15 HYPER-16 T051: 바탕·선 토큰 배치와 검사 범위 → 앱 바탕 --wall #2e231c, 페이지·메시지 바탕 --base #140e0a, 채움은 새 토큰 raised(--wall-lit #3b2e25)로 선(--rule)과 분리. 설치 화면·브라우저 바 색은 manifest·index.html에 복사하고 spec이 토큰과 같은지만 본다. 팔레트 값 자체는 테스트로 고정하지 않는다 — 소유자가 바꿀 수 있어야 한다 (alt: 앱 바탕 --wall-deep #1d1510 | 빌드 때 토큰에서 manifest 색 생성 | 사이트 CSS와 같은지 검사)
 - 261223 parked HYPER-16: 소유자가 자기 서버에서 gusta로 모양을 바꾸는 경로가 아직 없다: npm 패키지는 빌드된 hyper/dist만 싣고 서버는 그 폴더만 제공하며, 패키지를 갱신하면 덮어쓴다. 제안: 서버 루트의 소유자 모양 파일(토큰 CSS 변수 덮어쓰기)을 제어 평면이 함께 제공하고 gusta가 그 파일을 쓴다 — 빌드 없이 바뀌고 갱신 뒤에도 남는다. 대안: GUSTA 저장소를 프로젝트로 추가해 클라이언트를 다시 빌드·교체. 정하려면 /gusta sketch로 HYPER를 개정한다
+- 261223 parked ARCH-18 HYPER-6 T099: ARCH-18의 '프로젝트 세션은 권한 요청으로만 서버에 닿는다'가 HYPER-6(프로젝트 조정자가 미리보기를 시작)·HYPER-4와 ARCH-16(세션의 계정 전환·로그인 거절 알림)과 맞지 않는다. 지금은 세션이 둘 다 서버 전체 로컬 토큰으로 알리는데 프로젝트 사용자는 그 토큰을 읽을 수 없다. T099는 '프로젝트 채널이 권한 요청·자기 미리보기·자기 계정 이벤트만 연다'로 읽고 써 두었고 확인 전에는 시작하지 않는다(T073이 T099를 기다린다). 추천 문구: A project session reaches the server only through its project channel: its rights request, its previews and its account events (alt: 미리보기·계정 변화를 서버가 세션 밖에서 관찰한다). 이 읽기가 맞으면 이 줄을 해소하고, 다르면 /gusta sketch로 ARCH-18을 개정한다
 
 ## log
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
