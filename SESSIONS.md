@@ -130,6 +130,7 @@ gusta-kind: sessions
 | T111 | firstuse | gusta-session-start-firstuse-c114bc76 | aeae7d3e9327 | 2026-12-23T08:53Z |
 
 ## log
+- 261223 gusta-create-task HYPER r8: T115 (dep T113) T116 (dep T115 T109 T112 T114) T117 (dep T109 T110 T114); HYPER-25 open and parked
 - 261223 warning: HYPER r8 changed HYPER-15, cited by todo tasks T107 T110 T114 of run firstuse: a positive tone was added and their size-token scope is unchanged; their base stays HYPER@7 for the freshness check
 - 261223 gusta-update-ssot HYPER r8: HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ (request lobbynew; the one-session sentence the request placed in HYPER-2 is in HYPER-3)
 - 261223 T111 done
@@ -149,4 +150,3 @@ gusta-kind: sessions
 - 261223 T073 integrated
 - 261223 T096 integrated
 - 261223 T075 integrated
-- 261223 T088 T089 T090 T091 integrated
