@@ -55,6 +55,7 @@ gusta-kind: sessions
 - 261223 decided T053 T066 T073: 태스크 구성 → 계약 이름을 먼저 고정하는 T053 하나를 두고 나머지가 이름만 가져다 쓴다 (alt: 태스크마다 계약 추가). 탐색 6개(T054 T055 T066 T067 T076 T081)의 기록은 docs/design-notes.md에 둔다 (alt: spec/ 아래 문서). run은 전부 claude이고 sonnet@medium·sonnet@high·opus@medium, 권한 경계인 T066·T073만 opus@high (alt: 도구를 섞는다)
 
 ## log
+- 261223 gusta-create-task ARCH r9..r10 HYPER r4..r5: T052-T100 aligned, base ARCH@10 HYPER@5, plan b095c78
 - 261223 ARCH-18 r10 and HYPER-7 r5 settle 4c6b7074: Git host credentials belong to the project user; T056 T057 T059 T065 T066 T073 updated
 - 261223 ARCH-18 r10 settles 72f87c4f: isolation between projects is not required; one project user for all projects
 - 261223 ARCH-18 r10 settles 84f216e7: project channel carries rights request, previews and account events; T099 and T073 unparked
@@ -74,4 +75,3 @@ gusta-kind: sessions
 - 261222 T049 integrated
 - 261222 T042 integrated
 - 261222 T047 T048 integrated
-- 261222 T035 integrated
