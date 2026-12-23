@@ -59,6 +59,8 @@
     "memory": "/local/memory"
   },
   "projectRoutes": {
-    "rights": "/project/rights"
+    "rights": "/project/rights",
+    "preview": "/project/preview",
+    "accounts": "/project/accounts"
   }
 }

@@ -4,10 +4,10 @@ import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { startSignIn } from '../src/account-sign-in.mjs'
 import { accounts } from '../src/accounts.mjs'
-import { CONTRACT } from '../src/hyper-contract.mjs'
+import { CONTRACT, PROJECT_ENV } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import * as noticesModule from '../src/hyper-notices.mjs'
-import { announceAccountSwitch } from '../src/loop-control.mjs'
+import { announceAccountSwitch, announceSignedIn, announceSignIn } from '../src/loop-control.mjs'
 import { git } from '../src/workspace.mjs'
 import { projectId } from '../src/hyper-contract.mjs'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -191,4 +191,41 @@ test('cancel, removal and dispose end a relay, and an unknown sign-in is refused
   assert.ok(!events().some(data => data.signedIn))
   await assert.rejects(call('signIn', { params: { tool: 'claude', label: 'missing' } }), { statusCode: 400, message: /not registered/ })
   await assert.rejects(call('signInState', { params: { id: 'unknown' } }), { statusCode: 404 })
+})
+
+test('a project session announces over its project route, and the server takes the project from the token', async () => {
+  const events = [], sent = [], worked = [], id = '012345abcdef', other = 'fedcba543210'
+  const context = {
+    journal: { append: (...event) => events.push(event) },
+    services: {
+      projects: { find: async key => ({ [id]: { id, name: 'sample', root: '/private' }, [other]: { id: other, name: 'other' } })[key] },
+      notices: { worked: data => worked.push(data) },
+    },
+  }
+  const route = routes(context, create(context)).find(route => route.project)
+  assert.deepEqual([route.method, route.path], ['POST', CONTRACT.projectRoutes.accounts])
+  const options = {
+    env: { GUSTA_HYPER: '1', [PROJECT_ENV.token]: 'token' },
+    call: (endpoint, body) => {
+      sent.push([endpoint, body])
+      return route.handler({ project: id, body: JSON.parse(JSON.stringify(body)) })
+    },
+  }
+  await announceAccountSwitch({ tool: 'claude', account: 'team' }, { tool: 'claude', account: 'backup' }, options)
+  await announceSignIn({ tool: 'codex' }, options)
+  await announceSignedIn({ tool: 'codex', account: 'team', startedAt: 5 }, options)
+  assert.deepEqual(sent.map(([endpoint]) => endpoint), Array(3).fill('/project/accounts'))
+  const project = { id, name: 'sample' }
+  assert.deepEqual(events, [
+    ['system', 'accounts', { switch: { tool: 'claude', from: 'team', to: 'backup', project } }],
+    ['system', 'accounts', { signIn: { tool: 'codex', account: 'default', project } }],
+  ])
+  assert.deepEqual(worked, [{ tool: 'codex', account: 'team', startedAt: 5 }])
+
+  events.length = 0
+  await route.handler({ project: id, body: { tool: 'claude', from: 'default', to: 'team', project: other, dir: '/private' } })
+  await route.handler({ project: id, body: { signIn: { tool: 'claude', account: 'team', project: null } } })
+  assert.deepEqual(events.map(([, , data]) => (data.switch ?? data.signIn).project), [project, project])
+  assert.doesNotMatch(JSON.stringify(events), /private/)
+  await assert.rejects(route.handler({ project: id, body: undefined }), { statusCode: 400 })
 })

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T04:53:13.489Z",
-  "sourceCommit": "cc6e184ad8370cb5d2ab820e99ec3bfb552928f2",
+  "snapshotAt": "2026-12-23T04:55:09.156Z",
+  "sourceCommit": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -114,9 +114,9 @@
   },
   "summary": {
     "total": 43,
-    "completed": 29,
-    "remaining": 14,
-    "running": 1,
+    "completed": 30,
+    "remaining": 13,
+    "running": 0,
     "review": 3,
     "blocked": 0,
     "unassigned": 10
@@ -253,14 +253,6 @@
       "dep": [],
       "lane": "hyper-setup",
       "status": "reviewing"
-    },
-    {
-      "id": "T099",
-      "title": "Project channel: previews and account events of a project session",
-      "dep": [
-        "T100"
-      ],
-      "status": "doing"
     }
   ],
   "attempts": [
@@ -3388,19 +3380,80 @@
       "contributors": [
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-23T04:49:00.321Z",
       "startCommit": "cc6e184ad8370cb5d2ab820e99ec3bfb552928f2",
+      "verifiedCommit": "087310b838a5bb4b82a348b83322779330a4dd26",
+      "submittedBase": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+      "submissionId": "14f7da2a-8aca-49a8-8c57-96351cd13a77",
+      "submittedAt": "2026-12-23T04:53:18.121Z",
+      "risk": {
+        "risky": true,
+        "reasons": [
+          "367 changed lines (limit 300)"
+        ],
+        "lines": 367,
+        "files": 9
+      },
       "dispatch": {
-        "id": "26e4df05-7cc2-4690-848f-78aea36de8d6",
+        "id": "7d001161-eecf-48b8-9f22-9f77d431732a",
         "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T04:49:01.225Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-23T04:53:20.628Z",
+        "finishedAt": "2026-12-23T04:55:08.450Z",
+        "error": null,
+        "summary": "T099(087310b)를 승인합니다. 프로젝트 세션의 미리보기와 계정 알림이 `/project/preview`, `/project/accounts`로 가고, 서버는 토큰에서 프로젝트를 정합니다. 토큰이 없는 세션은 지금처럼 local 경로를 씁니다.\n\nacceptance 4항목은 구현과 테스트에서 확인했습니다. 채널로 온 stop 명령은 버리고, pid는 그 프로젝트의 환경이 확인될 때만 신호를 보내며, sketch·variant·branch 미리보기 호출자는 모두 pid만 넘깁니다. alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 P3 두 건은 참고 사항입니다.\n\n테스트는 직접 실행하지 않았습니다. 작업자의 기록(task 검사 75/75)을 근거로 했고, 전체 검사와 패키징은 최종 관문에 남아 있습니다."
+      },
+      "review": {
+        "id": "5cf63be7-da2f-44b6-8efe-3704b70d6300",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T099(087310b)를 승인합니다. 프로젝트 세션의 미리보기와 계정 알림이 `/project/preview`, `/project/accounts`로 가고, 서버는 토큰에서 프로젝트를 정합니다. 토큰이 없는 세션은 지금처럼 local 경로를 씁니다.\n\nacceptance 4항목은 구현과 테스트에서 확인했습니다. 채널로 온 stop 명령은 버리고, pid는 그 프로젝트의 환경이 확인될 때만 신호를 보내며, sketch·variant·branch 미리보기 호출자는 모두 pid만 넘깁니다. alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 P3 두 건은 참고 사항입니다.\n\n테스트는 직접 실행하지 않았습니다. 작업자의 기록(task 검사 75/75)을 근거로 했고, 전체 검사와 패키징은 최종 관문에 남아 있습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T099 → T073, src/hyper-previews.mjs:139-145",
+            "message": "기획 인계 사항입니다. T073으로 프로젝트 사용자가 분리되면 서버가 그 pid의 environ을 읽거나 신호를 보낼 수 없습니다. 그러면 채널 미리보기를 닫거나 한도로 밀어낼 때 주소만 사라지고 서버는 남아, HYPER-6의 '중지'가 지켜지지 않습니다. 브랜치 정리 때는 실행 중인 서버의 worktree가 지워질 수 있고, `branchState`와 `removeTree`의 Git은 계속 서버 사용자로 실행됩니다. 작업자도 result의 limits에 적었고, T073의 touches에는 이 파일이 없습니다. 지금은 사용자가 분리되기 전이라 이번 변경의 결함은 아닙니다. T073에 범위를 넣거나 후속 태스크를 만들어 주세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T099, src/hyper-previews.mjs:115, 227",
+            "message": "좁은 범위의 보강 메모입니다. 채널의 포트 검사는 다른 프로젝트의 '등록된' 미리보기만 막습니다. `isOwnPort`에는 `hyper-dev-port`(기본 4602)도 없어서, 프로젝트 세션이 dev 제어 포트나 등록되지 않은 loopback 서버를 미리보기로 등록할 수 있습니다. 이전의 local 토큰으로도 가능했던 일이라 회귀는 아닙니다. 보강한다면 `isOwnPort`에 `hyper-dev-port`를 추가하면 됩니다."
+          }
+        ],
+        "commit": "087310b838a5bb4b82a348b83322779330a4dd26",
+        "baseCommit": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+        "submissionId": "14f7da2a-8aca-49a8-8c57-96351cd13a77",
+        "createdAt": "2026-12-23T04:53:20.138Z",
+        "finishedAt": "2026-12-23T04:55:08.372Z"
+      },
+      "steps": [
+        {
+          "taskId": "T099",
+          "commit": "087310b838a5bb4b82a348b83322779330a4dd26",
+          "at": "2026-12-23T04:53:17.974Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-23T04:53:17.695Z",
+              "finishedAt": "2026-12-23T04:53:17.858Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-23T04:53:17.695Z",
+          "finishedAt": "2026-12-23T04:53:17.858Z"
+        }
+      ]
     },
     {
       "id": "49fae971-61ca-43fd-bd47-0a71cc109b55",
@@ -3423,6 +3476,8 @@
       "submittedBase": "cc6e184ad8370cb5d2ab820e99ec3bfb552928f2",
       "submissionId": "79df744f-f0ac-4741-94ee-9dfd8ca2e338",
       "submittedAt": "2026-12-23T04:51:25.355Z",
+      "integratedCommit": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+      "integratedAt": "2026-12-23T04:53:14.911Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -3504,6 +3559,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T04:51:24.973Z",
           "finishedAt": "2026-12-23T04:51:25.133Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T04:53:14.075Z",
+          "finishedAt": "2026-12-23T04:53:14.464Z"
         }
       ]
     }
@@ -36806,6 +36868,300 @@
         "T092",
         "T095"
       ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1053,
+      "at": "2026-12-23T04:53:14.661Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "49fae971-61ca-43fd-bd47-0a71cc109b55",
+      "taskId": "T095",
+      "tasks": [
+        "T092",
+        "T095"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T04:53:14.075Z",
+            "finishedAt": "2026-12-23T04:53:14.464Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1054,
+      "at": "2026-12-23T04:53:14.911Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "49fae971-61ca-43fd-bd47-0a71cc109b55",
+      "taskId": "T095",
+      "tasks": [
+        "T092",
+        "T095"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+        "integratedAt": "2026-12-23T04:53:14.911Z"
+      }
+    },
+    {
+      "sequence": 1055,
+      "at": "2026-12-23T04:53:17.205Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1056,
+      "at": "2026-12-23T04:53:17.444Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1057,
+      "at": "2026-12-23T04:53:17.580Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1058,
+      "at": "2026-12-23T04:53:18.121Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "087310b838a5bb4b82a348b83322779330a4dd26",
+        "submittedBase": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+        "submissionId": "14f7da2a-8aca-49a8-8c57-96351cd13a77",
+        "submittedAt": "2026-12-23T04:53:18.121Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "367 changed lines (limit 300)"
+          ],
+          "lines": 367,
+          "files": 9
+        },
+        "steps": [
+          {
+            "taskId": "T099",
+            "commit": "087310b838a5bb4b82a348b83322779330a4dd26",
+            "at": "2026-12-23T04:53:17.974Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T04:53:17.695Z",
+                "finishedAt": "2026-12-23T04:53:17.858Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T04:53:17.695Z",
+            "finishedAt": "2026-12-23T04:53:17.858Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1059,
+      "at": "2026-12-23T04:53:18.200Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "26e4df05-7cc2-4690-848f-78aea36de8d6",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T04:49:01.225Z",
+          "finishedAt": "2026-12-23T04:53:18.200Z",
+          "error": null,
+          "summary": "T099 구현을 마쳤습니다. 프로젝트 토큰이 있는 세션은 이제 미리보기와 계정 이벤트를 `/project/preview`, `/project/accounts`로 보내고, 서버는 프로젝트를 토큰에서 정합니다. 토큰이 없는 세션은 전과 같이 로컬 경로를 씁니다.\n\n검증: `vibe check --tier task`가 통과했습니다(`gusta lint`, 관련 테스트 75/75). XDG 폴더를 격리하고 C.UTF-8 로캘로 돌렸습니다. 처음에는 격리 없이 돌려 영어 문구를 기대하는 기존 테스트가 한국어 출력으로 실패했습니다. 전체 테스트, 빌드, 패키징은 최종 관문에 남겼습니다.\n\n태스크 문구에 없던 선택입니다. 프로젝트 글이 서버 권한을 얻지 않도록 좁은 쪽을 골랐습니다.\n- 프로젝트 경로의 `stop` 명령은 버립니다. 서버가 자기 권한으로 실행하게 되기 때문입니다.\n- 프로젝트가 알린 pid는 그 프로세스 환경에 해당 프로젝트 ID가 있을 때만 종료합니다.\n- 다른 프로젝트의 미리보기가 쓰는 포트는 409로 거절합니다.\n- impl notes는 `callProject`가 null이면 로컬 경로를 쓰라고 했지만, 토큰 유무로 나눴습니다. 204 응답도 null이라 로컬 경로로 다시 보내게 됩니다.\n\n후속 조치가 필요한 한계입니다.\n- 프로젝트 사용자가 분리되는 T073 뒤에는 미리보기를 닫거나 한도로 밀어내도 주소만 사라지고 서버 프로세스는 남습니다. `/proc`가 없는 플랫폼의 프로젝트 세션도 같습니다. HYPER-6은 중지를 기대하므로, 프로젝트 사용자로 종료하는 태스크가 필요합니다.\n- `src/hyper-previews.mjs`의 `branchState`와 `removeTree`는 아직 서버 사용자로 프로젝트 안에서 Git을 실행합니다. T073의 touches에 이 파일이 없습니다.\n- 별도 OS 사용자를 두고 실행해 보지는 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1060,
+      "at": "2026-12-23T04:53:20.138Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "5cf63be7-da2f-44b6-8efe-3704b70d6300",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "reviewing",
+          "commit": "087310b838a5bb4b82a348b83322779330a4dd26",
+          "baseCommit": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+          "submissionId": "14f7da2a-8aca-49a8-8c57-96351cd13a77",
+          "createdAt": "2026-12-23T04:53:20.138Z"
+        }
+      }
+    },
+    {
+      "sequence": 1061,
+      "at": "2026-12-23T04:53:20.628Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "7d001161-eecf-48b8-9f22-9f77d431732a",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T04:53:20.628Z"
+        }
+      }
+    },
+    {
+      "sequence": 1062,
+      "at": "2026-12-23T04:53:20.704Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "7d001161-eecf-48b8-9f22-9f77d431732a",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T04:53:20.628Z"
+        }
+      }
+    },
+    {
+      "sequence": 1063,
+      "at": "2026-12-23T04:55:08.372Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "5cf63be7-da2f-44b6-8efe-3704b70d6300",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T099(087310b)를 승인합니다. 프로젝트 세션의 미리보기와 계정 알림이 `/project/preview`, `/project/accounts`로 가고, 서버는 토큰에서 프로젝트를 정합니다. 토큰이 없는 세션은 지금처럼 local 경로를 씁니다.\n\nacceptance 4항목은 구현과 테스트에서 확인했습니다. 채널로 온 stop 명령은 버리고, pid는 그 프로젝트의 환경이 확인될 때만 신호를 보내며, sketch·variant·branch 미리보기 호출자는 모두 pid만 넘깁니다. alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 P3 두 건은 참고 사항입니다.\n\n테스트는 직접 실행하지 않았습니다. 작업자의 기록(task 검사 75/75)을 근거로 했고, 전체 검사와 패키징은 최종 관문에 남아 있습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T099 → T073, src/hyper-previews.mjs:139-145",
+              "message": "기획 인계 사항입니다. T073으로 프로젝트 사용자가 분리되면 서버가 그 pid의 environ을 읽거나 신호를 보낼 수 없습니다. 그러면 채널 미리보기를 닫거나 한도로 밀어낼 때 주소만 사라지고 서버는 남아, HYPER-6의 '중지'가 지켜지지 않습니다. 브랜치 정리 때는 실행 중인 서버의 worktree가 지워질 수 있고, `branchState`와 `removeTree`의 Git은 계속 서버 사용자로 실행됩니다. 작업자도 result의 limits에 적었고, T073의 touches에는 이 파일이 없습니다. 지금은 사용자가 분리되기 전이라 이번 변경의 결함은 아닙니다. T073에 범위를 넣거나 후속 태스크를 만들어 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T099, src/hyper-previews.mjs:115, 227",
+              "message": "좁은 범위의 보강 메모입니다. 채널의 포트 검사는 다른 프로젝트의 '등록된' 미리보기만 막습니다. `isOwnPort`에는 `hyper-dev-port`(기본 4602)도 없어서, 프로젝트 세션이 dev 제어 포트나 등록되지 않은 loopback 서버를 미리보기로 등록할 수 있습니다. 이전의 local 토큰으로도 가능했던 일이라 회귀는 아닙니다. 보강한다면 `isOwnPort`에 `hyper-dev-port`를 추가하면 됩니다."
+            }
+          ],
+          "commit": "087310b838a5bb4b82a348b83322779330a4dd26",
+          "baseCommit": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+          "submissionId": "14f7da2a-8aca-49a8-8c57-96351cd13a77",
+          "createdAt": "2026-12-23T04:53:20.138Z",
+          "finishedAt": "2026-12-23T04:55:08.372Z"
+        }
+      }
+    },
+    {
+      "sequence": 1064,
+      "at": "2026-12-23T04:55:08.450Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "7d001161-eecf-48b8-9f22-9f77d431732a",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T04:53:20.628Z",
+          "finishedAt": "2026-12-23T04:55:08.450Z",
+          "error": null,
+          "summary": "T099(087310b)를 승인합니다. 프로젝트 세션의 미리보기와 계정 알림이 `/project/preview`, `/project/accounts`로 가고, 서버는 토큰에서 프로젝트를 정합니다. 토큰이 없는 세션은 지금처럼 local 경로를 씁니다.\n\nacceptance 4항목은 구현과 테스트에서 확인했습니다. 채널로 온 stop 명령은 버리고, pid는 그 프로젝트의 환경이 확인될 때만 신호를 보내며, sketch·variant·branch 미리보기 호출자는 모두 pid만 넘깁니다. alpha 기준에서 통합을 막을 결함은 찾지 못했고, 아래 P3 두 건은 참고 사항입니다.\n\n테스트는 직접 실행하지 않았습니다. 작업자의 기록(task 검사 75/75)을 근거로 했고, 전체 검사와 패키징은 최종 관문에 남아 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1065,
+      "at": "2026-12-23T04:55:08.599Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

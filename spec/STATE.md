@@ -53,7 +53,6 @@ gusta-registered: true
 | T091 | Upgrade: migrate the owner's additions one by one and report each | HYPER ARCH | T090 | todo |
 | T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T091 T095 | todo |
 | T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
-| T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -64,7 +63,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 43 | 29 | 14 | 1 | 3 | 0 | 2026-12-23T04:53:13.489Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 30 | 13 | 0 | 3 | 0 | 2026-12-23T04:55:09.156Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks

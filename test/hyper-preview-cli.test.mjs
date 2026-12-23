@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import test from 'node:test'
 import { previewCLI } from '../src/hyper-preview-cli.mjs'
-import { projectId } from '../src/hyper-contract.mjs'
+import { announce, announceFailure, previewFields, previewsOf, withdraw } from '../src/hyper-preview-sources.mjs'
+import { PROJECT_ENV, projectId } from '../src/hyper-contract.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
@@ -114,4 +117,33 @@ test('start refuses without a command, a known branch or a running orchestrator'
   assert.deepEqual(bodies.map(body => Object.keys(body)), [['failed']])
   await assert.rejects(run('restart'), /start\|stop\|list/)
   await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') } }), { code: 'HYPER_NOT_RUNNING' })
+})
+
+test('a project session announces, lists and withdraws over its project route and names no project there', async () => {
+  const sent = []
+  let refused
+  const request = (options, respond) => Object.assign(new EventEmitter(), {
+    end(body) {
+      sent.push([options.method, options.path, options.headers['x-gusta-project'], body && JSON.parse(body)])
+      if (refused) return this.emit('error', refused)
+      const failure = body && JSON.parse(body).failed
+      respond(Object.assign(Readable.from([Buffer.from(failure ? '' : '{"url":"http://one.localhost"}')]), { statusCode: failure ? 204 : 200 }))
+    },
+  })
+  const options = { env: { [PROJECT_ENV.token]: 'token', [PROJECT_ENV.control]: 'http://127.0.0.1:9' }, request }
+  const root = os.tmpdir(), preview = { root, kind: 'sketch', name: 'one', port: 5001, stop: { pid: 71 } }
+  assert.deepEqual(await announce(preview, options), { url: 'http://one.localhost' })
+  await previewsOf(root, options)
+  await withdraw({ root, kind: 'sketch', name: 'one' }, options)
+  // 204 is an answer: nothing falls back to the local route.
+  await announceFailure({ root, name: 'one', reason: 'why' }, options)
+  assert.deepEqual(sent, [
+    ['POST', '/project/preview', 'token', { open: { kind: 'sketch', name: 'one', port: 5001, stop: { pid: 71 } } }],
+    ['GET', '/project/preview', 'token', undefined],
+    ['POST', '/project/preview', 'token', { close: { kind: 'sketch', name: 'one' } }],
+    ['POST', '/project/preview', 'token', { failed: { name: 'one', reason: 'why' } }],
+  ])
+  refused = Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })
+  assert.deepEqual(await previewFields(preview, options), {})
+  await assert.rejects(previewsOf(root, options), { code: 'HYPER_NOT_RUNNING' })
 })

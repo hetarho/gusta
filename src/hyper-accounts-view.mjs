@@ -106,6 +106,15 @@ export function create(context) {
   }
 }
 
+// Takes {tool, from, to, project} for a switch or {signIn: {tool, account, project}} for a rejected sign-in
+// or {signedIn: {tool, account, startedAt, project}} for a session that worked.
+const announced = (service, body) =>
+  body?.signIn ? service.rejected(body.signIn) : body?.signedIn ? service.worked(body.signedIn) : service.switched(body ?? {})
+
+// The same body over the project channel, with the token's project in place of the one it names.
+const own = (body, project) => body?.signIn ? { signIn: { ...body.signIn, project } }
+  : body?.signedIn ? { signedIn: { ...body.signedIn, project } } : { ...body, project }
+
 export const routes = (_context, service) => [
   { ...CONTRACT.routes.accounts, handler: () => service.list() },
   { ...CONTRACT.routes.addAccount, handler: ({ body }) => service.add(body ?? {}) },
@@ -114,8 +123,6 @@ export const routes = (_context, service) => [
   { ...CONTRACT.routes.signInState, handler: ({ params, query }) => service.readSignIn(params.id, Math.max(0, Number(query.get('after')) || 0)) },
   { ...CONTRACT.routes.signInInput, handler: ({ params, body }) => service.writeSignIn(params.id, body ?? {}) },
   { ...CONTRACT.routes.signInCancel, handler: ({ params }) => service.cancelSignIn(params.id) },
-  // Takes {tool, from, to, project} for a switch or {signIn: {tool, account, project}} for a rejected sign-in
-  // or {signedIn: {tool, account, startedAt, project}} for a session that worked.
-  { method: 'POST', path: CONTRACT.localRoutes.accounts, local: true, handler: ({ body }) =>
-    body?.signIn ? service.rejected(body.signIn) : body?.signedIn ? service.worked(body.signedIn) : service.switched(body ?? {}) },
+  { method: 'POST', path: CONTRACT.localRoutes.accounts, local: true, handler: ({ body }) => announced(service, body) },
+  { method: 'POST', path: CONTRACT.projectRoutes.accounts, project: true, handler: ({ project, body }) => announced(service, own(body, project)) },
 ]
