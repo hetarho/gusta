@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises'
 import { signInTerminal } from './account-sign-in.mjs'
-import { accounts, addAccount, DEFAULT_ACCOUNT, removeAccount } from './accounts.mjs'
+import { accounts, addAccount, DEFAULT_ACCOUNT, lobbyOnly, removeAccount } from './accounts.mjs'
 import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
@@ -31,7 +31,7 @@ async function askTerminal(question) {
   finally { prompt.close() }
 }
 
-async function run(args, { write, probe, identity, signIn, confirm }) {
+async function run(args, { write, probe, identity, signIn, confirm, place }) {
   const [action, tool, label] = args
   async function enter(name) {
     if (!await signIn({ tool, label: name }, { probe })) throw new SkillPackageError(`${tool}/${name} is not signed in.`)
@@ -40,7 +40,7 @@ async function run(args, { write, probe, identity, signIn, confirm }) {
   if (action === 'list' && args.length === 1) {
     const states = await accountStates({ entries: accounts(), probe, identity })
     const lines = states.map(({ tool, label, signedIn, identifier }) =>
-      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? ''].join('\t'))
+      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...(lobbyOnly(tool, place) ? ['lobby only: project sessions cannot use it'] : [])].join('\t'))
     write(lines.join('\n') + '\n')
     return
   }
@@ -61,7 +61,7 @@ async function run(args, { write, probe, identity, signIn, confirm }) {
 }
 
 export async function accountsCLI(args, { write = text => process.stdout.write(text), probe = accountSignIn,
-  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal } = {}) {
-  try { await run(args, { write, probe, identity, signIn, confirm }) }
+  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal, place } = {}) {
+  try { await run(args, { write, probe, identity, signIn, confirm, place }) }
   catch (error) { throw new SkillPackageError(accountFailure(error), error.details) }
 }

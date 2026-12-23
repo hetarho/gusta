@@ -41,7 +41,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
-| T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
 | T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
 | T088 | The dev instance of the control plane | ARCH HYPER | T081 T082 T085 T098 | todo |
 | T089 | Check a change on dev, then keep, drop or undo it | HYPER ARCH | T088 | todo |
@@ -58,7 +57,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 43 | 35 | 8 | 4 | 1 | 0 | 2026-12-23T05:20:29.083Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 36 | 7 | 4 | 0 | 0 | 2026-12-23T05:56:47.712Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
