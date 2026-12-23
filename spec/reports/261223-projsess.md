@@ -154,10 +154,11 @@ gusta-kind: report
 - review T143 (unit 4): approved by claude[default]/sonnet@high, 1 findings
 - review T144 (unit 5): approved by claude[default]/sonnet@high, 1 findings
 - phase gate 1 d6bfd967: cancelled (-)
-- time: 41m — planning 4m/1 (model 4m, task checks 0m), implementation 26m/4 (model 22m, task checks 4m), gate 0m, CI 0m, host 10m, phase gates 9m/1 (beside units); slowest T143 9m; input 6.4M tokens, cache read 92%
+- shared integration: landed (db5f09146ccc3a8430e7e3f0f31d46dc410ba8da); full verification is not repeated automatically.
+- time: 1h07m — planning 4m/1 (model 4m, task checks 0m), implementation 26m/4 (model 22m, task checks 4m), gate 0m, CI 0m, host 37m, phase gates 9m/1 (beside units); slowest T143 9m; input 6.4M tokens, cache read 92%
 - task checks: 7 runs, 4m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-projsess-166cf124 at 87f4d755a02a7cbe33a342d289cc0a03af10b19a
+- session branch on origin: gusta-session-start-projsess-166cf124 at db5f09146ccc3a8430e7e3f0f31d46dc410ba8da
