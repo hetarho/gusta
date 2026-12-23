@@ -73,7 +73,6 @@ gusta-kind: sessions
 - 261223 suggest T058: T101 실측: codex는 CODEX_ACCESS_TOKEN이 있으면 프로필의 로그인을 무시하고, CODEX_API_KEY는 빈 프로필의 codex exec가 그 값을 쓴다. accountEnvironment는 라벨 계정에서 두 변수를 지우지 않는다. 라벨 계정의 실행 환경에서 두 변수를 지우기를 추천 (docs/design-notes.md codex note 4)
 - 261223 decided T084: T084 removeAddition: an addition's file that another entry still lists is kept whole and returned in kept; only files no other entry lists are deleted. Alternatives: per-token ownership in theme.json (worker's recommendation), exclusive file ownership, refusing removal of a sharing addition. Chosen as the smallest rule that never loses another addition's values at alpha.
 - 261223 suggest T058: agy selects a profile by the hidden flag --gemini_dir=<folder>, not a variable: T058 touches also need the agy launchers (src/agent-adapter.mjs, src/agy.mjs cleanup and models), and labeled agy accounts need AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1
-- 261223 parked ARCH-18 T074: 프로젝트 사용자와 서비스 사용자가 공유할 범위 → 추천: 로그인 정보만 id-mapped mount로 공유하고 설정·기록은 사용자마다 따로 둔다. ARCH-18 문구를 'the same account profile folders'에서 'the same signed-in accounts'로 바꿔야 하고 agy는 로그인만 떼는 방법이 아직 없다 (alt: 폴더 전체를 공유하고 로비 세션은 프로필 설정을 끄고 시작 / 로비에 별도 계정을 두고 공유하지 않음). 이유: 폴더 전체를 공유하면 프로젝트 세션이 프로필에 심은 hook·MCP 명령이 로비 세션에서 관리자 권한으로 실행될 수 있다. 정하기 전에는 T074를 구현하지 않는다. 근거: docs/design-notes.md의 Shared account profile exploration
 - 261223 decided T058: T058 touches gained src/agent-adapter.mjs, src/agy.mjs and their tests: agy selects its profile at launch and at conversation cleanup, outside the task's files. Alternative: a separate task before T058. Chosen to keep registration, launch and cleanup checked together; no other task touches those files.
 - 261223 decided T058: T058 touches also gained src/tui-coordinator.mjs, src/vibe.mjs, src/orchestrator.mjs, their tests and docs/design-notes.md: a labelled agy account launched from chat or the worker probe ran as the default account (review P1, ARCH-16). Alternative: a follow-up task with T058 narrowed to headless runs. Chosen because the fix passes one argument at each launch point and T073, the only other task on tui-coordinator, runs after T058.
 - 261223 decided T088: Regrouped the remaining tasks to finish sooner: lanes hyper-dev (T088-T091), hyper-skill (T092 T095) and hyper-first-run (T064 T065) get one review each; T092 no longer waits for T089 and T091 because its command names come from the contract, and T096 waits for T091 instead; T099 puts its server cases in a new test file so it runs beside the dev instance work. Alternative: one unit per task as planned, about seven serial review rounds.
@@ -118,6 +117,7 @@ gusta-kind: sessions
 | T057 | work | gusta-session-start-owncloud-41739e1e | 1ec757d2babb | 2026-12-23T05:01Z |
 
 ## log
+- 261223 ARCH-18 T074: owner chose one sign-in per account, only the sign-in shared
 - 261223 T098 T056 T057 integrated
 - 261223 T099 integrated
 - 261223 T092 T095 integrated
@@ -137,4 +137,3 @@ gusta-kind: sessions
 - 261223 T083 integrated
 - 261223 T054 done
 - 261223 T062 T063 T071 T080 integrated
-- 261223 planning conflict on the T054 split resolved by the start conversation: merged the plan branch, kept the split deps, bases at ARCH@13, plan-pushed
