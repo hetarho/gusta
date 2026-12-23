@@ -122,21 +122,66 @@ test('the state follows the frames and each change is one rooms event', async t 
   assert.deepEqual(states(), expected)
 })
 
-test('a message to a room that is not idle is refused with its state and reaches no engine', async t => {
+test('a hand-over to a room that is not idle is refused with its state and reaches no engine', async t => {
   const { id, rooms, received, emit } = setup(t)
   assert.deepEqual(await rooms.send(id, 'first'), { ok: true, state: 'working', status: '' })
   emit({ type: 'progress', text: 'reading' })
   const refused = async (state, status) => assert.deepEqual(await rooms.send(id, 'second'), { ok: false, state, status })
   await refused('working', 'reading')
-  await assert.rejects(rooms.receive(id, { type: 'send', text: 'second' }), { statusCode: 409, data: { state: 'working', status: 'reading' } })
   emit({ type: 'answer', approval: { id: 'a' } })
   await refused('question', 'reading')
   emit({ type: 'run', state: 'working', status: null })
   await refused('locked', '')
-  await assert.rejects(rooms.receive(id, { type: 'send', text: 'second' }), { statusCode: 409 })
   emit({ type: 'fatal', text: 'x' })
   await refused('stopped', '')
   assert.equal(received.length, 1)
+})
+
+test('the owner sends to a room whose turn or run works, and a waiting message changes no state', async t => {
+  let busy = false
+  const { id, rooms, received, states, emit } = setup(t, { onReceive: (frame, emit) => {
+    if (frame.type !== 'send') return
+    if (busy) emit({ type: 'waiting', id: 'w1', text: frame.text })
+    else emit({ type: 'start', text: frame.text })
+  } })
+  const message = { type: 'send', text: 'also this' }
+  await rooms.receive(id, { type: 'send', text: 'first' })
+  busy = true
+  emit({ type: 'progress', text: 'reading' })
+  assert.deepEqual(await rooms.receive(id, message), { state: 'working', status: 'reading' })
+  emit({ type: 'waiting', id: 'w1', withdrawn: true })
+  assert.deepEqual([rooms.state(id), states()], ['working', ['working']])
+  emit({ type: 'answer', text: 'done' })
+  emit({ type: 'run', state: 'working', status: null })
+  busy = false
+  assert.deepEqual(await rooms.receive(id, message), { state: 'locked', status: '' })
+  // The turn the message started still works: the next one waits.
+  busy = true
+  assert.deepEqual(await rooms.receive(id, message), { state: 'locked', status: '' })
+  assert.deepEqual(received.map(({ text }) => text), ['first', 'also this', 'also this', 'also this'])
+  assert.deepEqual(states(), ['working', 'idle', 'locked'])
+})
+
+test('a message the engine keeps waiting while no turn works is taken', async t => {
+  const { id, rooms, emit } = setup(t, { onReceive: (frame, emit) => { if (frame.type === 'send') emit({ type: 'waiting', id: 'w1', text: frame.text }) } })
+  await rooms.receive(id, { type: 'models' })
+  emit({ type: 'start' })
+  emit({ type: 'answer', approval: { id: 'a' } })
+  assert.deepEqual(await rooms.receive(id, { type: 'send', text: 'later' }), { state: 'question', status: '' })
+})
+
+test('the owner withdraws a waiting message and closes a run that cannot be read', async t => {
+  const { id, rooms, received, emit } = setup(t, { onReceive: (frame, emit) => {
+    if (frame.type === 'dismissRun') emit({ type: 'run', state: 'dismissed' })
+    if (frame.type === 'send') emit({ type: 'start', text: frame.text })
+  } })
+  await rooms.receive(id, { type: 'models' })
+  emit({ type: 'run', state: 'working', unreadable: { reason: 'EACCES' } })
+  assert.equal(rooms.state(id), 'locked')
+  await rooms.receive(id, { type: 'withdraw', id: 'w1' })
+  assert.deepEqual(await rooms.receive(id, { type: 'dismissRun' }), { state: 'idle', status: '' })
+  assert.deepEqual(received.slice(1), [{ type: 'withdraw', id: 'w1' }, { type: 'dismissRun' }])
+  assert.equal((await rooms.send(id, 'hi')).ok, true)
 })
 
 test('an approval still waits after the questions beside it are answered', async t => {

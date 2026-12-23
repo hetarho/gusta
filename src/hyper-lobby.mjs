@@ -19,7 +19,7 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 const STREAM = 'lobby'
 // A nested session refuses to open. GUSTA_HYPER marks a project's room, which the lobby is not.
 const NOT_INHERITED = ['GUSTA_ORCHESTRATOR', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', 'GUSTA_HYPER']
-const CLIENT_FRAMES = ['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'language', 'setup', 'saveSetup', 'models']
+const CLIENT_FRAMES = ['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'withdraw', 'language', 'setup', 'saveSetup', 'models']
 
 const refuse = (statusCode, message, data) => { throw Object.assign(new Error(message), { statusCode, data }) }
 
@@ -104,6 +104,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       remember(id)
       lastReady = rest
     }
+    // Waiting messages are the owner's: the turn that starts next is theirs.
+    if (frame.type === 'waiting' && frame.delivered) owned = true
     if (frame.type === 'start') { working = true; startedAt = clock(); used = null; began?.() }
     if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
     if (['answer', 'fatal'].includes(frame.type)) {
@@ -190,11 +192,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       do chat = await ready()
       while (chat !== engine && !disposed)
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
-      // The engine drops a message that arrives mid-turn, so say it was not taken.
-      if (frame.type === 'send' && working) refuse(409, 'The lobby is answering another message.', { state: 'working' })
       if (['send', 'attach'].includes(frame.type)) attached = frame.type === 'attach'
       // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
-      if (frame.type !== 'send') return void forward(chat, frame)
+      // A message sent mid-turn waits in the engine and starts its turn later (ARCH-13).
+      if (frame.type !== 'send' || working) return void forward(chat, frame)
       owned = true
       forward(chat, frame).then(() => { owned = false })
     },

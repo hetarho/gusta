@@ -82,28 +82,29 @@ test('a posted frame reaches one engine with the hyper role on the root folder, 
   const opened = [], received = []
   const engine = async options => {
     opened.push(options)
+    let working = false
     return { dispose() {}, async receive(frame) {
       received.push(frame)
-      if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
-      if (frame.type === 'interrupt') options.emit({ type: 'answer', text: 'done' })
+      if (frame.type === 'send' && working) options.emit({ type: 'waiting', id: 'w1', text: frame.text })
+      else if (frame.type === 'send') { working = true; options.emit({ type: 'start', text: frame.text }) }
+      if (frame.type === 'interrupt') { working = false; options.emit({ type: 'answer', text: 'done' }) }
     } }
   }
   const { root, frames, start } = await lobby(t, { editorChat: engine })
   const { post } = start({ PATH: 'x', GUSTA_ORCHESTRATOR: 'claude', GUSTA_ROLE: 'worker', GUSTA_VIBE_UNIT: '1', GUSTA_HYPER: '1' })
   const send = { type: 'send', text: 'hello' }
-  // Two messages at once: the engine takes one, and the other is refused instead of being lost.
-  const both = await Promise.allSettled([post(send), post(send)])
-  assert.deepEqual(both.map(({ status }) => status), ['fulfilled', 'rejected'])
-  assert.equal(both[1].reason.statusCode, 409)
+  // Two messages at once: the engine starts a turn with one and keeps the other waiting.
+  await Promise.all([post(send), post(send)])
+  await post({ type: 'withdraw', id: 'w1' })
   await post({ type: 'interrupt' })
   await post(send)
   assert.equal(opened.length, 1)
   const { targetRoot, env, provider, access, instructions } = opened[0]
   assert.deepEqual({ targetRoot, env, provider, access }, { targetRoot: root, env: { PATH: 'x' }, provider: 'claude', access: 'bypass' })
   assert.equal(instructions.trimEnd(), role)
-  assert.deepEqual(received.map(({ type }) => type), ['send', 'interrupt', 'send'])
+  assert.deepEqual(received.map(({ type }) => type), ['send', 'send', 'withdraw', 'interrupt', 'send'])
   assert.deepEqual(frames.map(({ stream, kind, data }) => [stream, kind, data.type]),
-    ['start', 'answer', 'start'].map(type => ['lobby', 'frame', type]))
+    ['start', 'waiting', 'answer', 'start'].map(type => ['lobby', 'frame', type]))
   for (const frame of [undefined, { type: 'open' }, { type: 'close' }, { type: 'saveSetup', yammyLevel: 'design' }]) {
     await assert.rejects(post(frame), { statusCode: 400 })
   }
@@ -131,7 +132,9 @@ test('the administrator gets a message only while the lobby is free', async t =>
   assert.equal(await service.administer('one'), true)
   assert.deepEqual(received, [{ type: 'send', text: 'one' }])
   assert.equal(await service.administer('two'), false)
-  await assert.rejects(post({ type: 'send', text: 'owner' }), { statusCode: 409 })
+  // The owner's message is forwarded to wait. The open turn stays the server's.
+  await post({ type: 'send', text: 'meanwhile' })
+  assert.equal(service.turn(), null)
   answer()
   // Images that wait for the owner's message are not taken by another one.
   await post({ type: 'attach', index: 0 })
@@ -145,7 +148,7 @@ test('the administrator gets a message only while the lobby is free', async t =>
   answer()
   service.dispose()
   assert.equal(await service.administer('four'), false)
-  assert.deepEqual(received.map(({ type, text }) => text ?? type), ['one', 'attach', 'owner', 'two', 'three'])
+  assert.deepEqual(received.map(({ type, text }) => text ?? type), ['one', 'meanwhile', 'attach', 'owner', 'two', 'three'])
 })
 
 test('the caller of administer hears once how that turn ended', async t => {
@@ -193,6 +196,23 @@ test('a turn is open for memory only from the owner\'s own message to its answer
   await post({ type: 'decision', id: 'a', approve: true })
   await delay(0)
   assert.equal(service.turn(), null)
+})
+
+test('a turn that starts with waiting messages is the owner\'s own', async t => {
+  let emit
+  const { frames, start } = await lobby(t, { editorChat: async options => {
+    ({ emit } = options)
+    return { dispose() {}, async receive() {} }
+  } })
+  const { service } = start()
+  assert.equal(await service.administer('work'), false)
+  emit({ type: 'start', text: 'server work' })
+  assert.equal(service.turn(), null)
+  emit({ type: 'waiting', id: 'w1', text: 'hello' })
+  emit({ type: 'answer', text: 'done' })
+  emit({ type: 'waiting', id: 'w1', delivered: true })
+  emit({ type: 'start', text: 'hello' })
+  assert.deepEqual(service.turn(), { id: frames.length })
 })
 
 test('a failed opening is reported on the stream and tried again', async t => {

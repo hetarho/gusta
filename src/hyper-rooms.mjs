@@ -17,7 +17,7 @@ import { AGENT_TOOLS, PROVIDERS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage } from './ui-language.mjs'
 
-const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'language', 'setup', 'saveSetup', 'models'])
+const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
 const STATUS_CHARS = 200
 export const REPORT = { maxBytes: 1024 * 1024 }
 
@@ -187,7 +187,11 @@ export function create(context) {
         room.seen = true
         // Only the coordinator speaks for an account. A local command has no speaker.
         session.asked = frame.speaker ? clock() : null
-        session.started?.()
+        session.taken?.()
+        break
+      case 'waiting':
+        // Only a message that waits carries its text. It opens no turn now.
+        if (frame.text !== undefined) session.taken?.()
         break
       case 'answer':
         room.turn = false
@@ -292,16 +296,17 @@ export function create(context) {
     return done
   }
 
-  // Whether the engine took the message. It opens a turn with `start`, or returns without one.
-  async function deliver(room, frame) {
-    const session = await open(room)
-    if (room.turn || room.locked || session.started) return { ok: false, ...view(room) }
+  // A turn or a run works, or a message is on its way to start one.
+  const works = (room, session) => room.turn || room.locked || Boolean(session.taken)
+
+  // Whether the engine took the message. It opens a turn with `start` or keeps it with `waiting`, or returns without either.
+  async function deliver(room, session, frame) {
     session.notice = null
     const taken = await new Promise(resolve => {
-      session.started = () => resolve(true)
+      session.taken = () => resolve(true)
       forward(room, session, frame).then(() => resolve(false), () => resolve(false))
     })
-    session.started = null
+    session.taken = null
     return taken ? { ok: true, ...view(room) } : { ok: false, state: room.state, status: session.notice ?? room.status }
   }
 
@@ -312,20 +317,22 @@ export function create(context) {
     state: id => (rooms.get(id) ?? closed(id)).state,
     async send(id, text) {
       const room = await roomOf(id)
-      if (room.state === 'idle') await open(room)
-      // Opening can stop the room or show a question. A run that still works shows when the engine refuses.
       if (room.state !== 'idle') return { ok: false, ...view(room) }
-      return deliver(room, { type: 'send', text })
+      const session = await open(room)
+      // Opening can stop the room or show a question. A run that still works shows when the engine refuses.
+      if (room.state !== 'idle' || works(room, session)) return { ok: false, ...view(room) }
+      return deliver(room, session, { type: 'send', text })
     },
     async receive(id, frame) {
       if (!CLIENT_FRAMES.has(frame?.type)) throw refuse(400, 'The room does not take this frame.')
       const room = await roomOf(id)
-      if (frame.type === 'send') {
-        const { ok, ...now } = await deliver(room, frame)
+      const session = await open(room)
+      // A working room answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
+      if (frame.type === 'send' && !works(room, session)) {
+        const { ok, ...now } = await deliver(room, session, frame)
         if (!ok) throw refuse(409, 'The room did not take the message.', now)
         return now
       }
-      const session = await open(room)
       if (room.turn && ['interrupt', 'stopRun'].includes(frame.type)) room.interrupted = true
       // A decision runs a whole turn. Its frames report the result.
       forward(room, session, frame)
