@@ -294,6 +294,22 @@
       "verificationCommands": [],
       "landed": "fac610b8c30e5f00696195d2484a105eff31a773",
       "reason": "session-ended"
+    },
+    "f4a147ff285aed1706f38f89": {
+      "id": "f4a147ff285aed1706f38f89",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "extweb",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-extweb-8c42f022",
+      "head": "91c174150f04415ddbc72d2f17402e543ae01ecc",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T23:56:56.868Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
