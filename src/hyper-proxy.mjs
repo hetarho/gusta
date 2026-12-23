@@ -238,6 +238,8 @@ export function configure(input, deps = {}) {
 
 // The written configuration again with the addresses worked out now. `bind` is a function, so a server
 // without a configuration file asks for none. Unchanged text writes nothing and sends no command.
+// No address (the private network's client is absent, stopped or not up yet) keeps the written text: a start
+// never widens a limited proxy to every address, only a connection does.
 export function refresh({ base, previewPort, tokenFile, bind }, deps = {}) {
   const ctx = context(deps)
   return answered(async () => {
@@ -247,6 +249,7 @@ export function refresh({ base, previewPort, tokenFile, bind }, deps = {}) {
       throw error
     }
     const addresses = await bind()
+    if (!addresses.length) return { ok: true, changed: false }
     if (configText(hostName(base), previewPort, addresses) === previous) return { ok: true, changed: false }
     const result = await install({ base, previewPort, tokenFile, bind: addresses }, ctx, deps, previous)
     return result.ok ? { ok: true, changed: true } : result

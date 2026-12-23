@@ -220,6 +220,17 @@ test('a refresh with the same addresses writes nothing, and without a configurat
   assert.deepEqual([none.files.has(CONFIG), none.commands], [false, []])
 })
 
+test('a refresh without an address keeps a limited configuration: no write and no command', async () => {
+  const m = await serving(['127.0.0.1', '203.0.113.7'])
+  const previous = m.files.get(CONFIG)
+  // What listenAddresses answers while the private network's client reports no address.
+  const bind = worked(listenAddresses({ interfaces: { eth0: [{ address: '203.0.113.7' }] }, excluded: [] }))
+  assert.deepEqual(await refresh({ ...input, bind }, m.deps), { ok: true, changed: false })
+  assert.equal(m.files.get(CONFIG), previous)
+  assert.match(previous, /default_bind 127\.0\.0\.1 203\.0\.113\.7\n/)
+  assert.deepEqual([m.writes, m.commands], [[], []])
+})
+
 test('a refresh that fails puts the previous text back and keeps the proxy enabled only if it restarts', async () => {
   const bind = worked(['127.0.0.1', '203.0.113.7'])
   for (const [broken, after] of [
