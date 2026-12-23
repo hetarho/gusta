@@ -104,7 +104,7 @@ test('candidate, promotion, return and drop keep memory outside the screen snaps
   assert.equal(await readFile(file('procedures', 'steps.md'), 'utf8'), 'new procedure')
 
   // An explicitly removed addition is still a valid candidate, and dropping it restores prod.
-  assert.equal(await owner.removeAddition('daily'), true)
+  assert.deepEqual(await owner.removeAddition('daily'), { removed: ['screens/daily.json', 'theme.json'], kept: [] })
   assert.equal(await absent(file('screens', 'daily.json')), true)
   assert.deepEqual((await owner.candidate()).unlisted, [])
   await owner.drop()
@@ -128,8 +128,8 @@ test('addition updates retain entries and an unsuccessful migration switches one
     name: 'one', purpose: 'Still kept', files: ['screens/one.json'], catalog: CATALOG.catalog, off: true, reason: 'The part is unavailable',
   })
   assert.equal(await absent(file('screens', 'one.json')), false)
-  assert.equal(await owner.removeAddition('two'), true)
-  assert.equal(await owner.removeAddition('two'), false)
+  assert.deepEqual(await owner.removeAddition('two'), { removed: ['screens/two.json'], kept: [] })
+  assert.deepEqual(await owner.removeAddition('two'), { removed: [], kept: [] })
   assert.equal(await absent(file('screens', 'two.json')), true)
   assert.deepEqual((await owner.read('tree')).additions.map(entry => entry.name), ['one'])
   await assert.rejects(owner.noteAddition({ name: 'bad', purpose: 'bad', files: ['memory/note.md'] }), /Invalid addition file/)
@@ -138,12 +138,22 @@ test('addition updates retain entries and an unsuccessful migration switches one
 test('removing one addition does not erase the values of another sharing the theme file', async t => {
   const { owner, file } = await fixture(t)
   await writeJson(file('theme.json'), { format: 1, values: { 'color-canvas': '#123', 'color-ink': '#eee' } })
-  await owner.noteAddition({ name: 'surface', purpose: 'Change the surface', files: ['theme.json'] })
-  await owner.noteAddition({ name: 'text', purpose: 'Change the text', files: ['theme.json'] })
-  await owner.removeAddition('surface')
+  await writeJson(file('screens', 'palette.json'), screen('palette'))
+  await writeJson(file('screens', 'shared.json'), screen('shared'))
+  const theme = await readFile(file('theme.json'))
+  const shared = await readFile(file('screens', 'shared.json'))
+  await owner.noteAddition({ name: 'surface', purpose: 'Change the surface', files: ['theme.json', 'screens/palette.json', 'screens/shared.json'] })
+  await owner.noteAddition({ name: 'text', purpose: 'Change the text', files: [file('theme.json'), 'screens/shared.json'] })
+  assert.deepEqual(await owner.removeAddition('surface'), { removed: ['screens/palette.json'], kept: ['theme.json', 'screens/shared.json'] })
   const result = await owner.read('tree')
   assert.deepEqual(result.additions.map(entry => entry.name), ['text'])
   assert.equal(result.theme['color-ink'], '#eee')
+  assert.deepEqual(await readFile(file('theme.json')), theme)
+  assert.deepEqual(await readFile(file('screens', 'shared.json')), shared)
+  assert.equal(await absent(file('screens', 'palette.json')), true)
+  assert.deepEqual(await owner.removeAddition('text'), { removed: ['theme.json', 'screens/shared.json'], kept: [] })
+  assert.equal(await absent(file('theme.json')), true)
+  assert.equal(await absent(file('screens', 'shared.json')), true)
 })
 
 test('invalid, oversized and malformed files are skipped with their missing requirements at both references', async t => {

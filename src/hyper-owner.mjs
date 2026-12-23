@@ -174,13 +174,16 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
   async function removeAddition(name) {
     const document = await additionsOf(await snapshot('tree'))
     const entry = document.additions.find(item => item.name === name)
-    if (!entry) return false
-    // Validate all paths before deleting any file.
-    const files = entry.files.map(additionFile)
-    for (const file of files) await fs.rm(local(file), { force: true })
+    if (!entry) return { removed: [], kept: [] }
+    // Compare normalized paths and validate every entry before deleting any file.
+    const files = [...new Set(entry.files.map(additionFile))]
+    const otherFiles = new Set(document.additions.filter(item => item !== entry).flatMap(item => item.files.map(additionFile)))
+    const kept = files.filter(file => otherFiles.has(file))
+    const removed = files.filter(file => !otherFiles.has(file))
+    for (const file of removed) await fs.rm(local(file), { force: true })
     document.additions = document.additions.filter(item => item.name !== name)
     await saveAdditions(document)
-    return true
+    return { removed, kept }
   }
   async function switchOff(name, reason) {
     const document = await additionsOf(await snapshot('tree'))
