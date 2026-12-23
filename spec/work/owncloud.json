@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T03:07:15.092Z",
-  "sourceCommit": "5d3bac7143790dbbb07f2d6cd8f4f52ef429a19c",
+  "snapshotAt": "2026-12-23T03:11:32.633Z",
+  "sourceCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -107,10 +107,10 @@
   },
   "summary": {
     "total": 51,
-    "completed": 8,
-    "remaining": 43,
+    "completed": 9,
+    "remaining": 42,
     "running": 0,
-    "review": 9,
+    "review": 8,
     "blocked": 0,
     "unassigned": 34
   },
@@ -320,15 +320,6 @@
       "title": "Explore: prod and dev control planes and two GUSTA versions side by side",
       "dep": [],
       "status": "todo"
-    },
-    {
-      "id": "T083",
-      "title": "Screen catalog, definition format and their check",
-      "dep": [
-        "T052",
-        "T053"
-      ],
-      "status": "reviewing"
     },
     {
       "id": "T084",
@@ -1440,7 +1431,7 @@
         "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-2"
       ],
       "status": "reviewing",
-      "reason": null,
+      "reason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다.",
       "createdAt": "2026-12-23T02:06:41.084Z",
       "startCommit": "99ebb222fe94f389151913c53430acf20ff6e146",
       "verifiedCommit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
@@ -1458,23 +1449,23 @@
         "files": 27
       },
       "dispatch": {
-        "id": "dd1cdee1-865e-4b2d-aa09-0016ca057adf",
+        "id": "ccedbd01-99ae-4caa-b47e-95668e2d0004",
         "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
         "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "sonnet",
         "status": "running",
-        "startedAt": "2026-12-23T03:04:26.690Z"
+        "startedAt": "2026-12-23T03:08:43.761Z"
       },
       "review": {
-        "id": "641cacc5-f86b-4992-b77d-e27fc9d601c1",
+        "id": "75385a79-2a50-4b39-ab16-439e36f42124",
         "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
         "status": "reviewing",
         "commit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
-        "baseCommit": "12997ccc0d627aabafca3f54739848d979cd0095",
+        "baseCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
         "submissionId": "57dde549-c09e-4f16-8aba-7b5dbc8947f8",
-        "createdAt": "2026-12-23T03:04:26.268Z"
+        "createdAt": "2026-12-23T03:08:43.360Z"
       },
       "reviewHistory": [
         {
@@ -1580,6 +1571,17 @@
           "finishedAt": "2026-12-23T02:49:38.855Z",
           "invalidatedAt": "2026-12-23T02:49:38.952Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "641cacc5-f86b-4992-b77d-e27fc9d601c1",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+          "status": "reviewing",
+          "commit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
+          "baseCommit": "12997ccc0d627aabafca3f54739848d979cd0095",
+          "submissionId": "57dde549-c09e-4f16-8aba-7b5dbc8947f8",
+          "createdAt": "2026-12-23T03:04:26.268Z",
+          "invalidatedAt": "2026-12-23T03:08:42.177Z",
+          "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
         }
       ],
       "steps": [
@@ -1677,6 +1679,8 @@
       "submittedBase": "12997ccc0d627aabafca3f54739848d979cd0095",
       "submissionId": "c52cd0c5-4189-4741-87e6-6bca5a2a95fe",
       "submittedAt": "2026-12-23T03:04:28.219Z",
+      "integratedCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
+      "integratedAt": "2026-12-23T03:07:27.350Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -1845,6 +1849,13 @@
           "startedAt": "2026-12-23T03:04:27.797Z",
           "finishedAt": "2026-12-23T03:04:27.969Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T03:07:15.405Z",
+          "finishedAt": "2026-12-23T03:07:27.055Z"
+        }
       ]
     },
     {
@@ -1862,7 +1873,7 @@
         "dc70f8f4-8be9-44de-87b9-90800ae16bee/worker-2",
         "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-4"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-23T02:09:43.388Z",
       "startCommit": "6d385add2915103d0e8ca95d31d53d2c170b629c",
@@ -1887,17 +1898,35 @@
         "slot": 4,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T03:05:17.341Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T03:05:17.341Z",
+        "finishedAt": "2026-12-23T03:11:31.925Z",
+        "error": null,
+        "summary": "커밋 2e8e321(T083)을 기준 5d3bac7과 대조해 승인합니다.\n\n- **바뀐 것:** 소스와 테스트는 직전에 검토한 717dfde와 같습니다. 이후에는 상위 브랜치 병합과 태스크 result 수정만 있습니다.\n- **판정:** 수락 기준 5개는 주 경로에서 충족됩니다. ARCH-5 r13(alpha)의 \"일어날 법하고 심각한 결함\"은 찾지 못했습니다. 테마 값을 통한 CSS 주입 시도는 직접 넣어 본 입력에서 모두 거절됐습니다.\n- **직전 P2 두 건:** U+00A0이 든 `rgb` 값이 통과하고, `{\"format\":1}`이 화면 정의로 분류됩니다. 둘 다 지금도 재현되지만 드문 입력이라 r13에 따라 메모이며, result의 limits에 기록돼 있습니다.\n- **자동 결정:** 카탈로그 1판, 낮은 대비는 경고, 내장 화면 id 거절은 구현과 일치합니다. `maxDrawn` 2000은 측정하지 않은 제안값입니다.\n- **근거:** 같은 소스에서 워커가 남긴 테스트 24건 통과 기록과 2e8e321의 lint 통과를 확인했습니다. 저는 순수 테스트 13건을 통과시켰고(임시 파일을 쓰는 CLI 사례는 제외), `check` 명령의 ok·refused 출력과 종료 코드를 확인했습니다.\n- **미실행:** 전체 검사, 빌드, E2E는 코디네이터의 최종 관문에 남깁니다."
       },
       "review": {
         "id": "b4798f79-cf4e-47c8-97b1-19dde3a108b7",
         "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-4",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "커밋 2e8e321(T083)을 기준 5d3bac7과 대조해 승인합니다.\n\n- **바뀐 것:** 소스와 테스트는 직전에 검토한 717dfde와 같습니다. 이후에는 상위 브랜치 병합과 태스크 result 수정만 있습니다.\n- **판정:** 수락 기준 5개는 주 경로에서 충족됩니다. ARCH-5 r13(alpha)의 \"일어날 법하고 심각한 결함\"은 찾지 못했습니다. 테마 값을 통한 CSS 주입 시도는 직접 넣어 본 입력에서 모두 거절됐습니다.\n- **직전 P2 두 건:** U+00A0이 든 `rgb` 값이 통과하고, `{\"format\":1}`이 화면 정의로 분류됩니다. 둘 다 지금도 재현되지만 드문 입력이라 r13에 따라 메모이며, result의 limits에 기록돼 있습니다.\n- **자동 결정:** 카탈로그 1판, 낮은 대비는 경고, 내장 화면 id 거절은 구현과 일치합니다. `maxDrawn` 2000은 측정하지 않은 제안값입니다.\n- **근거:** 같은 소스에서 워커가 남긴 테스트 24건 통과 기록과 2e8e321의 lint 통과를 확인했습니다. 저는 순수 테스트 13건을 통과시켰고(임시 파일을 쓰는 CLI 사례는 제외), `check` 명령의 ok·refused 출력과 종료 코드를 확인했습니다.\n- **미실행:** 전체 검사, 빌드, E2E는 코디네이터의 최종 관문에 남깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T083: src/hyper-screens.mjs:341",
+            "message": "메모이며 차단하지 않습니다. 글꼴 이름 정규식이 긴 공백에서 되추적해 시간이 세제곱으로 늘어납니다. `font-sans`를 '공백 2,000자 + `a\"`'로 주면 `validateTheme`이 약 4.6초 걸립니다(1,000자는 약 0.6초). 증가 비율로 추정하면 64KB 파일 한도 안에서도 검사가 사실상 끝나지 않을 수 있습니다. T084·T085가 이어지면 이 검사는 서버 프로세스에서 돌게 됩니다. 소유자 폴더는 로비 세션만 쓰므로 alpha에서는 드문 입력으로 봅니다. 나중에 손볼 때는 양끝 공백을 선형으로 잘라낸 뒤 대조하거나 이름 길이를 제한하면 됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T083 → T084: src/hyper-screens.mjs:409",
+            "message": "코디네이터 인계이며 T083 수정 요청이 아닙니다. `vibe brief T084 --ref 2e8e321`에는 T083의 result가 실리지 않아, result에 적은 두 조건이 T084 구현자에게 전달되지 않습니다. 첫째, 저장된 바이트를 `parseScreenFile`로 읽어 `maxBytes`를 적용해야 합니다. 둘째, `theme.json`의 `format`과 모르는 필드도 검사해야 합니다. 둘째 검사를 하는 `validateThemeFile`은 export되지 않았고, T084의 touches에는 `src/hyper-screens.mjs`가 없습니다. T084 시작 전에 impl notes와 acceptance에 두 조건을 반영하고, 검사를 중복 구현하지 않도록 export를 허용할지 정해 주세요."
+          }
+        ],
         "commit": "2e8e3217813192289935566c41eb76cc638ebdc1",
         "baseCommit": "5d3bac7143790dbbb07f2d6cd8f4f52ef429a19c",
         "submissionId": "3274ffd8-37ec-4f8e-a5ff-97b0bf6cd978",
-        "createdAt": "2026-12-23T03:05:16.939Z"
+        "createdAt": "2026-12-23T03:05:16.939Z",
+        "finishedAt": "2026-12-23T03:11:31.887Z"
       },
       "reviewHistory": [
         {
@@ -20013,6 +20042,385 @@
         "T071",
         "T080"
       ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 585,
+      "at": "2026-12-23T03:07:27.152Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T080",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T03:07:15.405Z",
+            "finishedAt": "2026-12-23T03:07:27.055Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 586,
+      "at": "2026-12-23T03:07:27.350Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+      "taskId": "T080",
+      "tasks": [
+        "T062",
+        "T063",
+        "T071",
+        "T080"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
+        "integratedAt": "2026-12-23T03:07:27.350Z"
+      }
+    },
+    {
+      "sequence": 587,
+      "at": "2026-12-23T03:08:42.177Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다.",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "f4dee382-0a4d-4ad0-84e7-9c5a76e33802",
+            "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 72b71e82를 기준 커밋 및 T068·T069·T100·T070·T072의 수락 기준과 대조했습니다. 권한 요청과 관리자 인계가 추가되었지만, 프로젝트 제거 후 권한 범위와 재시작 시 전달 보장에 수정이 필요합니다. 워커는 대상 테스트와 lint 통과를 보고했습니다. 자동 결정은 소유자 확인 대기 중이며 최종 검수는 코디네이터 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T068: src/hyper-rights.mjs:239",
+                "message": "프로젝트를 제거해도 항상 허용 목록이 남고 프로젝트 ID는 경로에서 만들어집니다. 같은 경로에 다른 저장소를 등록하면 새 프로젝트가 이전 프로젝트의 관리자 권한을 물려받아 승인 카드 없이 요청을 실행할 수 있습니다. 프로젝트 제거 시 권한과 미완료 요청을 종료하거나, 등록마다 다른 식별자를 사용해 이전 승인이 새 프로젝트에 적용되지 않도록 해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T069: src/hyper-rooms.mjs:101",
+                "message": "서버를 재시작하고 방을 열 때마다 토큰을 추가하면서 최신 20개만 남깁니다. 오래 실행 중인 세션이 21번째 발급 이후 요청하면 프로젝트가 제거되지 않았는데도 토큰이 거절되어 재시작 후에도 채널을 유지해야 하는 수락 기준을 위반합니다. 살아 있는 세션의 토큰을 임의 개수 제한으로 폐기하지 않도록 수명 관리를 고쳐 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T070: src/hyper-rights.mjs:161",
+                "message": "관리자에게 메시지가 전달된 뒤 큐에서 제거하기 전에 서버가 종료되면 재시작 시 같은 승인 요청이 다시 전달되어 관리자 작업이 중복될 수 있습니다. 반대로 큐에서 제거된 직후 관리자 턴이 중단되면 요청이 allowed로 남지만 자동으로 다시 전달되지 않습니다. 재시작과 턴 실패 시 전달 및 작업 상태를 복구할 수 있도록 계약을 정하고 검증해 주세요."
+              }
+            ],
+            "commit": "72b71e82fa2debe20c049df092a81a420fba7e4e",
+            "baseCommit": "9c307363a9c68a5a681aa64327a991105c6ba040",
+            "submissionId": "cb8128f9-63eb-40f2-b432-c442b89d0263",
+            "createdAt": "2026-12-23T02:20:45.348Z",
+            "finishedAt": "2026-12-23T02:21:09.485Z",
+            "invalidatedAt": "2026-12-23T02:21:09.528Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "b850f1b5-5602-48ac-bfed-77093fc4f9b2",
+            "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 329c2989를 기준 커밋과 T068·T069·T100·T070·T072의 수락 기준에 대조했습니다. 권한 요청과 관리자 인계가 추가됐지만, 대기 종료 후 결과를 방에 전달하는 과정에서 결과가 누락되거나 중복될 수 있습니다. 워커는 대상 테스트와 lint 통과를 보고했으며, 최종 관문은 코디네이터 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T100: src/hyper-rights.mjs:97",
+                "message": "방이 바쁜 동안 한 프로젝트에서 명령이 기다리지 않는 완료 요청이 51개 쌓이면, 표시용 보관 한도에 따라 가장 오래된 요청과 untold 항목이 함께 삭제됩니다. 그 결과 방이 다시 유휴 상태가 되어도 해당 결과를 전달할 수 없습니다. 표시 기록을 정리할 때 미전달 결과는 보존하고, 여러 결과가 대기하는 경우를 검증해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T100: src/hyper-rights.mjs:146",
+                "message": "방이 결과 메시지를 받은 직후 heard를 저장하기 전에 서버가 종료되면 재시작 후 같은 결과가 다시 전달됩니다. 워커 결과에도 이 한계가 기록되어 있으며, 명령이 기다리지 않은 요청의 최종 상태를 한 번 전달한다는 수락 기준을 충족하지 못합니다. 전달과 수신 확인을 복구 가능한 방식으로 연결하고 해당 종료 시점을 검증해 주세요."
+              }
+            ],
+            "commit": "329c29897ece82135a1bb58d2b989595e49bdeb0",
+            "baseCommit": "a380f1ae0d449c6d9d75f02ca9fb91b6ea4aba17",
+            "submissionId": "46498063-ecb7-41d7-b04e-1eefde9c21d7",
+            "createdAt": "2026-12-23T02:35:55.575Z",
+            "finishedAt": "2026-12-23T02:36:19.266Z",
+            "invalidatedAt": "2026-12-23T02:36:19.341Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bdf7272c-713e-4eee-b58e-621e80959f69",
+            "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 1bd0b5ab을 기준 ee5785ee와 T068·T069·T100·T070·T072의 수락 기준 및 SSOT에 대조했습니다. 워커는 수정 후 대상 테스트 102개와 lint 통과를 보고했지만, 결과 전달의 종료 경계 두 곳에서 프로젝트 세션이 답을 놓칠 수 있습니다. 최종 관문은 코디네이터 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T100: src/hyper-rights.mjs:304",
+                "message": "완료된 요청을 조회할 때 HTTP 응답이 명령에 도착하기 전에 heard를 저장합니다. 그 직후 서버가 중단되고 명령의 대기 시간이 끝날 때까지 복구되지 않으면 명령은 결과를 받지 못하고, 재시작한 서버도 방에 결과를 보내지 않습니다. 실제 수신을 확인할 수 있는 복구 가능한 전달 절차를 마련하고 이 종료 시점을 검증해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T100: src/hyper-rights.mjs:149",
+                "message": "방의 start 이벤트를 결과 전달 완료로 취급하지만, src/editor-chat.mjs에서는 이 이벤트를 chat.turn 호출 전에 기록합니다. 그 사이 서버가 중단되면 프로젝트 세션은 결과를 처리하지 못했는데 재시작 후에도 재전달되지 않습니다. 세션이 결과를 이어서 처리할 수 있도록 수신 확인과 복구를 연결하고 해당 종료 시점을 검증해 주세요."
+              }
+            ],
+            "commit": "1bd0b5ab0a9f2ea9b9ef82ddb4d0494b9d52bb6a",
+            "baseCommit": "ee5785eeed3cf5d62346fd2d519f5120cd61fd01",
+            "submissionId": "9d6c935b-14e4-4edd-b0d0-a6318c8acae0",
+            "createdAt": "2026-12-23T02:40:41.987Z",
+            "finishedAt": "2026-12-23T02:41:03.637Z",
+            "invalidatedAt": "2026-12-23T02:41:03.729Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "4ce68b8f-20b6-4b44-872b-fa08cc54ef89",
+            "owner": "dc70f8f4-8be9-44de-87b9-90800ae16bee/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 0dcf5a77을 기준 ee5785ee와 배정된 다섯 태스크의 수락 기준에 대조했습니다. 이전 리뷰에서 지적한 수신 확인 경계는 보완됐지만, 방의 실패한 턴을 결과 전달 완료로 처리하는 문제가 남았습니다. 워커는 수정 후 대상 테스트 105개와 lint 통과를 보고했습니다. 최종 관문은 코디네이터 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T100: src/hyper-rights.mjs:148",
+                "message": "권한 요청 결과를 방에 전달한 턴이 사용량 한도나 오류로 끝나면 `answer` 프레임에 오류가 있어도 전달 완료로 기록합니다. 프로젝트 세션이 결과를 처리하지 못한 경우에도 재전달되지 않아 자동으로 이어갈 수 없습니다. 실패한 턴을 성공적인 수신으로 확정하지 말고 복구 가능한 전달 절차를 마련한 뒤, 오류가 있는 answer와 재시작 경계를 검증해 주세요."
+              }
+            ],
+            "commit": "0dcf5a776bd5e43b84a8eba4758c0452d1a3fb81",
+            "baseCommit": "ee5785eeed3cf5d62346fd2d519f5120cd61fd01",
+            "submissionId": "59a0042c-6b45-4720-b453-b70ffb5e6f88",
+            "createdAt": "2026-12-23T02:49:22.669Z",
+            "finishedAt": "2026-12-23T02:49:38.855Z",
+            "invalidatedAt": "2026-12-23T02:49:38.952Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "641cacc5-f86b-4992-b77d-e27fc9d601c1",
+            "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+            "status": "reviewing",
+            "commit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
+            "baseCommit": "12997ccc0d627aabafca3f54739848d979cd0095",
+            "submissionId": "57dde549-c09e-4f16-8aba-7b5dbc8947f8",
+            "createdAt": "2026-12-23T03:04:26.268Z",
+            "invalidatedAt": "2026-12-23T03:08:42.177Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 588,
+      "at": "2026-12-23T03:08:42.246Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "dd1cdee1-865e-4b2d-aa09-0016ca057adf",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:04:26.690Z",
+          "finishedAt": "2026-12-23T03:08:42.246Z",
+          "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다.",
+          "summary": "커밋 9b92e7ac를 기준 12997ccc와 다섯 태스크의 수락 기준, HYPER-18·HYPER-17·ARCH-18에 대조했습니다. P1·P2는 찾지 못해 승인합니다.\n\n- 이전 P2는 해결됐습니다. 오류로 끝난 방의 턴은 이제 결과 전달 완료로 치지 않고, 잠시 뒤 다시 보냅니다. 실패, 한도 초기화 시각, 재시작, 주인의 중단을 다루는 테스트가 있습니다.\n- 설치된 스킬 사본은 원본과 같습니다. `.agents` 사본은 기존 방식대로 `user-invocable` 줄만 다릅니다.\n- 읽기 전용이라 테스트와 lint는 직접 실행하지 않았습니다. 워커가 보고한 대상 테스트 110개 통과와 lint·check 결과에 의존했고, 전체 검사는 코디네이터 호스트의 최종 관문에 남습니다.\n- 실제 에이전트 도구 안에서 `gusta hyper request`와 로비의 권한 처리를 돌려 본 증거는 없습니다. 태스크 결과의 limits에도 적혀 있습니다.\n\n아래 P3는 선택 개선입니다."
+        }
+      }
+    },
+    {
+      "sequence": 589,
+      "at": "2026-12-23T03:08:43.361Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "75385a79-2a50-4b39-ab16-439e36f42124",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-1",
+          "status": "reviewing",
+          "commit": "9b92e7ac904acc0e885a35a79a50bef660c6d380",
+          "baseCommit": "51a6d765bef4edd64e4a0c6c7e50c1decf536fc4",
+          "submissionId": "57dde549-c09e-4f16-8aba-7b5dbc8947f8",
+          "createdAt": "2026-12-23T03:08:43.360Z"
+        }
+      }
+    },
+    {
+      "sequence": 590,
+      "at": "2026-12-23T03:08:43.761Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ccedbd01-99ae-4caa-b47e-95668e2d0004",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:08:43.761Z"
+        }
+      }
+    },
+    {
+      "sequence": 591,
+      "at": "2026-12-23T03:08:43.802Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+      "taskId": "T072",
+      "tasks": [
+        "T068",
+        "T069",
+        "T100",
+        "T070",
+        "T072"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ccedbd01-99ae-4caa-b47e-95668e2d0004",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:08:43.761Z"
+        }
+      }
+    },
+    {
+      "sequence": 592,
+      "at": "2026-12-23T03:11:31.887Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
+      "taskId": "T083",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "b4798f79-cf4e-47c8-97b1-19dde3a108b7",
+          "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/reviewer-4",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "커밋 2e8e321(T083)을 기준 5d3bac7과 대조해 승인합니다.\n\n- **바뀐 것:** 소스와 테스트는 직전에 검토한 717dfde와 같습니다. 이후에는 상위 브랜치 병합과 태스크 result 수정만 있습니다.\n- **판정:** 수락 기준 5개는 주 경로에서 충족됩니다. ARCH-5 r13(alpha)의 \"일어날 법하고 심각한 결함\"은 찾지 못했습니다. 테마 값을 통한 CSS 주입 시도는 직접 넣어 본 입력에서 모두 거절됐습니다.\n- **직전 P2 두 건:** U+00A0이 든 `rgb` 값이 통과하고, `{\"format\":1}`이 화면 정의로 분류됩니다. 둘 다 지금도 재현되지만 드문 입력이라 r13에 따라 메모이며, result의 limits에 기록돼 있습니다.\n- **자동 결정:** 카탈로그 1판, 낮은 대비는 경고, 내장 화면 id 거절은 구현과 일치합니다. `maxDrawn` 2000은 측정하지 않은 제안값입니다.\n- **근거:** 같은 소스에서 워커가 남긴 테스트 24건 통과 기록과 2e8e321의 lint 통과를 확인했습니다. 저는 순수 테스트 13건을 통과시켰고(임시 파일을 쓰는 CLI 사례는 제외), `check` 명령의 ok·refused 출력과 종료 코드를 확인했습니다.\n- **미실행:** 전체 검사, 빌드, E2E는 코디네이터의 최종 관문에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T083: src/hyper-screens.mjs:341",
+              "message": "메모이며 차단하지 않습니다. 글꼴 이름 정규식이 긴 공백에서 되추적해 시간이 세제곱으로 늘어납니다. `font-sans`를 '공백 2,000자 + `a\"`'로 주면 `validateTheme`이 약 4.6초 걸립니다(1,000자는 약 0.6초). 증가 비율로 추정하면 64KB 파일 한도 안에서도 검사가 사실상 끝나지 않을 수 있습니다. T084·T085가 이어지면 이 검사는 서버 프로세스에서 돌게 됩니다. 소유자 폴더는 로비 세션만 쓰므로 alpha에서는 드문 입력으로 봅니다. 나중에 손볼 때는 양끝 공백을 선형으로 잘라낸 뒤 대조하거나 이름 길이를 제한하면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T083 → T084: src/hyper-screens.mjs:409",
+              "message": "코디네이터 인계이며 T083 수정 요청이 아닙니다. `vibe brief T084 --ref 2e8e321`에는 T083의 result가 실리지 않아, result에 적은 두 조건이 T084 구현자에게 전달되지 않습니다. 첫째, 저장된 바이트를 `parseScreenFile`로 읽어 `maxBytes`를 적용해야 합니다. 둘째, `theme.json`의 `format`과 모르는 필드도 검사해야 합니다. 둘째 검사를 하는 `validateThemeFile`은 export되지 않았고, T084의 touches에는 `src/hyper-screens.mjs`가 없습니다. T084 시작 전에 impl notes와 acceptance에 두 조건을 반영하고, 검사를 중복 구현하지 않도록 export를 허용할지 정해 주세요."
+            }
+          ],
+          "commit": "2e8e3217813192289935566c41eb76cc638ebdc1",
+          "baseCommit": "5d3bac7143790dbbb07f2d6cd8f4f52ef429a19c",
+          "submissionId": "3274ffd8-37ec-4f8e-a5ff-97b0bf6cd978",
+          "createdAt": "2026-12-23T03:05:16.939Z",
+          "finishedAt": "2026-12-23T03:11:31.887Z"
+        }
+      }
+    },
+    {
+      "sequence": 593,
+      "at": "2026-12-23T03:11:31.925Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
+      "taskId": "T083",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "7e9fadb3-0063-476c-a1f5-a1ff0a39b2d4",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "reviewer",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:05:17.341Z",
+          "finishedAt": "2026-12-23T03:11:31.925Z",
+          "error": null,
+          "summary": "커밋 2e8e321(T083)을 기준 5d3bac7과 대조해 승인합니다.\n\n- **바뀐 것:** 소스와 테스트는 직전에 검토한 717dfde와 같습니다. 이후에는 상위 브랜치 병합과 태스크 result 수정만 있습니다.\n- **판정:** 수락 기준 5개는 주 경로에서 충족됩니다. ARCH-5 r13(alpha)의 \"일어날 법하고 심각한 결함\"은 찾지 못했습니다. 테마 값을 통한 CSS 주입 시도는 직접 넣어 본 입력에서 모두 거절됐습니다.\n- **직전 P2 두 건:** U+00A0이 든 `rgb` 값이 통과하고, `{\"format\":1}`이 화면 정의로 분류됩니다. 둘 다 지금도 재현되지만 드문 입력이라 r13에 따라 메모이며, result의 limits에 기록돼 있습니다.\n- **자동 결정:** 카탈로그 1판, 낮은 대비는 경고, 내장 화면 id 거절은 구현과 일치합니다. `maxDrawn` 2000은 측정하지 않은 제안값입니다.\n- **근거:** 같은 소스에서 워커가 남긴 테스트 24건 통과 기록과 2e8e321의 lint 통과를 확인했습니다. 저는 순수 테스트 13건을 통과시켰고(임시 파일을 쓰는 CLI 사례는 제외), `check` 명령의 ok·refused 출력과 종료 코드를 확인했습니다.\n- **미실행:** 전체 검사, 빌드, E2E는 코디네이터의 최종 관문에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 594,
+      "at": "2026-12-23T03:11:32.011Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
+      "taskId": "T083",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

@@ -1,0 +1,44 @@
+{
+  "catalog": 1,
+  "format": 1,
+  "parts": {
+    "column": { "children": { "type": "children", "required": true } },
+    "row": { "children": { "type": "children", "required": true } },
+    "card": { "children": { "type": "children", "required": true } },
+    "heading": { "text": { "type": "value", "required": true } },
+    "text": { "text": { "type": "value", "required": true }, "tone": { "type": "choice", "values": ["normal", "muted"] } },
+    "badge": { "text": { "type": "value", "required": true }, "tone": { "type": "choice", "values": ["normal", "accent", "warning"] } },
+    "divider": {},
+    "list": { "items": { "type": "items", "required": true }, "child": { "type": "child", "required": true } },
+    "button": { "label": { "type": "value", "required": true }, "action": { "type": "action", "required": true } },
+    "link": { "label": { "type": "value", "required": true }, "target": { "type": "target", "required": true } }
+  },
+  "sources": [
+    { "name": "rooms", "fields": ["id", "name", "state", "status"] }
+  ],
+  "linkTargets": ["lobby", "room:<id>", "screen:<id>", "accounts", "settings"],
+  "limits": { "maxParts": 200, "maxBytes": 65536, "maxDepth": 12, "requestChars": 1000, "maxDrawn": 2000 },
+  "themeTokens": [
+    { "name": "color-canvas", "type": "color", "default": "#140e0a" },
+    { "name": "color-panel", "type": "color", "default": "#2e231c" },
+    { "name": "color-raised", "type": "color", "default": "#3b2e25" },
+    { "name": "color-edge", "type": "color", "default": "rgb(224 194 131 / 0.26)" },
+    { "name": "color-ink", "type": "color", "default": "#efe6d3" },
+    { "name": "color-muted", "type": "color", "default": "#cdbea3" },
+    { "name": "color-accent", "type": "color", "default": "#e0c283" },
+    { "name": "color-on-accent", "type": "color", "default": "#23160e" },
+    { "name": "color-warning", "type": "color", "default": "#ffc3ad" },
+    { "name": "color-scrim", "type": "color", "default": "rgb(0 0 0 / 0.6)" },
+    { "name": "font-sans", "type": "typeface", "default": "\"Pretendard Variable\", -apple-system, BlinkMacSystemFont, \"Pretendard\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Segoe UI\", \"Malgun Gothic\", system-ui, sans-serif" },
+    { "name": "font-mono", "type": "typeface", "default": "\"JetBrains Mono Variable\", \"Pretendard Variable\", ui-monospace, \"SF Mono\", Menlo, Consolas, \"D2Coding\", monospace" }
+  ],
+  "contrast": [
+    { "text": ["color-ink", "color-muted", "color-accent", "color-warning"], "on": ["color-canvas", "color-panel", "color-raised"] },
+    { "text": ["color-on-accent"], "on": ["color-accent"] }
+  ],
+  "typefaces": [
+    "Pretendard Variable", "-apple-system", "BlinkMacSystemFont", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic",
+    "JetBrains Mono Variable", "SF Mono", "Menlo", "Consolas", "D2Coding",
+    "sans-serif", "serif", "monospace", "cursive", "fantasy", "math", "emoji", "fangsong", "system-ui", "ui-sans-serif", "ui-serif", "ui-monospace", "ui-rounded"
+  ]
+}
