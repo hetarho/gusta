@@ -41,6 +41,7 @@ gusta-kind: sessions
 - 261222 decided T049: T049 also edits vibe-ab so a comparison variant that never becomes ready posts preview-failed. Alternative: a separate small task.
 
 ## log
+- 261223 gusta-update-ssot HYPER start
 - 261222 ARCH r8 records the hyper orchestrator host baseline
 - 261222 T050 integrated
 - 261222 T049 integrated
@@ -60,4 +61,3 @@ gusta-kind: sessions
 - 261222 T029/T032 local endpoint contract fixed and T030 deferred checks run and submitted, both as recommended (owner approved)
 - 261222 work hyper paused for handover to another machine: 1/22 integrated (T031), T029 and T030 blocked (see inbox), continue with work pull --work hyper
 - 261222 T031 integrated
-- 261222 sketch hyper-orchestrator done: ARCH r7, HYPER r2, T029-T050; prototype comparison dropped
