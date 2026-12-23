@@ -50,6 +50,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-8 T056 T065: 첫 실행의 Git 호스트 단계 → gh가 있으면 gh auth login을 터미널에 넘기고 건너뛸 수 있다. 준비 판정은 gh auth status 성공 또는 SSH 공개 키 존재 (alt: SSH 키를 만들고 등록 링크를 안내). 로그인한 에이전트에게 주는 준비 지시문은 src/hyper-prepare.mjs의 영어 상수 (alt: 스킬 reference 파일). 대기 중 상태 확인은 3초마다이고 모델을 부르지 않는다
 - 261223 decided HYPER-5 HYPER-8 T098: 사설망 HTTPS → Tailscale의 serve를 고정 명령으로 실행하고 hyper-hosts를 자동 저장한다. 공개 노출 하위 명령은 명령 조립기가 거절한다 (alt: 소유자가 직접 설정). serve 플래그는 클라이언트 버전마다 달라 구현 때 공개 문서 기준으로 표에 고정한다. 이 기기에는 클라이언트가 없어 재지 못했다
 - 261223 decided HYPER-17 T070: 로비 세션의 권한 방식 → permission-mode 설정과 무관하게 항상 bypass로 연다. 이유: 관리자는 명령으로 설치·설정하고 권한 창은 휴대폰에서 답할 수 없다. 방의 프로젝트 세션은 설정을 그대로 따른다 (alt: 로비도 permission-mode를 따른다). 보안에 닿는 선택이라 확인이 필요하다
+- 261223 decided HYPER-18 T100 T068: gusta hyper request의 대기 → 90초 기다리고 끝나지 않으면 종료 코드 75로 끝내 세션이 턴을 마치며, 답은 방 메시지로 돌아온다 (alt: 답이 올 때까지 막는다 / 세션이 폴링한다). 요청 종류는 containers·system-package·network-port·other, 답은 once·always·refuse. 사유와 소유자 말은 500자, 끝난 요청은 프로젝트마다 50개 보관
 
 ## log
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
