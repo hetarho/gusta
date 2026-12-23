@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r17 | Development and verification rules for the GUSTA kit.
+> r18 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -138,9 +138,11 @@ gusta-first: [1, 3, 5]
     - The addresses need not be public: behind NAT the proxy listens on the server's local addresses.
     - On a server that has not joined, or whose client reports no address, the proxy listens on every address.
   - The server works the listening addresses out again when a domain is connected and each time it starts. It rewrites the proxy's configuration and restarts the proxy only when they changed. No timer watches the addresses.
+    - At a start where the client reports no address the configuration stays as written. Only connecting a domain widens a limited proxy to every address. ← the client can answer late after a boot, and a widened proxy would take port 443 of the control address →=HYPER-5
   - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r18 261223 ARCH-21✎ Client reports no address at server start: proxy widened to every address → configuration kept as written; only connecting a domain widens it.
 - r17 261223 ARCH-21✎ Proxy listens on every address → on a joined server only on its own addresses outside the private network, loopback included, as the network's client reports them; worked out again at connect and at server start.
 - r16 261223 ARCH-21✎ Proxy binary placed by the owner → built by this repository's workflow from pinned source, published as a release asset and downloaded against a SHA-256 kept in the package. The owner's binary stays the way on an architecture without a recorded SHA-256.
 - r15 261223 ARCH-1✎ Automatic setup supports Tailscale and Cloudflare → also GitHub as the Git host of the first run's sign-in. Excluded automatic setup: another private network or DNS provider → also another Git host.
