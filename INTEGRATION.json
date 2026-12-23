@@ -145,7 +145,7 @@
       "host": "hq-dev1-pve2-vm2",
       "pid": 1004384
     },
-    "phase": "checking",
+    "phase": "failed",
     "land": "main",
     "base": "f9873a9038810f9488c885be4a8c9c36a0bc32cd",
     "upstream": "188e491ff82e934b025ba4898bf5c757a8e669ed",
@@ -205,14 +205,99 @@
     "at": "2026-12-23T06:43:21.205Z",
     "deadline": "2026-12-23T07:43:11.010Z",
     "candidate": "ce34894f5e446c617b5e5ed87ce0b3a979ef0344",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 230671,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "f9873a9038810f9488c885be4a8c9c36a0bc32cd",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "ce34894f5e446c617b5e5ed87ce0b3a979ef0344",
+        "tree": "720a40392754409f42085cfe0c4d4882c78aeccd",
+        "log": "/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/logs/check-33ac2cb8-e0fa-46cd-bbcd-931c8a778ec8.log",
+        "tail": [
+          "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {",
+          "    generatedMessage: true,",
+          "    code: 'ERR_ASSERTION',",
+          "    actual: [ 'src/workspace.mjs imports hyper-users' ],",
+          "    expected: [],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "ce34894f5e446c617b5e5ed87ce0b3a979ef0344",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 230671,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "f9873a9038810f9488c885be4a8c9c36a0bc32cd",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "ce34894f5e446c617b5e5ed87ce0b3a979ef0344",
+            "tree": "720a40392754409f42085cfe0c4d4882c78aeccd",
+            "log": "/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/logs/check-33ac2cb8-e0fa-46cd-bbcd-931c8a778ec8.log",
+            "tail": [
+              "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {",
+              "    generatedMessage: true,",
+              "    code: 'ERR_ASSERTION',",
+              "    actual: [ 'src/workspace.mjs imports hyper-users' ],",
+              "    expected: [],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-23T06:47:21.129Z"
+      }
+    ],
     "path": "/home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-b8f4c82d-2586-4221-9c42-543b59d24cb6",
     "branch": "integration/b8f4c82d-2586-4221-9c42-543b59d24cb6",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
