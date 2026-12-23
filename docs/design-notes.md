@@ -575,3 +575,43 @@ Started 02:35 UTC; timebox 90 minutes. Scope: Linux x86-64, Cloudflare DNS, no r
 - **Certificate readiness:** Prefer a bounded loopback TLS handshake with SNI for a single-label wildcard name and verify chain and hostname: `openssl s_client -connect 127.0.0.1:443 -servername test.example.com -verify_hostname test.example.com -verify_return_error </dev/null`. Exit success verifies the served certificate, not external reachability; also inspect the SAN and expiration with `openssl x509 -noout -text -dates`. Caddy's admin API reflects configuration, not proof of issuance; certificate storage can contain stale files and private keys, so neither alone proves the active listener serves a valid certificate. Real issuance, renewal, and the handshake are **not measured**; replace the example name on a prepared domain and run the command there. See [Caddy API](https://caddyserver.com/docs/api) and [automatic HTTPS](https://caddyserver.com/docs/automatic-https).
 - **Public address:** `ip -brief address` shows local interface addresses; behind NAT those can be private and cannot establish the public ingress address. An external address echo reports the source address seen by that service, potentially a NAT gateway, proxy or egress address distinct from inbound address; it sends the server's public IP to that third party. Neither method proves inbound routing. Compare with the hosting provider's assigned ingress address and test from outside; do not silently disclose the address. Neither comparison nor reachability was **measured**; on a prepared host compare `ip -brief address` with the provider's assigned address and an explicitly selected address-echo service, then from an outside host run `openssl s_client -connect PUBLIC_IP:443 -servername test.example.com -verify_hostname test.example.com -verify_return_error </dev/null`.
 - **Listening addresses:** On a server that joined the private network the configuration names every own interface address except the ones `tailscale ip` reports, plus `127.0.0.1` for the certificate check (`default_bind`). ← the control address holds port 443 on the private network's addresses, and listening on every address collides with it. The client's report decides, not a range or an interface name: other networks use 100.64.0.0/10 too, and an interface can be renamed. When the client reports nothing the option is left out and the proxy listens on every address. That holds while connecting only: a server start where the client reports nothing keeps the written configuration, since the hyper unit does not wait for the client after a boot and a widened proxy would take port 443 of the control address. IPv6 link-local addresses are skipped because they need a zone. `caddy adapt` v2.11.9 turned IPv4 and bracketed IPv6 values into one `:443` listener each; a real start beside `tailscale serve` was **not measured**.
+
+## Usage source exploration (2026-12-23)
+
+Question: what usage figure does each tool report per account that GUSTA can read without opening a credential and without a model call. Measured as the project user on the hyper orchestrator host with Claude Code 2.1.357, on the default Claude account and a second one (shared sign-ins). Codex and Antigravity are not installed in that user's view.
+
+| Tool | Source | Figure | Per account |
+| --- | --- | --- | --- |
+| Claude | `rate_limit_event` in a session's stream-json | share of a window, reset time | yes: the profile the session ran on |
+| Claude | `claude -p /usage` (tool command, no model call) | percent per window, reset time | yes: the profile in the environment |
+| Claude | session transcripts under `projects/` | none found | — |
+| Codex | — | reports none (unmeasured) | — |
+| Antigravity | — | reports none (unmeasured) | — |
+
+### Claude: session event
+
+- Fields: `rate_limit_info.unifiedWindows.<name>.utilization` (0–1) and `.resetsAt` (epoch seconds). 41 events in this project's loop logs held `seven_day` (all) and `seven_day_overage_included` (10 of them). No `five_hour` window appeared on these accounts.
+- Sample (identifiers and unrelated fields removed): `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"seven_day","resetsAt":1798491600,"unifiedWindows":{"seven_day":{"utilization":0.16,"resetsAt":1798491600},"seven_day_overage_included":{"utilization":0.12,"resetsAt":1798491600}}}}`
+- `seven_day_overage_included` is very likely a model-scoped window, not the whole tool's: the CLI's own strings speak of "overage-included models", and its value stayed 4 points under `seven_day`, as the model-scoped row of `/usage` did later (an inference, not proven). `reportedUsage` does not list it in `CLAUDE_WINDOWS`, so it takes it as a whole-tool window: an account whose scoped window is full would read 100% while its all-models window is lower.
+
+### Claude: `/usage` command
+
+- Run: `claude -p /usage --output-format stream-json --verbose --no-session-persistence --setting-sources "" --strict-mcp-config`, with the account's environment from `accountEnvironment`.
+- Figure: `usage_report.rate_limits.limits[]` on the `assistant` event. Each row has `kind` (`weekly_all`, `weekly_scoped`; the CLI also names `session`, not seen here), `percent` (0–100), `resets_at` (ISO), `scope.model.display_name`, `severity` and `is_active`. `kind` is what tells a whole-tool window from a model's; labels are not.
+- Sample: `{"rate_limits":{"limits":[{"kind":"weekly_all","percent":18,"resets_at":"2026-12-28T21:00:00+00:00","scope":null},{"kind":"weekly_scoped","percent":14,"resets_at":"2026-12-28T21:00:00+00:00","scope":{"model":{"display_name":"<model>"}}}]}}`
+- No model call: `num_turns` 0, `duration_api_ms` 0, cost 0, and it still answered with `ANTHROPIC_BASE_URL` pointed at a closed port. It left no session file. Wall time 0.5–0.8 s.
+- Per account: the default account answered 18% (all) and 14% (one model), the second one 81% and 100%.
+- Signed out (empty profile folder): exit 0, `is_error` false, no `usage_report`. Read a missing report as no figure, not as 0%.
+- `--output-format json` carries no `usage_report`, only the text. Use stream-json.
+- The tool fetches the figure with its own sign-in; GUSTA opens no credential. The same output holds a breakdown of this machine's local sessions and the result event a credential expiry time: keep `rate_limits` only.
+
+### Second Claude account: is it recorded today
+
+Yes. Loop units and work runners pass `job.route.account`, scouts and variants `job.account`, to `executeAgentAdapter`, which calls `recordUsage` with it (`src/agent-adapter.mjs`). Chat records `route.account` through `observe` (`src/embedded-chat.mjs`). Checked with a stand-in `claude` that printed one event: it was stored as `claude/<label>`.
+
+Its figure is missing because no session reported one: the loop job records in this project name the default account only, and routing stays on it under the switch rule. Chats of the lobby were not inspected. Three paths record nothing whatever the account: an interactive terminal session (`src/orchestrator.mjs`, inherited stdio), a preflight probe (`src/vibe.mjs`) and a command adapter.
+
+### Codex and Antigravity
+
+- Tried: `command -v codex` and `agy` (both absent), the project user's `~/.codex` (only the link to the shared sign-in, not opened), and this project's runtime logs for their events (none).
+- T131 treats both as reporting none (unmeasured). Candidates for a later measurement on a host that has them, none checked: `rate_limits` in the `token_count` events of Codex rollout files, `codex exec --json` events, the Codex app-server; for Antigravity, `agy usage` (its output also holds account information, see [agy](#agy-antigravity-cli)). The `result.usage` of agy is the conversation's token count, not a quota.
