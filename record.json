@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "tag": "lobbynew",
+  "branch": "gusta-session-start-lobbynew-99059864",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261223-lobbynew.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T115",
+    "T116",
+    "T117",
+    "T113",
+    "T109",
+    "T112",
+    "T114",
+    "T110",
+    "T111",
+    "T108",
+    "T107"
+  ],
+  "request": {
+    "digest": "f74695380d786bb4",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
