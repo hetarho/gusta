@@ -35,6 +35,12 @@ function machine({ binaries = {}, downloaded = GOOD, journal = '', fail } = {}) 
     },
     run: async (command, args) => {
       commands.push([command, ...args].join(' '))
+      if (command === 'grep') {
+        const [flags, pattern, file] = args
+        assert.equal(flags, '-Eqsx')
+        const found = (files.get(file) ?? '').split('\n').some(line => new RegExp(`^(?:${pattern})$`).test(line))
+        return { code: found ? 0 : 1, stdout: '', stderr: '' }
+      }
       if (command !== 'sudo') {
         const answer = files.has(command) && answers[command]
         if (!answer) return { code: 1, stdout: '', stderr: '' }
@@ -131,10 +137,29 @@ test('the token stays in its file: no configuration, unit, command or reason car
   const refused = await configure(input, m.deps)
   assert.equal(refused.ok, false)
   assert.match(refused.reason, /appears invalid/)
+  assert.equal(m.changes().at(-1), 'sudo -n systemctl disable --now gusta-preview-proxy.service')
   const late = await waitCertificate(input, { ...m.deps, probe: async () => false })
   for (const text of [m.files.get(CONFIG), m.files.get(UNIT), ...m.commands, refused.reason, late.reason]) assert.equal(text.includes(TOKEN), false)
   assert.match(m.files.get(UNIT), /^LogFilterPatterns=~API token$/m)
   assert.equal(m.files.get(TOKEN_FILE), `CF_API_TOKEN=${TOKEN}\n`)
+})
+
+test('a token the DNS module would print is refused silently before the proxy starts, on any systemd', async () => {
+  for (const text of ['CF_API_TOKEN=short\n', `CF_API_TOKEN="${TOKEN}"\n`, `${JSON.stringify(TOKEN)}\n`, '']) {
+    const m = machine({ binaries: { [OWNER]: GOOD } })
+    m.files.set(TOKEN_FILE, text)
+    const result = await configure(input, m.deps)
+    assert.equal(result.ok, false)
+    assert.equal(result.reason.includes('short') || result.reason.includes(TOKEN), false)
+    assert.deepEqual(m.changes(), [])
+  }
+  const m = machine({ binaries: { [OWNER]: GOOD } })
+  m.files.set(TOKEN_FILE, `CF_API_TOKEN=cfut_${'a'.repeat(48)}\n`)
+  assert.equal((await configure(input, m.deps)).ok, true)
+  // The unit repeats the check at every start, ahead of the proxy.
+  const unit = m.files.get(UNIT)
+  assert.ok(unit.indexOf('ExecStartPre=grep "-Eqsx" "CF_API_TOKEN=(') < unit.indexOf('ExecStart='))
+  assert.match(unit, new RegExp(`^ExecStartPre=.* "${TOKEN_FILE}"$`, 'm'))
 })
 
 test('the certificate wait ends with the probe or with the last error line at the deadline', async () => {

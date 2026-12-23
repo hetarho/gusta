@@ -145,6 +145,10 @@ const configText = (base, previewPort) => `{
 }
 `
 
+// The token forms the DNS module accepts. It prints any other value in its error, so a silent check
+// goes before every start: one here for a clear reason, one in the unit for a token changed later.
+const tokenCheck = tokenFile => ['-Eqsx', `${TOKEN_VARIABLE}=([A-Za-z0-9_-]{35,50}|cf(ut|at)_[A-Za-z0-9_-]{32,256})`, tokenFile]
+
 const quote = value => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('$', '$$$$')}"`
 const unitText = ({ binary, tokenFile, user }) => `[Unit]
 Description=GUSTA preview proxy
@@ -154,6 +158,7 @@ After=network-online.target
 [Service]
 Type=notify
 User=${user}
+ExecStartPre=grep ${tokenCheck(tokenFile).map(quote).join(' ')}
 ExecStart=${binary} run --envfile ${quote(tokenFile)} --config ${CONFIG} --adapter caddyfile
 StateDirectory=${NAME}
 StateDirectoryMode=0700
@@ -161,7 +166,7 @@ Environment=XDG_DATA_HOME=/var/lib/${NAME} XDG_CONFIG_HOME=/var/lib/${NAME}
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
-# The DNS module quotes a token it finds malformed.
+# A second guard behind the check above; systemd before 253 ignores it.
 LogFilterPatterns=~API token
 Restart=on-failure
 RestartSec=5
@@ -183,6 +188,8 @@ export function configure({ base, previewPort, tokenFile }, deps = {}) {
     if (!path.isAbsolute(tokenFile) || /[\x00-\x1f\x7f]/.test(tokenFile)) throw new Refusal(t('The token file needs an absolute path.', '토큰 파일은 절대 경로여야 합니다.'))
     const binary = await findBinary(run)
     if (!binary) throw new Refusal(t('The proxy is not installed.', '프록시가 설치되어 있지 않습니다.'))
+    if ((await run('grep', tokenCheck(tokenFile))).code !== 0)
+      throw new Refusal(t('The token file does not hold a token in the form the proxy accepts.', '토큰 파일에 프록시가 받는 형식의 토큰이 없습니다.'))
     await place(ctx, [
       { file: CONFIG, content: configText(name, previewPort), mode: '0644' },
       { file: UNIT_FILE, content: unitText({ binary, tokenFile, user: deps.user ?? userInfo().username }), mode: '0644' },
@@ -191,7 +198,10 @@ export function configure({ base, previewPort, tokenFile }, deps = {}) {
     await admin('systemctl', 'enable', UNIT)
     try { await admin('systemctl', 'restart', UNIT) } catch (error) {
       if (!(error instanceof Refusal)) throw error
-      throw new Refusal(await lastError(run) ?? error.message)
+      const reason = await lastError(run) ?? error.message
+      // Otherwise the unit would keep restarting and come back at the next boot.
+      await admin('systemctl', 'disable', '--now', UNIT)
+      throw new Refusal(reason)
     }
     return {
       ok: true,
