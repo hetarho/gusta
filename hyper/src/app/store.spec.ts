@@ -170,3 +170,63 @@ it('keeps a typed sign-in line neither in its state nor on the device', async ()
   post.mockResolvedValueOnce(undefined as never);
   expect(await store.accountActions.sendSignInLine('relay-1', '')).toEqual({ ok: true, data: null });
 });
+
+it('loads rights when a room opens and follows its events without going back', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const request = {
+    id: 'r1', project: 'sample', kind: 'containers', reason: 'Run the database', at: '2026-01-01T00:00:00.000Z',
+    state: 'waiting', answer: null, words: null, result: null,
+  };
+  let rights: { requests: object[]; always: string[] } = { requests: [request], always: [] };
+  const get = vi.fn(async (path: string) => path === '/api/session' ? { paired: true }
+    : path === '/api/rooms' ? [{ id: 'sample', name: 'Sample', state: 'question', status: '' }] : rights);
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
+  });
+  let id = 0;
+  const change = async (data: object) => {
+    emit({ id: ++id, stream: 'room:sample', kind: 'rights', data });
+    await Promise.resolve();
+  };
+  const shown = () => store.getState().rights.sample.requests.map(({ state, words, result }) => [state, words, result]);
+  const reads = () => get.mock.calls.filter(([path]) => path === '/api/rooms/sample/rights').length;
+  await store.start();
+
+  // A room that was never opened reads nothing.
+  await change(request);
+  expect(reads()).toBe(0);
+  expect(store.getState().rights).toEqual({});
+
+  store.navigate({ id: 'sample', stream: 'room:sample' });
+  await vi.waitFor(() => expect(shown()).toEqual([['waiting', '', '']]));
+
+  for (const [state, extra] of [
+    ['allowed', {}], ['done', { result: 'Installed.' }],
+  ] as const) {
+    rights = { requests: [{ ...request, state, ...extra }], always: ['containers'] };
+    await change(rights.requests[0]);
+    await vi.waitFor(() => expect(store.getState().rights.sample.always).toEqual(['containers']));
+    expect(shown()).toEqual([[state, '', 'result' in extra ? extra.result : '']]);
+  }
+  // A replayed earlier state does not replace the later one.
+  emit({ id: ++id, stream: 'room:sample', kind: 'rights', data: request });
+  expect(shown()).toEqual([['done', '', 'Installed.']]);
+
+  for (const [other, state, extra] of [
+    ['r2', 'failed', { result: 'No space left.' }], ['r3', 'refused', { words: 'Not on this server.' }],
+  ] as const) {
+    const next = { ...request, id: other, at: `2026-01-02T00:00:0${id}.000Z`, state, ...extra };
+    rights = { ...rights, requests: [...rights.requests, next] };
+    await change(next);
+  }
+  expect(shown()).toEqual([['done', '', 'Installed.'], ['failed', '', 'No space left.'], ['refused', 'Not on this server.', '']]);
+
+  // The open room is read again after a lost connection.
+  const before = reads();
+  connection('lost');
+  connection('online');
+  expect(reads()).toBe(before + 1);
+});

@@ -9,6 +9,9 @@ import {
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import {
+  applyRightsChange, readRights, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
+} from '../api/rights';
+import {
   emptyConversation, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
 } from '../chat/reduce';
 import {
@@ -42,6 +45,9 @@ export type State = {
   previewErrors: Record<string, boolean>;
   accounts: Account[] | null;
   accountsError: boolean;
+  /** By project id, for the rooms this page opened. */
+  rights: Record<string, RoomRights>;
+  rightsErrors: Record<string, boolean>;
 };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
@@ -89,7 +95,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null,
-    previews: {}, previewErrors: {}, accounts: null, accountsError: false,
+    previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -106,6 +112,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const staged = new Set<string>();
   const imageQueues = new Map<string, Promise<void>>();
   const previewLoads = new Map<string, symbol>();
+  const rightsLoads = new Map<string, symbol>();
   let accountsLoad: symbol | undefined;
   let lastRequest = 0;
 
@@ -155,12 +162,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     disconnect();
     cursor = 0;
     results.clear();
-    for (const collection of [opened, told, staged, imageQueues, previewLoads]) collection.clear();
+    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
     accountsLoad = undefined;
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
-      accounts: null, accountsError: false });
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {} });
   }
 
   function onEvent(event: HyperEvent) {
@@ -168,6 +175,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'rooms') void refreshRooms();
     if (event.kind === 'previews') onPreviews(event.data);
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
+    if (event.kind === 'rights') onRights(event.data);
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
@@ -267,6 +275,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           // The server can have restarted, with new engines.
           for (const stream of told.keys()) told.set(stream, undefined);
           void refreshRooms(true);
+          if (state.view?.id) void loadRights(state.view.id);
         }
       }
     });
@@ -570,7 +579,56 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void loadPreviews(change.project);
   }
 
-  // One request of the accounts view. Its answer goes to the view that asked and is not kept here.
+  async function loadRights(project: string) {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = Symbol();
+    rightsLoads.set(project, request);
+    const latest = () => current === generation && rightsLoads.get(project) === request;
+    const failed = (value: boolean) => set({ rightsErrors: { ...state.rightsErrors, [project]: value } });
+    try {
+      const rights = readRights(await transport.get(rightsPath(routes.rights.path, { id: project })));
+      if (!latest()) return;
+      if (rights) set({ rights: { ...state.rights, [project]: rights } });
+      failed(!rights);
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      // A server without the route has no request to show.
+      else failed(!(error instanceof HttpError && error.status === 404));
+    }
+  }
+
+  function onRights(data: unknown) {
+    const change = readRightsRequest(data);
+    // Only a room that was opened: opening one reads the whole list.
+    if (!change || !rightsLoads.has(change.project)) return;
+    const { requests = [], always = [] } = state.rights[change.project] ?? {};
+    set({ rights: { ...state.rights, [change.project]: { always, requests: applyRightsChange(requests, change) } } });
+    // The event does not say what is always allowed now.
+    void loadRights(change.project);
+  }
+
+  async function answerRights(project: string, request: string, answer: RightsAnswer, words?: string) {
+    const reply = await ask(() => transport.post(rightsPath(routes.answerRights.path, { id: project, request }),
+      { answer, ...(words ? { words } : {}) }));
+    // Also after a refusal: the request can have been answered elsewhere.
+    void loadRights(project);
+    return reply;
+  }
+
+  async function withdrawRights(project: string, kind: string) {
+    const reply = await ask(() => transport.del(rightsPath(routes.withdrawRights.path, { id: project, kind })));
+    const rights = state.rights[project];
+    if (reply.ok && rights) {
+      set({ rights: { ...state.rights, [project]: { ...rights, always: rights.always.filter((entry) => entry !== kind) } } });
+      // A list asked for before the change must not bring the entry back.
+      void loadRights(project);
+    }
+    return reply;
+  }
+
+  // One request of a view. Its answer goes to the view that asked and is not kept here.
   async function ask<T = unknown>(request: () => Promise<unknown>, read = (data: unknown) => (data ?? null) as T | undefined): Promise<Answer<T>> {
     const none = { ok: false, refusal: '', status: 0 } as const;
     if (state.phase !== 'home') return none;
@@ -622,6 +680,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
+    loadRights, answerRights, withdrawRights,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     stop() { generation++; disconnect(); },
     getState: () => state,
@@ -634,6 +693,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (view && !view.screen) {
         markRead(view.stream);
         opened.add(view.stream);
+        if (view.id) void loadRights(view.id);
       }
       set({ view, sendError: false });
       updateUnread();
