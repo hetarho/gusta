@@ -211,9 +211,9 @@ test('the catalog holds the tokens, defaults and typefaces of the client\'s them
 
 test('theme values are the client\'s tokens with a colour or a known typeface stack', () => {
   assert.deepEqual(validateTheme({}), { ok: true, errors: [], warnings: [] })
-  for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)', 'rgb(12.5 50 100 / 0.5)', 'rgb(255.0 .5 0 / 1.0)', 'rgb(100% 0% 0% / 50%)', 'RGB(255 0 0 / 0.5)', '#ABCDEF']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
-  for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 255.5 / 1)', 'rgb(1. 2 3 / 1)', 'rgb(1 2 3 / 1.1)', 'rgb(1 2 3 / 2)', 'rgb(101% 0% 0% / 1)', 'rgb(1 2 3 / 101%)', 'rgb(1 2 3 / %)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
-  for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif', "'Pretendard Variable', cursive", 'fantasy']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
+  for (const color of ['#000', '#0a0B0c', '#0a0b0cff', 'rgb(1 2 3 / 1)', 'rgb(1 2 3 / .5)', 'rgb(12.5 50 100 / 0.5)', 'rgb(255.0 .5 0 / 1.0)', 'rgb(100% 0% 0% / 50%)', 'RGB(255 0 0 / 0.5)', 'rgb(+255 +0 -0 / +1)', 'rgb(\t255\t0\n0\t/\t1 )', 'rgb(2.55e2 1E1% 0/1e-1)', 'rgb(+1+2+3/1)', '#ABCDEF']) assert.equal(validateTheme({ 'color-canvas': color }).ok, true, color)
+  for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 255.5 / 1)', 'rgb(1. 2 3 / 1)', 'rgb(1 2 3 / 1.1)', 'rgb(1 2 3 / 2)', 'rgb(101% 0% 0% / 1)', 'rgb(1 2 3 / 101%)', 'rgb(1 2 3 / %)', 'rgb(-1 2 3 / 1)', 'rgb(1 2 3 / -0.1)', 'rgb(123 / 1)', 'rgb(1 2 3 4 / 1)', 'rgb(1 2 3 1)', 'rgb(1 2 3 / 1 /)', 'rgb(1 2 3e / 1)', 'rgb(1 2 5 % / 1)', 'rgb(1 2 3e9 / 1)', 'rgb()', 'rgb (1 2 3 / 1)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
+  for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif', "'Pretendard Variable', cursive", 'SANS-SERIF', '"sf mono",\tNoto  Sans\nkr', 'fantasy']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
   for (const stack of ['', 'Papyrus', '"SF Mono', "'SF Mono", `'SF Mono"`, "'Papyrus'", 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
   for (const token of ['text-body', '--color-ink', 'color-new', '__proto__']) {
     assert.deepEqual(validateTheme(JSON.parse(`{"${token}":"#000"}`)).errors.map(({ kind, name, where }) => [kind, name, where]), [['token', token, `/values/${token}`]])
@@ -242,10 +242,14 @@ test('text that is hard to read passes with a warning', () => {
   assert.ok(chip.contrast <= 4.15, String(chip.contrast))
   // Percentages and capitals weigh the same as the plain numbers.
   assert.deepEqual(validateTheme({ 'color-ink': 'RGB(20% 20% 20% / 50%)' }).warnings, validateTheme({ 'color-ink': 'rgb(51 51 51 / 0.5)' }).warnings)
+  assert.deepEqual(validateTheme({ 'color-ink': 'rgb(+51\t+5.1e1 +20% / +5e-1)' }).warnings, validateTheme({ 'color-ink': 'rgb(51 51 51 / 0.5)' }).warnings)
   // The button on an attached image: 80% of a white canvas over a black image is #ccc. Only ink is drawn there.
   const grey = Object.fromEntries(['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, '#757575']))
   const onImage = validateTheme({ 'color-canvas': '#fff', 'color-panel': '#000', 'color-raised': '#000', ...grey, 'color-on-accent': '#000' }).warnings
   assert.deepEqual(onImage.map(({ text, surface, contrast }) => [text, surface, contrast.toFixed(2)]), [['color-ink', 'color-canvas', '2.87']])
+  // A see-through sheet and scrim over a white image leave white text on white, in every fill of the sheet that lets it through.
+  const clear = validateTheme({ 'color-canvas': '#000', 'color-raised': '#000', 'color-panel': 'rgb(0 0 0 / 0)', 'color-scrim': 'rgb(0 0 0 / 0)', ...white, 'color-on-accent': '#000' }).warnings
+  assert.deepEqual(clear.map(({ text, surface, contrast }) => [text, surface, contrast.toFixed(2)]), ['ink', 'muted', 'accent', 'warning'].map(name => [`color-${name}`, 'color-panel', '1.00']))
   // No image at either end is the worst here: a grey one matches the text.
   assert.equal(validateTheme({ 'color-canvas': 'rgb(0 0 0 / 0)', 'color-panel': '#000', 'color-raised': '#000', 'color-ink': '#808080' }).warnings[0].contrast.toFixed(2), '1.00')
   // Nearly see-through text is as dark as its surface.
@@ -271,6 +275,12 @@ test('gusta hyper screens check prints ok or the missing list per file and exits
   const badTheme = await file('bad-theme.json', { format: 2, values: { 'color-new': '#000' } })
   const mixed = await run('check', await file('mixed.json', { ...screen(), values: {} }), await file('titled.json', { format: 1, title: 'Night', values: {} }))
   assert.match(mixed.stdout, /^refused {2}mixed\.json\n {2}- property "values" at \/values: .*\nrefused {2}titled\.json\n {2}- property "title" at \/title: .*\n$/)
+  const stray = await run('check', await file('stray.json', { format: 1, values: {}, parts: [] }))
+  assert.match(stray.stdout, /^refused {2}stray\.json\n {2}- property "parts" at \/parts: .*\n$/)
+  // A file name and an option are cleaned like the names in a file.
+  const named = await run('check', 'bad\u001b[2J.json')
+  assert.match(named.stdout, /^refused {2}bad \[2J\.json\n {2}- file "ENOENT": /)
+  assert.doesNotMatch((await run('check', '--a\u001b[2J')).stderr, /\u001b\[2J/)
   const refused = await run('check', bad, good, badTheme, await file('broken.json', '{'), 'absent.json')
   assert.equal(refused.code, 1)
   assert.match(refused.stdout, /^refused {2}bad\.json\n {2}- part "chart" at \/parts\/2\/part: expected one of: column, .*\nok {2}good\.json\nrefused {2}bad-theme\.json\n {2}- format "2" at \/format: .*\n {2}- token "color-new" at \/values\/color-new: .*\nrefused {2}broken\.json\n {2}- file "JSON": .*\nrefused {2}absent\.json\n {2}- file "ENOENT": .*\n$/)

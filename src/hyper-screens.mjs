@@ -327,17 +327,20 @@ function parseColor(value) {
     const digits = hex[1] ? hex[1].replace(/./g, '$&$&') : hex[2]
     return [...[0, 2, 4].map(at => parseInt(digits.slice(at, at + 2), 16)), hex[3] ? parseInt(hex[3], 16) / 255 : 1]
   }
-  const number = String.raw`((?:\d+(?:\.\d+)?|\.\d+)%?)`
-  const parts = value.match(new RegExp(`^rgb\\( *${number} +${number} +${number} */ *${number} *\\)$`, 'i'))?.slice(1)
-  if (!parts) return null
+  // CSS tokens: a number may have a sign and an exponent, and only two bare numbers need a space between them.
+  const tokens = value.match(/^rgb\(([^]*)\)$/i)?.[1].match(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?%?|[^ \t\n\r\f]/gi) ?? []
+  const [slash] = tokens.splice(3, 1)
+  if (slash !== '/' || tokens.length !== 4) return null
   const full = [255, 255, 255, 1] // What 100% stands for.
-  const color = parts.map((part, at) => part.endsWith('%') ? parseFloat(part) * full[at] / 100 : Number(part))
-  return color.every((channel, at) => channel <= full[at]) ? color : null
+  const color = tokens.map((token, at) => token.endsWith('%') ? Number(token.slice(0, -1) || NaN) * full[at] / 100 : Number(token))
+  return color.every((channel, at) => channel >= 0 && channel <= full[at]) ? color : null
 }
 
+// CSS compares family names without regard to case, and takes any run of spaces in an unquoted one as a single space.
 const isTypeface = (value, families) => typeof value === 'string' && value.split(',').every(name => {
-  const [, double, single, plain] = name.match(/^ *(?:"([^"]*)"|'([^']*)'|([^"']*?)) *$/) ?? []
-  return families.includes(double ?? single ?? plain)
+  const [, double, single, plain] = name.match(/^[ \t\n\r\f]*(?:"([^"]*)"|'([^']*)'|([^"']*?))[ \t\n\r\f]*$/) ?? []
+  const family = (double ?? single ?? plain?.replace(/[ \t\n\r\f]+/g, ' '))?.toLowerCase()
+  return families.some(known => known.toLowerCase() === family)
 })
 
 const over = ([r, g, b, alpha], under) => [r, g, b].map((channel, at) => channel * alpha + under[at] * (1 - alpha))
@@ -348,7 +351,8 @@ const luminance = color => {
 }
 
 // Every ground the client can show, as { top, color }: hyper/src nests its surfaces like this, and each see-through one
-// lets the ones below it through. Black lies under the page, because the client is dark.
+// lets the ones below it through. Black lies under the page, because the client is dark. `only` names the one text that
+// is drawn on a ground, where not every text is.
 function grounds(colors) {
   const lay = (top, under) => ({ top, color: over(colors[top], under.color) })
   const onTop = under => ['color-canvas', 'color-panel', 'color-raised'].map(top => lay(top, under))
@@ -358,24 +362,21 @@ function grounds(colors) {
   const shell = lay('color-panel', page)
   const conversation = lay('color-panel', shell)
   const screens = [shell, conversation].flatMap(filled)
-  // A sheet covers a screen with the scrim and lies on it.
-  const sheets = screens.map(screen => lay('color-panel', lay('color-scrim', screen))).flatMap(filled)
-  const all = [page, ...screens, ...sheets]
-  return [...all, ...all.map(ground => lay('color-accent', ground))]
-}
-
-// The button that removes an attached image is ink text on 80% of the canvas (hyper/src/theme.css), over an image of
-// any colour. The greys reach every brightness an image can have.
-function imageGrounds(colors) {
+  // An attached image can have any colour. The greys reach every brightness.
+  const images = Array.from({ length: 256 }, (_, grey) => ({ color: [grey, grey, grey] }))
+  // The button that removes it lies on it with 80% of the canvas (hyper/src/theme.css).
   const [r, g, b, alpha] = colors['color-canvas']
-  return Array.from({ length: 256 }, (_, grey) => ({ top: 'color-canvas', color: over([r, g, b, alpha * 0.8], [grey, grey, grey]) }))
+  const removers = images.map(({ color }) => ({ top: 'color-canvas', color: over([r, g, b, alpha * 0.8], color), only: 'color-ink' }))
+  // A sheet covers a screen, with the images on it, with the scrim and lies on it.
+  const sheets = [...screens, ...images].map(screen => lay('color-panel', lay('color-scrim', screen))).flatMap(filled)
+  const all = [page, ...screens, ...sheets]
+  return [...all, ...all.map(ground => lay('color-accent', ground)), ...removers]
 }
 
 function contrastWarnings(values, catalog) {
   const colors = Object.fromEntries(catalog.themeTokens.filter(({ type }) => type === 'color')
     .map(token => [token.name, parseColor(Object.hasOwn(values, token.name) ? values[token.name] : token.default)]))
   const all = grounds(colors)
-  const inkGrounds = [...all, ...imageGrounds(colors)]
   const contrastOn = (text, ground) => {
     const [low, high] = [luminance(ground), luminance(over(text, ground))].sort((a, b) => a - b)
     return (high + 0.05) / (low + 0.05)
@@ -383,7 +384,7 @@ function contrastWarnings(values, catalog) {
   return catalog.contrast.flatMap(({ text, on }) => text.flatMap(name => on.map(surface => ({
     text: name,
     surface,
-    contrast: Math.min(...(name === 'color-ink' ? inkGrounds : all).filter(({ top }) => top === surface).map(({ color }) => contrastOn(colors[name], color))), // The worst place decides.
+    contrast: Math.min(...all.filter(({ top, only = name }) => top === surface && only === name).map(({ color }) => contrastOn(colors[name], color))), // The worst place decides.
   })))).filter(({ contrast }) => contrast < MIN_CONTRAST)
 }
 
@@ -429,10 +430,15 @@ export function parseScreenFile(bytes) {
   return { missing }
 }
 
-// A theme file has `values`. A definition that has them by mistake is still told by its own fields.
+// A file with `values` may be a definition that has them by mistake, and a theme may have a definition's field by
+// mistake. It is read as the one that needs fewer of its top-level fields added or removed.
 function isThemeFile(document) {
-  if (!isObject(document) || !Object.hasOwn(document, 'values') || Object.hasOwn(document, 'parts')) return false
-  return ['catalog', 'id', 'title', 'data', 'actions'].filter(key => Object.hasOwn(document, key)).length < 2
+  if (!isObject(document) || !Object.hasOwn(document, 'values')) return false
+  const count = keys => keys.filter(key => Object.hasOwn(document, key)).length
+  const required = ['catalog', 'id', 'title', 'parts']
+  const asTheme = count([...required, 'data', 'actions'])
+  const asDefinition = 1 + required.length - count(required)
+  return asTheme < asDefinition
 }
 
 async function checkFile(file) {
@@ -452,13 +458,13 @@ export async function screensCLI(_command, [step, ...args], { stdout = process.s
   const t = translator(await readUiLanguage())
   let files = []
   try { files = parseArgs({ args, options: {}, allowPositionals: true }).positionals }
-  catch (error) { throw new SkillPackageError(error.message) }
+  catch (error) { throw new SkillPackageError(printable(error.message)) }
   if (step !== 'check' || !files.length) throw new SkillPackageError(t('Use: gusta hyper screens check <file>...', '사용법: gusta hyper screens check <file>...'))
   for (const file of files) {
     const { missing, warnings = [] } = await checkFile(file)
     // An agent reads these lines, so they keep one language.
     stdout.write([
-      `${missing.length ? 'refused' : 'ok'}  ${file}`,
+      `${missing.length ? 'refused' : 'ok'}  ${printable(file)}`,
       ...missing.map(({ kind, name, where, expected }) => `  - ${kind} "${name}"${where && ` at ${printable(where)}`}: expected ${expected}`),
       ...warnings.map(({ text, surface, contrast }) => `  - warning: ${text} on ${surface} has a contrast of ${(Math.floor(contrast * 100) / 100).toFixed(2)}:1, below ${MIN_CONTRAST}:1`),
     ].join('\n') + '\n')
