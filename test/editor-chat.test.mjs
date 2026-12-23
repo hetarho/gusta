@@ -807,10 +807,12 @@ if (prompt.includes('User: open a run') || prompt.includes('User: open another r
   fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'yammy.json'), JSON.stringify({ tag: prompt.includes('User: open a run') ? 'run01' : 'run02' }))
   fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'runs.json'), JSON.stringify({ works: ['sample'] }))
 }
-if (prompt.endsWith('then wait')) setInterval(() => {}, 1000)
+// The status of a working run follows the message.
+const says = end => prompt.endsWith(end) || prompt.includes(end + '\\n\\nA Yammy run ')
+if (says('then wait')) setInterval(() => {}, 1000)
 // The turn watcher reads once a second: fail only after it has read the report.
-else if (prompt.endsWith('then fail')) setTimeout(() => process.exit(1), 1500)
-else if (prompt.endsWith('until released')) setInterval(() => { if (fs.existsSync(${JSON.stringify(path.join(bin, 'release'))})) { answer(); process.exit(0) } }, 20)
+else if (says('then fail')) setTimeout(() => process.exit(1), 1500)
+else if (says('until released')) setInterval(() => { if (fs.existsSync(${JSON.stringify(path.join(bin, 'release'))})) { answer(); process.exit(0) } }, 20)
 else answer()
 function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: '답변입니다.' })) }
 `, { mode: 0o755 })
@@ -1051,9 +1053,10 @@ test('the band keeps changing during a turn, and a run that ends in it shows its
   await session.receive({ type: 'stopRun' })
   await until(ended)
   assert.equal(run.stops.length, 1)
+  assert.equal(events.filter(event => event.type === 'answer').length, 1, 'the turn still works')
   await release()
   await turn
-  assert.equal(events.findLast(event => event.type === 'answer').error, false, 'Stop on the band leaves the turn working')
+  assert.equal(events.findLast(event => event.type === 'answer').error, false, 'Stop on the band leaves the turn alone')
   await session.send('continue')
   await session.send('and then?')
   const [, , carried, later] = await prompts()
@@ -1090,6 +1093,7 @@ test('a second run reported during a run does not replace it, unless the first o
   await until(async () => (await prompts()).length > count)
   run.working = false
   await until(() => runs().some(event => event.state === 'ended'))
+  assert.equal(events.findLast(event => ['start', 'answer'].includes(event.type)).type, 'start', 'the turn still works')
   run.working = true
   await release()
   await turn
@@ -1156,7 +1160,7 @@ test('a failed Stop gives its reason and lets the owner close the run', async t 
 
 test('a proposal made during a run can be cancelled but not approved until the run ends', async t => {
   const { root, events, run, open, runs, until, ended } = await reportingChat(t)
-  await runningPlan(t, { targetRoot: root, temporary: path.join(root, '..') }, 'sample-plan')
+  const group = await runningPlan(t, { targetRoot: root, temporary: path.join(root, '..') }, 'sample-plan')
   const session = await open()
   await session.send('open a run')
   await session.send('/stop sample-plan')
@@ -1175,6 +1179,7 @@ test('a proposal made during a run can be cancelled but not approved until the r
   await until(ended)
   await session.receive({ type: 'decision', id: next.id, approve: true })
   assert.deepEqual(events.findLast(event => event.type === 'answer').completed, { action: 'stop', work: 'sample-plan' })
+  await stopped(group)
 })
 
 test('a chosen coordinator outside the worker policy uses another account after a provider limit', async t => {
