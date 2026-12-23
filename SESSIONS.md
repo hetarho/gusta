@@ -134,15 +134,6 @@ gusta-kind: sessions
 - 261223 decided ARCH-21: T121: at server start, should a private-network client that reports no address widen the proxy to every address? Chosen: no, keep the written configuration; only connecting a domain widens it (ARCH r18). Alternative: widen after N silent starts or on a confirmed not-joined status. Reason: the client often answers late after a boot, and widening takes port 443 of the control address (HYPER-5); a server that really left reconnects the domain.
 - 261223 decided T122: T122 gate repair: how does the suite stay off the accounts of the hyper server it runs on? Chosen: accounts.mjs reads the shared sign-in location from GUSTA_SHARED_SIGN_INS when set, and the test preload names a missing one. Alternatives: inject a place into every caller (child CLIs cannot take it), or patch fs in a preload (hides the boundary). The variable grants no rights: folder owners still decide. Revert by removing the variable.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T118 | bind443 | gusta-session-start-bind443-f0a2dbfc | 44ab0f6d935a | 2026-12-23T11:00Z |
-| T119 | bind443 | gusta-session-start-bind443-f0a2dbfc | 08e8b1bae303 | 2026-12-23T11:08Z |
-| T120 | bind443 | gusta-session-start-bind443-f0a2dbfc | 8531f4306934 | 2026-12-23T11:11Z |
-| T121 | bind443 | gusta-session-start-bind443-f0a2dbfc | 2e81ba0e095b | 2026-12-23T11:14Z |
-| T122 | bind443 | gusta-session-start-bind443-f0a2dbfc | 02c07dae1260 | 2026-12-23T11:53Z |
-
 ## log
 - 261223 T122 done
 - 261223 T121 done
