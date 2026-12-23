@@ -147,6 +147,7 @@ gusta-kind: sessions
 - 261223 decided T123 ARCH-18 ARCH-19: 시작 때 갱신하는 root 소유 사본을 어디에 둘까 → 선택: 서버 자신의 첫 사본(/opt/gusta-hyper)은 그대로 두고, 다른 곳에서 도는 버전의 사본 하나를 /opt/gusta-hyper-running에 둔다. 대안: 계획대로 /opt/gusta-hyper를 덮어쓴다. 이유: 첫 설치의 prod unit은 /opt/gusta-hyper에서 직접 돌아, 덮어쓰면 승격 실패·undo 때 돌아갈 이전 버전이 사라진다. 갱신은 같은 복사 스크립트를 쓴다.
 - 261223 decided T124: 시작 검사가 프로젝트 사용자 호출의 무엇을 통과로 볼까, doctor의 새 줄이 서버 시작을 막을까 → 선택: 사본이 돌려준 버전이 시작하는 버전과 같아야 통과하고(옛 사본이 남은 경우를 잡는다), project-runtime 줄은 시작을 막지 않는다. 대안: 호출 성공만 확인, 시작 차단. 이유: 서버 시작이 사본을 갱신하므로 막으면 갱신 기회가 없다.
 - 261223 suggest T124: test/hyper-doctor.test.mjs의 첫 테스트(status probes)는 이 서버에서 T124 이전 커밋 38b10df3에서도 실패한다(claude auth status --json 탐색이 한 번 더 나온다). 최종 관문 전에 테스트가 기기의 계정 상태를 읽지 않게 격리하기를 추천.
+- 261223 decided T133 ARCH-15: Chat 조정자가 탐색을 맡기지 않는다(대화 5개·요청 턴 10개에서 work scout 0회, 직접 소스를 읽은 턴 3개) → 선택: 읽기 전용 탐색 하나는 승인 없이 띄우고, 둘 이상의 탐색·구현·리뷰는 지금처럼 범위를 밝히고 승인을 기다린다. 이유: ARCH-15의 '필요할 때 띄운다'와 맞고 비용은 세션 하나로 묶인다. 대안: 모든 탐색에 승인 유지, 구현까지 승인 없이 시작.
 
 ## unlanded
 | id | tag | branch | commit | at |
