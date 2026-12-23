@@ -18,7 +18,7 @@ function runText(value) {
   return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}${value.limit ? ` Usage limit until ${value.limit}.` : ''}`
 }
 
-const signInText = ({ tool, account }) => `${tool}: ${label(account)} — sign in on the server`
+const signInText = ({ tool, account }) => `${tool}: ${label(account)} — sign in again from the accounts view`
 const rightsText = ({ kind, reason }) => summary(`${kind}: ${reason.trim().split(/[\r\n]/, 1)[0]}`)
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
@@ -30,15 +30,20 @@ export function create(context) {
   // Accounts whose sign-in notice still stands, by tool and label. `id` and `at` are those of the last rejection.
   const rejected = new Map()
   const accountOf = ({ tool, account }) => `${tool}/${label(account)}`
+  // The accounts view's events that end a rejection by themselves: its relay signed the account in, or the
+  // account is gone. A `signedIn` with `after` answers one rejection only and is this service's own.
+  const endedBy = ({ signedIn, removed }) => removed ? accountOf({ tool: removed.tool, account: removed.label })
+    : signedIn && signedIn.after === undefined ? accountOf(signedIn) : null
   const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, ended: new Set() })
   for (const event of journal.since(0)) {
     if (event.stream === 'system' && event.kind === 'accounts') {
       const { signIn, signedIn } = event.data ?? {}
+      rejected.delete(endedBy(event.data ?? {}))
       // The owner can have signed in while the server was down, so the next good status counts as a new sign-in.
       if (signIn) {
         rejected.set(accountOf(signIn), { tool: signIn.tool, account: label(signIn.account), id: event.id, at: event.at, signedOut: true, told: rejected.get(accountOf(signIn))?.told })
       }
-      if (signedIn) {
+      if (signedIn?.after !== undefined) {
         const entry = rejected.get(accountOf(signedIn))
         if (entry?.id === signedIn.after) rejected.delete(accountOf(signedIn))
         // A rejection newer than the sign-in needs a notice of its own.
@@ -78,9 +83,9 @@ export function create(context) {
     } catch { return undefined }
   }
 
-  async function post(project, kind, text, at, { ended = false, failed = false } = {}) {
+  async function post(project, kind, text, at, { ended = false, failed = false, accounts = false } = {}) {
     const id = project?.id
-    const links = { room: roomLink(id) }
+    const links = { room: roomLink(id), ...(accounts && { accounts }) }
     if (ended) {
       const found = await report(project)
       if (found) links.report = found
@@ -112,6 +117,7 @@ export function create(context) {
   async function handle(event) {
     if (event.stream === 'system') {
       const data = event.data ?? {}
+      if (event.kind === 'accounts') rejected.delete(endedBy(data))
       if (event.kind === 'accounts' && data.switch) {
         const { project, tool, from, to } = data.switch
         await post(project, 'account-switch', `${tool}: ${label(from)} → ${label(to)}`, event.at)
@@ -122,7 +128,7 @@ export function create(context) {
         if (standing && services.accounts && !await signedInAgain(standing)) return void Object.assign(standing, { id: event.id, at: event.at })
         const entry = { tool, account: label(account), id: event.id, at: event.at, signedOut: false }
         // Kept only once the notice is out: after a failed post the next rejection posts it.
-        await post(project, 'sign-in', signInText(entry), event.at)
+        await post(project, 'sign-in', signInText(entry), event.at, { accounts: true })
         rejected.set(key, entry)
         if (services.accounts) await signedInAgain(entry)
       } else if (event.kind === 'previews' && data.failed) {

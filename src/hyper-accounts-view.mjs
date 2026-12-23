@@ -1,14 +1,30 @@
+import { startSignIn } from './account-sign-in.mjs'
+import { addAccount, removeAccount } from './accounts.mjs'
 import { accountIdentity, accountSignIn, agentCatalog } from './agent-catalog.mjs'
+import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { accountUsage } from './hyper-lobby.mjs'
 import { accountKey, usageShare } from './provider-limits.mjs'
+
+const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
+// The registry and the relay say why they refuse, and the owner reads it.
+function refused(error) {
+  if (!(error instanceof SkillPackageError)) throw error
+  throw refusal(error.details.some(({ code }) => code === 'sign-in-running') ? 409 : 400, error.message)
+}
 
 export function create(context) {
   const { root, env, clock = Date.now, deps = {} } = context
   const catalog = deps.agentCatalog ?? agentCatalog
   const identity = deps.accountIdentity ?? accountIdentity
   const signIn = deps.accountSignIn ?? accountSignIn
+  const relayOf = deps.startSignIn ?? startSignIn
+  // Sign-in relays by id. An ended one keeps its state and position, never a line.
+  const sessions = new Map()
+  const sessionOf = id => sessions.get(id) ?? (() => { throw refusal(404, 'There is no such sign-in.') })()
+  const running = (tool, label) => [...sessions.values()].filter(session => session.relay && (!tool || (session.tool === tool && session.label === label)))
+  const cancel = list => Promise.all(list.map(({ relay }) => relay.cancel()))
   // Checks what a session announced and returns the project as an event names it.
   async function checked(what, { tool, project }, labels) {
     const refuse = () => { throw Object.assign(new Error(`Invalid ${what}.`), { statusCode: 400 }) }
@@ -19,6 +35,46 @@ export function create(context) {
     return room ? { id: room.id, name: room.name } : refuse()
   }
   return {
+    async add({ tool, label } = {}) {
+      await addAccount(tool, label).catch(refused)
+      context.journal.append('system', 'accounts', { added: { tool, label } })
+      return { tool, label }
+    },
+    async remove({ tool, label } = {}) {
+      await removeAccount(tool, label).catch(refused)
+      await cancel(running(tool, label))
+      context.journal.append('system', 'accounts', { removed: { tool, label } })
+      return { tool, label, profileKept: true }
+    },
+    startSignIn({ tool, label }) {
+      let relay
+      try { relay = relayOf({ tool, label }, { probe: (tool, label) => signIn(tool, label, { env, cwd: root }) }) }
+      catch (error) { refused(error) }
+      for (const [id, old] of sessions) if (!old.relay && old.tool === tool && old.label === label) sessions.delete(id)
+      const session = { tool, label, relay }
+      sessions.set(relay.id, session)
+      relay.done.then(state => {
+        session.ended = { next: relay.read().next, state }
+        session.relay = null
+        if (state === 'signed-in') context.journal.append('system', 'accounts', { signedIn: { tool, account: label } })
+      }).catch(error => process.emitWarning(`A finished sign-in was not recorded: ${error.message}`))
+      return { id: relay.id }
+    },
+    readSignIn(id, after) {
+      const session = sessionOf(id)
+      const { lines, next, state } = session.relay?.read(after) ?? session.ended
+      return { lines: state === 'running' ? lines : [], next, state }
+    },
+    writeSignIn(id, { text } = {}) {
+      const { relay } = sessionOf(id)
+      if (typeof text !== 'string') throw refusal(400, 'Send one line of text.')
+      if (!relay) throw refusal(409, 'This sign-in has ended.')
+      try { relay.write(text) } catch (error) { refused(error) }
+    },
+    async cancelSignIn(id) {
+      await sessionOf(id).relay?.cancel()
+    },
+    async dispose() { await cancel(running()) },
     async switched({ tool, from, to, project, pid } = {}) {
       const room = await checked('account switch', { tool, project }, [from, to])
       context.journal.append('system', 'accounts', { switch: { tool, from, to, project: room } })
@@ -52,6 +108,12 @@ export function create(context) {
 
 export const routes = (_context, service) => [
   { ...CONTRACT.routes.accounts, handler: () => service.list() },
+  { ...CONTRACT.routes.addAccount, handler: ({ body }) => service.add(body ?? {}) },
+  { ...CONTRACT.routes.removeAccount, handler: ({ params }) => service.remove(params) },
+  { ...CONTRACT.routes.signIn, handler: ({ params }) => service.startSignIn(params) },
+  { ...CONTRACT.routes.signInState, handler: ({ params, query }) => service.readSignIn(params.id, Math.max(0, Number(query.get('after')) || 0)) },
+  { ...CONTRACT.routes.signInInput, handler: ({ params, body }) => service.writeSignIn(params.id, body ?? {}) },
+  { ...CONTRACT.routes.signInCancel, handler: ({ params }) => service.cancelSignIn(params.id) },
   // Takes {tool, from, to, project} for a switch or {signIn: {tool, account, project}} for a rejected sign-in
   // or {signedIn: {tool, account, startedAt, project}} for a session that worked.
   { method: 'POST', path: CONTRACT.localRoutes.accounts, local: true, handler: ({ body }) =>
