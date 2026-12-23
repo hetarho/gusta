@@ -26,7 +26,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 16 | 16 | - | 0 |
-| HYPER | 7 | 7 | - | 0 |
+| HYPER | 8 | 8 | - | 1 |
 
 ## review
 | id | st |
@@ -47,6 +47,9 @@ gusta-registered: true
 | T110 | Owner theme: size tokens in the catalog, changed within a stated range | HYPER ARCH | T107 | todo |
 | T112 | Web client: a lobby notice with an update button, and the upgrade's progress and result | HYPER | T113 T107 | todo |
 | T114 | Web client: components take their text and control sizes from the tokens, and a check keeps it so | HYPER | T107 | todo |
+| T115 | Lobby: a control route starts a new conversation without a model call and keeps the earlier one | HYPER ARCH | T113 | todo |
+| T116 | Web client: a new-conversation icon in the lobby's header, asked once in a sheet | HYPER | T115 T109 T112 T114 | todo |
+| T117 | Web client: an account's sign-in state is told apart by colour, weight and shape | HYPER ARCH | T109 T110 T114 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,4 +64,4 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T106 T107
-- gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains)
+- gusta-implement-task T104 (then T105; T106, T107 → T108 → T109, T110, T114, T111 → T113 → T112 are independent chains; T115 after T113, T116 after T115 T109 T112 T114, T117 after T109 T110 T114)
