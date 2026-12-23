@@ -105,6 +105,7 @@ gusta-kind: sessions
 | T061 | work | gusta-session-start-owncloud-41739e1e | 064cb609f101 | 2026-12-23T04:14Z |
 
 ## log
+- 261223 fix hyper server test: inject the account identity probe, check services by name, refresh the client fixture
 - 261223 T061 integrated
 - 261223 T059 integrated
 - 261223 T079 integrated
@@ -124,4 +125,3 @@ gusta-kind: sessions
 - 261223 T081 done
 - 261223 T076 done
 - 261223 T066 done
-- 261223 T055 done
