@@ -14,6 +14,7 @@ import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provide
 import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
+import { createJournal } from '../src/hyper-journal.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
@@ -29,7 +30,7 @@ async function lobby(t, deps = {}) {
   await mkdir(root)
   const frames = []
   const context = { root, env: process.env, services: {}, deps: { readSetup: async () => setup, ...deps },
-    journal: { append: (stream, kind, data) => frames.push({ stream, kind, data }) } }
+    journal: { append: (stream, kind, data) => frames.push({ stream, kind, data }), since: () => frames } }
   t.after(async () => {
     for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
     await rm(temporary, { recursive: true, force: true })
@@ -396,7 +397,7 @@ test('lobby uses the newest project observation and an unobserved tool stays eli
     }))
   }
   const service = create({
-    root, clock: () => now, journal: { append() {} }, services: { projects: { list: async () => projects } },
+    root, clock: () => now, journal: { append() {}, since: () => [] }, services: { projects: { list: async () => projects } },
     deps: { limitsRuntime: async root => root, readSetup: async () => setup,
       editorChat: async ({ provider }) => { opened.push(provider); return { async receive() {}, dispose() {} } } },
   })
@@ -414,7 +415,7 @@ test('lobby starts a fresh native session with saved history when its account sw
   const answered = () => new Promise(resolve => { answer = resolve })
   const service = create({
     root, env,
-    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) } },
+    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) }, since: () => [] },
     services: { projects: { list: async () => [{ root }] } },
     deps: {
       limitsRuntime: async () => root,
@@ -462,7 +463,7 @@ if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
   let answer
   const context = {
     root, env, services: { projects: { list: async () => [{ root: project }] } },
-    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) } },
+    journal: { append(stream, kind, data) { if (data.type === 'answer') answer(data) }, since: () => [] },
     deps: {
       limitsRuntime: async directory => directory,
       agentCatalog: async () => buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
@@ -494,7 +495,7 @@ function accountTurn(t, kind, { root, env, directory }, agentCatalog) {
   let answer
   const service = create({
     root, env,
-    journal: { append(stream, event, data) { if (data.type === 'answer' || data.type === 'fatal') answer(data) } },
+    journal: { append(stream, event, data) { if (data.type === 'answer' || data.type === 'fatal') answer(data) }, since: () => [] },
     deps: { readSetup: async () => setup, agentCatalog },
   })
   t.after(() => service.dispose())
@@ -613,3 +614,77 @@ else if (fs.readFileSync(${JSON.stringify(state)}, 'utf8') === 'expired') {
     assert.equal(await turn(), 'default')
   })
 }
+
+// A server that starts on the frames an earlier one left in the lobby's stream.
+async function restarted(t, left, editorChat) {
+  const { root } = await lobby(t)
+  const journal = createJournal({ dir: path.join(root, 'events') })
+  for (const frame of left) journal.append('lobby', 'frame', frame)
+  const start = () => {
+    const service = create({ root, env: process.env, journal, services: {}, deps: { readSetup: async () => setup, editorChat } })
+    t.after(() => service.dispose())
+    return service
+  }
+  return { start, frames: () => journal.since(0, ['lobby']).map(({ data }) => data) }
+}
+
+test('a lobby turn a stop cut ends once at the next start, says why, and the next message is a new turn', async t => {
+  const engine = fakeEngine()
+  const left = [{ type: 'start', text: 'one' }, { type: 'answer', text: 'done', error: false }, { type: 'start', text: 'two' }, { type: 'progress', text: 'Half' }]
+  const { start, frames } = await restarted(t, left, engine.editorChat)
+  start()
+  const cut = { type: 'answer', error: true, cut: true, text: 'This turn was cut because the server restarted. Send a message to go on.' }
+  assert.deepEqual(frames(), [...left, cut])
+  const service = start()
+  assert.deepEqual(frames(), [...left, cut])
+  assert.equal(engine.opened.length, 0, 'no engine opens for it')
+  await service.receive({ type: 'send', text: 'three' })
+  assert.deepEqual(frames().at(-1), { type: 'start', text: 'three' })
+  assert.ok(service.turn())
+  await setUiLanguage('ko')
+  start()
+  assert.match(frames().at(-1).text, /서버가 재시작되어/)
+})
+
+test('the web client ends a cut turn and shows its text', { skip: !process.features.typescript }, async t => {
+  const { start, frames } = await restarted(t, [{ type: 'start', text: 'one', speaker: 'claude' }, { type: 'progress', text: 'Half' }])
+  const { reduceConversation } = await import('../hyper/src/chat/reduce.ts')
+  const shown = () => frames().reduce((state, frame) => reduceConversation(state, frame), { messages: [], active: false, partial: '' })
+  assert.equal(shown().active, true)
+  start()
+  const { active, turn, partial, error } = shown()
+  assert.deepEqual([active, turn, partial, error], [false, undefined, '', frames().at(-1).text])
+})
+
+test('a lobby stream without an open turn gets no frame at a start', async t => {
+  for (const left of [[], [{ type: 'ready' }], [{ type: 'start', text: 'one' }, { type: 'answer', text: 'done' }, { type: 'progress', text: 'late' }], [{ type: 'start', text: 'one' }, { type: 'fatal', text: 'gone' }]]) {
+    const { start, frames } = await restarted(t, left)
+    start()
+    assert.deepEqual(frames(), left)
+  }
+})
+
+test('stopping the lobby ends the agent of its turn, also one that ignores the signal', { skip: process.platform === 'win32', timeout: 20000 }, async t => {
+  const { root, frames, start } = await lobby(t)
+  const bin = path.join(root, 'bin'), started = path.join(root, 'pid')
+  await mkdir(bin)
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+process.on('SIGTERM', () => {})
+require('node:fs').writeFileSync(${JSON.stringify(started)}, String(process.pid))
+setInterval(() => {}, 1000)
+`, { mode: 0o755 })
+  const { service, post } = start({ ...process.env, PATH: bin + path.delimiter + process.env.PATH })
+  await post({ type: 'send', text: 'hello' })
+  let pid
+  for (let n = 0; !pid; n++) {
+    assert.ok(n < 400, `no agent: ${JSON.stringify(frames)}`)
+    await delay(25)
+    pid = Number(await readFile(started, 'utf8').catch(() => 0))
+  }
+  process.kill(pid, 0)
+  await service.dispose()
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+  assert.notEqual(frames.at(-1).data.type, 'answer', 'the stopped server writes no end')
+  start()
+  assert.equal(frames.at(-1).data.cut, true)
+})

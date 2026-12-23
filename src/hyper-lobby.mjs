@@ -12,11 +12,14 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
+import { closeCutTurns, openFrames } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const STREAM = 'lobby'
+// How long a stop waits for the agent of an open turn to end. The engine kills it after 1.5 seconds.
+const STOP_MS = 5000
 // A nested session refuses to open. GUSTA_HYPER marks a project's room, which the lobby is not.
 const NOT_INHERITED = ['GUSTA_ORCHESTRATOR', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', 'GUSTA_HYPER']
 const CLIENT_FRAMES = ['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'withdraw', 'language', 'setup', 'saveSetup', 'models']
@@ -75,6 +78,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let conversation = storedChoice()
   // What the engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
+  const frames = openFrames()
+  closeCutTurns(journal, stream => stream === STREAM)
 
   // A missing or damaged file only loses the choice.
   function storedChoice() {
@@ -179,7 +184,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     emit({ type: 'fatal', text: error.message.slice(0, 1000) })
     throw error
   })
-  const forward = (chat, frame) => chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
+  function forward(chat, frame) {
+    const done = chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
+    frames.add(done)
+    return done
+  }
 
   return {
     // Resolves when the engine has taken the frame. The turn it starts reports through the journal.
@@ -237,9 +246,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       emit(lastReady)
       emit({ type: 'history', messages: [] })
     },
-    dispose() {
+    async dispose() {
       disposed = true
       engine?.dispose()
+      await frames.ended(STOP_MS)
     },
   }
 }

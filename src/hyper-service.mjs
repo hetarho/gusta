@@ -22,6 +22,10 @@ export async function selectedVersion(env, read = readlink) {
   return version !== '..' && rest.length ? { version, executable } : null
 }
 
+// prod alone runs turns. `mixed` signals the server first, which ends them itself, and then kills what is left of the
+// lobby's, also after a server that was killed. Project sessions and the work they start are in units of their own
+// (src/hyper-launch.mjs) and go on (HYPER-9). The limit bounds a stop that a process of another user holds up.
+const STOPPING = { prod: 'KillMode=mixed\nTimeoutStopSec=30\n' }
 // Both instances use the same unit format. Only prod is enabled across reboots.
 export async function writeHyperUnit({ name, root, home, env, PATH, executable, instance = 'prod', fs = { mkdir, writeFile } }) {
   if (/[\r\n]/.test(root)) throw new Error('The root folder cannot contain a newline.')
@@ -31,7 +35,7 @@ export async function writeHyperUnit({ name, root, home, env, PATH, executable, 
   const description = instance === 'dev' ? 'GUSTA hyper dev control plane' : instance === 'watcher' ? 'GUSTA hyper promotion recovery' : 'GUSTA hyper orchestrator'
   const args = instance === 'dev' ? ' hyper serve --instance dev' : instance === 'watcher' ? ' hyper owner _watch' : ' hyper serve'
   const type = instance === 'watcher' ? 'Type=oneshot\n' : ''
-  const contents = `[Unit]\nDescription=${description}\n\n[Service]\n${type}WorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(executable)}${args}\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
+  const contents = `[Unit]\nDescription=${description}\n\n[Service]\n${type}WorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(executable)}${args}\nRestart=on-failure\n${STOPPING[instance] ?? 'KillMode=process\n'}\n[Install]\nWantedBy=default.target\n`
   await fs.mkdir(dir, { recursive: true })
   await fs.writeFile(path.join(dir, name), contents)
 }
