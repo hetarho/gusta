@@ -38,7 +38,6 @@ gusta-kind: sessions
 - 261223 decided HYPER-15 T051: 금색 버튼 위 글자색·강조색·경고색 → 버튼 글자는 사이트 --ink #23160e(금색 위 10.24:1), 강조는 사이트 --gold #e0c283, 경고는 사이트에 없어 기존 #ffc3ad 유지. 글자 대비는 4.5:1 이상이고 비활성 버튼 라벨만 예외 (alt: VS Code Chat 강조색 #e7c68a | 경고를 금색 계열로)
 - 261223 decided HYPER-15: 밝은 테마 → 넣지 않는다. 클라이언트는 dark 전용으로 둔다 (alt: 밝은 테마 추가)
 - 261223 decided HYPER-15 HYPER-16 T051: 바탕·선 토큰 배치와 검사 범위 → 앱 바탕 --wall #2e231c, 페이지·메시지 바탕 --base #140e0a, 채움은 새 토큰 raised(--wall-lit #3b2e25)로 선(--rule)과 분리. 설치 화면·브라우저 바 색은 manifest·index.html에 복사하고 spec이 토큰과 같은지만 본다. 팔레트 값 자체는 테스트로 고정하지 않는다 — 소유자가 바꿀 수 있어야 한다 (alt: 앱 바탕 --wall-deep #1d1510 | 빌드 때 토큰에서 manifest 색 생성 | 사이트 CSS와 같은지 검사)
-- 261223 parked HYPER-16: 소유자가 자기 서버에서 gusta로 모양을 바꾸는 경로가 아직 없다: npm 패키지는 빌드된 hyper/dist만 싣고 서버는 그 폴더만 제공하며, 패키지를 갱신하면 덮어쓴다. 제안: 서버 루트의 소유자 모양 파일(토큰 CSS 변수 덮어쓰기)을 제어 평면이 함께 제공하고 gusta가 그 파일을 쓴다 — 빌드 없이 바뀌고 갱신 뒤에도 남는다. 대안: GUSTA 저장소를 프로젝트로 추가해 클라이언트를 다시 빌드·교체. 정하려면 /gusta sketch로 HYPER를 개정한다
 - 261223 parked ARCH-18 HYPER-6 T099: ARCH-18의 '프로젝트 세션은 권한 요청으로만 서버에 닿는다'가 HYPER-6(프로젝트 조정자가 미리보기를 시작)·HYPER-4와 ARCH-16(세션의 계정 전환·로그인 거절 알림)과 맞지 않는다. 지금은 세션이 둘 다 서버 전체 로컬 토큰으로 알리는데 프로젝트 사용자는 그 토큰을 읽을 수 없다. T099는 '프로젝트 채널이 권한 요청·자기 미리보기·자기 계정 이벤트만 연다'로 읽고 써 두었고 확인 전에는 시작하지 않는다(T073이 T099를 기다린다). 추천 문구: A project session reaches the server only through its project channel: its rights request, its previews and its account events (alt: 미리보기·계정 변화를 서버가 세션 밖에서 관찰한다). 이 읽기가 맞으면 이 줄을 해소하고, 다르면 /gusta sketch로 ARCH-18을 개정한다
 - 261223 parked ARCH-18: ARCH-18의 '두 번째 사용자는 다른 프로젝트 폴더를 읽고 쓸 수 없다'는 프로젝트 사용자 하나로는 지킬 수 없다: 모든 프로젝트 clone을 같은 Unix 사용자가 갖는다. T066(탐색)이 프로젝트별 사용자와 세션별 마운트 격리를 재서 기록한다. T073은 이 부분을 빼고 만들었고 결과에 프로젝트 세션이 아직 닿는 범위를 적는다. 추천: 프로젝트마다 사용자 하나 (alt: 세션별 마운트 네임스페이스 / 문장을 서비스 사용자 파일과 소유자 폴더로 좁힌다). T066 기록을 본 뒤 /gusta sketch로 정한다
 - 261223 parked ARCH-18 HYPER-7: ARCH-18의 '계정 프로필 폴더 말고는 두 사용자가 공유하지 않는다'와 HYPER-7(소유자의 Git 자격으로 clone)·프로젝트 세션의 브랜치 push가 맞지 않는다: 프로젝트 사용자에게 Git 호스트 자격이 없어 세션이 push하지 못한다. T066 질문 4가 선택지를 기록하고 T073은 이 부분을 뺐다. 추천: 프로젝트 사용자용 Git 호스트 자격을 첫 실행의 소유자 전용 단계로 더한다 (alt: 서비스 사용자의 자격을 공유 / push를 서버가 대신한다). 보안 정책이라 고르지 않았다. /gusta sketch로 ARCH-18을 개정한다
@@ -54,6 +53,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-18 T075: 프로젝트 사용자의 컨테이너 런타임 → rootless Docker (alt: Podman). 이유: 프로젝트가 docker 명령과 compose 파일을 그대로 쓴다. T066 기록이 런처로 시작한 세션에서 닿지 않는다고 재면 그 기록의 런타임으로 바꾼다
 
 ## log
+- 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
 - 261223 ideation hyper-own-cloud converted
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
 - 261223 gusta-create-task ARCH HYPER start
@@ -73,4 +73,3 @@ gusta-kind: sessions
 - 261222 T043 T044 integrated
 - 261222 T032 T033 integrated
 - 261222 T038 T039 integrated
-- 261222 T036 T037 integrated
