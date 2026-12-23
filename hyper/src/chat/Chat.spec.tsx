@@ -375,15 +375,16 @@ it('keeps the photo icon and the send button of the one input box in place in ev
     const field = box.querySelector('textarea')!;
     expect(box.querySelector('label')).toBeNull();
     expect([field.rows, field.placeholder, field.getAttribute('aria-label')]).toEqual([1, 'Message', 'Message']);
-    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(2);
+    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(3);
+    expect(app.host.querySelector('.voice-bar')).toBeNull();
 
-    expect(tools(app.host)).toEqual(['Attach photos', 'Send']);
+    expect(tools(app.host)).toEqual(['Attach photos', 'Voice mode', 'Send']);
     expect(app.button('Send')!.disabled).toBe(true);
     await app.type('#draft', 'Hello');
-    expect(tools(app.host)).toEqual(['Attach photos', 'Send']);
+    expect(tools(app.host)).toEqual(['Attach photos', 'Voice mode', 'Send']);
     expect(app.button('Send')!.disabled).toBe(false);
     await app.frame({ type: 'start', text: 'Hello' });
-    expect(tools(app.host)).toEqual(['Attach photos', 'Stop']);
+    expect(tools(app.host)).toEqual(['Attach photos', 'Voice mode', 'Stop']);
     expect(app.button('Stop')!.disabled).toBe(false);
   } finally {
     await app.unmount();

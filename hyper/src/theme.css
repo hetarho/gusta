@@ -141,6 +141,11 @@
   .tool-send { @apply bg-accent text-on-accent hover:bg-accent; }
   .tool-status { @apply min-w-0 flex-1 truncate text-small text-muted; }
   .icon { @apply size-(--size-icon); }
+  .tool[aria-pressed="true"] { @apply bg-raised inset-ring inset-ring-accent; }
+  /* One line between the tools. A button while pressing it does something, with its focus ring inside the clip. */
+  .voice-status { @apply block w-full truncate px-1 text-center; }
+  button.voice-status { @apply rounded-full text-accent hover:bg-raised; outline-offset: -2px; }
+  .voice-live::before { content: "●"; @apply mr-1 text-warning; }
 }
 
 @layer components {
@@ -196,9 +201,4 @@
   .sheet label, .sheet textarea { @apply block w-full; }
   .sheet fieldset legend { @apply mb-1 text-muted; }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
-  .voice-bar { @apply flex flex-wrap items-center gap-2 px-3 pb-3 text-small; }
-  .voice-bar button { @apply rounded-lg border border-edge px-3 text-accent hover:bg-raised disabled:opacity-45; }
-  .voice-bar button[aria-pressed="true"], .voice-bar .voice-speaking { @apply border-accent bg-raised; }
-  .voice-bar span { @apply text-muted; }
-  .voice-bar .voice-live::before { content: "●"; @apply mr-1 text-warning; }
 }

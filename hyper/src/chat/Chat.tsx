@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { isSendBlocked, type createStore, type State, type View } from '../app/store';
 import type { Room } from '../api/transport';
@@ -8,7 +8,7 @@ import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
 import { RightsCards } from '../features/rights/RightsCards';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
-import { VoiceBar } from '../features/voice/VoiceBar';
+import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
 import { t } from '../i18n/strings';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
@@ -56,12 +56,14 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     lang,
     // Nothing spoken joins a message being posted or goes behind a run.
     open: !state.sending && !locked,
-    // The settings sheet lies over the whole conversation.
-    covered: Boolean(sheet),
+    // The settings sheet lies over the whole conversation, and a run takes the input box with the indicator away.
+    covered: Boolean(sheet) || locked,
     draft: () => store.getState().drafts[view.stream] ?? '',
     edit: fill,
     send: () => store.send(view),
   }, conversation);
+  const voiceStatusId = useId();
+  const voiceUnavailable = !secure ? 'voiceNeedsHttps' : speech ? undefined : 'voiceUnsupported';
   return (
     <>
       {children}
@@ -114,9 +116,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           images={state.attachments[view.stream] ?? []} preparing={Boolean(state.preparing[view.stream])}
           issue={state.imageIssues[view.stream]}
           addImages={(files) => void store.addImages(view.stream, files)}
-          removeImage={(index) => store.removeImage(view.stream, index)} />}
-        <VoiceBar lang={lang} {...voice}
-          unavailable={!secure ? 'voiceNeedsHttps' : speech ? undefined : 'voiceUnsupported'} />
+          removeImage={(index) => store.removeImage(view.stream, index)}
+          tools={<VoiceToggle lang={lang} {...voice} unavailable={voiceUnavailable} statusId={voiceStatusId} />}
+          status={<VoiceStatus lang={lang} {...voice} unavailable={voiceUnavailable} id={voiceStatusId} />} />}
       </motion.div>
       {sheet && <SettingSheet lang={lang} sheet={sheet} edit={store.editSheet}
         save={() => void store.saveSheet()} close={store.closeSheet} />}
