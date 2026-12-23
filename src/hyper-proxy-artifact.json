@@ -2,7 +2,7 @@
   "caddy": "v2.11.9",
   "module": "github.com/caddy-dns/cloudflare",
   "moduleVersion": "v0.2.4",
-  "go": "1.26.0",
+  "go": "1.26.12",
   "release": "preview-proxy-1",
   "base": "https://github.com/hetarho/gusta/releases/download",
   "assets": {
