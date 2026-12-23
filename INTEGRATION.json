@@ -270,11 +270,12 @@
       "branch": "gusta-session-start-notiui-baf50e2b",
       "head": "085721906f9e15543af721ef23c0be3d7f0bc65c",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T18:13:10.474Z",
+      "status": "paused",
+      "at": "2026-12-23T18:13:12.412Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "2365c0816c662203714aafec2826788f7d75da35"
+      "landed": "2365c0816c662203714aafec2826788f7d75da35",
+      "reason": "session-ended"
     }
   },
   "gate": null,
