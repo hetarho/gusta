@@ -17,7 +17,7 @@
     { "name": "rooms", "fields": ["id", "name", "state", "status"] }
   ],
   "linkTargets": ["lobby", "room:<id>", "screen:<id>", "accounts", "settings"],
-  "limits": { "maxParts": 200, "maxBytes": 65536, "maxDepth": 12, "requestChars": 1000 },
+  "limits": { "maxParts": 200, "maxBytes": 65536, "maxDepth": 12, "requestChars": 1000, "maxDrawn": 2000 },
   "themeTokens": [
     { "name": "color-canvas", "type": "color", "default": "#140e0a" },
     { "name": "color-panel", "type": "color", "default": "#2e231c" },

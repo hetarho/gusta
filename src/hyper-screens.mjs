@@ -18,8 +18,15 @@ const MIN_CONTRAST = 4.5
 const BUILT_IN = ['pair', 'home', 'lobby', 'room', 'accounts', 'settings']
 const KEBAB = '[a-z0-9]+(?:-[a-z0-9]+)*'
 const BINDINGS = '{"path"}, {"source", "path"} or, inside a list, {"item"}'
+/**
+ * Where a part is drawn. `items` holds every value {"item"} can stand for, null outside a list. `copies` is how often
+ * that whole set is drawn again, by lists further out that do not decide the items.
+ * @typedef {{items: any[] | null | typeof UNKNOWN, copies: number}} Scope
+ */
 // The list around a part could not be read, or the part is in no tree: its item values cannot be checked.
 const UNKNOWN = Symbol('unknown items')
+const NOWHERE = { items: UNKNOWN, copies: 0 }
+const timesDrawn = ({ items, copies }) => Array.isArray(items) ? copies * items.length : copies
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isText = value => typeof value === 'string' && value.trim() !== ''
@@ -127,7 +134,7 @@ function checkActions(actions, { add, fields, limits }) {
   }
 }
 
-// Every part is used in exactly one place. A shared part would let a small file draw without bound.
+// Every part is used in exactly one place, so walking the tree takes no longer than the file is large.
 function checkTree(parts, { add, checkPart, limits }) {
   const byId = new Map()
   parts.forEach((part, index) => {
@@ -136,34 +143,36 @@ function checkTree(parts, { add, checkPart, limits }) {
     else if (!isText(part.id)) add('id', part.id, `${where}/id`, 'an id')
     else if (byId.has(part.id)) add('id', part.id, `${where}/id`, 'an id no other part has')
     else { byId.set(part.id, { part, where }); return }
-    if (isObject(part)) checkPart(part, where, UNKNOWN)
+    if (isObject(part)) checkPart(part, where, NOWHERE)
   })
 
   const used = new Set(), above = new Set()
-  const visit = (id, depth, items) => {
+  let drawn = 0
+  const visit = (id, depth, scope) => {
     const { part, where } = byId.get(id)
     used.add(id)
     above.add(id)
+    drawn += timesDrawn(scope)
     if (depth === limits.maxDepth + 1) add('limit', 'maxDepth', where, `at most ${limits.maxDepth} levels`)
-    for (const child of checkPart(part, where, items)) {
+    for (const child of checkPart(part, where, scope)) {
       if (!byId.has(child.id)) add('child', child.id, child.where, 'the id of a part in this definition')
       else if (above.has(child.id)) add('cycle', child.id, child.where, 'a part that does not contain this one')
       else if (used.has(child.id)) add('child', child.id, child.where, 'a part that is used in one place only')
-      else visit(child.id, depth + 1, child.items)
+      else visit(child.id, depth + 1, child.scope)
     }
     above.delete(id)
   }
-  if (byId.has('root')) visit('root', 1, null)
+  if (byId.has('root')) visit('root', 1, { items: null, copies: 1 })
   else add('part', 'root', '/parts', 'one part with the id root')
   for (const [id, { part, where }] of byId) {
     if (used.has(id)) continue
     add('unreachable', id, where, 'a part that is reached from root')
-    checkPart(part, where, UNKNOWN)
+    checkPart(part, where, NOWHERE)
   }
+  if (drawn > limits.maxDrawn) add('limit', 'maxDrawn', '/parts', `at most ${limits.maxDrawn} parts drawn once every list is expanded`)
 }
 
-// Returns checkPart(part, where, items) → the children it names. `items` holds every value {"item"} can stand for:
-// null outside a list. A source is stood for by one row with its fields.
+// Returns checkPart(part, where, scope) → the children it names. A source is stood for by one row with its fields.
 function partChecker({ catalog, data, actions, add, fields }) {
   const targets = catalog.linkTargets.map(target => new RegExp(`^${target.replace('<id>', KEBAB)}$`))
 
@@ -194,16 +203,18 @@ function partChecker({ catalog, data, actions, add, fields }) {
       ? { fault: ['path', binding.path, `${where}/path`, `"" for the whole list, or /<number>/<field> with a field of: ${source.fields.join(', ')}`] }
       : { values: [value] }
   }
-  // What {"item"} stands for under a list. The items property reports its own faults.
-  const listItems = (binding, items) => {
-    const { values } = isObject(binding) ? resolve(binding, '', items) : {}
-    return values?.every(Array.isArray) ? values.flat() : UNKNOWN
+  // The scope under a list. The items property reports its own faults.
+  const listScope = (binding, scope) => {
+    const { values } = isObject(binding) ? resolve(binding, '', scope.items) : {}
+    if (!values?.every(Array.isArray)) return NOWHERE
+    // An {"item"} list draws each outer item's own array. Any other list is drawn whole for every outer item.
+    return { items: values.flat(), copies: Object.hasOwn(binding, 'item') ? scope.copies : timesDrawn(scope) }
   }
 
   const drawable = value => typeof value === 'string' || Number.isFinite(value)
   // Each returns the children the property names, if any.
   const CHECKS = {
-    value(value, where, { items }) {
+    value(value, where, { scope: { items } }) {
       if (drawable(value)) return
       if (!isObject(value)) return add('value', value, where, `a text, a number, ${BINDINGS}`)
       const { values, fault } = resolve(value, where, items)
@@ -213,12 +224,12 @@ function partChecker({ catalog, data, actions, add, fields }) {
     choice(value, where, { rule }) {
       if (!rule.values.includes(value)) add('value', value, where, `one of: ${rule.values.join(', ')}`)
     },
-    children(value, where, { items }) {
+    children(value, where, { scope }) {
       if (!Array.isArray(value)) return add('value', value, where, 'a list of part ids')
-      return value.map((id, index) => ({ id, where: `${where}/${index}`, items }))
+      return value.map((id, index) => ({ id, where: `${where}/${index}`, scope }))
     },
-    child: (id, where, { part, items }) => [{ id, where, items: listItems(part.items, items) }],
-    items(value, where, { items }) {
+    child: (id, where, { part, scope }) => [{ id, where, scope: listScope(part.items, scope) }],
+    items(value, where, { scope: { items } }) {
       if (!isObject(value)) return add('value', value, where, BINDINGS)
       const { values, fault } = resolve(value, where, items)
       if (fault) add(...fault)
@@ -232,7 +243,7 @@ function partChecker({ catalog, data, actions, add, fields }) {
     },
   }
 
-  return function checkPart(part, where, items) {
+  return function checkPart(part, where, scope) {
     if (typeof part.part !== 'string' || !Object.hasOwn(catalog.parts, part.part)) {
       add('part', part.part, `${where}/part`, `one of: ${Object.keys(catalog.parts).join(', ')}`)
       return []
@@ -242,7 +253,7 @@ function partChecker({ catalog, data, actions, add, fields }) {
     return Object.entries(rules).flatMap(([name, rule]) => {
       const at = where + segment(name)
       if (Object.hasOwn(part, name)) {
-        return CHECKS[rule.type](part[name], at, { rule, part, items }) ?? []
+        return CHECKS[rule.type](part[name], at, { rule, part, scope }) ?? []
       }
       if (rule.required) add('property', name, at, `${part.part} needs ${name}`)
       return []

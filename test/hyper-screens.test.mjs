@@ -70,6 +70,37 @@ test('what the catalog lacks is named with its place', () => {
   for (const value of [null, [], 'text', 1]) assert.equal(validateDefinition(value).ok, false)
 })
 
+test('the parts drawn are counted with every list expanded', () => {
+  // `lists` are nested, each around the next, and the innermost draws one text.
+  const nested = (data, ...lists) => definition => {
+    definition.data = data
+    definition.parts = [
+      ...lists.map((items, at) => ({ id: at ? `l${at}` : 'root', part: 'list', items, child: `l${at + 1}` })),
+      { id: `l${lists.length}`, part: 'text', text: 'x' },
+    ]
+  }
+  const over = ['limit', 'maxDrawn', '/parts']
+  const all = { path: '/all' }, rows = { path: '/rows' }, own = { item: '' }
+  const many = length => ({ all: Array(length).fill(0) })
+  refuses([
+    // The list itself is one part.
+    [nested(many(SCREEN.maxDrawn - 1), all)],
+    [nested(many(SCREEN.maxDrawn), all), over],
+    // 1 + 44 + 44 * 44 = 1981 and 1 + 45 + 45 * 45 = 2071.
+    [nested(many(44), all, all)],
+    [nested(many(45), all, all), over],
+    [nested(many(200), ...Array(8).fill(all)), over],
+    // Each row draws its own array: 1 + 2 + 1996 = 1999, not 2 * 1996.
+    [nested({ rows: [Array(1995).fill(0), [0]] }, rows, own)],
+    [nested({ rows: [Array(1997).fill(0), [0]] }, rows, own), over],
+    // Three times the same rows: 1 + 3 + 3 * 2 + 3 * 700 = 2110.
+    [nested({ all: [0, 0, 0], rows: [Array(699).fill(0), [0]] }, all, rows, own), over],
+    // Nothing is drawn inside an empty list, and a source counts as one row.
+    [nested({ all: [], rows: Array(5000).fill(0) }, all, rows)],
+    [nested(many(1997), { source: 'rooms', path: '' }, all)],
+  ])
+})
+
 test('a pointer is checked even when the list it reads is empty', () => {
   const empty = pointer => (definition, part) => { definition.data.groups = []; part('task').text = { item: pointer } }
   refuses([
@@ -119,7 +150,7 @@ test('the parts form one tree within the limits', () => {
     [definition => { definition.data.groups = Array(201).fill({ tasks: [] }) }],
     [definition => { definition.data.long = 'x'.repeat(SCREEN.maxBytes) }, ['limit', 'maxBytes', '']],
   ])
-  assert.deepEqual(SCREEN, { maxParts: 200, maxBytes: 65536, maxDepth: 12, requestChars: 1000 })
+  assert.deepEqual(SCREEN, { maxParts: 200, maxBytes: 65536, maxDepth: 12, requestChars: 1000, maxDrawn: 2000 })
   // Deeper than the call stack.
   assert.equal(validateDefinition({ ...screen(), data: JSON.parse('['.repeat(30000) + ']'.repeat(30000)) }).ok, false)
 })
