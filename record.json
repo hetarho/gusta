@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "tag": "bind443",
+  "branch": "gusta-session-start-bind443-f0a2dbfc",
+  "host": "srv2298706",
+  "report": "spec/reports/261223-bind443.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T122"
+  ],
+  "requiredVerificationTiers": true
+}
