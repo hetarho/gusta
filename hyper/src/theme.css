@@ -1,11 +1,17 @@
+/* The default look follows the default theme of the GUSTA site. Every colour and typeface is a token here. */
 @theme {
-  --color-canvas: #101114;
-  --color-panel: #181a1f;
-  --color-edge: #30333c;
-  --color-ink: #f1f2f6;
-  --color-muted: #a8afbe;
-  --color-accent: #a9b8ff;
+  --color-canvas: #140e0a;
+  --color-panel: #2e231c;
+  --color-raised: #3b2e25;
+  --color-edge: rgb(224 194 131 / 0.26);
+  --color-ink: #efe6d3;
+  --color-muted: #cdbea3;
+  --color-accent: #e0c283;
+  --color-on-accent: #23160e;
   --color-warning: #ffc3ad;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "D2Coding", monospace;
 }
 
 @layer base {
@@ -29,10 +35,10 @@
   .page-heading p { @apply mb-1 text-sm text-muted; }
   .room-list { @apply m-0 list-none space-y-1 px-3 pb-4; }
   .room-row {
-    @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-edge focus-visible:bg-edge;
+    @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-raised focus-visible:bg-raised;
   }
   .lobby-row { @apply mb-2 border border-edge; }
-  .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-edge text-sm font-semibold text-ink; }
+  .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-raised text-sm font-semibold text-ink; }
   .lobby-row .room-mark { @apply text-accent; }
   .room-text { @apply min-w-0 flex-1; }
   .room-text strong { @apply block truncate font-semibold; }
@@ -42,13 +48,13 @@
   .pair-panel { @apply m-auto w-full max-w-sm space-y-3 px-6 py-8; }
   .pair-panel form { @apply mt-6 flex flex-col gap-2; }
   .pair-panel > p, .composer label { @apply text-sm text-muted; }
-  .primary { @apply rounded-lg bg-accent px-4 font-semibold text-canvas disabled:opacity-45; }
+  .primary { @apply rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-45; }
   .banner { @apply border-b border-edge px-5 py-2 text-sm text-accent; }
   .error { @apply text-sm text-warning; }
   .error span { @apply block; }
   .conversation { @apply z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
   .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-edge px-3 py-2; }
-  .conversation-heading button { @apply w-11 rounded-lg text-3xl text-accent hover:bg-edge; }
+  .conversation-heading button { @apply w-11 rounded-lg text-3xl text-accent hover:bg-raised; }
   .conversation-heading h1 { @apply text-lg; }
   .conversation-heading p { @apply text-sm text-muted; }
   .composer { @apply mt-auto space-y-2 border-t border-edge p-3; }
@@ -63,12 +69,12 @@
   .message-list { @apply space-y-3 px-3 pt-3; }
   .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-3 py-2; overflow-wrap: anywhere; }
   .message { @apply space-y-2 bg-canvas; }
-  .owner-message { @apply ml-auto w-fit max-w-[90%] bg-edge; }
+  .owner-message { @apply ml-auto w-fit max-w-[90%] bg-raised; }
   .message p { white-space: pre-wrap; }
   .message pre { @apply overflow-x-auto rounded-lg bg-panel p-2; }
   .message ol, .chat-card ol { @apply list-decimal pl-5; }
   .message ul, .chat-card ul { @apply list-disc pl-5; }
-  .code-chip { @apply rounded bg-edge px-1 text-accent; }
+  .code-chip { @apply rounded bg-raised px-1 text-accent; }
   .chat-card { @apply mx-3 mt-3 space-y-1 text-sm; }
   .chat-card progress { @apply block w-full; }
   .chat-card [aria-current="step"] { @apply text-accent; }
@@ -87,7 +93,7 @@
 
 @layer components {
   .home-actions { @apply mt-3 flex gap-2; }
-  .home-actions button, .composer .attach { @apply rounded-lg border border-edge px-3 text-sm text-accent hover:bg-edge; }
+  .home-actions button, .composer .attach { @apply rounded-lg border border-edge px-3 text-sm text-accent hover:bg-raised; }
   .attachments { @apply flex flex-wrap gap-2; }
   .attachments li { @apply relative size-20; }
   .attachments img { @apply size-full rounded-lg border border-edge object-cover; }
@@ -96,7 +102,7 @@
   .chat-actions button[aria-pressed="true"] { @apply border-accent text-accent; }
   .preview-row { @apply space-y-1; }
   .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
-  .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center bg-black/60; }
+  .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center bg-scrim; }
   .sheet {
     @apply max-h-[90dvh] w-full max-w-[430px] space-y-3 overflow-y-auto rounded-t-2xl border border-edge bg-panel p-4 text-sm;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
@@ -108,8 +114,8 @@
   .sheet fieldset legend { @apply mb-1 text-muted; }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
   .voice-bar { @apply flex flex-wrap items-center gap-2 px-3 pb-3 text-sm; }
-  .voice-bar button { @apply rounded-lg border border-edge px-3 text-accent hover:bg-edge disabled:opacity-45; }
-  .voice-bar button[aria-pressed="true"], .voice-bar .voice-speaking { @apply border-accent bg-edge; }
+  .voice-bar button { @apply rounded-lg border border-edge px-3 text-accent hover:bg-raised disabled:opacity-45; }
+  .voice-bar button[aria-pressed="true"], .voice-bar .voice-speaking { @apply border-accent bg-raised; }
   .voice-bar span { @apply text-muted; }
   .voice-bar .voice-live::before { content: "●"; @apply mr-1 text-warning; }
 }
