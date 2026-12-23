@@ -4,16 +4,18 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { HYPER_USERS, asProjectUser, asServiceUser, ensureProfiles, ensureUsers, handToServiceUser, profilesProblem, projectAccess, run, servicePath, serveRefusal } from '../src/hyper-users.mjs'
+import { pathToFileURL } from 'node:url'
+import { HYPER_USERS, asProjectUser, asServiceUser, ensureProfiles, ensureUsers, handToServiceUser, profilesProblem, projectAccess, renewRuntime, run, servicePath, serveRefusal } from '../src/hyper-users.mjs'
 import { projectId } from '../src/hyper-contract.mjs'
+import { projectLauncher } from '../src/hyper-launch.mjs'
 
 const line = 'gusta ALL=(ALL) NOPASSWD:ALL'
 const no = (stderr = '', code = 1) => ({ code, stdout: '', stderr })
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
 
 // A machine that remembers what the commands changed. No command runs.
-function machine({ users = [], sudo = true, badSudoers = false, records = users, groups = 'gusta-work', projectId = 991, rules = 'User gusta-work is not allowed to run sudo on box.', broken = false, root = null, sudoers = null, paths = {}, copy = null, open = '', tools = true, unmapped = false, stranger = '', registry = null, unusable = '' } = {}) {
-  const state = { users: new Set(users), modes: {}, records: new Set(records), sudoers, linger: false, root, copy, tools, files: {}, removed: [], shared: false }
+function machine({ users = [], sudo = true, badSudoers = false, records = users, groups = 'gusta-work', projectId = 991, rules = 'User gusta-work is not allowed to run sudo on box.', broken = false, root = null, sudoers = null, paths = {}, copy = null, running = null, copyFails = '', open = '', tools = true, unmapped = false, stranger = '', registry = null, unusable = '' } = {}) {
+  const state = { users: new Set(users), modes: {}, records: new Set(records), sudoers, linger: false, root, copy, running, tools, files: {}, removed: [], shared: false }
   const commands = []
   const ids = { gusta: 990, 'gusta-work': projectId }
   // Owner id and raw mode of a path, undefined when it is missing.
@@ -25,6 +27,7 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (file === '/etc/gusta-hyper') return state.records.size ? '0 41ed' : undefined
     if (file.startsWith('/etc/gusta-hyper/')) return state.records.has(name) ? '0 81a4' : undefined
     if (file === '/opt/gusta-hyper') return state.copy ? '0 41ed' : undefined
+    if (file === '/opt/gusta-hyper-running') return state.running ? '0 41ed' : undefined
     if (file.startsWith('/var/lib/gusta-accounts')) return state.shared ? { 'gusta-accounts': '0 41ed', profiles: '990 41c0', work: '991 41c0' }[name] : undefined
     if (file === HYPER_USERS.root) return state.root ?? undefined
     return state.users.has(name) ? `${ids[name]} ${state.modes[file] ?? '41ed'}` : undefined
@@ -44,7 +47,8 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (args[3] === '/var/lib/gusta-accounts') { state.shareArgs = args; if (unmapped || stranger) return no(unmapped ? 'This server cannot map' : `${stranger} is not a sign-in file`); state.shared = true; state.unlinked = false; return ok() }
     if (args.at(-1)?.endsWith('/gusta/accounts')) return registry ? ok(JSON.stringify(registry)) : no()
     if (command === 'sh' && args.length === 2) { state.records.add(args[1].split('/').at(-1)); return ok() }
-    if (command === 'sh') { state.copy = args[6]; state.copyArgs = args; return ok() }
+    if (command === 'sh' && copyFails) return no(copyFails)
+    if (command === 'sh') { state[args[1].includes('/opt/gusta-hyper-running') ? 'running' : 'copy'] = args[6]; state.copyArgs = args; return ok() }
     const last = args.at(-1)
     if (command === 'id' && last === '-u') return ok(`${projectId}\n`)
     if (command === 'id') return ok(`${groups}\n`)
@@ -56,6 +60,7 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (command === 'find') return ok(open)
     if (command === 'cat' && last.startsWith('/etc/gusta-hyper/')) { const name = last.split('/').at(-1); return state.records.has(name) ? ok(`${ids[name]}\n`) : no() }
     if (command === 'cat' && last === '/opt/gusta-hyper/version') return state.copy ? ok(`${state.copy}\n`) : no()
+    if (command === 'cat' && last === '/opt/gusta-hyper-running/version') return state.running ? ok(`${state.running}\n`) : no()
     if (command === 'cat') return state.sudoers ? ok(state.sudoers) : no()
     if (command === 'visudo' && badSudoers) return no('syntax error near line 1')
     if (command === 'install' && last === HYPER_USERS.root) state.root = '990 41ed'
@@ -273,14 +278,77 @@ test('only the service user of a complete server reaches projects as the project
   assert.deepEqual(seen.at(-2), { argv: ['sudo', '-n', '-H', '-u', 'gusta-work', '--', 'kill', '-s', 'TERM', '--', '-7'], env })
 })
 
-test('a function that runs as the project user answers or fails as it does here', { skip: process.platform === 'win32' }, async () => {
-  const { call } = machine({ users: ['gusta', 'gusta-work'] })
-  const { invoke } = await projectAccess({ env: {}, uid: 990, platform: 'linux', call: (command, args, options) => {
-    const [program, ...rest] = args.slice(args.indexOf('--') + 1)
-    return program === process.execPath ? run(program, rest, options) : call(command, args)
-  } })
-  assert.equal(await invoke('./hyper-contract.mjs', 'projectId', '/'), projectId('/'))
-  await assert.rejects(invoke('./hyper-rooms.mjs', 'readReport', '/missing', 'a.md'), { statusCode: 404, message: 'There is no such report.' })
+// The project user of this machine can load the package only from `copy`, as when the package is in a private home.
+function closedPackage(copy) {
+  const { call } = machine({ users: ['gusta', 'gusta-work'] }), addresses = []
+  const source = pathToFileURL(path.resolve('src')).href
+  return { addresses, call: (command, args, options) => {
+    const [program, ...rest] = args.slice(args.indexOf('--') + 1), at = rest.findIndex(arg => arg.startsWith('file:'))
+    if (at < 0) return call(command, args)
+    addresses.push([program, rest[at]])
+    if (program !== `${copy}/bin/node` || !rest[at].startsWith(`file://${copy}/gusta/src/`)) return no('ERR_MODULE_NOT_FOUND')
+    rest[at] = rest[at].replace(`file://${copy}/gusta/src`, source)
+    return run(process.execPath, rest, options)
+  } }
+}
+const upgraded = '/home/gusta/.local/share/gusta/versions/0.2.0/node_modules/@haeram/gusta/'
+
+test('the project user loads a function from the root-owned copy, where it answers or fails as it does here', { skip: process.platform === 'win32' }, async () => {
+  for (const [from, copy] of [[upgraded, '/opt/gusta-hyper-running'], ['/opt/gusta-hyper/gusta/', '/opt/gusta-hyper']]) {
+    const { call, addresses } = closedPackage(copy)
+    const { invoke } = await projectAccess({ env: {}, uid: 990, platform: 'linux', from, call })
+    assert.equal(await invoke('./hyper-contract.mjs', 'projectId', '/'), projectId('/'))
+    await assert.rejects(invoke('./hyper-rooms.mjs', 'readReport', '/missing', 'a.md'), { statusCode: 404, message: 'There is no such report.' })
+    assert.deepEqual(addresses, ['hyper-contract', 'hyper-rooms'].map(name => [`${copy}/bin/node`, `file://${copy}/gusta/src/${name}.mjs`]))
+  }
+})
+
+test('project sessions find the programs of the copy first', async () => {
+  for (const [from, copy] of [[upgraded, '/opt/gusta-hyper-running'], ['/opt/gusta-hyper/gusta/', '/opt/gusta-hyper']]) {
+    const m = machine({ users: ['gusta', 'gusta-work'] })
+    const users = await projectAccess({ env: {}, uid: 990, platform: 'linux', from, call: m.call })
+    await projectLauncher({ users, env: {} }).ensure('claude')
+    assert.equal(users.copy, copy)
+    assert.match(m.commands.at(-1), new RegExp(`-u gusta-work -- env PATH=${copy}/bin:`))
+  }
+})
+
+test('a start renews the copy of an upgraded version once and leaves the first version for a return', async () => {
+  const m = machine({ users: ['gusta', 'gusta-work'], copy: 'first' })
+  const renew = (build, options = {}) => { m.commands.length = 0; return renewRuntime({ env: {}, call: m.call, uid: 990, platform: 'linux', from: upgraded, build: async () => build, ...options }) }
+  const copies = () => m.commands.filter(command => command.startsWith('sudo -n sh -c set -e'))
+  for (const build of ['one', 'two']) {
+    assert.equal(await renew(build), true)
+    assert.equal(copies().length, 1)
+    assert.ok(m.state.copyArgs[1].includes('mv -T "$new" /opt/gusta-hyper-running;'))
+    assert.equal(m.state.copyArgs[4], upgraded)
+    assert.match(m.state.running, new RegExp(`^gusta \\S+ ${build} node v`))
+    assert.equal(await renew(build), false)
+    assert.deepEqual(copies(), [])
+  }
+  assert.equal(m.state.copy, 'first')
+  // The first version runs from its own copy, which is then the one that counts.
+  m.state.copy = m.state.running
+  assert.equal(await renew('two', { from: '/opt/gusta-hyper/gusta/' }), false)
+  assert.deepEqual(copies(), [])
+  // A development run and another platform have no project user and no copy.
+  const none = machine()
+  for (const options of [{ env: { GUSTA_HYPER_DEV: '1' }, uid: 1000 }, { platform: 'darwin' }]) assert.equal(await renew('three', { call: none.call, ...options }), false)
+  assert.equal(none.state.running, null)
+})
+
+test('a copy that cannot be renewed stops the start and says why', async () => {
+  const users = ['gusta', 'gusta-work'], named = /project sessions need \/opt\/gusta-hyper-running to be a copy/
+  for (const [options, why] of [
+    [{ copyFails: 'No space left on device' }, /could not be renewed: No space left on device/],
+    [{ running: 'one', open: '/opt/gusta-hyper-running/version' }, /not GUSTA's copy/],
+    [{ paths: { '/opt': '0 41ff' } }, /Others than root can change \/opt/],
+  ]) {
+    const m = machine({ users, ...options })
+    const failed = await renewRuntime({ env: {}, call: m.call, uid: 990, platform: 'linux', from: upgraded, build: async () => 'two' }).catch(error => error)
+    assert.match(failed.message, named)
+    assert.match(failed.message, why)
+  }
 })
 
 test('a private file of the caller reaches the service user through a pipe', async t => {

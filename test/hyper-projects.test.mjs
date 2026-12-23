@@ -99,6 +99,7 @@ test('clone setup failures clean up and preserve the Git environment', async t =
   assert.equal(cloneEnv.SSH_ASKPASS_REQUIRE, 'never')
 })
 
+const COPY = '/opt/gusta-hyper-running', CHECKOUT = new URL('../', import.meta.url).href
 // Records what the runner received. A command of the project user really runs, under this account.
 function twoUsers() {
   const received = []
@@ -110,7 +111,8 @@ function twoUsers() {
     if (command === 'id') return ok('gusta-work\n')
     received.push({ argv: [command, ...args], env: options.env })
     if (args[1] === 'install') { await mkdir(args.at(-1), { recursive: true }); return ok() }
-    const [program, ...rest] = args.slice(args.indexOf('--') + 1)
+    // This machine has no root-owned copy, so this checkout stands in for it.
+    const [program, ...rest] = args.slice(args.indexOf('--') + 1).map(arg => arg === `${COPY}/bin/node` ? process.execPath : arg.replace(`file://${COPY}/gusta/`, CHECKOUT))
     return run(program, rest, options)
   }
   return { received, projectAccess: ({ env }) => projectAccess({ env, call, uid: 990, platform: 'linux' }) }

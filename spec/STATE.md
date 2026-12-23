@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T123 | Bring the root-owned copy to the running version at each start | ARCH | - | todo |
+| T123 | Bring the root-owned copy to the running version at each start | ARCH | - | doing@261223.hyper4 |
 | T124 | Check at start that the project user can load the running version | ARCH | T123 | todo |
 | T125 | Keep messages sent during a turn and deliver them when it ends | ARCH | - | todo |
 | T126 | Take messages while a run works and show an unreadable run as such | ARCH | T125 | todo |

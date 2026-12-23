@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { DEFAULT_ACCOUNT, SHARED_SIGN_INS, sharedSignIn } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -21,8 +21,11 @@ const record = name => ['sh', '-c', `umask 022; mkdir -p ${RECORDS} && id -u ${n
 // The server's own copy of Node.js and GUSTA, owned by root: the service user can run it wherever the owner
 // installed theirs, and the project user cannot change what later runs with administrator rights.
 const COPY = '/opt/gusta-hyper'
+// The same for a version that runs from elsewhere, such as an upgrade in the service user's home, which is closed to the
+// project user. It is apart from COPY because the first version runs from COPY itself: a return needs it unchanged.
+const RUNNING_COPY = `${COPY}-running`
 export const HYPER_RUNTIME = { bin: `${COPY}/bin`, gusta: `${COPY}/bin/gusta`, version: `${COPY}/version` }
-const LAUNCHER = `#!/bin/sh\nexec ${COPY}/bin/node ${COPY}/gusta/bin/gusta.mjs "$@"`
+const launcherOf = copy => `#!/bin/sh\nexec ${copy}/bin/node ${copy}/gusta/bin/gusta.mjs "$@"`
 // Runs as the project user on a list of paths, separated by NUL, that root wrote: that user may be unable to list a
 // folder and still know a name in it. Prints one path it could change, then `checked`. A path it cannot reach is safe from it.
 const SOURCE_PROBE = `me=$(id -u); export me
@@ -34,9 +37,9 @@ if [ "$code" -le 123 ]; then echo checked; fi`
 // The copy is readable for everyone, so it takes no hidden file and refuses a file that others may not read. It refuses
 // links, which could bring in such a file. It is built in a folder of its own and takes the place of the previous copy
 // only when complete; if that fails, the previous copy returns.
-const COPY_SCRIPT = `set -e; umask 022; node=$1; from=$2; launcher=$3; version=$4; probe=$5; shift 5
+const copyScript = copy => `set -e; umask 022; node=$1; from=$2; launcher=$3; version=$4; probe=$5; shift 5
 refuse() { echo "$1" >&2; exit 1; }
-mkdir -p "$(dirname ${COPY})"; work=$(mktemp -d ${COPY}.XXXXXX); new=$work/new
+mkdir -p "$(dirname ${copy})"; work=$(mktemp -d ${copy}.XXXXXX); new=$work/new
 trap '[ -e "$work/old" ] || rm -rf "$work"' EXIT
 mkdir "$new" "$new/bin" "$new/gusta"
 { for p in "$node" "$from"; do while :; do printf "%s\\0" "$p"; if [ "$p" = / ]; then break; fi; p=$(dirname "$p"); done; done
@@ -54,8 +57,8 @@ private=$(cd "$new/gusta"; find . "(" -type d ! -perm -005 -o ! -type d ! -perm 
 [ -z "$private" ] || refuse "Others may not read $from/$private, and the copy of GUSTA is readable for everyone. Move it away. If it belongs to GUSTA, run chmod -R o+rX on $from."
 printf "%s\\n" "$version" > "$new/version"
 chown -R 0:0 "$new"; chmod -R u+rwX,go+rX,go-w "$new"; chmod 0755 "$new/bin/node" "$new/bin/gusta"
-if [ -e ${COPY} ]; then mv -T ${COPY} "$work/old"; fi
-if ! mv -T "$new" ${COPY}; then if [ -e "$work/old" ]; then mv -T "$work/old" ${COPY}; fi; refuse "Could not put the new copy in place."; fi
+if [ -e ${copy} ]; then mv -T ${copy} "$work/old"; fi
+if ! mv -T "$new" ${copy}; then if [ -e "$work/old" ]; then mv -T "$work/old" ${copy}; fi; refuse "Could not put the new copy in place."; fi
 rm -rf "$work"`
 // The accounts that both users share (docs/design-notes.md "Shared account profile exploration"). Every script takes them
 // as groups of three arguments: tool, label and the service user's profile folder, empty for `default`.
@@ -138,6 +141,8 @@ elif command -v pacman; then pacman -S --noconfirm sudo
 else echo "no known package manager; install sudo by hand" >&2; exit 1; fi`
 const SLOW = { timeout: 600_000 }
 const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
+// The copy that the project user runs and loads while the server runs the package in `from`.
+const copyFor = from => path.resolve(from) === `${COPY}/gusta` ? COPY : RUNNING_COPY
 const SUDOERS = { file: '/etc/sudoers.d/gusta-hyper', line: `${HYPER_USERS.service} ALL=(ALL) NOPASSWD:ALL` }
 // runuser keeps the caller's environment. These would point the other user at the caller's files, session or credentials.
 const CALLER_ENV = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_CONFIG_DIR', 'SSH_AUTH_SOCK',
@@ -206,24 +211,24 @@ export async function inspectUsers({ call = run } = {}) {
   return { service, project, problems, absent }
 }
 
-// The version of the server's own copy, or null without one that root alone can change.
-export async function runtimeVersion({ call = run } = {}) {
-  if (!await rootOnly(['/', '/opt', COPY], call)) return null
-  const open = await call('find', [COPY, '(', '!', '-uid', '0', '-o', '-perm', '/022', '-o', '-type', 'l', ')', '-print', '-quit'])
+// The version of a copy, by default the server's own, or null without one that root alone can change.
+export async function runtimeVersion({ call = run, copy = COPY } = {}) {
+  if (!await rootOnly(['/', '/opt', copy], call)) return null
+  const open = await call('find', [copy, '(', '!', '-uid', '0', '-o', '-perm', '/022', '-o', '-type', 'l', ')', '-print', '-quit'])
   if (open.code !== 0 || open.stdout.trim()) return null
-  const result = await call('cat', [HYPER_RUNTIME.version])
+  const result = await call('cat', [`${copy}/version`])
   return result.code === 0 ? result.stdout.trim() : null
 }
 
-// The PATH of everything the service user runs: its own programs and the system folders that root alone can change.
+// The PATH of everything a user of the server runs: the programs of `copy`, its own and the system folders that root alone can change.
 // A folder that is a link is left out; the folder it leads to is in the list itself.
-export async function servicePath({ uid, home }, { call = run } = {}) {
+export async function servicePath({ uid, home }, { call = run, copy = COPY } = {}) {
   const system = ['/usr/local/sbin', '/usr/local/bin', '/usr/sbin', '/usr/bin', '/sbin', '/bin']
   const { stdout } = await call('stat', ['-c', '%u %f %n', '/', '/usr', '/usr/local', ...system, path.dirname(home), home])
   const found = new Map((stdout ?? '').trim().split('\n').map(text => { const [owner, mode, ...name] = text.split(' '); return [name.join(' '), { owner: Number(owner), mode }] }))
   const closed = (name, owner = 0) => { const entry = found.get(name); return entry?.owner === owner && /^4...$/.test(entry.mode) && (parseInt(entry.mode, 16) & 0o022) === 0 }
   const reached = name => name === '/' ? closed(name) : closed(name) && reached(path.dirname(name))
-  return [HYPER_RUNTIME.bin, ...(reached(path.dirname(home)) && closed(home, uid) ? [`${home}/.local/bin`] : []), ...system.filter(reached)].join(':')
+  return [`${copy}/bin`, ...(reached(path.dirname(home)) && closed(home, uid) ? [`${home}/.local/bin`] : []), ...system.filter(reached)].join(':')
 }
 
 // Whether project code may run with the caller's own rights: the caller says that this is a development run (`dev`),
@@ -274,13 +279,15 @@ process.stdout.write(JSON.stringify(answer))`
 // declared development run), else the two users with what runs as the project user. Throws on a Linux server without
 // them: project code would get the caller's rights (ARCH-18).
 // `as` and `admin` take an argument list, which other users of the machine can read: never put a secret in it.
-export async function projectAccess({ env = process.env, call = run, uid = process.getuid?.(), platform = process.platform } = {}) {
+// `from` is the running package.
+export async function projectAccess({ env = process.env, call = run, uid = process.getuid?.(), platform = process.platform, from = PACKAGE } = {}) {
   if (platform !== 'linux') return null
   const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
   if (developmentRun({ dev: env.GUSTA_HYPER_DEV === '1', uid, accounts })) return null
   if (!service || !project || service.uid !== uid || problems.length) {
     throw new SkillPackageError([`No project session starts: it needs the server's own users ${HYPER_USERS.service} and ${HYPER_USERS.project}. Run gusta hyper.`, ...problems.map(problem => problem.en)].join('\n'))
   }
+  const copy = copyFor(from), modules = pathToFileURL(`${copy}/gusta/src/`)
   // sudo hands on nothing of the server's environment.
   const bare = { PATH: process.env.PATH }
   const as = async (argv, options) => {
@@ -288,12 +295,13 @@ export async function projectAccess({ env = process.env, call = run, uid = proce
     return call(command, args, { env: bare, ...options })
   }
   return {
-    project, as,
+    project, as, copy,
     admin: argv => call('sudo', ['-n', ...argv], { env: bare }),
-    path: () => servicePath(project, { call }),
-    // `module` is relative to this folder. The answer comes from the project user: treat it as project data.
+    path: () => servicePath(project, { call, copy }),
+    // `module` is relative to this folder and loaded from the copy: the project user may be unable to read the running
+    // package. The answer comes from the project user: treat it as project data.
     async invoke(module, name, ...args) {
-      const result = await as([process.execPath, '--input-type=module', '-e', INVOKE, new URL(module, import.meta.url).href, name, JSON.stringify(args)], { timeout: SLOW.timeout })
+      const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name, JSON.stringify(args)], { timeout: SLOW.timeout })
       let answer
       try { answer = JSON.parse(result.stdout) } catch { throw new Error(said(result)) }
       if (answer.error) throw Object.assign(new Error(answer.error.message), answer.error)
@@ -345,15 +353,40 @@ export async function handToServiceUser(args, { call = run, uid = process.getuid
 }
 
 // Names the build by its content, so another build of the same version replaces the copy too. Hidden files are not copied.
-async function packageBuild(files) {
+async function packageBuild(files, from = PACKAGE) {
   const hash = createHash('sha256')
   const add = async name => {
-    const file = path.join(PACKAGE, name), found = await lstat(file).catch(() => null)
+    const file = path.join(from, name), found = await lstat(file).catch(() => null)
     if (found?.isDirectory()) for (const entry of (await readdir(file)).filter(entry => !entry.startsWith('.')).sort()) await add(path.join(name, entry))
     else if (found) hash.update(`${name}\0${found.size}\0`).update(found.isFile() ? await readFile(file) : '')
   }
   for (const name of files) await add(name)
   return hash.digest('hex').slice(0, 12)
+}
+
+// The name a copy of the package in `from` records, and the command that puts such a copy in `copy`, for root.
+async function copyOf(from, copy, build) {
+  const { version, files } = await getPackageInfo(), shipped = ['package.json', ...files]
+  const current = `gusta ${version} ${await build(shipped, from)} node ${process.version}`
+  return { current, argv: ['sh', '-c', copyScript(copy), 'sh', process.execPath, from, launcherOf(copy), current, SOURCE_PROBE, ...shipped] }
+}
+
+// Brings the copy that the project user loads to the running package (ARCH-18). The server calls it at each start,
+// before any project session. Returns whether it made a copy. Throws when the copy is not the running version.
+export async function renewRuntime({ env = process.env, call = run, uid = process.getuid?.(), platform = process.platform, from = PACKAGE, build = packageBuild } = {}) {
+  const users = await projectAccess({ env, call, uid, platform, from })
+  if (!users) return false
+  const copy = copyFor(from)
+  const fail = why => { throw new SkillPackageError(`The server does not start: project sessions need ${copy} to be a copy of the running GUSTA. ${why}`) }
+  if (await rootOnly(['/', '/opt'], call) !== true) fail('Others than root can change /opt. Make it root\'s alone.')
+  const { current, argv } = await copyOf(from, copy, build)
+  const copied = await runtimeVersion({ call, copy })
+  if (copied === current) return false
+  if (copied === null && await statOf([copy], call)) fail('What is there is not GUSTA\'s copy, or others than root can change it. Move it away.')
+  const result = await call('sudo', ['-n', ...argv], { env: { PATH: process.env.PATH }, ...SLOW })
+  if (result.code !== 0) fail(`It could not be renewed: ${said(result)}`)
+  if (await runtimeVersion({ call, copy }) !== current) fail('It was renewed and still is not the running version.')
+  return true
 }
 
 // The accounts to share: `default` of each tool that can, and what the service user's registry adds.
@@ -463,10 +496,8 @@ export async function ensureUsers({ call = run, fs = { mkdtemp, writeFile, rm },
   if (!await prints(['loginctl', 'show-user', service, '--property=Linger', '--value'], 'yes')) step('loginctl', 'enable-linger', service)
   if (!folder) step('install', '-d', '-o', service, '-g', service, '-m', '0755', root)
   else if (folder.mode !== '41ed') step('chmod', '0755', root)
-  const { version, files } = await getPackageInfo()
-  const shipped = ['package.json', ...files], current = `gusta ${version} ${await build(shipped)} node ${process.version}`
+  const { current, argv } = await copyOf(PACKAGE, COPY, build)
   if (copied !== current) {
-    const argv = ['sh', '-c', COPY_SCRIPT, 'sh', process.execPath, PACKAGE, LAUNCHER, current, SOURCE_PROBE, ...shipped]
     steps.push({
       line: commandLine(['sudo', ...argv]),
       act: async () => {

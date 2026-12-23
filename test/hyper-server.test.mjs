@@ -20,11 +20,11 @@ function folder(t) {
 }
 
 // `services` maps a SERVICES name to a fake module. No real service module is loaded.
-async function start(t, { dir = folder(t), settings, services = {}, deps } = {}) {
+async function start(t, { dir = folder(t), settings, services = {}, deps, instance } = {}) {
   const env = { XDG_STATE_HOME: dir }
   const logs = []
   const server = await createHyperServer({
-    env, root: dir,
+    env, root: dir, instance,
     settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', ...settings },
     deps: {
       loadModule: async specifier => services[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null,
@@ -119,6 +119,27 @@ test('a service is created with the prod instance', async t => {
   let instance
   await start(t, { services: { owner: { create: context => { instance = context.instance; return {} } } } })
   assert.equal(instance, 'prod')
+})
+
+test('prod renews the copy for project sessions before any service, and a failure starts none', async t => {
+  const order = [], services = { rooms: { create: () => { order.push('rooms'); return {} } } }
+  const { dir } = await start(t, { services, deps: { renewRuntime: async () => { await null; order.push('copy') } } })
+  assert.deepEqual(order, ['copy', 'rooms'])
+  const renewRuntime = async () => { order.push('failed'); throw new Error('/opt/copy: no space') }
+  // The running server keeps its copy.
+  await assert.rejects(start(t, { dir, services, deps: { renewRuntime } }), /already running/)
+  assert.deepEqual(order, ['copy', 'rooms'])
+  const other = folder(t)
+  await assert.rejects(start(t, { dir: other, services, deps: { renewRuntime } }), /\/opt\/copy: no space/)
+  assert.deepEqual(order, ['copy', 'rooms', 'failed'])
+  assert.equal(existsSync(serverFile({ XDG_STATE_HOME: other })), false)
+})
+
+test('the dev instance never renews the copy', async t => {
+  const { server } = await start(t, { settings: { 'hyper-dev-port': '0' }, instance: 'dev', deps: {
+    renewRuntime: async () => assert.fail('dev renewed the copy'), createDevOwner: async () => ({}),
+  } })
+  assert.equal(server.context.instance, 'dev')
 })
 
 test('a service cannot mount outside its plane or replace a route, and a failed start leaves nothing', async t => {

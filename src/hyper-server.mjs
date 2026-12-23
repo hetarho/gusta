@@ -14,6 +14,7 @@ import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, P
 import { createJournal } from './hyper-journal.mjs'
 import { serveHttps } from './hyper-network.mjs'
 import * as pairingModule from './hyper-pairing.mjs'
+import { renewRuntime } from './hyper-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, globalSettingsFile, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -217,7 +218,8 @@ function record(file, server, fs, t) {
 /**
  * Starts the control server and returns once it accepts requests and its server file is written.
  * `settings` maps each setting key to its value.
- * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log.
+ * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log,
+ * and renewRuntime, which prod awaits before it creates a service.
  */
 export async function createHyperServer({ env = process.env, root, settings, instance = env[INSTANCE_ENV] ?? 'prod', deps = {} }) {
   const {
@@ -231,6 +233,8 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   const file = instance === 'dev' ? path.join(hyperStateDir(env), 'server-dev.json') : serverFile(env)
   const bind = await resolveBind(settings['hyper-bind'], lookup, t)
   refuseSecondServer(file, { fs, clock, uptime, alive, t })
+  // Not earlier: a second server must not replace the copy that the running one uses.
+  if (instance === 'prod') await deps.renewRuntime?.()
 
   const journal = instance === 'prod' ? createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs }) : undefined
   const context = { env, root, settings, journal, services: {}, clock, deps, instance, protocol: PROTOCOL }
@@ -418,12 +422,13 @@ export async function serveCLI(command, args, deps = {}) {
   // The server belongs to the machine, so a project's settings do not count.
   const { settings, errors } = effectiveSettings(null, null, await (deps.readGlobalSettings ?? readGlobalSettings)())
   if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
-  const serverDeps = { ...deps, beforeDevRecord: async ({ port }) => {
+  const env = deps.env ?? process.env
+  const serverDeps = { ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
     const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }
   const server = await createHyperServer({
-    env: deps.env ?? process.env, instance: args[1] ?? (deps.env ?? process.env)[INSTANCE_ENV] ?? 'prod',
+    env, instance: args[1] ?? env[INSTANCE_ENV] ?? 'prod',
     root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps: serverDeps,
   })
   const stopped = deps.waitForStop ? deps.waitForStop() : new Promise(resolve => { for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, resolve) })
