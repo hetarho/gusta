@@ -52,7 +52,6 @@ gusta-registered: true
 | T063 | Pair another device from a paired one | HYPER | T053 | todo |
 | T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
-| T067 | Explore: one set of account profile folders used by two users | ARCH | T054 T101 T102 | doing@261223.ownexpl |
 | T068 | Rights requests: record, answer and the always-allowed list | HYPER ARCH | T053 | todo |
 | T069 | Project channel: a token that opens only its own project's routes | ARCH HYPER | T068 | todo |
 | T070 | Hand an allowed rights request to the administrator and report its result | HYPER ARCH | T100 | todo |
