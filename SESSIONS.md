@@ -77,6 +77,7 @@ gusta-kind: sessions
 | T077 | work | gusta-session-start-owncloud-41739e1e | fc9aa53279f9 | 2026-12-23T02:10Z |
 
 ## log
+- 261223 Split T054 exploration by tool into T054, T101 and T102; downstream tasks wait for all findings.
 - 261223 T077 integrated
 - 261223 T052 integrated
 - 261223 T053 integrated
@@ -96,4 +97,3 @@ gusta-kind: sessions
 - 261223 T051 done
 - 261223 gusta-update-ssot HYPER r3 HYPER-15+ HYPER-16+ default look of the web client; gusta-create-task HYPER r3 → T051
 - 261223 gusta-update-ssot HYPER start
-- 261222 ARCH r8 records the hyper orchestrator host baseline
