@@ -1,0 +1,232 @@
+// The public reverse proxy in front of the preview listener: install, configure, wait for its
+// certificate, remove. docs/design-notes.md ("Wildcard preview proxy exploration") records the choices.
+// The token file is an env file the caller writes, one line `CF_API_TOKEN=<token>`. Only the proxy reads it.
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir, userInfo } from 'node:os'
+import path from 'node:path'
+import tls from 'node:tls'
+import { translator } from './ui-language.mjs'
+
+export const PROXY = { certificateMs: 5 * 60_000, pollMs: 3000 }
+export const TOKEN_VARIABLE = 'CF_API_TOKEN'
+
+const MODULE = 'github.com/caddy-dns/cloudflare'
+const DOWNLOAD = {
+  url: `https://caddyserver.com/api/download?os=linux&arch=amd64&p=${encodeURIComponent(MODULE)}`,
+  timeoutMs: 5 * 60_000,
+}
+// The service builds the binary on request and publishes no digest for it. Until a digest from an
+// independent source is recorded here, nothing is downloaded and the owner supplies the binary.
+const ARTIFACT = { sha256: null, version: 'v2.11.9', moduleVersion: 'v0.2.4' }
+
+const NAME = 'gusta-preview-proxy'
+const UNIT = `${NAME}.service`
+const UNIT_FILE = `/etc/systemd/system/${UNIT}`
+const CONFIG_DIR = `/etc/${NAME}`
+const CONFIG = `${CONFIG_DIR}/Caddyfile`
+const BINARY_DIR = `/usr/local/lib/${NAME}`
+const BINARY = `${BINARY_DIR}/caddy`
+// A binary the owner supplies stays apart from the downloaded one, so `remove` never deletes it.
+const OWNER_BINARY = '/usr/local/bin/caddy'
+const BINARIES = [BINARY, OWNER_BINARY, '/usr/bin/caddy']
+
+class Refusal extends Error {
+  constructor(reason, ownerOnly) { super(reason); this.ownerOnly = ownerOnly }
+}
+
+const runCommand = (command, args) => new Promise(resolve => {
+  execFile(command, args, { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) =>
+    resolve({ code: !error ? 0 : typeof error.code === 'number' ? error.code : 1, stdout, stderr }))
+})
+
+// A handshake with a name under the wildcard proves the served certificate, its chain and its host.
+const handshake = ({ servername }) => new Promise(resolve => {
+  const socket = tls.connect({ host: '127.0.0.1', port: 443, servername, timeout: 5000 })
+  const done = ready => { socket.destroy(); resolve(ready) }
+  socket.once('secureConnect', () => done(true)).once('error', () => done(false)).once('timeout', () => done(false))
+})
+
+function context(deps = {}) {
+  const run = deps.run ?? runCommand
+  const t = translator(deps.language)
+  const admin = async (...args) => {
+    const result = await run('sudo', ['-n', ...args])
+    if (result.code !== 0) throw new Refusal(t(`This step failed: ${args.join(' ')}`, `이 단계가 실패했습니다: ${args.join(' ')}`))
+  }
+  return { run, t, admin, fs: deps.fs ?? { access, mkdtemp, rm, writeFile } }
+}
+
+async function answered(work) {
+  try { return await work() } catch (error) {
+    if (error instanceof Refusal) return { ok: false, reason: error.message, ...(error.ownerOnly ? { ownerOnly: error.ownerOnly } : {}) }
+    throw error
+  }
+}
+
+async function findBinary(run) {
+  for (const file of BINARIES) {
+    const listed = await run(file, ['list-modules'])
+    if (listed.code === 0 && /^dns\.providers\.cloudflare\b/m.test(listed.stdout)) return file
+  }
+  return null
+}
+
+// Files reach root-owned folders through a staging folder that only this user can enter.
+async function place({ fs, admin }, files) {
+  const stage = await fs.mkdtemp(path.join(tmpdir(), `${NAME}-`))
+  try {
+    for (const { file, content, mode } of files) {
+      const staged = path.join(stage, path.basename(file))
+      await fs.writeFile(staged, content, { mode: 0o600 })
+      await admin('install', '-D', '-o', 'root', '-g', 'root', '-m', mode, staged, file)
+    }
+  } finally { await fs.rm(stage, { recursive: true, force: true }) }
+}
+
+// The proxy's log can quote a rejected token, so token-shaped text never leaves this module.
+async function lastError(run) {
+  const log = await run('sudo', ['-n', 'journalctl', '-u', UNIT, '-n', '200', '-o', 'cat', '--no-pager'])
+  const line = log.code === 0 ? log.stdout.split('\n').findLast(text => /"level":"(error|fatal|panic)"|^Error:/.test(text)) : null
+  return line?.trim().replace(/API token '[^']*'/g, "API token '…'").replace(/[\w-]{35,}/g, '…').slice(0, 600)
+}
+
+export function ensureProxy(deps = {}) {
+  const ctx = context(deps)
+  const { run, t, admin } = ctx
+  return answered(async () => {
+    if (await findBinary(run)) return { ok: true }
+    const artifact = deps.artifact ?? ARTIFACT
+    const byHand = t(
+      `Put a Caddy binary you trust, built with ${MODULE}, at ${OWNER_BINARY}, then connect the domain again.`,
+      `신뢰하는 Caddy 실행 파일(${MODULE} 모듈 포함)을 ${OWNER_BINARY}에 두고 도메인을 다시 연결하세요.`,
+    )
+    if ((deps.platform ?? process.platform) !== 'linux' || (deps.arch ?? process.arch) !== 'x64')
+      throw new Refusal(t('The proxy is installed automatically on Linux x64 only.', '프록시 자동 설치는 Linux x64에서만 됩니다.'), byHand)
+    if (!artifact.sha256)
+      throw new Refusal(t('The proxy was not downloaded: there is no trusted digest to check it against.', '대조할 신뢰된 다이제스트가 없어 프록시를 내려받지 않았습니다.'), byHand)
+
+    let bytes
+    try {
+      const response = await (deps.fetch ?? globalThis.fetch)(DOWNLOAD.url, { redirect: 'error', signal: AbortSignal.timeout(DOWNLOAD.timeoutMs) })
+      if (response.ok) bytes = Buffer.from(await response.arrayBuffer())
+    } catch { /* reported below */ }
+    if (!bytes) throw new Refusal(t('The proxy could not be downloaded. Try again later.', '프록시를 내려받지 못했습니다. 잠시 뒤 다시 시도하세요.'))
+    const refused = () => new Refusal(t('The downloaded proxy failed its check and is not used.', '내려받은 프록시가 검사를 통과하지 못해 쓰지 않습니다.'), byHand)
+    // Before anything runs it or gives it a place on the system.
+    if (createHash('sha256').update(bytes).digest('hex') !== artifact.sha256) throw refused()
+    await place(ctx, [{ file: BINARY, content: bytes, mode: '0755' }])
+    const version = await run(BINARY, ['version'])
+    const build = await run(BINARY, ['build-info'])
+    const dependency = build.stdout.split('\n').map(line => line.trim().split(/\s+/)).find(words => words.includes(MODULE))
+    const intended = version.code === 0 && version.stdout.trim().split(/\s+/)[0] === artifact.version &&
+      build.code === 0 && dependency?.includes(artifact.moduleVersion)
+    if (!intended || await findBinary(run) !== BINARY) {
+      await admin('rm', '-f', BINARY)
+      throw refused()
+    }
+    return { ok: true }
+  })
+}
+
+// No admin endpoint: any local user, the project user included, could load a configuration through it.
+// No redirect listener: the proxy's only entry is port 443.
+const configText = (base, previewPort) => `{
+    admin off
+    auto_https disable_redirects
+}
+
+*.${base} {
+    tls {
+        dns cloudflare {env.${TOKEN_VARIABLE}}
+    }
+    reverse_proxy 127.0.0.1:${previewPort}
+}
+`
+
+const quote = value => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('$', '$$$$')}"`
+const unitText = ({ binary, tokenFile, user }) => `[Unit]
+Description=GUSTA preview proxy
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+User=${user}
+ExecStart=${binary} run --envfile ${quote(tokenFile)} --config ${CONFIG} --adapter caddyfile
+StateDirectory=${NAME}
+StateDirectoryMode=0700
+Environment=XDG_DATA_HOME=/var/lib/${NAME} XDG_CONFIG_HOME=/var/lib/${NAME}
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+# The DNS module quotes a token it finds malformed.
+LogFilterPatterns=~API token
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+`
+
+const hostName = base => String(base).toLowerCase().replace(/\.$/, '')
+const isHostName = name => name.length <= 251 && name.includes('.') && name.split('.').every(label => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+
+export function configure({ base, previewPort, tokenFile }, deps = {}) {
+  const ctx = context(deps)
+  const { run, t, admin } = ctx
+  return answered(async () => {
+    const name = hostName(base)
+    if (!isHostName(name)) throw new Refusal(t('The preview base is not a host name.', '미리보기 기준 이름이 호스트 이름이 아닙니다.'))
+    if (!Number.isInteger(previewPort) || previewPort < 1 || previewPort > 65535) throw new Refusal(t('The preview port is not a port number.', '미리보기 포트가 포트 번호가 아닙니다.'))
+    if (!path.isAbsolute(tokenFile) || /[\x00-\x1f\x7f]/.test(tokenFile)) throw new Refusal(t('The token file needs an absolute path.', '토큰 파일은 절대 경로여야 합니다.'))
+    const binary = await findBinary(run)
+    if (!binary) throw new Refusal(t('The proxy is not installed.', '프록시가 설치되어 있지 않습니다.'))
+    await place(ctx, [
+      { file: CONFIG, content: configText(name, previewPort), mode: '0644' },
+      { file: UNIT_FILE, content: unitText({ binary, tokenFile, user: deps.user ?? userInfo().username }), mode: '0644' },
+    ])
+    await admin('systemctl', 'daemon-reload')
+    await admin('systemctl', 'enable', UNIT)
+    try { await admin('systemctl', 'restart', UNIT) } catch (error) {
+      if (!(error instanceof Refusal)) throw error
+      throw new Refusal(await lastError(run) ?? error.message)
+    }
+    return {
+      ok: true,
+      ownerOnly: t(
+        'If your server provider has a firewall, open TCP 443 there (and UDP 443 for HTTP/3). GUSTA cannot do this from the server.',
+        '서버 업체에 방화벽이 있으면 거기서 TCP 443(HTTP/3은 UDP 443도)을 여세요. 서버 안에서는 GUSTA가 할 수 없습니다.',
+      ),
+    }
+  })
+}
+
+export async function waitCertificate({ base }, deps = {}) {
+  const { run, t } = context(deps)
+  const probe = deps.probe ?? handshake
+  const now = deps.now ?? Date.now
+  const sleep = deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)))
+  const deadline = now() + PROXY.certificateMs
+  while (true) {
+    if (await probe({ servername: `check.${hostName(base)}` })) return { ok: true }
+    const left = deadline - now()
+    if (left <= 0) break
+    await sleep(Math.min(PROXY.pollMs, left))
+  }
+  return { ok: false, reason: await lastError(run) ?? t('The certificate was not ready in time and the proxy logged no error.', '인증서가 제시간에 준비되지 않았고 프록시가 남긴 오류가 없습니다.') }
+}
+
+// The proxy's own certificate store stays: issuing again on every reconnect would meet the issuer's limits.
+export function remove(deps = {}) {
+  const { admin, fs } = context(deps)
+  return answered(async () => {
+    const exists = file => fs.access(file).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error })
+    if (await exists(UNIT_FILE)) await admin('systemctl', 'disable', '--now', UNIT)
+    await admin('rm', '-f', UNIT_FILE, CONFIG, BINARY)
+    for (const dir of [CONFIG_DIR, BINARY_DIR]) if (await exists(dir)) await admin('rmdir', '--ignore-fail-on-non-empty', dir)
+    await admin('systemctl', 'daemon-reload')
+    return { ok: true }
+  })
+}
