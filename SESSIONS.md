@@ -113,6 +113,7 @@ gusta-kind: sessions
 - 261223 parked T105: T105 post-land: 확인받아 push한 뒤 Preview Proxy workflow 첫 실행을 확인하고 release preview-proxy-1의 SHA256SUMS 두 값을 src/hyper-proxy-artifact.json에 기록한다 (release 게시는 소유자 push 확인 필요; 기록 전에는 어느 서버도 프록시를 내려받지 않는다)
 - 261223 decided T105: T105 마지막 완료기준(첫 workflow 실행에서 자산 4개 게시·해시 기록)은 push 뒤에만 볼 수 있다 → 시작 대화로의 post-land 인계로 고쳐 쓰고 태스크를 마감, 관찰은 통과로 치지 않는다 (alt: 태스크를 parked로 열어 둠). 이유: 이 기기에 Go와 GitHub 로그인이 없고 게시는 소유자 push 확인이 필요하다
 - 261223 decided HYPER-24: earlier lobby conversation when a new one starts → kept in the server's saved history, only the current one shown (alt: delete it | list earlier conversations in the client)
+- 261223 decided HYPER-24 T116: place of the new-conversation button → an icon at the right end of the lobby's header (alt: the settings screen)
 
 ## unlanded
 | id | tag | branch | commit | at |
