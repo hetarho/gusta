@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - planning T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114: completed · claude (0c70a18fed0a)
 - task T104: completed · claude/sonnet@high (4e6b7faa8f1b)
+- task T105: completed · claude/sonnet@high (072c0a122440)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -90,11 +91,13 @@ gusta-kind: report
 - 261223 decided HYPER-19 HYPER-16 T110: 소유자가 자기 서버에서 바꾸는 크기 값의 한계 → 카탈로그가 토큰마다 범위를 두고(기본의 0.75~1.5배, 글자 0.75rem·터치 영역 1.5rem 하한) 범위 밖은 거절한다 (alt: 범위 없이 어떤 값이든 허용). 이유: 값 하나로 로비와 승인 카드에 닿지 못하게 되면 안 된다
 - 261223 decided HYPER-21 T111: 업데이트 버튼 한 번으로 어디까지 가나 → 추가분이 없거나 모두 그대로 유지되면 dev가 새 버전으로 뜬 뒤 묻지 않고 prod로 넘기고, 바뀜·불가가 있으면 보고를 보이고 keep·drop을 기다린다. 말로 시작한 업그레이드도 같은 명령이라 같은 규칙이다 (alt: 늘 keep을 기다림 / 버튼으로 시작한 때만 자동). 이유: 소유자는 누르면 업데이트되기를 원하고, prod가 못 뜨면 스스로 되돌아가는 장치는 그대로다
 - 261223 decided HYPER-21 T112 T113: 새 버전 알림 닫기와 업그레이드 중 화면 → 알림은 그 버전·그 기기에서 닫히고 버전 표시 옆의 업데이트 버튼은 남는다. 서버가 다시 뜨는 동안 끊겼다가 스스로 붙어 결과를 보이며, 결과는 서버의 상태 기록 파일에서 읽는다 (alt: 닫기 없음 / 결과를 로비 메시지로만). 이유: 재시작 뒤에도 성공·실패와 이유가 남아야 한다
+- 261223 decided T105: T105 마지막 완료기준(첫 workflow 실행에서 자산 4개 게시·해시 기록)은 push 뒤에만 볼 수 있다 → 시작 대화로의 post-land 인계로 고쳐 쓰고 태스크를 마감, 관찰은 통과로 치지 않는다 (alt: 태스크를 parked로 열어 둠). 이유: 이 기기에 Go와 GitHub 로그인이 없고 게시는 소유자 push 확인이 필요하다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
 - 261223 parked HYPER-18: HYPER-18 containers, follow-up after the first run on a real server: measure that a project session started through the launcher reaches the rootless Docker socket of the project user and stays isolated, then add that environment to the launcher (T066 record, T075 result). Until then prepare and status exist but no session is connected by GUSTA.
 - 261223 parked T073: On a server with the two users, saving settings from a project room cannot write spec/SETTINGS.md (the server runs as the service user and the folder is the project user's). Read from code, not run. Fix after the first real run: write through the project user.
+- 261223 parked T105: T105 post-land: 확인받아 push한 뒤 Preview Proxy workflow 첫 실행을 확인하고 release preview-proxy-1의 SHA256SUMS 두 값을 src/hyper-proxy-artifact.json에 기록한다 (release 게시는 소유자 push 확인 필요; 기록 전에는 어느 서버도 프록시를 내려받지 않는다)
 
 ## checks
 
