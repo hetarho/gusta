@@ -175,6 +175,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-20: 방(프로젝트) 턴은 이동을 막지 않고 재시작 때 끊긴 것으로 끝낸다. 프로젝트 실행(Yammy·작업 묶음·loop)은 기존 HYPER-9대로 계속된다. 대안: 모든 방의 턴도 기다림. 이유: 방은 동시 작업 수 제한이 없어(HYPER-14) 기다리면 이동이 무기한 밀리고, 방은 업그레이드를 시작할 권한이 없다
 - 261223 decided HYPER-20: 기다림 대상은 누가 시작했는지와 무관하게 로비가 답하는 중인 모든 재시작 이동이다(업그레이드 버튼·keep·되돌리기 포함). 로비가 답하지 않으면 버튼 동작은 그대로 즉시 이동. 대안: 그 턴이 시작한 이동만 기다림. 이유: 명령이 어느 턴에서 왔는지 가리지 않아도 되고, 버튼을 누른 순간 답하던 로비 턴도 보호된다
 - 261223 decided HYPER-9: 서버 정지·재시작 때 열려 있던 로비·방 턴은 에이전트 프로세스와 함께 끝내고, 다음 시작 뒤 끊긴 것으로(이유와 함께) 보여 준다. 대안: 재시작 뒤 턴을 이어서 다시 실행. 이유: 관리 명령을 두 번 실행할 위험이 없고 소유자가 다음 메시지로 이어 갈 수 있다
+- 261223 decided T146 HYPER-9: 서버가 멈출 때 로비 턴의 남은 프로세스를 어떻게 끝낼까 → 선택: 서버가 턴의 도구 종료를 기다리고, prod unit을 KillMode=mixed(정지 제한 30초)로 바꿔 죽은 서버의 것까지 끝낸다. dev·watcher unit은 그대로다. 대안: KillMode=process를 두고 정지 때만 끝낸다(서버가 강제 종료되면 남는다). 이유: 방의 턴과 실행은 별도 시스템 unit이라 영향이 없다. 로비가 서비스 없이 뒤에 띄운 프로세스는 서버와 함께 끝난다.
 
 ## log
 - 261223 T146 parked note closed: the owner confirmed in chat that this server's systemd unit is not changed directly; the unit template change reaches it at the next move
