@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T02:29Z | 2026-12-23T02:35Z | T076 | gusta-session-start-ownexpl-3100e4b5 | 1e5a1dc6cfa0 | 838fd5afd1aaa383478014d7 |
+| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T02:29Z | 2026-12-23T02:36Z | - | gusta-session-start-ownexpl-3100e4b5 | 1e5a1dc6cfa0 | 838fd5afd1aaa383478014d7 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -83,8 +83,10 @@ gusta-kind: sessions
 | T077 | work | gusta-session-start-owncloud-41739e1e | fc9aa53279f9 | 2026-12-23T02:10Z |
 | T055 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | 3c38e1b2f364 | 2026-12-23T02:33Z |
 | T066 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | a786d5f117c1 | 2026-12-23T02:35Z |
+| T076 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | 1e5a1dc6cfa0 | 2026-12-23T02:36Z |
 
 ## log
+- 261223 T076 done
 - 261223 T066 done
 - 261223 T055 done
 - 261223 Split T054 exploration by tool into T054, T101 and T102; downstream tasks wait for all findings.
@@ -104,4 +106,3 @@ gusta-kind: sessions
 - 261223 gusta-create-task ARCH HYPER start
 - 261223 ARCH r9 and HYPER r4: first run, administrator lobby, preview domain, own screens, learning
 - 261223 sketch hyper-own-cloud start
-- 261223 T051 done
