@@ -130,6 +130,7 @@ gusta-kind: sessions
 | T111 | firstuse | gusta-session-start-firstuse-c114bc76 | aeae7d3e9327 | 2026-12-23T08:53Z |
 
 ## log
+- 261223 gusta-update-ssot HYPER r8: HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ (request lobbynew; the one-session sentence the request placed in HYPER-2 is in HYPER-3)
 - 261223 T111 done
 - 261223 T105 done
 - 261223 T104 done
@@ -149,4 +150,3 @@ gusta-kind: sessions
 - 261223 T075 integrated
 - 261223 T088 T089 T090 T091 integrated
 - 261223 T074 integrated
-- 261223 T064 T065 integrated
