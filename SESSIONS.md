@@ -53,6 +53,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-18 T075: 프로젝트 사용자의 컨테이너 런타임 → rootless Docker (alt: Podman). 이유: 프로젝트가 docker 명령과 compose 파일을 그대로 쓴다. T066 기록이 런처로 시작한 세션에서 닿지 않는다고 재면 그 기록의 런타임으로 바꾼다
 - 261223 decided ARCH-21 HYPER-6 T077 T079: 미리보기 도메인을 연결할 때 소유자가 넣는 값 → 미리보기 기준 호스트 이름 자체와 토큰이고 zone은 토큰에서 찾는다 (alt: 도메인만 넣고 preview 하위 이름으로 고정). zone을 둘 이상 보는 토큰은 거절하고 zone 한정 토큰 만드는 법을 안내한다. 손으로 만든 와일드카드 레코드는 지우지 않고 충돌로 보고한다. 토큰은 서비스 사용자만 읽는 0600 파일에만 두고 로비 에이전트에게 주지 않는다
 - 261223 decided ARCH-17 HYPER-19 T083: 화면 카탈로그 1판 → 부품 column·row·card·heading·text·badge·divider·list·button·link, 데이터 출처는 rooms 하나, 링크 대상은 lobby·room·screen·accounts·settings (alt: 입력 부품·출처를 더 넣는다). 정의 형식은 A2UI 모델을 따르되 전송 호환은 요구하지 않는다. 대비가 낮은 소유자 테마 값은 거절이 아니라 경고 (alt: 거절). 내장 화면 id와 같은 정의는 거절한다
+- 261223 decided ARCH-19 HYPER-20 T084 T088 T089 T085: 소유자 폴더와 dev 인스턴스 → 폴더는 서비스 사용자의 XDG 데이터 폴더 아래 Git 저장소(0700)이고 prod 커밋은 refs/gusta/prod, 되돌릴 지점은 refs/gusta/previous. dev는 후보를 확인하는 동안에만 돈다 (alt: 항상 켜 둔다). 승격 뒤 시작 검사는 60초이고 실패하면 스스로 되돌린 뒤 로비에 알린다. 소유자 테마는 페어링 전에도 /owner/theme.css로 제공한다 (alt: 페어링 뒤에만). 브라우저 바·설치 화면 색은 기본 토큰 그대로다
 
 ## log
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
