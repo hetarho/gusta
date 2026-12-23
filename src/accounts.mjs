@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto'
+import { execFile } from 'node:child_process'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
-import { mkdir, mkdtemp, rename, rmdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, rmdir } from 'node:fs/promises'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { controlTransaction } from './loop-control.mjs'
 import { machineFile, savePrivate } from './project-registry.mjs'
@@ -62,13 +63,17 @@ export function accounts(tool, place = signInPlace()) {
   return tool === undefined ? entries : entries.filter(entry => entry.tool === tool)
 }
 
+const UNSAFE = 'unsafe-sign-in'
+// Whether accountEnvironment refused this one account: it counts as signed out, and the others go on.
+export const unsafeSignIn = error => error instanceof SkillPackageError && error.details.some(({ code }) => code === UNSAFE)
+
 // The shared folder of an account, or null when it has none and signs in through its own profile.
 function sharedFolder(tool, label, place) {
   if (!place || !sharedSignIn(tool)) return null
   const name = `${tool}-${label}`, folder = status(path.join(place.look, name))
   if (!folder) return null
   // The project user can write here. A link could lead the tool of the service user to another file.
-  if (!folder.isDirectory() || status(path.join(place.look, name, SIGN_IN_FILES[tool]))?.isSymbolicLink()) throw new SkillPackageError(`The shared sign-in of ${tool}/${label} holds a link and is not used. Run gusta hyper doctor.`)
+  if (!folder.isDirectory() || status(path.join(place.look, name, SIGN_IN_FILES[tool]))?.isSymbolicLink()) throw new SkillPackageError(`The shared sign-in of ${tool}/${label} holds a link and is not used. Run gusta hyper doctor.`, [{ code: UNSAFE }])
   return path.join(place.folder, name)
 }
 
@@ -109,14 +114,28 @@ export async function addAccount(tool, label, { place = signInPlace(), share = s
   return added
 }
 
+// Takes a sign-in back into the service user's own profile, where project sessions cannot reach it.
+async function unshare({ tool, label, dir }, place) {
+  if (!place || !sharedSignIn(tool)) return
+  const folder = path.join(place.folder, `${tool}-${label}`), shared = path.join(folder, SIGN_IN_FILES[tool]), own = path.join(dir, SIGN_IN_FILES[tool])
+  const kept = status(own)
+  if (kept?.isSymbolicLink()) await rm(own)
+  // A codex file that is no link is a newer sign-in than the shared one.
+  if (status(folder)?.isDirectory() && status(shared)?.isFile() && !(tool === 'codex' && kept?.isFile())) {
+    await mkdir(dir, { recursive: true, mode: 0o700 })
+    // mv also works between two file systems.
+    await promisify(execFile)('mv', ['-f', '--', shared, own])
+  }
+  await rm(folder, { recursive: true, force: true })
+}
+
 export async function removeAccount(tool, label, { place = signInPlace() } = {}) {
   validate(tool, label)
   return update(async (file, entries) => {
     const entry = entries.find(item => item.tool === tool && item.label === label)
     if (!entry) throw new SkillPackageError(`Account is not registered: ${tool}/${label}`)
+    await unshare(entry, place)
     await savePrivate(file, entries.filter(item => item !== entry))
-    // Kept like the profile folder, under a name that is no account.
-    if (place) await rename(path.join(place.folder, `${tool}-${label}`), path.join(place.folder, `.removed-${tool}-${label}-${randomUUID()}`)).catch(error => { if (error.code !== 'ENOENT') throw error })
     return entry
   }, place)
 }

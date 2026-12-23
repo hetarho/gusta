@@ -69,7 +69,7 @@ while [ $# -gt 0 ]; do tool=$1; to=$folder/$1-$2; from=$3; shift 3
   if [ -f "$from/$file" ] && [ ! -L "$from/$file" ]; then
     if [ "$tool" = codex ] || [ ! -e "$to/$file" ]; then mv -f "$from/$file" "$to/$file"; fi
   fi
-  if [ "$tool" = codex ] && [ ! -L "$from/$file" ]; then ln -s "$to/$file" "$from/$file"; fi
+  if [ "$tool" = codex ]; then ln -sfn "$to/$file" "$from/$file"; fi
 done`
 // Runs as the project user. With `check` it changes nothing.
 const PROJECT_SIGN_INS = `umask 077; mode=$1; folder=$2; shift 2
@@ -89,6 +89,15 @@ done`
 // settings file must never reach a tool of the service user. `.tmp` and `.lock` are what the tools make while they write.
 const STRANGER = folder => `find "${folder}" -mindepth 1 "(" -type l -o ! -type d ! -name ".credentials.json*" ! -name "auth.json*" ! -name "*.lock" ! -name ".tmp*" ")" -print -quit`
 const STRANGE = 'is not a sign-in file, and the shared folder holds nothing else. Find out who made it and move it away.'
+// Runs as the service user and changes nothing. find needs a folder that this user may enter.
+const SERVICE_CHECK = `cd /; folder=$1; shift
+refuse() { echo "$1" >&2; exit 1; }
+odd=$(${STRANGER('$folder')}) || exit 1
+[ -z "$odd" ] || refuse "$odd ${STRANGE}"
+while [ $# -gt 0 ]; do own=\${3:-$HOME/.$1}/auth.json
+  [ "$1" != codex ] || [ "$(readlink "$own")" = "$folder/$1-$2/auth.json" ] || refuse "$own does not lead to the shared sign-in."
+  shift 3
+done`
 // Runs as root. Arguments: the shared location, the mount unit, both scripts above, then the accounts.
 // Both users see each file as their own, because a tool replaces its sign-in with a file that only the writer can read.
 // Until the mount is proved, a failure takes back what this run made.
@@ -331,12 +340,15 @@ export async function profilesProblem({ call = run, uid = process.getuid?.() } =
     const [, major, minor] = (await call('mount', ['--version'])).stdout?.match(/util-linux (\d+)\.(\d+)/)?.map(Number) ?? []
     return problem(major < 2 || (major === 2 && minor < 39) ? `util-linux ${major}.${minor} cannot map the owner of a mount; it needs 2.39 or newer. Update it first.` : `${SHARED_SIGN_INS}/work is not mounted for ${HYPER_USERS.project}.`)
   }
-  const [find, ...options] = await asServiceUser(['sh', '-c', STRANGER(`${SHARED_SIGN_INS}/profiles`)], { call, uid })
-  const strange = await call(find, options)
-  if (strange.code !== 0 || strange.stdout.trim()) return problem(strange.stdout.trim() ? `${strange.stdout.trim()} ${STRANGE}` : said(strange))
-  const [command, ...args] = await asProjectUser(['sh', '-c', PROJECT_SIGN_INS, 'sh', 'check', `${SHARED_SIGN_INS}/work`, ...triples(await accountsToShare({ call, uid }))], { call, uid })
-  const result = await call(command, args)
-  return result.code === 0 ? null : problem(said(result).replaceAll(/\s+/g, ' '))
+  const accounts = triples(await accountsToShare({ call, uid }))
+  for (const [command, ...args] of [
+    await asServiceUser(['sh', '-c', SERVICE_CHECK, 'service-check', `${SHARED_SIGN_INS}/profiles`, ...accounts], { call, uid }),
+    await asProjectUser(['sh', '-c', PROJECT_SIGN_INS, 'sh', 'check', `${SHARED_SIGN_INS}/work`, ...accounts], { call, uid }),
+  ]) {
+    const result = await call(command, args)
+    if (result.code !== 0) return problem(said(result).replaceAll(/\s+/g, ' '))
+  }
+  return null
 }
 
 // Shares the sign-in of every account between the two users and keeps their profiles apart.

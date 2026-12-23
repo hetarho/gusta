@@ -39,7 +39,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('node', nodeOK ? 'ready' : 'missing', nodeOK ? 'Node.js is ready.' : 'Install Node.js 20 or newer.', nodeOK ? 'Node.js가 준비되었습니다.' : 'Node.js 20 이상을 설치하세요.')
   const git = await call('git', ['--version'])
   row('git', git.code === 0 ? 'ready' : 'missing', git.code === 0 ? 'Git is ready.' : 'Install Git.', git.code === 0 ? 'Git이 준비되었습니다.' : 'Git을 설치하세요.')
-  const agents = await catalog({ env, targetRoot: root }, { ...(deps.call ? { call: deps.call } : {}), agents: settings.agents, route: settings['agents-route'], limits: async () => null })
+  const agents = await catalog({ env, targetRoot: root }, { ...(deps.call ? { call: deps.call } : {}), ...(deps.place ? { place: deps.place } : {}), agents: settings.agents, route: settings['agents-route'], limits: async () => null })
   const installed = agents.tools.filter(agent => agent.installed)
   const signedIn = agent => agent.loggedIn === true || agent.accounts?.some(account => account.loggedIn === true)
   const anySignedIn = installed.some(signedIn)

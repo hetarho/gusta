@@ -38,9 +38,9 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (args[1]?.includes('install -y sudo')) { state.tools = true; return ok() }
     if (command === 'env' && args.includes('-l')) return state.tools ? ok(rules) : no('env: sudo: No such file')
     if (args.at(-1) === '--version') return broken ? no('no such library') : ok('1\n')
-    if (args.at(-1)?.startsWith('find "/var/lib/gusta-accounts/profiles"')) return ok(stranger)
+    if (args.includes('service-check')) { state.serviceCheck = args[args.indexOf('service-check') - 1]; return stranger ? no(`${stranger} is not a sign-in file`) : state.unlinked ? no('auth.json does not lead to the shared sign-in.') : ok() }
     if (args.includes('check')) { state.checked = args.slice(args.indexOf('check') + 2); return unusable ? no(unusable) : ok() }
-    if (args[3] === '/var/lib/gusta-accounts') { state.shareArgs = args; if (unmapped || stranger) return no(unmapped ? 'This server cannot map' : `${stranger} is not a sign-in file`); state.shared = true; return ok() }
+    if (args[3] === '/var/lib/gusta-accounts') { state.shareArgs = args; if (unmapped || stranger) return no(unmapped ? 'This server cannot map' : `${stranger} is not a sign-in file`); state.shared = true; state.unlinked = false; return ok() }
     if (args.at(-1)?.endsWith('/gusta/accounts')) return registry ? ok(JSON.stringify(registry)) : no()
     if (command === 'sh' && args.length === 2) { state.records.add(args[1].split('/').at(-1)); return ok() }
     if (command === 'sh') { state.copy = args[6]; state.copyArgs = args; return ok() }
@@ -300,6 +300,11 @@ test('accounts are shared when both users exist, and a server that cannot share 
   assert.equal(await profilesProblem({ call: m.call, uid: 990 }), null)
   assert.deepEqual(m.state.checked, m.state.shareArgs.slice(-9))
 
+  // A sign-out and a new sign-in of codex on the server leave a private file instead of the link.
+  m.state.unlinked = true
+  assert.match((await profilesProblem({ call: m.call, uid: 990 })).en, /does not lead to the shared sign-in/)
+  assert.deepEqual(await ensureProfiles({ call: m.call, uid: 990 }), { ran: [share] })
+
   const old = machine({ unmapped: true })
   assert.deepEqual(await ensureUsers({ ...old, uid: 0 }), { ran: created, unshared: 'This server cannot map' })
   assert.match((await profilesProblem({ call: old.call, uid: 0 })).en, /work is not mounted for gusta-work\. Run gusta hyper/)
@@ -329,6 +334,7 @@ test('the share script moves each sign-in once and undoes a mount that maps noth
   const m = machine({ users: ['gusta', 'gusta-work'] })
   await ensureProfiles({ call: m.call, uid: 0 })
   const [flag, script, name, , , forService, forProject] = m.state.shareArgs
+  await profilesProblem({ call: m.call, uid: 990 })
   const accounts = ['claude', 'default', '', 'codex', 'default', '', 'codex', 'team', team]
   const share = () => execFileSync('sh', [flag, script, name, base, unit, forService, forProject, ...accounts], { env: { ...process.env, PATH: `${tools}:${process.env.PATH}` }, stdio: 'pipe' })
   const reboot = () => execFileSync(path.join(tools, 'umount'), [path.join(base, 'work')])
@@ -364,10 +370,18 @@ test('the share script moves each sign-in once and undoes a mount that maps noth
   check()
   assert.equal(shared('claude-default/.credentials.json'), 'one')
 
+  const serviceCheck = () => execFileSync('sh', ['-c', m.state.serviceCheck, 'service-check', path.join(base, 'profiles'), ...accounts], { env: { ...process.env, HOME: service }, stdio: 'pipe' })
+  serviceCheck()
+  rmSync(path.join(team, 'auth.json'))
+  writeFileSync(path.join(team, 'auth.json'), 'newer')
+  assert.throws(serviceCheck, /team profile\/auth\.json does not lead to the shared sign-in/)
+  reboot(); share(); serviceCheck()
+  assert.equal(shared('codex-team/auth.json'), 'newer')
+
   const planted = path.join(base, 'profiles', 'claude-default')
   for (const [plant, file] of [[() => writeFileSync(path.join(planted, 'settings.json'), '{}'), 'settings.json'], [() => symlinkSync(team, path.join(planted, 'link.lock')), 'link.lock']]) {
     reboot(); plant()
-    assert.throws(share, new RegExp(`${file} is not a sign-in file`))
+    for (const refused of [share, serviceCheck]) assert.throws(refused, new RegExp(`${file} is not a sign-in file`))
     rmSync(path.join(planted, file))
     share()
   }

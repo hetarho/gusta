@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, symlink, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { inspect } from '../src/hyper-doctor.mjs'
@@ -70,19 +70,19 @@ test('user rows are ready only with both users and are Linux only', async () => 
   assert.equal(mac.some(row => ['service-user', 'project-user'].includes(row.id)), false)
 })
 
-test('account-profiles tells why project sessions cannot use the accounts and what settles it', async () => {
+test('account-profiles tells why project sessions cannot use the accounts and what settles it', async t => {
   assert.equal((await rowsWith())['account-profiles'].status, 'ready')
   const shared = 'stat -c %u %f /var/lib/gusta-accounts /var/lib/gusta-accounts/profiles /var/lib/gusta-accounts/work'
-  const rowWhen = async (stat, { mount = 'mount from util-linux 2.41', stranger = '', project = ok() } = {}) => {
+  const rowWhen = async (stat, { mount = 'mount from util-linux 2.41', stranger = '', project = ok(), place } = {}) => {
     const call = async (cmd, args) => {
       const key = [cmd, ...args].join(' ')
       if (key === shared) return stat
       if (key === 'mount --version') return ok(mount)
-      if (key.includes('gusta-accounts/profiles" -mindepth')) return ok(stranger)
+      if (key.includes('service-check /var/lib/gusta-accounts/profiles claude default')) return stranger ? { ...no(), stderr: `${stranger} is not a sign-in file` } : ok()
       if (key.includes('sh check /var/lib/gusta-accounts/work claude default')) return project
       return cmd === 'sudo' || key.startsWith('stat -c %u %f %n') ? no() : probe()(cmd, args)
     }
-    return (await rowsWith({ call, users: { ...usersWhen(true), profilesProblem: realUsers.profilesProblem } }))['account-profiles']
+    return (await rowsWith({ call, place, users: { ...usersWhen(true), profilesProblem: realUsers.profilesProblem } }))['account-profiles']
   }
   const good = ok('0 41ed\n990 41c0\n991 41c0')
   assert.equal((await rowWhen(good)).status, 'ready')
@@ -98,6 +98,16 @@ test('account-profiles tells why project sessions cannot use the accounts and wh
     assert.match(row.next, text)
   }
   assert.equal((await rowsWith({}, { 'getent passwd gusta-work': no(2) }))['account-profiles'], undefined)
+
+  // The real catalog meets a link that a project session planted, and the check still answers.
+  const profiles = await mkdtemp(path.join(tmpdir(), 'doctor-shared-'))
+  t.after(() => rm(profiles, { recursive: true, force: true }))
+  const planted = path.join(profiles, 'claude-default', '.credentials.json')
+  await mkdir(path.dirname(planted))
+  await symlink('/elsewhere', planted)
+  const row = await rowWhen(good, { stranger: planted, place: { role: 'service', folder: profiles, look: profiles, profiles } })
+  assert.equal(row.status, 'missing')
+  assert.ok(row.next.includes(planted))
 })
 
 test('private network and container rows follow their probes', async () => {

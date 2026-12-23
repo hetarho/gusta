@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { signInTerminal } from '../src/account-sign-in.mjs'
 import { accounts, accountArguments, accountEnvironment, addAccount, projectSignInPlace, removeAccount, sharedSignIn, signInPlace } from '../src/accounts.mjs'
 import { accountsCLI } from '../src/accounts-cli.mjs'
+import { accountIdentity, accountSignIn } from '../src/agent-catalog.mjs'
 import { machineFile } from '../src/project-registry.mjs'
 
 async function isolate(t) {
@@ -180,10 +181,22 @@ test('both users of a server select the same sign-in and keep profiles of their 
   // The project user can write there, and the lobby must not follow a link of its making.
   await symlink('/elsewhere', path.join(base, 'profiles', 'claude-team', '.credentials.json'))
   assert.throws(() => select('claude', 'team', service), /holds a link/)
+  // That account alone counts as signed out, and its tool is not asked.
+  const asked = [], scope = { env: {}, entries: accounts(undefined, service), place: service, call: async (command, args, { env }) => { asked.push(env.CLAUDE_SECURESTORAGE_CONFIG_DIR); return { code: 0, stdout: '{"loggedIn":true}', stderr: '' } } }
+  assert.deepEqual([await accountSignIn('claude', 'team', scope), await accountIdentity('claude', 'team', scope), await accountSignIn('claude', 'default', scope)], [false, null, true])
+  assert.deepEqual(asked, [`${base}/profiles/claude-default`])
 
+  // A removed account leaves nothing that a project session can read. Its sign-in stays in the kept profile.
+  const shared = path.join(base, 'profiles', 'codex-team', 'auth.json')
+  await writeFile(shared, 'kept')
+  await symlink(shared, path.join(codex.dir, 'auth.json'))
   await removeAccount('codex', 'team', { place: service })
-  assert.deepEqual(accounts('codex', project), [])
-  assert.ok((await readdir(path.join(base, 'profiles'))).some(name => name.startsWith('.removed-codex-team-')))
+  await removeAccount('claude', 'team', { place: service })
+  assert.deepEqual(accounts(undefined, project), [])
+  assert.deepEqual((await readdir(path.join(base, 'profiles'))).sort(), ['claude-default', 'codex-default'])
+  assert.ok((await lstat(path.join(codex.dir, 'auth.json'))).isFile())
+  assert.equal(await readFile(path.join(codex.dir, 'auth.json'), 'utf8'), 'kept')
+  assert.deepEqual(await readdir(claude.dir), [])
 })
 
 test('an account without a shared folder signs in through its profile, and agy serves the lobby only', async t => {
