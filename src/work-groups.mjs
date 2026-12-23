@@ -593,7 +593,9 @@ export async function startWork(options, injected = {}) {
 export async function configureWork(options, injected = {}) {
   const verify = storedChecks(options)
   const policy = storedPolicy(options)
-  if (!Object.keys(verify).length && !Object.keys(policy).length) fail('저장할 설정을 --tasks, --task-verify, --verify, --group-verify, --push, --review, --review-path, --review-lines, --allow-tool로 지정하세요.')
+  // Limits of a running group: a later dispatch round of the runner reads them when it starts.
+  const limits = Object.fromEntries(['workers', 'reviewers', 'maxPending'].filter((key) => options[key] !== undefined).map((key) => [key, options[key]]))
+  if (!Object.keys(verify).length && !Object.keys(policy).length && !Object.keys(limits).length) fail('저장할 설정을 --tasks, --task-verify, --verify, --group-verify, --push, --review, --review-path, --review-lines, --allow-tool, --workers, --reviewers, --max-pending로 지정하세요.')
   const context = await repository(options)
   if (verify.task || verify.unit) await e2eGate(groupOf(await readRuntime(context.root), options.work).path, { task: verify.task, unit: verify.unit }, injected)
   const board = policy.taskScope ? await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${groupOf(await readRuntime(context.root), options.work).branch}` }) : null
@@ -610,6 +612,7 @@ export async function configureWork(options, injected = {}) {
       if (entry.group === group.id && entry.prepareFailure?.reason === 'e2e-policy') delete entry.prepareFailure
     }
     Object.assign(group, policy)
+    if (Object.keys(limits).length) group.limits = workLimits({ ...group.limits, ...limits })
     return group
   })
 }

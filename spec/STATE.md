@@ -25,7 +25,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 11 | 11 | - | 0 |
+| ARCH | 13 | 13 | - | 0 |
 | HYPER | 5 | 5 | - | 0 |
 
 ## review
@@ -95,7 +95,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 4 | 49 | 4 | 45 | 10 | 0 | 3 | 2026-12-23T02:10:01.269Z | [history](work/owncloud.json) |
+| owncloud | 6 | 49 | 4 | 45 | 0 | 0 | 13 | 2026-12-23T03:02:35.311Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks
