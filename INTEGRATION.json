@@ -123,10 +123,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-ownexpl-3100e4b5",
-      "head": "d7c064fbe355655675b0b519f6195f703be6bcf3",
+      "head": "d0c08c78c60a12ef15dc1d0f76d713ba98362bcb",
       "land": "main",
       "status": "working",
-      "at": "2026-12-23T03:21:17.173Z",
+      "at": "2026-12-23T03:21:49.260Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
