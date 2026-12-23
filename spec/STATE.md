@@ -42,7 +42,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T052 | Bundle the web client's typefaces and set reading sizes | HYPER ARCH | - | todo |
 | T053 | Hyper contract: names for accounts, rights, domain, own screens, memory and instances | ARCH HYPER | - | todo |
-| T054 | Explore: install, second profile, sign-in and identifier of claude | ARCH HYPER | - | todo |
 | T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
 | T057 | Create the service user and the project user, and run the service as the service user | ARCH HYPER | T056 | todo |
 | T058 | Accounts for every agent tool, with the identifier each tool reports | ARCH HYPER | T054 T101 T102 | todo |
