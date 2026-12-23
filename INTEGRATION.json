@@ -258,6 +258,22 @@
       "verificationCommands": [],
       "reason": "session-ended",
       "landed": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da"
+    },
+    "b528a55b5007e8cc2f78686b": {
+      "id": "b528a55b5007e8cc2f78686b",
+      "owner": "71abf38b-5bd2-4741-be7d-4ba0b90da2e7",
+      "tag": "notiui",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2298706",
+      "device": "srv2298706",
+      "branch": "gusta-session-start-notiui-baf50e2b",
+      "head": "0c74d3bb464a09cdfb38050573f5dd0552b1111f",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T17:39:21.618Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
