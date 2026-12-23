@@ -977,6 +977,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
+    // The stream empties the lobby, not this device, so a second device follows.
+    newLobbyConversation: () => ask(() => transport.post(routes.newLobbyConversation.path, {})),
     stop() { generation++; disconnect(); },
     getState: () => state,
     subscribe(listener: () => void) {

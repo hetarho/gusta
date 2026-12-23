@@ -13,6 +13,7 @@ import { Lobby } from './screens/Lobby';
 import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
+import { NewConversation } from './features/lobby/NewConversation';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { Chat } from './chat/Chat';
 import type { Speech } from './features/voice/speech';
@@ -131,6 +132,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         disabled={state.upgradeStarting || state.connection !== 'online'}>
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
                       </button>
+                    )}
+                    {view.stream === lobbyStream && (
+                      <NewConversation lang={lang} working={Boolean(state.conversations[lobbyStream]?.active)}
+                        online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (

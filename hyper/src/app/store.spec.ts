@@ -498,3 +498,33 @@ it('posts no frame on the dev instance', async () => {
   store.setLanguage('ko');
   expect(post).not.toHaveBeenCalled();
 });
+
+it('empties the lobby from the stream’s ready and empty history, never by itself, and keeps the draft', async () => {
+  const { store, emit, post } = await ownerStore({});
+  const frame = (data: ChatFrame) => emit({ stream: 'lobby', kind: 'frame', data });
+  const lobby = () => store.getState().conversations.lobby!;
+  async function emptied() {
+    expect(await store.newLobbyConversation()).toMatchObject({ ok: true });
+    expect(lobby().messages).not.toEqual([]);
+    await frame({ type: 'ready' });
+    await frame({ type: 'history', messages: [] });
+    expect(lobby()).toMatchObject({ messages: [], partial: '', active: false, approval: null });
+    expect(lobby().plan).toBeUndefined();
+    expect(lobby().error).toBeUndefined();
+    expect(store.getState().drafts.lobby).toBe('Keep this text');
+  }
+  store.navigate({ stream: 'lobby' });
+  store.editDraft('lobby', 'Keep this text');
+
+  // A cut-off turn leaves a partial answer and a plan, a failed one an error and an approval.
+  await frame({ type: 'start', text: 'Cut off' });
+  await frame({ type: 'progress', text: 'Half an answer' });
+  await frame({ type: 'plan', snapshot: {} as never });
+  expect(lobby()).toMatchObject({ partial: 'Half an answer', plan: {} });
+  await emptied();
+  await frame({ type: 'start', text: 'Failing' });
+  await frame({ type: 'answer', text: 'Old failure', error: true, approval: { id: 'a' } as never });
+  expect(lobby()).toMatchObject({ error: 'Old failure', approval: { id: 'a' } });
+  await emptied();
+  expect(post.mock.calls).toEqual(Array(2).fill(['/api/lobby/conversation', {}]));
+});

@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T116 | Web client: a new-conversation icon in the lobby's header, asked once in a sheet | HYPER | T115 T109 T112 T114 | todo |
+| T116 | Web client: a new-conversation icon in the lobby's header, asked once in a sheet | HYPER | T115 T109 T112 T114 | doing@261223.firstuse |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

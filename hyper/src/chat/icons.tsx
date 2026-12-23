@@ -1,4 +1,4 @@
-// The input box's drawings. They take the colour of their button and the size of --size-icon.
+// The drawings of the input box and the lobby's header. They take the colour of their button and the size of --size-icon.
 import type { ReactNode } from 'react';
 
 function Icon({ children }: { children: ReactNode }) {
@@ -26,3 +26,10 @@ export const MicrophoneIcon = () => (
 export const SendIcon = () => <Icon><path d="M12 20V4M5 11l7-7 7 7" /></Icon>;
 
 export const StopIcon = () => <Icon><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></Icon>;
+
+export const NewConversationIcon = () => (
+  <Icon>
+    <path d="M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5" />
+    <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" />
+  </Icon>
+);
