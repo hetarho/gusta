@@ -443,6 +443,8 @@ What the code adds to this design (`src/hyper-launch.mjs`, `projectAccess` in `s
 
 - **Tool lookup.** The command after `--` is `/usr/bin/env <tool> <args>`: systemd-run looks a bare name up in root's `PATH`, `env` in the session's. No value is an argument of `env`.
 - **The tool itself.** The service user's tools are in its closed home. Opening a room installs the room's tool in the project user's `~/.local` when that user has none, with the command of the first run.
+- **Git refused.** `src/workspace.mjs` runs Git as the server first. When Git refuses the folder for `dubious ownership`, which it does before it reads anything there, the same command runs through `asProjectUser`. Without the project user the refusal stays.
+- **Tool probes.** The server asks a tool about its accounts and models in its own state folder (`launcher.outside`). In the project's folder the tool would run with the service user's rights beside the project's own tool settings.
 - **Turn values.** Besides the allowlist a turn gets what its coordinator sets for it: `GUSTA_ORCHESTRATOR` and, in a Yammy turn, `GUSTA_YAMMY_AGENTS` and `GUSTA_YAMMY_ACCESS`.
 - **Stop before the start.** Stop removes the environment file first, so a unit that has not started yet cannot start, and repeats `systemctl stop` until it succeeds or the client ends (5 s).
 - **One function as the project user.** `projectAccess().invoke` runs an exported function of this package in a Node.js process of the project user: the skill installation, a report the server may not open, a run's state, stop and summary, a branch's state and the removal of a preview worktree. Its arguments are visible to other users, so none is a secret.

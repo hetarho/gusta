@@ -15,6 +15,8 @@ import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
 import { openConversation } from './conversations.mjs'
+import { readLimits } from './provider-limits.mjs'
+import { inspectProviders } from './work-providers.mjs'
 import { runState, stopRun, runSummary, RUN_POLL_MS } from './chat-yammy.mjs'
 
 export const editorProviders = AGENT_TOOLS
@@ -51,7 +53,8 @@ export async function checkChatFolder(requested, cwd) {
 
 // `instructions`: the coordinator's whole role as text. It replaces the GUSTA entry skill and the project rules, and
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, limitsDirectory, access, instructions, language = 'en', conversation: requested, deps = {} }) {
+// `launcher` starts the coordinator as the project user of a hyper server (src/hyper-launch.mjs).
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const workspace = instructions ? { targetRoot: await realpath(targetRoot), git: null } : await inspectWorkspace({ targetRoot })
@@ -91,7 +94,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby, limitsDirectory, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
+  const chat = embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -157,11 +160,18 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       reply({ error: plain(error instanceof SkillPackageError ? error.message : t('Could not read Choices.', '선택 목록을 열지 못했습니다.')).slice(0, 800) })
     } finally { browsing = false }
   }
+  // Under a launcher this process has rights a project must not reach, so no tool runs in the project's folder.
+  async function outsideCatalog() {
+    const { values } = await readSettings({ root })
+    return agentCatalog({ targetRoot: launcher.outside, env }, { agents: values.agents, route: values['agents-route'], limits: () => readLimits(limitsDirectory) })
+  }
+  const toolCatalog = launcher ? outsideCatalog : () => agentCatalog({ targetRoot: root, env })
+  const currentSetup = () => readSetup({ root, env }, launcher && { inspect: () => inspectProviders({ targetRoot: launcher.outside, env }), catalog: outsideCatalog })
   let catalog
   async function models(tool) {
     if (tool !== undefined) return
     // Discover on demand on the project machine. Never forward auth or CLI output.
-    catalog ??= agentCatalog({ targetRoot: root, env }).then(({ tools }) => Object.fromEntries(tools.map(({ tool, models }) =>
+    catalog ??= toolCatalog().then(({ tools }) => Object.fromEntries(tools.map(({ tool, models }) =>
       [tool, models.filter(m => !m.superseded && validChatModel(tool, m.model)).slice(0, 64).map(m => m.model)]))).catch(() => ({}))
     send({ type: 'models', models: await catalog })
   }
@@ -199,7 +209,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
         if (active) fail(t('Stop the current response first.', '진행 중인 응답을 먼저 중단하세요.'))
         await saveSetup({ ...fields, root })
       }
-      send({ type: 'setup', request, result: await readSetup({ root, env }), ...(saving ? { saved: true } : {}) })
+      send({ type: 'setup', request, result: await currentSetup(), ...(saving ? { saved: true } : {}) })
     } catch (error) { send({ type: 'setup', request, error: setupError(error) }) }
   }
   // Compare with the value at answer time: the turn or another client may have changed it.

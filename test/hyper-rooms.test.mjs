@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { openConversation } from '../src/conversations.mjs'
+import { editorChat } from '../src/editor-chat.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
@@ -13,12 +15,13 @@ import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { projectAccess } from '../src/hyper-users.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
+import { refusedGit } from './helpers/project-user.mjs'
 
 const { create, REPORT, routes } = roomsModule
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 // The rooms run under this account, as in a declared development run. `projectAccess` replaces that.
-function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns } = {}) {
+function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const root = path.join(base, 'app')
@@ -38,7 +41,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
     deps: {
       projectAccess, sharedSignIns,
       installSkills: async options => { log.push(['install', options]) },
-      editorChat: async options => {
+      editorChat: engine ?? (async options => {
         log.push(['open', options])
         const engine = { emit: options.emit, disposed: false }
         engines.push(engine)
@@ -52,7 +55,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
           },
           dispose: () => { engine.disposed = true },
         }
-      },
+      }),
     },
   }
   const rooms = create(context)
@@ -477,4 +480,31 @@ test('a report the server may not open is read as the project user', { skip: pro
   writeFileSync(path.join(root, 'spec/reports/closed.md'), 'x', { mode: 0o000 })
   assert.deepEqual([(await rooms.report(id, 'open.md')).text, (await rooms.report(id, 'closed.md')).text], ['shared', 'private'])
   assert.deepEqual(invoked, [['./hyper-rooms.mjs', 'readReport', root, 'closed.md']])
+})
+
+test('the real engine starts the coordinator through systemd-run and runs no tool and no Git of its own in the project', { skip: process.platform !== 'linux' }, async t => {
+  const { id, root, context, rooms, frames } = setup(t, { ...projectUser(t).options, engine: editorChat })
+  execFileSync('git', ['init', '-q', root])
+  const received = refusedGit(t)
+  context.env.PATH = process.env.PATH
+  const until = async type => {
+    for (let n = 0; n < 400; n++) {
+      const frame = frames().find(frame => frame.type === type)
+      if (frame) return frame
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    assert.fail(`no ${type} frame: ${JSON.stringify(frames())}`)
+  }
+  await rooms.receive(id, { type: 'send', text: 'hello' })
+  assert.equal((await until('answer')).text, 'hi')
+  const session = received().find(line => line.startsWith('sudo -n systemd-run '))
+  assert.match(session, new RegExp(`--uid=gusta-work .*--working-directory=${root} .*/usr/bin/env claude --print`))
+  await rooms.receive(id, { type: 'models' })
+  await until('models')
+  await rooms.receive(id, { type: 'setup', request: 1 })
+  assert.ok((await until('setup')).result)
+  const tools = received().filter(line => /^(claude|codex|agy) in /.test(line))
+  assert.ok(tools.length)
+  assert.deepEqual([...new Set(tools.map(line => line.split(' in ')[1]))], [path.join(context.env.XDG_STATE_HOME, 'gusta/hyper')])
+  assert.ok(received().some(line => line.startsWith(`sudo -n -H -u gusta-work -- env LC_ALL=C GIT_OPTIONAL_LOCKS=0 git -C ${root} rev-parse`)))
 })

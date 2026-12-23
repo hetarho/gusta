@@ -8,6 +8,7 @@ import path from 'node:path'
 import { installSkills } from '../src/installer.mjs'
 import { create, routes, projectsCLI } from '../src/hyper-projects.mjs'
 import { projectAccess, run } from '../src/hyper-users.mjs'
+import { refusedGit } from './helpers/project-user.mjs'
 
 // Isolated filesystem and local Git processes; no network or external services.
 test('projects clone, reject failures, add existing repositories and preserve data on removal', async t => {
@@ -158,4 +159,20 @@ test('a clone that needs a sign-in names the check that settles it', async t => 
   const service = create({ root, settings: { orchestrator: 'codex' }, env: {}, deps: { projectAccess: async () => users }, services: {}, journal: { append() {} } })
   await assert.rejects(service.add({ url: 'https://example.invalid/app.git' }), /could not read Username[^]*git-auth row of gusta hyper doctor/)
   assert.deepEqual(await readdir(root), [])
+})
+
+test('a project is registered although Git refuses its folder to the server', { skip: process.platform !== 'linux' }, async t => {
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-refused-')))
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
+  t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
+  const root = path.join(temp, 'root'), bare = path.join(temp, 'example.git')
+  await mkdir(root)
+  execFileSync('git', ['init', '--bare', '--quiet', bare])
+  const received = refusedGit(t)
+  assert.throws(() => execFileSync('git', ['-C', bare, 'rev-parse', '--git-dir'], { stdio: 'pipe' }), /dubious ownership/)
+  const service = create({ root, settings: { orchestrator: 'codex' }, env: {}, services: {}, journal: { append() {} }, deps: { projectAccess: twoUsers().projectAccess } })
+  const project = await service.add({ url: bare })
+  assert.deepEqual(await service.list(), [project])
+  assert.ok(received().every(line => line.startsWith('sudo -n -H -u gusta-work -- env LC_ALL=C GIT_OPTIONAL_LOCKS=0 git -C ')))
 })

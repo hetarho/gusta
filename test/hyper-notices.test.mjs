@@ -192,7 +192,7 @@ process.exitCode = 1
 `, { mode: 0o755 })
   const project = { id: 'a', name: 'app', root }
   const context = {
-    root: base, settings: {}, clock: Date.now, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
+    root: base, settings: {}, clock: Date.now, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GUSTA_HYPER_DEV: '1' },
     journal: createJournal({ dir: path.join(base, 'events') }),
     services: { projects: { list: async () => [project], find: async id => id === 'a' ? project : undefined } },
     deps: { ...(editorChat && { editorChat }), readSetup: async () => ({ policy: { tools: ['claude'], switchAt: null }, tools: [{ tool: 'claude', available: true, usage: null }] }) },

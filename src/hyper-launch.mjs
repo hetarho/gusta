@@ -49,6 +49,8 @@ export function projectLauncher({ users, env, shared }) {
   }
   const shell = async (script, options) => users.as(['env', `PATH=${await users.path()}`, 'sh', '-c', script], options)
   return {
+    // Where the server asks a tool about its accounts and models. In the project's folder it would read the project's settings.
+    outside: hyperStateDir(env),
     // The tools of the service user are closed to the project user, who gets a copy of its own when it has none.
     async ensure(tool) {
       const present = async () => (await shell(`command -v ${tool}`)).code === 0
