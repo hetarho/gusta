@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T09:03Z | T107 | gusta-session-start-firstuse-c114bc76 | a40e42f1ae9d | 8852de900c35ece16d23e6be |
+| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T09:06Z | - | gusta-session-start-firstuse-c114bc76 | e35a77e6128c | 8852de900c35ece16d23e6be |
 | lobbynew | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:47Z | 2026-12-23T08:58Z | - | gusta-session-start-lobbynew-99059864 | 574ad27635d5 | 3a3aff6a075e917bff6e9e0f |
 
 ## inbox
@@ -134,8 +134,10 @@ gusta-kind: sessions
 | T113 | firstuse | gusta-session-start-firstuse-c114bc76 | 8bc019b15a36 | 2026-12-23T08:58Z |
 | T106 | firstuse | gusta-session-start-firstuse-c114bc76 | 9d4a10219516 | 2026-12-23T09:00Z |
 | T115 | firstuse | gusta-session-start-firstuse-c114bc76 | 8bb735933764 | 2026-12-23T09:03Z |
+| T107 | firstuse | gusta-session-start-firstuse-c114bc76 | e35a77e6128c | 2026-12-23T09:06Z |
 
 ## log
+- 261223 T107 done
 - 261223 T115 done
 - 261223 T106 done
 - 261223 T113 done
@@ -155,4 +157,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 sketch hyper-passkey-access start
 - 261223 fix workspace: the Git owner fallback is registered by the hyper users module, so the VSIX reader imports no hyper module
-- 261223 ARCH r14: wording follows the run's decisions (shared sign-in only, project folder ownership, sign-in sharing floor)
