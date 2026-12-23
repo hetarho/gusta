@@ -7,6 +7,7 @@ import { promisify, parseArgs } from 'node:util'
 import { agentCatalog } from './agent-catalog.mjs'
 import { CLIENT_DIST, loadModule } from './hyper-contract.mjs'
 import { networkStatus } from './hyper-network.mjs'
+import { containerStatus } from './hyper-containers.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -69,8 +70,11 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   // The server reads the settings of the service user, not those of the owner who types this.
   const setHosts = `${accounts?.service ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta}` : 'gusta'} config set --global hyper-hosts <name>`
   await networkRow({ call, hosts, row, resolve: deps.resolve ?? (name => lookup(name, { all: true })), interfaces: deps.interfaces ?? networkInterfaces })
-  const containers = (await call('docker', ['--version'])).code === 0
-  row('containers', containers ? 'ready' : 'missing', containers ? 'A container runtime is installed.' : 'Install Docker.', containers ? '컨테이너 런타임이 설치되어 있습니다.' : 'Docker를 설치하세요.')
+  let containers
+  try { containers = await (deps.containerStatus ?? containerStatus)({ call, users, uid }) }
+  catch (error) { containers = { ready: false, missing: [error.message] } }
+  const detail = containers.missing.join(', ')
+  row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`)
   await gitAuthRow({ call, platform, users, uid, row })
   row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'hyper-hosts 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
   return rows

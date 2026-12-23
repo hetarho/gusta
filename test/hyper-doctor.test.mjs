@@ -14,7 +14,7 @@ const clean = 'env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_
 const ghProbe = `${asProject} ${clean} gh auth status`
 const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
 const usersWhen = exists => ({ ...realUsers, profilesProblem: async () => null, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
-const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), 'docker --version': ok('Docker'), [ghProbe]: no(), [sshProbe]: no(2) }
+const answers = { 'git --version': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), [ghProbe]: no(), [sshProbe]: no(2) }
 const commands = []
 const probe = (more = {}) => async (cmd, args) => {
   const key = [cmd, ...args].join(' ')
@@ -22,7 +22,7 @@ const probe = (more = {}) => async (cmd, args) => {
   assert.ok(Object.hasOwn(answers, key), `unexpected probe ${key}`)
   return more[key] ?? answers[key]
 }
-const deps = { settings, language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', root: '/tmp', access: async () => {}, call: probe(), users: usersWhen(true) }
+const deps = { containerStatus: async () => ({ ready: true, missing: [] }), settings, language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', root: '/tmp', access: async () => {}, call: probe(), users: usersWhen(true) }
 const tool = (name, installed, loggedIn = false) => ({ tool: name, installed, loggedIn })
 const catalogOf = (...tools) => async () => ({ tools })
 const rowsWith = async (more = {}, answered = {}) => Object.fromEntries((await inspect({ deps: { ...deps, call: probe(answered), ...more } })).map(row => [row.id, row]))
@@ -140,7 +140,7 @@ test('private network and container rows follow their probes', async () => {
   assert.ok(down.next.endsWith('failed to connect to tailscaled'))
   assert.equal((await rowsWith())['private-network'].status, 'ready')
   assert.equal((await rowsWith()).containers.status, 'ready')
-  assert.equal((await rowsWith({}, { 'docker --version': { ...no(), missing: true } })).containers.status, 'missing')
+  assert.equal((await rowsWith({ containerStatus: async () => ({ ready: false, missing: ['rootless Docker daemon'] }) })).containers.status, 'owner-only')
 })
 
 test('git-auth is ready only by a probe run as the project user', async () => {
