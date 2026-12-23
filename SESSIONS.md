@@ -47,6 +47,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-17 HYPER-21 T091: HYPER-17은 업그레이드가 모델 호출 없는 고정 명령이라 하고 HYPER-21은 관리자가 추가분을 이관한다고 한다 → 이관은 패키지에 든 결정론적 단계를 업그레이드 명령이 실행하고 추가분마다 결과를 보고한다. 관리자는 보고를 전하고, 불가로 보고된 추가분은 소유자가 요청하면 보통의 화면 변경으로 다시 쓴다 (alt: 관리자 모델이 직접 이관). HYPER-21의 주어를 The upgrade command로 바꾸기를 추천
 - 261223 decided HYPER-15 T052: 번들 서체와 읽기 크기 → 본문 Pretendard(한글·라틴), 코드 JetBrains Mono. 둘 다 OFL 1.1이고 hyper의 devDependencies에서 빌드에 싣는다. 본문 1rem·줄 높이 1.6·글줄 68ch, 창 너비 768px부터 열 너비 760px이고 그 아래는 430px 그대로 (alt: Noto Sans KR + Noto Sans Mono / IBM Plex / 데스크톱도 430px). 가변 서체가 약 2MB라 늘어난 dist 크기를 결과에 적는다
 - 261223 decided ARCH-18 HYPER-9 T057 T064: 서비스·프로젝트 사용자 이름과 프로젝트 루트 → gusta, gusta-work, /srv/gusta (alt: 서비스 사용자 홈 아래 / 설정으로 바꿀 수 있게). 이전 버전에서 소유자 계정으로 돌리던 서버는 옮기지 않는다: gusta hyper가 전용 사용자 아래에서 프로젝트·기기·계정을 다시 설정한다고 알리고 계속할지 묻는다 (alt: 자동 이관)
+- 261223 decided HYPER-8 T056 T065: 첫 실행의 Git 호스트 단계 → gh가 있으면 gh auth login을 터미널에 넘기고 건너뛸 수 있다. 준비 판정은 gh auth status 성공 또는 SSH 공개 키 존재 (alt: SSH 키를 만들고 등록 링크를 안내). 로그인한 에이전트에게 주는 준비 지시문은 src/hyper-prepare.mjs의 영어 상수 (alt: 스킬 reference 파일). 대기 중 상태 확인은 3초마다이고 모델을 부르지 않는다
 
 ## log
 - 261223 gusta-create-task ARCH r8..r9 HYPER r3..r4: T052-T100 (49 tasks, 6 explore), plan 5c28d43
