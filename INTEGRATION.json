@@ -198,11 +198,12 @@
       "branch": "gusta-session-start-lobbynew-99059864",
       "head": "a88199035472c6b29c0a71a6f5d29c84d1721c89",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T09:31:05.144Z",
+      "status": "paused",
+      "at": "2026-12-23T09:31:08.172Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "1da473924686b7fe9d2efd40c7e4ee6315f82c29"
+      "landed": "1da473924686b7fe9d2efd40c7e4ee6315f82c29",
+      "reason": "session-ended"
     }
   },
   "gate": null,
