@@ -23,7 +23,16 @@ import {
 import { canSave, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import { language, type Language } from '../i18n/strings';
 
-export type View = { stream: string; id?: string; title?: string; report?: string; screen?: 'accounts' | 'settings' };
+export type View = {
+  stream: string; id?: string; title?: string; report?: string;
+  screen?: 'accounts' | 'settings' | 'additions' | 'owner';
+  /** Of an owner's screen. `id` is a room's. */
+  screenId?: string;
+};
+export type OwnerScreen = { id: string; title: string; definition: unknown };
+export type Addition = { name: string; purpose: string; off: boolean };
+
+export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
 export type State = {
   phase: 'loading' | 'unavailable' | 'pair' | 'home';
   lang: Language;
@@ -54,6 +63,9 @@ export type State = {
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
+  ownerScreens: OwnerScreen[];
+  additions: Addition[] | null;
+  additionsError: boolean;
 };
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
@@ -68,6 +80,16 @@ function readPairCode(data: unknown): PairCode | undefined {
 export function isSendBlocked(conversation?: Conversation, room?: Room) {
   return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
 }
+
+/** The entries `read` accepts, or undefined when the reply holds no such list. */
+function readList<T>(data: unknown, key: string, read: (entry: Record<string, unknown>) => T | undefined) {
+  const list = (data as Record<string, unknown> | null)?.[key];
+  return Array.isArray(list) ? list.flatMap((entry) => read((entry ?? {}) as Record<string, unknown>) ?? []) : undefined;
+}
+const readScreen = ({ id, title, definition }: Record<string, unknown>): OwnerScreen | undefined =>
+  typeof id === 'string' && id && typeof title === 'string' ? { id, title, definition } : undefined;
+const readAddition = ({ name, purpose, off }: Record<string, unknown>): Addition | undefined =>
+  typeof name === 'string' && typeof purpose === 'string' ? { name, purpose, off: Boolean(off) } : undefined;
 
 const roomList = (data: Room[] | { rooms: Room[] }) => Array.isArray(data) ? data : data.rooms;
 
@@ -103,6 +125,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null,
+    ownerScreens: [], additions: null, additionsError: false,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -112,6 +135,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let stopEvents: (() => void) | undefined;
   const statusRequests = new Map<string, symbol>();
   let roomRefresh: { generation: number; pending: boolean; reconnected: boolean } | undefined;
+  let ownerRefresh: { generation: number; pending: boolean } | undefined;
   // Streams this page opened, and the language each engine was last told (undefined = not sure).
   const opened = new Set<string>();
   const told = new Map<string, Language | undefined>();
@@ -176,7 +200,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
-      domain: null, domainError: false, domainProgress: null });
+      domain: null, domainError: false, domainProgress: null,
+      ownerScreens: [], additions: null, additionsError: false });
   }
 
   function onEvent(event: HyperEvent) {
@@ -186,6 +211,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
     if (event.kind === 'domain') onDomain(event.data);
+    if (event.kind === 'owner') void loadOwner();
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
@@ -272,6 +298,49 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  // A server without a route has nothing of that kind. Undefined: the list could not be read.
+  async function readOwnerList<T>(path: string, key: string, read: (entry: Record<string, unknown>) => T | undefined) {
+    const current = generation;
+    try {
+      return readList(await transport.get(path), key, read);
+    } catch (error) {
+      if (!(error instanceof HttpError)) return undefined;
+      if (error.status === 401 && current === generation) unpair();
+      return error.status === 404 ? [] : undefined;
+    }
+  }
+
+  // The owner's screens and additions. Replayed events share one more read instead of one each.
+  async function loadOwner() {
+    if (state.phase !== 'home') return;
+    if (ownerRefresh?.generation === generation) {
+      ownerRefresh.pending = true;
+      return;
+    }
+    const refresh = { generation, pending: false };
+    ownerRefresh = refresh;
+    try {
+      do {
+        refresh.pending = false;
+        const [screens, additions] = await Promise.all([
+          readOwnerList(routes.ownerScreens.path, 'screens', readScreen),
+          readOwnerList(routes.additions.path, 'additions', readAddition),
+        ]);
+        if (refresh.generation !== generation) return;
+        if (refresh.pending) continue;
+        const gone = screens && state.view?.screen === 'owner' && !screens.some(({ id }) => id === state.view?.screenId);
+        set({
+          ...(screens ? { ownerScreens: screens } : {}),
+          ...(additions ? { additions } : {}),
+          additionsError: !additions,
+          ...(gone ? { view: null } : {}),
+        });
+      } while (refresh.pending && refresh.generation === generation);
+    } finally {
+      if (ownerRefresh === refresh) ownerRefresh = undefined;
+    }
+  }
+
   function subscribeEvents() {
     const current = generation;
     stopEvents = transport.events([], cursor, onEvent, (connection) => {
@@ -285,6 +354,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           // The server can have restarted, with new engines.
           for (const stream of told.keys()) told.set(stream, undefined);
           void refreshRooms(true);
+          void loadOwner();
           if (state.view?.id) void loadRights(state.view.id);
         }
       }
@@ -298,6 +368,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current !== generation) return;
       set({ phase: 'home', rooms: roomList(response), connection: 'connecting' });
       subscribeEvents();
+      void loadOwner();
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -438,6 +509,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       setImageIssue(stream);
     }
     return true;
+  }
+
+  // The request of a button on an owner's screen: the same message as if the owner typed it in the lobby.
+  async function sendRequest(text: string) {
+    if (isSendBlocked(state.conversations[lobbyStream])) return false;
+    if (await postFrames({ stream: lobbyStream }, [{ type: 'send', text }])) return true;
+    if (state.phase === 'home') restoreDraft(lobbyStream, text);
+    return false;
   }
 
   function editDraft(stream: string, text: string) {
@@ -723,7 +802,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
-    loadRights, answerRights, withdrawRights, domainActions,
+    loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     stop() { generation++; disconnect(); },
     getState: () => state,
@@ -731,7 +810,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    navigate(view: View | null) {
+    navigate(next: View | null) {
+      // A history entry can name a screen that is gone.
+      const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
       if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
       if (view && !view.screen) {
         markRead(view.stream);

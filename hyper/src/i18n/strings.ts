@@ -207,6 +207,11 @@ const en = {
   voiceUnsupported: 'This browser has no speech recognition.',
   voiceFailed: 'Could not listen. Check the microphone permission and try again.',
   voiceNotice: 'Voice mode uses the browser’s speech service, which may process audio off this device.',
+  additions: 'Additions',
+  noAdditions: 'No additions yet.',
+  additionsError: 'Could not load the additions.',
+  additionOff: 'Switched off',
+  additionsRemove: 'To remove an addition, ask in the lobby.',
 };
 
 type Key = keyof typeof en;
@@ -417,6 +422,11 @@ const ko: Record<Key, string> = {
   voiceUnsupported: '이 브라우저는 음성 인식을 지원하지 않습니다.',
   voiceFailed: '음성을 들을 수 없습니다. 마이크 권한을 확인하고 다시 시도하세요.',
   voiceNotice: '음성 모드는 브라우저의 음성 서비스를 쓰며, 이 서비스는 음성을 기기 밖에서 처리할 수 있습니다.',
+  additions: '추가한 항목',
+  noAdditions: '아직 추가한 항목이 없습니다.',
+  additionsError: '추가한 항목을 불러오지 못했습니다.',
+  additionOff: '꺼짐',
+  additionsRemove: '항목을 없애려면 로비에 요청하세요.',
 };
 
 export type Language = 'ko' | 'en';

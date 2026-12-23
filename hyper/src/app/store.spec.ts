@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { createStore, orderRooms } from './store';
+import { createStore, orderRooms, ownerView } from './store';
 import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
+
+const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 it('prioritizes questions, active work and unread results in order', () => {
   const rooms = [
@@ -158,6 +160,7 @@ it('keeps a typed sign-in line neither in its state nor on the device', async ()
     events: () => () => {},
   }, { getItem: () => null, setItem });
   await store.start();
+  await settled(); // The reads that follow the start.
   const before = store.getState();
   expect(await store.accountActions.sendSignInLine('relay-1', 'one-time-code')).toMatchObject({ ok: true });
   post.mockRejectedValueOnce(new HttpError(409, { error: 'The sign-in has ended.' }));
@@ -290,4 +293,108 @@ it('follows domain events and reads the domain again once the settings asked for
   expect(store.getState().domainProgress).toMatchObject({ step: 'certificate', reason: 'No certificate yet.' });
   event({ step: 'remove', state: 'none' });
   expect(store.getState().domainProgress!.ownerOnly).toEqual([]);
+});
+
+const screens = [{ id: 'b', title: 'Beta', definition: {} }, { id: 'a', title: 'Alpha', definition: {} }];
+
+/** A paired store whose owner routes answer what `owner` holds when they are read; a missing entry is a 404. */
+async function ownerStore(owner: Record<string, unknown>) {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const get = vi.fn(async (path: string): Promise<unknown> => {
+    if (path === '/api/session') return { paired: true };
+    if (path === '/api/rooms') return [];
+    if (Object.hasOwn(owner, path)) return owner[path];
+    throw new HttpError(404, null);
+  });
+  const post = vi.fn(async (_path: string, _body: unknown) => ({}));
+  const store = createStore({
+    get: get as Transport['get'],
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
+  });
+  await store.start();
+  await settled();
+  let id = 0;
+  return {
+    store, get, post,
+    emit: async (event: { stream: string; kind: string; data?: unknown }) => {
+      emit({ ...event, id: ++id } as Parameters<typeof emit>[0]);
+      await settled();
+    },
+    connection: (state: Parameters<typeof connection>[0]) => connection(state),
+    reads: () => get.mock.calls.filter(([path]) => path === '/api/owner/screens').length,
+  };
+}
+
+it('keeps the owner’s screens in the server’s order and has none without the route', async () => {
+  const { store } = await ownerStore({ '/api/owner/screens': { screens: [...screens, { title: 'No id' }] } });
+  expect(store.getState().ownerScreens).toEqual(screens);
+  expect(store.getState()).toMatchObject({ additions: [], additionsError: false });
+
+  const bare = await ownerStore({});
+  expect(bare.store.getState()).toMatchObject({ ownerScreens: [], additions: [], additionsError: false });
+});
+
+it('reloads on an owner event and returns home from a screen that disappeared', async () => {
+  const owner: Record<string, unknown> = { '/api/owner/screens': { screens } };
+  const { store, emit, reads } = await ownerStore(owner);
+  const view = ownerView(screens[0]!);
+  store.navigate(view);
+  expect(store.getState().view).toBe(view);
+
+  owner['/api/owner/screens'] = { screens: [screens[0]] };
+  owner['/api/owner/additions'] = { additions: [{ name: 'Status', purpose: 'Shows rooms', off: true }] };
+  await emit({ stream: 'system', kind: 'owner' });
+  expect(store.getState()).toMatchObject({
+    view, ownerScreens: [screens[0]], additions: [{ name: 'Status', purpose: 'Shows rooms', off: true }],
+  });
+
+  owner['/api/owner/screens'] = { screens: [] };
+  await emit({ stream: 'system', kind: 'owner' });
+  expect(store.getState().view).toBeNull();
+  // A history entry that still names it leads home too.
+  store.navigate(view);
+  expect(store.getState().view).toBeNull();
+  expect(reads()).toBe(3);
+});
+
+it('reads once more, not once per event, when events arrive during a read, and keeps a list it cannot read', async () => {
+  const owner: Record<string, unknown> = { '/api/owner/screens': { screens } };
+  const { store, get, emit, reads } = await ownerStore(owner);
+  let finish!: (value: unknown) => void;
+  const held = new Promise((resolve) => { finish = resolve; });
+  get.mockImplementationOnce(() => held);
+  for (let count = 0; count < 3; count++) await emit({ stream: 'system', kind: 'owner' });
+  finish({ screens: [] });
+  await settled();
+  expect(reads()).toBe(3);
+  expect(store.getState().ownerScreens).toEqual(screens);
+
+  owner['/api/owner/screens'] = { nothing: true };
+  owner['/api/owner/additions'] = { nothing: true };
+  await emit({ stream: 'system', kind: 'owner' });
+  expect(store.getState()).toMatchObject({ ownerScreens: screens, additionsError: true });
+});
+
+it('sends a screen’s request as one lobby message and keeps it when that fails', async () => {
+  const { store, post } = await ownerStore({});
+  expect(await store.sendRequest('Check the build')).toBe(true);
+  expect(post.mock.calls).toEqual([['/api/lobby/frame', { type: 'send', text: 'Check the build' }]]);
+  expect(store.getState().drafts.lobby).toBeUndefined();
+
+  post.mockRejectedValueOnce(new HttpError(500, null));
+  expect(await store.sendRequest('Check again')).toBe(false);
+  expect(store.getState()).toMatchObject({ sendError: true, drafts: { lobby: 'Check again' } });
+});
+
+it('sends no request while the lobby is answering or the connection is lost', async () => {
+  const { store, post, emit, connection } = await ownerStore({});
+  await emit({ stream: 'lobby', kind: 'frame', data: { type: 'start', text: 'Hi' } });
+  expect(await store.sendRequest('Check the build')).toBe(false);
+  await emit({ stream: 'lobby', kind: 'frame', data: { type: 'answer', text: 'Hello' } });
+  connection('lost');
+  expect(await store.sendRequest('Check the build')).toBe(false);
+  expect(post).not.toHaveBeenCalled();
 });
