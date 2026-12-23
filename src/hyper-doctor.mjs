@@ -70,6 +70,10 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   // The server reads the settings of the service user, not those of the owner who types this.
   const setHosts = `${accounts?.service ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta}` : 'gusta'} config set --global hyper-hosts <name>`
   await networkRow({ call, hosts, row, resolve: deps.resolve ?? (name => lookup(name, { all: true })), interfaces: deps.interfaces ?? networkInterfaces })
+  // The first run installs the packages. Preparing them for the project user waits for an allowed request.
+  const runtime = (await call('docker', ['--version'])).code === 0
+    && (platform !== 'linux' || (await call('which', ['dockerd-rootless-setuptool.sh'])).code === 0)
+  row('container-runtime', runtime ? 'ready' : 'missing', runtime ? 'The container runtime is installed.' : "Install Docker with its command line client and rootless extras (docker-ce, docker-ce-cli, docker-ce-rootless-extras from Docker's official package source), so that dockerd-rootless-setuptool.sh is on PATH.", runtime ? '컨테이너 런타임이 설치되어 있습니다.' : 'Docker와 CLI, rootless 추가 패키지(Docker 공식 저장소의 docker-ce, docker-ce-cli, docker-ce-rootless-extras)를 설치해 dockerd-rootless-setuptool.sh가 PATH에 있게 하세요.')
   let containers
   try { containers = await (deps.containerStatus ?? containerStatus)({ call, users, uid }) }
   catch (error) { containers = { ready: false, missing: [error.message] } }
