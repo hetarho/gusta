@@ -112,6 +112,7 @@ gusta-kind: sessions
 - 261223 suggest ARCH-21: 이미 받은 미리보기 프록시 실행 파일을 새로 고정한 버전으로 바꾸기(업그레이드 때 교체·프록시 재시작)는 이번 범위 밖이다. 지금은 서버에 있는 실행 파일을 그대로 쓴다. 고정 버전을 올릴 때 /gusta sketch로 정한다
 
 ## log
+- 261223 gusta-update-ssot HYPER start (request lobbynew)
 - 261223 gusta-update-ssot ARCH r16 (ARCH-21✎) HYPER r7 (HYPER-8✎ 10✎ 15✎ 16✎ 19✎ 21✎ 23+); gusta-create-task T104-T114 (firstuse request)
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 sketch hyper-passkey-access discarded by the owner: no document, wireframe or branch was written
@@ -131,4 +132,3 @@ gusta-kind: sessions
 - 261223 ARCH-18 T074: owner chose one sign-in per account, only the sign-in shared
 - 261223 T098 T056 T057 integrated
 - 261223 T099 integrated
-- 261223 T092 T095 integrated
