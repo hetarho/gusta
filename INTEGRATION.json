@@ -91,8 +91,8 @@
       "branch": "gusta-session-start-hyprlook-1ae21c01",
       "head": "935f2d198bf37228f282bc4f74242c81c7c6af4b",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T00:16:11.430Z",
+      "status": "ready",
+      "at": "2026-12-23T00:16:15.798Z",
       "agentChecks": [],
       "verificationCommands": []
     }
