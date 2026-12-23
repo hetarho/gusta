@@ -167,6 +167,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-28: Yammy 버튼은 룸 헤더의 새 대화 아이콘 바로 앞 "Yammy" 글자 버튼으로 두고, 확인하면 시간·범위·텍스트를 담은 /gusta-yammy 메시지 하나를 소유자 메시지로 룸에 보낸다(새 서버 라우트 없음). 텍스트는 Yammy가 볼 초점이고 비워도 시작한다. 턴·실행 중에는 흐리게 두고 이유를 보여 주며 보내지 않는다. 권한은 메시지를 보낼 수 있는 페어링된 기기 전부다. 로비에는 버튼이 없고, 직접 /gusta-yammy를 입력하는 경로는 그대로다. 대안: 전용 서버 라우트로 실행을 직접 연다. 이유: 한 대화=한 세션(ARCH-12)이라 실행이 대화에 남아야 하고, 띠·중단·요약 카드(ARCH-13)를 그대로 쓴다.
 
 ## log
+- 261223 gusta-create-task HYPER r10..r11 T141 T142 T143 T144
 - 261223 gusta-update-ssot HYPER start
 - 261223 gusta-update-ssot HYPER start
 - 261223 T136 done
@@ -186,4 +187,3 @@ gusta-kind: sessions
 - 261223 T124 done
 - 261223 T123 done
 - 261223 gusta-update-ssot ARCH r19 HYPER r10 + gusta-create-task T123-T137 (request hyper4)
-- 261223 T122 done
