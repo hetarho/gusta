@@ -146,6 +146,7 @@ gusta-kind: sessions
 - 261223 decided ARCH-15: '모델도 고를 수 있게' → 선택: 도구마다 맡김 세션용 모델 하나를 설정 agents-models로 고른다(시트 또는 대화에서 요청). 명시적 --model이 우선, 그다음 이 선택, 그다음 태스크 run:. 조정자 자신의 모델·probe·Yammy는 그대로(T134-T137). 대안: 역할별(워커/리뷰어/스카우트) 모델, 등급 상한만 지정.
 - 261223 decided T123 ARCH-18 ARCH-19: 시작 때 갱신하는 root 소유 사본을 어디에 둘까 → 선택: 서버 자신의 첫 사본(/opt/gusta-hyper)은 그대로 두고, 다른 곳에서 도는 버전의 사본 하나를 /opt/gusta-hyper-running에 둔다. 대안: 계획대로 /opt/gusta-hyper를 덮어쓴다. 이유: 첫 설치의 prod unit은 /opt/gusta-hyper에서 직접 돌아, 덮어쓰면 승격 실패·undo 때 돌아갈 이전 버전이 사라진다. 갱신은 같은 복사 스크립트를 쓴다.
 - 261223 decided T124: 시작 검사가 프로젝트 사용자 호출의 무엇을 통과로 볼까, doctor의 새 줄이 서버 시작을 막을까 → 선택: 사본이 돌려준 버전이 시작하는 버전과 같아야 통과하고(옛 사본이 남은 경우를 잡는다), project-runtime 줄은 시작을 막지 않는다. 대안: 호출 성공만 확인, 시작 차단. 이유: 서버 시작이 사본을 갱신하므로 막으면 갱신 기회가 없다.
+- 261223 suggest T124: test/hyper-doctor.test.mjs의 첫 테스트(status probes)는 이 서버에서 T124 이전 커밋 38b10df3에서도 실패한다(claude auth status --json 탐색이 한 번 더 나온다). 최종 관문 전에 테스트가 기기의 계정 상태를 읽지 않게 격리하기를 추천.
 
 ## unlanded
 | id | tag | branch | commit | at |
