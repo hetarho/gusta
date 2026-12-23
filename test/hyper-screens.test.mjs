@@ -202,12 +202,38 @@ test('the parts form one tree within the limits', () => {
 test('the catalog holds the tokens, defaults and typefaces of the client\'s theme file', async () => {
   const theme = await readFile(new URL('../hyper/src/theme.css', import.meta.url), 'utf8')
   const block = theme.match(/@theme \{([^}]*)\}/)[1]
-  const tokens = [...block.matchAll(/--((?:color|font)-[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
+  const tokens = [...block.matchAll(/--((?:color|font|text|leading|size|space)-[\w-]+|spacing):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
   assert.ok(tokens.length)
   // The contrast check knows this one see-through surface besides the tokens.
   assert.deepEqual(theme.match(/\bbg-[\w-]+\/\d+/g), ['bg-canvas/80'])
   assert.deepEqual(CATALOG.themeTokens.map(token => [token.name, token.default]), tokens)
   assert.deepEqual(validateTheme(Object.fromEntries(tokens)), { ok: true, errors: [], warnings: [] })
+  // A rem token runs from 0.75 to 1.5 times its default and `spacing` to 1.25 times. Text stays at 0.75rem or more
+  // and a touch target at 1.5rem or more.
+  for (const { name, type, unit, default: fallback, min, max } of CATALOG.themeTokens) {
+    if (name.startsWith('color-') || name.startsWith('font-')) continue
+    if (name.startsWith('leading-')) { assert.deepEqual([type, unit, min, max], ['ratio', undefined, 1.2, 2], name); continue }
+    const size = Number.parseFloat(fallback)
+    const floor = name.startsWith('text-') ? 0.75 : name === 'size-target' ? 1.5 : 0
+    assert.deepEqual([type, unit, min, max], ['size', 'rem', Math.max(size * 0.75, floor), size * (name === 'spacing' ? 1.25 : 1.5)], name)
+  }
+})
+
+test('a size value is a number in the token\'s unit within its range', () => {
+  for (const { name, type, unit = '', min, max } of CATALOG.themeTokens.filter(token => token.type === 'size' || token.type === 'ratio')) {
+    for (const value of [`${min}${unit}`, `${max}${unit}`]) assert.equal(validateTheme({ [name]: value }).ok, true, `${name}: ${value}`)
+    const other = type === 'ratio' ? `${min}rem` : `${min}px`
+    const bare = type === 'ratio' ? `${min}%` : `${min}`
+    for (const value of [other, bare, `${min - 0.001}${unit}`, `${max + 0.001}${unit}`, `-${min}${unit}`, `+${min}${unit}`, `${min}e0${unit}`, ` ${min}${unit}`, `${min}${unit}\n`, `${min}${unit};`, `calc(${min}${unit})`, 'var(--spacing)', `large${unit}`, '', min, null]) {
+      const { ok, errors } = validateTheme({ [name]: value })
+      assert.equal(ok, false, `${name}: ${value}`)
+      assert.deepEqual(errors.map(error => [error.kind, error.where]), [['value', `/values/${name}`]])
+      assert.ok(errors[0].expected.startsWith(`text from "${min}${unit}" to "${max}${unit}"`), errors[0].expected)
+    }
+  }
+  assert.equal(validateTheme({ 'text-body': '1rem', 'leading-body': '1.4' }).ok, true)
+  // Colours are judged as before beside a size value.
+  assert.deepEqual(validateTheme({ 'color-ink': '#444', 'text-body': '1rem' }).warnings, validateTheme({ 'color-ink': '#444' }).warnings)
 })
 
 test('theme values are the client\'s tokens with a colour or a known typeface stack', () => {
@@ -216,7 +242,7 @@ test('theme values are the client\'s tokens with a colour or a known typeface st
   for (const color of ['#0000', '#00000', 'red', 'rgb(1 2 300 / 1)', 'rgb(1 2 255.5 / 1)', 'rgb(1. 2 3 / 1)', 'rgb(1 2 3 / 1.1)', 'rgb(1 2 3 / 2)', 'rgb(101% 0% 0% / 1)', 'rgb(1 2 3 / 101%)', 'rgb(1 2 3 / %)', 'rgb(-1 2 3 / 1)', 'rgb(1 2 3 / -0.1)', 'rgb(123 / 1)', 'rgb(1 2 3 4 / 1)', 'rgb(1 2 3 1)', 'rgb(1 2 3 / 1 /)', 'rgb(1 2 3e / 1)', 'rgb(1 2 5 % / 1)', 'rgb(1 2 3e9 / 1)', 'rgb()', 'rgb (1 2 3 / 1)', 'rgb(1, 2, 3)', 'var(--x)', 'url(x)', '#000;', '#000}', '#000\n', '\\23 000', 0, null]) assert.equal(validateTheme({ 'color-canvas': color }).ok, false, String(color))
   for (const stack of ['serif', '"SF Mono", Menlo,monospace', 'Noto Sans KR, sans-serif', "'Pretendard Variable', cursive", 'SANS-SERIF', '"sf mono",\tNoto  Sans\nkr', 'fantasy']) assert.equal(validateTheme({ 'font-sans': stack }).ok, true, stack)
   for (const stack of ['', 'Papyrus', '"SF Mono', "'SF Mono", `'SF Mono"`, "'Papyrus'", 'serif,', 'url(x)', 'serif; color: red', '"serif\\"', '#000']) assert.equal(validateTheme({ 'font-sans': stack }).ok, false, stack)
-  for (const token of ['text-body', '--color-ink', 'color-new', '__proto__']) {
+  for (const token of ['measure', 'shell-max', 'input-lines-max', '--color-ink', 'color-new', '__proto__']) {
     assert.deepEqual(validateTheme(JSON.parse(`{"${token}":"#000"}`)).errors.map(({ kind, name, where }) => [kind, name, where]), [['token', token, `/values/${token}`]])
   }
   assert.equal(validateTheme(undefined).ok, false)
