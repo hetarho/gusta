@@ -1,4 +1,4 @@
-// Which devices may use the control plane. A one-time code from the server's terminal pairs a device,
+// Which devices may use the control plane. A one-time code, from the server's terminal or a paired device, pairs one,
 // and the device then proves itself with a random token in a cookie. Only the token's hash is stored.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import nodeFs from 'node:fs'
@@ -145,7 +145,7 @@ export async function create({ env, clock, deps }) {
 
 // Unlike a service's handlers, these get the request headers and `setHeader` as a second argument.
 export function routes(context, pairing) {
-  const { session, pair } = CONTRACT.routes
+  const { session, pair, pairCode: ownCode } = CONTRACT.routes
   const { pairCode, devices } = CONTRACT.localRoutes
   return [
     { ...session, handler: async (request, { headers, setHeader }) => {
@@ -157,6 +157,8 @@ export function routes(context, pairing) {
       setHeader('set-cookie', pairing.pair(body?.code, headers))
       return { paired: true }
     } },
+    // For a paired device: the server's pairing check applies.
+    { ...ownCode, handler: () => pairing.mint() },
     { method: 'POST', path: pairCode, local: true, handler: () => pairing.mint() },
     { method: 'GET', path: devices, local: true, handler: () => ({ devices: pairing.list() }) },
     { method: 'POST', path: devices, local: true, handler: ({ body }) => ({ revoked: pairing.revoke(body?.revoke) }) },

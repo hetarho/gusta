@@ -48,8 +48,6 @@ gusta-registered: true
 | T059 | Run a tool's own sign-in: in the terminal and as a relay | ARCH HYPER | T054 T101 T102 T055 T058 | todo |
 | T060 | Control routes to add, remove and sign in accounts | ARCH HYPER | T053 T058 T059 | todo |
 | T061 | Accounts in the terminal screen and a sign-in command | ARCH HYPER | T058 T059 | todo |
-| T062 | Web client accounts view: identifier, add, remove and sign in | HYPER ARCH | T053 | todo |
-| T063 | Pair another device from a paired one | HYPER | T053 | todo |
 | T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
 | T066 | Explore: run project sessions and preview servers as a second user | ARCH HYPER | - | todo |
@@ -57,7 +55,6 @@ gusta-registered: true
 | T068 | Rights requests: record, answer and the always-allowed list | HYPER ARCH | T053 | todo |
 | T069 | Project channel: a token that opens only its own project's routes | ARCH HYPER | T068 | todo |
 | T070 | Hand an allowed rights request to the administrator and report its result | HYPER ARCH | T100 | todo |
-| T071 | Web client: approval cards for rights requests and the always-allowed list | HYPER ARCH | T053 | todo |
 | T072 | Lobby skill: the administrator role and approved rights requests | HYPER ARCH | T070 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
@@ -65,7 +62,6 @@ gusta-registered: true
 | T076 | Explore: install and run Caddy with a DNS provider module unattended | ARCH HYPER | - | todo |
 | T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
-| T080 | Web client: connect and disconnect the preview domain | HYPER ARCH | T053 | todo |
 | T081 | Explore: prod and dev control planes and two GUSTA versions side by side | ARCH HYPER | - | todo |
 | T083 | Screen catalog, definition format and their check | ARCH HYPER | T052 T053 | todo |
 | T084 | The owner's folder: a Git repository with a prod commit, a candidate and a return point | ARCH HYPER | T053 T083 | todo |
@@ -97,7 +93,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 6 | 49 | 4 | 45 | 0 | 0 | 13 | 2026-12-23T03:02:35.311Z | [history](work/owncloud.json) |
+| owncloud | 8 | 51 | 8 | 43 | 0 | 9 | 0 | 2026-12-23T03:07:15.092Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks

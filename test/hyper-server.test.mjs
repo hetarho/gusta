@@ -65,7 +65,7 @@ async function events(response, count) {
 test('an unpaired device gets 401 from every route but session and pair', async t => {
   let calls = 0
   const { events, session, pair: pairRoute, ...rest } = CONTRACT.routes
-  const projects = { create: () => ({}), routes: () => Object.values(rest).map(route => ({ ...route, handler: () => { calls++; return { secret: true } } })) }
+  const projects = { create: () => ({}), routes: () => Object.values(rest).filter(route => route !== CONTRACT.routes.pairCode).map(route => ({ ...route, handler: () => { calls++; return { secret: true } } })) }
   const { call, pair } = await start(t, { services: { projects } })
   for (const { method, path: route } of [...Object.values(rest), events, { method: 'GET', path: '/api/none' }, { method: 'GET', path: '/api' }, { method: 'HEAD', path: session.path }]) {
     const response = await call(method, route.replace(':id', 'x'))

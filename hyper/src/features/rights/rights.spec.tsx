@@ -1,0 +1,190 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MotionGlobalConfig } from 'motion/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+import { HttpError, type Connection, type HyperEvent, type Transport } from '../../api/transport';
+import { createStore } from '../../app/store';
+
+const project = 'sample';
+const list = `/api/rooms/${project}/rights`;
+const request = {
+  id: 'r1', project, kind: 'system-package', reason: 'Needs <b>ffmpeg</b>\nsee https://example.test/',
+  at: '2026-01-01T00:00:00.000Z', state: 'waiting', answer: null, words: null, result: null,
+};
+
+let server: { requests: object[]; always: string[] };
+let app: Awaited<ReturnType<typeof open>>;
+
+// The harness answers no DELETE, so this spec mounts the client itself.
+async function open({ failing = false } = {}) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  MotionGlobalConfig.skipAnimations = true;
+  let connection!: (state: Connection) => void;
+  let deliver!: (event: HyperEvent) => void;
+  const get = vi.fn(async (path: string): Promise<unknown> => {
+    if (path === '/api/session') return { paired: true, language: 'en' };
+    if (path === '/api/rooms') return [{ id: project, name: 'Sample', state: 'question', status: '' }];
+    if (path === list && failing) {
+      failing = false;
+      throw new HttpError(500, null);
+    }
+    if (path === list) return server;
+    throw new HttpError(404, null);
+  });
+  const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
+  const del = vi.fn(async (_path: string): Promise<unknown> => ({}));
+  const store = createStore({
+    get: get as Transport['get'], post: post as Transport['post'], del: del as Transport['del'],
+    events: (_streams, _after, onEvent, onState) => { deliver = onEvent; connection = onState; onState('online'); return () => {}; },
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<App store={store} />));
+  await act(async () => store.navigate({ id: project, stream: `room:${project}` }));
+  const button = (name: string) => [...host.querySelectorAll('button')]
+    .find((element) => element.getAttribute('aria-label') === name || element.textContent === name)!;
+  let id = 0;
+  return {
+    host, post, del, button,
+    click: (name: string) => act(async () => button(name).click()),
+    connect: (state: Connection) => act(async () => connection(state)),
+    emit: (data: object) => act(async () => deliver({ id: ++id, stream: `room:${project}`, kind: 'rights', data })),
+    cards: () => [...host.querySelectorAll('.rights-card')],
+    async type(value: string) {
+      const field = host.querySelector<HTMLTextAreaElement>('.rights-card textarea')!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    },
+    async unmount() {
+      await act(async () => root.unmount());
+      host.remove();
+    },
+  };
+}
+
+beforeEach(() => { server = { requests: [request], always: [] }; });
+afterEach(async () => {
+  await app.unmount();
+  vi.unstubAllGlobals();
+});
+
+const actions = ['Allow once', 'Always allow this kind for this project', 'Refuse'];
+const answered = (state: string, extra: object = {}) => ({ ...request, state, answer: 'once', ...extra });
+
+it('shows a waiting request with its kind and reason as text, above the composer', async () => {
+  app = await open();
+  const [card] = app.cards();
+  expect(card.querySelector('.code-chip')!.textContent).toBe('System package');
+  expect(card.querySelector('.approval-preview')!.textContent).toBe(request.reason);
+  expect(card.querySelector('b, a')).toBeNull();
+  expect([...card.querySelectorAll('button')].map((button) => button.textContent)).toEqual(actions);
+  expect(card.closest('.chat-scroll')).not.toBeNull();
+  expect(app.host.querySelector('.always-allowed')).toBeNull();
+});
+
+it.each([
+  ['Allow once', { answer: 'once' }],
+  ['Always allow this kind for this project', { answer: 'always' }],
+  ['Refuse', { answer: 'refuse', words: 'Use the packaged build.' }],
+])('sends the answer of %s once and disables the card', async (name, body) => {
+  app = await open();
+  await app.type(' Use the packaged build. ');
+  let finish!: (value: unknown) => void;
+  app.post.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await app.click(name);
+  expect(actions.map((label) => app.button(label).disabled)).toEqual([true, true, true]);
+  await app.click(name);
+  expect(app.post).toHaveBeenCalledExactlyOnceWith(`${list}/r1`, body);
+
+  // Still closed until the request's new state arrives.
+  await act(async () => finish({}));
+  expect(app.button(name).disabled).toBe(true);
+  server = { requests: [answered('allowed')], always: [] };
+  await app.emit(server.requests[0]);
+  expect(app.cards()[0].querySelector('button, textarea')).toBeNull();
+  expect(app.cards()[0].querySelector('[role="status"]')!.textContent).toBe('Allowed. The administrator is working on it.');
+});
+
+it('shows the refusal of the server and lets the owner answer again', async () => {
+  app = await open();
+  app.post.mockRejectedValueOnce(new HttpError(409, { error: 'The request is already answered.' }));
+  await app.click('Refuse');
+  expect(app.post).toHaveBeenCalledExactlyOnceWith(`${list}/r1`, { answer: 'refuse' });
+  expect(app.cards()[0].querySelector('[role="alert"]')!.textContent).toBe('The request is already answered.');
+  expect(app.button('Allow once').disabled).toBe(false);
+});
+
+it('keeps every answered request the server retains, newest last', async () => {
+  server.requests = Array.from({ length: 6 }, (_, at) => ({
+    ...request, id: `r${at}`, at: `2026-01-0${at + 1}T00:00:00.000Z`, reason: `reason ${at}`,
+    state: at === 0 ? 'waiting' : 'done', answer: at === 0 ? null : 'once', result: at === 0 ? null : 'Ready.',
+  })).reverse();
+  app = await open();
+  expect(app.cards().map((card) => card.querySelector('.approval-preview')!.textContent))
+    .toEqual(['reason 0', 'reason 1', 'reason 2', 'reason 3', 'reason 4', 'reason 5']);
+});
+
+it('shows no card for a request the server allowed by itself', async () => {
+  server = { requests: [answered('done', { answer: null, result: 'Ready.' })], always: ['system-package'] };
+  app = await open();
+  expect(app.cards()).toEqual([]);
+  const later = answered('allowed', { id: 'r2', answer: null });
+  server = { requests: [...server.requests, later], always: ['system-package'] };
+  await app.emit(later);
+  expect(app.cards()).toEqual([]);
+});
+
+it('shows the outcome of a request the owner always allowed on another device', async () => {
+  server = { requests: [answered('done', { answer: 'always', result: 'Ready.' })], always: ['system-package'] };
+  app = await open();
+  expect(app.cards()[0].textContent).toContain('Ready.');
+});
+
+it('withdraws an always-allowed kind once the server confirms', async () => {
+  server = { requests: [], always: ['containers', 'network-port'] };
+  app = await open();
+  const line = app.host.querySelector<HTMLDetailsElement>('.always-allowed')!;
+  expect(line.open).toBe(false);
+  expect(line.querySelector('summary')!.textContent).toBe('Always allowed (2)');
+
+  app.del.mockRejectedValueOnce(new HttpError(500, { error: 'The server could not finish the request.' }));
+  await app.click('Withdraw Containers');
+  expect(line.querySelector('[role="alert"]')!.textContent).toBe('The server could not finish the request.');
+  expect(line.querySelectorAll('li')).toHaveLength(2);
+
+  let finish!: (value: unknown) => void;
+  app.del.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await app.click('Withdraw Containers');
+  expect(app.del).toHaveBeenLastCalledWith(`${list}/always/containers`);
+  expect(line.querySelectorAll('li')).toHaveLength(2);
+  server = { requests: [], always: ['network-port'] };
+  await act(async () => finish({}));
+  expect([...line.querySelectorAll('li p')].map((kind) => kind.textContent)).toEqual(['Network port']);
+
+  server = { requests: [], always: [] };
+  await app.click('Withdraw Network port');
+  expect(app.host.querySelector('.always-allowed')).toBeNull();
+});
+
+it('disables every action while the connection is lost', async () => {
+  server.always = ['containers'];
+  app = await open();
+  const all = () => [...actions, 'Withdraw Containers'].map((name) => app.button(name).disabled);
+  await app.connect('lost');
+  expect(all()).toEqual([true, true, true, true]);
+  await app.connect('online');
+  expect(all()).toEqual([false, false, false, false]);
+});
+
+it('says when the requests cannot be read and reads them again on request', async () => {
+  app = await open({ failing: true });
+  expect(app.cards()).toEqual([]);
+  expect(app.host.querySelector('.chat-scroll [aria-live]')!.textContent).toBe('Could not load the rights requests.');
+  await app.click('Try again');
+  expect(app.cards()).toHaveLength(1);
+  expect(app.host.textContent).not.toContain('Could not load the rights requests.');
+});

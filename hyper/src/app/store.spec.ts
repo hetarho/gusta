@@ -147,3 +147,147 @@ it.each([
   emit({ id: 2, stream: view.stream, kind: 'frame', data: { type: 'ready' } });
   expect(store.getState().conversations[view.stream]).toMatchObject({ active: false, run: undefined });
 });
+
+it('keeps a typed sign-in line neither in its state nor on the device', async () => {
+  const setItem = vi.fn();
+  const post = vi.fn(async (_path: string, _body: unknown) => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : { rooms: [] }) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: () => () => {},
+  }, { getItem: () => null, setItem });
+  await store.start();
+  const before = store.getState();
+  expect(await store.accountActions.sendSignInLine('relay-1', 'one-time-code')).toMatchObject({ ok: true });
+  post.mockRejectedValueOnce(new HttpError(409, { error: 'The sign-in has ended.' }));
+  expect(await store.accountActions.sendSignInLine('relay-1', 'one-time-code'))
+    .toEqual({ ok: false, status: 409, refusal: 'The sign-in has ended.' });
+  expect(post).toHaveBeenCalledWith('/api/sign-ins/relay-1/input', { text: 'one-time-code' });
+  expect(store.getState()).toBe(before);
+  expect(JSON.stringify(setItem.mock.calls)).not.toContain('one-time-code');
+  // An answer without a body is still a success.
+  post.mockResolvedValueOnce(undefined as never);
+  expect(await store.accountActions.sendSignInLine('relay-1', '')).toEqual({ ok: true, data: null });
+});
+
+it('loads rights when a room opens and follows its events without going back', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const request = {
+    id: 'r1', project: 'sample', kind: 'containers', reason: 'Run the database', at: '2026-01-01T00:00:00.000Z',
+    state: 'waiting', answer: null, words: null, result: null,
+  };
+  let rights: { requests: object[]; always: string[] } = { requests: [request], always: [] };
+  const get = vi.fn(async (path: string) => path === '/api/session' ? { paired: true }
+    : path === '/api/rooms' ? [{ id: 'sample', name: 'Sample', state: 'question', status: '' }] : rights);
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
+  });
+  let id = 0;
+  const change = async (data: object) => {
+    emit({ id: ++id, stream: 'room:sample', kind: 'rights', data });
+    await Promise.resolve();
+  };
+  const shown = () => store.getState().rights.sample.requests.map(({ state, words, result }) => [state, words, result]);
+  const reads = () => get.mock.calls.filter(([path]) => path === '/api/rooms/sample/rights').length;
+  await store.start();
+
+  // A room that was never opened reads nothing.
+  await change(request);
+  expect(reads()).toBe(0);
+  expect(store.getState().rights).toEqual({});
+
+  store.navigate({ id: 'sample', stream: 'room:sample' });
+  await vi.waitFor(() => expect(shown()).toEqual([['waiting', '', '']]));
+
+  for (const [state, extra] of [
+    ['allowed', {}], ['done', { result: 'Installed.' }],
+  ] as const) {
+    rights = { requests: [{ ...request, state, ...extra }], always: ['containers'] };
+    await change(rights.requests[0]);
+    await vi.waitFor(() => expect(store.getState().rights.sample.always).toEqual(['containers']));
+    expect(shown()).toEqual([[state, '', 'result' in extra ? extra.result : '']]);
+  }
+  // A replayed earlier state does not replace the later one.
+  emit({ id: ++id, stream: 'room:sample', kind: 'rights', data: request });
+  expect(shown()).toEqual([['done', '', 'Installed.']]);
+
+  for (const [other, state, extra] of [
+    ['r2', 'failed', { result: 'No space left.' }], ['r3', 'refused', { words: 'Not on this server.' }],
+  ] as const) {
+    const next = { ...request, id: other, at: `2026-01-02T00:00:0${id}.000Z`, state, ...extra };
+    rights = { ...rights, requests: [...rights.requests, next] };
+    await change(next);
+  }
+  expect(shown()).toEqual([['done', '', 'Installed.'], ['failed', '', 'No space left.'], ['refused', 'Not on this server.', '']]);
+
+  // The open room is read again after a lost connection.
+  const before = reads();
+  connection('lost');
+  connection('online');
+  expect(reads()).toBe(before + 1);
+});
+
+it('keeps a DNS token neither in its state nor on the device', async () => {
+  const setItem = vi.fn();
+  const post = vi.fn(async (_path: string, _body: unknown) => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : []) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: () => () => {},
+  }, { getItem: () => null, setItem });
+  await store.start();
+  const states: string[] = [];
+  store.subscribe(() => states.push(JSON.stringify(store.getState())));
+  const request = { base: 'preview.example.com', token: 'made-up-token' };
+  expect(await store.domainActions.connect(request)).toMatchObject({ ok: true });
+  post.mockRejectedValueOnce(new HttpError(400, { error: 'The token sees more than one zone.' }));
+  expect(await store.domainActions.connect(request))
+    .toEqual({ ok: false, status: 400, refusal: 'The token sees more than one zone.' });
+  expect(post).toHaveBeenCalledWith('/api/domain', request);
+  expect([...states, JSON.stringify(store.getState()), JSON.stringify(setItem.mock.calls)].join()).not.toContain('made-up-token');
+});
+
+it('follows domain events and reads the domain again once the settings asked for it', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  let domain = { base: '-', state: 'none' };
+  const get = vi.fn(async (path: string) => path === '/api/session' ? { paired: true } : path === '/api/rooms' ? [] : domain);
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+  });
+  let id = 0;
+  const event = (data: object) => emit({ id: ++id, stream: 'system', kind: 'domain', data });
+  const reads = () => get.mock.calls.filter(([path]) => path === '/api/domain').length;
+  await store.start();
+
+  // Before the settings are opened the events are kept and nothing is read.
+  event({ step: 'proxy', state: 'connecting', ownerOnly: 'Open port 443 in the provider firewall.' });
+  event({ step: 'certificate', state: 'connecting' });
+  expect(reads()).toBe(0);
+  expect(store.getState().domainProgress).toEqual({
+    step: 'certificate', state: 'connecting', reason: '', ownerOnly: ['Open port 443 in the provider firewall.'],
+  });
+
+  domain = { base: '-', state: 'connecting' };
+  store.domainActions.load();
+  await vi.waitFor(() => expect(store.getState().domain).toEqual({ base: '', state: 'connecting' }));
+
+  domain = { base: 'preview.example.com', state: 'connected' };
+  event({ step: 'base', state: 'connected' });
+  await vi.waitFor(() => expect(store.getState().domain).toEqual(domain));
+  expect(store.getState().domainProgress!.ownerOnly).toEqual(['Open port 443 in the provider firewall.']);
+
+  // A new run starts clean, and so does a disconnected domain.
+  event({ step: 'token', state: 'connecting' });
+  expect(store.getState().domainProgress!.ownerOnly).toEqual([]);
+  event({ step: 'certificate', state: 'failed', reason: 'No certificate yet.', ownerOnly: 'Open port 443.' });
+  expect(store.getState().domainProgress).toMatchObject({ step: 'certificate', reason: 'No certificate yet.' });
+  event({ step: 'remove', state: 'none' });
+  expect(store.getState().domainProgress!.ownerOnly).toEqual([]);
+});
