@@ -269,7 +269,7 @@
       "host": "srv2298706",
       "pid": 1926033
     },
-    "phase": "preparing",
+    "phase": "checking",
     "land": "main",
     "base": "14acc94f77f4d912b50bcd1401ae25631adad971",
     "cohort": [
@@ -370,10 +370,15 @@
     ],
     "at": "2026-12-23T16:26:37.225Z",
     "deadline": "2026-12-23T23:45:47.805Z",
-    "candidate": null,
+    "candidate": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
     "checks": [],
     "agentChecks": [],
-    "rounds": []
+    "rounds": [],
+    "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-302bd746-265d-401d-89e7-ce914a5086d8",
+    "branch": "integration/302bd746-265d-401d-89e7-ce914a5086d8",
+    "version": {
+      "skipped": "off"
+    }
   },
   "history": [
     {
