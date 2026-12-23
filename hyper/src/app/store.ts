@@ -47,6 +47,19 @@ export type State = {
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
 type NoticeItem = Notice | NoticeEvent;
 
+export type PairCode = { code: string; expiresAt: string };
+/** The language switch the settings screen is handed, with what else that screen asks. */
+export type SettingsActions = ((lang: Language) => void) & {
+  pairCode(): Promise<Answer<PairCode>>;
+  online(): boolean;
+  subscribe(listener: () => void): () => void;
+};
+
+function readPairCode(data: unknown): PairCode | undefined {
+  const { code, expiresAt } = (data ?? {}) as Record<string, unknown>;
+  return typeof code === 'string' && typeof expiresAt === 'string' && Date.parse(expiresAt) ? { code, expiresAt } : undefined;
+}
+
 export function isSendBlocked(conversation?: Conversation, room?: Room) {
   return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
 }
@@ -457,7 +470,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     setImageIssue(stream);
   }
 
-  function setLanguage(lang: Language) {
+  function changeLanguage(lang: Language) {
     if (lang === state.lang) return;
     chosen = lang;
     try { storage?.setItem(LANGUAGE_KEY, lang); } catch { /* Keep the choice for this page. */ }
@@ -613,6 +626,18 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }
+
+  // The answer is not kept here: a code stays on the screen that asked for it.
+  const setLanguage: SettingsActions = Object.assign(changeLanguage, {
+    pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
+    online: () => state.connection === 'online',
+    subscribe,
+  });
+
   const loadAccounts = Object.assign(() => { void loadAccountList(); }, accountActions);
 
   return {
@@ -620,10 +645,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts,
     stop() { generation++; disconnect(); },
     getState: () => state,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
-    },
+    subscribe,
     navigate(view: View | null) {
       if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
       if (view && !view.screen) {
