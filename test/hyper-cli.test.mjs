@@ -100,11 +100,6 @@ test('local commands re-run as the service user from any other account', async (
     await assert.rejects(typed('preview', { ...noUser, uid: 0 }, dev), /gusta hyper/)
     await assert.rejects(typed('preview', { uid: 1000 }, dev), /project's room|프로젝트 방/)
     assert.deepEqual(await typed('preview', noUser, { rest: ['list'] }), direct)
-    // The service user looks for programs in its own list of folders, whatever PATH the command came with.
-    const env = { PATH: '/tmp/any' }
-    await typed('doctor', { uid: 990 }, { env })
-    assert.match(env.PATH, /^\/opt\/gusta-hyper\/bin/)
-    assert.doesNotMatch(env.PATH, /any/)
   } finally { process.exitCode = before }
 })
 

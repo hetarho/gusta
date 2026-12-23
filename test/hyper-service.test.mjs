@@ -12,12 +12,12 @@ function fixture() {
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
     call: async (cmd, args) => { calls.push([cmd, ...args]); const last = args.at(-1), ok = stdout => ({ code: 0, stdout, stderr: '' })
       if (cmd === 'getent') return ok(last === 'gusta' ? 'gusta:x:990:990::/home/gusta:/bin/bash' : 'gusta-work:x:991:991::/home/gusta-work:/bin/bash')
-      if (cmd === 'stat') return ok('0 41ed')
+      if (cmd === 'stat') return ok(args[1].endsWith('%n') ? args.slice(2).map(file => `${file === '/home/test' ? 990 : 0} 41ed ${file}`).join('\n') : '0 41ed')
       if (cmd === 'cat') return ok(last.endsWith('/version') ? 'one' : last.endsWith('-work') ? '991' : '990')
       if (cmd === 'id') return ok('gusta-work')
       if (cmd === 'sudo') return ok('991')
       if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
-    fs: { lstat: async () => ({ uid: 0, mode: 0o755, isSymbolicLink: () => false }), readdir: async () => [], mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
+    fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
     callLocal: async route => { assert.equal(route, '/local/devices'); if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
   return { deps, calls, output: () => output, file: () => file }
 }

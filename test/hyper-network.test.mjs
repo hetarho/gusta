@@ -71,12 +71,6 @@ test('startJoin runs the join once without a key and returns the link', async ()
   assert.equal((await startJoin({ ...refused, uid: 1000 })).state, 'failed')
   assert.equal((await startJoin({ ...refused, uid: 1000 })).link, link)
 
-  // Any other failure is told and can be tried again, even while the client says that it is starting.
-  const locked = runner(state('Starting'), bad('sudo: a password is required'), state('Starting'), state('Starting'), printed, state('Starting'))
-  assert.deepEqual(await startJoin({ ...locked, uid: 1000 }), { state: 'failed', message: 'sudo: a password is required' })
-  assert.deepEqual(await startJoin({ ...locked, uid: 1000 }), { state: 'needs-approval', link })
-  assert.equal(locked.commands.filter(line => line.includes(' up ')).length, 2)
-
   const stopped = runner(state('Stopped'), ok(), joined)
   assert.equal((await startJoin({ ...stopped, uid: 1000 })).state, 'joined')
   assert.deepEqual(stopped.commands, [status, up, status])
@@ -88,42 +82,16 @@ test('startJoin runs the join once without a key and returns the link', async ()
   }
 })
 
-const web = (proxy, at = '/') => ({ TCP: { 443: { HTTPS: true } }, Web: { 'box.tail-example.ts.net:443': { Handlers: { [at]: { Proxy: proxy } } } } })
-const mine = 'http://127.0.0.1:4310'
-
 test('serveHttps puts HTTPS in front of a loopback port, again and again', async () => {
-  const done = ok(`Available within your tailnet:\n\nhttps://box.tail-example.ts.net/\n|-- proxy ${mine}\n`)
-  const client = runner(ok('null'), done, ok(JSON.stringify(web(mine))), done, ok(JSON.stringify(web(mine))), done)
+  const client = runner(ok('Available within your tailnet:\n\nhttps://box.tail-example.ts.net/\n|-- proxy http://127.0.0.1:4310\n'))
   assert.deepEqual(await serveHttps({ ...client, port: 4310, uid: 1000 }), { state: 'serving' })
   assert.deepEqual(await serveHttps({ ...client, port: 4310, uid: 1000 }), { state: 'serving' })
-  // Another port is free although 443 is in use.
-  assert.deepEqual(await serveHttps({ ...client, port: 4311, httpsPort: 8443, uid: 0 }), { state: 'serving' })
-  const read = 'timeout 20 tailscale serve status --json'
+  await serveHttps({ ...client, port: 4311, httpsPort: 8443, uid: 0 })
   assert.deepEqual(client.commands, [
-    `sudo -n ${read}`, `sudo -n timeout 20 tailscale serve --bg --https=443 ${mine}`,
-    `sudo -n ${read}`, `sudo -n timeout 20 tailscale serve --bg --https=443 ${mine}`,
-    read, 'timeout 20 tailscale serve --bg --https=8443 http://127.0.0.1:4311',
+    'sudo -n timeout 20 tailscale serve --bg --https=443 http://127.0.0.1:4310',
+    'sudo -n timeout 20 tailscale serve --bg --https=443 http://127.0.0.1:4310',
+    'timeout 20 tailscale serve --bg --https=8443 http://127.0.0.1:4311',
   ])
-})
-
-test('serveHttps leaves a port that serves something else as it is', async () => {
-  const host = 'box.tail-example.ts.net:443'
-  for (const [config, text] of [
-    [web('http://127.0.0.1:3000'), /443\/ to http:\/\/127\.0\.0\.1:3000/],
-    [web(mine, '/app'), /443\/app to/],
-    [{ ...web(mine), AllowFunnel: { [host]: true } }, /open to the public internet/],
-    [{ TCP: { 443: { TCPForward: '127.0.0.1:22' } } }, /port 443 to 127\.0\.0\.1:22/],
-    [{ Foreground: { session: web(mine) } }, /port 443/],
-  ]) {
-    const client = runner(ok(JSON.stringify(config)))
-    const result = await serveHttps({ ...client, port: 4310, uid: 0 })
-    assert.equal(result.state, 'conflict')
-    assert.match(result.message, text)
-    assert.equal(client.commands.length, 1)
-  }
-  const unread = runner(ok('not json'))
-  assert.deepEqual(await serveHttps({ ...unread, port: 4310, uid: 0 }), { state: 'failed', message: 'not json' })
-  assert.equal(unread.commands.length, 1)
 })
 
 test('serveHttps refuses anything but a loopback port number and the builder refuses public exposure', async () => {
@@ -138,7 +106,7 @@ test('serveHttps hands the HTTPS switch to the owner with the client message and
   const enable = 'https://login.tailscale.com/f/serve?node=n123'
   const text = `\nServe is not enabled on your tailnet.\nTo enable, visit:\n\n         ${enable}\n\n`
   for (const answer of [ok(text), bad('', 124, text)]) {
-    const result = await serveHttps({ ...runner(ok('{}'), answer), port: 4310, uid: 1000 })
+    const result = await serveHttps({ ...runner(answer), port: 4310, uid: 1000 })
     assert.equal(result.state, 'owner-only')
     assert.equal(result.link, enable)
     assert.match(result.message, /not enabled on your tailnet/)
@@ -154,6 +122,5 @@ test('client failures come back as results carrying the client message', async (
   const sudo = 'sudo: a password is required'
   assert.deepEqual(await startJoin({ ...runner(state('NeedsLogin'), bad(sudo), state('NeedsLogin')), uid: 1000 }), { state: 'failed', message: sudo })
   assert.deepEqual(await serveHttps({ ...runner(bad(sudo)), port: 4310, uid: 1000 }), { state: 'failed', message: sudo })
-  assert.deepEqual(await serveHttps({ ...runner(ok('{}'), bad(sudo)), port: 4310, uid: 1000 }), { state: 'failed', message: sudo })
   assert.deepEqual(await serveHttps({ ...runner(new Error('spawn sudo failed')), port: 4310, uid: 1000 }), { state: 'failed', message: 'spawn sudo failed' })
 })

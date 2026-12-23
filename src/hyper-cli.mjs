@@ -5,7 +5,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
-import { developmentRun, handToServiceUser, inspectUsers, serveRefusal, useServicePath } from './hyper-users.mjs'
+import { developmentRun, handToServiceUser, inspectUsers, serveRefusal } from './hyper-users.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const HELP_EN = `gusta hyper — one always-on server for all your projects, used from your phone
@@ -127,8 +127,7 @@ export async function hyperCLI(args, deps = {}) {
     const known = Object.keys(HYPER_COMMANDS).join(', ')
     throw new SkillPackageError(t(`Unknown command: gusta hyper ${command}. Use one of: ${known}`, `알 수 없는 명령입니다: gusta hyper ${command}. 사용할 수 있는 명령: ${known}`))
   }
-  const env = deps.env ?? process.env, dev = env.GUSTA_HYPER_DEV === '1'
-  await useServicePath({ env, ...deps.serviceUser })
+  const dev = (deps.env ?? process.env).GUSTA_HYPER_DEV === '1'
   const preview = command === 'preview' ? await previewRoute(rest[0], { t, dev, ...deps.serviceUser }) : {}
   const handOver = Object.hasOwn(LOCAL_COMMANDS, command) ? LOCAL_COMMANDS[command] : preview.handOver && {}
   if (handOver && await handToServiceUser(args, { ...handOver, ...deps.serviceUser })) return
