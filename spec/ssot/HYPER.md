@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r5 | One always-on server commands every project and administers itself from the owner's phone.
+> r6 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -45,8 +45,11 @@ gusta-first: [1, 2, 5]
   - Removing a project unregisters it and closes its room and previews. It never deletes the folder or the conversation history.
 - HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
-  - The signed-in agent then installs what is still missing: Git, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
+  - The signed-in agent then installs what is still missing: Git, the Git host's client →=ARCH-1, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
   - An owner-only step is shown when it is due, with what to open or enter: signing in to an agent tool or a Git host, and approving the server's join to the private network. The first run waits for it and continues by itself.
+  - The Git host sign-in runs the host's client as the second user →=ARCH-18. The owner enters the code it shows on a device of their own, or skips the step.
+  - While that client is missing, the Git host step and the check say so. They name installing the client or an SSH key for the second user as what to do, and no command that needs the client. The step never shows the same screen twice.
+  - The server starts without the Git host's client and without a Git host sign-in →~HYPER-9. A second user that holds an SSH key needs no client. ← an installation that failed must not keep the server down
   - The first run ends with the server started and a pairing code on screen →=HYPER-5.
   - Run on a prepared server, `gusta hyper` shows the server's status in the terminal screen.
   - A check command reports each requirement as ready, missing or owner-only without a model call.
@@ -131,7 +134,7 @@ gusta-first: [1, 2, 5]
   - It learns within turns the owner started. No model is called to learn while the server waits →=HYPER-4.
 
 ## flow
-- prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → start → pairing code)
+- prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
 - preview: comparison served | branch preview asked → public address → open until closed(limit ⇒ longest-idle stopped)
@@ -150,6 +153,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r6 261223 HYPER-8✎ Agent installs Git, other agent tools, the private network client and the container runtime → also the Git host's client. Git host step and check without the client unstated → say it is missing, name no command that needs it and never repeat a screen. Start without the client or a Git host sign-in unstated → the server starts.
 - r5 261223 HYPER-4✎ HYPER-7✎ HYPER-21✎ Model called for a lobby message only → also for an owner's screen button and an allowed rights request. Cloning with the owner's server credentials → cloning, fetching and pushing with the project work credentials. Administrator migrates additions → the upgrade command does.
 - r4 261223 HYPER-2✎ HYPER-4✎ HYPER-5✎ HYPER-6✎ HYPER-8✎ HYPER-9✎ HYPER-10✎ HYPER-13✎ HYPER-15✎ HYPER-16✎ HYPER-17+ HYPER-18+ HYPER-19+ HYPER-20+ HYPER-21+ HYPER-22+ Pasted preparation instruction → `gusta hyper` first run. Owner's account service → dedicated service user. Terminal pairing code → also from a paired device. Owner-prepared public channel → domain connected in the web client. Sign-in on the server → accounts view. Site type stacks → bundled open-source typefaces.
 - r3 261223 HYPER-15+ HYPER-16+ The web client's default look follows the GUSTA site's default theme and is dark only. The look is the owner's to change and its colours and typefaces live in one theme file.
