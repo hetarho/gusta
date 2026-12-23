@@ -411,6 +411,95 @@ Environment is an allowlist: project `HOME`, trusted `PATH`, locale, selected sh
 
 Implementation file map: `src/hyper-launch.mjs`, `src/tui-coordinator.mjs`, `src/hyper-rooms.mjs`, `src/hyper-projects.mjs`; additionally `src/chat-progress.mjs`, `src/hyper-previews.mjs`, `src/hyper-preview-cli.mjs`, `src/hyper-preview-sources.mjs`, `src/workspace.mjs`, `src/loop-control.mjs` and channel/account modules require coordinated changes by their owning tasks. Tests belong with those modules. In particular, T073's current touches do not include progress or preview service changes; do not treat those as already solved.
 
+## Shared account profile exploration
+
+T067, started 2026-12-23 03:21 UTC, timebox 2h. Measured on Linux 5.15 (ext4) with Claude Code 2.1.356, Codex 0.179.0 and agy 1.6.2, as one ordinary user. "Trial" below means a throwaway profile with made-up credentials under `strace`. On the real profiles only modes, times, file-operation names and two counts of stored absolute paths were read. No credential file was opened. **Nothing here was run with a second user or as root.**
+
+**Result:** use an id-mapped mount. A shared group and POSIX ACLs both fail at the first refresh. Sharing the whole profile folder also gives the project user a way to administrator rights, so what goes into the mount needs the owner's decision before T074 (see "Open decision").
+
+### What each tool keeps, writes and checks
+
+| Tool | Files and modes (umask 0002) | Credential rewrite | Refuses files open to others |
+| --- | --- | --- | --- |
+| claude | `.credentials.json`, `.claude.json`, `history.jsonl` 600; `settings.json` 664; `projects/`, `plugins/`, `skills/` follow the umask; `sessions/`, `daemon/`, `ide/` 700. Without `CLAUDE_CONFIG_DIR`, the main `.claude.json` is in the home, outside the folder. | **Trial:** new file created 0600, renamed over the old one, then `chmod 0600`. A 660 file came back as 600, owned by whoever wrote it. The refresh path uses the same steps. | **Trial:** no. Folder 777 and file 666 still answered `loggedIn: true`. |
+| codex | `auth.json`, `auth.json.lock`, `config.toml`, `history.jsonl` 600; `auth.lock` 664; SQLite files 644; `sessions/`, `skills/`, `plugins/` follow the umask; `app-server-control/`, `app-server-daemon/`, `ipc/` 700. | **Trial**, by sign-in and by a refresh against a local fake token server: new file created 0600, renamed over the old one. A 660 file came back as 600. | **Trial:** no. Folder 777 and file 666 still answered signed in. |
+| agy | In `antigravity-cli/`: `antigravity-oauth-token`, `settings.json`, `history.jsonl` 600; `conversations/`, `brain/`, `log/` 755 with 644 files; `daemon/`, `persistent_terminals/`, `media_cas/` 700. | **Real refresh** on this machine's own profile, seen during `agy models` one hour after the last one: new file created 0600, set to 0600 again (`fchmod`), renamed over the old one. The inode changed and the mode stayed 600. | Not measured: no signed-in throwaway profile. A made-up token file gave the same `not signed in` at 600 and 666. To check: `chmod 660` the token of a disposable signed-in profile, then `agy --gemini_dir=<folder> login --status`. |
+
+### Two processes on one profile
+
+- claude takes lock folders for a refresh: `<profile>/.oauth_refresh.lock`, `<profile>.lock` **beside** the profile, and `.storage-write.lock` for the write. With a parent it could not write to, it went on with the locks inside. Share the parent folder so that both users see every lock.
+- codex takes `flock` on `auth.lock` and `auth.json.lock` around the file write, not around the request. Two processes with an expired token both sent the same refresh token to the fake server, and `auth.json` stayed valid. One user running two processes has the same race, so sharing does not create it. Whether the real server rejects the second use is not measured.
+- agy: the traced refresh took no file lock on the token; the only `flock` was on `updater/update.lock`. Concurrent refresh is not measured.
+- `flock` and lock folders act on the same files through a mount, so they should hold between the users. Not measured with two users. A process check by PID gets `EPERM` instead of success for the other user's process; how each tool reads that is not measured.
+- codex keeps its app-server socket in the profile. With a whole shared folder one user could reach the other user's running server.
+
+### Mechanisms
+
+| Mechanism | Holds through a refresh | Reason |
+| --- | --- | --- |
+| Shared group, set-group-id folder, umask 0002 | No | **Trial:** the replaced credential is 0600 whatever the umask, so only the user who refreshed can read it. |
+| Default POSIX ACL | No | **Trial:** the new file inherits the named-user entry, but mode 0600 sets the mask to `---`, so the entry grants nothing. Seen for claude and codex; agy creates its file the same way. |
+| Plain bind mount, or only moving the folder out of the homes | No | Owner and mode checks do not change. |
+| Id-mapped bind mount of a folder owned for the purpose | Yes, by design; not run | Files are owned by `gusta` on disk and appear owned by `gusta-work` in the second mount. A 0600 file written on either side is then owned by the reader on both. |
+| `bindfs --map` (FUSE) | Expected; not run | Same mapping in user space. Extra package and process, and SQLite and lock behaviour would need checks. Fallback only. |
+
+**Named: the id-mapped bind mount.** It needs root to set up, Linux 5.12+ for ext4 and util-linux 2.39+ for `X-mount.idmap`. The supported host (Ubuntu 26.04) is newer than both; this machine has util-linux 2.37 and could not try it.
+
+### Layout and setup
+
+Neither home is opened. The folders live under `/var/lib/gusta-accounts`, owned by root:
+
+- `profiles/`: 0700, owned by `gusta`. Holds one folder per account, for example `claude-default` and `codex-<label>`.
+- `work/`: the mount point where the same files appear owned by `gusta-work`.
+
+The administrator runs (syntax from the util-linux manual as remembered, **not verified**; the `stat` lines prove the direction):
+
+```sh
+sudo install -d -m 0755 -o root -g root /var/lib/gusta-accounts /var/lib/gusta-accounts/work
+sudo install -d -m 0700 -o gusta -g gusta /var/lib/gusta-accounts/profiles
+sudo mount --bind -o "nosuid,nodev,X-mount.idmap=u:$(id -u gusta):$(id -u gusta-work):1 g:$(id -g gusta):$(id -g gusta-work):1" /var/lib/gusta-accounts/profiles /var/lib/gusta-accounts/work
+stat -c '%U:%G %a' /var/lib/gusta-accounts/profiles   # gusta:gusta 700
+stat -c '%U:%G %a' /var/lib/gusta-accounts/work       # gusta-work:gusta-work 700
+```
+
+- **Reboot:** the mount does not persist. Run the same command from a root-owned oneshot system service ordered before the hyper service.
+- **Missing mount:** `work/` is then an empty root-owned folder. The check must report it as missing, and no session may start on it.
+- **Same path for both users:** tools store absolute paths inside a profile (codex `rollout_path`, claude `known_marketplaces.json`). Start project sessions with `BindPaths=/var/lib/gusta-accounts/work:/var/lib/gusta-accounts/profiles`, so one path works for both. Not measured.
+- **The `default` account:** give it a folder here and select it like a labeled one: `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `--gemini_dir`. A claude folder moved from a home must also take the home's `.claude.json`; look first, because the folder can already hold a file of that name. `accountEnvironment` in `src/accounts.mjs` now removes a managed folder from `default` and has to change.
+- **agy:** set `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` for both users, since a keyring belongs to one user.
+- **Never run a tool as root on a profile.** Only one id is mapped, so root's files would be closed to both users. The real claude and codex profiles here already hold root-owned files.
+
+### Open decision: what goes into the mount
+
+A profile holds more than the sign-in: it holds settings that start commands. A project session that can write them can have the lobby session run its command with administrator rights, which ARCH-18 forbids.
+
+- **Trial, claude:** a `SessionStart` hook in the profile's `settings.json` ran as the user who started claude, even signed out. With `--setting-sources project` it did not run.
+- **Trial, codex:** an MCP server command in the profile's `config.toml` ran when an app-server thread started. `--ignore-user-config` exists for `codex exec`; an equivalent for app-server was not looked for.
+- agy: not measured.
+
+Options:
+
+1. **Share only the sign-in (recommended).** Each user keeps its own profile with its own settings and history. The mount holds one credential folder per account. This changes ARCH-18's wording from "the same account profile folders" to "the same signed-in accounts".
+   - claude, **trial:** `CLAUDE_SECURESTORAGE_CONFIG_DIR=<folder>` put `.credentials.json` and its refresh locks there, and `.claude.json` stayed in the profile. The name came from the program file, so an update can change it.
+   - codex, **trial:** with `auth.json` a link into the shared folder, a sign-in kept the link and put `auth.json.lock` beside the target. A project user could replace the shared file with a link, so the server should refuse one there.
+   - agy: its refresh renames over the token's own path, so a linked token file would be replaced by a private one. A separate credential folder was not looked for. Until one is, agy shares its whole folder or stays with one user.
+2. **Share whole folders, and start lobby sessions with profile settings off.** Keeps the wording. Every way a tool loads commands from its profile has to be closed, for each tool and version. The project user can also read the lobby's history.
+3. **Give the lobby its own account.** Nothing is shared with the administrator, but the owner signs in twice.
+
+### Checks on a disposable server (not run)
+
+After the setup above, with one claude account signed in at `profiles/claude-default`. The commands print modes and status only:
+
+```sh
+P=/var/lib/gusta-accounts/profiles/claude-default; W=/var/lib/gusta-accounts/work/claude-default
+sudo -u gusta-work env CLAUDE_CONFIG_DIR=$W claude auth status >/dev/null; echo $?      # 0
+sudo -u gusta-work touch $W/probe; stat -c '%U %a' $P/probe $W/probe                    # gusta, then gusta-work
+sudo -u gusta-work ls /var/lib/gusta-accounts/profiles; sudo -u gusta-work ls /home/gusta   # both refused
+sudo -u gusta-work flock $W/probe sleep 20 & sleep 1; sudo -u gusta flock -n $P/probe true; echo $?   # 1
+```
+
+Then, for each tool, let the access token expire, run one turn as `gusta-work` and one as `gusta`, and check that both still answer and that the credential is 600 on both sides. Repeat with the users swapped, and with both starting at once. Reboot and repeat the `stat` lines.
+
 ## Web sign-in pseudo-terminal relay exploration
 
 Started 2026-12-23 02:32 UTC, timebox 90 minutes; completed the stand-in checks early. On the measured Linux x86_64 host, util-linux `script` 2.37.2 (Ubuntu package `bsdutils`) was driven by Node `child_process.spawn` with stdin/stdout pipes. The chosen invocation is `script -q -e -c 'stty cols 80 rows 24; exec python3 /tmp/standin.py' /dev/null`; substitute a safely constructed command for the stand-in, never interpolate untrusted input into the shell string. `-e` returns the command's exit status, `-q` suppresses script's start/end messages, and `/dev/null` discards the typescript. This is a measured prototype, not production code.
