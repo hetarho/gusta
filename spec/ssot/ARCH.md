@@ -4,21 +4,22 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r5 | Development and verification rules for the GUSTA kit.
+> r11 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
   - product-stage: alpha
-  - supported-browsers: none dedicated to the CLI or editor extension
-  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback.
+  - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client. None dedicated to the CLI or editor extension.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Its automatic setup supports Tailscale as the private network and Cloudflare as the DNS provider of the preview domain.
   - supported-app-versions: VS Code ^1.106.0 for the extension
-  - excluded-support: Node.js below 20 and VS Code outside the extension engine range
+  - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network or DNS provider: the owner configures those by hand.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
-  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24.
+  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Android and desktop Chrome versions: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
+  - `hyper/` is the hyper orchestrator's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
 - ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
   - Write spec documents in English and skill instructions in Korean. Follow the skill contracts in CLAUDE.md.
   - Separate policy from I/O and inject external dependencies at module boundaries.
@@ -33,6 +34,7 @@ gusta-first: [1, 3, 5]
   - Run affected deterministic tests for each task. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
   - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
   - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
+  - A session that changes `hyper/` installs its locked dependencies with `npm --prefix hyper ci` and runs `npm --prefix hyper run check` (type check, unit tests and build) before the done commit. The batch check and CI run the same command.
 - ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
 - ARCH-7 [o] Install Chat skills for the selected coordinator in the same project root used by the conversation.
   - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
@@ -69,12 +71,69 @@ gusta-first: [1, 3, 5]
 - ARCH-15 [o] `agents` is a natural-language policy for the tools and models of every session GUSTA starts.
   - The default policy reads: "The session that started the conversation is the orchestrator. It starts suitable subagents from the signed-in tools whenever needed and mainly uses other tools once a tool's usage passes 90%." `agents` is never unset, so no run stops for it. ← the owner writes the policy freely instead of ordering tools
   - A comma list of tools stays valid and means those tools only, in that order.
-  - The session that saves a policy saves its interpretation with it: tools to use, tools excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
+  - The session that saves a policy saves its interpretation with it: tools to use, tools and accounts excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to tools that report a usage percentage. Other tools switch when they hit a limit and show that their usage is unknown.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+- ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
+  - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
+  - Every agent tool GUSTA runs can hold accounts. A tool that cannot keep a second profile has one account.
+  - GUSTA runs the tool's own sign-in inside its terminal screen and relays it to the hyper orchestrator's web client: the owner opens the sign-in link and enters the code on a device of their own. GUSTA never reads, stores or shows a credential.
+  - The accounts view shows each account's label and the identifier the tool reports for it.
+  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+  - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
+  - The `agents` text can exclude an account by its label.
+  - A conversation whose account changes continues from the saved history →=ARCH-12.
+  - Reports and notices name an account by its label only.
+  - A machine with one sign-in per tool needs no account setup and behaves as before.
+- ARCH-17 [o] The hyper orchestrator's server reuses the Chat engine, and its web client is a separate app with its own stack.
+  - The server uses Node.js built-ins only and the CLI keeps no runtime dependency. Output reaches the client as server-sent events and input arrives as POST requests. ← a phone that reconnects resumes from the last event id
+  - Every room runs the same Chat engine and frame protocol as the editor's Chat. The web client renders the frames with its own components and shares no view code with the editor. ← the phone UI differs from the editor panel in layout, motion and features
+  - Web client stack: React and TypeScript built with Vite, Tailwind CSS for styling and Motion for animation. Further UI libraries stay inside `hyper/`.
+  - Typefaces are open-source files bundled in the client. The client loads nothing from another host. ← the control plane is private and a page must not depend on an outside service
+  - The client draws the owner's screens from screen definitions: declarative data that names catalog parts, their placement, the values bound to them and named actions. A definition carries no code and the client draws only parts in its catalog. ← an agent writes definitions, and data cannot run on the owner's device
+  - A screen definition follows the A2UI model: a flat list of parts with ids, bound data and actions sent to the agent. Wire compatibility with A2UI is not required.
+  - An action is delivered to the lobby as the owner's message. A definition never calls a server route or a command by itself.
+  - The catalog and the definition format carry a version. A definition the client cannot draw is skipped and reported in the lobby, never drawn in part.
+  - Theme values and screen definitions are read from the owner's folder →=ARCH-19 and need no build.
+- ARCH-18 [o] Administrator rights belong to the lobby session alone.
+  - The hyper server and the lobby session run as the service user, which may use administrator rights without a password.
+  - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files or the owner's folder. ← text inside a project and requests from the public must not reach administrator rights
+  - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
+  - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
+  - Both users use the same account profile folders →=ARCH-16. Nothing else is shared between them.
+  - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
+  - Containers for a project run rootless under the second user. The second user never joins a group that controls a system-wide container daemon. ← that group equals administrator rights
+- ARCH-19 [o] The hyper orchestrator runs two instances of the control plane, prod and dev, and keeps the owner's additions outside the package.
+  - prod serves the owner. dev serves a change being checked: changed theme values or screen definitions, or a new GUSTA version with the owner's additions migrated onto it.
+  - dev listens on its own port on the same address and host names and shares prod's paired devices. It shows the same rooms and history and never starts or continues a session. ← two instances must not drive one session
+  - The owner's folder holds theme values, screen definitions and one list of the owner's additions. Each entry of the list names the addition, its purpose, its files and the catalog version it was written for.
+  - The owner's folder is a Git repository on the server. For theme values, screen definitions and the list of additions, prod reads one commit and dev reads the working tree. Promotion moves prod to dev's commit and keeps the previous commit as the return point.
+  - Memory and procedures →=ARCH-20 are read from the working tree by both instances and stay outside promotion and return.
+  - A GUSTA upgrade installs the new version beside the running one. dev runs it first. prod keeps the running version until promotion.
+  - After a promotion prod must pass its start check within a set time. Failing that, it returns to the previous version and commit by itself and tells the owner in the lobby. ← the phone is the only way in
+  - The package never writes into the owner's folder outside a migration, and an upgrade never overwrites it.
+- ARCH-20 [o] The administrator's memory and procedures are files in the owner's folder.
+  - Memory is a fact about the owner or the server that the lobby session saved. A procedure is the steps of a server task that worked, named for the request it serves.
+  - The lobby session reads their index at the start of a turn and opens one entry only when it applies. ← context budget
+  - Only the lobby session writes them. A project session can neither read nor write them →=ARCH-18. An entry never holds a credential.
+  - Each entry records when it was saved and the lobby message it came from.
+  - Product, design and technical preferences stay in `gusta taste` with its hypothesis and confirmation steps. Memory holds what taste does not.
+- ARCH-21 [o] The public preview channel is a reverse proxy the hyper orchestrator installs in front of the preview listener.
+  - The proxy is Caddy with the DNS provider's module. It terminates HTTPS on port 443 with one wildcard certificate for the preview base and forwards by host name to the preview listener on loopback. ← one program issues, renews and proxies, and the server keeps no runtime dependency →=ARCH-17
+  - The certificate is issued and renewed through the DNS provider's API. ← a wildcard keeps preview names out of public issuance logs and has no per-name issuance limit
+  - The owner creates the DNS API token limited to DNS edits of the one zone. The server refuses a token that sees more than one zone or cannot edit DNS. It cannot see a token's other permissions: the connection screen and the command say so and name the provider's DNS-edit token template.
+  - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
+  - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, configures the proxy, waits for the certificate and sets the preview base.
+  - The control plane is never served through this proxy →=HYPER-5.
 
 ## chg
+- r11 261223 ARCH-21✎ Token limited to one zone's DNS edits → the owner creates it so; the server refuses more than one zone or no DNS edit and states that it cannot see other permissions.
+- r10 261223 ARCH-18✎ ARCH-19✎ Server reached through the rights request only → through a project channel for rights requests, previews and account events. No access to another project's folder → not required. Git host credentials unplaced → the second user's alone. prod reads one commit of the whole folder → of theme, screens and the additions list; memory and procedures stay outside.
+- r9 261223 ARCH-1✎ ARCH-16✎ ARCH-17✎ ARCH-18+ ARCH-19+ ARCH-20+ ARCH-21+ Android Chrome → Android and desktop Chrome. Owner's user services → a dedicated service user's, set up with Tailscale and Cloudflare. Accounts for two tools, sign-in command printed → every tool, signed in from the terminal screen and the web client. Web client gains bundled typefaces and screen definitions.
+- r8 261222 ARCH-1✎ Hyper orchestrator host baseline: unresolved → Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1, Git 2.53.0.
+- r7 261222 ARCH-2✎ ARCH-5✎ ARCH-17✎ Shared Chat view without a build step → separate React web client in `hyper/`, built with Vite, Tailwind CSS and Motion. No web client folder → `hyper/` package. Verification gains the client check.
+- r6 261222 ARCH-1✎ ARCH-15✎ ARCH-16+ ARCH-17+ No supported browser → Android Chrome for the hyper orchestrator's web client, and an always-on Linux host joins the platforms. Interpretation excludes tools → tools and accounts. Several signed-in accounts per tool. The hyper orchestrator shares the Chat engine and view.
 - r5 261222 ARCH-9✎ ARCH-10✎ ARCH-12+ ARCH-13+ ARCH-14+ ARCH-15+ Click-ordered agents sheet → natural-language agents policy saved through the coordinator. One session per Chat, a Yammy background lock and settings changed on the user's ask.
 - r4 261222 ARCH-9+ ARCH-10+ ARCH-11+ Settle blocking settings in Chat sheets and format answers with command chips.
 - r3 261222 ARCH-7+ ARCH-8+ Match Chat installs to the coordinator and show file-based turn progress.

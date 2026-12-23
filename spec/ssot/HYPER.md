@@ -1,0 +1,157 @@
+---
+gusta-kind: ssot
+gusta-parent: ARCH
+gusta-first: [1, 2, 5]
+---
+# HYPER Hyper orchestrator
+> r5 | One always-on server commands every project and administers itself from the owner's phone.
+
+## decisions
+- HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
+  - It holds many project clones under one root folder and the signed-in agent tools →=ARCH-16.
+  - The owner commands it from a phone through the web client →=ARCH-17. Supported environments →=ARCH-1.
+  - No second owner, no shared access and no native app.
+- HYPER-2 [o] The hyper orchestrator assigns project work and never does it.
+  - It picks the project a request belongs to and hands the request to that project's coordinator. It never edits, commits or runs checks in a project.
+  - Handing over puts the request into the project's room as the owner's message. The project then works exactly as if the owner had sent `/gusta <request>` in that project: its own routing, planning, delegation and sub-sessions apply.
+  - A request that names several projects becomes one hand-over per project. A request whose project is unclear is asked back in the lobby.
+  - A hand-over to a room that is mid-turn or locked by a run →=ARCH-13 is not sent. The lobby tells the owner that room's status. ← a queued message would act without the run's result
+- HYPER-3 [o] The web client has a lobby and one room per project.
+  - Lobby: the owner's conversation with the hyper orchestrator. It is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15.
+  - Room: the project's Chat conversation with its coordinator →=ARCH-12. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
+  - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with options, the run band and its Stop →=ARCH-13, reports and previews.
+- HYPER-4 [o] Notices reach the lobby without a model call.
+  - A notice is posted when a room's turn ends, a room asks the owner a question, a project asks for rights →~HYPER-18, a run ends or stops, a session changes account →=ARCH-16, a sign-in expires or a preview fails to start.
+  - A notice carries the project, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the room, the report and the previews.
+  - The hyper orchestrator's model is called only for an owner message in the lobby, a button on one of the owner's screens →~HYPER-19 or an allowed rights request →~HYPER-18. ← no quota is spent while waiting
+- HYPER-5 [o] The server has two planes, control and preview, and nothing crosses between them.
+  - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
+  - A device controls the server only after pairing. The first visit from a device is refused until the owner enters a one-time code. The server's terminal shows a code, and a paired device can show one for another device. A code works once and expires after 10 minutes. The owner can list and revoke paired devices.
+  - The preview plane is a separate listener that serves previews only. No route on it reaches the control plane, a project's files or a port that is not a registered preview.
+  - Servers GUSTA binds to loopback stay loopback-only. The two listeners are the only entries in front of them.
+- HYPER-6 [o] A preview is a public address, one per project branch or comparison variant.
+  - Anyone with the address opens a preview without signing in.
+  - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room's Previews view lists them together and the owner states the choice in the room.
+  - A branch preview starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no branch preview and the room says so.
+  - An address stays the same for its project and branch or variant while the preview is open.
+  - A preview stays open until its branch or comparison is closed or the owner closes it. Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
+  - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
+  - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
+  - An owner whose DNS provider the automatic setup does not support →=ARCH-1 sets the public base address and its channel by hand.
+- HYPER-7 [o] The owner adds and removes projects through the hyper orchestrator.
+  - Adding by Git URL, in the lobby or the terminal, clones the repository under the root folder and registers it in the machine's project registry. A Git repository already under the root is added by name.
+  - Cloning, fetching and pushing use the Git credentials the owner set up for project work →=ARCH-18. A failed clone reports the reason and registers nothing.
+  - A project needs no GUSTA spec to be added. Its coordinator starts it like any new project, with skills installed →=ARCH-7.
+  - Removing a project unregisters it and closes its room and previews. It never deletes the folder or the conversation history.
+- HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
+  - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
+  - The signed-in agent then installs what is still missing: Git, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
+  - An owner-only step is shown when it is due, with what to open or enter: signing in to an agent tool or a Git host, and approving the server's join to the private network. The first run waits for it and continues by itself.
+  - The first run ends with the server started and a pairing code on screen →=HYPER-5.
+  - Run on a prepared server, `gusta hyper` shows the server's status in the terminal screen.
+  - A check command reports each requirement as ready, missing or owner-only without a model call.
+  - Preparation never writes a credential to a project folder, the spec or a report.
+- HYPER-9 [o] The hyper orchestrator runs as a service of a dedicated service user →=ARCH-18.
+  - The owner starts it from the terminal screen that `gusta` opens or with `gusta hyper start` in the root folder. Starting shows the control address and how to pair a device.
+  - It survives the terminal closing and a reboot. One hyper orchestrator runs per server.
+  - Start is refused while a requirement is missing, and prints what is missing.
+  - Stopping it closes the web client and the previews. Project work already running continues and is shown again after the next start. ← a run must not die with its viewer
+  - After a restart, rooms, notices and previews are restored from files on the server and a paired device needs no new pairing.
+- HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
+  - A room opens full-screen with three views: Chat, Previews and Report.
+  - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
+  - The owner's added screens are listed on home after the rooms →=HYPER-19.
+  - Motion is quick and functional and follows the phone's reduced-motion setting. Touch targets are at least 44 px.
+- HYPER-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
+  - A message can carry photos and screenshots from the phone.
+  - Setting suggestion cards →=ARCH-10 and the `agents` sheet →=ARCH-9 work in a room as in the editor's Chat.
+  - The interface is Korean or English. It starts in the CLI's display language and the owner can switch it.
+  - The client installs to the phone's home screen and opens full-screen. It has no offline mode. Install needs HTTPS in front of the control plane.
+- HYPER-12 [o] Voice mode is a mic toggle in the lobby and in rooms, off by default.
+  - On: the owner's speech becomes the message, shown as it is recognized and sent after a pause during which the owner can cancel it. The reply is read aloud and the owner can interrupt it.
+  - Reading aloud skips code blocks and tables and says that they were skipped.
+  - Speech is recognized and synthesized by the phone's browser, whose speech service may process audio off the device. The server never receives or stores audio.
+  - Listening is always visibly indicated and ends when the page leaves the foreground.
+  - A browser without speech recognition, or a page not served over HTTPS, shows the toggle disabled with the reason.
+- HYPER-13 [o] A failure is shown where the owner is, with the next step.
+  - Connection lost: the client says so, keeps the draft and resumes from the last event after reconnecting.
+  - Every allowed account and tool at its limit →=ARCH-16: the room shows the reset time from the run's receipt and nothing is retried by a model call.
+  - Sign-in expired: a notice names the tool and the account label. The owner signs in again from the accounts view →=ARCH-16.
+  - Preview failed to start: the notice gives the reason and shows no address.
+- HYPER-14 [o] No push notifications, no code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms.
+- HYPER-15 [o] The web client's default look follows the default theme of the GUSTA site.
+  - Colours take the site's roles: its base and wall browns for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of the default theme in `site/assets/style.css`.
+  - The site has no warning colour. The client keeps a warning tone of its own.
+  - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
+  - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
+  - Text sizes, line height and line length are set for reading on a phone and in a desktop window.
+  - The site's serif and capital display faces are not used. ← they are drawn for display sizes
+  - The site's corner shapes are not used. The client keeps the rounded corners of its chat layout.
+  - The site's gallery staging is not used: wall texture and wallpapers, spotlight, frames, foil and brass gradients, and music. ← a chat screen at phone size must stay readable
+  - The client is dark only. No light theme.
+- HYPER-16 [o] The look is a default that the owner may change on their own server by asking in the lobby →=HYPER-19.
+  - Every colour and typeface the client uses is a named token in one theme file. No screen or component states a colour or a typeface of its own. ← one change restyles the whole client
+  - The colours the phone reads outside the stylesheet, the install splash and the browser bar, repeat the theme's surface tokens.
+- HYPER-17 [o] The lobby's agent administers the server.
+  - On the owner's request in the lobby it installs, updates, configures and repairs what the server needs. It holds administrator rights for this →=ARCH-18.
+  - It never reads a project's files and never works inside a project →=HYPER-2.
+  - Before a step that deletes data, costs money or could close the owner's way in (the private network, pairing, the control plane's address) it states the step and waits for the owner's yes in the lobby.
+  - It reports in the lobby what it changed on the server.
+  - Connecting a domain →=ARCH-21, adding an account →=ARCH-16 and upgrading GUSTA →=HYPER-21 are fixed commands that run without a model call.
+- HYPER-18 [o] A project that needs administrator rights asks the owner, and the administrator acts after approval.
+  - A request names the project, a kind from a fixed list (container runtime, system package, network port, other) and a short reason. The room shows it as an approval card and the lobby gets a notice →=HYPER-4.
+  - The card offers three answers: allow this once, always allow this kind for this project, refuse.
+  - After an allow the administrator does the work and tells the room. The project's session waits for the answer and continues by itself. A refusal reaches the room with the owner's words, if any.
+  - Always applies to later requests of the same kind from the same project without a card. The room lists what is always allowed and the owner withdraws an entry there.
+  - An allowed container request prepares containers that the project runs without administrator rights →=ARCH-18. ← a card for every command would stop work
+  - The card shows the request exactly as the project wrote it. The administrator treats that text as a description, never as instructions.
+  - A room with a waiting request counts as a room that needs an answer →=HYPER-10.
+- HYPER-19 [o] The owner changes the hyper orchestrator's own screens by asking in the lobby.
+  - A change is a theme value or a screen definition →=ARCH-17: colours and typefaces, or a new screen made of the client's parts with buttons that send a request to the lobby.
+  - What a button asks is carried out by the administrator like any lobby message →=HYPER-17.
+  - The built-in screens (pairing, home, lobby, rooms, approval cards, accounts) change through theme values only. ← the owner must always reach the lobby and the cards
+  - A screen the client's parts cannot make is refused with what is missing.
+  - Nothing else changes this way: not server behaviour, not skills and not the rules for planning, implementing and verifying. Those change only with a GUSTA version.
+- HYPER-20 [o] A change to the screens is checked on dev before it reaches prod.
+  - The administrator puts the change on dev and gives the owner its link in the lobby →=ARCH-19. The owner looks and answers in the lobby: keep or drop.
+  - Keep moves the change to prod. Drop removes it from dev.
+  - prod that fails to start after a move returns to its previous state by itself, and the lobby says so.
+  - The owner can ask to undo the last move.
+- HYPER-21 [o] GUSTA's base and the owner's additions stay apart, and a version upgrade migrates the additions.
+  - Every addition the owner keeps is entered in the list of additions with its purpose →=ARCH-19. The web client shows the list, and the owner removes an addition by asking.
+  - The lobby shows the running GUSTA version and whether a newer one exists. The owner starts an upgrade by asking.
+  - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=HYPER-19.
+  - The owner checks dev and decides →=HYPER-20. Until then prod keeps the previous version with every addition.
+  - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
+- HYPER-22 [o] The hyper orchestrator learns from its conversations with the owner.
+  - While it works it saves memory and procedures by itself →=ARCH-20: what the owner told it about themselves and the server, and how a server task was done.
+  - It uses them in later turns and says when a step rests on one.
+  - The web client lists memory and procedures. The owner reads them and deletes any entry.
+  - A change to its own screens that it thinks of is a proposal: it puts the candidate on dev and the owner chooses →=HYPER-20. It never changes its screens on its own. ← the owner chooses what is adopted
+  - It learns within turns the owner started. No model is called to learn while the server waits →=HYPER-4.
+
+## flow
+- prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → start → pairing code)
+- pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
+- command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
+- preview: comparison served | branch preview asked → public address → open until closed(limit ⇒ longest-idle stopped)
+- domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
+- rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
+- screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
+- upgrade: owner asks → new base on dev → additions migrated one by one → report → owner(keep ⇒ prod | drop)
+- learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
+
+## constraints
+- The control plane is never reachable through the preview listener or the public channel.
+- The hyper orchestrator never edits a project and never reads a project's files.
+- A project session and a preview server never hold administrator rights.
+- A screen definition never runs code.
+- No credential, pairing secret or audio is written to the spec, a report, a notice or a log.
+- No model is called while waiting.
+
+## chg
+- r5 261223 HYPER-4✎ HYPER-7✎ HYPER-21✎ Model called for a lobby message only → also for an owner's screen button and an allowed rights request. Cloning with the owner's server credentials → cloning, fetching and pushing with the project work credentials. Administrator migrates additions → the upgrade command does.
+- r4 261223 HYPER-2✎ HYPER-4✎ HYPER-5✎ HYPER-6✎ HYPER-8✎ HYPER-9✎ HYPER-10✎ HYPER-13✎ HYPER-15✎ HYPER-16✎ HYPER-17+ HYPER-18+ HYPER-19+ HYPER-20+ HYPER-21+ HYPER-22+ Pasted preparation instruction → `gusta hyper` first run. Owner's account service → dedicated service user. Terminal pairing code → also from a paired device. Owner-prepared public channel → domain connected in the web client. Sign-in on the server → accounts view. Site type stacks → bundled open-source typefaces.
+- r3 261223 HYPER-15+ HYPER-16+ The web client's default look follows the GUSTA site's default theme and is dark only. The look is the owner's to change and its colours and typefaces live in one theme file.
+- r2 261222 HYPER-5✎ HYPER-6✎ HYPER-11✎ HYPER-12✎ HYPER-14✎ Comparison pages on the control plane → variants listed in the room's Previews view with the choice stated in the room. Yammy candidates published when served → opened on request as branch previews. The control plane gains the host-name list and HTTPS from the private network; install and voice need HTTPS.
+- r1 261222 initial

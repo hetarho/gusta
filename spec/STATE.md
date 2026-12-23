@@ -16,11 +16,17 @@ gusta-registered: true
 - brief: cited  # task brief scope: domain = whole cited domains, cited = cited decisions and what they require (both carry referrers, always, flow·constraints)
 - always: ARCH-1 ARCH-3 ARCH-5
 
+## ideation
+| id | st |
+|---|---|
+| hyper-own-cloud-later | open@261223 |
+
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 5 | 5 | - | 0 |
+| ARCH | 11 | 11 | - | 0 |
+| HYPER | 5 | 5 | - | 0 |
 
 ## review
 | id | st |
@@ -34,18 +40,57 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T015 | Store agents as a natural-language policy with a saved interpretation | ARCH | - | todo |
-| T016 | Record the usage percentage each tool reports | ARCH | T015 | todo |
-| T017 | Route every CLI-started session from the policy interpretation | ARCH | T015 T016 | todo |
-| T018 | Run loops, work runs and preflight without an unset-agents stop | ARCH | T017 | todo |
-| T019 | Read the policy in Yammy work commands, toolkits, onboarding and the terminal home | ARCH | T015 | todo |
-| T020 | Keep one coordinator session per Chat and let it change settings the user asks for | ARCH | T015 | todo |
-| T021 | Report the Yammy runs and detached work runs a Chat turn starts | ARCH | T018 T019 T020 | todo |
-| T022 | Hold Chat while its Yammy run keeps working and stop it on request | ARCH | T021 | todo |
-| T023 | Serve the agents policy, tool usage and Yammy scope to the Chat sheet | ARCH | T016 T022 | todo |
-| T024 | Show the policy sheet, the Yammy run band and its summary card in Chat | ARCH | T022 T023 | todo |
-| T025 | Update the skills and FORMAT for the agents policy and user-requested settings | ARCH | T015 | todo |
-| T026 | Update the CLI, autopilot and design notes for the agents policy and the single Chat session | ARCH | T018 T019 T022 | todo |
+| T052 | Bundle the web client's typefaces and set reading sizes | HYPER ARCH | - | todo |
+| T053 | Hyper contract: names for accounts, rights, domain, own screens, memory and instances | ARCH HYPER | - | todo |
+| T054 | Explore: install, second profile, sign-in and identifier of claude | ARCH HYPER | - | todo |
+| T055 | Explore: relay an interactive sign-in through a system pseudo-terminal | ARCH | - | todo |
+| T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
+| T057 | Create the service user and the project user, and run the service as the service user | ARCH HYPER | T056 | todo |
+| T058 | Accounts for every agent tool, with the identifier each tool reports | ARCH HYPER | T054 T101 T102 | todo |
+| T059 | Run a tool's own sign-in: in the terminal and as a relay | ARCH HYPER | T054 T101 T102 T055 T058 | todo |
+| T060 | Control routes to add, remove and sign in accounts | ARCH HYPER | T053 T058 T059 | todo |
+| T061 | Accounts in the terminal screen and a sign-in command | ARCH HYPER | T058 T059 | todo |
+| T062 | Web client accounts view: identifier, add, remove and sign in | HYPER ARCH | T053 | todo |
+| T063 | Pair another device from a paired one | HYPER | T053 | todo |
+| T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
+| T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
+| T066 | Explore: run project sessions and preview servers as a second user | ARCH HYPER | - | todo |
+| T067 | Explore: one set of account profile folders used by two users | ARCH | T054 T101 T102 | todo |
+| T068 | Rights requests: record, answer and the always-allowed list | HYPER ARCH | T053 | todo |
+| T069 | Project channel: a token that opens only its own project's routes | ARCH HYPER | T068 | todo |
+| T070 | Hand an allowed rights request to the administrator and report its result | HYPER ARCH | T100 | todo |
+| T071 | Web client: approval cards for rights requests and the always-allowed list | HYPER ARCH | T053 T068 | todo |
+| T072 | Lobby skill: the administrator role and approved rights requests | HYPER ARCH | T070 | todo |
+| T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
+| T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
+| T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
+| T076 | Explore: install and run Caddy with a DNS provider module unattended | ARCH HYPER | - | todo |
+| T077 | DNS provider client for the preview domain | ARCH HYPER | - | todo |
+| T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
+| T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
+| T080 | Web client: connect and disconnect the preview domain | HYPER ARCH | T053 | todo |
+| T081 | Explore: prod and dev control planes and two GUSTA versions side by side | ARCH HYPER | - | todo |
+| T082 | Setting for the dev control port | ARCH HYPER | - | todo |
+| T083 | Screen catalog, definition format and their check | ARCH HYPER | T052 T053 | todo |
+| T084 | The owner's folder: a Git repository with a prod commit, a candidate and a return point | ARCH HYPER | T053 T083 | todo |
+| T085 | Serve the owner's theme, screens and additions, and the commands that list them | ARCH HYPER | T084 | todo |
+| T086 | Web client: draw a screen definition from the catalog and apply the owner's theme | ARCH HYPER | T053 T083 | todo |
+| T087 | Web client: the owner's screens on home and the list of additions | HYPER ARCH | T086 | todo |
+| T088 | The dev instance of the control plane | ARCH HYPER | T081 T082 T085 T098 | todo |
+| T089 | Check a change on dev, then keep, drop or undo it | HYPER ARCH | T088 | todo |
+| T090 | Upgrade: show the version, install the new one beside the running one and check it on dev | HYPER ARCH | T089 | todo |
+| T091 | Upgrade: migrate the owner's additions one by one and report each | HYPER ARCH | T090 | todo |
+| T092 | Lobby skill: the owner's screens, checking on dev, additions and upgrades | HYPER ARCH | T072 T089 T091 | todo |
+| T093 | The administrator's memory and procedures: store, command and routes | ARCH HYPER | T085 | todo |
+| T094 | Web client: read and delete memory and procedures | HYPER ARCH | T053 | todo |
+| T095 | Lobby skill: memory, procedures and proposals for its own screens | HYPER ARCH | T092 T093 | todo |
+| T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T095 | todo |
+| T097 | Web client: the dev instance banner, the running version and the new notices | ARCH HYPER | T087 | todo |
+| T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
+| T099 | Project channel: previews and account events of a project session | ARCH HYPER | T100 | todo |
+| T100 | The `gusta hyper request` command and the answer that returns to the room | HYPER ARCH | T069 | todo |
+| T101 | Explore: install, second profile, sign-in and identifier of codex | ARCH HYPER | T054 | todo |
+| T102 | Explore: install, second profile, sign-in and identifier of agy | ARCH HYPER | T054 T101 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -55,7 +100,7 @@ gusta-registered: true
 | vsux4 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:04:12.028Z | [history](work/vsux4.json) |
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
+| hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
-- gusta-implement-task T015
-- inspect work board for remaining tasks
+- gusta-implement-task T052
