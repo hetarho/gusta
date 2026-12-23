@@ -3,6 +3,7 @@ import http from 'node:http'
 import { isIP } from 'node:net'
 import { SkillPackageError } from './errors.mjs'
 import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
+import { handToServiceUser } from './hyper-users.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const HELP_EN = `gusta hyper — one always-on server for all your projects, used from your phone
@@ -53,6 +54,9 @@ const HELP_KO = `gusta hyper — 모든 프로젝트를 맡아 늘 켜 두고 �
   gusta hyper memory                      로비가 기억하는 내용
 `
 
+// These read the server file or the records of the server, which belong to the service user.
+const LOCAL_COMMANDS = ['pair', 'devices', 'projects', 'add', 'remove', 'rooms', 'handover']
+
 // Runs a command whose module may be missing from this build.
 export async function runModule(label, { module, run }, args, load = loadModule) {
   const loaded = await load(module)
@@ -72,6 +76,7 @@ export async function hyperCLI(args, deps = {}) {
     const known = Object.keys(HYPER_COMMANDS).join(', ')
     throw new SkillPackageError(t(`Unknown command: gusta hyper ${command}. Use one of: ${known}`, `알 수 없는 명령입니다: gusta hyper ${command}. 사용할 수 있는 명령: ${known}`))
   }
+  if (LOCAL_COMMANDS.includes(command) && await handToServiceUser(args, deps.serviceUser)) return
   return runModule(`gusta hyper ${command}`, HYPER_COMMANDS[command], [command, rest, deps], deps.load)
 }
 

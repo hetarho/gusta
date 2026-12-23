@@ -53,8 +53,37 @@ test('gusta --help and gusta hyper list the commands in both languages', async t
 test('each command reaches the export the table names with its name and arguments', async () => {
   for (const [command, { module, run }] of Object.entries(HYPER_COMMANDS)) {
     const load = async file => ({ [run]: (...args) => [file, ...args.slice(0, 2)] })
-    assert.deepEqual(await hyperCLI([command, 'x', '--json'], { load }), [module, command, ['x', '--json']])
+    assert.deepEqual(await hyperCLI([command, 'x', '--json'], { load, serviceUser: { platform: 'darwin' } }), [module, command, ['x', '--json']])
   }
+})
+
+test('local commands re-run as the service user from any other account', async () => {
+  const before = process.exitCode
+  const passwd = 'gusta:x:990:990:gusta-hyper-service:/home/gusta:/bin/bash\n'
+  const call = async (command, args) => ({ code: 0, stdout: command === 'getent' && args.at(-1) === 'gusta' ? passwd : '', stderr: '' })
+  const load = async () => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : () => 'direct' })
+  const typed = async (command, serviceUser) => {
+    const handed = []
+    const result = await hyperCLI([command, 'x', '--json'], { load, serviceUser: { call, platform: 'linux', inTerminal: async (...line) => { handed.push(line); return 3 }, ...serviceUser } })
+    return { result, handed }
+  }
+  try {
+    for (const command of ['pair', 'devices', 'projects', 'add', 'remove', 'rooms', 'handover']) {
+      for (const [uid, program] of [[0, 'runuser'], [1000, 'sudo']]) {
+        process.exitCode = 0
+        const { result, handed } = await typed(command, { uid })
+        assert.equal(result, undefined)
+        assert.equal(process.exitCode, 3)
+        const [[sent, args]] = handed
+        assert.deepEqual([handed.length, sent, args[args.indexOf('--') - 1], args.includes('-n')], [1, program, 'gusta', false])
+        assert.deepEqual(args.slice(-4), ['hyper', command, 'x', '--json'])
+      }
+      assert.deepEqual(await typed(command, { uid: 990 }), { result: 'direct', handed: [] })
+    }
+    const noUser = { uid: 1000, call: async () => ({ code: 2, stdout: '', stderr: '' }) }
+    assert.deepEqual(await typed('pair', noUser), { result: 'direct', handed: [] })
+    for (const command of ['doctor', 'preview', 'serve']) assert.deepEqual(await typed(command, { uid: 1000 }), { result: 'direct', handed: [] })
+  } finally { process.exitCode = before }
 })
 
 test('the contract finds modules, state files and projects', async t => {

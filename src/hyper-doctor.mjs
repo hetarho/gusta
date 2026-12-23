@@ -58,11 +58,11 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const writable = await available(root, constants.W_OK)
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
   if (platform === 'linux') await userRows({ call, users, row })
-  await networkRow({ call, row })
+  const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-'
+  await networkRow({ call, hosts, row })
   const containers = (await call('docker', ['--version'])).code === 0
   row('containers', containers ? 'ready' : 'missing', containers ? 'A container runtime is installed.' : 'Install Docker.', containers ? '컨테이너 런타임이 설치되어 있습니다.' : 'Docker를 설치하세요.')
   await gitAuthRow({ call, platform, users, uid, row })
-  const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-'
   row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : 'Owner: join the private network and run gusta config set --global hyper-hosts <name> with its HTTPS host name.', hosts ? 'hyper-hosts 설정됨.' : '소유자: 사설 네트워크에 연결하고 gusta config set --global hyper-hosts <name>으로 HTTPS 호스트 이름을 설정하세요.')
   return rows
 }
@@ -79,13 +79,14 @@ async function userRows({ call, users, row }) {
   for (const id of ['service-user', 'project-user']) row(id, ready ? 'ready' : 'missing', ready ? 'Both users of the server exist.' : `Run gusta hyper to create the users of the server${which}.`, ready ? '서버의 두 사용자가 있습니다.' : `gusta hyper를 실행해 서버 사용자를 만드세요${which}.`)
 }
 
-async function networkRow({ call, row }) {
+async function networkRow({ call, hosts, row }) {
   const { state, link, message } = await networkStatus({ call })
   const add = (status, en, ko) => row('private-network', status, en, ko)
   if (state === 'joined') return add('ready', 'The private network is joined.', '사설 네트워크에 연결되어 있습니다.')
   if (state === 'needs-approval') return link
     ? add('owner-only', `Owner: approve the join of this server: ${link}`, `소유자: 이 서버의 참여를 승인하세요: ${link}`)
     : add('owner-only', 'Owner: run sudo tailscale up and open the link it prints.', '소유자: sudo tailscale up을 실행하고 출력된 링크를 여세요.')
+  if (state === 'absent' && hosts) return add('ready', 'Your own private network is used, under the name in hyper-hosts.', '소유자가 직접 설정한 사설망을 hyper-hosts의 이름으로 씁니다.')
   if (state === 'absent') return add('missing', 'Install Tailscale. With another private network set up by hand, set hyper-hosts instead.', 'Tailscale을 설치하세요. 다른 사설망을 직접 설정했다면 대신 hyper-hosts를 설정하세요.')
   const why = message.replaceAll(/\s+/g, ' ')
   return add('missing', `Connect the private network with sudo tailscale up. ${why}`, `sudo tailscale up으로 사설 네트워크를 연결하세요. ${why}`)

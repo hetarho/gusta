@@ -25,7 +25,7 @@ test('start installs a persistent unit, reports address and does not reinstall o
   assert.match(f.file(), /ExecStart=.* hyper serve/)
   assert.match(f.file(), /Restart=on-failure\nKillMode=process/)
   assert.match(f.file(), /WantedBy=default.target/)
-  assert.match(f.output(), /127\.0\.0\.1:4600[\s\S]*Pair a device: sudo -H -u gusta \S+ \S+gusta\.mjs hyper pair/)
+  assert.match(f.output(), /127\.0\.0\.1:4600[\s\S]*gusta hyper pair/)
   await serviceCLI('start', [], f.deps)
   assert.match(f.output(), /Already running/)
   assert.equal(f.calls.filter(call => call.includes('--now')).length, 1)
@@ -60,18 +60,6 @@ test('a server without a preview base passes the start check', async () => {
   await serviceCLI('start', [], { ...f.deps, inspect: ({ deps }) => inspect({ deps: { ...probes, ...deps } }) })
   assert.equal(f.calls.filter(call => call.includes('--now')).length, 1)
   assert.match(f.output(), /Control: /)
-})
-
-test('a private network set up by hand does not block start', async () => {
-  const before = process.exitCode
-  const network = { id: 'private-network', status: 'missing', next: 'Install Tailscale.' }
-  try {
-    for (const [status, starts] of [['ready', 1], ['owner-only', 0]]) {
-      const f = fixture()
-      await serviceCLI('start', [], { ...f.deps, inspect: async () => [network, { id: 'hyper-hosts', status, next: '' }] })
-      assert.equal(f.calls.filter(call => call.includes('--now')).length, starts)
-    }
-  } finally { process.exitCode = before }
 })
 
 test('a hand-over that fails names an install the service user cannot reach', async () => {

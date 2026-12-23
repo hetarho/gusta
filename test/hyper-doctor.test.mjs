@@ -74,6 +74,9 @@ test('private network and container rows follow their probes', async () => {
   const link = 'https://login.tailscale.com/a/0123456789abcdef'
   const status = answer => rowsWith({}, { 'tailscale status --json': answer }).then(rows => rows['private-network'])
   assert.equal((await status({ ...no(), missing: true })).status, 'missing')
+  const own = (await rowsWith({ settings: { ...settings, 'hyper-hosts': 'box.example.test' } }, { 'tailscale status --json': { ...no(), missing: true } }))['private-network']
+  assert.equal(own.status, 'ready')
+  assert.match(own.next, /own private network/)
   const waiting = await status(ok(JSON.stringify({ BackendState: 'NeedsLogin', AuthURL: link })))
   assert.equal(waiting.status, 'owner-only')
   assert.ok(waiting.next.includes(link))

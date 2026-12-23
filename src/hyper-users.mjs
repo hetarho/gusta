@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -81,6 +81,27 @@ async function asUser(name, argv, { call = run, uid = process.getuid?.(), intera
 // The runtime folder lets systemctl --user reach the service user's manager.
 export const asServiceUser = (argv, options) => asUser(HYPER_USERS.service, argv, options, user => [`XDG_RUNTIME_DIR=/run/user/${user.uid}`])
 export const asProjectUser = (argv, options) => asUser(HYPER_USERS.project, argv, options)
+
+// Runs in this terminal and without a time limit.
+const terminal = (command, args, options) => new Promise((resolve, reject) => {
+  spawn(command, args, { ...options, stdio: 'inherit' }).on('error', reject).on('close', code => resolve(code ?? 1))
+})
+
+// Re-runs `gusta hyper <args>` as the service user, whose server it is, and takes over its exit code.
+// Returns false when the caller has to run it: the service user itself, a server without that user, another platform.
+export async function handToServiceUser(args, { call = run, uid = process.getuid?.(), platform = process.platform, inTerminal = terminal, cwd, env, output = text => process.stderr.write(text) } = {}) {
+  if (platform !== 'linux') return false
+  const service = await findUser(HYPER_USERS.service, call)
+  if (!service?.managed || service.uid === uid) return false
+  const [program, ...argv] = await asServiceUser([process.execPath, CLI, 'hyper', ...args], { call, uid, interactive: true })
+  const code = await inTerminal(program, argv, { cwd, env })
+  if (code !== 0) {
+    const unreachable = await unreachableInstall({ call, uid })
+    if (unreachable) output(`${unreachable}\n`)
+    process.exitCode = code
+  }
+  return true
+}
 
 // Creates what is missing: both users, the service user's administrator rights and lingering, the root folder.
 // Returns {ran: [command lines]}, {ownerOnly: [command lines]} without administrator rights, or {failed: message, ran}
