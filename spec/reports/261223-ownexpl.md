@@ -1,0 +1,86 @@
+---
+gusta-kind: report
+---
+# REPORT 261223-ownexpl
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:- | push:-
+
+## done
+- task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
+- task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (5cf244b3237c)
+- planning T054: parked · claude/sonnet@high → codex/gpt-6.1-terra@high (6646015bb8e9)
+- task T055: completed · claude/sonnet@high → codex/gpt-6.1-terra@high (3ec329a5084a)
+- task T066: completed · claude/opus@high → codex/gpt-6.1-terra@ultra (29ff69174644)
+- task T076: completed · claude/sonnet@high → codex/gpt-6.1-terra@high (602180b97353)
+- task T081: completed · claude/opus@medium → codex/gpt-6.1-terra@max (0b82c328b72a)
+- task T054: completed · claude/sonnet@high (98a91d9ae3a2)
+- task T101: completed · claude/sonnet@high (39884229679c)
+
+## decided
+- 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
+- 261222 decided T015: gusta agents policy --set에서 --switch를 생략하면? 추천안: 사용량 전환 없음(-)으로 저장. 대안: 기본 90%. 이유: 소유자가 쓰지 않은 규칙을 만들지 않고, 저장 결과에 전환 없음이 표시됨
+- 261222 decided T016: gusta agents 텍스트 출력은 touches 밖 bin/gusta.mjs에 있다. 추천안: touches에 더하고 도구 줄에 사용량 %·모름을 표시한다. 대안: --json에만 싣는다. 이유: goal이 gusta agents 표시를 요구한다
+- 261222 decided T017: 정책이 제외한 도구를 --provider로 지정하면? → not-in-policy로 거절 (대안: 지금처럼 실행). 이유: ARCH-15는 명시 지정도 해석 안에서 적용한다. 정책 대신 도구 목록을 넘기는 T018 전 호출자는 그대로다
+- 261222 decided T017: 다른 도구 리뷰어가 전환 사용량 이상이면? → 기준 아래 도구가 리뷰, 작성자와 같은 도구도 허용 (대안: 다른 도구 우선). 이유: 기준을 넘은 도구는 아래 도구들 뒤에 시도한다. 워커 능력 하한은 사용량보다 먼저다
+- 261222 decided T027: 게이트에서 5초를 넘긴 설치 잠금 테스트와 T015 뒤 깨진 editor-chat 테스트 3건을 어떻게 고칠까? → 잠금은 번호를 내려놓은 뒤 두 배씩 늘어나는 무작위 대기(최대 256ms)로 원인을 고치고, editor-chat은 코드를 두고 테스트만 현재 기본 정책에 맞췄다 (대안: 테스트 제한 시간 상향, holdYammy를 지금 제거). 이유: 설치 6개가 서로 번호를 내려놓으며 13,173번까지 오르는 것이 원인이라 시간을 늘려도 남는다. holdYammy 제거와 agents 저장 거절은 T023 완료기준이다
+- 261222 decided T020: 대화 저장소가 / 로 시작하는 요청을 거절해 Yammy 교환을 저장할 수 없음: src/conversations.mjs를 T020 touches에 추가하고 슬래시 없이 command 표시로 저장(대안: 검증기 완화 — 이전 버전 클라이언트가 저장소 전체를 못 읽게 돼 제외)
+- 261222 decided T022: 질문: 마감 시각이 지났는데 close되지 않은 Yammy 실행도 Chat을 잠그나 / 선택: 잠그고 Stop으로 푼다 / 대안: 만료면 끝난 것으로 본다 / 이유: ARCH-13이 열린 동안 잠그라고 정했다
+- 261222 decided T023: 시트의 도구 available 판정 → CLI 호환 + 로그아웃이라고 답하지 않음(로그인 불명은 사용 가능). 대안: 로그인 확인된 것만. 이유: 읽지 못한 로그인은 추측하지 않는다. 함께: 제안 값이 자유 문장이라 touches 밖 chat-progress 비밀 검사에 값 추가
+- 261222 decided T035: T035: account-switch and sign-in events had no project while every notice needs one. Chosen: the event carries the project of the room whose session raised it, null only for the lobby session. Alternative: project-free account notices (needs a HYPER-4 change). No SSOT change.
+- 261222 decided T034: T034 and later tasks: the test files their acceptance names are added to touches. Alternative: a separate test task.
+- 261222 decided T038 T039: T038 and T039: the test files their acceptance names are added to touches. Alternative: a separate test task.
+- 261222 decided T039: SERVICE.readyMs is 15000 ms, defined in src/hyper-service.mjs by T039. Alternative: define it in the shared contract.
+- 261222 decided T035: Turn boundary for notices is the start frame the engine already sends before every turn. Alternative: add a turn id to every frame.
+- 261222 decided T035 T046: T035: answer.error is stopped, run ended is done; alternative: a stopped state on run frames. T046: the lobby reads the newest usage from registered projects; alternative: a machine-wide usage store.
+- 261222 decided T046: T046 also wires the account through the policy CLI, launchers, chat engine, receipt and the local event route. Alternative: a follow-up task after a foundation-only T046.
+- 261222 decided T035 T046 T049: T035: the question watcher sends its first read even when empty. T046: lobby limits live in the hyper state folder and the default account keeps an owner-set profile path; alternative: memory only and strip all profile variables. T049: limit stops tell the room, a branch preview closes with its branch, a variant that never starts posts preview-failed.
+- 261222 decided T041 T042: A report link opens the report read-only inside the room, from a paired-device route limited to spec/reports/*.md. Alternative: show the path as text only. The web also allows sending in a room that needs an answer or is stopped.
+- 261222 decided T049: T049 also edits vibe-ab so a comparison variant that never becomes ready posts preview-failed. Alternative: a separate small task.
+- 261223 decided HYPER-15 T051: 사이트의 서체·모서리·선 가운데 무엇을 가져오나 → 금색 선(--rule)과 sans·mono 서체 스택만 가져온다. serif·대문자 표제 서체, 모서리 모양, 전시장 연출(벽지·조명·액자·박 그라데이션·음악)은 가져오지 않는다 — 표제 서체는 웹폰트 내려받기가 필요하고 휴대폰 채팅 가독성을 해친다 (alt: 화면 제목에만 serif | 사이트 모서리 반경 적용)
+- 261223 decided HYPER-15 T051: 금색 버튼 위 글자색·강조색·경고색 → 버튼 글자는 사이트 --ink #23160e(금색 위 10.24:1), 강조는 사이트 --gold #e0c283, 경고는 사이트에 없어 기존 #ffc3ad 유지. 글자 대비는 4.5:1 이상이고 비활성 버튼 라벨만 예외 (alt: VS Code Chat 강조색 #e7c68a | 경고를 금색 계열로)
+- 261223 decided HYPER-15: 밝은 테마 → 넣지 않는다. 클라이언트는 dark 전용으로 둔다 (alt: 밝은 테마 추가)
+- 261223 decided HYPER-15 HYPER-16 T051: 바탕·선 토큰 배치와 검사 범위 → 앱 바탕 --wall #2e231c, 페이지·메시지 바탕 --base #140e0a, 채움은 새 토큰 raised(--wall-lit #3b2e25)로 선(--rule)과 분리. 설치 화면·브라우저 바 색은 manifest·index.html에 복사하고 spec이 토큰과 같은지만 본다. 팔레트 값 자체는 테스트로 고정하지 않는다 — 소유자가 바꿀 수 있어야 한다 (alt: 앱 바탕 --wall-deep #1d1510 | 빌드 때 토큰에서 manifest 색 생성 | 사이트 CSS와 같은지 검사)
+- 261223 decided HYPER-4 HYPER-18 T070: HYPER-4는 모델을 로비의 소유자 메시지에만 부른다고 하고 HYPER-18은 허용 뒤 관리자가 일한다고 한다(항상 허용 목록은 카드 없이) → T070은 소유자의 허용을 로비에 소유자 메시지로 전달하고, 허용 없이는 어떤 요청도 턴을 시작하지 않는다 (alt: 항상 허용도 매번 소유자가 확인). 추천 HYPER-4 문구: only for an owner message in the lobby, a screen action or an allowed rights request
+- 261223 decided ARCH-19 ARCH-20 T084 T093: ARCH-19는 prod가 소유자 폴더의 커밋 하나를 읽는다고 하고 ARCH-20·HYPER-22는 같은 폴더의 기억이 다음 턴부터 쓰여야 한다 → 테마·화면·추가 목록만 커밋에서 읽어 승격·되돌리기 대상으로 두고, 기억·절차는 작업 트리에서 바로 읽어 승격·되돌리기 밖에 둔다 (alt: 기억을 저장할 때마다 prod 커밋을 옮긴다). ARCH-19에 이 구분을 적기를 추천
+- 261223 decided HYPER-17 HYPER-21 T091: HYPER-17은 업그레이드가 모델 호출 없는 고정 명령이라 하고 HYPER-21은 관리자가 추가분을 이관한다고 한다 → 이관은 패키지에 든 결정론적 단계를 업그레이드 명령이 실행하고 추가분마다 결과를 보고한다. 관리자는 보고를 전하고, 불가로 보고된 추가분은 소유자가 요청하면 보통의 화면 변경으로 다시 쓴다 (alt: 관리자 모델이 직접 이관). HYPER-21의 주어를 The upgrade command로 바꾸기를 추천
+- 261223 decided HYPER-15 T052: 번들 서체와 읽기 크기 → 본문 Pretendard(한글·라틴), 코드 JetBrains Mono. 둘 다 OFL 1.1이고 hyper의 devDependencies에서 빌드에 싣는다. 본문 1rem·줄 높이 1.6·글줄 68ch, 창 너비 768px부터 열 너비 760px이고 그 아래는 430px 그대로 (alt: Noto Sans KR + Noto Sans Mono / IBM Plex / 데스크톱도 430px). 가변 서체가 약 2MB라 늘어난 dist 크기를 결과에 적는다
+- 261223 decided ARCH-18 HYPER-9 T057 T064: 서비스·프로젝트 사용자 이름과 프로젝트 루트 → gusta, gusta-work, /srv/gusta (alt: 서비스 사용자 홈 아래 / 설정으로 바꿀 수 있게). 이전 버전에서 소유자 계정으로 돌리던 서버는 옮기지 않는다: gusta hyper가 전용 사용자 아래에서 프로젝트·기기·계정을 다시 설정한다고 알리고 계속할지 묻는다 (alt: 자동 이관)
+- 261223 decided HYPER-8 T056 T065: 첫 실행의 Git 호스트 단계 → gh가 있으면 gh auth login을 터미널에 넘기고 건너뛸 수 있다. 준비 판정은 gh auth status 성공 또는 SSH 공개 키 존재 (alt: SSH 키를 만들고 등록 링크를 안내). 로그인한 에이전트에게 주는 준비 지시문은 src/hyper-prepare.mjs의 영어 상수 (alt: 스킬 reference 파일). 대기 중 상태 확인은 3초마다이고 모델을 부르지 않는다
+- 261223 decided HYPER-5 HYPER-8 T098: 사설망 HTTPS → Tailscale의 serve를 고정 명령으로 실행하고 hyper-hosts를 자동 저장한다. 공개 노출 하위 명령은 명령 조립기가 거절한다 (alt: 소유자가 직접 설정). serve 플래그는 클라이언트 버전마다 달라 구현 때 공개 문서 기준으로 표에 고정한다. 이 기기에는 클라이언트가 없어 재지 못했다
+- 261223 decided HYPER-17 T070: 로비 세션의 권한 방식 → permission-mode 설정과 무관하게 항상 bypass로 연다. 이유: 관리자는 명령으로 설치·설정하고 권한 창은 휴대폰에서 답할 수 없다. 방의 프로젝트 세션은 설정을 그대로 따른다 (alt: 로비도 permission-mode를 따른다). 보안에 닿는 선택이라 확인이 필요하다
+- 261223 decided HYPER-18 T100 T068: gusta hyper request의 대기 → 90초 기다리고 끝나지 않으면 종료 코드 75로 끝내 세션이 턴을 마치며, 답은 방 메시지로 돌아온다 (alt: 답이 올 때까지 막는다 / 세션이 폴링한다). 요청 종류는 containers·system-package·network-port·other, 답은 once·always·refuse. 사유와 소유자 말은 500자, 끝난 요청은 프로젝트마다 50개 보관
+- 261223 decided ARCH-18 T075: 프로젝트 사용자의 컨테이너 런타임 → rootless Docker (alt: Podman). 이유: 프로젝트가 docker 명령과 compose 파일을 그대로 쓴다. T066 기록이 런처로 시작한 세션에서 닿지 않는다고 재면 그 기록의 런타임으로 바꾼다
+- 261223 decided ARCH-21 HYPER-6 T077 T079: 미리보기 도메인을 연결할 때 소유자가 넣는 값 → 미리보기 기준 호스트 이름 자체와 토큰이고 zone은 토큰에서 찾는다 (alt: 도메인만 넣고 preview 하위 이름으로 고정). zone을 둘 이상 보는 토큰은 거절하고 zone 한정 토큰 만드는 법을 안내한다. 손으로 만든 와일드카드 레코드는 지우지 않고 충돌로 보고한다. 토큰은 서비스 사용자만 읽는 0600 파일에만 두고 로비 에이전트에게 주지 않는다
+- 261223 decided ARCH-17 HYPER-19 T083: 화면 카탈로그 1판 → 부품 column·row·card·heading·text·badge·divider·list·button·link, 데이터 출처는 rooms 하나, 링크 대상은 lobby·room·screen·accounts·settings (alt: 입력 부품·출처를 더 넣는다). 정의 형식은 A2UI 모델을 따르되 전송 호환은 요구하지 않는다. 대비가 낮은 소유자 테마 값은 거절이 아니라 경고 (alt: 거절). 내장 화면 id와 같은 정의는 거절한다
+- 261223 decided ARCH-19 HYPER-20 T084 T088 T089 T085: 소유자 폴더와 dev 인스턴스 → 폴더는 서비스 사용자의 XDG 데이터 폴더 아래 Git 저장소(0700)이고 prod 커밋은 refs/gusta/prod, 되돌릴 지점은 refs/gusta/previous. dev는 후보를 확인하는 동안에만 돈다 (alt: 항상 켜 둔다). 승격 뒤 시작 검사는 60초이고 실패하면 스스로 되돌린 뒤 로비에 알린다. 소유자 테마는 페어링 전에도 /owner/theme.css로 제공한다 (alt: 페어링 뒤에만). 브라우저 바·설치 화면 색은 기본 토큰 그대로다
+- 261223 decided HYPER-13 HYPER-22 T060 T063 T093 T090: 계정·기기·기억의 웹 경로 → 로그인 중계 화면은 메모리에서 폴링하고 저널에 쓰지 않는다 (alt: 이벤트 스트림). 기기 목록·해제는 관리자가 요청받아 실행하는 CLI로 두고 웹에는 페어링 코드 발급만 더한다 (alt: 웹 설정 화면에서 해제). 기억의 from은 그 턴을 연 로비 메시지의 저널 id이고 소유자가 연 턴 밖에서는 저장하지 않는다. 기억 한 건은 제목 120자·본문 8KB. 새 버전 확인은 6시간마다
+- 261223 decided T053 T066 T073: 태스크 구성 → 계약 이름을 먼저 고정하는 T053 하나를 두고 나머지가 이름만 가져다 쓴다 (alt: 태스크마다 계약 추가). 탐색 6개(T054 T055 T066 T067 T076 T081)의 기록은 docs/design-notes.md에 둔다 (alt: spec/ 아래 문서). run은 전부 claude이고 sonnet@medium·sonnet@high·opus@medium, 권한 경계인 T066·T073만 opus@high (alt: 도구를 섞는다)
+- 261223 decided HYPER-22 HYPER-4 T093 T070: 허용된 권한 요청을 처리하는 로비 턴에서 기억·절차를 저장하나 → 저장하지 않는다. 그 턴은 프로젝트가 쓴 글로 서버가 시작해서 HYPER-22의 소유자가 시작한 턴으로 보지 않았다. 소유자 메시지와 소유자 화면의 버튼으로 시작한 턴에서만 저장한다 (alt: 허용도 소유자의 행위로 보고 그 턴에서도 저장)
+- 261223 decided ARCH-18 HYPER-7 T056 T057 T065 T073: 프로젝트 사용자의 Git 호스트 로그인 방법 → 첫 실행이 gh 로그인을 프로젝트 사용자로 실행하고(터미널을 넘기며 서버에 브라우저가 필요 없는 형태) 건너뛸 수 있다. 건너뛴 뒤에는 gusta hyper doctor의 git-auth 줄이 프로젝트 사용자로 로그인하는 명령을 보여 준다 (alt: 웹 클라이언트에 Git 호스트 로그인 중계 화면을 더한다). 준비 판정은 프로젝트 사용자로 실행한 gh auth status 성공 또는 그 사용자의 SSH 공개 키. 이런 일회성 명령은 T057의 asProjectUser로 실행한다
+- 261223 decided T053: 서버가 서비스에 instance 'prod'를 기본으로 넘기는 변경을 어느 태스크가 맡나 → T053이 맡는다: touches에 src/hyper-server.mjs와 그 테스트, 가짜 transport 5개 파일을 더함 (alt: T085로 미룸). 이유: 계약이 약속한 기본값은 계약 태스크가 닫는다
+- 261223 decided ARCH-21 T077: DNS 토큰의 다른 권한을 서버가 확인할 수 없다 → 권한 제한은 소유자가 토큰을 만들 때 지키고, 서버는 zone 수와 DNS 편집만 검사하며 확인 못 하는 범위를 화면과 명령에 알린다 (alt: 초과 권한 탐지 조회 추가 / 토큰 권한 읽기를 요구). ARCH r11
+- 261223 decided T057 T056: 리뷰 지적 처리(hyper-setup): 다른 사용자가 입력한 gusta hyper pair·devices·projects·add·remove·rooms·handover를 서비스 사용자로 다시 실행하는 연결을 어느 태스크가 맡나 → T057이 맡는다: touches에 src/hyper-cli.mjs와 그 테스트를 더함 (alt: T064로 미룸). 소유자가 직접 입력하는 명령은 sudo가 암호를 물을 수 있게 하고 자동 검사만 sudo -n. hyper-hosts를 손으로 둔 서버는 사설망 클라이언트 없이 private-network를 ready로 본다(ARCH-1의 직접 설정) (alt: missing으로 두고 start만 허용)
+- 261223 decided T063 T062 T080: 새 경로 때문에 touches 밖 test/hyper-server.test.mjs 한 건이 실패하고, 설정 화면의 새 동작을 App.tsx 밖에서 setLanguage prop에 실어 넘김 → T063 touches에 그 테스트와 hyper/src/App.tsx를 더하고, T062·T080 touches에도 App.tsx를 더해 화면 동작을 전용 prop으로 넘긴다 (alt: 테스트 한 줄만 고치고 prop은 그대로 / 최종 관문 수리 단위에서 고침). 이유: 한 prop에 다른 동작을 싣지 않는다
+- 261223 decided T083 T086: 화면 정의가 목록을 펼쳐 그리는 부품 총량의 한도 → SCREEN과 카탈로그 limits에 maxDrawn 2000을 더하고 넘으면 정의 전체를 거절한다. 검사는 data 목록을 길이로, 출처 목록(rooms)을 한 줄로 세고, 클라이언트(T086)가 실제 방 수로 다시 세어 넘으면 화면을 그리지 않고 알린다 (alt: 500 / 숫자 한도 없이 중첩 규칙만). 2000은 측정값이 아니라 제안값
+- 261223 decided T068 T070 T071: 리뷰 지적으로 권한 요청 계약을 보탬 → 프로젝트를 제거하면 항상 허용 목록과 열린 요청이 끝나고 같은 경로의 새 폴더는 물려받지 않는다(T068). 허용된 요청은 관리자에게 한 번만 전달하고 그 턴이 실패하거나 서버가 멈추면 failed로 끝낸다(T070, alt: 자동 재전달). 항상 허용 목록이 통과시킨 요청은 answer를 null로 기록해 소유자의 답과 구별한다(T068, alt: auto 필드 추가 / 기기별 표시로 한계 수용). T071은 T068 뒤에 통합한다
+- 261223 decided T054: Split the exploration by tool: T054 covers claude, T101 codex, and T102 agy; consumers wait for all three instead of one oversized exploration.
+- 261223 decided ARCH-16: 웹 터미널 래퍼 선택 → util-linux script (alt: python3 pty | socat | unbuffer); 기본 에코와 종료 전파 범위는 구현에서 검증
+- 261223 decided T066: Which launcher design? → propose sudo to a transient systemd service under the project user, with a clean allowlisted environment and separately managed detached work (alt: sudo plus process groups | direct setpriv). Real cross-user pipes, cgroup termination and restart are not measured and remain implementation prerequisites.
+- 261223 decided T076: Select Caddy download service with Cloudflare module for exploration (alternatives: package add-package and xcaddy); verify provenance and module before installation, and use loopback TLS readiness. Real domain, 443 and trusted digest remain unmeasured.
+- 261223 decided T056: 사설망 클라이언트 없이 hyper-hosts만 있을 때 준비 판정 → 이름 하나가 이 서버의 주소로 풀리면 ready, 아니면 owner-only로 두고 이름 확인을 안내한다. owner-only는 start를 막지 않는다 (alt: 값이 있으면 ready / 직접 설정을 밝히는 새 설정). 이유: 예전에 남은 이름을 ready로 보지 않는다
+- 261223 decided ARCH-19 T088 T089 T090: 새 dev가 prod의 방과 이력을 안전하게 읽고 실패 승격을 복구하는 방법 → dev는 허용된 읽기를 prod에 전달하고 독립 사용자 unit이 승격을 감시·복귀한다 (alt: prod 파일을 직접 추적 | lobby 자식이 직접 감시). 기존 journal·기기 목록은 프로세스별 캐시이고 별도 unit은 prod 재시작에서 살아남았다. 다른 출시 버전의 호환성과 실제 사설망은 아직 측정하지 못했다.
+- 261223 decided ARCH-18 T057 T073: 전용 사용자가 없는 Linux에서 일반 계정의 gusta hyper serve → 기본은 거절하고 gusta hyper를 안내한다. GUSTA_HYPER_DEV=1로 개발 실행임을 밝힌 경우에만 그 계정 권한으로 시작하고, root는 어느 경우에도 거절한다 (alt: 지금처럼 시작 / 관리자 권한이 있는 계정만 거절). 보안에 닿는 선택이다: 소유자가 정한 프로젝트 세션은 권한이 없다는 규칙을 따라 더 좁은 쪽을 골랐다. ARCH r12
+
+## parked
+- 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
+- 261223 parked ARCH-18: Literal “Nothing else is shared between them” conflicts with the required progress exchange and service-side report/run-state reads from project-owned files. Resolve wording: allow narrowly scoped project-to-server data and project folders, or move those views to a project-channel broker; preserve service/owner file secrecy and channel isolation.
+
+## checks
+- shared integration: sessions-working (-); full verification is not repeated automatically.
+- time: 29m — implementation 13m/6 (model 13m, task checks 0m), planning 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 15m; slowest T081 9m
+- task checks: 5 runs, 0m
+
+## next
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- landing waits: sessions-working — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
+- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 2776f4927a1b95dd99b7039b01123c74e848e60a
