@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-ownexpl
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:2026-12-23T02:45:44.068Z | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:- | push:-
 
 ## done
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
