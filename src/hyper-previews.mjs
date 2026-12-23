@@ -16,6 +16,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { CONTRACT, hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { createPreviewServer, previewAddress } from './hyper-preview-server.mjs'
+import { projectAccess } from './hyper-users.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -35,9 +36,8 @@ const connects = port => new Promise(resolve => {
   socket.once('connect', () => done(true)).once('error', () => done(false)).setTimeout(PREVIEW.connectMs, () => done(true))
 })
 
-// {gone} or {landed}: whether the project's land branch, here or on a remote, holds the branch's tip.
-async function branchState(root, name) {
-  const { land } = branchPlan((await readSettings({ root })).values)
+// {gone} or {landed}: whether the project's `land` branch, here or on a remote, holds the branch's tip.
+export async function branchState(root, name, land) {
   const refsOf = async (branch, ...options) => (await git(root, ['for-each-ref', '--format=%(objectname) %(refname)', ...options, `refs/heads/${branch}`, `refs/remotes/*/${branch}`]))
     .split('\n').map(line => line.split(' ')).filter(([, ref]) => ref === `refs/heads/${branch}` || ref?.startsWith('refs/remotes/') && ref.split('/').slice(3).join('/') === branch)
   const [tip] = await refsOf(name)
@@ -46,7 +46,7 @@ async function branchState(root, name) {
 }
 
 // Removes the worktree `gusta hyper preview start` made for this preview, found by the record it keeps there.
-async function removeTree(root, { name, port }) {
+export async function removeTree(root, { name, port }) {
   const workspace = await inspectWorkspace({ targetRoot: root })
   const records = path.join(runtimeRoot(workspace), 'previews')
   const files = await readdir(records).catch(error => { if (error.code === 'ENOENT') return []; throw error })
@@ -97,6 +97,16 @@ function checkInput({ project, kind, name, port, stop } = {}) {
 export async function create({ env, root, settings: initial, journal, services, clock, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.previews }
+  // On a server with the two users everything in a project, its processes included, is the project user's.
+  let users
+  async function access() {
+    if (users === undefined) users = await (injected?.projectAccess ?? projectAccess)({ env }).catch(() => undefined)
+    return users
+  }
+  const inProject = async (name, ...args) => {
+    const other = await access()
+    return other ? other.invoke('./hyper-previews.mjs', name, ...args) : deps[name](...args)
+  }
   let base = initial['hyper-preview-base']
   const settings = { ...initial, get 'hyper-preview-base'() { return base } }
   const file = path.join(hyperStateDir(env), 'previews.json')
@@ -122,8 +132,10 @@ export async function create({ env, root, settings: initial, journal, services, 
   // Another program can take the port of a server that ended, and must not become public.
   const usable = entry => !isOwnPort(entry.port) && (!entry.stop?.pid || processOf(entry.stop.pid, entry.channel) !== null)
   // A session of the project started it: its environment names the project.
-  const startedBy = async (pid, project) =>
-    (await deps.environ(pid).catch(() => '')).split('\0').includes(`${PROJECT_ENV.project}=${project}`)
+  async function startedBy(pid, project) {
+    const text = await deps.environ(pid).catch(async () => (await (await access())?.as(['cat', `/proc/${pid}/environ`]))?.stdout ?? '')
+    return text.split('\0').includes(`${PROJECT_ENV.project}=${project}`)
+  }
 
   const view = ({ id, project, kind, name, port, label, openedAt, lastSeenAt }) =>
     ({ id, project, kind, name, url: previewAddress(settings, label, listenPort), port, openedAt, lastSeenAt })
@@ -149,19 +161,28 @@ export async function create({ env, root, settings: initial, journal, services, 
       catch (error) { process.emitWarning(`The stop command of preview ${label} failed (${error.code ?? error.signal}).`) }
       return
     }
-    const signal = name => {
-      const target = processOf(stop.pid)
-      if (target !== null) try { deps.kill(target, name) } catch { /* It ended by itself. */ }
+    const other = channel ? await access() : null
+    const signal = async name => {
+      const target = processOf(stop.pid, other)
+      if (target === null) return
+      try { deps.kill(target, name) } catch (error) {
+        // Any other error: it ended by itself.
+        if (error.code === 'EPERM') await other?.as(['kill', '-s', name.slice(3), '--', String(target)])
+      }
     }
-    signal('SIGTERM')
-    for (const until = Date.now() + PREVIEW.stopMs; Date.now() < until && processOf(stop.pid) !== null;) await sleep(50)
-    signal('SIGKILL')
+    await signal('SIGTERM')
+    for (const until = Date.now() + PREVIEW.stopMs; Date.now() < until && processOf(stop.pid, other) !== null;) await sleep(50)
+    await signal('SIGKILL')
   }
 
   // null when it is no branch preview or Git cannot tell: such a preview stays open.
   async function branchOf({ kind, project, name }) {
     const root = kind === 'branch' && (await services.projects?.find(project))?.root
-    return root ? deps.branchState(root, name).catch(() => null) : null
+    if (!root) return null
+    try {
+      // The owner's global settings are the server's, so the land branch is read here.
+      return await inProject('branchState', root, name, branchPlan((await readSettings({ root })).values).land)
+    } catch { return null }
   }
 
   // Not awaited by callers: a start that is opening its preview holds the lock this waits for.
@@ -169,7 +190,7 @@ export async function create({ env, root, settings: initial, journal, services, 
   function endBranch(entry) {
     remove(entry, 'closed')
     const done = stopProcess(entry)
-      .then(async () => deps.removeTree((await services.projects.find(entry.project)).root, entry))
+      .then(async () => inProject('removeTree', (await services.projects.find(entry.project)).root, entry))
       .catch(error => process.emitWarning(`The worktree of preview ${entry.label} was not removed (${error.code ?? error.message}).`))
       .finally(() => ending.delete(done))
     ending.add(done)

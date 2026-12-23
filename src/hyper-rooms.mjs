@@ -8,6 +8,8 @@ import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
+import { projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
+import { projectAccess } from './hyper-users.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
@@ -34,7 +36,7 @@ function runLine({ status, summary }) {
 }
 
 // The text of one Markdown file that lies directly in the project's own `spec/reports/`, links resolved.
-async function readReport(root, name, fs) {
+export async function readReport(root, name, fs = nodeFs.promises) {
   const missing = () => refuse(404, 'There is no such report.')
   const folder = path.join(root, 'spec', 'reports')
   let handle
@@ -59,6 +61,8 @@ export function create(context) {
   const openChat = deps.editorChat ?? editorChat
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
+  // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
+  const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
   // Ids of the projects with something waiting outside the engine. It outlasts the engine and the open room.
   const flags = { rights: new Set() }
@@ -228,21 +232,36 @@ export function create(context) {
 
   async function start(room, session) {
     const { id, root } = room.project
+    const users = await access()
     const { settings, values } = await readSettings({ root })
+    const { tools } = policyFromSettings(settings)
     // Without an explicit tool the engine opens read-only.
-    const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : policyFromSettings(settings).tools[0]
+    const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : (users && tools.find(tool => projectTools.includes(tool))) ?? tools[0]
+    if (users) refuseLobbyTool(provider)
     session.provider = provider
     if (!(await coordinatorSkill(root, provider)).skill) {
-      await install({ targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] })
+      const options = { targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] }
+      await (users ? users.invoke('./installer.mjs', 'installSkills', options) : install(options))
     }
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
     if (room.session !== session) throw new Error('The room was closed.')
     const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl }
+    const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
+    const launcher = projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns })
+    await launcher?.ensure(provider)
+    // The records and processes of a run are the project user's. Its environment holds the token and stays here.
+    const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     session.engine = await openChat({
-      targetRoot: root, env: { ...rest, GUSTA_HYPER: '1', ...channel }, provider, access: values['permission-mode'],
+      targetRoot: root, env: roomEnv, provider, access: values['permission-mode'],
       language, conversation: conversations.get(id), emit: frame => onFrame(room, session, frame),
+      ...(users && {
+        launcher,
+        deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
+        // The server cannot write in the project, so the limits go where the lobby keeps its own.
+        limitsDirectory: path.join(hyperStateDir(env), 'lobby'),
+      }),
     })
     // The room was closed meanwhile.
     if (room.session !== session) session.engine.dispose()
@@ -329,7 +348,13 @@ export function create(context) {
     tell(id, text) { journal.append(`room:${id}`, 'frame', { type: 'notice', text }) },
     async report(id, name) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
-      return { name, text: await readReport((await projectOf(id)).root, name, fs.promises) }
+      const { root } = await projectOf(id)
+      const text = await readReport(root, name, fs.promises).catch(async error => {
+        const users = error.code === 'EACCES' ? await access() : null
+        if (!users) throw error
+        return users.invoke('./hyper-rooms.mjs', 'readReport', root, name)
+      })
+      return { name, text }
     },
     // The engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
     // It stores the run while the turn still works. The frames show a run only after the turn.

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T06:35:29.076Z",
-  "sourceCommit": "fba1e980af213ac7615b12f26a3056933246cfe7",
+  "snapshotAt": "2026-12-23T06:41:21.151Z",
+  "sourceCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -114,26 +114,14 @@
   },
   "summary": {
     "total": 43,
-    "completed": 42,
-    "remaining": 1,
-    "running": 1,
+    "completed": 43,
+    "remaining": 0,
+    "running": 0,
     "review": 0,
     "blocked": 0,
     "unassigned": 0
   },
-  "tasks": [
-    {
-      "id": "T073",
-      "title": "Run project sessions and preview servers as the project user",
-      "dep": [
-        "T057",
-        "T066",
-        "T074",
-        "T099"
-      ],
-      "status": "doing"
-    }
-  ],
+  "tasks": [],
   "attempts": [
     {
       "id": "14576f57-853f-480c-97f3-ee10a52a35ec",
@@ -4033,32 +4021,56 @@
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-2",
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-23T05:56:55.136Z",
       "startCommit": "6122cab68e9bfe3efbf4f50a710693da4387c3c4",
-      "submittedBase": "66efc95c99b0d4fa59547100422515e0932b0ca3",
-      "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
-      "submittedAt": "2026-12-23T06:28:50.496Z",
+      "verifiedCommit": "29118a40a6e41384430375f210c8f26de07be92a",
+      "submittedBase": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+      "submissionId": "7f7e93df-c7e4-4993-8724-d337648de337",
+      "submittedAt": "2026-12-23T06:40:22.267Z",
       "risk": {
         "risky": true,
         "reasons": [
-          "722 changed lines (limit 300)",
-          "outside touches: docs/design-notes.md src/chat-progress.mjs src/hyper-previews.mjs src/hyper-users.mjs test/chat-progress.test.mjs",
+          "921 changed lines (limit 300)",
+          "outside touches: docs/design-notes.md src/chat-progress.mjs src/editor-chat.mjs src/embedded-chat.mjs src/hyper-previews.mjs",
+          "reworked after a review or integration failure",
           "autopilot decisions awaiting the owner"
         ],
-        "lines": 722,
-        "files": 15
+        "lines": 921,
+        "files": 22
       },
       "dispatch": {
-        "id": "07cf5899-e0b5-4c7f-b96d-b39e31f48579",
+        "id": "f7225b08-16c8-43e2-a02a-9f714446c87c",
         "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-23T06:34:47.708Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T06:40:25.476Z",
+        "finishedAt": "2026-12-23T06:41:20.249Z",
+        "error": null,
+        "summary": "T073 at 29118a40: the one blocking finding of the previous review is fixed. On a server with the two users, adding a project by URL or by name now makes `<root>/.gusta-worktrees` for gusta-work with the measured `install` command. This is the folder where the CLI puts session, work-group, gate, phase, `vibe ab` and preview worktrees by default. The root stays the service user's, so the project user cannot replace that folder. Without the two users nothing changes. The projects test asserts the exact command on both paths and ties the folder to `worktreeHome`. The launch design in docs/design-notes.md records it.\n\nI looked at the risk reasons first. The files outside the attempt's original touches are now in the task's touches by the coordinator's recorded decision, and each serves the wiring. I read the source diff against the base again and found no new P1 or P2.\n\nWhat I ran: spec lint (consistent, two review candidates) and syntax checks of the two changed code files. I did not rerun the tests. The worker reports 195 passing tests for 2da166e5 and 71 for this change; the submission record I read shows only the lint run.\n\nStill open for the final gate or the first real run: nothing has run with two real users, including a worktree opened by gusta-work and `install` on an existing folder. `npm run check`, test/hyper-e2e.test.mjs and the wider work, loop and integration tests that use src/workspace.mjs are deferred to the shared gate. The task result states these limits."
+      },
+      "review": {
+        "id": "bf021b1b-39b6-49b1-ada6-e218a1d4c5f9",
+        "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T073 at 29118a40: the one blocking finding of the previous review is fixed. On a server with the two users, adding a project by URL or by name now makes `<root>/.gusta-worktrees` for gusta-work with the measured `install` command. This is the folder where the CLI puts session, work-group, gate, phase, `vibe ab` and preview worktrees by default. The root stays the service user's, so the project user cannot replace that folder. Without the two users nothing changes. The projects test asserts the exact command on both paths and ties the folder to `worktreeHome`. The launch design in docs/design-notes.md records it.\n\nI looked at the risk reasons first. The files outside the attempt's original touches are now in the task's touches by the coordinator's recorded decision, and each serves the wiring. I read the source diff against the base again and found no new P1 or P2.\n\nWhat I ran: spec lint (consistent, two review candidates) and syntax checks of the two changed code files. I did not rerun the tests. The worker reports 195 passing tests for 2da166e5 and 71 for this change; the submission record I read shows only the lint run.\n\nStill open for the final gate or the first real run: nothing has run with two real users, including a worktree opened by gusta-work and `install` on an existing folder. `npm run check`, test/hyper-e2e.test.mjs and the wider work, loop and integration tests that use src/workspace.mjs are deferred to the shared gate. The task result states these limits.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/editor-chat.mjs `setup` → `saveSetup` (T073, limit parked in the result; HYPER-11)",
+            "message": "Optional, does not hold integration. The coordinator parked this until after the first real run. Saving settings for the project from a room on a two-user server writes `spec/SETTINGS.md` as the service user, who has no write access there, so the owner sees an error. Read from code, not run. HYPER-11 says the `agents` sheet works in a room as in the editor, so give this a follow-up task. For a room with a launcher, the non-global save can go through `users.invoke('./chat-setup.mjs', 'saveSetup', ...)`, as the run functions already do. The global save stays with the server."
+          }
+        ],
+        "commit": "29118a40a6e41384430375f210c8f26de07be92a",
+        "baseCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+        "submissionId": "7f7e93df-c7e4-4993-8724-d337648de337",
+        "createdAt": "2026-12-23T06:40:24.929Z",
+        "finishedAt": "2026-12-23T06:41:20.152Z"
       },
       "reviewHistory": [
         {
@@ -4101,18 +4113,44 @@
           "finishedAt": "2026-12-23T06:30:17.060Z",
           "invalidatedAt": "2026-12-23T06:30:17.301Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "b6a5c695-3394-4745-8d07-a1fb9ff7c796",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T073 at 2da166e5: all five findings of the previous review are fixed in the code. The launcher reaches every coordinator call, and Git runs as the project user when the server is refused. The fixtures declare a development run, tool probes run outside the project, and the room's tool is installed for the project user. The five changed files outside the original touches are now listed in the task's touches, and each serves the wiring.\n\nOne likely and serious defect remains. On a real two-user server a project session cannot create any GUSTA worktree, because the CLI puts worktrees in a folder beside the project and only the service user can write there. A room opens and chats, but isolated implementation work and branch previews fail. The task result does not list this.\n\nI reviewed by reading code and tests. I ran only spec lint (consistent, two review candidates) and syntax checks of the ten changed source files. I did not rerun the worker's 195 reported tests, the full suite, integration or E2E, and nothing here has run with two real users.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-projects.mjs:42 `clone` and `add` (T073, goal and acceptance 5; HYPER-6) with src/work-runtime.mjs:126, src/session-workspace.mjs:103, src/hyper-preview-cli.mjs:93 and src/hyper-users.mjs:461",
+              "message": "A project session on a two-user server cannot create a GUSTA worktree. The CLI places every worktree it makes at `<parent of the project>/.gusta-worktrees/...`, which is `/srv/gusta/.gusta-worktrees`. `ensureUsers` makes `/srv/gusta` as gusta:gusta 0755, and the design notes measured that the project user cannot create a sibling there. Nothing in src/ creates that folder for gusta-work. Found by reading the code, not by running it with two users.\n\nTo reproduce: add a project with the two users, then as gusta-work run `gusta vibe session open --kind start --tag x` or `gusta hyper preview start --branch b --command ...` in it. The recursive mkdir fails with EACCES. The same path is used by work groups, the integration gate, loop phase checks and `vibe ab`. So a room cannot do the isolated implementation that gusta-start requires, and it cannot open a branch preview. The tests miss this because both users are one account there.\n\nFix: have the server make `<root>/.gusta-worktrees` with the measured command (`sudo -n install -d -m 2750 -o gusta-work -g gusta`) before a project can be used. Cover projects added by URL and by name, and an existing root. Keep the root itself the service user's. Add a projects test that asserts this command, and record the folder in the launch design of docs/design-notes.md."
+            },
+            {
+              "priority": "P3",
+              "where": "src/editor-chat.mjs `setup` → `saveSetup` (T073, limit parked in the result; HYPER-11)",
+              "message": "Optional, does not hold integration. Saving the Yammy level for the project from a room writes `spec/SETTINGS.md` as the service user, who has no write access there, so the owner sees an error. The worker reports this honestly. It does not need a real server to settle: for a room with a launcher, the non-global save can go through `users.invoke('./chat-setup.mjs', 'saveSetup', ...)`, as the run functions already do. The global save should stay with the server. If it is not done here, assign it to a follow-up task."
+            }
+          ],
+          "commit": "2da166e5fb57d5de2cd14692b16664edbdbc3ccb",
+          "baseCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+          "submissionId": "cebf77c3-fddb-4f5d-8193-07b2bba37f7c",
+          "createdAt": "2026-12-23T06:36:48.058Z",
+          "finishedAt": "2026-12-23T06:39:18.343Z",
+          "invalidatedAt": "2026-12-23T06:39:18.617Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
         {
           "taskId": "T073",
-          "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
-          "at": "2026-12-23T06:28:50.331Z",
+          "commit": "29118a40a6e41384430375f210c8f26de07be92a",
+          "at": "2026-12-23T06:40:22.093Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-23T06:28:50.060Z",
-              "finishedAt": "2026-12-23T06:28:50.227Z"
+              "startedAt": "2026-12-23T06:40:21.810Z",
+              "finishedAt": "2026-12-23T06:40:21.976Z"
             }
           ]
         }
@@ -4120,8 +4158,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-23T06:28:50.060Z",
-          "finishedAt": "2026-12-23T06:28:50.227Z"
+          "startedAt": "2026-12-23T06:40:21.810Z",
+          "finishedAt": "2026-12-23T06:40:21.976Z"
         }
       ]
     },
@@ -4281,6 +4319,8 @@
       "submittedBase": "66efc95c99b0d4fa59547100422515e0932b0ca3",
       "submissionId": "7b5625c6-cf22-42fc-9bd9-05d3adfdf954",
       "submittedAt": "2026-12-23T06:29:00.035Z",
+      "integratedCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+      "integratedAt": "2026-12-23T06:35:30.386Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -4416,6 +4456,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T06:28:59.547Z",
           "finishedAt": "2026-12-23T06:28:59.716Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T06:35:29.505Z",
+          "finishedAt": "2026-12-23T06:35:29.902Z"
         }
       ]
     }
@@ -44013,6 +44060,659 @@
       "group": "owncloud",
       "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
       "taskId": "T096",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1293,
+      "at": "2026-12-23T06:35:30.062Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T06:35:29.505Z",
+            "finishedAt": "2026-12-23T06:35:29.902Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1294,
+      "at": "2026-12-23T06:35:30.386Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "15106bc7-a3d6-4162-aca6-9668f2500c2c",
+      "taskId": "T096",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+        "integratedAt": "2026-12-23T06:35:30.386Z"
+      }
+    },
+    {
+      "sequence": 1295,
+      "at": "2026-12-23T06:36:44.528Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1296,
+      "at": "2026-12-23T06:36:44.829Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1297,
+      "at": "2026-12-23T06:36:44.977Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1298,
+      "at": "2026-12-23T06:36:45.579Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+        "submissionId": "cebf77c3-fddb-4f5d-8193-07b2bba37f7c",
+        "submittedAt": "2026-12-23T06:36:45.579Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "908 changed lines (limit 300)",
+            "outside touches: docs/design-notes.md src/chat-progress.mjs src/editor-chat.mjs src/embedded-chat.mjs src/hyper-previews.mjs",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 908,
+          "files": 22
+        },
+        "steps": [
+          {
+            "taskId": "T073",
+            "commit": "2da166e5fb57d5de2cd14692b16664edbdbc3ccb",
+            "at": "2026-12-23T06:36:45.408Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T06:36:45.121Z",
+                "finishedAt": "2026-12-23T06:36:45.295Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T06:36:45.121Z",
+            "finishedAt": "2026-12-23T06:36:45.295Z"
+          }
+        ],
+        "verifiedCommit": "2da166e5fb57d5de2cd14692b16664edbdbc3ccb"
+      }
+    },
+    {
+      "sequence": 1299,
+      "at": "2026-12-23T06:36:45.676Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "07cf5899-e0b5-4c7f-b96d-b39e31f48579",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:34:47.708Z",
+          "finishedAt": "2026-12-23T06:36:45.676Z",
+          "error": null,
+          "summary": "T073 구현을 마쳤습니다. 두 사용자가 있는 서버에서 프로젝트 방의 세션, 복제, 프로젝트 안의 Git 명령은 모두 프로젝트 사용자로 실행되고, 로비는 서비스 사용자로 남습니다. 단, 실제 두 사용자로 실행해 본 적은 없습니다.\n\n**리뷰 지적 5건 수정**\n1. `launcher`가 `editorChat`과 `embeddedChat`을 거쳐 모든 `cliCoordinator` 호출에 전달됩니다. 계정을 바꾼 뒤의 호출도 포함합니다. 실제 `editorChat`을 지나는 테스트를 더했습니다.\n2. Git이 소유자가 다르다며 폴더를 거절하면(`dubious ownership`) 같은 명령을 프로젝트 사용자로 다시 실행합니다. `safe.directory`는 쓰지 않습니다. 실제 등록을 지나는 테스트를 더했습니다.\n3. `test/hyper-notices.test.mjs`와 `test/hyper-project-channel.test.mjs`의 준비 코드에 개발 실행(`GUSTA_HYPER_DEV=1`)을 선언했습니다. 리눅스에서 실패하던 5개를 포함해 두 파일이 모두 통과합니다.\n4. 로그인, 모델, 설정 확인은 프로젝트 폴더가 아니라 서버 상태 폴더에서 실행합니다.\n5. 방을 열 때 프로젝트 사용자에게 도구가 없으면 그 사용자로 설치합니다. `src/hyper-prepare.mjs`는 고칠 필요가 없었습니다.\n\n**검사**\n- `vibe check --tier task`로 spec lint와 관련 테스트 파일 19개(195개 테스트)를 실행했고 모두 통과했습니다.\n- 그 뒤에는 태스크의 완료 표시와 결과만 고쳤고, spec lint를 다시 통과했습니다.\n\n**한계**\n- 사용자 사이의 동작은 가짜 `sudo`와 Git의 소유권 시험 스위치로만 확인했습니다. 프로젝트 사용자로 하는 도구 설치와 실행, 재시작, Git 호스트 로그인 등은 재지 않았습니다. 전체 목록은 태스크 결과에 있습니다.\n- 프로젝트 방에서 설정을 저장하면 `spec/SETTINGS.md`에 쓰지 못하는 문제가 남아 있습니다. 결정대로 첫 실제 실행 뒤로 미뤘습니다.\n- `npm run check`, `test/hyper-e2e.test.mjs`, `src/workspace.mjs`를 쓰는 work·loop·통합 테스트, 빌드는 실행하지 않았고 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1300,
+      "at": "2026-12-23T06:36:48.058Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "b6a5c695-3394-4745-8d07-a1fb9ff7c796",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "reviewing",
+          "commit": "2da166e5fb57d5de2cd14692b16664edbdbc3ccb",
+          "baseCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+          "submissionId": "cebf77c3-fddb-4f5d-8193-07b2bba37f7c",
+          "createdAt": "2026-12-23T06:36:48.058Z"
+        }
+      }
+    },
+    {
+      "sequence": 1301,
+      "at": "2026-12-23T06:36:48.650Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "32f1c001-4c1e-4512-bf7f-43e2488cf3ea",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:36:48.650Z"
+        }
+      }
+    },
+    {
+      "sequence": 1302,
+      "at": "2026-12-23T06:36:48.749Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "32f1c001-4c1e-4512-bf7f-43e2488cf3ea",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T06:36:48.650Z"
+        }
+      }
+    },
+    {
+      "sequence": 1303,
+      "at": "2026-12-23T06:39:18.343Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T073 at 2da166e5: all five findings of the previous review are fixed in the code. The launcher reaches every coordinator call, and Git runs as the project user when the server is refused. The fixtures declare a development run, tool probes run outside the project, and the room's tool is installed for the project user. The five changed files outside the original touches are now listed in the task's touches, and each serves the wiring.\n\nOne likely and serious defect remains. On a real two-user server a project session cannot create any GUSTA worktree, because the CLI puts worktrees in a folder beside the project and only the service user can write there. A room opens and chats, but isolated implementation work and branch previews fail. The task result does not list this.\n\nI reviewed by reading code and tests. I ran only spec lint (consistent, two review candidates) and syntax checks of the ten changed source files. I did not rerun the worker's 195 reported tests, the full suite, integration or E2E, and nothing here has run with two real users.",
+        "review": {
+          "id": "b6a5c695-3394-4745-8d07-a1fb9ff7c796",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T073 at 2da166e5: all five findings of the previous review are fixed in the code. The launcher reaches every coordinator call, and Git runs as the project user when the server is refused. The fixtures declare a development run, tool probes run outside the project, and the room's tool is installed for the project user. The five changed files outside the original touches are now listed in the task's touches, and each serves the wiring.\n\nOne likely and serious defect remains. On a real two-user server a project session cannot create any GUSTA worktree, because the CLI puts worktrees in a folder beside the project and only the service user can write there. A room opens and chats, but isolated implementation work and branch previews fail. The task result does not list this.\n\nI reviewed by reading code and tests. I ran only spec lint (consistent, two review candidates) and syntax checks of the ten changed source files. I did not rerun the worker's 195 reported tests, the full suite, integration or E2E, and nothing here has run with two real users.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/hyper-projects.mjs:42 `clone` and `add` (T073, goal and acceptance 5; HYPER-6) with src/work-runtime.mjs:126, src/session-workspace.mjs:103, src/hyper-preview-cli.mjs:93 and src/hyper-users.mjs:461",
+              "message": "A project session on a two-user server cannot create a GUSTA worktree. The CLI places every worktree it makes at `<parent of the project>/.gusta-worktrees/...`, which is `/srv/gusta/.gusta-worktrees`. `ensureUsers` makes `/srv/gusta` as gusta:gusta 0755, and the design notes measured that the project user cannot create a sibling there. Nothing in src/ creates that folder for gusta-work. Found by reading the code, not by running it with two users.\n\nTo reproduce: add a project with the two users, then as gusta-work run `gusta vibe session open --kind start --tag x` or `gusta hyper preview start --branch b --command ...` in it. The recursive mkdir fails with EACCES. The same path is used by work groups, the integration gate, loop phase checks and `vibe ab`. So a room cannot do the isolated implementation that gusta-start requires, and it cannot open a branch preview. The tests miss this because both users are one account there.\n\nFix: have the server make `<root>/.gusta-worktrees` with the measured command (`sudo -n install -d -m 2750 -o gusta-work -g gusta`) before a project can be used. Cover projects added by URL and by name, and an existing root. Keep the root itself the service user's. Add a projects test that asserts this command, and record the folder in the launch design of docs/design-notes.md."
+            },
+            {
+              "priority": "P3",
+              "where": "src/editor-chat.mjs `setup` → `saveSetup` (T073, limit parked in the result; HYPER-11)",
+              "message": "Optional, does not hold integration. Saving the Yammy level for the project from a room writes `spec/SETTINGS.md` as the service user, who has no write access there, so the owner sees an error. The worker reports this honestly. It does not need a real server to settle: for a room with a launcher, the non-global save can go through `users.invoke('./chat-setup.mjs', 'saveSetup', ...)`, as the run functions already do. The global save should stay with the server. If it is not done here, assign it to a follow-up task."
+            }
+          ],
+          "commit": "2da166e5fb57d5de2cd14692b16664edbdbc3ccb",
+          "baseCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+          "submissionId": "cebf77c3-fddb-4f5d-8193-07b2bba37f7c",
+          "createdAt": "2026-12-23T06:36:48.058Z",
+          "finishedAt": "2026-12-23T06:39:18.343Z"
+        }
+      }
+    },
+    {
+      "sequence": 1304,
+      "at": "2026-12-23T06:39:18.448Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "32f1c001-4c1e-4512-bf7f-43e2488cf3ea",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:36:48.650Z",
+          "finishedAt": "2026-12-23T06:39:18.448Z",
+          "error": null,
+          "summary": "T073 at 2da166e5: all five findings of the previous review are fixed in the code. The launcher reaches every coordinator call, and Git runs as the project user when the server is refused. The fixtures declare a development run, tool probes run outside the project, and the room's tool is installed for the project user. The five changed files outside the original touches are now listed in the task's touches, and each serves the wiring.\n\nOne likely and serious defect remains. On a real two-user server a project session cannot create any GUSTA worktree, because the CLI puts worktrees in a folder beside the project and only the service user can write there. A room opens and chats, but isolated implementation work and branch previews fail. The task result does not list this.\n\nI reviewed by reading code and tests. I ran only spec lint (consistent, two review candidates) and syntax checks of the ten changed source files. I did not rerun the worker's 195 reported tests, the full suite, integration or E2E, and nothing here has run with two real users."
+        }
+      }
+    },
+    {
+      "sequence": 1305,
+      "at": "2026-12-23T06:39:18.617Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "cd5907e8-95c0-4f29-9aba-0efff8bdee3a",
+            "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T073 at 30f51cfc: the launcher, environment file, Stop, progress folder hand-over, clone commands and preview signalling follow the recorded launch design, and their unit tests pass. The parts are not connected, so on a real two-user server no project room opens and no project can be added. It fails closed: nothing falls back to administrator rights. The worker states this honestly in the task result and places the remaining changes outside the task's touches. Acceptance 1 and 7 therefore hold only against injected doubles, and acceptance 6 fails at registration. The commit also breaks five existing tests on Linux. I ran nine affected test files with isolated settings: 89 tests, 84 passed, 5 failed. The full suite, integration and E2E were not run, and nothing was run with two real users. Handoff to the coordinator: widen T073's touches to src/editor-chat.mjs, src/embedded-chat.mjs, src/workspace.mjs, src/hyper-prepare.mjs, test/hyper-notices.test.mjs and test/hyper-project-channel.test.mjs, or land those changes in a task that integrates together with this one.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-rooms.mjs:255 (T073, acceptance 1) with src/editor-chat.mjs:54,94 and src/embedded-chat.mjs:16,69",
+                "message": "The launcher never reaches the coordinator. The room passes `launcher` to `editorChat`, but `editorChat` does not take that option, `embeddedChat` has no such parameter, and its `open` calls `cliCoordinator` without it. On a two-user server the guard at src/tui-coordinator.mjs:85 then throws 'A project session does not start as gusta.' while the engine opens, so no project room can start. The rooms test misses this because it injects a fake `editorChat` and hands the launcher to `cliCoordinator` itself. Fix: pass `launcher` from `editorChat` through `embeddedChat` to every `cliCoordinator` call, including the one after an account switch. Add a test that goes through the real `editorChat` with a fake spawn and asserts the `systemd-run` command."
+              },
+              {
+                "priority": "P1",
+                "where": "src/hyper-projects.mjs:102,122 (T073, acceptance 6 and 7) with src/workspace.mjs:10 and src/project-registry.mjs:49",
+                "message": "A project cannot be registered on a two-user server. After the clone, `registerProject` calls `inspectWorkspace`, which runs Git in the project as the service user. The folder belongs to gusta-work, so Git refuses with 'detected dubious ownership' and `add` discards the good clone. `inspectWorkspace` rethrows that error, which I reproduced with GIT_TEST_ASSUME_DIFFERENT_OWNER=1. `editorChat` calls `inspectWorkspace` too, so opening a room fails the same way even once the launcher is wired. This also breaks the rule that every Git command inside a project runs as the project user. The projects test passes only because both users are the same account there. Fix: run the Git calls of src/workspace.mjs (`git` and `gitInput`) through the project user when the folder belongs to that user, without a safe.directory entry. Cover `add` and room opening with a case where Git run as the server is refused."
+              },
+              {
+                "priority": "P2",
+                "where": "test/hyper-notices.test.mjs, test/hyper-project-channel.test.mjs:58 (T073, regression)",
+                "message": "Five existing tests now fail on Linux with 'No project session starts: it needs the server's own users gusta and gusta-work'. In hyper-notices they are the rejected sign-in, usage limit and run limit tests. In hyper-project-channel they are 'a session announces its previews and account changes with its project token alone' and 'a project token opens no route that hands over a request...'. Reproduce with `node --test --import ./test/helpers/hermetic-env.mjs` on the two files. The refusal itself is right under ARCH-18, but the fixtures open rooms without declaring a development run, so `npm run check` and CI cannot pass. The batch verify command runs only changed test files, so it will not show this. Fix: set GUSTA_HYPER_DEV=1 in the env of those two fixtures and rerun both files."
+              },
+              {
+                "priority": "P2",
+                "where": "src/embedded-chat.mjs:22 and src/editor-chat.mjs `models`/`setup` (T073, ARCH-18)",
+                "message": "Must be settled together with the wiring fix. Once a room opens on a two-user server, `accountSignIn({ cwd: root })`, `agentCatalog({ targetRoot: root })` and `readSetup({ root })` start claude or codex as the service user inside the project's folder. The service user has passwordless administrator rights, and the project's text and tool settings are untrusted. The worker lists this as limit 5 and did not check whether a tool then applies project settings; I did not check it either. This commit also satisfies the `projectLauncher` check in `serveRefusal`, which until now stopped such a server from starting. Fix: for rooms with a launcher, run these probes in a folder outside the project or as the project user, and assert the cwd or user in a test."
+              },
+              {
+                "priority": "P2",
+                "where": "src/hyper-prepare.mjs:12-13 (T073 limit 3, acceptance 1)",
+                "message": "The project user has no agent tool to run. claude and codex are installed with `--prefix \"$HOME/.local\"` in the service user's home, which src/hyper-users.mjs sets to mode 0700. The session's PATH holds the server's runtime folder, the project user's own ~/.local/bin and the system folders. After the two P1 fixes, every first turn on a freshly prepared server would therefore exit 127 and report that the CLI was not found. Fix: install the shared-sign-in tools for the project user as well, or in a root-owned location both users can run. If the first-run task owns this, assign it there and integrate it before rooms are enabled."
+              }
+            ],
+            "commit": "30f51cfca4d1f3fbf07014722749a8e76db3acc3",
+            "baseCommit": "66efc95c99b0d4fa59547100422515e0932b0ca3",
+            "submissionId": "cf6f5869-b5fc-4d6c-bcd8-fc2c4d1ff6c5",
+            "createdAt": "2026-12-23T06:28:53.116Z",
+            "finishedAt": "2026-12-23T06:30:17.060Z",
+            "invalidatedAt": "2026-12-23T06:30:17.301Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "b6a5c695-3394-4745-8d07-a1fb9ff7c796",
+            "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T073 at 2da166e5: all five findings of the previous review are fixed in the code. The launcher reaches every coordinator call, and Git runs as the project user when the server is refused. The fixtures declare a development run, tool probes run outside the project, and the room's tool is installed for the project user. The five changed files outside the original touches are now listed in the task's touches, and each serves the wiring.\n\nOne likely and serious defect remains. On a real two-user server a project session cannot create any GUSTA worktree, because the CLI puts worktrees in a folder beside the project and only the service user can write there. A room opens and chats, but isolated implementation work and branch previews fail. The task result does not list this.\n\nI reviewed by reading code and tests. I ran only spec lint (consistent, two review candidates) and syntax checks of the ten changed source files. I did not rerun the worker's 195 reported tests, the full suite, integration or E2E, and nothing here has run with two real users.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/hyper-projects.mjs:42 `clone` and `add` (T073, goal and acceptance 5; HYPER-6) with src/work-runtime.mjs:126, src/session-workspace.mjs:103, src/hyper-preview-cli.mjs:93 and src/hyper-users.mjs:461",
+                "message": "A project session on a two-user server cannot create a GUSTA worktree. The CLI places every worktree it makes at `<parent of the project>/.gusta-worktrees/...`, which is `/srv/gusta/.gusta-worktrees`. `ensureUsers` makes `/srv/gusta` as gusta:gusta 0755, and the design notes measured that the project user cannot create a sibling there. Nothing in src/ creates that folder for gusta-work. Found by reading the code, not by running it with two users.\n\nTo reproduce: add a project with the two users, then as gusta-work run `gusta vibe session open --kind start --tag x` or `gusta hyper preview start --branch b --command ...` in it. The recursive mkdir fails with EACCES. The same path is used by work groups, the integration gate, loop phase checks and `vibe ab`. So a room cannot do the isolated implementation that gusta-start requires, and it cannot open a branch preview. The tests miss this because both users are one account there.\n\nFix: have the server make `<root>/.gusta-worktrees` with the measured command (`sudo -n install -d -m 2750 -o gusta-work -g gusta`) before a project can be used. Cover projects added by URL and by name, and an existing root. Keep the root itself the service user's. Add a projects test that asserts this command, and record the folder in the launch design of docs/design-notes.md."
+              },
+              {
+                "priority": "P3",
+                "where": "src/editor-chat.mjs `setup` → `saveSetup` (T073, limit parked in the result; HYPER-11)",
+                "message": "Optional, does not hold integration. Saving the Yammy level for the project from a room writes `spec/SETTINGS.md` as the service user, who has no write access there, so the owner sees an error. The worker reports this honestly. It does not need a real server to settle: for a room with a launcher, the non-global save can go through `users.invoke('./chat-setup.mjs', 'saveSetup', ...)`, as the run functions already do. The global save should stay with the server. If it is not done here, assign it to a follow-up task."
+              }
+            ],
+            "commit": "2da166e5fb57d5de2cd14692b16664edbdbc3ccb",
+            "baseCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+            "submissionId": "cebf77c3-fddb-4f5d-8193-07b2bba37f7c",
+            "createdAt": "2026-12-23T06:36:48.058Z",
+            "finishedAt": "2026-12-23T06:39:18.343Z",
+            "invalidatedAt": "2026-12-23T06:39:18.617Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1306,
+      "at": "2026-12-23T06:39:18.946Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "58adc98f-a805-427c-96c9-18350f43ad17",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:39:18.946Z"
+        }
+      }
+    },
+    {
+      "sequence": 1307,
+      "at": "2026-12-23T06:39:19.051Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "58adc98f-a805-427c-96c9-18350f43ad17",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T06:39:18.946Z"
+        }
+      }
+    },
+    {
+      "sequence": 1308,
+      "at": "2026-12-23T06:40:21.212Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1309,
+      "at": "2026-12-23T06:40:21.508Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1310,
+      "at": "2026-12-23T06:40:21.663Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1311,
+      "at": "2026-12-23T06:40:22.267Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "7f7e93df-c7e4-4993-8724-d337648de337",
+        "submittedAt": "2026-12-23T06:40:22.267Z",
+        "risk": {
+          "risky": true,
+          "reasons": [
+            "921 changed lines (limit 300)",
+            "outside touches: docs/design-notes.md src/chat-progress.mjs src/editor-chat.mjs src/embedded-chat.mjs src/hyper-previews.mjs",
+            "reworked after a review or integration failure",
+            "autopilot decisions awaiting the owner"
+          ],
+          "lines": 921,
+          "files": 22
+        },
+        "steps": [
+          {
+            "taskId": "T073",
+            "commit": "29118a40a6e41384430375f210c8f26de07be92a",
+            "at": "2026-12-23T06:40:22.093Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-23T06:40:21.810Z",
+                "finishedAt": "2026-12-23T06:40:21.976Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-23T06:40:21.810Z",
+            "finishedAt": "2026-12-23T06:40:21.976Z"
+          }
+        ],
+        "verifiedCommit": "29118a40a6e41384430375f210c8f26de07be92a"
+      }
+    },
+    {
+      "sequence": 1312,
+      "at": "2026-12-23T06:40:22.364Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "58adc98f-a805-427c-96c9-18350f43ad17",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:39:18.946Z",
+          "finishedAt": "2026-12-23T06:40:22.363Z",
+          "error": null,
+          "summary": "리뷰의 P1 지적을 고쳤습니다. 이제 프로젝트를 추가하면 프로젝트 사용자가 worktree를 만들 폴더가 함께 생깁니다. 실제 두 사용자로 실행해 본 적은 아직 없습니다.\n\n**수정 (P1)**\n- Git URL이나 이름으로 프로젝트를 추가할 때 서버가 `<root>/.gusta-worktrees`를 만듭니다. 실제 서버에서 측정한 `install` 명령을 그대로 써서, 소유자는 `gusta-work`, 그룹은 `gusta`, 권한은 2750입니다.\n- 루트 폴더는 그대로 서비스 사용자의 것입니다. 이미 있던 루트에서도 프로젝트를 추가할 때마다 같은 명령을 실행합니다.\n- `test/hyper-projects.test.mjs`가 이 명령을 확인하고, 폴더 위치가 CLI가 실제로 worktree를 두는 곳과 같은지도 확인합니다. `docs/design-notes.md`의 실행 설계에도 적었습니다.\n\n**검사**\n- `vibe check --tier task`로 spec lint와 관련 테스트 파일 6개(71개 테스트)를 실행했고 모두 통과했습니다. 그 뒤에는 태스크 결과만 고쳤고, spec lint를 다시 통과했습니다.\n- 쓰기를 막은 루트에서 일반 사용자 하나로 `vibe session open`을 실행해 봤습니다. 폴더가 없으면 리뷰 지적대로 EACCES로 실패했고, 폴더가 있으면 worktree가 열렸습니다.\n\n**하지 않은 것**\n- P3(프로젝트 방에서 설정을 저장하면 `spec/SETTINGS.md`에 쓰지 못함)는 고치지 않았습니다. 첫 실제 실행 뒤로 미루기로 이미 결정된 항목이라 태스크 결과의 한계에 남겼습니다.\n- 이미 있는 `.gusta-worktrees`에 `install`을 다시 실행하는 것과 프로젝트 사용자가 직접 worktree를 여는 것은 재지 않았습니다.\n- `npm run check`, `test/hyper-e2e.test.mjs`, work·loop·통합 테스트, 빌드는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1313,
+      "at": "2026-12-23T06:40:24.929Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "bf021b1b-39b6-49b1-ada6-e218a1d4c5f9",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "reviewing",
+          "commit": "29118a40a6e41384430375f210c8f26de07be92a",
+          "baseCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+          "submissionId": "7f7e93df-c7e4-4993-8724-d337648de337",
+          "createdAt": "2026-12-23T06:40:24.929Z"
+        }
+      }
+    },
+    {
+      "sequence": 1314,
+      "at": "2026-12-23T06:40:25.476Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f7225b08-16c8-43e2-a02a-9f714446c87c",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-23T06:40:25.476Z"
+        }
+      }
+    },
+    {
+      "sequence": 1315,
+      "at": "2026-12-23T06:40:25.572Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f7225b08-16c8-43e2-a02a-9f714446c87c",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-23T06:40:25.476Z"
+        }
+      }
+    },
+    {
+      "sequence": 1316,
+      "at": "2026-12-23T06:41:20.152Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "bf021b1b-39b6-49b1-ada6-e218a1d4c5f9",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T073 at 29118a40: the one blocking finding of the previous review is fixed. On a server with the two users, adding a project by URL or by name now makes `<root>/.gusta-worktrees` for gusta-work with the measured `install` command. This is the folder where the CLI puts session, work-group, gate, phase, `vibe ab` and preview worktrees by default. The root stays the service user's, so the project user cannot replace that folder. Without the two users nothing changes. The projects test asserts the exact command on both paths and ties the folder to `worktreeHome`. The launch design in docs/design-notes.md records it.\n\nI looked at the risk reasons first. The files outside the attempt's original touches are now in the task's touches by the coordinator's recorded decision, and each serves the wiring. I read the source diff against the base again and found no new P1 or P2.\n\nWhat I ran: spec lint (consistent, two review candidates) and syntax checks of the two changed code files. I did not rerun the tests. The worker reports 195 passing tests for 2da166e5 and 71 for this change; the submission record I read shows only the lint run.\n\nStill open for the final gate or the first real run: nothing has run with two real users, including a worktree opened by gusta-work and `install` on an existing folder. `npm run check`, test/hyper-e2e.test.mjs and the wider work, loop and integration tests that use src/workspace.mjs are deferred to the shared gate. The task result states these limits.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/editor-chat.mjs `setup` → `saveSetup` (T073, limit parked in the result; HYPER-11)",
+              "message": "Optional, does not hold integration. The coordinator parked this until after the first real run. Saving settings for the project from a room on a two-user server writes `spec/SETTINGS.md` as the service user, who has no write access there, so the owner sees an error. Read from code, not run. HYPER-11 says the `agents` sheet works in a room as in the editor, so give this a follow-up task. For a room with a launcher, the non-global save can go through `users.invoke('./chat-setup.mjs', 'saveSetup', ...)`, as the run functions already do. The global save stays with the server."
+            }
+          ],
+          "commit": "29118a40a6e41384430375f210c8f26de07be92a",
+          "baseCommit": "e95c9eb7678e95e858fc1602f64dc65e2c30ecea",
+          "submissionId": "7f7e93df-c7e4-4993-8724-d337648de337",
+          "createdAt": "2026-12-23T06:40:24.929Z",
+          "finishedAt": "2026-12-23T06:41:20.152Z"
+        }
+      }
+    },
+    {
+      "sequence": 1317,
+      "at": "2026-12-23T06:41:20.249Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "f7225b08-16c8-43e2-a02a-9f714446c87c",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-23T06:40:25.476Z",
+          "finishedAt": "2026-12-23T06:41:20.249Z",
+          "error": null,
+          "summary": "T073 at 29118a40: the one blocking finding of the previous review is fixed. On a server with the two users, adding a project by URL or by name now makes `<root>/.gusta-worktrees` for gusta-work with the measured `install` command. This is the folder where the CLI puts session, work-group, gate, phase, `vibe ab` and preview worktrees by default. The root stays the service user's, so the project user cannot replace that folder. Without the two users nothing changes. The projects test asserts the exact command on both paths and ties the folder to `worktreeHome`. The launch design in docs/design-notes.md records it.\n\nI looked at the risk reasons first. The files outside the attempt's original touches are now in the task's touches by the coordinator's recorded decision, and each serves the wiring. I read the source diff against the base again and found no new P1 or P2.\n\nWhat I ran: spec lint (consistent, two review candidates) and syntax checks of the two changed code files. I did not rerun the tests. The worker reports 195 passing tests for 2da166e5 and 71 for this change; the submission record I read shows only the lint run.\n\nStill open for the final gate or the first real run: nothing has run with two real users, including a worktree opened by gusta-work and `install` on an existing folder. `npm run check`, test/hyper-e2e.test.mjs and the wider work, loop and integration tests that use src/workspace.mjs are deferred to the shared gate. The task result states these limits."
+        }
+      }
+    },
+    {
+      "sequence": 1318,
+      "at": "2026-12-23T06:41:20.434Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "d2ce1b59-cd95-458d-8515-42a2acfc47de",
+      "taskId": "T073",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

@@ -146,7 +146,7 @@ export const NO_COPY = 'The server has no copy of GUSTA of its own. Run gusta hy
 
 const exec = promisify(execFile)
 export async function run(command, args, { env, timeout = 30000 } = {}) {
-  try { return { code: 0, ...await exec(command, args, { env, timeout }) } }
+  try { return { code: 0, ...await exec(command, args, { env, timeout, maxBuffer: 16 * 1024 * 1024 }) } }
   catch (error) { return { code: typeof error.code === 'number' ? error.code : 1, missing: error.code === 'ENOENT', stdout: error.stdout ?? '', stderr: error.stderr || error.message } }
 }
 
@@ -261,6 +261,43 @@ async function asUser(name, argv, { call = run, uid = process.getuid?.(), intera
 // The runtime folder lets systemctl --user reach the service user's manager.
 export const asServiceUser = (argv, options) => asUser(HYPER_USERS.service, argv, options, async (user, call) => [`XDG_RUNTIME_DIR=/run/user/${user.uid}`, `PATH=${await servicePath(user, { call })}`])
 export const asProjectUser = (argv, options) => asUser(HYPER_USERS.project, argv, options)
+
+// Runs an exported function of this package in a process of its own and prints its result as JSON.
+const INVOKE = `const [file, name, input] = process.argv.slice(1)
+const answer = await import(file).then(module => module[name](...JSON.parse(input))).then(value => ({ value }), ({ message, code, statusCode }) => ({ error: { message, code, statusCode } }))
+process.stdout.write(JSON.stringify(answer))`
+
+// How the server works in its projects: null when they belong to the caller's own account (another platform, or a
+// declared development run), else the two users with what runs as the project user. Throws on a Linux server without
+// them: project code would get the caller's rights (ARCH-18).
+// `as` and `admin` take an argument list, which other users of the machine can read: never put a secret in it.
+export async function projectAccess({ env = process.env, call = run, uid = process.getuid?.(), platform = process.platform } = {}) {
+  if (platform !== 'linux') return null
+  const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
+  if (developmentRun({ dev: env.GUSTA_HYPER_DEV === '1', uid, accounts })) return null
+  if (!service || !project || service.uid !== uid || problems.length) {
+    throw new SkillPackageError([`No project session starts: it needs the server's own users ${HYPER_USERS.service} and ${HYPER_USERS.project}. Run gusta hyper.`, ...problems.map(problem => problem.en)].join('\n'))
+  }
+  // sudo hands on nothing of the server's environment.
+  const bare = { PATH: process.env.PATH }
+  const as = async (argv, options) => {
+    const [command, ...args] = await asProjectUser(argv, { call, uid }) ?? ['false']
+    return call(command, args, { env: bare, ...options })
+  }
+  return {
+    project, as,
+    admin: argv => call('sudo', ['-n', ...argv], { env: bare }),
+    path: () => servicePath(project, { call }),
+    // `module` is relative to this folder. The answer comes from the project user: treat it as project data.
+    async invoke(module, name, ...args) {
+      const result = await as([process.execPath, '--input-type=module', '-e', INVOKE, new URL(module, import.meta.url).href, name, JSON.stringify(args)], { timeout: SLOW.timeout })
+      let answer
+      try { answer = JSON.parse(result.stdout) } catch { throw new Error(said(result)) }
+      if (answer.error) throw Object.assign(new Error(answer.error.message), answer.error)
+      return answer.value
+    },
+  }
+}
 
 // Runs in this terminal and without a time limit. `input` replaces what the command reads.
 const terminal = (command, args, { input, ...options }) => new Promise((resolve, reject) => {

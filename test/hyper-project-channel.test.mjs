@@ -41,7 +41,7 @@ async function serve(t) {
     [SERVICES.previews]: previewsModule, [SERVICES.accounts]: accountsModule, [SERVICES.rights]: rightsModule,
   }
   const sessions = []
-  const env = { XDG_STATE_HOME: path.join(base, 'state') }
+  const env = { XDG_STATE_HOME: path.join(base, 'state'), GUSTA_HYPER_DEV: '1' }
   const server = await createHyperServer({
     env, root: base,
     settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-', 'hyper-preview-limit': '6' },

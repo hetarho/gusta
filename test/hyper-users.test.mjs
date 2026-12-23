@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { HYPER_USERS, asProjectUser, asServiceUser, ensureProfiles, ensureUsers, handToServiceUser, profilesProblem, servicePath, serveRefusal } from '../src/hyper-users.mjs'
+import { HYPER_USERS, asProjectUser, asServiceUser, ensureProfiles, ensureUsers, handToServiceUser, profilesProblem, projectAccess, run, servicePath, serveRefusal } from '../src/hyper-users.mjs'
+import { projectId } from '../src/hyper-contract.mjs'
 
 const line = 'gusta ALL=(ALL) NOPASSWD:ALL'
 const no = (stderr = '', code = 1) => ({ code, stdout: '', stderr })
@@ -248,6 +249,37 @@ test('the server runs only as the service user and only with project sessions of
   assert.match(await refusal(990, { users: ['gusta'] }), /Project sessions cannot run as gusta-work/)
   assert.match(await refusal(990, { sudo: false }), /cannot run as gusta-work: sudo: a password is required/)
   assert.match(await refusal(990, { groups: 'gusta-work docker' }), /Remove it from: docker/)
+})
+
+test('only the service user of a complete server reaches projects as the project user', async () => {
+  const users = ['gusta', 'gusta-work'], seen = []
+  const access = (uid, options = {}, env = {}) => {
+    const { call } = machine({ users, ...options })
+    return projectAccess({ env, uid, platform: 'linux', call: (command, args, options) => { seen.push({ argv: [command, ...args], env: options?.env }); return call(command, args) } })
+  }
+  const dev = { GUSTA_HYPER_DEV: '1' }
+  for (const [uid, options, env] of [[0], [1000], [1000, {}, dev], [990, { users: ['gusta'] }], [990, { groups: 'gusta-work docker' }], [1000, { users: [] }], [0, { users: [] }, dev]]) {
+    await assert.rejects(access(uid, options, env), /No project session starts/)
+  }
+  assert.equal(await access(1000, { users: [] }, dev), null)
+  assert.equal(await projectAccess({ platform: 'darwin' }), null)
+  const { project, as, admin } = await access(990)
+  assert.deepEqual([project.uid, project.home], [991, '/home/gusta-work'])
+  await as(['kill', '-s', 'TERM', '--', '-7'])
+  await admin(['systemctl', 'stop', 'x.service'])
+  const env = { PATH: process.env.PATH }
+  assert.deepEqual(seen.at(-1), { argv: ['sudo', '-n', 'systemctl', 'stop', 'x.service'], env })
+  assert.deepEqual(seen.at(-2), { argv: ['sudo', '-n', '-H', '-u', 'gusta-work', '--', 'kill', '-s', 'TERM', '--', '-7'], env })
+})
+
+test('a function that runs as the project user answers or fails as it does here', { skip: process.platform === 'win32' }, async () => {
+  const { call } = machine({ users: ['gusta', 'gusta-work'] })
+  const { invoke } = await projectAccess({ env: {}, uid: 990, platform: 'linux', call: (command, args, options) => {
+    const [program, ...rest] = args.slice(args.indexOf('--') + 1)
+    return program === process.execPath ? run(program, rest, options) : call(command, args)
+  } })
+  assert.equal(await invoke('./hyper-contract.mjs', 'projectId', '/'), projectId('/'))
+  await assert.rejects(invoke('./hyper-rooms.mjs', 'readReport', '/missing', 'a.md'), { statusCode: 404, message: 'There is no such report.' })
 })
 
 test('a private file of the caller reaches the service user through a pipe', async t => {

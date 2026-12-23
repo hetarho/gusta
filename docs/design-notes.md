@@ -434,10 +434,24 @@ The measurements above settle the launcher, the ownership and the clone.
 - **Environment.** Every value, the project token included, goes into the environment file: one `NAME="value"` line each with `\` and `"` escaped, and a value with a line break is refused. The file is 0600 in a 0700 folder of the service user and is removed when the turn ends. No value goes into an argument or a unit property.
 - **Stop.** `sudo -n systemctl stop <unit>` ends the tool's process, as the signal to the child does today. What the session started detached (a preview server, a detached run) stays after the turn ends and after the server stops, as today.
 - **Project folders.** The server makes each project's folder with the measured `install` command; the project user clones into it and installs skills there. The root stays the service user's. A failed clone leaves no folder and no registration.
+- **Worktrees.** GUSTA puts a project's worktrees in `<root>/.gusta-worktrees`, beside the project. Adding a project, by URL or by name, makes that folder with the same command and the same ownership, so a session can open worktrees there and nowhere else in the root.
 - **Reading and Git.** The server reads a project file directly when its mode allows and through the project user otherwise, with the same size bound. Every Git command inside a project runs as the project user. No `safe.directory` entry is written.
 - **Progress folder.** The server makes the turn's folder as today, then gives it to the project user with the service user's group and mode 2770. Reporters write 0640. The folder is removed through the project user.
 - **Previews.** Reading a project process's environment and signalling it go through the project user, never root.
 - **Allowlist.** Project `HOME`, trusted `PATH`, locale, the shared sign-in selection, `GUSTA_HYPER=1`, the three project-channel values and the progress folder. No ambient service environment, state path, local token, owner path, Git credential helper or SSH agent.
+
+What the code adds to this design (`src/hyper-launch.mjs`, `projectAccess` in `src/hyper-users.mjs`); none of it ran with two real users:
+
+- **Tool lookup.** The command after `--` is `/usr/bin/env <tool> <args>`: systemd-run looks a bare name up in root's `PATH`, `env` in the session's. No value is an argument of `env`.
+- **The tool itself.** The service user's tools are in its closed home. Opening a room installs the room's tool in the project user's `~/.local` when that user has none, with the command of the first run.
+- **Git refused.** `src/workspace.mjs` runs Git as the server first. When Git refuses the folder for `dubious ownership`, which it does before it reads anything there, the same command runs through `asProjectUser`. Without the project user the refusal stays.
+- **Tool probes.** The server asks a tool about its accounts and models in its own state folder (`launcher.outside`). In the project's folder the tool would run with the service user's rights beside the project's own tool settings.
+- **Turn values.** Besides the allowlist a turn gets what its coordinator sets for it: `GUSTA_ORCHESTRATOR` and, in a Yammy turn, `GUSTA_YAMMY_AGENTS` and `GUSTA_YAMMY_ACCESS`.
+- **Stop before the start.** Stop removes the environment file first, so a unit that has not started yet cannot start, and repeats `systemctl stop` until it succeeds or the client ends (5 s).
+- **One function as the project user.** `projectAccess().invoke` runs an exported function of this package in a Node.js process of the project user: the skill installation, a report the server may not open, a run's state, stop and summary, a branch's state and the removal of a preview worktree. Its arguments are visible to other users, so none is a secret.
+- **Images.** Files a tool opens (codex) are given to the project user as the progress folder is.
+- **Usage limits.** The server cannot write in a project, so a room records them beside the lobby's.
+- **No launcher, no session.** `cliCoordinator` refuses to start a session with a project token as the service user when it got no launcher.
 
 ## Shared account profile exploration
 
