@@ -74,6 +74,7 @@ gusta-kind: sessions
 - 261223 decided T084: T084 removeAddition: an addition's file that another entry still lists is kept whole and returned in kept; only files no other entry lists are deleted. Alternatives: per-token ownership in theme.json (worker's recommendation), exclusive file ownership, refusing removal of a sharing addition. Chosen as the smallest rule that never loses another addition's values at alpha.
 - 261223 suggest T058: agy selects a profile by the hidden flag --gemini_dir=<folder>, not a variable: T058 touches also need the agy launchers (src/agent-adapter.mjs, src/agy.mjs cleanup and models), and labeled agy accounts need AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1
 - 261223 parked ARCH-18 T074: 프로젝트 사용자와 서비스 사용자가 공유할 범위 → 추천: 로그인 정보만 id-mapped mount로 공유하고 설정·기록은 사용자마다 따로 둔다. ARCH-18 문구를 'the same account profile folders'에서 'the same signed-in accounts'로 바꿔야 하고 agy는 로그인만 떼는 방법이 아직 없다 (alt: 폴더 전체를 공유하고 로비 세션은 프로필 설정을 끄고 시작 / 로비에 별도 계정을 두고 공유하지 않음). 이유: 폴더 전체를 공유하면 프로젝트 세션이 프로필에 심은 hook·MCP 명령이 로비 세션에서 관리자 권한으로 실행될 수 있다. 정하기 전에는 T074를 구현하지 않는다. 근거: docs/design-notes.md의 Shared account profile exploration
+- 261223 decided T058: T058 touches gained src/agent-adapter.mjs, src/agy.mjs and their tests: agy selects its profile at launch and at conversation cleanup, outside the task's files. Alternative: a separate task before T058. Chosen to keep registration, launch and cleanup checked together; no other task touches those files.
 
 ## unlanded
 | id | tag | branch | commit | at |
