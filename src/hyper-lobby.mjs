@@ -66,6 +66,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let began = null, attached = false
   // Tells the caller of `administer` how the turn it started ended.
   let ends = null
+  // The open turn the owner started, as the journal id of their message. `owned`: that message is on its way.
+  let turn = null, owned = false
 
   function emit(frame) {
     if (frame.type === 'start') { working = true; startedAt = clock(); used = null; began?.() }
@@ -75,8 +77,14 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const done = ends
       ends = null
       done?.(frame.type === 'answer' && !frame.error)
+      turn = null
     }
-    journal.append(STREAM, 'frame', frame)
+    const id = journal.append(STREAM, 'frame', frame)
+    // A turn the server starts for itself is not the owner's, whatever their message is doing (HYPER-22).
+    if (frame.type === 'start') {
+      turn = owned && !began ? { id } : null
+      owned = false
+    }
     // The lobby belongs to no project.
     if (frame.failure?.kind === 'auth') journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: null } })
   }
@@ -148,8 +156,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       // The engine drops a message that arrives mid-turn, so say it was not taken.
       if (frame.type === 'send' && working) refuse(409, 'The lobby is answering another message.', { state: 'working' })
       if (['send', 'attach'].includes(frame.type)) attached = frame.type === 'attach'
-      forward(chat, frame)
+      // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
+      if (frame.type !== 'send') return void forward(chat, frame)
+      owned = true
+      forward(chat, frame).then(() => { owned = false })
     },
+    // {id} while a turn the owner started is open, else null.
+    turn: () => turn,
     // Work the server hands to the administrator. It is not the owner's message.
     // Resolves to whether the lobby took it: false while it answers another message or stops.
     // `ended` then hears once whether that turn went through.

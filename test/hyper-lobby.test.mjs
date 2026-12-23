@@ -130,6 +130,35 @@ test('the caller of administer hears once how that turn ended', async t => {
   assert.deepEqual(heard, [['ok', true], ['failed', false], ['broken', false]])
 })
 
+test('a turn is open for memory only from the owner\'s own message to its answer', async t => {
+  let emit, takes = true
+  const { frames, start } = await lobby(t, { editorChat: async options => {
+    ({ emit } = options)
+    return { dispose() {}, async receive(frame) {
+      if (takes && ['send', 'decision'].includes(frame.type)) emit({ type: 'start', text: frame.text })
+    } }
+  } })
+  const { service, post } = start()
+  const answer = () => emit({ type: 'answer', text: 'done' })
+  assert.equal(service.turn(), null)
+  await post({ type: 'send', text: 'hello' })
+  assert.deepEqual(service.turn(), { id: frames.length })
+  assert.equal(frames.at(-1).data.text, 'hello')
+  answer()
+  assert.equal(service.turn(), null)
+  // A rights request the server carries out is not the owner's turn, even after a message the engine dropped.
+  takes = false
+  await post({ type: 'send', text: 'dropped' })
+  await delay(0)
+  takes = true
+  assert.equal(await service.administer('Approved rights request'), true)
+  assert.equal(service.turn(), null)
+  answer()
+  await post({ type: 'decision', id: 'a', approve: true })
+  await delay(0)
+  assert.equal(service.turn(), null)
+})
+
 test('a failed opening is reported on the stream and tried again', async t => {
   let attempts = 0
   const { frames, start } = await lobby(t, { editorChat: async () => {

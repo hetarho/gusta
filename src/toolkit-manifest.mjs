@@ -67,7 +67,7 @@ toolkit.json
 const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g
 // Literals that look like a credential. A template names a secret by `{{secret.<id>.env}}` only.
 // Key-shaped values must carry a digit, so hyphenated prose after "token:" is not one.
-const SECRET_LITERALS = [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\b(?:sk|pk|rk)[-_](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{20,}/, /\bAKIA[0-9A-Z]{16}\b/, /\bgh[pousr]_[A-Za-z0-9]{30,}/, /\bxox[baprs]-[A-Za-z0-9-]{10,}/, /\bAIza[0-9A-Za-z_-]{30,}/,
+export const SECRET_LITERALS = [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\b(?:sk|pk|rk)[-_](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{20,}/, /\bAKIA[0-9A-Z]{16}\b/, /\bgh[pousr]_[A-Za-z0-9]{30,}/, /\bxox[baprs]-[A-Za-z0-9-]{10,}/, /\bAIza[0-9A-Za-z_-]{30,}/,
   /\b(?:api[_-]?key|secret|token|passwd|password)\b["']?\s*[:=]\s*["']?(?=[A-Za-z0-9+/_=-]*\d)[A-Za-z0-9+/_=-]{20,}/i]
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
