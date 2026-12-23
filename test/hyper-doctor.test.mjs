@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, symlink, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { agentRows, blockingRows, inspect } from '../src/hyper-doctor.mjs'
+import { agentRows, blockingRows, inspect, openOwnerRows } from '../src/hyper-doctor.mjs'
 import * as realUsers from '../src/hyper-users.mjs'
 
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
@@ -151,6 +151,30 @@ test('a missing container runtime is installed by the first run, unprepared cont
   for (const key of ['docker --version', 'which dockerd-rootless-setuptool.sh']) assert.deepEqual(await ids({ [key]: no() }), ['container-runtime'])
   const mac = await rowsWith({ ...unprepared, platform: 'darwin', call: async cmd => cmd === 'docker' ? ok() : no(), catalog: catalogOf() })
   assert.equal(mac['container-runtime'].status, 'ready')
+})
+
+test('unprepared containers are marked as not due, and only the JSON output shows the mark', async t => {
+  const { doctorCLI } = await import('../src/hyper-doctor.mjs')
+  const unprepared = { ...deps, containerStatus: async () => ({ ready: false, missing: ['rootless Docker daemon'] }) }
+  const rows = await inspect({ deps: unprepared })
+  const containers = rows.find(row => row.id === 'containers')
+  assert.deepEqual([containers.status, containers.later], ['owner-only', true])
+  assert.equal(Object.hasOwn((await rowsWith()).containers, 'later'), false)
+  // Open for the owner: the other owner-only rows, and the missing row the agent never gets.
+  const open = openOwnerRows(rows).map(row => row.id)
+  assert.deepEqual([open.includes('containers'), open.includes('git-auth'), open.includes('hyper-hosts')], [false, true, true])
+  assert.deepEqual(openOwnerRows([{ id: 'account-profiles', status: 'missing' }, { id: 'git', status: 'missing' }, { id: 'node', status: 'ready' }]).map(row => row.id), ['account-profiles'])
+  const previous = process.exitCode
+  let output = ''
+  const write = t.mock.method(process.stdout, 'write', chunk => { output += chunk; return true })
+  try {
+    await doctorCLI('doctor', [], unprepared)
+    assert.ok(output.includes(`owner-only: containers — ${containers.next}\n`))
+    assert.doesNotMatch(output, /later:|not due/)
+    output = ''
+    await doctorCLI('doctor', ['--json'], unprepared)
+    assert.equal(JSON.parse(output).find(row => row.id === 'containers').later, true)
+  } finally { write.mock.restore(); process.exitCode = previous }
 })
 
 test('git-auth is ready only by a probe run as the project user', async () => {

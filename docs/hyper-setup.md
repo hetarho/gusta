@@ -11,7 +11,7 @@ sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
-It checks the server, creates two users, installs the agent tool you choose and signs it in. That agent then installs what is still missing, such as Git, the GitHub client (`gh`), the Tailscale client and the container runtime. The server starts and shows a pairing code. If a step stops, do what it shows and run `gusta hyper` again. On a running server the same command shows its status.
+It checks the server, creates two users, installs the agent tool you choose and signs it in. That agent then installs what is still missing, such as Git, the GitHub client (`gh`), the Tailscale client and the container runtime. The server starts and shows a pairing code, with what the agent installed and only the steps of yours that are still open. If a step stops, do what it shows and run `gusta hyper` again. On a running server the same command shows its status.
 
 Do only the steps it shows as yours:
 
@@ -135,7 +135,7 @@ sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
-서버를 확인하고, 사용자 두 명을 만들고, 고른 에이전트 도구를 설치해 로그인합니다. 그다음에는 그 에이전트가 Git, GitHub 클라이언트(`gh`), Tailscale 클라이언트, 컨테이너 런타임처럼 빠진 것을 설치합니다. 마지막으로 서버가 시작되고 페어링 코드가 나옵니다. 단계가 멈추면 안내대로 한 뒤 `gusta hyper`를 다시 실행하세요. 실행 중인 서버에서는 같은 명령이 상태를 보여 줍니다.
+서버를 확인하고, 사용자 두 명을 만들고, 고른 에이전트 도구를 설치해 로그인합니다. 그다음에는 그 에이전트가 Git, GitHub 클라이언트(`gh`), Tailscale 클라이언트, 컨테이너 런타임처럼 빠진 것을 설치합니다. 마지막으로 서버가 시작되고, 에이전트가 설치한 것과 아직 남은 소유자의 할 일만 함께 페어링 코드가 나옵니다. 단계가 멈추면 안내대로 한 뒤 `gusta hyper`를 다시 실행하세요. 실행 중인 서버에서는 같은 명령이 상태를 보여 줍니다.
 
 직접 할 일은 화면에 소유자 차례로 나오는 것뿐입니다.
 
