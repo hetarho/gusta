@@ -62,7 +62,6 @@ gusta-registered: true
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
 | T074 | Share the account profile folders between the service user and the project user | ARCH | T057 T058 T067 | todo |
 | T075 | Prepare rootless containers for the project user | ARCH HYPER | T057 T066 | todo |
-| T076 | Explore: install and run Caddy with a DNS provider module unattended | ARCH HYPER | - | todo |
 | T077 | DNS provider client for the preview domain | ARCH HYPER | - | todo |
 | T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
@@ -101,6 +100,6 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
-- gusta-implement-task T076
+- gusta-implement-task T077
 - gusta-implement-task T053
 - gusta-implement-task T052
