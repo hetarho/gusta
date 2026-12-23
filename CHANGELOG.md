@@ -2,11 +2,19 @@
 
 ## 0.25.0
 
-Not released yet.
+Released: 2026-12-23.
 
 - `gusta hyper` runs one always-on server for all your projects, used from your phone: a lobby that hands requests to projects, a room per project, notices, voice mode and a home-screen web client. `gusta hyper doctor`, `start`, `stop`, `status`, `serve`, `pair`, `devices`, `add`, `remove` and `projects` manage it. [Setup](docs/hyper-setup.md)
-- Paired devices reach the control plane. A separate preview plane serves branch previews (`gusta hyper preview`) and comparison variants, publicly when `hyper-preview-base` is set.
-- `gusta agents accounts list | add | remove` holds several Claude Code or Codex sign-ins. A session that hits a limit continues on the next account or tool.
+- On a Linux server with Node.js and GUSTA, `gusta hyper` alone sets the server up. It checks the machine, creates its two users, asks for one agent tool sign-in, has that agent install what is missing, starts the server and prints a pairing code. It waits where only you can act: a sign-in, joining the private network, pairing your phone.
+- The lobby session administers the server, and project rooms and preview servers run as a second user without administrator rights. A project session asks with `gusta hyper request`; the web client shows an approval card to allow it once or always, and the lobby carries an allowed request out. `gusta hyper containers` prepares rootless Docker for the second user; project sessions do not use it yet.
+- Paired devices reach the control plane. A separate preview plane serves branch previews (`gusta hyper preview`) and comparison variants.
+- Previews open on your own domain, without the private network. `gusta hyper domain`, or the web client, takes a Cloudflare DNS token limited to one zone's DNS edits, creates the wildcard record and certificate and puts a proxy in front of the preview listener. Another DNS provider is set up by hand.
+- `gusta agents accounts list | add | sign-in | remove` holds several sign-ins of Claude Code, Codex or agy and shows the identifier each tool reports. GUSTA runs the tool's own sign-in in the terminal or relays it to the web client. A session that hits a limit continues on the next account or tool. On a server, project rooms use the Claude Code and Codex sign-ins of the lobby, and agy runs in the lobby only.
+- The server keeps your own screens and theme in a folder apart from the package. Ask the lobby to change a colour or add a screen, look at it on a second, dev instance of the control plane, then keep, drop or undo it (`gusta hyper owner`, `gusta hyper screens`). A screen is data drawn from a fixed catalog and runs no code.
+- `gusta hyper upgrade` installs a new GUSTA version beside the running one, shows it on the dev instance and migrates your additions one by one.
+- The lobby keeps what it learned about you and the server, and the steps of server tasks that worked, as files in your folder. `gusta hyper memory` and the web client list and delete them.
+- The web client bundles open-source typefaces with reading sizes for phone and desktop. A paired device can pair another one.
+- Not yet run end to end on a real server. The launch of a session as the second user, project folder ownership and sign-in sharing were measured on Ubuntu 26.04 with stand-in users; the [setup guide](docs/hyper-setup.md#supported-scope) lists what is untried.
 
 ## VS Code 0.3.20
 
