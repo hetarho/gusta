@@ -113,6 +113,12 @@ test('handlers get decoded input, and their refusals and failures answer as the 
   assert.equal((await call('POST', '/api/rooms/%zz/frame', { headers, body: {} })).status, 400)
 })
 
+test('a service is created with the prod instance', async t => {
+  let instance
+  await start(t, { services: { owner: { create: context => { instance = context.instance; return {} } } } })
+  assert.equal(instance, 'prod')
+})
+
 test('a service cannot mount outside its plane or replace a route, and a failed start leaves nothing', async t => {
   for (const route of [{ method: 'GET', path: '/local/x' }, { method: 'GET', path: '/api/x', local: true }, CONTRACT.routes.pair]) {
     const dir = folder(t)
