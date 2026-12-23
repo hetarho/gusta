@@ -317,7 +317,8 @@ export async function create(context) {
       const allowed = Boolean(folder && always.get(project)?.includes(kind))
       return put({
         id: random(8).toString('hex'), project, kind, reason, at: new Date(clock()).toISOString(),
-        state: allowed ? 'allowed' : 'waiting', answer: allowed ? 'always' : null, words: null, result: null,
+        // `answer` is only what the owner answered, so a request the list let through has none.
+        state: allowed ? 'allowed' : 'waiting', answer: null, words: null, result: null,
       }, always, folder ? new Map(folders).set(project, folder) : folders)
     },
     async answer(project, id, { answer, words = null } = {}) {

@@ -121,11 +121,11 @@ test('an answer that does not fit is refused and changes nothing', async t => {
 test('an always-allowed kind passes for its own project until the owner withdraws it', async t => {
   const { context, rights, rooms, notices } = await setup(t)
   const ask = (project, kind = 'containers') => rights.request({ project, kind, reason: 'why' })
-  await rights.answer('a', (await ask('a')).id, { answer: 'always' })
+  assert.equal((await rights.answer('a', (await ask('a')).id, { answer: 'always' })).answer, 'always')
   const before = context.journal.since(0, ['lobby']).length
 
   const passed = await ask('a')
-  assert.deepEqual([passed.state, passed.answer], ['allowed', 'always'])
+  assert.deepEqual([passed.state, passed.answer], ['allowed', null])
   assert.equal(rooms.state('a'), 'idle')
   assert.equal((await notices()).length, 1)
   assert.equal(context.journal.since(0, ['lobby']).length, before)
