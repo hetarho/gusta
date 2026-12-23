@@ -1,33 +1,33 @@
-import { execFile } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import { inspect } from './hyper-doctor.mjs'
 import { serverFile } from './hyper-contract.mjs'
 import { callLocal } from './hyper-cli.mjs'
+import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './hyper-users.mjs'
 
 export const SERVICE = { readyMs: 15000 }
 const unit = 'gusta-hyper.service'
-const exec = promisify(execFile)
 const quote = value => '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('\n', '\\n') + '"'
-async function run(command, args, env) {
-  try { const result = await exec(command, args, { env, timeout: 10000 }); return { code: 0, ...result } }
-  catch (error) { return { code: typeof error.code === 'number' ? error.code : 1, stdout: error.stdout ?? '', stderr: error.stderr ?? '' } }
-}
 
 export async function serviceCLI(command, args = [], deps = {}) {
   if (args.length) throw new Error(`Unexpected arguments: ${args.join(' ')}`)
   const env = deps.env ?? process.env, root = deps.root ?? process.cwd(), fs = deps.fs ?? { mkdir, readFile, writeFile }
-  const call = deps.call ?? ((cmd, argv) => run(cmd, argv, env)), output = deps.output ?? (text => process.stdout.write(text))
+  const call = deps.call ?? ((cmd, argv) => run(cmd, argv, { env, timeout: 10000 })), output = deps.output ?? (text => process.stdout.write(text))
   const now = deps.now ?? Date.now, sleep = deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)))
   const status = () => call('systemctl', ['--user', 'is-active', unit])
   const fail = message => { output(`${message}\n`); process.exitCode = 1 }
   const readServer = async () => { try { return JSON.parse(await fs.readFile(serverFile(env), 'utf8')) } catch { return null } }
   const address = server => server?.control?.host && server?.control?.port ? `http://${server.control.host.includes(':') ? `[${server.control.host}]` : server.control.host}:${server.control.port}` : null
+  const linux = (deps.platform ?? process.platform) === 'linux'
+  if (command === 'start' && !linux) return fail('User services are unsupported here; use gusta hyper serve.')
   if (command === 'start') {
-    if ((deps.platform ?? process.platform) !== 'linux') return fail('User services are unsupported here; use gusta hyper serve.')
+    const { service, problems } = await inspectUsers({ call })
+    if (!service) return fail(problems.map(problem => problem.en).join('\n') || `The service user ${HYPER_USERS.service} does not exist. Run gusta hyper first.`)
+  }
+  // Without the service user, stop and status still reach a server of the caller's own account.
+  if (['start', 'stop', 'status'].includes(command) && await handToServiceUser([command], { call, uid: deps.uid, platform: deps.platform, inTerminal: deps.inTerminal, cwd: root, env, output })) return
+  if (command === 'start') {
     if ((await status()).code === 0) {
       const server = await readServer()
       output(`Already running: ${address(server) ?? 'address unavailable'}\nPair a device: gusta hyper pair\n`)
@@ -41,14 +41,19 @@ export async function serviceCLI(command, args = [], deps = {}) {
         return
       } catch { /* stale server file */ }
     }
+    const refused = await serveRefusal({ call, uid: deps.uid, platform: deps.platform, load: deps.load })
+    if (refused) return fail(refused)
+    if (!await runtimeVersion({ call })) return fail(NO_COPY)
     if (/[\r\n]/.test(root)) return fail('The root folder cannot contain a newline.')
-    const rows = await (deps.inspect ?? inspect)({ env, deps: { root } })
+    // The caller's PATH may name folders that project work can write to, so the check and the unit use a fixed one.
+    const home = deps.home ?? homedir(), PATH = await servicePath({ uid: deps.uid ?? process.getuid(), home }, { call })
+    const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
     const missing = rows.filter(row => row.status === 'missing')
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
-    const dir = path.join(deps.home ?? homedir(), '.config', 'systemd', 'user')
-    const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
-    const environment = ['PATH', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME'].filter(key => env[key] !== undefined).map(key => `Environment=${quote(`${key}=${env[key]}`)}\n`).join('')
-    const contents = `[Unit]\nDescription=GUSTA hyper orchestrator\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(process.execPath)} ${quote(cli)} hyper serve\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
+    const dir = path.join(home, '.config', 'systemd', 'user')
+    const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME })
+      .filter(([, value]) => value !== undefined).map(([key, value]) => `Environment=${quote(`${key}=${value}`)}\n`).join('')
+    const contents = `[Unit]\nDescription=GUSTA hyper orchestrator\n\n[Service]\nWorkingDirectory=${root.replaceAll('%', '%%')}\n${environment}ExecStart=${quote(HYPER_RUNTIME.gusta)} hyper serve\nRestart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n`
     await fs.mkdir(dir, { recursive: true })
     await fs.writeFile(path.join(dir, unit), contents)
     for (const argv of [['--user', 'daemon-reload'], ['--user', 'enable', '--now', unit]]) {

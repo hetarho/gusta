@@ -40,8 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T056 | Check rows for the first run | HYPER ARCH | T098 | todo |
-| T057 | Create the service user and the project user, and run the service as the service user | ARCH HYPER | T056 | todo |
 | T064 | First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code | HYPER ARCH | T053 T054 T101 T102 T056 T057 T059 | todo |
 | T065 | First run: the signed-in agent installs the rest, and the run waits for the owner-only steps | HYPER ARCH | T064 T098 | todo |
 | T073 | Run project sessions and preview servers as the project user | ARCH HYPER | T057 T066 T074 T099 | todo |
@@ -52,7 +50,6 @@ gusta-registered: true
 | T090 | Upgrade: show the version, install the new one beside the running one and check it on dev | HYPER ARCH | T089 | todo |
 | T091 | Upgrade: migrate the owner's additions one by one and report each | HYPER ARCH | T090 | todo |
 | T096 | Setup guide and README for the one-command server | HYPER ARCH | T065 T073 T075 T079 T091 T095 | todo |
-| T098 | Private network client: status, join link and HTTPS in front of the control ports | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -63,7 +60,7 @@ gusta-registered: true
 | vsux5 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:16:19.562Z | [history](work/vsux5.json) |
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
-| owncloud | 8 | 43 | 30 | 13 | 0 | 3 | 0 | 2026-12-23T04:55:09.156Z | [history](work/owncloud.json) |
+| owncloud | 8 | 43 | 33 | 10 | 0 | 0 | 0 | 2026-12-23T05:01:22.102Z | [history](work/owncloud.json) |
 
 ## next
 - inspect work board for remaining tasks

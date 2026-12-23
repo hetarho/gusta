@@ -53,8 +53,77 @@ test('gusta --help and gusta hyper list the commands in both languages', async t
 test('each command reaches the export the table names with its name and arguments', async () => {
   for (const [command, { module, run }] of Object.entries(HYPER_COMMANDS)) {
     const load = async file => ({ [run]: (...args) => [file, ...args.slice(0, 2)] })
-    assert.deepEqual(await hyperCLI([command, 'x', '--json'], { load }), [module, command, ['x', '--json']])
+    assert.deepEqual(await hyperCLI([command, 'x', '--json'], { load, serviceUser: { platform: 'darwin' } }), [module, command, ['x', '--json']])
   }
+})
+
+test('local commands re-run as the service user from any other account', async () => {
+  const before = process.exitCode
+  const answers = { 'getent passwd gusta-work': 'gusta-work:x:991:991::/home/gusta-work:/bin/bash\n', 'cat /etc/gusta-hyper/gusta-work': '991\n', 'id -Gn gusta-work': 'gusta-work\n', 'getent passwd gusta': 'gusta:x:990:990::/home/gusta:/bin/bash\n', 'cat /etc/gusta-hyper/gusta': '990\n', 'cat /opt/gusta-hyper/version': 'one\n' }
+  const call = async (command, args) => { if (command === 'find' || command === 'stat') return { code: 0, stdout: command === 'stat' ? '0 41ed\n' : '', stderr: '' }; const stdout = answers[[command, ...args].join(' ')]; return { code: stdout ? 0 : 1, stdout: stdout ?? '', stderr: '' } }
+  const load = async () => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : () => 'direct' })
+  const typed = async (command, serviceUser, { rest = ['x', '--json'], env = {} } = {}) => {
+    const handed = []
+    const result = await hyperCLI([command, ...rest], { load, env, serviceUser: { call, load: async () => null, platform: 'linux', inTerminal: async (...line) => { handed.push(line); return 3 }, ...serviceUser } })
+    return { result, handed }
+  }
+  try {
+    for (const command of ['pair', 'devices', 'projects', 'add', 'remove', 'rooms', 'handover', 'doctor']) {
+      for (const [uid, program] of [[0, 'runuser'], [1000, 'sudo']]) {
+        process.exitCode = 0
+        const { result, handed } = await typed(command, { uid })
+        assert.equal(result, undefined)
+        assert.equal(process.exitCode, 3)
+        const [[sent, args, { cwd }]] = handed
+        // The other commands may name a file or folder relative to the caller's own.
+        assert.equal(cwd, command === 'doctor' ? '/srv/gusta' : undefined)
+        assert.deepEqual([handed.length, sent, args[args.indexOf('--') - 1], args.includes('-n')], [1, program, 'gusta', false])
+        assert.deepEqual(args.slice(-4), ['hyper', command, 'x', '--json'])
+      }
+      assert.deepEqual(await typed(command, { uid: 990 }), { result: 'direct', handed: [] })
+    }
+    const noUser = { uid: 1000, call: async () => ({ code: 2, stdout: '', stderr: '' }) }
+    assert.deepEqual(await typed('pair', noUser), { result: 'direct', handed: [] })
+    const direct = { result: 'direct', handed: [] }
+    const noCopy = { uid: 1000, call: async (...line) => line[1].at(-1) === '/opt/gusta-hyper' ? { code: 1, stdout: '', stderr: '' } : call(...line) }
+    assert.deepEqual(await typed('doctor', noCopy), direct)
+    // Serving and previews never run project code with the service user's rights.
+    for (const uid of [0, 990, 1000]) await assert.rejects(typed('serve', { uid }), /administrator rights/)
+    for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, { rest: ['start'] }), /project's room|프로젝트 방/)
+    const token = { rest: ['start'], env: { GUSTA_HYPER_PROJECT_TOKEN: 'x' } }
+    // Anyone can set a token: it is the account that counts.
+    for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, token), /project's room|프로젝트 방/)
+    assert.deepEqual(await typed('preview', { uid: 991 }, token), direct)
+    for (const step of ['list', 'stop']) for (const uid of [0, 1000]) assert.deepEqual((await typed('preview', { uid }, { ...token, rest: [step] })).handed[0][1].slice(-3), ['hyper', 'preview', step])
+    // Without the two users a preview would run with the caller's rights, so only a declared development run starts one.
+    const dev = { rest: ['start'], env: { GUSTA_HYPER_DEV: '1' } }
+    await assert.rejects(typed('preview', noUser, { rest: ['start'] }), /gusta hyper/)
+    assert.deepEqual(await typed('preview', noUser, dev), direct)
+    await assert.rejects(typed('preview', { ...noUser, uid: 0 }, dev), /gusta hyper/)
+    await assert.rejects(typed('preview', { uid: 1000 }, dev), /project's room|프로젝트 방/)
+    assert.deepEqual(await typed('preview', noUser, { rest: ['list'] }), direct)
+  } finally { process.exitCode = before }
+})
+
+test('the service user lists and stops the previews of a project without running Git', async t => {
+  const dir = await folder(t), main = path.join(dir, 'project'), tree = path.join(dir, 'tree')
+  await mkdir(path.join(main, '.git', 'worktrees', 'tree'), { recursive: true })
+  await mkdir(path.join(main, 'src'))
+  await mkdir(tree)
+  await writeFile(path.join(tree, '.git'), `gitdir: ${main}/.git/worktrees/tree\n`)
+  const open = { id: 'p1', kind: 'branch', name: 'topic', url: 'http://p1.test/' }, asked = []
+  const load = async file => {
+    assert.equal(file, './hyper-preview-sources.mjs')
+    return { previewsOf: async root => { asked.push(root); return [open] }, withdraw: async which => { asked.push(which); return {} } }
+  }
+  const call = async (command, args) => ({ code: args.at(-1).endsWith('-work') ? 1 : 0, stderr: '', stdout: { getent: 'gusta:x:990:990::/home/gusta:/bin/bash', stat: '0 41ed', cat: '990' }[command] ?? '' })
+  let text = ''
+  const preview = (...rest) => hyperCLI(['preview', ...rest], { load, env: {}, stdout: { write: chunk => { text += chunk } }, serviceUser: { call, uid: 990, platform: 'linux' } })
+  await preview('list', '--target', path.join(main, 'src'))
+  await preview('stop', 'topic', '--target', tree)
+  assert.match(text, /^p1  branch  topic  http:\/\/p1\.test\/\n.*topic\n$/)
+  assert.deepEqual(asked, [main, main, { root: main, id: 'p1' }])
+  await assert.rejects(preview('stop', 'other', '--target', main), /other/)
 })
 
 test('the contract finds modules, state files and projects', async t => {

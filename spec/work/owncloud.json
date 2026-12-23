@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T04:55:09.156Z",
-  "sourceCommit": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
+  "snapshotAt": "2026-12-23T05:01:22.102Z",
+  "sourceCommit": "a44a0f6a27cb18b74ca0ab4c939d362dd7e71621",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -114,32 +114,14 @@
   },
   "summary": {
     "total": 43,
-    "completed": 30,
-    "remaining": 13,
+    "completed": 33,
+    "remaining": 10,
     "running": 0,
-    "review": 3,
+    "review": 0,
     "blocked": 0,
     "unassigned": 10
   },
   "tasks": [
-    {
-      "id": "T056",
-      "title": "Check rows for the first run",
-      "dep": [
-        "T098"
-      ],
-      "lane": "hyper-setup",
-      "status": "reviewing"
-    },
-    {
-      "id": "T057",
-      "title": "Create the service user and the project user, and run the service as the service user",
-      "dep": [
-        "T056"
-      ],
-      "lane": "hyper-setup",
-      "status": "reviewing"
-    },
     {
       "id": "T064",
       "title": "First run of `gusta hyper`: check, users, one agent tool, sign-in, start and pairing code",
@@ -246,13 +228,6 @@
         "T095"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T098",
-      "title": "Private network client: status, join link and HTTPS in front of the control ports",
-      "dep": [],
-      "lane": "hyper-setup",
-      "status": "reviewing"
     }
   ],
   "attempts": [
@@ -551,8 +526,8 @@
         "5017e3bc-6ada-44f6-8230-1ed49b04fab4/worker-1",
         "b9d410f5-dd81-434e-9fe1-dab2b00765f2/worker-1"
       ],
-      "status": "reviewing",
-      "reason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-23T01:40:53.193Z",
       "startCommit": "f7616dffc0882f3ed44b6a112e08417e06b8ed14",
       "verifiedCommit": "cfd2a4af143b36c16cf8a5e585b22f8fa5c7ed0d",
@@ -577,17 +552,40 @@
         "slot": 2,
         "provider": "claude",
         "model": "sonnet",
-        "status": "running",
-        "startedAt": "2026-12-23T04:52:16.823Z"
+        "status": "finished",
+        "startedAt": "2026-12-23T04:52:16.823Z",
+        "finishedAt": "2026-12-23T05:01:21.247Z",
+        "error": null,
+        "summary": "cfd2a4a를 cc6e184(merge-base 8beda43) 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 3건은 선택 개선(P3)입니다.\n\n- 직전 승인(82dd820) 이후 레인의 `src/`는 그대로이고, 그룹 브랜치 병합과 E2E의 `GUSTA_HYPER_DEV` 설정만 더해졌습니다. 현재 base와 병합 충돌은 없습니다. 로비·방 경로가 새 `serve`·미리보기 차단에 걸리지 않는 것은 코드로 확인했습니다.\n- 워커의 레인 테스트 기록(55건 중 54 통과, 1 건너뜀)은 제출 커밋과 같은 트리(d043a20)의 결과입니다. 테스트는 다시 돌리지 않았습니다.\n- 건너뛴 1건은 빌드된 클라이언트가 필요한 `serve` E2E입니다. cc6e184와 합친 상태의 실행 기록도 없어 최종 관문에 남깁니다.\n- 실제 useradd·sudo(sudo-rs)·runuser·`/opt` 복사·Tailscale은 미검증입니다. 결과에 남은 open review notes는 alpha 기준(ARCH-5)에서 통합을 막지 않는다고 봤습니다.\n- 이전 리뷰(b7a34529)의 P3 중 `start`가 호출자 폴더를 넘기는 문제, 남의 `gusta` 계정일 때의 홈 안내, `rights` 누락은 그대로입니다. 첫 항목은 T073이 `start`를 열기 전에 고쳐야 합니다.\n- T064·T073 전에 0.25.0을 내면 Linux에서 `start`가 거절되어 `docs/hyper-setup.md`의 절차가 막힙니다."
       },
       "review": {
         "id": "f9d108b7-3a42-4516-8a4f-117b9484ece4",
         "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "cfd2a4a를 cc6e184(merge-base 8beda43) 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 3건은 선택 개선(P3)입니다.\n\n- 직전 승인(82dd820) 이후 레인의 `src/`는 그대로이고, 그룹 브랜치 병합과 E2E의 `GUSTA_HYPER_DEV` 설정만 더해졌습니다. 현재 base와 병합 충돌은 없습니다. 로비·방 경로가 새 `serve`·미리보기 차단에 걸리지 않는 것은 코드로 확인했습니다.\n- 워커의 레인 테스트 기록(55건 중 54 통과, 1 건너뜀)은 제출 커밋과 같은 트리(d043a20)의 결과입니다. 테스트는 다시 돌리지 않았습니다.\n- 건너뛴 1건은 빌드된 클라이언트가 필요한 `serve` E2E입니다. cc6e184와 합친 상태의 실행 기록도 없어 최종 관문에 남깁니다.\n- 실제 useradd·sudo(sudo-rs)·runuser·`/opt` 복사·Tailscale은 미검증입니다. 결과에 남은 open review notes는 alpha 기준(ARCH-5)에서 통합을 막지 않는다고 봤습니다.\n- 이전 리뷰(b7a34529)의 P3 중 `start`가 호출자 폴더를 넘기는 문제, 남의 `gusta` 계정일 때의 홈 안내, `rights` 누락은 그대로입니다. 첫 항목은 T073이 `start`를 열기 전에 고쳐야 합니다.\n- T064·T073 전에 0.25.0을 내면 Linux에서 `start`가 거절되어 `docs/hyper-setup.md`의 절차가 막힙니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T057: test/hyper-users.test.mjs:182",
+            "message": "복사 스크립트 테스트가 플랫폼 조건 없이 GNU 전용 명령(`mv -T`, `find -perm /022` 등)을 실제로 실행합니다. macOS에서 `npm test`를 돌리면 첫 `make('one')`의 `mv -T`에서 실패합니다. ARCH-1의 검증 기준 환경에 macOS arm64가 적혀 있습니다. CI는 Linux라 통합은 막지 않습니다. `{ skip: process.platform !== 'linux' && 'needs GNU coreutils' }`를 더해 주세요."
+          },
+          {
+            "priority": "P3",
+            "where": "T057: src/hyper-cli.mjs:60 LOCAL_COMMANDS",
+            "message": "직전 승인 이후 base에 들어온 `gusta hyper domain`도 `rights`·`memory`처럼 호출자의 server.json을 읽는데 넘김 목록에 없습니다. 두 사용자가 있는 서버에서 소유자나 root가 실행하면 서버가 떠 있어도 '실행 중이 아닙니다'가 나옵니다. 서비스 사용자로 도는 로비 세션은 영향이 없습니다. 후속 작업에서 목록에 더하세요. `domain`의 `--token-file`은 호출자의 파일이라 `fileOption`이 필요합니다. `-`(stdin)는 그대로 넘겨야 합니다. 지금의 `takeFile`은 `-`를 파일 이름으로 읽습니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T057: test/hyper-e2e.test.mjs:152",
+            "message": "테스트 프로세스 안의 `hyperCLI(['handover', …])`가 이제 이 기기의 실제 계정을 조회합니다. 준비된 hyper 서버에서 소유자가 이 테스트를 돌리면 요청이 `sudo`를 거쳐 실제 서버로 넘어갑니다. 서버에 `app` 프로젝트가 있으면 'run' 요청이 전달됩니다. test/hyper-cli.test.mjs처럼 `serviceUser: { platform: 'darwin' }`를 주입해 기기 상태와 분리해 주세요."
+          }
+        ],
         "commit": "cfd2a4af143b36c16cf8a5e585b22f8fa5c7ed0d",
         "baseCommit": "cc6e184ad8370cb5d2ab820e99ec3bfb552928f2",
         "submissionId": "cb5cfb2c-4c3f-49cf-a1a8-c4a10462df6c",
-        "createdAt": "2026-12-23T04:52:16.304Z"
+        "createdAt": "2026-12-23T04:52:16.304Z",
+        "finishedAt": "2026-12-23T05:01:21.171Z"
       },
       "reviewHistory": [
         {
@@ -3388,6 +3386,8 @@
       "submittedBase": "ef29c72122b4fd833af53f14e10f1ef31ae22000",
       "submissionId": "14f7da2a-8aca-49a8-8c57-96351cd13a77",
       "submittedAt": "2026-12-23T04:53:18.121Z",
+      "integratedCommit": "a44a0f6a27cb18b74ca0ab4c939d362dd7e71621",
+      "integratedAt": "2026-12-23T04:55:14.113Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -3452,6 +3452,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-23T04:53:17.695Z",
           "finishedAt": "2026-12-23T04:53:17.858Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T04:55:09.540Z",
+          "finishedAt": "2026-12-23T04:55:13.751Z"
         }
       ]
     },
@@ -37162,6 +37169,136 @@
       "group": "owncloud",
       "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
       "taskId": "T099",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1066,
+      "at": "2026-12-23T04:55:13.873Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T04:55:09.540Z",
+            "finishedAt": "2026-12-23T04:55:13.751Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1067,
+      "at": "2026-12-23T04:55:14.113Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "b774105a-6a6e-4882-824f-951c7c96a7ba",
+      "taskId": "T099",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a44a0f6a27cb18b74ca0ab4c939d362dd7e71621",
+        "integratedAt": "2026-12-23T04:55:14.113Z"
+      }
+    },
+    {
+      "sequence": 1068,
+      "at": "2026-12-23T05:01:21.171Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "reason": null,
+        "review": {
+          "id": "f9d108b7-3a42-4516-8a4f-117b9484ece4",
+          "owner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "cfd2a4a를 cc6e184(merge-base 8beda43) 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 3건은 선택 개선(P3)입니다.\n\n- 직전 승인(82dd820) 이후 레인의 `src/`는 그대로이고, 그룹 브랜치 병합과 E2E의 `GUSTA_HYPER_DEV` 설정만 더해졌습니다. 현재 base와 병합 충돌은 없습니다. 로비·방 경로가 새 `serve`·미리보기 차단에 걸리지 않는 것은 코드로 확인했습니다.\n- 워커의 레인 테스트 기록(55건 중 54 통과, 1 건너뜀)은 제출 커밋과 같은 트리(d043a20)의 결과입니다. 테스트는 다시 돌리지 않았습니다.\n- 건너뛴 1건은 빌드된 클라이언트가 필요한 `serve` E2E입니다. cc6e184와 합친 상태의 실행 기록도 없어 최종 관문에 남깁니다.\n- 실제 useradd·sudo(sudo-rs)·runuser·`/opt` 복사·Tailscale은 미검증입니다. 결과에 남은 open review notes는 alpha 기준(ARCH-5)에서 통합을 막지 않는다고 봤습니다.\n- 이전 리뷰(b7a34529)의 P3 중 `start`가 호출자 폴더를 넘기는 문제, 남의 `gusta` 계정일 때의 홈 안내, `rights` 누락은 그대로입니다. 첫 항목은 T073이 `start`를 열기 전에 고쳐야 합니다.\n- T064·T073 전에 0.25.0을 내면 Linux에서 `start`가 거절되어 `docs/hyper-setup.md`의 절차가 막힙니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T057: test/hyper-users.test.mjs:182",
+              "message": "복사 스크립트 테스트가 플랫폼 조건 없이 GNU 전용 명령(`mv -T`, `find -perm /022` 등)을 실제로 실행합니다. macOS에서 `npm test`를 돌리면 첫 `make('one')`의 `mv -T`에서 실패합니다. ARCH-1의 검증 기준 환경에 macOS arm64가 적혀 있습니다. CI는 Linux라 통합은 막지 않습니다. `{ skip: process.platform !== 'linux' && 'needs GNU coreutils' }`를 더해 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T057: src/hyper-cli.mjs:60 LOCAL_COMMANDS",
+              "message": "직전 승인 이후 base에 들어온 `gusta hyper domain`도 `rights`·`memory`처럼 호출자의 server.json을 읽는데 넘김 목록에 없습니다. 두 사용자가 있는 서버에서 소유자나 root가 실행하면 서버가 떠 있어도 '실행 중이 아닙니다'가 나옵니다. 서비스 사용자로 도는 로비 세션은 영향이 없습니다. 후속 작업에서 목록에 더하세요. `domain`의 `--token-file`은 호출자의 파일이라 `fileOption`이 필요합니다. `-`(stdin)는 그대로 넘겨야 합니다. 지금의 `takeFile`은 `-`를 파일 이름으로 읽습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T057: test/hyper-e2e.test.mjs:152",
+              "message": "테스트 프로세스 안의 `hyperCLI(['handover', …])`가 이제 이 기기의 실제 계정을 조회합니다. 준비된 hyper 서버에서 소유자가 이 테스트를 돌리면 요청이 `sudo`를 거쳐 실제 서버로 넘어갑니다. 서버에 `app` 프로젝트가 있으면 'run' 요청이 전달됩니다. test/hyper-cli.test.mjs처럼 `serviceUser: { platform: 'darwin' }`를 주입해 기기 상태와 분리해 주세요."
+            }
+          ],
+          "commit": "cfd2a4af143b36c16cf8a5e585b22f8fa5c7ed0d",
+          "baseCommit": "cc6e184ad8370cb5d2ab820e99ec3bfb552928f2",
+          "submissionId": "cb5cfb2c-4c3f-49cf-a1a8-c4a10462df6c",
+          "createdAt": "2026-12-23T04:52:16.304Z",
+          "finishedAt": "2026-12-23T05:01:21.171Z"
+        }
+      }
+    },
+    {
+      "sequence": 1069,
+      "at": "2026-12-23T05:01:21.247Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "719c5f83-e7d6-4837-a6c7-b49db74e1bcb",
+          "runner": "b9d410f5-dd81-434e-9fe1-dab2b00765f2",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T04:52:16.823Z",
+          "finishedAt": "2026-12-23T05:01:21.247Z",
+          "error": null,
+          "summary": "cfd2a4a를 cc6e184(merge-base 8beda43) 대비 T098·T056·T057의 수락 기준과 ARCH r13·HYPER r5에 대조해 승인합니다. P1·P2는 찾지 못했고, 아래 3건은 선택 개선(P3)입니다.\n\n- 직전 승인(82dd820) 이후 레인의 `src/`는 그대로이고, 그룹 브랜치 병합과 E2E의 `GUSTA_HYPER_DEV` 설정만 더해졌습니다. 현재 base와 병합 충돌은 없습니다. 로비·방 경로가 새 `serve`·미리보기 차단에 걸리지 않는 것은 코드로 확인했습니다.\n- 워커의 레인 테스트 기록(55건 중 54 통과, 1 건너뜀)은 제출 커밋과 같은 트리(d043a20)의 결과입니다. 테스트는 다시 돌리지 않았습니다.\n- 건너뛴 1건은 빌드된 클라이언트가 필요한 `serve` E2E입니다. cc6e184와 합친 상태의 실행 기록도 없어 최종 관문에 남깁니다.\n- 실제 useradd·sudo(sudo-rs)·runuser·`/opt` 복사·Tailscale은 미검증입니다. 결과에 남은 open review notes는 alpha 기준(ARCH-5)에서 통합을 막지 않는다고 봤습니다.\n- 이전 리뷰(b7a34529)의 P3 중 `start`가 호출자 폴더를 넘기는 문제, 남의 `gusta` 계정일 때의 홈 안내, `rights` 누락은 그대로입니다. 첫 항목은 T073이 `start`를 열기 전에 고쳐야 합니다.\n- T064·T073 전에 0.25.0을 내면 Linux에서 `start`가 거절되어 `docs/hyper-setup.md`의 절차가 막힙니다."
+        }
+      }
+    },
+    {
+      "sequence": 1070,
+      "at": "2026-12-23T05:01:21.400Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+      "taskId": "T057",
+      "tasks": [
+        "T098",
+        "T056",
+        "T057"
+      ],
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
