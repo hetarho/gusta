@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T144 | Web client: a Yammy button in a room's header with a sheet for hours, scope and an optional text | HYPER ARCH | T142 T143 | todo |
+| T144 | Web client: a Yammy button in a room's header with a sheet for hours, scope and an optional text | HYPER ARCH | T142 T143 | doing@261223.projsess |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

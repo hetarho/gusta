@@ -15,6 +15,7 @@ import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
 import { NewConversation } from './features/lobby/NewConversation';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
+import { YammyStart } from './features/yammy/YammyStart';
 import { Chat } from './chat/Chat';
 import type { Speech } from './features/voice/speech';
 
@@ -119,7 +120,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                 >
                   <header className="conversation-heading">
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
-                    <div>
+                    {/* In a room the title takes the free width, so the Yammy button stays beside the new-conversation one. */}
+                    <div className={room ? 'min-w-0 flex-1' : undefined}>
                       <h1>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {room && <p>{roomStatusLabel(lang, room)}</p>}
                       {view.stream === lobbyStream && version && (
@@ -137,6 +139,13 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       <NewConversation lang={lang} question={t(lang, 'newConversationQuestion')}
                         busy={t(lang, 'newConversationBusy')} working={Boolean(state.conversations[lobbyStream]?.active)}
                         online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation} />
+                    )}
+                    {room && (
+                      <YammyStart lang={lang} sheet={state.yammy?.stream === view.stream ? state.yammy : null}
+                        working={isWorking(state.conversations[view.stream], room)}
+                        online={state.connection === 'online'} dev={state.dev} sending={state.sending}
+                        open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(choices)}
+                        close={store.closeYammy} />
                     )}
                     {room && (
                       <NewConversation lang={lang} question={t(lang, 'newRoomConversationQuestion')}

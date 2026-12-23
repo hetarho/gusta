@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { vi } from 'vitest';
 import { App } from '../App';
-import { HttpError, type HyperEvent, type Transport } from '../api/transport';
+import { HttpError, type Connection, type HyperEvent, type Transport } from '../api/transport';
 import { createStore } from '../app/store';
 import type { ChatFrame } from '../chat/reduce';
 import type { ImagePreparer } from '../features/attach/image';
@@ -26,6 +26,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let deliver!: (event: HyperEvent) => void;
+  let connection!: (state: Connection) => void;
   let id = 0;
   const get = vi.fn(async (path: string): Promise<unknown> => {
     if (Object.hasOwn(answers, path)) return answers[path];
@@ -39,7 +40,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
     get: get as Transport['get'],
     post: post as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
-    events: (_streams, _after, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
+    events: (_streams, _after, onEvent, onState) => { deliver = onEvent; connection = onState; onState('online'); return () => {}; },
   }, storage, { prepare, clock: () => 1000 });
   const initialHistory = window.history.state;
   const host = document.createElement('div');
@@ -53,6 +54,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
     .find((element) => element.getAttribute('aria-label') === name || element.textContent === name);
   return {
     host, store, get, post, emit, button,
+    connect: (state: Connection) => act(async () => connection(state)),
     frame: (data: ChatFrame, stream = roomView.stream) => emit({ stream, kind: 'frame', data }),
     open: (view = roomView as Parameters<typeof store.navigate>[0]) => act(async () => store.navigate(view)),
     async click(name: string) {

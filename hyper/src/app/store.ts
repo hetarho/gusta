@@ -22,6 +22,9 @@ import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
 } from '../features/attach/image';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
+import {
+  readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
+} from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 
 export type View = {
@@ -29,6 +32,10 @@ export type View = {
   screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
   /** Of an owner's screen. `id` is a room's. */
   screenId?: string;
+};
+/** The Yammy sheet of a room. `pending` is the id of the `setup` frame that waits for its reply. */
+export type YammySheet = {
+  stream: string; pending?: number; info?: YammySetup; error?: 'setupError' | 'sendError' | { text: string };
 };
 export type OwnerScreen = { id: string; title: string; definition: unknown };
 export type Addition = { name: string; purpose: string; off: boolean };
@@ -54,6 +61,7 @@ export type State = {
   preparing: Record<string, number>;
   imageIssues: Record<string, ImageIssue | undefined>;
   sheet: Sheet | null;
+  yammy: YammySheet | null;
   previews: Record<string, Preview[]>;
   previewErrors: Record<string, boolean>;
   accounts: Account[] | null;
@@ -187,7 +195,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     phase: 'loading', lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
-    conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null,
+    conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null,
     ownerScreens: [], additions: null, additionsError: false,
@@ -272,7 +280,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     accountsLoad = domainLoad = undefined;
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
-      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, previews: {}, previewErrors: {},
+      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -296,6 +304,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // A new engine speaks the CLI's language again.
       if (data.type === 'ready') told.delete(stream);
       if (state.sheet?.stream === stream) onSheetFrame(data, conversation);
+      if (state.yammy?.stream === stream) onYammyFrame(data);
     }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
       addNotices([event]);
@@ -731,6 +740,50 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (next.saved) void runAgain(next.sheet.stream, next.sheet.message ?? next.sheet.suggestion.request);
   }
 
+  function failYammy(request: number) {
+    if (state.yammy?.pending === request) set({ yammy: { stream: state.yammy.stream, error: 'setupError' } });
+  }
+
+  async function openYammy(view: View) {
+    if (state.yammy || state.dev || !view.id) return;
+    const request = nextRequest();
+    set({ yammy: { stream: view.stream, pending: request } });
+    // A later sheet has another id, so a timer that outlives its own sheet changes nothing.
+    setTimeout(() => failYammy(request), SETUP_WAIT_MS);
+    if (!await deliver(view.stream, { type: 'setup', request })) failYammy(request);
+  }
+
+  function onYammyFrame(frame: ChatFrame) {
+    const yammy = state.yammy;
+    if (frame.type !== 'setup' || !yammy || yammy.pending !== frame.request) return;
+    const { stream } = yammy;
+    const info = frame.error === undefined ? readYammySetup(frame.result) : undefined;
+    set({ yammy: info ? { stream, info }
+      : { stream, error: frame.error === undefined ? 'setupError' : { text: frame.error } } });
+  }
+
+  // The owner's message like a typed one, beside the draft: the input box keeps what it holds.
+  async function startYammy(choices: YammyChoices) {
+    const yammy = state.yammy;
+    if (!yammy?.info) return;
+    const { stream, info } = yammy;
+    const id = stream.slice(roomPrefix.length);
+    const room = state.rooms.find((entry) => entry.id === id);
+    if (!room || isWorking(state.conversations[stream], room)) return;
+    set({ yammy: { stream, info } });
+    const sent = await postFrames({ stream, id }, [{ type: 'send', text: yammyMessage(choices) }]);
+    // The sheet was closed, or opened again, while the message was on its way.
+    if (state.yammy?.info !== info) return;
+    if (sent) return set({ yammy: null });
+    const reason = state.sendError;
+    // The sheet covers the input box, so the reason shows in the sheet only.
+    set({ sendError: false, yammy: { stream, info, error: typeof reason === 'string' ? { text: reason } : 'sendError' } });
+  }
+
+  function closeYammy() {
+    set({ yammy: null });
+  }
+
   async function loadPreviews(project: string) {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -1001,7 +1054,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
-    openSetup, editSheet, saveSheet, closeSheet, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
+    openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
@@ -1019,6 +1072,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // A history entry can name a screen that is gone.
       const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
       if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
+      if (state.yammy && state.yammy.stream !== view?.stream) closeYammy();
       if (view && !view.screen) {
         markRead(view.stream);
         opened.add(view.stream);
