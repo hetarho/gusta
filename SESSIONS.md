@@ -128,6 +128,7 @@ gusta-kind: sessions
 - 261223 decided T112: HYPER-21 T112: 알림과 결과 카드가 겹칠 때 → 더 새 버전이 나오면 지난 done·failed 결과 대신 새 알림을 보인다. 업그레이드가 실제로 돌면 그 기기의 닫은 기록을 지워 결과가 다시 보인다. keep·drop 대기 카드는 닫을 수 없고 헤더 업데이트 버튼은 남아 누르면 거절 이유를 보인다 (alt: 대기 카드도 닫기 / 대기 중 버튼 숨김)
 
 ## log
+- 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T105 post-land done: Preview Proxy workflow ran on the first push, release preview-proxy-1 published, both SHA-256 values recorded in src/hyper-proxy-artifact.json (37354ef7) and shipped in 0.25.1
 - 261223 T116 done
 - 261223 T112 done
@@ -147,4 +148,3 @@ gusta-kind: sessions
 - 261223 T105 done
 - 261223 T104 done
 - 261223 gusta-update-ssot HYPER start (request lobbynew)
-- 261223 gusta-update-ssot ARCH r16 (ARCH-21✎) HYPER r7 (HYPER-8✎ 10✎ 15✎ 16✎ 19✎ 21✎ 23+); gusta-create-task T104-T114 (firstuse request)
