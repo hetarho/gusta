@@ -456,6 +456,26 @@ async function checkFile(file) {
 
 export async function screensCLI(_command, [step, ...args], { stdout = process.stdout } = {}) {
   const t = translator(await readUiLanguage())
+  if (['list', 'note', 'remove'].includes(step)) {
+    let parsed
+    try {
+      parsed = parseArgs({ args, allowPositionals: true, options: { json: { type: 'boolean' }, name: { type: 'string' }, purpose: { type: 'string' }, file: { type: 'string', multiple: true } } })
+    } catch (error) { throw new SkillPackageError(printable(error.message)) }
+    const { openOwner } = await import('./hyper-owner.mjs')
+    const owner = await openOwner()
+    if (step === 'list') {
+      const { additions } = await owner.read('tree')
+      stdout.write(parsed.values.json ? `${JSON.stringify({ additions })}\n` : additions.map(item => `${printable(item.name)}: ${printable(item.purpose)}${item.off ? ' (off)' : ''}\n`).join(''))
+    } else if (step === 'note') {
+      if (!parsed.values.name || !parsed.values.purpose || !parsed.values.file?.length || parsed.positionals.length) throw new SkillPackageError('Use: gusta hyper screens note --name <name> --purpose <text> --file <path>...')
+      await owner.noteAddition({ name: parsed.values.name, purpose: parsed.values.purpose, files: parsed.values.file })
+    } else {
+      if (parsed.positionals.length !== 1) throw new SkillPackageError('Use: gusta hyper screens remove <name>')
+      const result = await owner.removeAddition(parsed.positionals[0])
+      if (result.kept.length) stdout.write(`Kept shared files: ${result.kept.map(printable).join(', ')}\n`)
+    }
+    return
+  }
   let files = []
   try { files = parseArgs({ args, options: {}, allowPositionals: true }).positionals }
   catch (error) { throw new SkillPackageError(printable(error.message)) }
