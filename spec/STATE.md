@@ -66,7 +66,6 @@ gusta-registered: true
 | T078 | Preview proxy: install, configure and wait for the certificate | ARCH HYPER | T076 | todo |
 | T079 | Connect and disconnect the preview domain: command and control routes | ARCH HYPER | T053 T077 T078 | todo |
 | T080 | Web client: connect and disconnect the preview domain | HYPER ARCH | T053 | todo |
-| T081 | Explore: prod and dev control planes and two GUSTA versions side by side | ARCH HYPER | - | doing@261223.ownexpl |
 | T082 | Setting for the dev control port | ARCH HYPER | - | todo |
 | T083 | Screen catalog, definition format and their check | ARCH HYPER | T052 T053 | todo |
 | T084 | The owner's folder: a Git repository with a prod commit, a candidate and a return point | ARCH HYPER | T053 T083 | todo |
