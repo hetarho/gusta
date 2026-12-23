@@ -101,6 +101,7 @@ gusta-kind: sessions
 - 261223 decided T103: 배포판 gh가 2.45·2.46일 때 → 에이전트 지시문이 GitHub 공식 저장소를 쓰게 한다 (alt: 시스템 패키지 그대로). 이유: GitHub 설치 문서(cli/cli docs/install_linux.md, 2026-12-23)가 Debian·Ubuntu 커뮤니티 2.45·2.46은 동작하지 않는다고 적었다
 
 ## log
+- 261223 gusta-update-ssot HYPER ARCH start
 - 261223 sketch hyper-passkey-access discarded by the owner: no document, wireframe or branch was written
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T103 done
@@ -120,4 +121,3 @@ gusta-kind: sessions
 - 261223 T099 integrated
 - 261223 T092 T095 integrated
 - 261223 T084 T085 T093 integrated
-- 261223 T060 integrated
