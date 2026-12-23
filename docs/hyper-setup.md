@@ -4,10 +4,10 @@
 
 ## Set up with one command
 
-You need a Linux server with systemd and an account on it that has administrator rights, or root. Install Node.js 20 or newer system-wide (not through a per-user version manager) and GUSTA, then run the first run in a terminal:
+You need a Linux server with systemd, Linux 5.12 or newer and util-linux 2.39 or newer (older ones leave project rooms without the signed-in accounts), and an account on it that has administrator rights, or root. Install Node.js 20 or newer system-wide (not through a per-user version manager) and GUSTA, then start the first run in a terminal. As root, leave out `sudo`:
 
 ```sh
-npm install -g @haeram/gusta@latest
+sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
@@ -82,7 +82,7 @@ To open previews publicly under your own domain, using Cloudflare:
 2. In Cloudflare, make a token from the "Edit zone DNS" template and select only that one zone. The server cannot see a token's other permissions.
 3. In Settings in the web client, enter the preview base, such as `preview.example.com`, and the token.
 
-The server creates the wildcard record, gets the certificate and sets the base. It never shows the token again. The automatic setup needs the server's public address on one of its own network interfaces; behind address translation, set the channel up by hand (below). Disconnect in the same place to close the previews to the public. The command form is `gusta hyper domain`.
+The server creates the wildcard record, gets the certificate and sets the base. It never shows the token again. The automatic setup needs the server's public address on one of its own network interfaces; behind address translation, set the channel up by hand (below). Disconnect in the same place to close the previews to the public. The lobby can use `gusta hyper domain`; that command works only as the user `gusta`, not from your own shell.
 
 ## Change the screens (dev and prod)
 
@@ -96,7 +96,7 @@ The lobby shows the running version and a newer one. Ask it to upgrade. The new 
 
 ## Memory and procedures
 
-The lobby saves what you tell it about yourself and the server, and the steps of server tasks that worked. It says when a step rests on one. Read and delete entries in Settings, under memory. A deleted entry leaves the list but stays in the Git history of your folder on the server. Project rooms cannot read them. The command is `gusta hyper memory`.
+The lobby saves what you tell it about yourself and the server, and the steps of server tasks that worked. It says when a step rests on one. Read and delete entries in Settings, under memory. A deleted entry leaves the list but stays in the Git history of your folder on the server. Project rooms cannot read them. The lobby uses `gusta hyper memory` for this.
 
 ## Supported scope
 
@@ -109,11 +109,11 @@ GUSTA is at the alpha stage.
 
 **An older server that ran under your own account is set up again.** The first run says so and asks before it goes on. Projects, devices and accounts are added again under the new users; nothing is moved or deleted.
 
-Not yet tried on a real server: the whole first run, account sharing between the two users, containers, and the preview proxy, including next to Tailscale's HTTPS on port 443.
+Not yet tried on a real server: the whole first run, account sharing between the two users, containers, changing screens and upgrading through dev and prod, and the preview proxy, including next to Tailscale's HTTPS on port 443.
 
 ## Set up by hand
 
-With another private network or DNS provider:
+With another private network or DNS provider. dev needs Tailscale to serve its HTTPS address, so on a server without it, screen changes and upgrades cannot be checked on dev.
 
 - Private network: serve an HTTPS name that forwards to `127.0.0.1:4600`, and set `hyper-hosts` to it. `gusta hyper doctor` shows the command that sets it for the server's user.
 - Previews: forward a wildcard HTTPS name such as `*.preview.example.com` to `127.0.0.1:4601` with your own certificate and proxy or tunnel, then set `hyper-preview-base` to `preview.example.com` the same way, or ask the lobby to.
@@ -126,10 +126,10 @@ The hyper settings are global settings of `gusta`: `hyper-bind`, `hyper-port`, `
 
 ### 명령 하나로 설정하기
 
-systemd가 있는 Linux 서버와, 관리자 권한이 있는 계정 또는 root가 필요합니다. Node.js 20 이상(사용자별 버전 관리자가 아니라 시스템 전체에)과 GUSTA를 설치한 뒤 터미널에서 첫 실행을 시작합니다.
+systemd가 있는 Linux 서버(Linux 5.12 이상, util-linux 2.39 이상. 더 낮으면 프로젝트 방이 로그인한 계정을 쓸 수 없습니다)와, 관리자 권한이 있는 계정 또는 root가 필요합니다. Node.js 20 이상(사용자별 버전 관리자가 아니라 시스템 전체에)과 GUSTA를 설치한 뒤 터미널에서 첫 실행을 시작합니다. root라면 `sudo`를 뺍니다.
 
 ```sh
-npm install -g @haeram/gusta@latest
+sudo npm install -g @haeram/gusta@latest
 gusta hyper
 ```
 
@@ -204,7 +204,7 @@ Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음�
 2. Cloudflare에서 "Edit zone DNS" 템플릿으로 토큰을 만들고 그 zone 하나만 선택합니다. 서버는 토큰의 다른 권한을 볼 수 없습니다.
 3. 웹 클라이언트의 설정에서 `preview.example.com` 같은 미리보기 기준 이름과 토큰을 넣습니다.
 
-서버가 와일드카드 레코드를 만들고 인증서를 받은 뒤 기준 이름을 설정합니다. 토큰은 다시 보여 주지 않습니다. 자동 설정은 서버의 공인 주소가 자신의 네트워크 인터페이스에 있어야 합니다. 주소 변환(NAT) 뒤라면 아래처럼 직접 설정하세요. 같은 곳에서 연결을 해제하면 공개 미리보기가 닫힙니다. 명령 형태는 `gusta hyper domain`입니다.
+서버가 와일드카드 레코드를 만들고 인증서를 받은 뒤 기준 이름을 설정합니다. 토큰은 다시 보여 주지 않습니다. 자동 설정은 서버의 공인 주소가 자신의 네트워크 인터페이스에 있어야 합니다. 주소 변환(NAT) 뒤라면 아래처럼 직접 설정하세요. 같은 곳에서 연결을 해제하면 공개 미리보기가 닫힙니다. 로비는 `gusta hyper domain`을 쓸 수 있습니다. 이 명령은 `gusta` 사용자로만 동작하며 소유자의 셸에서는 안 됩니다.
 
 ### 화면 바꾸기 (dev와 prod)
 
@@ -218,7 +218,7 @@ Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음�
 
 ### 기억과 절차
 
-로비는 소유자가 자신과 서버에 대해 알려 준 것과, 성공한 서버 작업의 단계를 저장합니다. 거기에 근거한 단계는 그렇다고 말합니다. 설정의 기억 화면에서 읽고 지웁니다. 지운 항목은 목록에서 빠지지만 서버에 있는 소유자 폴더의 Git 이력에는 남습니다. 프로젝트 방은 읽을 수 없습니다. 명령은 `gusta hyper memory`입니다.
+로비는 소유자가 자신과 서버에 대해 알려 준 것과, 성공한 서버 작업의 단계를 저장합니다. 거기에 근거한 단계는 그렇다고 말합니다. 설정의 기억 화면에서 읽고 지웁니다. 지운 항목은 목록에서 빠지지만 서버에 있는 소유자 폴더의 Git 이력에는 남습니다. 프로젝트 방은 읽을 수 없습니다. 로비는 여기에 `gusta hyper memory`를 씁니다.
 
 ### 지원 범위
 
@@ -231,11 +231,11 @@ GUSTA는 alpha 단계입니다.
 
 **소유자 계정으로 실행하던 이전 서버는 다시 설정합니다.** 첫 실행이 이를 알리고 계속할지 묻습니다. 프로젝트·기기·계정은 새 사용자 아래에 다시 추가하며, 옮기거나 지우는 것은 없습니다.
 
-실제 서버에서 아직 시험하지 않은 것: 첫 실행 전체, 두 사용자의 계정 공유, 컨테이너, 미리보기 프록시(443 포트의 Tailscale HTTPS와 함께 쓰는 경우 포함).
+실제 서버에서 아직 시험하지 않은 것: 첫 실행 전체, 두 사용자의 계정 공유, 컨테이너, dev와 prod를 거치는 화면 변경과 업그레이드, 미리보기 프록시(443 포트의 Tailscale HTTPS와 함께 쓰는 경우 포함).
 
 ### 직접 설정하기
 
-다른 사설망이나 DNS 업체를 쓸 때입니다.
+다른 사설망이나 DNS 업체를 쓸 때입니다. dev는 HTTPS 주소를 여는 데 Tailscale이 필요하므로, Tailscale이 없는 서버에서는 화면 변경과 업그레이드를 dev에서 확인할 수 없습니다.
 
 - 사설망: `127.0.0.1:4600`으로 넘기는 HTTPS 이름을 만들고 `hyper-hosts`에 넣습니다. 서버 사용자에게 설정하는 명령은 `gusta hyper doctor`가 보여 줍니다.
 - 미리보기: 직접 준비한 인증서와 프록시(또는 터널)로 `*.preview.example.com` 같은 와일드카드 HTTPS 이름을 `127.0.0.1:4601`에 넘긴 뒤, 같은 방식으로 `hyper-preview-base`를 `preview.example.com`으로 설정하거나 로비에 요청합니다.

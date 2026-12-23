@@ -112,7 +112,7 @@ Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use 
 - **Previews.** Ask in a room to open a branch on its own address. With a public preview base, **anyone who has the address can open it**.
 - **Accounts.** `gusta agents accounts add claude work` adds a second Claude Code or Codex sign-in. Work moves to the next account or tool when one reaches its limit.
 
-On a Linux server with systemd, install Node.js 20+ and GUSTA, run `gusta hyper`, do the steps it shows as yours and pair your phone. From the lobby you also approve a project's rights requests, change the screens (checked on dev before prod), upgrade, and see what it remembers. Automatic setup uses Tailscale and Cloudflare. An older server under your own account is set up again. [Set up a hyper server](docs/hyper-setup.md)
+On a Linux server with systemd, install Node.js 20+ and GUSTA, run `gusta hyper`, do the steps it shows as yours and pair your phone. You approve a project's rights requests in its room. From the lobby you change the screens (checked on dev before prod), upgrade, and see what it remembers. Automatic setup uses Tailscale and Cloudflare. An older server under your own account is set up again. [Set up a hyper server](docs/hyper-setup.md)
 
 ## The name
 
