@@ -127,6 +127,7 @@ gusta-kind: sessions
 - 261223 decided T117: HYPER-16 T117: the catalog pairing on-accent/positive never warned, because the contrast check drew no positive fill. Added src/hyper-screens.mjs to touches and draw the positive fill like the accent fill (alt: list the pairing without a warning)
 - 261223 decided T112: HYPER-21 T112: 알림과 결과 카드가 겹칠 때 → 더 새 버전이 나오면 지난 done·failed 결과 대신 새 알림을 보인다. 업그레이드가 실제로 돌면 그 기기의 닫은 기록을 지워 결과가 다시 보인다. keep·drop 대기 카드는 닫을 수 없고 헤더 업데이트 버튼은 남아 누르면 거절 이유를 보인다 (alt: 대기 카드도 닫기 / 대기 중 버튼 숨김)
 - 261223 decided ARCH-21 T118: How the proxy tells the private network's addresses apart and where that is injected → ask the private network client for its own addresses (no administrator rights), injected through hyper-domain deps and passed to configure as a list (alt: interface name tailscale0 | address ranges 100.64.0.0/10 and fd7a:115c:a1e0::/48) ← other networks and providers use the same ranges and an interface can be renamed; a client that reports nothing leaves today's listen-on-every-address behaviour
+- 261223 decided ARCH-21 T120: When the listening addresses are worked out again after the server's addresses change → at domain connect and at each server start, rewriting and restarting only on a difference (alt: a timer that watches the interfaces | only at connect, the owner reconnects) ← no background watcher and no administrator command while nothing changed; an address that changes while the server runs is picked up at the next start
 
 ## log
 - 261223 gusta-update-ssot HYPER ARCH start
