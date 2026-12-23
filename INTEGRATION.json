@@ -205,6 +205,22 @@
       "verificationCommands": [],
       "landed": "1da473924686b7fe9d2efd40c7e4ee6315f82c29",
       "reason": "session-ended"
+    },
+    "b8596d1468559e16a24b8ef3": {
+      "id": "b8596d1468559e16a24b8ef3",
+      "owner": "71abf38b-5bd2-4741-be7d-4ba0b90da2e7",
+      "tag": "bind443",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2298706",
+      "device": "srv2298706",
+      "branch": "gusta-session-start-bind443-f0a2dbfc",
+      "head": "cabb847bd66bf394d4b82d8e06b44a33a5b4f7f6",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T10:02:35.233Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
