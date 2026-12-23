@@ -54,6 +54,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-13 HYPER-22 T060 T063 T093 T090: 계정·기기·기억의 웹 경로 → 로그인 중계 화면은 메모리에서 폴링하고 저널에 쓰지 않는다 (alt: 이벤트 스트림). 기기 목록·해제는 관리자가 요청받아 실행하는 CLI로 두고 웹에는 페어링 코드 발급만 더한다 (alt: 웹 설정 화면에서 해제). 기억의 from은 그 턴을 연 로비 메시지의 저널 id이고 소유자가 연 턴 밖에서는 저장하지 않는다. 기억 한 건은 제목 120자·본문 8KB. 새 버전 확인은 6시간마다
 - 261223 decided T053 T066 T073: 태스크 구성 → 계약 이름을 먼저 고정하는 T053 하나를 두고 나머지가 이름만 가져다 쓴다 (alt: 태스크마다 계약 추가). 탐색 6개(T054 T055 T066 T067 T076 T081)의 기록은 docs/design-notes.md에 둔다 (alt: spec/ 아래 문서). run은 전부 claude이고 sonnet@medium·sonnet@high·opus@medium, 권한 경계인 T066·T073만 opus@high (alt: 도구를 섞는다)
 - 261223 decided HYPER-22 HYPER-4 T093 T070: 허용된 권한 요청을 처리하는 로비 턴에서 기억·절차를 저장하나 → 저장하지 않는다. 그 턴은 프로젝트가 쓴 글로 서버가 시작해서 HYPER-22의 소유자가 시작한 턴으로 보지 않았다. 소유자 메시지와 소유자 화면의 버튼으로 시작한 턴에서만 저장한다 (alt: 허용도 소유자의 행위로 보고 그 턴에서도 저장)
+- 261223 decided ARCH-18 HYPER-7 T056 T057 T065 T073: 프로젝트 사용자의 Git 호스트 로그인 방법 → 첫 실행이 gh 로그인을 프로젝트 사용자로 실행하고(터미널을 넘기며 서버에 브라우저가 필요 없는 형태) 건너뛸 수 있다. 건너뛴 뒤에는 gusta hyper doctor의 git-auth 줄이 프로젝트 사용자로 로그인하는 명령을 보여 준다 (alt: 웹 클라이언트에 Git 호스트 로그인 중계 화면을 더한다). 준비 판정은 프로젝트 사용자로 실행한 gh auth status 성공 또는 그 사용자의 SSH 공개 키. 이런 일회성 명령은 T057의 asProjectUser로 실행한다
 
 ## log
 - 261223 gusta-create-task ARCH r9..r10 HYPER r4..r5: T052-T100 aligned, base ARCH@10 HYPER@5, plan b095c78
