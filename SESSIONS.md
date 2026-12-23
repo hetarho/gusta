@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:54Z | T113 | gusta-session-start-firstuse-c114bc76 | e7540fed1f12 | 8852de900c35ece16d23e6be |
+| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:58Z | - | gusta-session-start-firstuse-c114bc76 | 8bc019b15a36 | 8852de900c35ece16d23e6be |
 | lobbynew | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:47Z | 2026-12-23T08:58Z | - | gusta-session-start-lobbynew-99059864 | 574ad27635d5 | 3a3aff6a075e917bff6e9e0f |
 
 ## inbox
@@ -129,8 +129,10 @@ gusta-kind: sessions
 | T104 | firstuse | gusta-session-start-firstuse-c114bc76 | cbf488cfacea | 2026-12-23T08:48Z |
 | T105 | firstuse | gusta-session-start-firstuse-c114bc76 | 3a365e2269a6 | 2026-12-23T08:52Z |
 | T111 | firstuse | gusta-session-start-firstuse-c114bc76 | aeae7d3e9327 | 2026-12-23T08:53Z |
+| T113 | firstuse | gusta-session-start-firstuse-c114bc76 | 8bc019b15a36 | 2026-12-23T08:58Z |
 
 ## log
+- 261223 T113 done
 - 261223 gusta-create-task HYPER r8: T115 (dep T113) T116 (dep T115 T109 T112 T114) T117 (dep T109 T110 T114); HYPER-25 open and parked
 - 261223 warning: HYPER r8 changed HYPER-15, cited by todo tasks T107 T110 T114 of run firstuse: a positive tone was added and their size-token scope is unchanged; their base stays HYPER@7 for the freshness check
 - 261223 gusta-update-ssot HYPER r8: HYPER-3✎ HYPER-15✎ HYPER-24+ HYPER-25+ HYPER-26+ (request lobbynew; the one-session sentence the request placed in HYPER-2 is in HYPER-3)
@@ -150,4 +152,3 @@ gusta-kind: sessions
 - 261223 ARCH r14: wording follows the run's decisions (shared sign-in only, project folder ownership, sign-in sharing floor)
 - 261223 T073 integrated
 - 261223 T096 integrated
-- 261223 T075 integrated
