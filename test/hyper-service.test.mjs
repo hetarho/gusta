@@ -6,9 +6,9 @@ import { inspect } from '../src/hyper-doctor.mjs'
 function fixture() {
   let output = '', file = '', active = false, clock = 0
   const calls = []
-  const deps = { root: '/work space', home: '/home/test', platform: 'linux', env: { PATH: '/bin:/home/test/my bin', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
+  const deps = { root: '/work space', home: '/home/test', platform: 'linux', uid: 990, env: { PATH: '/bin:/home/test/my bin', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
-    call: async (cmd, args) => { calls.push([cmd, ...args]); if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
+    call: async (cmd, args) => { calls.push([cmd, ...args]); if (cmd === 'getent') return { code: 0, stdout: 'gusta:x:990:990::/home/gusta:/bin/bash\n', stderr: '' }; if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
     fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
     callLocal: async route => { assert.equal(route, '/local/devices'); if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
   return { deps, calls, output: () => output, file: () => file }
@@ -59,6 +59,35 @@ test('a server without a preview base passes the start check', async () => {
   await serviceCLI('start', [], { ...f.deps, inspect: ({ deps }) => inspect({ deps: { ...probes, ...deps } }) })
   assert.equal(f.calls.filter(call => call.includes('--now')).length, 1)
   assert.match(f.output(), /Control: /)
+})
+
+test('root and other users hand the command to the service user', async () => {
+  const before = process.exitCode
+  try {
+    for (const [uid, program] of [[0, 'runuser'], [1000, 'sudo']]) for (const command of ['start', 'stop', 'status']) {
+      const f = fixture(), handed = []
+      process.exitCode = 0
+      await serviceCLI(command, [], { ...f.deps, uid, inTerminal: async (cmd, args, options) => { handed.push([cmd, args, options.cwd]); return 3 } })
+      assert.equal(process.exitCode, 3)
+      const [[cmd, args, cwd]] = handed
+      assert.deepEqual([handed.length, cmd, cwd], [1, program, '/work space'])
+      assert.deepEqual([args[args.indexOf('--') - 1], args.at(-5), args.at(-4), ...args.slice(-2)], ['gusta', 'XDG_RUNTIME_DIR=/run/user/990', process.execPath, 'hyper', command])
+      assert.equal(f.calls.some(call => call[0] === 'systemctl'), false)
+    }
+  } finally { process.exitCode = before }
+})
+
+test('without the service user start points to the first run and stop still works', async () => {
+  const f = fixture(), before = process.exitCode
+  const call = async (cmd, args) => cmd === 'getent' ? { code: 2, stdout: '', stderr: '' } : f.deps.call(cmd, args)
+  try {
+    await serviceCLI('start', [], { ...f.deps, call })
+    assert.match(f.output(), /gusta does not exist\. Run gusta hyper first/)
+    assert.equal(process.exitCode, 1)
+    assert.deepEqual(f.calls, [])
+    await serviceCLI('stop', [], { ...f.deps, call })
+    assert.match(f.output(), /Service stopped/)
+  } finally { process.exitCode = before }
 })
 
 test('foreground server prevents unit creation and newline root is rejected', async () => {
