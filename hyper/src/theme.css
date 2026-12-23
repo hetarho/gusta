@@ -175,8 +175,11 @@
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }
   .lobby-notices { @apply shrink-0 border-b border-edge; }
-  .lobby-notices summary { @apply min-h-(--size-target) cursor-pointer px-3 py-2 text-small; }
-  .notice-list { @apply max-h-[24dvh] overflow-y-auto pb-3; }
+  .lobby-notices summary, .lobby-notices > button { @apply min-h-(--size-target) cursor-pointer px-3 py-2 text-small; }
+  .lobby-notices > button { @apply w-full text-left; }
+  /* The sheet alone limits and scrolls the room notices. The other two lists scroll in their own box. */
+  .room-notices .chat-card { @apply mx-0; }
+  .notice-list { @apply max-h-[50dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply shrink-0 bg-panel; }
   .approval-preview { white-space: pre-wrap; }
