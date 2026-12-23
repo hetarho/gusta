@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T09:22Z | T112 | gusta-session-start-firstuse-c114bc76 | 759a509734f9 | 8852de900c35ece16d23e6be |
+| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T09:22Z | - | gusta-session-start-firstuse-c114bc76 | 759a509734f9 | 8852de900c35ece16d23e6be |
 | lobbynew | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:47Z | 2026-12-23T08:58Z | - | gusta-session-start-lobbynew-99059864 | 574ad27635d5 | 3a3aff6a075e917bff6e9e0f |
 
 ## inbox
@@ -144,8 +144,10 @@ gusta-kind: sessions
 | T114 | firstuse | gusta-session-start-firstuse-c114bc76 | c94c712fbaec | 2026-12-23T09:13Z |
 | T110 | firstuse | gusta-session-start-firstuse-c114bc76 | 80df54d770e8 | 2026-12-23T09:15Z |
 | T117 | firstuse | gusta-session-start-firstuse-c114bc76 | 991e52ebd593 | 2026-12-23T09:18Z |
+| T112 | firstuse | gusta-session-start-firstuse-c114bc76 | 759a509734f9 | 2026-12-23T09:22Z |
 
 ## log
+- 261223 T112 done
 - 261223 T117 done
 - 261223 T110 done
 - 261223 T114 done
@@ -165,4 +167,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot ARCH r16 (ARCH-21✎) HYPER r7 (HYPER-8✎ 10✎ 15✎ 16✎ 19✎ 21✎ 23+); gusta-create-task T104-T114 (firstuse request)
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 sketch hyper-passkey-access discarded by the owner: no document, wireframe or branch was written
-- 261223 gusta-update-ssot HYPER ARCH start
