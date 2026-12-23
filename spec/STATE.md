@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T127 | Let a room take the owner's message while its turn or run works | ARCH HYPER | T126 | doing@261223.hyper4 |
 | T128 | Web client: send while working, Stop beside send, band above the box | ARCH HYPER | T127 | todo |
 | T129 | Editor Chat: send while working and show an unreadable run | ARCH | T126 | todo |
 | T130 | Measure where each tool reports usage for each account | ARCH | - | todo |
@@ -61,6 +60,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T127 T129
+- gusta-implement-task T128
+- gusta-implement-task T129
 - gusta-implement-task T130
 - gusta-implement-task T123 (then T124-T137 in dep order; T130 and T133 are explore tasks)
