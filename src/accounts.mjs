@@ -7,7 +7,7 @@ import { machineFile, savePrivate } from './project-registry.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 
 export const DEFAULT_ACCOUNT = 'default'
-const PROFILE_VARIABLES = new Map([['claude', 'CLAUDE_CONFIG_DIR'], ['codex', 'CODEX_HOME']])
+const PROFILE_VARIABLES = new Map([['claude', 'CLAUDE_CONFIG_DIR'], ['codex', 'CODEX_HOME'], ['agy', null]])
 const LABEL = /^[a-z0-9-]{1,24}$/
 const profileRoot = () => machineFile('account-profiles')
 
@@ -58,6 +58,7 @@ export async function removeAccount(tool, label) {
 export function accountEnvironment(tool, label = DEFAULT_ACCOUNT, env = process.env, entries = accounts()) {
   const child = { ...env }
   for (const variable of PROFILE_VARIABLES.values()) {
+    if (!variable) continue
     const value = child[variable]
     if (label !== DEFAULT_ACCOUNT) {
       delete child[variable]
@@ -70,14 +71,28 @@ export function accountEnvironment(tool, label = DEFAULT_ACCOUNT, env = process.
   if (label !== DEFAULT_ACCOUNT) {
     const entry = entries.find(item => item.tool === tool && item.label === label)
     const variable = PROFILE_VARIABLES.get(tool)
-    if (!entry || !variable) throw new SkillPackageError(`Account is not registered: ${tool}/${label}`)
-    child[variable] = entry.dir
+    if (!entry || !PROFILE_VARIABLES.has(tool)) throw new SkillPackageError(`Account is not registered: ${tool}/${label}`)
+    if (variable) child[variable] = entry.dir
+    if (tool === 'agy') child.AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
+    for (const key of tool === 'claude' ? ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'] : tool === 'codex' ? ['CODEX_ACCESS_TOKEN', 'CODEX_API_KEY'] : []) delete child[key]
   }
   return child
 }
 
+export function accountArguments(tool, label = DEFAULT_ACCOUNT, entries = accounts()) {
+  if (tool !== 'agy' || label === DEFAULT_ACCOUNT) return []
+  const entry = entries.find(item => item.tool === tool && item.label === label)
+  if (!entry) throw new SkillPackageError(`Account is not registered: ${tool}/${label}`)
+  return [`--gemini_dir=${entry.dir}`]
+}
+
 export function accountSignInCommand({ tool, dir }, platform = process.platform) {
   const variable = PROFILE_VARIABLES.get(tool)
+  if (tool === 'agy') {
+    const quoted = dir.replaceAll("'", "'\\''")
+    if (platform === 'win32') return `$env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'; agy --gemini_dir='${dir.replaceAll("'", "''")}' login --no-browser`
+    return `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy --gemini_dir='${quoted}' login --no-browser`
+  }
   const args = tool === 'claude' ? 'auth login' : 'login'
   if (platform === 'win32') return `$env:${variable} = '${dir.replaceAll("'", "''")}'; ${tool} ${args}`
   return `${variable}='${dir.replaceAll("'", "'\\''")}' ${tool} ${args}`

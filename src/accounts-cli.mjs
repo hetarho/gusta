@@ -1,9 +1,9 @@
 import { accounts, accountSignInCommand, addAccount, DEFAULT_ACCOUNT, removeAccount } from './accounts.mjs'
-import { accountSignIn } from './agent-catalog.mjs'
+import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 
-export async function accountsCLI(args, { write = text => process.stdout.write(text), probe = accountSignIn } = {}) {
+export async function accountsCLI(args, { write = text => process.stdout.write(text), probe = accountSignIn, identity = accountIdentity } = {}) {
   const [action, tool, label] = args
   if (action === 'list' && args.length === 1) {
     const entries = accounts()
@@ -11,8 +11,8 @@ export async function accountsCLI(args, { write = text => process.stdout.write(t
       { tool, label: DEFAULT_ACCOUNT }, ...entries.filter(entry => entry.tool === tool),
     ])
     const lines = await Promise.all(rows.map(async ({ tool, label }) => {
-      const signedIn = await probe(tool, label, { entries })
-      return [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown'].join('\t')
+      const [signedIn, identifier] = await Promise.all([probe(tool, label, { entries }), identity(tool, label, { entries })])
+      return [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? ''].join('\t')
     }))
     write(lines.join('\n') + '\n')
     return

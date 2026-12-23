@@ -1,4 +1,4 @@
-import { accounts } from './accounts.mjs'
+import { accounts, accountArguments } from './accounts.mjs'
 import { readFile, writeFile, readdir, mkdir, mkdtemp, rm, access, realpath } from 'node:fs/promises'
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
@@ -890,7 +890,7 @@ async function probeWorker(context, options, routing = {}) {
     // Same optional flags (MCP isolation included) as the workers it stands in for.
     if (provider === 'claude') args.push(...claudeOptionalFlags(await providerFlags(provider, { env }), { headlessMcp: options.headlessMcp }))
     const output = await new Promise((resolve, reject) => {
-      const child = spawn(provider, args, { cwd: probeRoot, env, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] })
+      const child = spawn(provider, [...accountArguments(provider, route?.account), ...args], { cwd: probeRoot, env, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] })
       let stdout = '', stderr = '', timedOut = false, forced
       const kill = (signal) => { try { process.platform === 'win32' ? child.kill(signal) : process.kill(-child.pid, signal) } catch {} }
       const stop = () => { kill('SIGTERM'); forced ??= setTimeout(() => kill('SIGKILL'), 2000) }

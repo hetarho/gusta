@@ -14,6 +14,7 @@ test('accounts endpoint projects the public fields and leaves missing usage unkn
     clock: () => now,
     services: { projects: { list: async () => [{ root: '/project' }] } },
     deps: {
+      accountIdentity: async tool => tool === 'claude' ? 'person@example.test' : null,
       limitsRuntime: async () => '/runtime',
       readLimits: async () => ({ usage: { 'claude/team': { percent: 23, at: new Date(now).toISOString() } } }),
       agentCatalog: async () => ({ tools: [
@@ -25,8 +26,8 @@ test('accounts endpoint projects the public fields and leaves missing usage unkn
   const [route] = routes(context, create(context))
   assert.deepEqual([route.method, route.path], ['GET', '/api/accounts'])
   assert.deepEqual(await route.handler(), [
-    { tool: 'claude', label: 'team', loggedIn: true, usage: 23 },
-    { tool: 'codex', label: 'default', loggedIn: null, usage: null },
+    { tool: 'claude', label: 'team', loggedIn: true, identifier: 'person@example.test', usage: 23 },
+    { tool: 'codex', label: 'default', loggedIn: null, identifier: null, usage: null },
   ])
 })
 
