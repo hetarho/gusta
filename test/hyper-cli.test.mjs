@@ -59,8 +59,8 @@ test('each command reaches the export the table names with its name and argument
 
 test('local commands re-run as the service user from any other account', async () => {
   const before = process.exitCode
-  const answers = { 'getent passwd gusta': 'gusta:x:990:990::/home/gusta:/bin/bash\n', 'cat /etc/gusta-hyper/gusta': '990\n', 'cat /opt/gusta-hyper/version': 'one\n' }
-  const call = async (command, args) => { if (command === 'find' || (command === 'stat' && !args.at(-1).endsWith('-work'))) return { code: 0, stdout: command === 'stat' ? '0 41ed\n' : '', stderr: '' }; const stdout = answers[[command, ...args].join(' ')]; return { code: stdout ? 0 : 1, stdout: stdout ?? '', stderr: '' } }
+  const answers = { 'getent passwd gusta-work': 'gusta-work:x:991:991::/home/gusta-work:/bin/bash\n', 'cat /etc/gusta-hyper/gusta-work': '991\n', 'id -Gn gusta-work': 'gusta-work\n', 'getent passwd gusta': 'gusta:x:990:990::/home/gusta:/bin/bash\n', 'cat /etc/gusta-hyper/gusta': '990\n', 'cat /opt/gusta-hyper/version': 'one\n' }
+  const call = async (command, args) => { if (command === 'find' || command === 'stat') return { code: 0, stdout: command === 'stat' ? '0 41ed\n' : '', stderr: '' }; const stdout = answers[[command, ...args].join(' ')]; return { code: stdout ? 0 : 1, stdout: stdout ?? '', stderr: '' } }
   const load = async () => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : () => 'direct' })
   const typed = async (command, serviceUser, { rest = ['x', '--json'], env = {} } = {}) => {
     const handed = []
@@ -90,9 +90,10 @@ test('local commands re-run as the service user from any other account', async (
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('serve', { uid }), /administrator rights/)
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, { rest: ['start'] }), /project's room|프로젝트 방/)
     const token = { rest: ['start'], env: { GUSTA_HYPER_PROJECT_TOKEN: 'x' } }
-    for (const uid of [0, 990]) await assert.rejects(typed('preview', { uid }, token), /project's room|프로젝트 방/)
+    // Anyone can set a token: it is the account that counts.
+    for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, token), /project's room|프로젝트 방/)
     assert.deepEqual(await typed('preview', { uid: 991 }, token), direct)
-    for (const step of ['list', 'stop']) assert.deepEqual((await typed('preview', { uid: 1000 }, { rest: [step] })).handed[0][1].slice(-3), ['hyper', 'preview', step])
+    for (const step of ['list', 'stop']) for (const uid of [0, 1000]) assert.deepEqual((await typed('preview', { uid }, { ...token, rest: [step] })).handed[0][1].slice(-3), ['hyper', 'preview', step])
     assert.deepEqual(await typed('preview', noUser, { rest: ['start'] }), direct)
   } finally { process.exitCode = before }
 })

@@ -58,6 +58,19 @@ test('startJoin runs the join once without a key and returns the link', async ()
   for (let time = 0; time < 2; time++) assert.deepEqual(await startJoin({ ...fromStatus, uid: 0 }), { state: 'needs-approval', link })
   assert.equal(fromStatus.commands.filter(line => line.includes(' up ')).length, 1)
 
+  // No link anywhere: the join is still under way, so only the status is read.
+  for (const answer of [ok(), bad('timeout waiting for Tailscale service to enter a Running state')]) {
+    const silent = runner(state('NeedsLogin'), answer, state('Starting'))
+    for (let time = 0; time < 2; time++) assert.equal((await startJoin({ ...silent, uid: 0 })).backend, 'Starting')
+    assert.deepEqual(silent.commands, [status, 'tailscale up --timeout=10s', status, status])
+  }
+  const together = runner(state('NeedsLogin'), printed, state('NeedsLogin'))
+  assert.deepEqual(await Promise.all([startJoin({ ...together, uid: 0 }), startJoin({ ...together, uid: 0 })]), Array(2).fill({ state: 'needs-approval', link }))
+  assert.equal(together.commands.filter(line => line.includes(' up ')).length, 1)
+  const refused = runner(state('NeedsLogin'), bad('sudo: a password is required'), state('NeedsLogin'), state('NeedsLogin'), printed, state('NeedsLogin'))
+  assert.equal((await startJoin({ ...refused, uid: 1000 })).state, 'failed')
+  assert.equal((await startJoin({ ...refused, uid: 1000 })).link, link)
+
   const stopped = runner(state('Stopped'), ok(), joined)
   assert.equal((await startJoin({ ...stopped, uid: 1000 })).state, 'joined')
   assert.deepEqual(stopped.commands, [status, up, status])

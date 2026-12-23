@@ -67,29 +67,37 @@ export async function networkStatus({ call = run } = {}) {
   return { state: 'stopped', backend, message: `Private network client state: ${backend ?? 'unknown'}` }
 }
 
-// The link of a waiting join, kept per runner while the client's status does not carry it: pass the same `call` again.
-const joinLinks = new WeakMap()
+// The join of each runner: {started, link, pending}. Pass the same `call` again to keep one join. The client's status
+// does not always carry the link, or say that a join is under way.
+const joins = new WeakMap()
 
-function remember(call, result) {
-  if (result.link) joinLinks.set(call, result.link)
-  else if (result.state !== 'failed') joinLinks.delete(call)
-  return result
+// Starts the join unless the machine has joined, or a join is under way: then it only reads the status.
+// Calls at the same time share one answer. Only a failed start, Stopped or the end of a membership allows another start.
+export async function startJoin({ call = run, uid = process.getuid?.() } = {}) {
+  const join = joins.get(call) ?? {}
+  joins.set(call, join)
+  join.pending ??= joinOnce(join, { call, uid }).finally(() => { join.pending = undefined })
+  return join.pending
 }
 
-// Starts the join unless the machine has joined or a link already waits for the owner.
-export async function startJoin({ call = run, uid = process.getuid?.() } = {}) {
+async function joinOnce(join, { call, uid }) {
+  const waiting = (link, result = { state: 'needs-approval', link }) => { Object.assign(join, { started: true, link }); return result }
   const before = await networkStatus({ call })
-  if (['absent', 'failed', 'joined'].includes(before.state) || before.link) {
-    return remember(call, before)
-  }
-  // The client passes through other states while the join waits; only Stopped means that someone ended it.
-  if (before.backend !== 'Stopped' && joinLinks.has(call)) return { state: 'needs-approval', link: joinLinks.get(call) }
+  if (before.state === 'failed') return before
+  if (before.link) return waiting(before.link, before)
+  if (['absent', 'joined'].includes(before.state) || before.backend === 'Stopped') Object.assign(join, { started: false, link: undefined })
+  if (['absent', 'joined'].includes(before.state)) return before
+  if (join.started) return join.link ? waiting(join.link) : before
   const up = await ask(call, tailscale.join, { sudo: uid !== 0 })
   const after = await networkStatus({ call })
-  if (after.state === 'joined' || after.link) return remember(call, after)
+  if (after.state === 'joined') return after
+  if (after.link) return waiting(after.link, after)
   const link = `${up.stderr}\n${up.stdout}`.match(tailscale.joinLink)?.[1]
-  if (link) return remember(call, { state: 'needs-approval', link })
-  return up.code === 0 ? after : failed(said(up))
+  if (link) return waiting(link)
+  // The client gives up waiting with an error while the join goes on.
+  if (up.code !== 0 && after.backend !== 'Starting') return failed(said(up))
+  join.started = true
+  return after
 }
 
 const isPort = value => Number.isInteger(value) && value > 0 && value <= 65535

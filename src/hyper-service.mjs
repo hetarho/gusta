@@ -4,7 +4,7 @@ import path from 'node:path'
 import { inspect } from './hyper-doctor.mjs'
 import { serverFile } from './hyper-contract.mjs'
 import { callLocal } from './hyper-cli.mjs'
-import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, sharedRights } from './hyper-users.mjs'
+import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './hyper-users.mjs'
 
 export const SERVICE = { readyMs: 15000 }
 const unit = 'gusta-hyper.service'
@@ -41,12 +41,12 @@ export async function serviceCLI(command, args = [], deps = {}) {
         return
       } catch { /* stale server file */ }
     }
-    const shared = await sharedRights({ call, uid: deps.uid, platform: deps.platform, load: deps.load })
-    if (shared) return fail(shared)
+    const refused = await serveRefusal({ call, uid: deps.uid, platform: deps.platform, load: deps.load })
+    if (refused) return fail(refused)
     if (!await runtimeVersion({ call })) return fail(NO_COPY)
     if (/[\r\n]/.test(root)) return fail('The root folder cannot contain a newline.')
     // The caller's PATH may name folders that project work can write to, so the check and the unit use a fixed one.
-    const home = deps.home ?? homedir(), PATH = servicePath(home)
+    const home = deps.home ?? homedir(), PATH = await servicePath({ uid: deps.uid ?? process.getuid(), home }, { call })
     const rows = await (deps.inspect ?? inspect)({ env: { ...env, PATH }, deps: { root } })
     const missing = rows.filter(row => row.status === 'missing')
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))

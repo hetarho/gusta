@@ -7,9 +7,15 @@ import * as users from '../src/hyper-users.mjs'
 function fixture() {
   let output = '', file = '', active = false, clock = 0
   const calls = []
-  const deps = { root: '/work space', home: '/home/test', platform: 'linux', uid: 990, load: async () => ({}), env: { PATH: '/bin:/home/test/my bin', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
+  const deps = { root: '/work space', home: '/home/test', platform: 'linux', uid: 990, load: async () => ({ projectLauncher() {} }), env: { PATH: '/bin:/home/test/my bin', XDG_STATE_HOME: '/state path', XDG_CONFIG_HOME: '/config%path' },
     inspect: async () => [], output: text => { output += text }, now: () => clock, sleep: async ms => { clock += ms },
-    call: async (cmd, args) => { calls.push([cmd, ...args]); if (cmd === 'getent') return { code: 0, stdout: 'gusta:x:990:990::/home/gusta:/bin/bash\n', stderr: '' }; if (cmd === 'stat') return { code: 0, stdout: '0 41ed\n', stderr: '' }; if (cmd === 'cat') return { code: 0, stdout: args[0].endsWith('/version') ? 'one\n' : '990\n', stderr: '' }; if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
+    call: async (cmd, args) => { calls.push([cmd, ...args]); const last = args.at(-1), ok = stdout => ({ code: 0, stdout, stderr: '' })
+      if (cmd === 'getent') return ok(last === 'gusta' ? 'gusta:x:990:990::/home/gusta:/bin/bash' : 'gusta-work:x:991:991::/home/gusta-work:/bin/bash')
+      if (cmd === 'stat') return ok(args[1].endsWith('%n') ? args.slice(2).map(file => `${file === '/home/test' ? 990 : 0} 41ed ${file}`).join('\n') : '0 41ed')
+      if (cmd === 'cat') return ok(last.endsWith('/version') ? 'one' : last.endsWith('-work') ? '991' : '990')
+      if (cmd === 'id') return ok('gusta-work')
+      if (cmd === 'sudo') return ok('991')
+      if (args.includes('is-active')) return { code: active ? 0 : 1, stdout: active ? 'active' : 'inactive' }; if (args.includes('--now')) active = true; if (args.includes('stop')) active = false; return { code: 0, stdout: '', stderr: '' } },
     fs: { mkdir: async () => {}, writeFile: async (_path, text) => { file = text }, readFile: async () => JSON.stringify({ control: { host: '127.0.0.1', port: 4600 } }) },
     callLocal: async route => { assert.equal(route, '/local/devices'); if (!active) throw Error('not running'); return route === '/local/devices' ? { devices: [{}, {}] } : {} } }
   return { deps, calls, output: () => output, file: () => file }

@@ -4,8 +4,8 @@ import { isIP } from 'node:net'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
-import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, PROJECT_ENV, loadModule, serverFile } from './hyper-contract.mjs'
-import { handToServiceUser, inspectUsers, sharedRights } from './hyper-users.mjs'
+import { HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
+import { handToServiceUser, inspectUsers, serveRefusal } from './hyper-users.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const HELP_EN = `gusta hyper — one always-on server for all your projects, used from your phone
@@ -65,15 +65,14 @@ const LOCAL_COMMANDS = {
 
 // How `gusta hyper preview` runs on this account: {refused: message}, {handOver: true} to the service user,
 // {ownServer: true} as the service user, or {} as usual.
-// Starting one runs the project's code, so root and the service user never do, whatever the environment claims (ARCH-18).
-async function previewRoute(step, { t, env, call, uid = process.getuid?.(), platform = process.platform }) {
-  if (platform !== 'linux') return {}
-  const { service } = await inspectUsers({ call }), token = env[PROJECT_ENV.token]
-  if (step === 'start') return uid === 0 || (service && (uid === service.uid || !token))
-    ? { refused: t('A preview runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.', '미리보기는 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.') } : {}
-  if (!service || !['list', 'stop'].includes(step)) return {}
-  if (uid === service.uid) return { ownServer: true }
-  return token ? {} : { handOver: true }
+// Starting one runs the project's code, so root and the service user never do (ARCH-18).
+// Who runs this counts, not what the environment holds: anyone can set a project token there.
+async function previewRoute(step, { t, call, uid = process.getuid?.(), platform = process.platform }) {
+  if (platform !== 'linux' || !['start', 'list', 'stop'].includes(step)) return {}
+  const { service, project } = await inspectUsers({ call })
+  if (step === 'start' ? uid !== 0 && (!service || uid === project?.uid) : !service || uid === project?.uid) return {}
+  if (step === 'start') return { refused: t('A preview runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.', '미리보기는 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.') }
+  return uid === service.uid ? { ownServer: true } : { handOver: true }
 }
 
 // The main checkout of the project that holds `folder`, read without Git: Git would run what a project's configuration
@@ -127,10 +126,10 @@ export async function hyperCLI(args, deps = {}) {
     const known = Object.keys(HYPER_COMMANDS).join(', ')
     throw new SkillPackageError(t(`Unknown command: gusta hyper ${command}. Use one of: ${known}`, `알 수 없는 명령입니다: gusta hyper ${command}. 사용할 수 있는 명령: ${known}`))
   }
-  const preview = command === 'preview' ? await previewRoute(rest[0], { t, env: deps.env ?? process.env, ...deps.serviceUser }) : {}
+  const preview = command === 'preview' ? await previewRoute(rest[0], { t, ...deps.serviceUser }) : {}
   const handOver = Object.hasOwn(LOCAL_COMMANDS, command) ? LOCAL_COMMANDS[command] : preview.handOver && {}
   if (handOver && await handToServiceUser(args, { ...handOver, ...deps.serviceUser })) return
-  const refused = command === 'serve' ? await sharedRights(deps.serviceUser) : preview.refused
+  const refused = command === 'serve' ? await serveRefusal(deps.serviceUser) : preview.refused
   if (refused) throw new SkillPackageError(refused)
   if (preview.ownServer) return serverPreviews(rest, { t, ...deps })
   return runModule(`gusta hyper ${command}`, HYPER_COMMANDS[command], [command, rest, deps], deps.load)
