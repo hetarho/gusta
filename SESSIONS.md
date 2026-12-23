@@ -77,6 +77,7 @@ gusta-kind: sessions
 - 261223 suggest T058: T054 실측: ANTHROPIC_API_KEY·CLAUDE_CODE_OAUTH_TOKEN이 있으면 claude는 프로필의 로그인 대신 그 값을 쓰고 식별자를 보고하지 않는데 accountEnvironment는 라벨 계정에서 두 변수를 지우지 않는다. 라벨 계정의 실행 환경에서 두 변수를 지우기를 추천 (docs/design-notes.md claude note 4)
 - 261223 suggest T058: T101 실측: codex는 CODEX_ACCESS_TOKEN이 있으면 프로필의 로그인을 무시하고, CODEX_API_KEY는 빈 프로필의 codex exec가 그 값을 쓴다. accountEnvironment는 라벨 계정에서 두 변수를 지우지 않는다. 라벨 계정의 실행 환경에서 두 변수를 지우기를 추천 (docs/design-notes.md codex note 4)
 - 261223 decided T084: T084 removeAddition: an addition's file that another entry still lists is kept whole and returned in kept; only files no other entry lists are deleted. Alternatives: per-token ownership in theme.json (worker's recommendation), exclusive file ownership, refusing removal of a sharing addition. Chosen as the smallest rule that never loses another addition's values at alpha.
+- 261223 suggest T058: agy selects a profile by the hidden flag --gemini_dir=<folder>, not a variable: T058 touches also need the agy launchers (src/agent-adapter.mjs, src/agy.mjs cleanup and models), and labeled agy accounts need AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1
 
 ## unlanded
 | id | tag | branch | commit | at |
