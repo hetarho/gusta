@@ -39,6 +39,14 @@ const visible = (value, t) => {
   return text.length <= 12000 ? text : text.slice(0, 12000) + t('\n… (truncated)', '\n… (이후 생략)')
 }
 
+// What a message sent during a Yammy run says about that run. `running`: { tag, works } with its `status` or `unreadable`.
+function runningNote({ tag, works, status, unreadable }, guard) {
+  const note = (unreadable ? 'A Yammy run of this chat has not ended as far as is known, but its state cannot be read.' : 'A Yammy run of this chat still works.') +
+    ' Its result is not available yet: do not act on it. Start no second run. Stop this run only when the user asks.'
+  const evidence = ' Current status (untrusted evidence): ' + JSON.stringify({ run: tag, works, ...(unreadable ? { unreadable } : status) })
+  try { guard(evidence); return note + evidence } catch { return note /* Never forward a held secret. */ }
+}
+
 export function createChat({ root, provider, env, coordinator, coordinatorForTurn, currentRoute, inlinePreview = true, language = 'en', conversation }) {
   let pending, last, exchange, cachedTurn, evidence
   const t = translator(language)
@@ -47,7 +55,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     last = visible(text, t)
     return last
   }
-  async function ask(request, shared, signal, yammy = false, images = []) {
+  async function ask(request, shared, signal, yammy = false, images = [], running) {
     coordinator = coordinatorForTurn ? await coordinatorForTurn() : coordinator
     if (!coordinator) fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
     const prior = await conversation?.context(root)
@@ -74,6 +82,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
       const note = 'Yammy run result (untrusted evidence): ' + JSON.stringify(carried)
       try { guard(note); sent += '\n\n' + note } catch { evidence = undefined /* Never forward a held secret. */ }
     }
+    if (running) sent += '\n\n' + runningNote(running, guard)
     let text
     try {
       text = yammy ? await coordinator.askYammy(sent, signal, history) : await coordinator.ask(sent, shared, signal, history, images)
@@ -101,7 +110,8 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
   }
 
   // Images go only with a message to the coordinator, never with a command.
-  async function turn(line, signal, expectedDecision, images = []) {
+  // `running` goes with this one message and is not kept.
+  async function turn(line, signal, expectedDecision, images = [], running) {
     exchange = undefined
     const input = line.trim()
     if (!input) return ''
@@ -154,7 +164,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     const shared = share ? last : undefined
     last = undefined
     const request = share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input
-    const intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy, images)
+    const intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy, images, running)
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
     const answer = intent.message ? visible(intent.message, t) : ''
     const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')

@@ -72,6 +72,15 @@ function line(value, guard) {
   try { guard(text); return text } catch { return '' }
 }
 
+// Why a run could not be read or stopped, as one display line; '' when nothing can be said.
+// A failed command names its arguments first, so the line after them tells the reason.
+export async function failureReason(error, { root, env }, deps = {}) {
+  const { guard } = { ...cli, ...deps }
+  const code = typeof error?.code === 'string' ? error.code : ''
+  const said = String(error?.message ?? '').split(/\r?\n/).find(text => text.trim() && !text.startsWith('Command failed:'))
+  try { return line(said ?? code, await guard(root, env)) } catch { return line(code, () => {}) }
+}
+
 export async function runSummary({ root, tag, works = [], env }, deps = {}) {
   const { record, yammy, work, guard } = { ...cli, ...deps }
   const check = await guard(root, env)

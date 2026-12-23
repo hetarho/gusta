@@ -803,8 +803,8 @@ const fs = require('node:fs'), path = require('node:path')
 if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
 const prompt = fs.readFileSync(0, 'utf8')
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(prompt) + '\\n')
-if (prompt.includes('User: open a run')) {
-  fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'yammy.json'), JSON.stringify({ tag: 'run01' }))
+if (prompt.includes('User: open a run') || prompt.includes('User: open another run')) {
+  fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'yammy.json'), JSON.stringify({ tag: prompt.includes('User: open a run') ? 'run01' : 'run02' }))
   fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'runs.json'), JSON.stringify({ works: ['sample'] }))
 }
 if (prompt.endsWith('then wait')) setInterval(() => {}, 1000)
@@ -820,8 +820,16 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
   const summary = { choice: 'yammy:run01', saved: [{ title: 'Faster start' }], held: [] }
   const deps = {
     pollMs: 20,
-    runState: async query => { run.queries.push(query); return { working: run.working, ...status } },
-    stopRun: async query => { run.stops.push(query); run.working = false },
+    runState: async query => {
+      run.queries.push(query)
+      if (run.unreadable) throw run.unreadable
+      return { working: run.working, ...status }
+    },
+    stopRun: async query => {
+      run.stops.push(query)
+      if (run.unstoppable) throw run.unstoppable
+      run.working = false
+    },
     runSummary: async () => { run.summaries++; return summary },
   }
   async function open(conversation) {
@@ -842,8 +850,9 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
   return { root, events, run, status, summary, open, until, prompts, runs, ended, release }
 }
 const RESULT = /Yammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/
+const RUNNING = /\n\nA Yammy run of this chat still works\. Its result is not available yet: do not act on it\. Start no second run\. .*Current status \(untrusted evidence\): (\{.*\})$/
 
-test('a run a turn started locks Chat until it ends, then its result reaches the coordinator once', async t => {
+test('a message during a run starts a turn that carries its status, then the result reaches the coordinator once', async t => {
   const { root, events, run, status, summary, open, until, prompts, runs, ended } = await reportingChat(t)
   const session = await open()
   assert.equal(events.find(event => event.type === 'ready').run, true)
@@ -853,27 +862,31 @@ test('a run a turn started locks Chat until it ends, then its result reaches the
   assert.deepEqual(run.queries[0], { root, tag: 'run01', works: ['sample'] })
   assert.doesNotMatch(JSON.stringify(events.filter(event => event.type === 'plan')), /run01|sample/)
 
-  for (const text of ['another request', '/board']) {
-    const from = events.length
-    await session.send(text)
-    assert.deepEqual(events.slice(from), [{ type: 'run', state: 'working', status }])
-  }
+  await session.send('/board')
+  assert.equal((await prompts()).length, 1, 'a local command calls no model')
+  status.step = '#3'
+  await session.send('another request')
+  const [, during] = await prompts()
+  assert.match(during, /User: another request\n\nA Yammy run/)
+  assert.deepEqual(JSON.parse(during.match(RUNNING)[1]), { run: 'run01', works: ['sample'], ...status })
+  assert.doesNotMatch(during, /Yammy run result/)
+  assert.deepEqual(runs().at(-1), { type: 'run', state: 'working', status })
   await session.receive({ type: 'runStatus' })
   assert.deepEqual(events.at(-1), { type: 'run', state: 'working', status })
-  assert.equal((await prompts()).length, 1)
 
   run.working = false
   await until(ended)
   assert.deepEqual(runs().at(-1), { type: 'run', state: 'ended', summary })
   assert.equal(run.summaries, 1)
   await session.send('/board')
-  assert.equal((await prompts()).length, 1, 'no model call while waiting')
+  assert.equal((await prompts()).length, 2, 'no model call while waiting')
   await session.send('what happened?')
   await session.send('and then?')
-  const [, carried, later] = await prompts()
+  const [, , carried, later] = await prompts()
   assert.match(carried, /User: what happened\?\n\nYammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/)
+  assert.doesNotMatch(carried + later, /still works/)
   assert.doesNotMatch(later, /Yammy run result/)
-  assert.deepEqual(saved(events), ['open a run', 'what happened?', 'and then?'])
+  assert.deepEqual(saved(events), ['open a run', 'another request', 'what happened?', 'and then?'])
 
   // A run that had already ended when its turn finished shows its card and is not reported twice.
   await session.send('open a run again')
@@ -882,7 +895,7 @@ test('a run a turn started locks Chat until it ends, then its result reaches the
   assert.doesNotMatch((await prompts()).at(-1), /Yammy run result/)
 })
 
-test('reopening a chat restores its lock, and Stop ends the run and keeps the result for the next message', async t => {
+test('reopening a chat restores its run, and Stop ends the run and keeps the result for the next message', async t => {
   const { events, run, status, open, until, prompts, runs, ended } = await reportingChat(t)
   const first = await open()
   await first.send('open a run')
@@ -894,8 +907,8 @@ test('reopening a chat restores its lock, and Stop ends the run and keeps the re
   const second = await open(conversation)
   await until(() => runs().length)
   assert.deepEqual(runs()[0], { type: 'run', state: 'working', status })
-  await second.send('too early')
-  assert.equal((await prompts()).length, 1)
+  await second.send('how is it going?')
+  assert.match((await prompts())[1], RUNNING)
   await second.receive({ type: 'stopRun' })
   assert.deepEqual(run.stops.map(({ tag, works }) => [tag, works]), [['run01', ['sample']]])
   assert.equal(runs().at(-1).state, 'ended')
@@ -917,7 +930,7 @@ test('reopening a chat restores its lock, and Stop ends the run and keeps the re
   assert.doesNotMatch((await prompts()).at(-1), /Yammy run result/)
 })
 
-test('an interrupt during a Yammy turn stops the run it reported; a failed turn leaves it locked', async t => {
+test('an interrupt during a Yammy turn stops the run it reported; a failed turn leaves it working', async t => {
   const { events, run, open, until, prompts, runs } = await reportingChat(t)
   const session = await open()
   const plain = session.send('think, then wait')
@@ -1013,8 +1026,8 @@ test('waiting messages survive Stop, keep one length limit and take no image or 
   assert.equal((await prompts()).length, 3)
 })
 
-test('a message waiting when its turn starts a run is delivered with the result once the run ends', async t => {
-  const { events, run, open, until, prompts, runs, release } = await reportingChat(t)
+test('a message waiting when its turn starts a run is delivered at the end of that turn with the run status', async t => {
+  const { events, open, until, prompts, runs, release } = await reportingChat(t)
   const session = await open()
   const turn = session.send('open a run until released')
   await until(() => events.some(event => event.type === 'plan'))
@@ -1022,10 +1035,146 @@ test('a message waiting when its turn starts a run is delivered with the result 
   await release()
   await turn
   assert.equal(runs().at(-1).state, 'working')
-  assert.equal((await prompts()).length, 1)
+  assert.equal((await prompts()).length, 2)
+  assert.match((await prompts())[1], /User: and this\n\nA Yammy run/)
+  assert.match((await prompts())[1], RUNNING)
+})
+
+test('the band keeps changing during a turn, and a run that ends in it shows its card and is carried once', async t => {
+  const { events, run, status, summary, open, until, prompts, runs, ended, release } = await reportingChat(t)
+  const session = await open()
+  await session.send('open a run')
+  const turn = session.send('work until released')
+  await until(async () => (await prompts()).length === 2)
+  status.step = '#4'
+  await until(() => runs().at(-1).status?.step === '#4')
+  await session.receive({ type: 'stopRun' })
+  await until(ended)
+  assert.equal(run.stops.length, 1)
+  await release()
+  await turn
+  assert.equal(events.findLast(event => event.type === 'answer').error, false, 'Stop on the band leaves the turn working')
+  await session.send('continue')
+  await session.send('and then?')
+  const [, , carried, later] = await prompts()
+  assert.match(carried, RESULT)
+  assert.doesNotMatch(later, /Yammy run/)
+  assert.deepEqual(runs().filter(event => event.state === 'ended'), [{ type: 'run', state: 'ended', summary }])
+})
+
+test('a second run reported during a run does not replace it, unless the first one was closed in that turn', async t => {
+  const { events, run, open, until, prompts, runs, release } = await reportingChat(t)
+  const session = await open()
+  const notices = () => events.filter(event => event.type === 'notice').map(event => event.text)
+  await session.send('open a run')
+  await session.send('open another run')
+  assert.equal(notices().length, 1)
+  assert.match(notices()[0], /still follows the Yammy run run01\. The new run run02/)
+  run.queries.length = 0
+  await session.receive({ type: 'runStatus' })
+  assert.deepEqual([...new Set(run.queries.map(query => query.tag))], ['run01'])
+  const conversation = events.find(event => event.type === 'ready').conversation
+  session.dispose()
+
+  // The stored run is the first one too.
+  events.length = run.queries.length = 0
+  const again = await open(conversation)
+  await until(() => runs().length)
+  assert.equal(run.queries[0].tag, 'run01')
+  // The same run reported again is not a second one.
+  await again.send('open a run')
+  assert.equal(notices().length, 0)
+
+  const count = (await prompts()).length
+  const turn = again.send('open another run until released')
+  await until(async () => (await prompts()).length > count)
   run.working = false
-  await until(() => events.filter(event => event.type === 'answer').length === 2)
-  assert.match((await prompts())[1], /User: and this\n\nYammy run result/)
+  await until(() => runs().some(event => event.state === 'ended'))
+  run.working = true
+  await release()
+  await turn
+  assert.equal(notices().length, 0)
+  assert.equal(runs().at(-1).state, 'working')
+  assert.equal(run.queries.at(-1).tag, 'run02')
+})
+
+test('an unreadable run gives its reason, keeps being read and can be closed without stopping it', async t => {
+  const { events, run, status, open, until, prompts, runs } = await reportingChat(t)
+  const session = await open()
+  const conversation = events.find(event => event.type === 'ready').conversation
+  await session.send('open a run')
+  await session.receive({ type: 'dismissRun' })
+  assert.equal(runs().at(-1).state, 'working', 'a readable run is not closed')
+
+  run.unreadable = Object.assign(new Error("EACCES: permission denied, open '/home/service/.local/state/run01.json'\n    at open (/home/service/app.mjs)"), { code: 'EACCES' })
+  await until(() => runs().at(-1).unreadable)
+  assert.deepEqual(runs().at(-1), { type: 'run', state: 'working', unreadable: { reason: "EACCES: permission denied, open '…'" } })
+  await session.send('what is wrong?')
+  assert.match((await prompts()).at(-1), /its state cannot be read\. Its result is not available yet: .*Start no second run\..*"unreadable":\{"reason":"EACCES/)
+  run.unreadable = null
+  await until(() => runs().at(-1).status)
+  assert.deepEqual(runs().at(-1), { type: 'run', state: 'working', status })
+
+  run.unreadable = new Error('x'.repeat(500))
+  await until(() => runs().at(-1).unreadable)
+  assert.equal(runs().at(-1).unreadable.reason.length, 200)
+  await session.receive({ type: 'dismissRun' })
+  assert.deepEqual(runs().at(-1), { type: 'run', state: 'dismissed' })
+  assert.equal(run.stops.length, 0)
+  await delay(60)
+  const { length } = run.queries
+  await delay(100)
+  assert.equal(run.queries.length, length, 'polling stopped')
+  await session.send('go on')
+  assert.doesNotMatch((await prompts()).at(-1), /Yammy run/)
+  session.dispose()
+
+  events.length = 0
+  await open(conversation)
+  await delay(60)
+  assert.deepEqual([runs().length, run.queries.length], [0, length])
+})
+
+test('a failed Stop gives its reason and lets the owner close the run', async t => {
+  const { events, run, status, open, prompts, runs } = await reportingChat(t)
+  const session = await open()
+  const notice = () => events.findLast(event => event.type === 'notice').text
+  await session.send('open a run')
+  run.unstoppable = new Error('Command failed: git -C /home/service/app rev-parse\nfatal: cannot lock ref')
+  await session.receive({ type: 'stopRun' })
+  assert.equal(notice(), 'Could not stop the Yammy run: fatal: cannot lock ref')
+  assert.deepEqual(runs().at(-1), { type: 'run', state: 'working', status, stopFailed: true })
+  run.unstoppable = new Error('')
+  await session.receive({ type: 'stopRun' })
+  assert.equal(notice(), 'Could not stop the Yammy run. Try Stop again.')
+  await session.receive({ type: 'dismissRun' })
+  assert.deepEqual(runs().at(-1), { type: 'run', state: 'dismissed' })
+  assert.equal(run.stops.length, 2)
+  await session.send('go on')
+  assert.doesNotMatch((await prompts()).at(-1), /Yammy run/)
+})
+
+test('a proposal made during a run can be cancelled but not approved until the run ends', async t => {
+  const { root, events, run, open, runs, until, ended } = await reportingChat(t)
+  await runningPlan(t, { targetRoot: root, temporary: path.join(root, '..') }, 'sample-plan')
+  const session = await open()
+  await session.send('open a run')
+  await session.send('/stop sample-plan')
+  const { approval } = events.findLast(event => event.type === 'answer')
+  assert.equal(approval.action, 'stop')
+  const from = events.length
+  await session.receive({ type: 'decision', id: approval.id, approve: true })
+  assert.deepEqual(events.slice(from).filter(event => event.type !== 'run').map(event => event.type), ['notice'])
+  await session.receive({ type: 'decision', id: approval.id, approve: false })
+  assert.equal(events.findLast(event => event.type === 'answer').approval, null)
+  assert.equal(runs().at(-1).state, 'working')
+
+  await session.send('/stop sample-plan')
+  const next = events.findLast(event => event.type === 'answer').approval
+  run.working = false
+  await until(ended)
+  await session.receive({ type: 'decision', id: next.id, approve: true })
+  assert.deepEqual(events.findLast(event => event.type === 'answer').completed, { action: 'stop', work: 'sample-plan' })
 })
 
 test('a chosen coordinator outside the worker policy uses another account after a provider limit', async t => {

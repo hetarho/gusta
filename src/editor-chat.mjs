@@ -17,7 +17,7 @@ import { translator } from './ui-language.mjs'
 import { openConversation } from './conversations.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { inspectProviders } from './work-providers.mjs'
-import { runState, stopRun, runSummary, RUN_POLL_MS } from './chat-yammy.mjs'
+import { runState, stopRun, runSummary, failureReason, RUN_POLL_MS } from './chat-yammy.mjs'
 
 export const editorProviders = AGENT_TOOLS
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
@@ -79,7 +79,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'progress', text: plain(text).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(root, requested)
-  // The Yammy run this chat started. While it works, Chat takes no message (ARCH-13).
+  // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).
   const yammy = { runState, stopRun, runSummary, pollMs: RUN_POLL_MS, ...deps }
   let run = null, reported = null, interrupted = false, timer, runQueue = Promise.resolve()
   const locked = () => run?.state === 'working'
@@ -87,9 +87,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const onPlan = ({ yammy: started, ...snapshot }) => {
     if (!active || active.signal.aborted) return
     // Keep the run as soon as it is known: Chat may close before the turn ends.
+    // During another run, the end of the turn decides which one is kept.
     if (started && JSON.stringify(started) !== JSON.stringify(reported)) {
       reported = started
-      inOrder(() => conversation.runs(conversation.id, started))
+      if (!locked()) inOrder(() => conversation.runs(conversation.id, started))
     }
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
@@ -101,8 +102,12 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, waiting: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...initial })
+  // Frames: `run` { state: 'working', status } or, when it cannot be read, { state: 'working', unreadable: { reason } },
+  // both with `stopFailed: true` after a failed Stop. Then { state: 'ended', summary } or, closed by the owner, { state: 'dismissed' }.
   function runEvent() {
-    if (run) send({ type: 'run', state: run.state, ...(locked() ? { status: run.status ?? null } : { summary: run.summary }) })
+    if (!run) return
+    const { state, status = null, unreadable, stopFailed, summary } = run
+    send({ type: 'run', state, ...(locked() ? { ...(unreadable ? { unreadable } : { status }), ...(stopFailed ? { stopFailed } : {}) } : { summary }) })
   }
   // Reads a working run once and says whether it changed. `seen`: the coordinator finished its
   // turn knowing the run had ended, so the result is not carried to it again.
@@ -110,14 +115,21 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const current = run
     if (current?.state !== 'working') return false
     const { tag, works } = current
-    const { working, ...status } = await yammy.runState({ root, tag, works })
-    if (run !== current) return false
-    if (working) {
-      const changed = JSON.stringify(status) !== JSON.stringify(current.status)
-      current.status = status
-      return changed
+    const shown = () => JSON.stringify([current.status, current.unreadable])
+    const before = shown()
+    let summary
+    try {
+      const { working, ...status } = await yammy.runState({ root, tag, works })
+      if (working) {
+        current.status = status
+        current.unreadable = undefined
+        return run === current && shown() !== before
+      }
+      summary = await yammy.runSummary({ root, tag, works, env })
+    } catch (error) {
+      current.unreadable = { reason: await failureReason(error, { root, env }) || t('Unknown error', '알 수 없는 오류') }
+      return run === current && shown() !== before
     }
-    const summary = await yammy.runSummary({ root, tag, works, env })
     if (run !== current) return false
     run = { tag, works, state: 'ended', summary }
     if (seen) await conversation.runs(conversation.id, null)
@@ -125,17 +137,48 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     return true
   }
   async function check({ seen = false, always = false } = {}) {
-    try { if (await look(seen) || always) runEvent() }
-    catch { if (always) runEvent() /* Stay locked and read it again. */ }
+    if (await look(seen) || always) runEvent()
     clearTimeout(timer)
-    if (disposed) return
-    if (locked()) timer = setTimeout(() => inOrder(() => check()), yammy.pollMs)
-    // Not awaited: the turn it starts queues behind this check.
-    else deliver().catch(() => {})
+    if (locked() && !disposed) timer = setTimeout(() => inOrder(() => check()), yammy.pollMs)
   }
-  async function stopYammy({ tag, works }) {
-    try { await yammy.stopRun({ root, tag, works }) }
-    catch { send({ type: 'notice', text: t('Could not stop the Yammy run. Try Stop again.', 'Yammy 실행을 중단하지 못했습니다. 다시 중단하세요.') }) }
+  async function stopYammy() {
+    if (!locked()) return
+    const current = run, { tag, works } = current
+    try {
+      await yammy.stopRun({ root, tag, works })
+      current.stopFailed = false
+    } catch (error) {
+      current.stopFailed = true
+      const reason = await failureReason(error, { root, env })
+      send({ type: 'notice', text: reason ? t(`Could not stop the Yammy run: ${reason}`, `Yammy 실행을 중단하지 못했습니다: ${reason}`)
+        : t('Could not stop the Yammy run. Try Stop again.', 'Yammy 실행을 중단하지 못했습니다. 다시 중단하세요.') })
+    }
+  }
+  // Drops a run that cannot be read or stopped from the conversation. It stops nothing, and it does not wait for a read.
+  async function dismissYammy() {
+    if (!locked() || !run.unreadable && !run.stopFailed) return
+    run = null
+    clearTimeout(timer)
+    send({ type: 'run', state: 'dismissed' })
+    await conversation.runs(conversation.id, null)
+  }
+  // The new run this turn reported, or null. `followed`: the run that worked when the turn began. It keeps its
+  // place while it works, and may have been closed in this turn to make room for the new one.
+  async function startedRun(followed) {
+    if (!reported) return null
+    if (locked()) {
+      if (reported.tag === run.tag) {
+        run.works = [...new Set([...run.works, ...reported.works])].slice(-20)
+        const { tag, works } = run
+        inOrder(() => conversation.runs(conversation.id, { tag, works }))
+      }
+      await inOrder(() => check())
+    }
+    if (reported.tag === followed) return null
+    if (!locked()) return reported
+    send({ type: 'notice', text: t(`This chat still follows the Yammy run ${run.tag}. The new run ${reported.tag} is not shown here: ask the coordinator to stop it.`,
+      `이 대화는 실행 중인 Yammy ${run.tag}을(를) 계속 표시합니다. 새 실행 ${reported.tag}은(는) 여기에 표시되지 않으니 조정자에게 중단을 요청하세요.`) })
+    return null
   }
   function interrupt() {
     if (!active) return
@@ -251,7 +294,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   }
   // An open proposal refuses every message, so they wait for its decision too.
   async function deliver() {
-    if (disposed || active || locked() || chat.pending || !waiting.length) return
+    if (disposed || active || chat.pending || !waiting.length) return
     const delivered = waiting
     waiting = []
     await turn(joined(delivered), { delivered })
@@ -274,10 +317,6 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     // A message sent before the waiting ones are delivered keeps its place behind them.
     if (message.type === 'send' && typeof message.text === 'string' && (active || waiting.length && !message.text.trim().startsWith('/'))) return hold(message)
     if (active) return
-    if (locked()) {
-      if (message.type === 'send' || message.type === 'decision') runEvent()
-      return
-    }
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
       return
@@ -285,6 +324,11 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     let line = message.text
     if (message.type === 'decision') {
       if (!approval || message.id !== approval.id || typeof message.approve !== 'boolean') return
+      // An approval could start a second run. A cancelled proposal starts nothing and frees the conversation.
+      if (message.approve && locked()) {
+        send({ type: 'notice', text: t('A Yammy run still works. Approve after it ends, or cancel the proposal.', 'Yammy가 실행 중입니다. 끝난 뒤 승인하거나 제안을 취소하세요.') })
+        return
+      }
       line = message.approve ? '/approve' : '/cancel'
     } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim() && !images.length) return
     const typed = line.trim()
@@ -312,9 +356,15 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const { signal } = active
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     send({ type: 'start', text: line, speaker })
-    let text, setting, failure, error = false
+    let text, setting, failure, started, followed, error = false
     try {
-      text = await chat.turn(line, signal, expectedDecision, images)
+      if (fromCoordinator && locked()) {
+        // The status as of this message. Stop does not wait for a slow read.
+        await Promise.race([inOrder(() => check()), new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))])
+        signal.throwIfAborted()
+      }
+      followed = locked() ? run.tag : null
+      text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
         else await conversation.append({ user: line, answer: text, provider: chat.provider, history: chat.history })
@@ -326,12 +376,12 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       failure = signal.aborted ? null : reason.failure
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
+      started = await startedRun(followed)
       active = null
     }
-    // Lock before anything else can arrive. Without a new run, a message moves past an ended one
+    // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one
     // unless its result still waits for the coordinator.
-    const started = reported
-    const passed = !started && run && !chat.carrying
+    const passed = !started && run?.state === 'ended' && !chat.carrying
     if (started) run = { ...started, state: 'working' }
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
@@ -345,13 +395,13 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       const stop = interrupted
       await inOrder(async () => {
         await conversation.runs(conversation.id, started)
-        if (stop) await stopYammy(started)
+        if (stop) await stopYammy()
         if (!disposed) await check({ seen: !error && !stop, always: true })
       })
     }
     await deliver()
   }
-  // A closed Chat leaves the run working: reopening it finds the lock again.
+  // A closed Chat leaves the run working: reopening it finds the run again.
   if (stored) inOrder(() => check({ always: true }))
   return {
     async receive(message) {
@@ -364,13 +414,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (message.type === 'interrupt') return interrupt()
       // The same Stop applies during the Yammy turn and after it.
       if (message.type === 'stopRun') {
-        if (active) return reported ? interrupt() : undefined
+        if (!locked()) return reported ? interrupt() : undefined
         return inOrder(async () => {
           if (!locked()) return
-          await stopYammy(run)
+          await stopYammy()
           await check({ always: true })
         })
       }
+      if (message.type === 'dismissRun') return dismissYammy()
       if (message.type === 'runStatus') return inOrder(() => locked() ? check({ always: true }) : runEvent())
       if (message.type === 'models') return models(message.provider)
       if (message.type === 'monitor') return monitor(message)

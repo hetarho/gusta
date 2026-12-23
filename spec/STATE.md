@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T126 | Take messages while a run works and show an unreadable run as such | ARCH | T125 | todo |
+| T126 | Take messages while a run works and show an unreadable run as such | ARCH | T125 | doing@261223.hyper4 |
 | T127 | Let a room take the owner's message while its turn or run works | ARCH HYPER | T126 | todo |
 | T128 | Web client: send while working, Stop beside send, band above the box | ARCH HYPER | T127 | todo |
 | T129 | Editor Chat: send while working and show an unreadable run | ARCH | T126 | todo |
