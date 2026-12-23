@@ -14,7 +14,7 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 import { callLocal, hyperCLI } from '../src/hyper-cli.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
-import { CLIENT_DIST, CONTRACT, hyperStateDir, projectId, serverFile } from '../src/hyper-contract.mjs'
+import { CLIENT_DIST, CONTRACT, SERVICES, hyperStateDir, projectId, serverFile } from '../src/hyper-contract.mjs'
 import { announce, announceFailure, withdraw } from '../src/hyper-preview-sources.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { announceAccountSwitch, announceSignedIn } from '../src/loop-control.mjs'
@@ -131,7 +131,9 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   const engine = fakeEngine()
   const deps = { editorChat: engine.editorChat }
   const first = await serve(t, { root, deps })
-  assert.deepEqual(Object.keys(first.server.context.services), ['projects', 'rooms', 'notices', 'lobby', 'previews', 'accounts', 'rights', 'owner', 'memory'])
+  // Every service module this build has is loaded, in SERVICES order.
+  const built = Object.keys(SERVICES).filter(name => existsSync(new URL(`../src/${SERVICES[name]}`, import.meta.url)))
+  assert.deepEqual(Object.keys(first.server.context.services), built)
   assert.equal((await first.call('GET', '/api/rooms')).status, 401)
   const cookie = await first.pair()
   const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })

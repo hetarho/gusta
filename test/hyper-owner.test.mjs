@@ -213,6 +213,17 @@ test('a first start that was cut short is finished by the next one', async t => 
   }
 })
 
+test('a used repository that lost its prod ref is not started again', async t => {
+  const { dir, owner, git, command, file } = await fixture(t)
+  await writeJson(file('screens', 'daily.json'), screen('daily'))
+  await owner.commitCandidate()
+  const head = await command('rev-parse', 'HEAD')
+  await command('update-ref', '-d', 'refs/gusta/prod')
+  await assert.rejects(openOwner({ dir, git }), /has lost refs\/gusta\/prod/)
+  assert.equal(await command('rev-parse', 'HEAD'), head)
+  assert.equal(await command('for-each-ref', '--format=%(refname)', 'refs/gusta/prod'), '')
+})
+
 test('drop restores prod from a candidate whose files cannot be read', async t => {
   const { owner, file } = await fixture(t)
   await writeJson(file('screens', 'daily.json'), screen('daily'))

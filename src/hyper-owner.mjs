@@ -51,16 +51,21 @@ export async function openOwner({ env = process.env, dir = ownerDir(env), git = 
   for (const folder of [SCREENS, 'memory', 'procedures']) await fs.mkdir(local(folder), { recursive: true, mode: 0o700 })
   // The prod ref is made last. Without it a first start was cut short, and every step here can run again.
   if (!((await exists(local('.git'))) && await ref(PROD).catch(() => null))) {
+    // `init` makes a half-made .git whole, so a git failure from here on is a real one and is thrown.
     await run('init', '--quiet')
-    await run('config', '--local', 'user.name', 'GUSTA Owner')
-    await run('config', '--local', 'user.email', 'owner@localhost.invalid')
-    if (!(await ref('HEAD'))) await run('commit', '--quiet', '--allow-empty', '-m', 'Initialize owner repository')
-    for (const [file, value] of [[THEME, initialTheme], [ADDITIONS, initialAdditions]]) {
-      if (!(await exists(local(file)))) await write(file, json(value))
+    if (!(await ref(PROD))) {
+      // Only a used repository has these: starting it again would move prod to files the owner never kept.
+      if (await ref(PREVIOUS) || await ref(CANDIDATE)) throw new Error(`The owner folder ${dir} has lost ${PROD}`)
+      await run('config', '--local', 'user.name', 'GUSTA Owner')
+      await run('config', '--local', 'user.email', 'owner@localhost.invalid')
+      if (!(await ref('HEAD'))) await run('commit', '--quiet', '--allow-empty', '-m', 'Initialize owner repository')
+      for (const [file, value] of [[THEME, initialTheme], [ADDITIONS, initialAdditions]]) {
+        if (!(await exists(local(file)))) await write(file, json(value))
+      }
+      await run('add', '--', THEME, ADDITIONS)
+      await run('commit', '--quiet', '--only', '--allow-empty', '-m', 'Initialize owner layout', '--', THEME, ADDITIONS)
+      await setRef(PROD, text(await run('rev-parse', 'HEAD')).trim())
     }
-    await run('add', '--', THEME, ADDITIONS)
-    await run('commit', '--quiet', '--only', '--allow-empty', '-m', 'Initialize owner layout', '--', THEME, ADDITIONS)
-    await setRef(PROD, text(await run('rev-parse', 'HEAD')).trim())
   }
 
   async function write(file, content) {
