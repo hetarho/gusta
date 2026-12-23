@@ -8,6 +8,7 @@ gusta-kind: report
 - planning T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114: completed · claude (0c70a18fed0a)
 - task T104: completed · claude/sonnet@high (4e6b7faa8f1b)
 - task T105: completed · claude/sonnet@high (072c0a122440)
+- task T111: completed · claude/opus@medium (0b3c468f728e)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
