@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:51Z | T105 | gusta-session-start-firstuse-c114bc76 | 3a365e2269a6 | 8852de900c35ece16d23e6be |
+| firstuse | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:30Z | 2026-12-23T08:52Z | - | gusta-session-start-firstuse-c114bc76 | 3a365e2269a6 | 8852de900c35ece16d23e6be |
 | lobbynew | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:47Z | 2026-12-23T08:47Z | - | gusta-session-start-lobbynew-99059864 | ffa3e01cb02c | 3a3aff6a075e917bff6e9e0f |
 
 ## inbox
@@ -117,8 +117,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T104 | firstuse | gusta-session-start-firstuse-c114bc76 | cbf488cfacea | 2026-12-23T08:48Z |
+| T105 | firstuse | gusta-session-start-firstuse-c114bc76 | 3a365e2269a6 | 2026-12-23T08:52Z |
 
 ## log
+- 261223 T105 done
 - 261223 T104 done
 - 261223 gusta-update-ssot HYPER start (request lobbynew)
 - 261223 gusta-update-ssot ARCH r16 (ARCH-21✎) HYPER r7 (HYPER-8✎ 10✎ 15✎ 16✎ 19✎ 21✎ 23+); gusta-create-task T104-T114 (firstuse request)
@@ -138,4 +140,3 @@ gusta-kind: sessions
 - 261223 T074 integrated
 - 261223 T064 T065 integrated
 - 261223 ARCH-18 T074: owner chose one sign-in per account, only the sign-in shared
-- 261223 T098 T056 T057 integrated
