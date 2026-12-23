@@ -197,8 +197,8 @@
       "branch": "gusta-session-start-lobbynew-99059864",
       "head": "574ad27635d5e4f9b5d645a4a8c99fce1983e717",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T08:58:05.569Z",
+      "status": "ready",
+      "at": "2026-12-23T08:58:10.980Z",
       "agentChecks": [],
       "verificationCommands": []
     }
