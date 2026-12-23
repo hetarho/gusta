@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T03:06Z | 2026-12-23T03:10Z | T101 | gusta-session-start-ownexpl-3100e4b5 | 76d2f44c2205 | 838fd5afd1aaa383478014d7 |
+| ownexpl | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T03:06Z | 2026-12-23T03:14Z | - | gusta-session-start-ownexpl-3100e4b5 | cfbf1a59c9e6 | 838fd5afd1aaa383478014d7 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -99,8 +99,10 @@ gusta-kind: sessions
 | T100 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 | T070 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
 | T072 | work | gusta-session-start-owncloud-41739e1e | 4d100cf47d68 | 2026-12-23T03:12Z |
+| T101 | ownexpl | gusta-session-start-ownexpl-3100e4b5 | cfbf1a59c9e6 | 2026-12-23T03:14Z |
 
 ## log
+- 261223 T101 done
 - 261223 T068 T069 T100 T070 T072 integrated
 - 261223 T083 integrated
 - 261223 T054 done
@@ -120,4 +122,3 @@ gusta-kind: sessions
 - 261223 gusta-create-task ARCH r9..r10 HYPER r4..r5: T052-T100 aligned, base ARCH@10 HYPER@5, plan b095c78
 - 261223 ARCH-18 r10 and HYPER-7 r5 settle 4c6b7074: Git host credentials belong to the project user; T056 T057 T059 T065 T066 T073 updated
 - 261223 ARCH-18 r10 settles 72f87c4f: isolation between projects is not required; one project user for all projects
-- 261223 ARCH-18 r10 settles 84f216e7: project channel carries rights request, previews and account events; T099 and T073 unparked
