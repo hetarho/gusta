@@ -88,7 +88,9 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'history': {
       const last = state.messages.at(-1);
       if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
-      return { ...state, messages: frame.messages, partial: '' };
+      // An empty conversation has no run of its own: the card of an earlier one leaves the chat.
+      return { ...state, messages: frame.messages, partial: '',
+        showRunSummary: frame.messages.length > 0 && state.showRunSummary };
     }
     case 'start':
       return { ...state, messages: [...state.messages, { who: 'user', text: frame.text }],

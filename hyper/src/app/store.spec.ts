@@ -528,3 +528,40 @@ it('empties the lobby from the stream’s ready and empty history, never by itse
   await emptied();
   expect(post.mock.calls).toEqual(Array(2).fill(['/api/lobby/conversation', {}]));
 });
+
+it('empties one room from its stream’s ready and empty history and leaves another room and the lobby', async () => {
+  const { store, emit, post } = await ownerStore({});
+  const frame = (stream: string, data: ChatFrame) => emit({ stream, kind: 'frame', data });
+  const conversation = (stream: string) => store.getState().conversations[stream]!;
+  const streams = ['room:one', 'room:two', 'lobby'];
+  for (const stream of streams) {
+    store.editDraft(stream, `Draft of ${stream}`);
+    await frame(stream, { type: 'history', messages: [{ who: 'user', text: 'Earlier' }] });
+    await frame(stream, { type: 'run', state: 'done', summary: { saved: [{ title: 'Earlier result' }] } });
+    await frame(stream, { type: 'start', text: 'Failing' });
+    await frame(stream, { type: 'answer', text: 'Old failure', error: true, approval: { id: 'a' } });
+    await frame(stream, { type: 'questions', questions: { count: 1 } });
+    await frame(stream, { type: 'progress', text: 'Half an answer' });
+    await frame(stream, { type: 'plan', snapshot: {} });
+    await frame(stream, { type: 'run', state: 'done', summary: { saved: [{ title: 'Earlier result' }] } });
+  }
+  const others = [conversation('room:two'), conversation('lobby')];
+
+  expect(await store.newRoomConversation('one')).toMatchObject({ ok: true });
+  expect(post.mock.calls).toEqual([['/api/rooms/one/conversation', {}]]);
+  // The request alone changes nothing: the stream does, so a second device follows.
+  expect(conversation('room:one').messages).not.toEqual([]);
+  await frame('room:one', { type: 'ready' });
+  await frame('room:one', { type: 'history', messages: [] });
+
+  expect(conversation('room:one')).toMatchObject({
+    messages: [], partial: '', active: false, approval: null, questions: null, showRunSummary: false,
+  });
+  expect(conversation('room:one').plan).toBeUndefined();
+  expect(conversation('room:one').error).toBeUndefined();
+  // The room's report view is the project's, not the conversation's.
+  expect(conversation('room:one').report).toMatchObject({ saved: [{ title: 'Earlier result' }] });
+  expect([conversation('room:two'), conversation('lobby')]).toEqual(others);
+  expect(conversation('room:two')).toMatchObject({ showRunSummary: true, questions: { count: 1 }, error: 'Old failure' });
+  expect(store.getState().drafts).toMatchObject(Object.fromEntries(streams.map((stream) => [stream, `Draft of ${stream}`])));
+});

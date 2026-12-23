@@ -124,10 +124,14 @@ function readPairCode(data: unknown): PairCode | undefined {
   return typeof code === 'string' && typeof expiresAt === 'string' && Date.parse(expiresAt) ? { code, expiresAt } : undefined;
 }
 
+/** A turn or a run works. */
+export function isWorking(conversation?: Conversation, room?: Room) {
+  return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
+}
+
 export function isSendBlocked(conversation?: Conversation, room?: Room) {
   // A server that keeps messages waiting takes them during a turn and a run (ARCH-13).
-  if (conversation?.canWait) return false;
-  return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
+  return !conversation?.canWait && isWorking(conversation, room);
 }
 
 // What the engine would refuse with a notice instead of keeping it waiting. Unposted, the draft and photos stay.
@@ -1001,8 +1005,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
-    // The stream empties the lobby, not this device, so a second device follows.
+    // The stream empties the lobby or the room, not this device, so a second device follows.
     newLobbyConversation: () => ask(() => transport.post(routes.newLobbyConversation.path, {})),
+    newRoomConversation: (id: string) =>
+      ask(() => transport.post(routes.newRoomConversation.path.replace(':id', encodeURIComponent(id)), {})),
     stop() { generation++; disconnect(); },
     getState: () => state,
     subscribe(listener: () => void) {

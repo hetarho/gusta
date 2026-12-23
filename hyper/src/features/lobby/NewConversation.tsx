@@ -1,4 +1,4 @@
-// The lobby header's button for a new conversation, and the sheet that asks once (HYPER-24).
+// The header button for a new conversation in the lobby or a room, and the sheet that asks once (HYPER-24, HYPER-27).
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Answer } from '../../api/accounts';
@@ -7,12 +7,13 @@ import { t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 import { ConfirmSheet } from '../domain/ConfirmSheet';
 
-export function NewConversation({ lang, working, online, dev, start }: {
-  lang: Language; working: boolean; online: boolean; dev: boolean; start: () => Promise<Answer>;
+export function NewConversation({ lang, question, busy, working, online, dev, start }: {
+  lang: Language; question: string; busy: string; working: boolean; online: boolean; dev: boolean;
+  start: () => Promise<Answer>;
 }) {
   const [open, setOpen] = useState(false);
   const reasonId = useId();
-  const reason = dev ? t(lang, 'devBanner') : working ? t(lang, 'newConversationBusy') : null;
+  const reason = dev ? t(lang, 'devBanner') : working ? busy : null;
   const title = t(lang, 'newConversation');
   const close = () => setOpen(false);
 
@@ -34,7 +35,7 @@ export function NewConversation({ lang, working, online, dev, start }: {
           </div>
         </Sheet>
       ) : (
-        <ConfirmSheet lang={lang} title={title} question={t(lang, 'newConversationQuestion')}
+        <ConfirmSheet lang={lang} title={title} question={question}
           action={t(lang, 'newConversationStart')} online={online} confirm={start} close={close} />
       ), document.body)}
     </>

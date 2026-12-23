@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
-import { isSendBlocked, ownerView, type createStore, type View } from './app/store';
+import { isSendBlocked, isWorking, ownerView, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
 import { Screen } from './owner/Screen';
 import { Accounts } from './screens/Accounts';
@@ -134,8 +134,16 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       </button>
                     )}
                     {view.stream === lobbyStream && (
-                      <NewConversation lang={lang} working={Boolean(state.conversations[lobbyStream]?.active)}
+                      <NewConversation lang={lang} question={t(lang, 'newConversationQuestion')}
+                        busy={t(lang, 'newConversationBusy')} working={Boolean(state.conversations[lobbyStream]?.active)}
                         online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation} />
+                    )}
+                    {room && (
+                      <NewConversation lang={lang} question={t(lang, 'newRoomConversationQuestion')}
+                        busy={t(lang, 'newRoomConversationBusy')}
+                        working={isWorking(state.conversations[view.stream], room)}
+                        online={state.connection === 'online'} dev={state.dev}
+                        start={() => store.newRoomConversation(room.id)} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (

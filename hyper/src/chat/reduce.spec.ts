@@ -62,3 +62,11 @@ it('forgets the waiting messages with their engine and reads the capability from
   expect(reduceConversation(held, { type: 'fatal', text: 'Gone' }).waiting).toBeUndefined();
   expect(reduceConversation(held, { type: 'ready' })).toMatchObject({ canWait: false, waiting: undefined });
 });
+
+it('hides the run summary card with an empty history and keeps it over a reopened conversation', () => {
+  const ended = reduceConversation(emptyConversation, { type: 'run', state: 'done', summary: { saved: [] } });
+  const reopened = ([{ type: 'ready' }, { type: 'history', messages: [{ who: 'user', text: 'Earlier' }] }] as ChatFrame[])
+    .reduce(reduceConversation, ended);
+  expect(reopened.showRunSummary).toBe(true);
+  expect(reduceConversation(reopened, { type: 'history', messages: [] }).showRunSummary).toBe(false);
+});
