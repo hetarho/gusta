@@ -14,6 +14,7 @@ gusta-kind: report
 - task T081: completed · claude/opus@medium → codex/gpt-6.1-terra@max (0b82c328b72a)
 - task T054: completed · claude/sonnet@high (98a91d9ae3a2)
 - task T101: completed · claude/sonnet@high (39884229679c)
+- task T102: completed · claude/sonnet@high (f0e856ffc825)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -69,6 +70,7 @@ gusta-kind: report
 - 261223 decided T056: 사설망 클라이언트 없이 hyper-hosts만 있을 때 준비 판정 → 이름 하나가 이 서버의 주소로 풀리면 ready, 아니면 owner-only로 두고 이름 확인을 안내한다. owner-only는 start를 막지 않는다 (alt: 값이 있으면 ready / 직접 설정을 밝히는 새 설정). 이유: 예전에 남은 이름을 ready로 보지 않는다
 - 261223 decided ARCH-19 T088 T089 T090: 새 dev가 prod의 방과 이력을 안전하게 읽고 실패 승격을 복구하는 방법 → dev는 허용된 읽기를 prod에 전달하고 독립 사용자 unit이 승격을 감시·복귀한다 (alt: prod 파일을 직접 추적 | lobby 자식이 직접 감시). 기존 journal·기기 목록은 프로세스별 캐시이고 별도 unit은 prod 재시작에서 살아남았다. 다른 출시 버전의 호환성과 실제 사설망은 아직 측정하지 못했다.
 - 261223 decided ARCH-18 T057 T073: 전용 사용자가 없는 Linux에서 일반 계정의 gusta hyper serve → 기본은 거절하고 gusta hyper를 안내한다. GUSTA_HYPER_DEV=1로 개발 실행임을 밝힌 경우에만 그 계정 권한으로 시작하고, root는 어느 경우에도 거절한다 (alt: 지금처럼 시작 / 관리자 권한이 있는 계정만 거절). 보안에 닿는 선택이다: 소유자가 정한 프로젝트 세션은 권한이 없다는 규칙을 따라 더 좁은 쪽을 골랐다. ARCH r12
+- 261223 decided T084: T084 removeAddition: an addition's file that another entry still lists is kept whole and returned in kept; only files no other entry lists are deleted. Alternatives: per-token ownership in theme.json (worker's recommendation), exclusive file ownership, refusing removal of a sharing addition. Chosen as the smallest rule that never loses another addition's values at alpha.
 
 ## parked
 - 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
