@@ -50,6 +50,8 @@ const editSettings = `${settingRule} Run gusta as node ${JSON.stringify(cli)}. I
 
 // A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.
 const hyperPreview = "This conversation runs under the hyper orchestrator. To show a branch preview, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
+// The project's sessions hold no administrator rights there (ARCH-18).
+const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta hyper request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
 // A coordinator with its own role text hands work over with `gusta hyper` and runs nothing else.
 const roleCommands = `Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, say that this conversation needs the GUSTA setting permission-mode=bypass.`
 
@@ -97,7 +99,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands + '\n'
     const preferences = await preferencePrompt(root, { interactive: true })
     const rules = bypass ? direct + '\n' + routing : writes ? direct + ' ' + editOnly + ' ' + editSettings : agy ? plan + ' ' + readOnlyNote : plan
-    return preferences + rules + '\n' + guide + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' : '')
+    return preferences + rules + '\n' + guide + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     const opening = briefed ? '' : await firstTurn()
