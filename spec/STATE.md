@@ -19,14 +19,14 @@ gusta-registered: true
 ## ideation
 | id | st |
 |---|---|
-| hyper-own-cloud | open@261223 |
+| hyper-own-cloud | ready@261223 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 8 | 8 | - | 0 |
-| HYPER | 3 | 3 | - | 0 |
+| ARCH | 9 | 8 | ARCH-1✎ ARCH-16✎ ARCH-17✎ ARCH-18+ ARCH-19+ ARCH-20+ ARCH-21+ | 0 |
+| HYPER | 4 | 3 | HYPER-2✎ HYPER-4✎ HYPER-5✎ HYPER-6✎ HYPER-8✎ HYPER-9✎ HYPER-10✎ HYPER-13✎ HYPER-15✎ HYPER-16✎ HYPER-17+ HYPER-18+ HYPER-19+ HYPER-20+ HYPER-21+ HYPER-22+ | 0 |
 
 ## review
 | id | st |
@@ -52,4 +52,4 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 
 ## next
-- no runnable task: plan next with gusta-sketch
+- gusta-create-task ARCH HYPER
