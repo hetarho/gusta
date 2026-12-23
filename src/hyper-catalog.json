@@ -28,6 +28,7 @@
     { "name": "color-accent", "type": "color", "default": "#e0c283" },
     { "name": "color-on-accent", "type": "color", "default": "#23160e" },
     { "name": "color-warning", "type": "color", "default": "#ffc3ad" },
+    { "name": "color-positive", "type": "color", "default": "#a9c99a" },
     { "name": "color-scrim", "type": "color", "default": "rgb(0 0 0 / 0.6)" },
     { "name": "font-sans", "type": "typeface", "default": "\"Pretendard Variable\", -apple-system, BlinkMacSystemFont, \"Pretendard\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Segoe UI\", \"Malgun Gothic\", system-ui, sans-serif" },
     { "name": "font-mono", "type": "typeface", "default": "\"JetBrains Mono Variable\", \"Pretendard Variable\", ui-monospace, \"SF Mono\", Menlo, Consolas, \"D2Coding\", monospace" },
@@ -45,8 +46,8 @@
     { "name": "space-tools", "type": "size", "unit": "rem", "default": "0.25rem", "min": 0.1875, "max": 0.375 }
   ],
   "contrast": [
-    { "text": ["color-ink", "color-muted", "color-accent", "color-warning"], "on": ["color-canvas", "color-panel", "color-raised"] },
-    { "text": ["color-on-accent"], "on": ["color-accent"] }
+    { "text": ["color-ink", "color-muted", "color-accent", "color-warning", "color-positive"], "on": ["color-canvas", "color-panel", "color-raised"] },
+    { "text": ["color-on-accent"], "on": ["color-accent", "color-positive"] }
   ],
   "typefaces": [
     "Pretendard Variable", "-apple-system", "BlinkMacSystemFont", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic",

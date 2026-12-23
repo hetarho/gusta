@@ -59,6 +59,7 @@
   --color-accent: #e0c283;
   --color-on-accent: #23160e;
   --color-warning: #ffc3ad;
+  --color-positive: #a9c99a;
   --color-scrim: rgb(0 0 0 / 0.6);
   --font-sans: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, "SF Mono", Menlo, Consolas, "D2Coding", monospace;
@@ -164,6 +165,11 @@
   .chat-card { @apply mx-3 mt-2 space-y-1 text-small; }
   .chat-card progress { @apply block w-full; }
   .chat-card [aria-current="step"] { @apply text-accent; }
+  /* Signed in is filled, signed out is outlined and unknown is plain, so colour is never the only difference. */
+  .sign-in-state { @apply inline-block; }
+  .sign-in-state[data-state="in"] { @apply rounded border border-positive bg-positive px-1 font-semibold text-on-accent; }
+  .sign-in-state[data-state="out"] { @apply rounded border border-warning px-1 font-semibold text-warning; }
+  .sign-in-state[data-state="unknown"] { @apply text-muted; }
   .chat-actions { @apply flex flex-wrap gap-2; }
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }

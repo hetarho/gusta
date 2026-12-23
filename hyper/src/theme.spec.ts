@@ -21,8 +21,9 @@ const contrast = (a: string, b: string) => {
 };
 
 const drawnOn = [
-  ...['ink', 'muted', 'accent', 'warning'].flatMap((text) => ['canvas', 'panel', 'raised'].map((surface) => [text, surface])),
+  ...['ink', 'muted', 'accent', 'warning', 'positive'].flatMap((text) => ['canvas', 'panel', 'raised'].map((surface) => [text, surface])),
   ['on-accent', 'accent'],
+  ['on-accent', 'positive'],
 ];
 
 it.each(drawnOn)('keeps %s text readable on %s (WCAG AA)', (text, surface) => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { toolName } from '../../api/accounts';
 import { fill, t, type Language } from '../../i18n/strings';
+import { SignInState } from '../accounts/SignInState';
 import { levelName } from './SettingCard';
 import { canSave, POLICY_LENGTH, type Sheet, type SetupInfo } from './sheet';
 
@@ -63,7 +64,8 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
                   {info.tools.map(({ tool, available, usage }) => (
                     <li key={tool}>
                       <strong>{toolName(tool)}</strong>{' '}
-                      <small>{t(lang, available ? 'signedIn' : 'checkSignIn')} · {usage
+                      <small><SignInState lang={lang} state={available ? 'in' : 'out'}
+                        text={available ? undefined : t(lang, 'checkSignIn')} /> · {usage
                         ? `${t(lang, 'usage')} ${Math.round(usage.percent)}%` : t(lang, 'usageUnknown')}</small>
                     </li>
                   ))}

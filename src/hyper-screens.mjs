@@ -370,7 +370,8 @@ function grounds(colors) {
   // A sheet covers a screen, with the images on it, with the scrim and lies on it.
   const sheets = [...screens, ...images].map(screen => lay('color-panel', lay('color-scrim', screen))).flatMap(filled)
   const all = [page, ...screens, ...sheets]
-  return [...all, ...all.map(ground => lay('color-accent', ground)), ...removers]
+  // The emphasized button and the signed-in mark are filled, wherever they are.
+  return [...all, ...['color-accent', 'color-positive'].flatMap(fill => all.map(ground => lay(fill, ground))), ...removers]
 }
 
 function contrastWarnings(values, catalog) {
