@@ -172,6 +172,7 @@ gusta-kind: sessions
 - 261223 decided T145: 업그레이드 보고 목록·항상 허용 목록도 같은 24dvh 상한을 써서 긴 항목이 잘릴 수 있음 → 상한을 50dvh로 올림, 시트로 옮기지는 않음 (대안: 상한 제거, 그대로 둠). 이유: 상한을 없애면 긴 보고가 로비 대화와 입력창을 밀어냄. 브라우저로는 확인하지 않음
 
 ## log
+- 261223 gusta-update-ssot HYPER start
 - 261223 fix hyper upgrade: the install asks the registry instead of a stale npm cache
 - 261223 T145 done
 - 261223 gusta-update-ssot HYPER r12 HYPER-29+; gusta-create-task T145
@@ -191,4 +192,3 @@ gusta-kind: sessions
 - 261223 T129 done
 - 261223 T128 done
 - 261223 T127 done
-- 261223 T126 done
