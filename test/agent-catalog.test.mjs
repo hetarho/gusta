@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint } from '../src/agent-catalog.mjs'
+import { accountIdentity, agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint } from '../src/agent-catalog.mjs'
 import { formatRoute } from '../src/agent-policy.mjs'
 import { USAGE_TTL_MS } from '../src/provider-limits.mjs'
 
@@ -185,4 +185,13 @@ test('catalog probes sign-in under each profile and reports labels without profi
     { label: 'default', loggedIn: false }, { label: 'team', loggedIn: true }, { label: 'backup', loggedIn: false },
   ])
   assert.doesNotMatch(JSON.stringify(catalog), /\/profile\/|someone@example\.com/)
+})
+
+test('account identity parses status and rejects missing or failed answers', async () => {
+  const options = { entries: [], call: async (tool) => ({ code: 0, stdout: tool === 'claude' ? '{"loggedIn":true,"email":"a@example.test"}' : tool === 'codex' ? '{"id":2,"result":{"account":{"email":"b@example.test"}}}\n' : 'Signed in as c@example.test (user).', stderr: '' }) }
+  assert.equal(await accountIdentity('claude', 'default', options), 'a@example.test')
+  assert.equal(await accountIdentity('codex', 'default', options), 'b@example.test')
+  assert.equal(await accountIdentity('agy', 'default', options), 'c@example.test')
+  assert.equal(await accountIdentity('agy', 'default', { ...options, call: async () => ({ code: 1, stdout: 'Signed in as c@example.test (user).' }) }), null)
+  assert.equal(await accountIdentity('codex', 'default', { ...options, call: async () => ({ code: 0, stdout: '{"id":2,"result":{"account":null}}' }) }), null)
 })

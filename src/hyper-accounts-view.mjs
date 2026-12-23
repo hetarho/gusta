@@ -1,4 +1,4 @@
-import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
+import { accountIdentity, accountSignIn, agentCatalog } from './agent-catalog.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { accountUsage } from './hyper-lobby.mjs'
@@ -7,6 +7,7 @@ import { accountKey, usageShare } from './provider-limits.mjs'
 export function create(context) {
   const { root, env, clock = Date.now, deps = {} } = context
   const catalog = deps.agentCatalog ?? agentCatalog
+  const identity = deps.accountIdentity ?? accountIdentity
   const signIn = deps.accountSignIn ?? accountSignIn
   // Checks what a session announced and returns the project as an event names it.
   async function checked(what, { tool, project }, labels) {
@@ -42,9 +43,9 @@ export function create(context) {
     async list() {
       const [{ tools }, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
       const now = clock()
-      return tools.flatMap(({ tool, accounts }) => accounts.map(({ label, loggedIn }) => ({
-        tool, label, loggedIn, usage: tool === 'claude' ? usageShare(limits, tool, now, label) : null,
-      })))
+      return Promise.all(tools.flatMap(({ tool, accounts }) => accounts.map(async ({ label, loggedIn }) => ({
+        tool, label, loggedIn, identifier: await identity(tool, label, { env, cwd: root }).catch(() => null), usage: tool === 'claude' ? usageShare(limits, tool, now, label) : null,
+      }))))
     },
   }
 }

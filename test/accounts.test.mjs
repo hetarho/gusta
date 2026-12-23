@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { accounts, accountEnvironment } from '../src/accounts.mjs'
+import { accounts, accountArguments, accountEnvironment } from '../src/accounts.mjs'
 import { accountsCLI } from '../src/accounts-cli.mjs'
 import { machineFile } from '../src/project-registry.mjs'
 
@@ -23,6 +23,7 @@ test('accounts CLI registers an empty private profile, lists status and keeps th
   const output = [], calls = []
   const cli = (...args) => accountsCLI(args, {
     write: line => output.push(line),
+    identity: async () => "person@example.test",
     probe: async (tool, label) => { calls.push([tool, label]); return label === 'team' ? true : null },
   })
   await cli('add', 'codex', 'team')
@@ -40,10 +41,12 @@ test('accounts CLI registers an empty private profile, lists status and keeps th
   await assert.rejects(cli('add', 'codex', 'team'), /already registered/)
   await assert.rejects(cli('add', 'codex', 'bad/label'), /label/)
   await assert.rejects(cli('add', 'claude', 'default'), /regular sign-in/)
-  await assert.rejects(cli('add', 'agy', 'team'), /no supported isolated profile selector/)
+  await cli('add', 'agy', 'team')
+  assert.deepEqual(accountArguments('agy', 'team'), [`--gemini_dir=${accounts('agy')[0].dir}`])
+  assert.equal(accountEnvironment('agy', 'team', {}).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
   await cli('list')
-  assert.match(output.at(-1), /^codex\tteam\tsigned in$/m)
-  assert.match(output.at(-1), /^agy\tdefault\tunknown$/m)
+  assert.match(output.at(-1), /^codex\tteam\tsigned in\tperson@example.test$/m)
+  assert.match(output.at(-1), /^agy\tdefault\tunknown\tperson@example.test$/m)
   await writeFile(path.join(entry.dir, 'fixture'), 'retained')
   await cli('remove', 'codex', 'team')
   assert.deepEqual(accounts('codex'), [])
