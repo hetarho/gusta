@@ -29,6 +29,16 @@ test('a coordinator under the hyper orchestrator learns the preview command once
   assert.doesNotMatch(plain.prompt, /administrator|gusta hyper/)
 })
 
+test('a coordinator that may start sessions delegates through the CLI and names what it started', async t => {
+  const named = /name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known\./
+  const [bypass] = await conversation(t)
+  assert.match(bypass.prompt, /Delegate scouting .* via work scout\. Delegate implementation and independent review via the loop or work run .*Never launch subagents directly\./)
+  assert.match(bypass.prompt, named)
+  assert.match(bypass.prompt, /One work scout at a time needs no go-ahead\. Before starting more scouts, implementation or review agents, .*wait for the user's go-ahead/)
+  const [edits] = await conversation(t, { access: 'acceptEdits' })
+  assert.doesNotMatch(edits.prompt, named)
+})
+
 test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {
   const allowed = ({ args }) => args[args.indexOf('--allowedTools') + 1]
   const [first] = await conversation(t, { access: 'acceptEdits', instructions: 'Only assign.' })
