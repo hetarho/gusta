@@ -32,15 +32,20 @@ export function create(context) {
     return result
   }
   const runGit = (users, args, cwd) => users ? asProject(users, ['git', '-C', cwd, ...args]) : run(args, { cwd, env: baseEnv, windowsHide: true })
+  // The root folder is the server's, so the project user cannot make a folder there.
+  async function make(users, folder) {
+    const made = await users.admin(['install', '-d', '-m', '2750', '-o', HYPER_USERS.project, '-g', HYPER_USERS.service, folder])
+    if (made.code !== 0) throw refuse(made.stderr?.trim() || `The folder ${folder} was not made`)
+  }
+  // GUSTA puts the worktrees of a project beside it (worktreeHome in src/work-runtime.mjs).
+  const makeWorktrees = async (users, root) => { if (users) await make(users, path.join(root, '.gusta-worktrees')) }
   async function clone(users, url, folder, root) {
     if (!users) {
       const ssh = await runGit(null, ['config', '--get', 'core.sshCommand'], root).then(r => r.stdout.trim(), () => null)
       await run(['clone', '--', url, folder], { cwd: root, env: remoteEnv(baseEnv, ssh), windowsHide: true })
       return
     }
-    // The root folder is the server's, so the project user cannot make a folder there.
-    const made = await users.admin(['install', '-d', '-m', '2750', '-o', HYPER_USERS.project, '-g', HYPER_USERS.service, folder])
-    if (made.code !== 0) throw Object.assign(new Error('The project folder was not made'), { stderr: made.stderr })
+    await make(users, folder)
     const variables = Object.entries(remoteEnv({})).map(([name, value]) => `${name}=${value}`)
     try { await asProject(users, ['env', ...variables, 'git', 'clone', '--', url, folder], { timeout: 0 }) }
     catch (error) {
@@ -93,6 +98,7 @@ export function create(context) {
       name = url.split(/[/:]/).pop().replace(/\.git$/, '')
       if (!nameOK(name) || url.startsWith('-')) throw refuse('Invalid repository URL')
       target = path.join(root, name)
+      await makeWorktrees(users, root)
       if (await io.lstat(target).then(() => true, e => { if (e.code === 'ENOENT') return false; throw e })) throw refuse('Project folder already exists', 409)
       const temporary = path.join(root, `.${name}-${randomUUID()}`)
       try {
@@ -117,6 +123,7 @@ export function create(context) {
       const gitDir = await runGit(users, ['rev-parse', '--absolute-git-dir'], target)
       const common = await runGit(users, ['rev-parse', '--git-common-dir'], target)
       if (await io.realpath(gitDir.stdout.trim()) !== await io.realpath(path.resolve(target, common.stdout.trim()))) throw refuse('Linked worktrees cannot be added')
+      await makeWorktrees(users, root)
       try {
         await prepare(users, target)
         await registerProject({ targetRoot: target, exact: true, mark: false })

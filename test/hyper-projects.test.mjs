@@ -8,6 +8,8 @@ import path from 'node:path'
 import { installSkills } from '../src/installer.mjs'
 import { create, routes, projectsCLI } from '../src/hyper-projects.mjs'
 import { projectAccess, run } from '../src/hyper-users.mjs'
+import { worktreeHome } from '../src/work-runtime.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
 
 // Isolated filesystem and local Git processes; no network or external services.
@@ -107,7 +109,7 @@ function twoUsers() {
     if (command === 'cat') return ok(`${ids[path.basename(args[0])]}\n`)
     if (command === 'id') return ok('gusta-work\n')
     received.push({ argv: [command, ...args], env: options.env })
-    if (args[1] === 'install') { await mkdir(args.at(-1)); return ok() }
+    if (args[1] === 'install') { await mkdir(args.at(-1), { recursive: true }); return ok() }
     const [program, ...rest] = args.slice(args.indexOf('--') + 1)
     return run(program, rest, options)
   }
@@ -131,18 +133,21 @@ test('with the two users a project is made for the project user, who runs all Gi
   const project = await service.add({ url: bare })
   assert.ok(await readFile(path.join(project.root, '.codex/skills/gusta/SKILL.md'), 'utf8'))
   assert.deepEqual(await service.list(), [project])
-  const as = ['sudo', '-n', '-H', '-u', 'gusta-work', '--'], temporary = received[0].argv.at(-1)
+  const as = ['sudo', '-n', '-H', '-u', 'gusta-work', '--'], temporary = received[1].argv.at(-1)
+  const folder = ['sudo', '-n', 'install', '-d', '-m', '2750', '-o', 'gusta-work', '-g', 'gusta'], worktrees = [...folder, path.join(root, '.gusta-worktrees')]
   assert.match(temporary, /\/root\/\.example-[\w-]+$/)
-  assert.deepEqual(received[0].argv, ['sudo', '-n', 'install', '-d', '-m', '2750', '-o', 'gusta-work', '-g', 'gusta', temporary])
-  assert.deepEqual(received[1].argv, [...as, 'env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', 'GIT_TERMINAL_PROMPT=0', 'GCM_INTERACTIVE=never', 'SSH_ASKPASS_REQUIRE=never', 'GIT_SSH_COMMAND=ssh -o BatchMode=yes', 'git', 'clone', '--', bare, temporary])
+  // The project user cannot make a folder beside its project, where its sessions put their worktrees.
+  assert.equal(path.dirname(worktreeHome(await inspectWorkspace({ targetRoot: project.root }))), worktrees.at(-1))
+  assert.deepEqual(received.slice(0, 2).map(({ argv }) => argv), [worktrees, [...folder, temporary]])
+  assert.deepEqual(received[2].argv, [...as, 'env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', 'GIT_TERMINAL_PROMPT=0', 'GCM_INTERACTIVE=never', 'SSH_ASKPASS_REQUIRE=never', 'GIT_SSH_COMMAND=ssh -o BatchMode=yes', 'git', 'clone', '--', bare, temporary])
 
   await service.add({ name: 'example' })
-  assert.deepEqual(received.slice(3).map(({ argv }) => argv), ['--show-toplevel', '--absolute-git-dir', '--git-common-dir'].map(what => [...as, 'git', '-C', project.root, 'rev-parse', what]))
+  assert.deepEqual(received.slice(4).map(({ argv }) => argv), [...['--show-toplevel', '--absolute-git-dir', '--git-common-dir'].map(what => [...as, 'git', '-C', project.root, 'rev-parse', what]), worktrees])
   owner = 990
   await assert.rejects(service.add({ name: 'example' }), /does not belong to gusta-work/)
 
   await assert.rejects(service.add({ url: path.join(temp, 'missing.git') }), /missing\.git.*does not exist/s)
-  assert.deepEqual((await readdir(root)).sort(), ['.git', 'example'])
+  assert.deepEqual((await readdir(root)).sort(), ['.git', '.gusta-worktrees', 'example'])
   assert.equal((await service.list()).length, 1)
   for (const { argv, env } of received) {
     assert.equal(argv[0], 'sudo')
@@ -154,11 +159,11 @@ test('with the two users a project is made for the project user, who runs all Gi
 test('a clone that needs a sign-in names the check that settles it', async t => {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-sign-in-')))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const users = { admin: async argv => { await mkdir(argv.at(-1)); return { code: 0 } },
+  const users = { admin: async argv => { await mkdir(argv.at(-1), { recursive: true }); return { code: 0 } },
     as: async argv => argv[0] === 'env' ? { code: 128, stderr: "fatal: could not read Username for 'https://example.invalid': terminal prompts disabled\n" } : { code: 0 } }
   const service = create({ root, settings: { orchestrator: 'codex' }, env: {}, deps: { projectAccess: async () => users }, services: {}, journal: { append() {} } })
   await assert.rejects(service.add({ url: 'https://example.invalid/app.git' }), /could not read Username[^]*git-auth row of gusta hyper doctor/)
-  assert.deepEqual(await readdir(root), [])
+  assert.deepEqual(await readdir(root), ['.gusta-worktrees'])
 })
 
 test('a project is registered although Git refuses its folder to the server', { skip: process.platform !== 'linux' }, async t => {
