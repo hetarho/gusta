@@ -170,9 +170,9 @@ gusta-kind: sessions
 - 261223 decided HYPER-20: 방(프로젝트) 턴은 이동을 막지 않고 재시작 때 끊긴 것으로 끝낸다. 프로젝트 실행(Yammy·작업 묶음·loop)은 기존 HYPER-9대로 계속된다. 대안: 모든 방의 턴도 기다림. 이유: 방은 동시 작업 수 제한이 없어(HYPER-14) 기다리면 이동이 무기한 밀리고, 방은 업그레이드를 시작할 권한이 없다
 - 261223 decided HYPER-20: 기다림 대상은 누가 시작했는지와 무관하게 로비가 답하는 중인 모든 재시작 이동이다(업그레이드 버튼·keep·되돌리기 포함). 로비가 답하지 않으면 버튼 동작은 그대로 즉시 이동. 대안: 그 턴이 시작한 이동만 기다림. 이유: 명령이 어느 턴에서 왔는지 가리지 않아도 되고, 버튼을 누른 순간 답하던 로비 턴도 보호된다
 - 261223 decided HYPER-9: 서버 정지·재시작 때 열려 있던 로비·방 턴은 에이전트 프로세스와 함께 끝내고, 다음 시작 뒤 끊긴 것으로(이유와 함께) 보여 준다. 대안: 재시작 뒤 턴을 이어서 다시 실행. 이유: 관리 명령을 두 번 실행할 위험이 없고 소유자가 다음 메시지로 이어 갈 수 있다
-- 261223 parked T146: 유닛 템플릿이 바뀌면 이 서버에는 다음 승격이 유닛 파일을 다시 쓸 때 적용된다. 이 서버의 systemd 유닛(KillMode 등)을 직접 고치거나 재시작하는 일은 하지 않고 주차한다 — 필요하면 소유자가 로비에서 요청
 
 ## log
+- 261223 T146 parked note closed: the owner confirmed in chat that this server's systemd unit is not changed directly; the unit template change reaches it at the next move
 - 261223 gusta-update-ssot HYPER r13: HYPER-9✎ HYPER-20✎ HYPER-21✎; gusta-create-task T146 T147 T148
 - 261223 gusta-update-ssot HYPER start
 - 261223 fix hyper upgrade: the install asks the registry instead of a stale npm cache
@@ -192,4 +192,3 @@ gusta-kind: sessions
 - 261223 T130 done
 - 261223 T137 done
 - 261223 T129 done
-- 261223 T128 done
