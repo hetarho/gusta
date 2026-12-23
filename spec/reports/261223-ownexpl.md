@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261223-ownexpl
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:2026-12-23T03:30:18.475Z | push:-
 
 ## done
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
@@ -14,6 +14,8 @@ gusta-kind: report
 - task T081: completed · claude/opus@medium → codex/gpt-6.1-terra@max (0b82c328b72a)
 - task T054: completed · claude/sonnet@high (98a91d9ae3a2)
 - task T101: completed · claude/sonnet@high (39884229679c)
+- task T102: completed · claude/sonnet@high (f0e856ffc825)
+- task T067: completed · claude/opus@medium (e4b4371cdfb3)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -69,18 +71,19 @@ gusta-kind: report
 - 261223 decided T056: 사설망 클라이언트 없이 hyper-hosts만 있을 때 준비 판정 → 이름 하나가 이 서버의 주소로 풀리면 ready, 아니면 owner-only로 두고 이름 확인을 안내한다. owner-only는 start를 막지 않는다 (alt: 값이 있으면 ready / 직접 설정을 밝히는 새 설정). 이유: 예전에 남은 이름을 ready로 보지 않는다
 - 261223 decided ARCH-19 T088 T089 T090: 새 dev가 prod의 방과 이력을 안전하게 읽고 실패 승격을 복구하는 방법 → dev는 허용된 읽기를 prod에 전달하고 독립 사용자 unit이 승격을 감시·복귀한다 (alt: prod 파일을 직접 추적 | lobby 자식이 직접 감시). 기존 journal·기기 목록은 프로세스별 캐시이고 별도 unit은 prod 재시작에서 살아남았다. 다른 출시 버전의 호환성과 실제 사설망은 아직 측정하지 못했다.
 - 261223 decided ARCH-18 T057 T073: 전용 사용자가 없는 Linux에서 일반 계정의 gusta hyper serve → 기본은 거절하고 gusta hyper를 안내한다. GUSTA_HYPER_DEV=1로 개발 실행임을 밝힌 경우에만 그 계정 권한으로 시작하고, root는 어느 경우에도 거절한다 (alt: 지금처럼 시작 / 관리자 권한이 있는 계정만 거절). 보안에 닿는 선택이다: 소유자가 정한 프로젝트 세션은 권한이 없다는 규칙을 따라 더 좁은 쪽을 골랐다. ARCH r12
+- 261223 decided T084: T084 removeAddition: an addition's file that another entry still lists is kept whole and returned in kept; only files no other entry lists are deleted. Alternatives: per-token ownership in theme.json (worker's recommendation), exclusive file ownership, refusing removal of a sharing addition. Chosen as the smallest rule that never loses another addition's values at alpha.
 
 ## parked
 - 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
 - 261223 parked ARCH-18: Literal “Nothing else is shared between them” conflicts with the required progress exchange and service-side report/run-state reads from project-owned files. Resolve wording: allow narrowly scoped project-to-server data and project folders, or move those views to a project-channel broker; preserve service/owner file secrecy and channel isolation.
+- 261223 parked ARCH-18 T074: 프로젝트 사용자와 서비스 사용자가 공유할 범위 → 추천: 로그인 정보만 id-mapped mount로 공유하고 설정·기록은 사용자마다 따로 둔다. ARCH-18 문구를 'the same account profile folders'에서 'the same signed-in accounts'로 바꿔야 하고 agy는 로그인만 떼는 방법이 아직 없다 (alt: 폴더 전체를 공유하고 로비 세션은 프로필 설정을 끄고 시작 / 로비에 별도 계정을 두고 공유하지 않음). 이유: 폴더 전체를 공유하면 프로젝트 세션이 프로필에 심은 hook·MCP 명령이 로비 세션에서 관리자 권한으로 실행될 수 있다. 정하기 전에는 T074를 구현하지 않는다. 근거: docs/design-notes.md의 Shared account profile exploration
 
 ## checks
 - shared integration: sessions-working (-); full verification is not repeated automatically.
-- time: 29m — implementation 13m/6 (model 13m, task checks 0m), planning 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 15m; slowest T081 9m
-- task checks: 5 runs, 0m
+- time: 24m — implementation 23m/4 (model 23m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T067 8m; input 6.4M tokens, cache read 94%
+- task checks: 4 runs, 0m
 
 ## next
-- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- landing waits: sessions-working — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
-- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 2776f4927a1b95dd99b7039b01123c74e848e60a
+- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 69b05c04a4ae4ce21788d70fcae2a6237dc45a91
