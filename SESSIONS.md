@@ -43,6 +43,7 @@ gusta-kind: sessions
 - 261223 decided HYPER-15 T051: 금색 버튼 위 글자색·강조색·경고색 → 버튼 글자는 사이트 --ink #23160e(금색 위 10.24:1), 강조는 사이트 --gold #e0c283, 경고는 사이트에 없어 기존 #ffc3ad 유지. 글자 대비는 4.5:1 이상이고 비활성 버튼 라벨만 예외 (alt: VS Code Chat 강조색 #e7c68a | 경고를 금색 계열로)
 - 261223 decided HYPER-15: 밝은 테마 → 넣지 않는다. 클라이언트는 dark 전용으로 둔다 (alt: 밝은 테마 추가)
 - 261223 decided HYPER-15 HYPER-16 T051: 바탕·선 토큰 배치와 검사 범위 → 앱 바탕 --wall #2e231c, 페이지·메시지 바탕 --base #140e0a, 채움은 새 토큰 raised(--wall-lit #3b2e25)로 선(--rule)과 분리. 설치 화면·브라우저 바 색은 manifest·index.html에 복사하고 spec이 토큰과 같은지만 본다. 팔레트 값 자체는 테스트로 고정하지 않는다 — 소유자가 바꿀 수 있어야 한다 (alt: 앱 바탕 --wall-deep #1d1510 | 빌드 때 토큰에서 manifest 색 생성 | 사이트 CSS와 같은지 검사)
+- 261223 parked HYPER-16: 소유자가 자기 서버에서 gusta로 모양을 바꾸는 경로가 아직 없다: npm 패키지는 빌드된 hyper/dist만 싣고 서버는 그 폴더만 제공하며, 패키지를 갱신하면 덮어쓴다. 제안: 서버 루트의 소유자 모양 파일(토큰 CSS 변수 덮어쓰기)을 제어 평면이 함께 제공하고 gusta가 그 파일을 쓴다 — 빌드 없이 바뀌고 갱신 뒤에도 남는다. 대안: GUSTA 저장소를 프로젝트로 추가해 클라이언트를 다시 빌드·교체. 정하려면 /gusta sketch로 HYPER를 개정한다
 
 ## log
 - 261223 gusta-update-ssot HYPER start
