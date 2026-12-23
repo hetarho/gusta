@@ -26,7 +26,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 19 | 19 | - | 0 |
-| HYPER | 12 | 12 | - | 1 |
+| HYPER | 13 | 13 | - | 1 |
 
 ## review
 | id | st |
@@ -40,6 +40,9 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T146 | Hyper server: a turn open at a stop or a restart ends as cut | HYPER ARCH | - | todo |
+| T147 | Hyper server: a move that restarts prod waits for the lobby's answer | HYPER ARCH | T146 | todo |
+| T148 | Web client: upgrade progress says the move waits for the lobby's answer | HYPER | T147 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -53,4 +56,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- no runnable task: plan next with gusta-sketch
+- gusta-implement-task T146
