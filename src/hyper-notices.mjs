@@ -19,6 +19,7 @@ function runText(value) {
 }
 
 const signInText = ({ tool, account }) => `${tool}: ${label(account)} — sign in on the server`
+const rightsText = ({ kind, reason }) => summary(`${kind}: ${reason.trim().split(/[\r\n]/, 1)[0]}`)
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 
@@ -131,8 +132,17 @@ export function create(context) {
       }
       return
     }
-    if (!event.stream.startsWith('room:') || event.kind !== 'frame') return
-    const id = event.stream.slice(5), frame = event.data ?? {}
+    if (!event.stream.startsWith('room:')) return
+    const id = event.stream.slice(5)
+    if (event.kind === 'rights') {
+      // An always-allowed request never waits.
+      if (event.data?.state !== 'waiting') return
+      const project = await services.projects?.find(id)
+      if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, kind: 'rights', summary: rightsText(event.data), links: { room: roomLink(id) }, at: event.at })
+      return
+    }
+    if (event.kind !== 'frame') return
+    const frame = event.data ?? {}
     const state = states.get(id) ?? newState()
     states.set(id, state)
     if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }

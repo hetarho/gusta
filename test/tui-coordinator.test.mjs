@@ -22,7 +22,10 @@ test('a coordinator under the hyper orchestrator learns the preview command once
   assert.match(first.prompt, line)
   assert.equal(second.prompt, 'User: two')
   const [plain] = await conversation(t)
-  assert.equal(first.prompt.replace(line, ''), plain.prompt)
+  const rights = /^This server gives the project no administrator rights\..*`gusta hyper request --kind <containers\|system-package\|network-port\|other> --reason "<why>"`.*exit 75 end the turn\.\n/m
+  assert.match(first.prompt, rights)
+  assert.equal(first.prompt.replace(line, '').replace(rights, ''), plain.prompt)
+  assert.doesNotMatch(plain.prompt, /administrator|gusta hyper/)
 })
 
 test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {

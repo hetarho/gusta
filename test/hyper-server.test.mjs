@@ -7,6 +7,7 @@ import test from 'node:test'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import { pairingCLI } from '../src/hyper-pairing.mjs'
+import { createPreviewServer } from '../src/hyper-preview-server.mjs'
 import { createHyperServer, SERVER } from '../src/hyper-server.mjs'
 
 const refusal = (statusCode, data) => Object.assign(new Error('refused'), { statusCode, data })
@@ -65,7 +66,7 @@ async function events(response, count) {
 test('an unpaired device gets 401 from every route but session and pair', async t => {
   let calls = 0
   const { events, session, pair: pairRoute, ...rest } = CONTRACT.routes
-  const projects = { create: () => ({}), routes: () => Object.values(rest).map(route => ({ ...route, handler: () => { calls++; return { secret: true } } })) }
+  const projects = { create: () => ({}), routes: () => Object.values(rest).filter(route => route !== CONTRACT.routes.pairCode).map(route => ({ ...route, handler: () => { calls++; return { secret: true } } })) }
   const { call, pair } = await start(t, { services: { projects } })
   for (const { method, path: route } of [...Object.values(rest), events, { method: 'GET', path: '/api/none' }, { method: 'GET', path: '/api' }, { method: 'HEAD', path: session.path }]) {
     const response = await call(method, route.replace(':id', 'x'))
@@ -120,7 +121,7 @@ test('a service is created with the prod instance', async t => {
 })
 
 test('a service cannot mount outside its plane or replace a route, and a failed start leaves nothing', async t => {
-  for (const route of [{ method: 'GET', path: '/local/x' }, { method: 'GET', path: '/api/x', local: true }, CONTRACT.routes.pair]) {
+  for (const route of [{ method: 'GET', path: '/local/x' }, { method: 'GET', path: '/api/x', local: true }, { method: 'GET', path: '/project/x' }, { method: 'GET', path: '/api/x', project: true }, CONTRACT.routes.pair]) {
     const dir = folder(t)
     let disposed = 0
     const previews = { create: () => ({ dispose: () => { disposed++ } }), routes: () => [{ ...route, handler() {} }] }
@@ -269,6 +270,58 @@ test('a local route needs the token of the server file and no forwarding header'
   let out = ''
   await pairingCLI('pair', [], { env, write: text => { out += text } })
   assert.match(out, new RegExp(`\\d{6}[^]*http://127\\.0\\.0\\.1:${recorded().control.port}`))
+})
+
+// A room service that knows one token, and one route in each family that says which project called it.
+const channel = {
+  rooms: { create: () => ({ projectOfToken: token => token === 'token-a' ? 'a' : undefined }) },
+  rights: { create: () => ({}), routes: () => [{ path: '/api/x' }, { path: '/local/x', local: true }, { path: '/project/x', project: true }].map(route => (
+    { ...route, method: 'POST', handler: ({ project, body }) => ({ project: project ?? null, body }) })) },
+}
+
+test('a project token opens the project routes and nothing else does', async t => {
+  const { call, recorded, pair, logs } = await start(t, { services: channel })
+  const token = { 'x-gusta-project': 'token-a' }, cookie = await pair(), local = { 'x-gusta-local': recorded().localToken }
+  const post = (target, headers) => call('POST', target, { headers, body: { project: 'b' } })
+  assert.deepEqual((await post('/project/x', token)).json(), { project: 'a', body: { project: 'b' } })
+  assert.equal((await call('GET', '/project/none', { headers: token })).status, 404)
+  assert.equal((await call('GET', '/project/x', { headers: token })).status, 405)
+  for (const headers of [{}, cookie, local, { 'x-gusta-project': '' }, { 'x-gusta-project': 'wrong' }, { 'x-gusta-local': 'token-a' }]) {
+    for (const target of ['/project/x', '/project/none', '/project']) assert.equal((await post(target, headers)).status, 401, target)
+  }
+  for (const target of ['/api/x', '/local/x', '/api/events', '/project/../api/x']) assert.notEqual((await post(target, token)).status, 200, target)
+  assert.deepEqual([(await post('/api/x', token)).status, (await post('/local/x', token)).status], [401, 401])
+  // The other families never see a project.
+  assert.equal((await post('/api/x', { ...cookie, ...token })).json().project, null)
+  assert.equal((await post('/local/x', { ...local, ...token })).json().project, null)
+  for (const name of ['Forwarded', 'X-Forwarded-For']) assert.equal((await post('/project/x', { ...token, [name]: '' })).status, 403, name)
+  assert.ok(!logs.join('').includes('token-a'))
+})
+
+test('without the rooms service no token opens a project route', async t => {
+  const { call } = await start(t, { services: { rights: channel.rights } })
+  assert.equal((await call('POST', '/project/x', { headers: { 'x-gusta-project': 'token-a' }, body: {} })).status, 401)
+})
+
+test('the preview listener sends a project path to the preview and never to the control plane', async t => {
+  await start(t, { services: channel })
+  const upstream = http.createServer((req, res) => res.end(`preview ${req.url}`))
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const plane = createPreviewServer({
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' },
+    previews: { route: label => label === 'shop' ? { id: 'p', port: upstream.address().port } : undefined, touch() {} },
+  })
+  const port = await plane.listen()
+  t.after(async () => { await plane.close(); upstream.closeAllConnections(); upstream.close() })
+  const get = host => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: '/project/x', agent: false, headers: { host, 'x-gusta-project': 'token-a' } }, async response => {
+      let text = ''
+      for await (const chunk of response) text += chunk
+      resolve([response.statusCode, text])
+    }).on('error', reject)
+  })
+  assert.deepEqual(await get('shop.preview.example.com'), [200, 'preview /project/x'])
+  assert.equal((await get('127.0.0.1'))[0], 404)
 })
 
 test('client files are served without pairing, with the security headers and nothing outside the folder', async t => {

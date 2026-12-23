@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { createStore, orderRooms } from './store';
+import { createStore, orderRooms, ownerView } from './store';
 import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
+
+const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 it('prioritizes questions, active work and unread results in order', () => {
   const rooms = [
@@ -146,4 +148,291 @@ it.each([
   expect(post.mock.calls).toEqual(Array(2).fill(['/api/rooms/sample/frame', { type: 'runStatus' }]));
   emit({ id: 2, stream: view.stream, kind: 'frame', data: { type: 'ready' } });
   expect(store.getState().conversations[view.stream]).toMatchObject({ active: false, run: undefined });
+});
+
+it('keeps a typed sign-in line neither in its state nor on the device', async () => {
+  const setItem = vi.fn();
+  const post = vi.fn(async (_path: string, _body: unknown) => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : { rooms: [] }) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: () => () => {},
+  }, { getItem: () => null, setItem });
+  await store.start();
+  await settled(); // The reads that follow the start.
+  const before = store.getState();
+  expect(await store.accountActions.sendSignInLine('relay-1', 'one-time-code')).toMatchObject({ ok: true });
+  post.mockRejectedValueOnce(new HttpError(409, { error: 'The sign-in has ended.' }));
+  expect(await store.accountActions.sendSignInLine('relay-1', 'one-time-code'))
+    .toEqual({ ok: false, status: 409, refusal: 'The sign-in has ended.' });
+  expect(post).toHaveBeenCalledWith('/api/sign-ins/relay-1/input', { text: 'one-time-code' });
+  expect(store.getState()).toBe(before);
+  expect(JSON.stringify(setItem.mock.calls)).not.toContain('one-time-code');
+  // An answer without a body is still a success.
+  post.mockResolvedValueOnce(undefined as never);
+  expect(await store.accountActions.sendSignInLine('relay-1', '')).toEqual({ ok: true, data: null });
+});
+
+it('loads rights when a room opens and follows its events without going back', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const request = {
+    id: 'r1', project: 'sample', kind: 'containers', reason: 'Run the database', at: '2026-01-01T00:00:00.000Z',
+    state: 'waiting', answer: null, words: null, result: null,
+  };
+  let rights: { requests: object[]; always: string[] } = { requests: [request], always: [] };
+  const get = vi.fn(async (path: string) => path === '/api/session' ? { paired: true }
+    : path === '/api/rooms' ? [{ id: 'sample', name: 'Sample', state: 'question', status: '' }] : rights);
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
+  });
+  let id = 0;
+  const change = async (data: object) => {
+    emit({ id: ++id, stream: 'room:sample', kind: 'rights', data });
+    await Promise.resolve();
+  };
+  const shown = () => store.getState().rights.sample.requests.map(({ state, words, result }) => [state, words, result]);
+  const reads = () => get.mock.calls.filter(([path]) => path === '/api/rooms/sample/rights').length;
+  await store.start();
+
+  // A room that was never opened reads nothing.
+  await change(request);
+  expect(reads()).toBe(0);
+  expect(store.getState().rights).toEqual({});
+
+  store.navigate({ id: 'sample', stream: 'room:sample' });
+  await vi.waitFor(() => expect(shown()).toEqual([['waiting', '', '']]));
+
+  for (const [state, extra] of [
+    ['allowed', {}], ['done', { result: 'Installed.' }],
+  ] as const) {
+    rights = { requests: [{ ...request, state, ...extra }], always: ['containers'] };
+    await change(rights.requests[0]);
+    await vi.waitFor(() => expect(store.getState().rights.sample.always).toEqual(['containers']));
+    expect(shown()).toEqual([[state, '', 'result' in extra ? extra.result : '']]);
+  }
+  // A replayed earlier state does not replace the later one.
+  emit({ id: ++id, stream: 'room:sample', kind: 'rights', data: request });
+  expect(shown()).toEqual([['done', '', 'Installed.']]);
+
+  for (const [other, state, extra] of [
+    ['r2', 'failed', { result: 'No space left.' }], ['r3', 'refused', { words: 'Not on this server.' }],
+  ] as const) {
+    const next = { ...request, id: other, at: `2026-01-02T00:00:0${id}.000Z`, state, ...extra };
+    rights = { ...rights, requests: [...rights.requests, next] };
+    await change(next);
+  }
+  expect(shown()).toEqual([['done', '', 'Installed.'], ['failed', '', 'No space left.'], ['refused', 'Not on this server.', '']]);
+
+  // The open room is read again after a lost connection.
+  const before = reads();
+  connection('lost');
+  connection('online');
+  expect(reads()).toBe(before + 1);
+});
+
+it('keeps a DNS token neither in its state nor on the device', async () => {
+  const setItem = vi.fn();
+  const post = vi.fn(async (_path: string, _body: unknown) => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : []) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: () => () => {},
+  }, { getItem: () => null, setItem });
+  await store.start();
+  const states: string[] = [];
+  store.subscribe(() => states.push(JSON.stringify(store.getState())));
+  const request = { base: 'preview.example.com', token: 'made-up-token' };
+  expect(await store.domainActions.connect(request)).toMatchObject({ ok: true });
+  post.mockRejectedValueOnce(new HttpError(400, { error: 'The token sees more than one zone.' }));
+  expect(await store.domainActions.connect(request))
+    .toEqual({ ok: false, status: 400, refusal: 'The token sees more than one zone.' });
+  expect(post).toHaveBeenCalledWith('/api/domain', request);
+  expect([...states, JSON.stringify(store.getState()), JSON.stringify(setItem.mock.calls)].join()).not.toContain('made-up-token');
+});
+
+it('follows domain events and reads the domain again once the settings asked for it', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  let domain = { base: '-', state: 'none' };
+  const get = vi.fn(async (path: string) => path === '/api/session' ? { paired: true } : path === '/api/rooms' ? [] : domain);
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+  });
+  let id = 0;
+  const event = (data: object) => emit({ id: ++id, stream: 'system', kind: 'domain', data });
+  const reads = () => get.mock.calls.filter(([path]) => path === '/api/domain').length;
+  await store.start();
+
+  // Before the settings are opened the events are kept and nothing is read.
+  event({ step: 'proxy', state: 'connecting', ownerOnly: 'Open port 443 in the provider firewall.' });
+  event({ step: 'certificate', state: 'connecting' });
+  expect(reads()).toBe(0);
+  expect(store.getState().domainProgress).toEqual({
+    step: 'certificate', state: 'connecting', reason: '', ownerOnly: ['Open port 443 in the provider firewall.'],
+  });
+
+  domain = { base: '-', state: 'connecting' };
+  store.domainActions.load();
+  await vi.waitFor(() => expect(store.getState().domain).toEqual({ base: '', state: 'connecting' }));
+
+  domain = { base: 'preview.example.com', state: 'connected' };
+  event({ step: 'base', state: 'connected' });
+  await vi.waitFor(() => expect(store.getState().domain).toEqual(domain));
+  expect(store.getState().domainProgress!.ownerOnly).toEqual(['Open port 443 in the provider firewall.']);
+
+  // A new run starts clean, and so does a disconnected domain.
+  event({ step: 'token', state: 'connecting' });
+  expect(store.getState().domainProgress!.ownerOnly).toEqual([]);
+  event({ step: 'certificate', state: 'failed', reason: 'No certificate yet.', ownerOnly: 'Open port 443.' });
+  expect(store.getState().domainProgress).toMatchObject({ step: 'certificate', reason: 'No certificate yet.' });
+  event({ step: 'remove', state: 'none' });
+  expect(store.getState().domainProgress!.ownerOnly).toEqual([]);
+});
+
+const screens = [{ id: 'b', title: 'Beta', definition: {} }, { id: 'a', title: 'Alpha', definition: {} }];
+
+/** A paired store whose owner routes answer what `owner` holds when they are read; a missing entry is a 404. */
+async function ownerStore(owner: Record<string, unknown>) {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const get = vi.fn(async (path: string): Promise<unknown> => {
+    if (path === '/api/session') return { paired: true };
+    if (path === '/api/rooms') return [];
+    if (Object.hasOwn(owner, path)) return owner[path];
+    throw new HttpError(404, null);
+  });
+  const post = vi.fn(async (_path: string, _body: unknown) => ({}));
+  const store = createStore({
+    get: get as Transport['get'],
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
+  });
+  await store.start();
+  await settled();
+  let id = 0;
+  return {
+    store, get, post,
+    emit: async (event: { stream: string; kind: string; data?: unknown }) => {
+      emit({ ...event, id: ++id } as Parameters<typeof emit>[0]);
+      await settled();
+    },
+    connection: (state: Parameters<typeof connection>[0]) => connection(state),
+    reads: () => get.mock.calls.filter(([path]) => path === '/api/owner/screens').length,
+  };
+}
+
+it('keeps the owner’s screens in the server’s order and has none without the route', async () => {
+  const { store } = await ownerStore({ '/api/owner/screens': { screens: [...screens, { title: 'No id' }] } });
+  expect(store.getState().ownerScreens).toEqual(screens);
+  expect(store.getState()).toMatchObject({ additions: [], additionsError: false });
+
+  const bare = await ownerStore({});
+  expect(bare.store.getState()).toMatchObject({ ownerScreens: [], additions: [], additionsError: false });
+});
+
+it('reloads on an owner event and returns home from a screen that disappeared', async () => {
+  const owner: Record<string, unknown> = { '/api/owner/screens': { screens } };
+  const { store, emit, reads } = await ownerStore(owner);
+  const view = ownerView(screens[0]!);
+  store.navigate(view);
+  expect(store.getState().view).toBe(view);
+
+  owner['/api/owner/screens'] = { screens: [screens[0]] };
+  owner['/api/owner/additions'] = { additions: [{ name: 'Status', purpose: 'Shows rooms', off: true }] };
+  await emit({ stream: 'system', kind: 'owner' });
+  expect(store.getState()).toMatchObject({
+    view, ownerScreens: [screens[0]], additions: [{ name: 'Status', purpose: 'Shows rooms', off: true }],
+  });
+
+  owner['/api/owner/screens'] = { screens: [] };
+  await emit({ stream: 'system', kind: 'owner' });
+  expect(store.getState().view).toBeNull();
+  // A history entry that still names it leads home too.
+  store.navigate(view);
+  expect(store.getState().view).toBeNull();
+  expect(reads()).toBe(3);
+});
+
+it('reads once more, not once per event, when events arrive during a read, and keeps a list it cannot read', async () => {
+  const owner: Record<string, unknown> = { '/api/owner/screens': { screens } };
+  const { store, get, emit, reads } = await ownerStore(owner);
+  let finish!: (value: unknown) => void;
+  const held = new Promise((resolve) => { finish = resolve; });
+  get.mockImplementationOnce(() => held);
+  for (let count = 0; count < 3; count++) await emit({ stream: 'system', kind: 'owner' });
+  finish({ screens: [] });
+  await settled();
+  expect(reads()).toBe(3);
+  expect(store.getState().ownerScreens).toEqual(screens);
+
+  owner['/api/owner/screens'] = { nothing: true };
+  owner['/api/owner/additions'] = { nothing: true };
+  await emit({ stream: 'system', kind: 'owner' });
+  expect(store.getState()).toMatchObject({ ownerScreens: screens, additionsError: true });
+});
+
+it('sends a screen’s request as one lobby message and keeps it when that fails', async () => {
+  const { store, post } = await ownerStore({});
+  expect(await store.sendRequest('Check the build')).toBe(true);
+  expect(post.mock.calls).toEqual([['/api/lobby/frame', { type: 'send', text: 'Check the build' }]]);
+  expect(store.getState().drafts.lobby).toBeUndefined();
+
+  post.mockRejectedValueOnce(new HttpError(500, null));
+  expect(await store.sendRequest('Check again')).toBe(false);
+  expect(store.getState()).toMatchObject({ sendError: true, drafts: { lobby: 'Check again' } });
+});
+
+it('sends no request while the lobby is answering or the connection is lost', async () => {
+  const { store, post, emit, connection } = await ownerStore({});
+  await emit({ stream: 'lobby', kind: 'frame', data: { type: 'start', text: 'Hi' } });
+  expect(await store.sendRequest('Check the build')).toBe(false);
+  await emit({ stream: 'lobby', kind: 'frame', data: { type: 'answer', text: 'Hello' } });
+  connection('lost');
+  expect(await store.sendRequest('Check the build')).toBe(false);
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('reads the running version when the lobby opens and has none without an answer', async () => {
+  const owner: Record<string, unknown> = { '/api/version': { running: '1.2.0', latest: null } };
+  const { store, get } = await ownerStore(owner);
+  const open = async () => {
+    store.navigate({ stream: 'lobby' });
+    await settled();
+    return store.getState().version;
+  };
+  expect(await open()).toEqual({ running: '1.2.0', latest: null });
+  owner['/api/version'] = { running: '1.2.0', latest: '1.3.0' };
+  expect(await open()).toEqual({ running: '1.2.0', latest: '1.3.0' });
+  delete owner['/api/version'];
+  expect(await open()).toBeNull();
+  owner['/api/version'] = { running: '1.2.0' };
+  await open();
+  get.mockImplementation(async () => { throw new HttpError(500, null); });
+  expect(await open()).toBeNull();
+});
+
+it('posts no frame on the dev instance', async () => {
+  const post = vi.fn(async () => ({}));
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true, instance: 'dev' } : []) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, _event, onState) => { onState('online'); return () => {}; },
+  });
+  await store.start();
+  expect(store.getState().dev).toBe(true);
+  const view = { stream: 'lobby' };
+  store.editDraft(view.stream, 'Start something');
+  expect(await store.send(view)).toBe(false);
+  expect(await store.sendRequest('Check')).toBe(false);
+  expect(await store.postFrame(view, { type: 'interrupt' })).toBe(false);
+  store.setLanguage('ko');
+  expect(post).not.toHaveBeenCalled();
 });
