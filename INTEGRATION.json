@@ -223,6 +223,22 @@
       "verificationCommands": [],
       "landed": "690015659ac56f30ce82553488bea84d264f6295",
       "reason": "session-ended"
+    },
+    "c478f6d40531a0247f25be70": {
+      "id": "c478f6d40531a0247f25be70",
+      "owner": "71abf38b-5bd2-4741-be7d-4ba0b90da2e7",
+      "tag": "hyper4",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2298706",
+      "device": "srv2298706",
+      "branch": "gusta-session-start-hyper4-c7d2f838",
+      "head": "690015659ac56f30ce82553488bea84d264f6295",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-23T12:18:50.412Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
