@@ -252,218 +252,220 @@
       "branch": "gusta-session-start-projsess-166cf124",
       "head": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
       "land": "main",
-      "status": "ready",
+      "status": "landed",
       "at": "2026-12-23T16:45:57.494Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "stop-file"
+      "reason": "stop-file",
+      "landed": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da"
     }
   },
-  "gate": {
-    "token": "302bd746-265d-401d-89e7-ce914a5086d8",
-    "owner": "projsess",
-    "ownerId": "9013c1bbb8ee7054bd1faec1",
-    "agentExpiry": "exclude",
-    "via": "merge",
-    "executor": {
-      "host": "srv2298706",
-      "pid": 1926033
-    },
-    "phase": "verified",
-    "land": "main",
-    "base": "14acc94f77f4d912b50bcd1401ae25631adad971",
-    "cohort": [
-      {
-        "id": "9013c1bbb8ee7054bd1faec1",
-        "tag": "projsess",
-        "host": "srv2298706",
-        "device": "srv2298706",
-        "branch": "gusta-session-start-projsess-166cf124",
-        "head": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
-        "agentChecks": [],
-        "verificationCommands": [],
-        "publication": "merge"
-      }
-    ],
-    "deferred": [
-      {
-        "id": "a5bf18d1972f24ceafa56115",
-        "tag": "chatset",
-        "host": "hq-dev1-pve2-vm2",
-        "branch": "gusta-session-start-chatset-43f4ad45",
-        "status": "paused",
-        "at": "2026-12-22T06:18:51.822Z",
-        "reason": "session-ended"
-      },
-      {
-        "id": "c27e0ab5b03719491a228ee8",
-        "tag": "c1441b04",
-        "host": "ihaelam-ui-MacBookPro",
-        "branch": "work/hyper",
-        "status": "working",
-        "at": "2026-12-22T13:17:35.825Z",
-        "reason": "no-signal"
-      },
-      {
-        "id": "70801b86c5bbcdc1c4b629da",
-        "tag": "hyprlook",
-        "host": "hq-dev1-pve2-vm2",
-        "branch": "gusta-session-start-hyprlook-1ae21c01",
-        "status": "paused",
-        "at": "2026-12-23T00:20:31.416Z",
-        "reason": "session-ended"
-      },
-      {
-        "id": "838fd5afd1aaa383478014d7",
-        "tag": "ownexpl",
-        "host": "hq-dev1-pve2-vm2",
-        "branch": "gusta-session-start-ownexpl-3100e4b5",
-        "status": "paused",
-        "at": "2026-12-23T03:34:44.965Z",
-        "reason": "session-ended"
-      },
-      {
-        "id": "947db37bf121e8f1fa14c7c0",
-        "tag": "ghmiss",
-        "host": "hq-dev1-pve2-vm2",
-        "branch": "gusta-session-start-ghmiss-1529a7af",
-        "status": "paused",
-        "at": "2026-12-23T08:22:57.143Z",
-        "reason": "session-ended"
-      },
-      {
-        "id": "280800651951036f1d59dd57",
-        "tag": "proxyget",
-        "host": "hq-dev1-pve2-vm2",
-        "branch": "gusta-session-start-proxyget-837dd544",
-        "status": "paused",
-        "at": "2026-12-23T08:29:55.787Z",
-        "reason": "session-ended"
-      },
-      {
-        "id": "8852de900c35ece16d23e6be",
-        "tag": "firstuse",
-        "host": "hq-dev1-pve2-vm2",
-        "branch": "gusta-session-start-firstuse-c114bc76",
-        "status": "paused",
-        "at": "2026-12-23T09:31:11.197Z",
-        "reason": "session-ended"
-      },
-      {
-        "id": "3a3aff6a075e917bff6e9e0f",
-        "tag": "lobbynew",
-        "host": "hq-dev1-pve2-vm2",
-        "branch": "gusta-session-start-lobbynew-99059864",
-        "status": "paused",
-        "at": "2026-12-23T09:31:08.172Z",
-        "reason": "session-ended"
-      },
-      {
-        "id": "b8596d1468559e16a24b8ef3",
-        "tag": "bind443",
-        "host": "srv2298706",
-        "branch": "gusta-session-start-bind443-f0a2dbfc",
-        "status": "paused",
-        "at": "2026-12-23T12:17:54.731Z",
-        "reason": "session-ended"
-      }
-    ],
-    "at": "2026-12-23T16:26:37.225Z",
-    "deadline": "2026-12-23T23:45:47.805Z",
-    "candidate": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
-    "checks": [
-      {
-        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-        "schemaVersion": 1,
-        "ok": true,
-        "exitCode": 0,
-        "cached": false,
-        "timedOut": false,
-        "cancelled": false,
-        "stale": false,
-        "ms": 1551865,
-        "scope": {
-          "TIER": "batch",
-          "DIFF_BASE": "14acc94f77f4d912b50bcd1401ae25631adad971",
-          "TASK": "",
-          "TASKS": ""
-        },
-        "stage": "alpha",
-        "commit": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
-        "tree": "fbe8ced3b990d55504612b487a91499671084256",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-a696033e-0048-4011-92af-3984082e690e.log",
-        "tail": [
-          "> node ./bin/gusta.mjs validate --allow-empty",
-          "",
-          "Validated 24 skills",
-          "",
-          "> @haeram/gusta@0.25.2 pack:check",
-          "> node ./scripts/assert-pack.mjs",
-          "",
-          "npm 패키지 검증 완료: 340개 파일, 6,153,624 bytes"
-        ],
-        "failedTests": [],
-        "cleanup": {
-          "scope": "process-group",
-          "signalled": false,
-          "escalated": false
-        }
-      }
-    ],
-    "agentChecks": [],
-    "rounds": [
-      {
-        "candidate": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
-        "checks": [
-          {
-            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-            "schemaVersion": 1,
-            "ok": true,
-            "exitCode": 0,
-            "cached": false,
-            "timedOut": false,
-            "cancelled": false,
-            "stale": false,
-            "ms": 1551865,
-            "scope": {
-              "TIER": "batch",
-              "DIFF_BASE": "14acc94f77f4d912b50bcd1401ae25631adad971",
-              "TASK": "",
-              "TASKS": ""
-            },
-            "stage": "alpha",
-            "commit": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
-            "tree": "fbe8ced3b990d55504612b487a91499671084256",
-            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-a696033e-0048-4011-92af-3984082e690e.log",
-            "tail": [
-              "> node ./bin/gusta.mjs validate --allow-empty",
-              "",
-              "Validated 24 skills",
-              "",
-              "> @haeram/gusta@0.25.2 pack:check",
-              "> node ./scripts/assert-pack.mjs",
-              "",
-              "npm 패키지 검증 완료: 340개 파일, 6,153,624 bytes"
-            ],
-            "failedTests": [],
-            "cleanup": {
-              "scope": "process-group",
-              "signalled": false,
-              "escalated": false
-            }
-          }
-        ],
-        "at": "2026-12-23T16:52:35.528Z"
-      }
-    ],
-    "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-302bd746-265d-401d-89e7-ce914a5086d8",
-    "branch": "integration/302bd746-265d-401d-89e7-ce914a5086d8",
-    "version": {
-      "skipped": "off"
-    },
-    "ciCommands": []
-  },
+  "gate": null,
   "history": [
+    {
+      "token": "302bd746-265d-401d-89e7-ce914a5086d8",
+      "owner": "projsess",
+      "ownerId": "9013c1bbb8ee7054bd1faec1",
+      "agentExpiry": "exclude",
+      "via": "merge",
+      "executor": {
+        "host": "srv2298706",
+        "pid": 1926033
+      },
+      "phase": "landed",
+      "land": "main",
+      "base": "14acc94f77f4d912b50bcd1401ae25631adad971",
+      "cohort": [
+        {
+          "id": "9013c1bbb8ee7054bd1faec1",
+          "tag": "projsess",
+          "host": "srv2298706",
+          "device": "srv2298706",
+          "branch": "gusta-session-start-projsess-166cf124",
+          "head": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
+          "agentChecks": [],
+          "verificationCommands": [],
+          "publication": "merge"
+        }
+      ],
+      "deferred": [
+        {
+          "id": "a5bf18d1972f24ceafa56115",
+          "tag": "chatset",
+          "host": "hq-dev1-pve2-vm2",
+          "branch": "gusta-session-start-chatset-43f4ad45",
+          "status": "paused",
+          "at": "2026-12-22T06:18:51.822Z",
+          "reason": "session-ended"
+        },
+        {
+          "id": "c27e0ab5b03719491a228ee8",
+          "tag": "c1441b04",
+          "host": "ihaelam-ui-MacBookPro",
+          "branch": "work/hyper",
+          "status": "working",
+          "at": "2026-12-22T13:17:35.825Z",
+          "reason": "no-signal"
+        },
+        {
+          "id": "70801b86c5bbcdc1c4b629da",
+          "tag": "hyprlook",
+          "host": "hq-dev1-pve2-vm2",
+          "branch": "gusta-session-start-hyprlook-1ae21c01",
+          "status": "paused",
+          "at": "2026-12-23T00:20:31.416Z",
+          "reason": "session-ended"
+        },
+        {
+          "id": "838fd5afd1aaa383478014d7",
+          "tag": "ownexpl",
+          "host": "hq-dev1-pve2-vm2",
+          "branch": "gusta-session-start-ownexpl-3100e4b5",
+          "status": "paused",
+          "at": "2026-12-23T03:34:44.965Z",
+          "reason": "session-ended"
+        },
+        {
+          "id": "947db37bf121e8f1fa14c7c0",
+          "tag": "ghmiss",
+          "host": "hq-dev1-pve2-vm2",
+          "branch": "gusta-session-start-ghmiss-1529a7af",
+          "status": "paused",
+          "at": "2026-12-23T08:22:57.143Z",
+          "reason": "session-ended"
+        },
+        {
+          "id": "280800651951036f1d59dd57",
+          "tag": "proxyget",
+          "host": "hq-dev1-pve2-vm2",
+          "branch": "gusta-session-start-proxyget-837dd544",
+          "status": "paused",
+          "at": "2026-12-23T08:29:55.787Z",
+          "reason": "session-ended"
+        },
+        {
+          "id": "8852de900c35ece16d23e6be",
+          "tag": "firstuse",
+          "host": "hq-dev1-pve2-vm2",
+          "branch": "gusta-session-start-firstuse-c114bc76",
+          "status": "paused",
+          "at": "2026-12-23T09:31:11.197Z",
+          "reason": "session-ended"
+        },
+        {
+          "id": "3a3aff6a075e917bff6e9e0f",
+          "tag": "lobbynew",
+          "host": "hq-dev1-pve2-vm2",
+          "branch": "gusta-session-start-lobbynew-99059864",
+          "status": "paused",
+          "at": "2026-12-23T09:31:08.172Z",
+          "reason": "session-ended"
+        },
+        {
+          "id": "b8596d1468559e16a24b8ef3",
+          "tag": "bind443",
+          "host": "srv2298706",
+          "branch": "gusta-session-start-bind443-f0a2dbfc",
+          "status": "paused",
+          "at": "2026-12-23T12:17:54.731Z",
+          "reason": "session-ended"
+        }
+      ],
+      "at": "2026-12-23T16:52:38.313Z",
+      "deadline": "2026-12-23T23:45:47.805Z",
+      "candidate": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
+      "checks": [
+        {
+          "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+          "schemaVersion": 1,
+          "ok": true,
+          "exitCode": 0,
+          "cached": false,
+          "timedOut": false,
+          "cancelled": false,
+          "stale": false,
+          "ms": 1551865,
+          "scope": {
+            "TIER": "batch",
+            "DIFF_BASE": "14acc94f77f4d912b50bcd1401ae25631adad971",
+            "TASK": "",
+            "TASKS": ""
+          },
+          "stage": "alpha",
+          "commit": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
+          "tree": "fbe8ced3b990d55504612b487a91499671084256",
+          "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-a696033e-0048-4011-92af-3984082e690e.log",
+          "tail": [
+            "> node ./bin/gusta.mjs validate --allow-empty",
+            "",
+            "Validated 24 skills",
+            "",
+            "> @haeram/gusta@0.25.2 pack:check",
+            "> node ./scripts/assert-pack.mjs",
+            "",
+            "npm 패키지 검증 완료: 340개 파일, 6,153,624 bytes"
+          ],
+          "failedTests": [],
+          "cleanup": {
+            "scope": "process-group",
+            "signalled": false,
+            "escalated": false
+          }
+        }
+      ],
+      "agentChecks": [],
+      "rounds": [
+        {
+          "candidate": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
+          "checks": [
+            {
+              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+              "schemaVersion": 1,
+              "ok": true,
+              "exitCode": 0,
+              "cached": false,
+              "timedOut": false,
+              "cancelled": false,
+              "stale": false,
+              "ms": 1551865,
+              "scope": {
+                "TIER": "batch",
+                "DIFF_BASE": "14acc94f77f4d912b50bcd1401ae25631adad971",
+                "TASK": "",
+                "TASKS": ""
+              },
+              "stage": "alpha",
+              "commit": "db5f09146ccc3a8430e7e3f0f31d46dc410ba8da",
+              "tree": "fbe8ced3b990d55504612b487a91499671084256",
+              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-a696033e-0048-4011-92af-3984082e690e.log",
+              "tail": [
+                "> node ./bin/gusta.mjs validate --allow-empty",
+                "",
+                "Validated 24 skills",
+                "",
+                "> @haeram/gusta@0.25.2 pack:check",
+                "> node ./scripts/assert-pack.mjs",
+                "",
+                "npm 패키지 검증 완료: 340개 파일, 6,153,624 bytes"
+              ],
+              "failedTests": [],
+              "cleanup": {
+                "scope": "process-group",
+                "signalled": false,
+                "escalated": false
+              }
+            }
+          ],
+          "at": "2026-12-23T16:52:35.528Z"
+        }
+      ],
+      "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-302bd746-265d-401d-89e7-ce914a5086d8",
+      "branch": "integration/302bd746-265d-401d-89e7-ce914a5086d8",
+      "version": {
+        "skipped": "off"
+      },
+      "ciCommands": []
+    },
     {
       "token": "f19136f1-d05e-4b06-8863-d0ee8d8f5bee",
       "owner": "hyper4",
