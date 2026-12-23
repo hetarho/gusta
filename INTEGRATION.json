@@ -181,8 +181,8 @@
       "branch": "gusta-session-start-firstuse-c114bc76",
       "head": "ff172397f2b865068ee50dea888b49a2c9c7ea1e",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-23T09:26:14.904Z",
+      "status": "ready",
+      "at": "2026-12-23T09:26:19.721Z",
       "agentChecks": [],
       "verificationCommands": []
     },
