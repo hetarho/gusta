@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ghmiss | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:08Z | 2026-12-23T08:08Z | - | gusta-session-start-ghmiss-1529a7af | 13a98da7442c | 947db37bf121e8f1fa14c7c0 |
+| ghmiss | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T08:08Z | 2026-12-23T08:15Z | T103 | gusta-session-start-ghmiss-1529a7af | 2024df6c5b28 | 947db37bf121e8f1fa14c7c0 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
