@@ -196,10 +196,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-lobbynew-99059864",
-      "head": "574ad27635d5e4f9b5d645a4a8c99fce1983e717",
+      "head": "a88199035472c6b29c0a71a6f5d29c84d1721c89",
       "land": "main",
-      "status": "landed",
-      "at": "2026-12-23T09:26:05.771Z",
+      "status": "working",
+      "at": "2026-12-23T09:31:05.144Z",
       "agentChecks": [],
       "verificationCommands": [],
       "landed": "1da473924686b7fe9d2efd40c7e4ee6315f82c29"
