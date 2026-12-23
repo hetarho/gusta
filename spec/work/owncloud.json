@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-23T03:36:16.353Z",
-  "sourceCommit": "354bfef5f55eb4d26fb70bbb275595df4bd4002b",
+  "snapshotAt": "2026-12-23T03:37:26.433Z",
+  "sourceCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c",
   "group": {
     "id": "owncloud",
     "branch": "gusta-session-start-owncloud-41739e1e",
@@ -13,7 +13,7 @@
       "maxPending": 16
     },
     "review": "risky",
-    "runner": {
+    "lastRun": {
       "id": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
       "adapter": "builtin",
       "providers": {
@@ -41,64 +41,41 @@
         }
       ],
       "startedAt": "2026-12-23T03:03:58.950Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "dc70f8f4-8be9-44de-87b9-90800ae16bee",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-23T02:04:39.649Z",
-      "stoppedAt": "2026-12-23T03:02:35.005Z",
-      "dispatched": 54,
+      "stoppedAt": "2026-12-23T03:37:26.081Z",
+      "dispatched": 26,
       "outcome": "interrupted",
       "failures": [
         {
-          "attempt": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
-          "role": "worker",
-          "error": "기획 브랜치를 워커 공간에 합치지 못했습니다: =/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/home/deep/.nvm/versions/node/v24.22.1/bin/node\" \"/home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/start-owncloud-41739e1e/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/gusta-session-start-owncloud-41739e1e"
-        },
-        {
           "attempt": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
-          "role": "worker",
-          "error": "T068: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+          "role": "reviewer",
+          "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
         },
         {
-          "attempt": "0f3bb159-e90d-40c7-90a0-4c1dfde41f61",
+          "attempt": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
           "role": "worker",
-          "error": "T062 T063 T071 T080: dep T068이 상위 브랜치에 아직 통합되지 않았습니다."
-        },
-        {
-          "attempt": "7129a807-ef48-41b9-9cf1-6efa63dbe82e",
-          "error": "worker retry limit"
-        },
-        {
-          "attempt": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
-          "role": "worker",
-          "error": "T068: ARCH@11가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+          "error": "T085가 미완료 상태입니다. screens CLI의 list, note, remove 명령을 부분 구현했지만 소유자 서비스와 HTTP 라우트, 새 명령의 테스트는 아직 작성하지 못했습니다. 기존 화면 검사 14개와 lint는 통과했으며, 이 검사들은 새 명령을 검증하지 않습니다. 변경 사항과 미실행 검사를 태스크 결과에 기록했습니다."
         },
         {
           "attempt": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+          "submissionId": "0da35240-9998-44e1-b55f-3c93b1863c99",
+          "commit": "0628b78fd66aa0a3c91c1c161cd433c0c20fd0b3",
+          "role": "integration",
+          "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
+        },
+        {
+          "attempt": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+          "role": "worker",
+          "error": "T085의 소유자 서비스와 라우트를 초안으로 추가했지만, 요구된 raw 라우트 방식과 서비스·HTTP·CLI 테스트가 남아 있습니다. lint와 기존 화면 검사 14개는 통과했으나 새 동작은 검증하지 못했습니다. T093은 시작하지 않았습니다. 부분 변경과 미실행 검사를 태스크 결과에 기록했습니다."
+        },
+        {
+          "attempt": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
           "role": "worker",
           "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+        },
+        {
+          "attempt": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+          "role": "worker",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
         }
       ],
       "autopilot": true,
@@ -111,8 +88,8 @@
     "remaining": 24,
     "running": 0,
     "review": 3,
-    "blocked": 3,
-    "unassigned": 18
+    "blocked": 5,
+    "unassigned": 16
   },
   "tasks": [
     {
@@ -141,7 +118,7 @@
         "T101",
         "T102"
       ],
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T059",
@@ -235,7 +212,7 @@
         "T077",
         "T078"
       ],
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T084",
@@ -2333,6 +2310,9 @@
       "submittedBase": "4b7ed4d514fc976115b61b7431b0d78cc6ce5b2a",
       "submissionId": "29bf965a-f0c5-40b9-8680-00fd23949c22",
       "submittedAt": "2026-12-23T03:30:37.102Z",
+      "integratedCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c",
+      "integratedAt": "2026-12-23T03:36:17.804Z",
+      "cleanedAt": "2026-12-23T03:37:26.039Z",
       "risk": {
         "risky": true,
         "reasons": [
@@ -2457,7 +2437,74 @@
           "startedAt": "2026-12-23T03:30:36.734Z",
           "finishedAt": "2026-12-23T03:30:36.898Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+          "startedAt": "2026-12-23T03:36:16.861Z",
+          "finishedAt": "2026-12-23T03:36:17.454Z"
+        }
       ]
+    },
+    {
+      "id": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "group": "owncloud",
+      "taskId": "T058",
+      "tasks": [
+        "T058"
+      ],
+      "lane": null,
+      "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1",
+      "contributors": [
+        "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "adapter exited 1: claude 실행 실패 (interrupted)",
+      "createdAt": "2026-12-23T03:36:20.155Z",
+      "startCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c",
+      "dispatch": {
+        "id": "153f45ca-08b9-44e5-be71-55d9fa2b77e1",
+        "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-23T03:36:20.812Z",
+        "finishedAt": "2026-12-23T03:37:25.410Z",
+        "error": "adapter exited 1: claude 실행 실패 (interrupted)",
+        "summary": null
+      }
+    },
+    {
+      "id": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "group": "owncloud",
+      "taskId": "T079",
+      "tasks": [
+        "T079"
+      ],
+      "lane": null,
+      "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-2",
+      "contributors": [
+        "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "createdAt": "2026-12-23T03:36:21.029Z",
+      "startCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c",
+      "dispatch": {
+        "id": "5960e47b-58fb-486e-87a6-2e3cedbc6e76",
+        "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+        "role": "worker",
+        "slot": 2,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "finished",
+        "startedAt": "2026-12-23T03:36:21.716Z",
+        "finishedAt": "2026-12-23T03:37:25.541Z",
+        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+        "summary": null
+      }
     }
   ],
   "history": [
@@ -24271,6 +24318,390 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 716,
+      "at": "2026-12-23T03:36:17.620Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi; if git diff --name-only \"$GUSTA_DIFF_BASE\" HEAD | grep -q \"^hyper/\"; then npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check; fi",
+            "startedAt": "2026-12-23T03:36:16.861Z",
+            "finishedAt": "2026-12-23T03:36:17.454Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 717,
+      "at": "2026-12-23T03:36:17.804Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c",
+        "integratedAt": "2026-12-23T03:36:17.804Z"
+      }
+    },
+    {
+      "sequence": 718,
+      "at": "2026-12-23T03:36:20.155Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+        "group": "owncloud",
+        "taskId": "T058",
+        "tasks": [
+          "T058"
+        ],
+        "lane": null,
+        "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1",
+        "contributors": [
+          "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T03:36:20.155Z",
+        "startCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c"
+      }
+    },
+    {
+      "sequence": 719,
+      "at": "2026-12-23T03:36:20.557Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 720,
+      "at": "2026-12-23T03:36:20.812Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "153f45ca-08b9-44e5-be71-55d9fa2b77e1",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:36:20.812Z"
+        }
+      }
+    },
+    {
+      "sequence": 721,
+      "at": "2026-12-23T03:36:20.870Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "153f45ca-08b9-44e5-be71-55d9fa2b77e1",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-23T03:36:20.812Z"
+        }
+      }
+    },
+    {
+      "sequence": 722,
+      "at": "2026-12-23T03:36:21.029Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+        "group": "owncloud",
+        "taskId": "T079",
+        "tasks": [
+          "T079"
+        ],
+        "lane": null,
+        "owner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-2",
+        "contributors": [
+          "cff9c468-65b9-4cc3-b4e8-5431b0cd5409/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-23T03:36:21.029Z",
+        "startCommit": "24f3ea8c620a14c8936d2b1a1f4e9954283f4b2c"
+      }
+    },
+    {
+      "sequence": 723,
+      "at": "2026-12-23T03:36:21.456Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 724,
+      "at": "2026-12-23T03:36:21.716Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5960e47b-58fb-486e-87a6-2e3cedbc6e76",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-23T03:36:21.716Z"
+        }
+      }
+    },
+    {
+      "sequence": 725,
+      "at": "2026-12-23T03:36:21.766Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5960e47b-58fb-486e-87a6-2e3cedbc6e76",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-23T03:36:21.716Z"
+        }
+      }
+    },
+    {
+      "sequence": 726,
+      "at": "2026-12-23T03:37:25.367Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: claude 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 727,
+      "at": "2026-12-23T03:37:25.410Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+      "taskId": "T058",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "153f45ca-08b9-44e5-be71-55d9fa2b77e1",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:36:20.812Z",
+          "finishedAt": "2026-12-23T03:37:25.410Z",
+          "error": "adapter exited 1: claude 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 728,
+      "at": "2026-12-23T03:37:25.497Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: codex 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 729,
+      "at": "2026-12-23T03:37:25.541Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+      "taskId": "T079",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "5960e47b-58fb-486e-87a6-2e3cedbc6e76",
+          "runner": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-23T03:36:21.716Z",
+          "finishedAt": "2026-12-23T03:37:25.541Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 730,
+      "at": "2026-12-23T03:37:25.772Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 731,
+      "at": "2026-12-23T03:37:26.039Z",
+      "type": "attempt",
+      "group": "owncloud",
+      "attemptId": "3774b9fb-24ab-4648-851e-59f48bec6d8d",
+      "taskId": "T078",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-23T03:37:26.039Z"
+      }
+    },
+    {
+      "sequence": 732,
+      "at": "2026-12-23T03:37:26.081Z",
+      "type": "group",
+      "group": "owncloud",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "cff9c468-65b9-4cc3-b4e8-5431b0cd5409",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": null,
+              "version": "2.1.356 (Claude Code)"
+            },
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.179.0"
+            }
+          ],
+          "startedAt": "2026-12-23T03:03:58.950Z",
+          "stoppedAt": "2026-12-23T03:37:26.081Z",
+          "dispatched": 26,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "532e1c69-cf3b-401f-8dcf-81fa653f1f55",
+              "role": "reviewer",
+              "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+            },
+            {
+              "attempt": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+              "role": "worker",
+              "error": "T085가 미완료 상태입니다. screens CLI의 list, note, remove 명령을 부분 구현했지만 소유자 서비스와 HTTP 라우트, 새 명령의 테스트는 아직 작성하지 못했습니다. 기존 화면 검사 14개와 lint는 통과했으며, 이 검사들은 새 명령을 검증하지 않습니다. 변경 사항과 미실행 검사를 태스크 결과에 기록했습니다."
+            },
+            {
+              "attempt": "08d9b93c-1373-4940-9ffc-7160dbb7fcc3",
+              "submissionId": "0da35240-9998-44e1-b55f-3c93b1863c99",
+              "commit": "0628b78fd66aa0a3c91c1c161cd433c0c20fd0b3",
+              "role": "integration",
+              "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
+            },
+            {
+              "attempt": "22bb304c-c9e3-4adf-80ba-2721d66c0924",
+              "role": "worker",
+              "error": "T085의 소유자 서비스와 라우트를 초안으로 추가했지만, 요구된 raw 라우트 방식과 서비스·HTTP·CLI 테스트가 남아 있습니다. lint와 기존 화면 검사 14개는 통과했으나 새 동작은 검증하지 못했습니다. T093은 시작하지 않았습니다. 부분 변경과 미실행 검사를 태스크 결과에 기록했습니다."
+            },
+            {
+              "attempt": "cfa43e93-c3ad-42a2-8369-89a1a0179a08",
+              "role": "worker",
+              "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+            },
+            {
+              "attempt": "28deb49f-1fde-434c-9db9-84bc437a72a8",
+              "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
