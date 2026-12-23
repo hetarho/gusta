@@ -58,6 +58,7 @@ gusta-kind: sessions
 - 261223 decided T053 T066 T073: 태스크 구성 → 계약 이름을 먼저 고정하는 T053 하나를 두고 나머지가 이름만 가져다 쓴다 (alt: 태스크마다 계약 추가). 탐색 6개(T054 T055 T066 T067 T076 T081)의 기록은 docs/design-notes.md에 둔다 (alt: spec/ 아래 문서). run은 전부 claude이고 sonnet@medium·sonnet@high·opus@medium, 권한 경계인 T066·T073만 opus@high (alt: 도구를 섞는다)
 
 ## log
+- 261223 gusta-create-task ARCH HYPER start
 - 261223 sketch hyper-own-cloud done: ARCH r9, HYPER r4, T052-T100; wireframes and prototypes skipped
 - 261223 HYPER-16 owner look path settled by HYPER-19 and ARCH-19: theme values and screen definitions in the owner folder
 - 261223 ideation hyper-own-cloud converted
@@ -77,4 +78,3 @@ gusta-kind: sessions
 - 261222 T040 T041 integrated
 - 261222 T045 T046 integrated
 - 261222 T043 T044 integrated
-- 261222 T032 T033 integrated
