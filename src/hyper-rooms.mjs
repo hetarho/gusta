@@ -18,8 +18,6 @@ import { readUiLanguage } from './ui-language.mjs'
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'language', 'setup', 'saveSetup', 'models'])
 const STATUS_CHARS = 200
 export const REPORT = { maxBytes: 1024 * 1024 }
-// `keep`: tokens that stay valid per project, one for each server start that opened its room.
-export const PROJECT_TOKENS = { keep: 20 }
 
 const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
@@ -69,8 +67,9 @@ export function create(context) {
   // choice after a restart, the newest one, can be another client's.
   const file = path.join(hyperStateDir(env), 'rooms.json')
   const conversations = new Map(Object.entries(load(file)))
-  // Project id → digests of its tokens, newest last. Only the session holds a token, so a restarted server
-  // mints another, and a run that outlived the last one keeps its own (HYPER-9).
+  // Project id → digests of its tokens. Only the session holds a token, so a restarted server mints another,
+  // and a run that outlived an earlier one keeps its own (HYPER-9). All stay until the project is removed:
+  // the server cannot tell which session still holds one.
   const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
   let digests = new Map(Object.entries(load(tokenFile)))
   const tokens = new Map() // project id → the token this server minted
@@ -98,7 +97,7 @@ export function create(context) {
   function tokenOf(id) {
     if (!tokens.has(id)) {
       const token = (deps.randomBytes ?? randomBytes)(32).toString('base64url')
-      saveDigests(new Map(digests).set(id, [...digests.get(id) ?? [], digest(token).toString('hex')].slice(-PROJECT_TOKENS.keep)))
+      saveDigests(new Map(digests).set(id, [...digests.get(id) ?? [], digest(token).toString('hex')]))
       tokens.set(id, token)
     }
     return tokens.get(id)
@@ -345,12 +344,15 @@ export function create(context) {
       const given = digest(token)
       return [...digests].find(([, known]) => known.some(hex => timingSafeEqual(Buffer.from(hex, 'hex'), given)))?.[0]
     },
-    // The project is removed, so its tokens end too.
+    // The project is removed, so its tokens, grants and open requests end too.
     async close(id) {
       const room = rooms.get(id)
       rooms.delete(id)
       if (room) drop(room)
       endTokens(id)
+      await context.services.rights?.forget(id)
+      // Ending a waiting request looks the still listed project up again.
+      rooms.delete(id)
     },
     dispose() {
       disposed = true

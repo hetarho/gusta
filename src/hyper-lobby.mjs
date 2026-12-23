@@ -64,11 +64,18 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let startedAt, used
   // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
   let began = null, attached = false
+  // Tells the caller of `administer` how the turn it started ended.
+  let ends = null
 
   function emit(frame) {
     if (frame.type === 'start') { working = true; startedAt = clock(); used = null; began?.() }
     if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
-    if (['answer', 'fatal'].includes(frame.type)) working = false
+    if (['answer', 'fatal'].includes(frame.type)) {
+      working = false
+      const done = ends
+      ends = null
+      done?.(frame.type === 'answer' && !frame.error)
+    }
     journal.append(STREAM, 'frame', frame)
     // The lobby belongs to no project.
     if (frame.failure?.kind === 'auth') journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: null } })
@@ -145,14 +152,18 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // Work the server hands to the administrator. It is not the owner's message.
     // Resolves to whether the lobby took it: false while it answers another message or stops.
-    async administer(text) {
+    // `ended` then hears once whether that turn went through.
+    async administer(text, ended) {
       const free = () => !disposed && !working && !attached
       if (!free()) return false
       const chat = await ready()
       if (!free()) return false
       try {
         return await new Promise(resolve => {
-          began = () => resolve(true)
+          began = () => {
+            ends = ended
+            resolve(true)
+          }
           forward(chat, { type: 'send', text }).then(() => resolve(false))
         })
       } finally { began = null }

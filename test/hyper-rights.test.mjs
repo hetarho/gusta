@@ -22,6 +22,9 @@ function memoryFs() {
   return {
     files,
     failing: false,
+    // Project root → what tells its folder from a later one at the same path.
+    folders: new Map(),
+    statSync(root) { return { ino: 1n, birthtimeNs: this.folders.get(root) ?? 0n } },
     mkdirSync() {},
     readFileSync(file) { if (!files.has(file)) throw missing(); return files.get(file).text },
     writeFileSync(file, text, { mode }) { if (this.failing) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); files.set(file, { text, mode }) },
@@ -57,7 +60,7 @@ async function setup(t, fs = memoryFs()) {
   const rooms = context.services.rooms = roomsModule.create(context)
   const posted = context.services.notices = notices.create(context)
   t.after(async () => { rooms.dispose(); await posted.dispose() })
-  const rights = await create(context)
+  const rights = context.services.rights = await create(context)
   t.after(() => rights.dispose())
   const events = project => context.journal.since(0, [`room:${project}`]).filter(({ kind }) => kind === 'rights').map(({ data }) => data)
   return { fs, context, rooms, rights, events, notices: async () => (await posted.list()).map(({ data }) => data) }
@@ -69,7 +72,7 @@ test('a request is stored, shown in the room, noticed once and waits for the own
   const request = await rights.request({ project: 'a', kind: 'containers', reason })
   assert.deepEqual(request, { id: request.id, project: 'a', kind: 'containers', reason, at: '2026-01-01T00:00:01.000Z', state: 'waiting', answer: null, words: null, result: null })
   assert.deepEqual(events('a'), [request])
-  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, requests: [request], untold: [], queue: [] })
+  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null })
   assert.equal(rooms.state('a'), 'question')
   assert.equal(rooms.state('b'), 'idle')
   assert.deepEqual(await notices(), [{ project: { id: 'a', name: 'app-a' }, kind: 'rights', summary: 'containers: Tests need Postgres 16.', links: { room: '/rooms/a' }, at: 'now' }])
@@ -359,14 +362,15 @@ test('a room that cannot open keeps the message, and a removed project drops it'
 async function administrator(t, { fs = memoryFs(), controlUrl = 'http://127.0.0.1:1', working = false } = {}) {
   t.mock.timers.reset()
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const taken = [], journal = memoryJournal(), projects = [{ id: 'a', name: 'shop' }]
-  const lobby = { working, failure: null, async administer(text) {
+  const taken = [], journal = memoryJournal(), projects = [{ id: 'a', name: 'shop', root: '/srv/a' }]
+  const lobby = { working, failure: null, ended: null, async administer(text, ended) {
     if (this.failure) {
       journal.append('lobby', 'frame', { type: 'fatal', text: this.failure.message })
       throw this.failure
     }
     if (this.working) return false
     this.working = true
+    this.ended = ended
     taken.push(text)
     return true
   } }
@@ -377,7 +381,14 @@ async function administrator(t, { fs = memoryFs(), controlUrl = 'http://127.0.0.
   const rights = await create(context)
   t.after(() => rights.dispose())
   const rest = () => new Promise(resolve => setImmediate(resolve))
-  const answer = async (type = 'answer') => { lobby.working = false; journal.append('lobby', 'frame', { type }); await rest() }
+  // As the lobby does: the turn's caller hears of its end before the journal does.
+  const answer = async (type = 'answer', ok = type === 'answer') => {
+    const { ended } = lobby
+    Object.assign(lobby, { working: false, ended: null })
+    ended?.(ok)
+    journal.append('lobby', 'frame', { type })
+    await rest()
+  }
   const pass = async () => { t.mock.timers.tick(RIGHTS.startMs); await rest() }
   const ask = async (kind = 'containers', reason = 'why') => (await rights.request({ project: 'a', kind, reason })).id
   const reply = async (id, value) => { await rights.answer('a', id, { answer: value }); await rest() }
@@ -419,7 +430,7 @@ test('allowed requests wait for the lobby and go one per turn, oldest first', as
   await answer()
   assert.deepEqual(ids(), [second])
   assert.equal(lobby.working, true)
-  await answer('fatal')
+  await answer()
   await answer()
   assert.deepEqual(ids(), [second, first])
 })
@@ -456,16 +467,108 @@ test('a lobby that does not open is tried again after its next turn and not at o
   assert.deepEqual(ids(), [id])
 })
 
-test('a request that was given but could not be recorded as given is not given again', async t => {
-  const { fs, lobby, ids, answer, ask, reply, rest } = await administrator(t, { working: true })
+test('a request is not given while that cannot be recorded', async t => {
+  const { fs, ids, answer, ask, reply } = await administrator(t, { working: true })
   const id = await ask()
   await reply(id, 'once')
-  const warned = t.mock.method(process, 'emitWarning', () => {})
   fs.failing = true
   await answer()
+  assert.deepEqual(ids(), [])
+  fs.failing = false
   await answer()
-  await rest()
-  assert.deepEqual([ids(), lobby.working, warned.mock.callCount()], [[id], false, 1])
+  assert.deepEqual(ids(), [id])
+})
+
+test('a turn that goes through can leave its request open, and it is not given again', async t => {
+  const before = await administrator(t)
+  const id = await before.ask()
+  await before.reply(id, 'once')
+  // The administrator asked the owner before a risky step.
+  await before.answer()
+  await before.answer()
+  assert.deepEqual([before.ids(), before.rights.get('a', id).state], [[id], 'allowed'])
+  before.rights.dispose()
+  const after = await administrator(t, { fs: before.fs })
+  await after.pass()
+  assert.deepEqual([after.taken, after.rights.get('a', id).state], [[], 'allowed'])
+  assert.equal((await after.rights.settle(id, { ok: true })).state, 'done')
+})
+
+test('a request whose turn failed is closed for the project and never given again', async t => {
+  for (const type of ['answer', 'fatal']) {
+    const { rights, ids, answer, ask, reply } = await administrator(t)
+    const cut = await ask(), next = await ask()
+    await reply(cut, 'once')
+    await reply(next, 'once')
+    await answer(type, false)
+    const { state, result } = rights.list('a').requests.find(request => request.id === cut)
+    assert.deepEqual([state, /cut off.*already done/.test(result)], ['failed', true])
+    assert.deepEqual(ids(), [cut, next])
+    await answer()
+    assert.deepEqual(ids(), [cut, next])
+  }
+})
+
+test('a restart in the middle of a turn closes its request and tells the room', async t => {
+  const before = await administrator(t)
+  const id = await before.ask()
+  await before.reply(id, 'once')
+  assert.deepEqual(before.ids(), [id])
+  before.rights.dispose()
+  const after = await administrator(t, { fs: before.fs })
+  const sent = []
+  after.context.services.rooms = { flag() {}, async send(project, text) { sent.push([project, text]); return { ok: true } } }
+  assert.equal(after.rights.get('a', id).state, 'failed')
+  await after.pass()
+  await after.answer()
+  assert.deepEqual(after.taken, [])
+  assert.equal(JSON.parse(after.fs.files.get(FILE).text).given, null)
+})
+
+test('removing a project ends its grants and open requests, and no other project\'s', async t => {
+  const { fs, rooms, rights, events } = await setup(t)
+  const ask = (project, kind) => rights.request({ project, kind, reason: 'why' })
+  await rights.answer('a', (await ask('a', 'containers')).id, { answer: 'always' })
+  await rights.answer('b', (await ask('b', 'containers')).id, { answer: 'always' })
+  const waiting = await ask('a', 'other')
+  const ended = rights.settled(waiting.id)
+  await rooms.close('a')
+  assert.deepEqual(rights.list('a'), { requests: [], always: [] })
+  assert.deepEqual([(await ended).state, (await ended).result], ['failed', 'The project was removed.'])
+  assert.deepEqual(events('a').at(-1), await ended)
+  assert.equal(rooms.state('a'), 'idle')
+  const stored = JSON.parse(fs.files.get(FILE).text)
+  assert.deepEqual([Object.keys(stored.always), Object.keys(stored.folders), stored.requests.map(({ project }) => project), stored.queue.length], [['b'], ['b'], ['b'], 1])
+  await assert.rejects(rights.answer('a', waiting.id, { answer: 'once' }), { statusCode: 404 })
+  // Added again at the same path, it asks the owner anew.
+  assert.equal((await ask('a', 'containers')).state, 'waiting')
+})
+
+test('a new folder at the same path gets no grant and no request of the old one', async t => {
+  const { fs, rooms, rights, context } = await setup(t)
+  const ask = kind => rights.request({ project: 'a', kind, reason: 'why' })
+  await rights.answer('a', (await ask('containers')).id, { answer: 'always' })
+  const waiting = await ask('other')
+  fs.folders.set('/srv/a', 2n)
+  await assert.rejects(rights.answer('a', waiting.id, { answer: 'once' }), { statusCode: 404 })
+  assert.deepEqual([rights.list('a'), rooms.state('a')], [{ requests: [], always: [] }, 'idle'])
+  await rights.answer('a', (await ask('containers')).id, { answer: 'always' })
+  fs.folders.set('/srv/a', 3n)
+  assert.equal((await ask('containers')).state, 'waiting')
+  // While the folder is not listed, no grant counts.
+  await rights.answer('a', (await ask('network-port')).id, { answer: 'always' })
+  context.services.projects.find = async () => undefined
+  assert.equal((await ask('network-port')).state, 'waiting')
+})
+
+test('a request of a replaced folder never reaches the administrator', async t => {
+  const { fs, context, rights, taken, answer, ask, reply } = await administrator(t, { working: true })
+  context.services.projects.find = async () => ({ id: 'a', name: 'shop', root: '/srv/a' })
+  const id = await ask()
+  await reply(id, 'once')
+  fs.folders.set('/srv/a', 2n)
+  await answer()
+  assert.deepEqual([taken, rights.list('a').requests], [[], []])
 })
 
 test('a closed request is not given, and one of a removed project ends', async t => {
@@ -485,7 +588,7 @@ test('only the local token settles a request', { timeout: 10000 }, async t => {
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const env = { XDG_STATE_HOME: dir }
   const modules = {
-    [SERVICES.projects]: { create: () => ({ list: async () => [{ id: 'a', name: 'shop' }] }) },
+    [SERVICES.projects]: { create: () => ({ list: async () => [{ id: 'a', name: 'shop' }], find: async () => undefined }) },
     [SERVICES.rooms]: { create: () => ({ flag() {}, projectOfToken: token => token === 'token-a' ? 'a' : undefined }) },
     [SERVICES.rights]: rightsModule,
   }

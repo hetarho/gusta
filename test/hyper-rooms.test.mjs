@@ -12,7 +12,7 @@ import * as rightsModule from '../src/hyper-rights.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 
-const { create, PROJECT_TOKENS, REPORT, routes } = roomsModule
+const { create, REPORT, routes } = roomsModule
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude' } = {}) {
@@ -206,12 +206,13 @@ test('a project keeps its tokens over restarts until it is removed, and only dig
   assert.deepEqual([first, token()].map(again.projectOfToken), [id, id])
   assert.ok(![first, token()].some(value => readFileSync(file, 'utf8').includes(value)))
   const second = token()
-  for (let count = 1; count < PROJECT_TOKENS.keep; count += 1) again = await restart()
-  assert.deepEqual([first, second].map(again.projectOfToken), [undefined, id])
+  // A run that outlived many servers keeps its channel.
+  for (let count = 0; count < 30; count += 1) again = await restart()
+  assert.deepEqual([first, second].map(again.projectOfToken), [id, id])
 
   const last = token()
   await again.close(id)
-  assert.deepEqual([second, last].map(again.projectOfToken), [undefined, undefined])
+  assert.deepEqual([first, second, last].map(again.projectOfToken), [undefined, undefined, undefined])
   assert.equal(create(context).projectOfToken(last), undefined)
   // Added again, the project gets a new token.
   await open(again)

@@ -112,6 +112,24 @@ test('the administrator gets a message only while the lobby is free', async t =>
   assert.deepEqual(received.map(({ type, text }) => text ?? type), ['one', 'attach', 'owner', 'two', 'three'])
 })
 
+test('the caller of administer hears once how that turn ended', async t => {
+  let emit
+  const { start } = await lobby(t, { editorChat: async options => {
+    ({ emit } = options)
+    return { dispose() {}, async receive(frame) { if (frame.type === 'send') emit({ type: 'start', text: frame.text }) } }
+  } })
+  const { service, post } = start()
+  const heard = []
+  for (const [name, end] of [['ok', { type: 'answer', text: 'done' }], ['failed', { type: 'answer', text: 'x', error: true }], ['broken', { type: 'fatal', text: 'x' }]]) {
+    assert.equal(await service.administer(name, ok => heard.push([name, ok])), true)
+    emit(end)
+  }
+  // The owner's turn is not the caller's.
+  await post({ type: 'send', text: 'owner' })
+  emit({ type: 'answer', text: 'x', error: true })
+  assert.deepEqual(heard, [['ok', true], ['failed', false], ['broken', false]])
+})
+
 test('a failed opening is reported on the stream and tried again', async t => {
   let attempts = 0
   const { frames, start } = await lobby(t, { editorChat: async () => {

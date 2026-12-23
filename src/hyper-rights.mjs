@@ -9,6 +9,8 @@ import { REQUEST, rightsMessage } from './hyper-request-cli.mjs'
 // `keep`: finished requests that stay for display, per project.
 // `startMs`: how often a started service looks whether the server accepts requests yet.
 export const RIGHTS = { reasonChars: 500, wordsChars: 500, resultChars: 2000, keep: 50, startMs: 1000 }
+const CUT_OFF = 'The administrator was cut off while working on this request, so it is not given again. Check what was already done before asking again.'
+const REMOVED = 'The project was removed.'
 
 const FINISHED = new Set(['refused', 'done', 'failed'])
 
@@ -52,43 +54,44 @@ export async function create(context) {
   // No value is changed in place: `commit` replaces them once the new ones are stored.
   // `untold`: ids of finished requests whose session has not heard how they ended.
   // `queue`: ids of allowed requests the administrator has not been given, oldest first.
-  let { always, requests, untold, queue } = load()
+  // `given`: id of the request that the administrator's turn works on now.
+  // `folders`: project id → the folder its requests and grants are for.
+  let { always, folders, requests, untold, queue, given } = load()
   const waiters = new Map() // request id → the resolvers of `settled`
   const timers = new Map() // request id → the time its command has left to read the end
   const due = new Set() // ids that the room has to be told
   const telling = new Set() // project ids with a message on its way
-  const handed = new Set() // ids the lobby took, also when that could not be stored
   let handing = false, disposed = false, starting
 
   function load() {
     try {
       const stored = JSON.parse(fs.readFileSync(file, 'utf8'))
-      return { always: new Map(Object.entries(stored.always)), requests: [...stored.requests], untold: [...stored.untold ?? []], queue: [...stored.queue ?? []] }
+      return {
+        always: new Map(Object.entries(stored.always)), folders: new Map(Object.entries(stored.folders ?? {})), requests: [...stored.requests],
+        untold: [...stored.untold ?? []], queue: [...stored.queue ?? []], given: stored.given ?? null,
+      }
     } catch (error) {
       if (error.code !== 'ENOENT') {
         if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error
         // Without the lists every request waits for the owner, which is the safe side.
         process.emitWarning(`${file} is damaged. Rights requests and the always-allowed lists start empty.`)
       }
-      return { always: new Map(), requests: [], untold: [], queue: [] }
+      return { always: new Map(), folders: new Map(), requests: [], untold: [], queue: [], given: null }
     }
   }
 
   function commit(next) {
-    const state = { always, requests, untold, queue, ...next }
+    const state = { always, folders, requests, untold, queue, given, ...next }
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
     const draft = `${file}.tmp`
     fs.rmSync(draft, { force: true })
-    fs.writeFileSync(draft, JSON.stringify({ always: Object.fromEntries(state.always), requests: state.requests, untold: state.untold, queue: state.queue }) + '\n', { flag: 'wx', mode: 0o600 })
+    fs.writeFileSync(draft, JSON.stringify({ ...state, always: Object.fromEntries(state.always), folders: Object.fromEntries(state.folders) }) + '\n', { flag: 'wx', mode: 0o600 })
     fs.renameSync(draft, file)
-    always = state.always
-    requests = state.requests
-    untold = state.untold
-    queue = state.queue
+    ;({ always, folders, requests, untold, queue, given } = state)
   }
 
   // Stores a new or changed request and tells the room.
-  async function put(request, lists = always) {
+  async function put(request, lists = always, marks = folders) {
     const others = requests.filter(({ id }) => id !== request.id)
     // The latest to finish is last, so the oldest results go first.
     const finished = [...others, request].filter(({ project, state }) => project === request.project && FINISHED.has(state))
@@ -96,9 +99,11 @@ export async function create(context) {
     const kept = [...others, request].filter(entry => !dropped.has(entry))
     const ended = FINISHED.has(request.state)
     commit({
-      always: lists, requests: kept,
+      always: lists, folders: marks, requests: kept,
       untold: (ended ? [...untold, request.id] : untold).filter(id => kept.some(entry => entry.id === id)),
       queue: [...queue.filter(id => id !== request.id), ...(request.state === 'allowed' ? [request.id] : [])],
+      // A closed request needs no recovery.
+      given: ended && given === request.id ? null : given,
     })
     journal.append(`room:${request.project}`, 'rights', request)
     if (ended) {
@@ -147,28 +152,97 @@ export async function create(context) {
     } finally { telling.delete(project) }
   }
 
+  // Which folder the project has now, or null while it is not listed. A new folder at the same path is
+  // another project, also when it got the old inode.
+  async function folderOf(project) {
+    const root = (await services.projects?.find(project))?.root
+    if (!root) return null
+    try {
+      const { ino, birthtimeNs } = fs.statSync(root, { bigint: true })
+      return `${ino}:${birthtimeNs}`
+    } catch (error) {
+      if (error.code === 'ENOENT') return null
+      throw error
+    }
+  }
+
+  // Ends what was made for a folder that another one replaced.
+  async function renew(project) {
+    const folder = await folderOf(project)
+    if (folder && folders.has(project) && folders.get(project) !== folder) await forget(project)
+    return folder
+  }
+
+  // The project is removed: its grants and requests end, so none reaches a later one at the same path.
+  async function forget(project) {
+    const gone = requests.filter(entry => entry.project === project)
+    if (!gone.length && !always.has(project) && !folders.has(project)) return
+    const ids = new Set(gone.map(entry => entry.id))
+    const without = map => new Map([...map].filter(([key]) => key !== project))
+    commit({
+      always: without(always), folders: without(folders), requests: requests.filter(entry => !ids.has(entry.id)),
+      untold: untold.filter(id => !ids.has(id)), queue: queue.filter(id => !ids.has(id)),
+    })
+    for (const request of gone) {
+      clearTimeout(timers.get(request.id))
+      timers.delete(request.id)
+      due.delete(request.id)
+      if (FINISHED.has(request.state)) continue
+      const ended = { ...request, state: 'failed', result: REMOVED }
+      journal.append(`room:${project}`, 'rights', ended)
+      for (const resolve of waiters.get(request.id) ?? []) resolve(ended)
+      waiters.delete(request.id)
+    }
+    await flag(project)
+  }
+
   // Gives the administrator the oldest allowed request (HYPER-18). The lobby takes one message at a time,
   // so the next one goes when its turn has ended.
   async function hand() {
-    const id = queue.find(entry => !handed.has(entry))
-    if (!id || handing || disposed || !services.lobby) return
+    if (!queue.length || given || handing || disposed || !services.lobby) return
     handing = true
     try {
-      const request = find(id)
-      const project = await services.projects.find(request.project)
-      if (!project) {
-        await settle(id, { ok: false, text: 'The project was removed.' })
-      } else if (await services.lobby.administer(approvedMessage(request, project.name))) {
-        handed.add(id)
-        commit({ queue: queue.filter(entry => entry !== id) })
-      } else return
-    } catch (error) {
-      // A lobby that does not open says so on its own stream. Its next turn tries again.
-      if (!handed.has(id)) return
-      process.emitWarning(`${file} cannot be written: ${error.code}. After a restart the administrator can get rights request ${id} again.`)
+      const request = find(queue[0])
+      await renew(request.project)
+      // A replaced folder takes its requests with it.
+      if (queue[0] === request.id) {
+        const project = await services.projects.find(request.project)
+        if (!project) await settle(request.id, { ok: false, text: REMOVED })
+        else if (!await give(request, project.name)) return
+      }
+    } catch {
+      // A lobby that does not open says so on its own stream. Its next turn tries again, also after
+      // the state file could not be written.
+      return
     } finally { handing = false }
-    // The lobby works on the last one now, or that one needed no turn.
     hand()
+  }
+
+  // Recorded as given before the lobby gets it, so a server that stops from here on does not give it twice.
+  async function give(request, name) {
+    const { id } = request
+    commit({ queue: queue.filter(entry => entry !== id), given: id })
+    let taken = false
+    try {
+      taken = await services.lobby.administer(approvedMessage(request, name), ok => {
+        turnEnded(id, ok).catch(error => process.emitWarning(`The end of rights request ${id} was not recorded: ${error.code ?? error.message}`))
+      })
+    } finally {
+      const open = requests.some(entry => entry.id === id && entry.state === 'allowed')
+      if (!taken) commit({ given: null, queue: open ? [id, ...queue] : queue })
+    }
+    return taken
+  }
+
+  // The turn that had the request is over. One that went through can leave it open: the administrator may
+  // wait for the owner's yes (HYPER-17). A failed or lost one can have done half the work, so its request
+  // is closed for the project and the owner to decide again.
+  async function turnEnded(id, ok) {
+    if (disposed) return
+    if (!ok && requests.some(entry => entry.id === id && entry.state === 'allowed')) await settle(id, { ok: false, text: CUT_OFF })
+    // A closed request was cleared by its last write. Either way that happens before the journal tells of
+    // the turn's end, which hands over the next one.
+    if (given === id) commit({ given: null })
   }
 
   // The administrator closes a request through the server, so none is handed over before it accepts requests.
@@ -202,6 +276,8 @@ export async function create(context) {
   for (const project of new Set(requests.filter(({ state }) => state === 'waiting').map(entry => entry.project))) await flag(project)
   // Answers that no session had heard when the server stopped.
   for (const id of untold) expect(id)
+  // The administrator's turn did not outlive the server.
+  if (given) await turnEnded(given, false)
   const unsubscribe = journal.subscribe(({ stream, kind, data }) => {
     if (stream !== 'lobby') return
     if (kind === 'rooms' && data?.state === 'idle') tell(data.id)
@@ -211,6 +287,7 @@ export async function create(context) {
 
   return {
     list,
+    forget,
     // The session's command reads its request here. Once it has read the end, the room needs no message.
     get(project, id) {
       const request = find(id, project)
@@ -236,16 +313,18 @@ export async function create(context) {
       checkKind(kind)
       if (typeof reason !== 'string' || !reason.trim()) throw refuse(400, 'Give a reason.')
       if (reason.length > RIGHTS.reasonChars) throw refuse(400, `The reason is longer than ${RIGHTS.reasonChars} characters.`)
-      const allowed = Boolean(always.get(project)?.includes(kind))
+      const folder = await renew(project)
+      const allowed = Boolean(folder && always.get(project)?.includes(kind))
       return put({
         id: random(8).toString('hex'), project, kind, reason, at: new Date(clock()).toISOString(),
         state: allowed ? 'allowed' : 'waiting', answer: allowed ? 'always' : null, words: null, result: null,
-      })
+      }, always, folder ? new Map(folders).set(project, folder) : folders)
     },
     async answer(project, id, { answer, words = null } = {}) {
       if (!CONTRACT.rightsAnswers.includes(answer)) throw refuse(400, `The answer must be one of: ${CONTRACT.rightsAnswers.join(', ')}.`)
       if (words !== null && typeof words !== 'string') throw refuse(400, 'The words must be text.')
       if (words?.length > RIGHTS.wordsChars) throw refuse(400, `The words are longer than ${RIGHTS.wordsChars} characters.`)
+      await renew(project)
       const request = find(id, project)
       if (request.state !== 'waiting') throw refuse(409, 'The request is already answered.', { state: request.state })
       const kinds = always.get(project) ?? []
