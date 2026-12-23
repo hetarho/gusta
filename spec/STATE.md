@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T119 | Port 443 in use: name who holds it, no firewall notice | HYPER ARCH | T118 | todo |
 | T120 | Proxy listening addresses are worked out again at server start | ARCH HYPER | T118 | todo |
 
 ## work
@@ -55,5 +54,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T119 T120
+- gusta-implement-task T120
 - gusta-implement-task T118 (then T119, T120)
