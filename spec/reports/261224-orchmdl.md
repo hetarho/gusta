@@ -8,6 +8,7 @@ gusta-kind: report
 - planning T184 T185 T186 T187 T188 T200: completed · claude (551bf44ee97f)
 - task T184: completed · claude/opus@medium (fa7c0c1ba379)
 - fix -: completed · claude (525417810d43)
+- task T211: completed · claude (6fc9be61d037)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -189,6 +190,8 @@ gusta-kind: report
 - 261224 decided HYPER-34: 열린 턴 없이 엔진이 실패하면(방을 여는 중 등) 기기 알림을 보낼까? → 보내지 않고 로비 알림만 남긴다 (대안: 모든 엔진 실패에 보낸다). 이유: HYPER-34는 방의 턴이 실패할 때만 정했다. 알림은 절전 중인 휴대폰에도 바로 닿도록 긴급도 high로 보낸다
 - 261224 decided T208: T208 full hyper check is assigned to the shared final gate; this unit runs affected deterministic tests and type checking (alternative: repeat the full suite here). This avoids duplicate integration work.
 - 261224 decided T184: T184: 완료기준 밖 테스트 vibe-loop-limits·work-autopilot도 run: 없는 단위가 도구 기본 설정으로 돈다고 기대함 → 선택: 조합 이름만 새 기본값으로 고침(한도 흐름 기대는 그대로). 대안: 그 테스트의 태스크에 run:을 넣는다. 이유: 이번 결정이 바꾸는 같은 종류의 기대다. 함께 정함: --provider로 지정한 도구는 한도·로그인 기록과 상관없이 전처럼 돌고 모델·에포트만 채운다.
+- 261224 decided T201: 병합 기준점에 이미 보관된 태스크가 한쪽에만 열려 있으면 어떻게 할까? 추천안: Git 병합 결과를 그대로 둔다. 대안: 항상 보관본으로 되돌린다. 이유: 아직 land에 반영되지 않은 완료가 기획 발행만으로 land에서 완료로 바뀌는 것을 막는다.
+- 261224 decided T181: 반영 뒤 Android 확인이 done을 막는다 → 완료기준을 소유자 post-land 인계로 고쳐 씀, 확인은 미실행: 설치한 클라이언트를 닫은 Android 휴대폰에서 방의 질문이 알림을 띄우고 누르면 그 방이 열리는지 본다 (대안: parked로 남김). 이유: 이 세션은 실기기를 볼 수 없다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -201,6 +204,7 @@ gusta-kind: report
 
 ## checks
 - review T184 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T201
+- review T211 (unit 4): approved by codex, 1 findings
 
 ## next
 - continue remaining work
