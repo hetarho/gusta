@@ -16,6 +16,7 @@ const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
   'accounts', 'addAccount', 'removeAccount', 'signIn', 'signInState', 'signInInput', 'signInCancel', 'answerRights', 'withdrawRights',
   'external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions',
+  'externalHost', 'connectExternalHost', 'disconnectExternalHost',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.

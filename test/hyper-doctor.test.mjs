@@ -39,6 +39,19 @@ test('status probes are local commands, start no session and owner steps do not 
   assert.deepEqual([...commands].sort(), Object.keys(answers).sort())
 })
 
+test('external access is off, connected or set by hand, and never missing', async () => {
+  const env = { ...settings, 'hyper-external-host': 'remote.example.com' }
+  for (const [more, text] of [
+    [{}, /is off/],
+    [{ settings: env, connectedSites: async () => ({ external: { host: 'remote.example.com' } }) }, /connected under remote\.example\.com/],
+    [{ settings: env, connectedSites: async () => ({}) }, /remote\.example\.com, set by hand/],
+  ]) {
+    const row = (await rowsWith(more))['external-access']
+    assert.equal(row.status, 'ready')
+    assert.match(row.next, text)
+  }
+})
+
 test('one installed and signed-in agent tool is enough', async () => {
   const one = await rowsWith({ catalog: catalogOf(tool('claude', true, true), tool('codex', false), tool('agy', false)) })
   assert.deepEqual([one['agent-tool'].status, one['agent-sign-in'].status, one['agent-claude'].status], ['ready', 'ready', 'ready'])

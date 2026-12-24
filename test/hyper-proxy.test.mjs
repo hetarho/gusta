@@ -487,7 +487,7 @@ test('a site is connected with its setting and its own token file, not with a na
   const env = { XDG_STATE_HOME: '/state' }
   const paths = siteFiles(env)
   const token = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com"}\n' }
-  const externalToken = { [paths.externalToken]: `${EXTERNAL_TOKEN_VARIABLE}=${TOKEN}\n` }
+  const externalToken = { [paths.externalToken]: `${EXTERNAL_TOKEN_VARIABLE}=${TOKEN}\n`, [paths.externalSaved]: '{"host":"home.example.net"}\n' }
   const sites = (base, host, files) => connectedSites({ env, settings: { 'hyper-preview-port': '4602', 'hyper-external-port': '4603' } }, {
     readSettings: async () => ({ 'hyper-preview-base': base, 'hyper-external-host': host }),
     fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
@@ -501,4 +501,5 @@ test('a site is connected with its setting and its own token file, not with a na
   assert.deepEqual(await sites('-', '-', { ...token, ...externalToken }), {})
   assert.deepEqual(await sites('preview.example.com', 'home.example.net', {}), {})
   assert.deepEqual(await sites('old.example.org', 'home.example.net', { ...token, ...externalToken }), { external: both.external })
+  assert.deepEqual(await sites('-', 'other.example.net', externalToken), {}, 'a name set by hand after a connection')
 })

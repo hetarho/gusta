@@ -43,6 +43,9 @@
     "answerExternal": { "method": "POST", "path": "/api/external/requests/:id" },
     "endExternalSession": { "method": "DELETE", "path": "/api/external/sessions/:id" },
     "endExternalSessions": { "method": "DELETE", "path": "/api/external/sessions" },
+    "externalHost": { "method": "GET", "path": "/api/external/host" },
+    "connectExternalHost": { "method": "POST", "path": "/api/external/host" },
+    "disconnectExternalHost": { "method": "DELETE", "path": "/api/external/host" },
     "domain": { "method": "GET", "path": "/api/domain" },
     "connectDomain": { "method": "POST", "path": "/api/domain" },
     "disconnectDomain": { "method": "DELETE", "path": "/api/domain" },
@@ -73,6 +76,7 @@
     "accounts": "/local/accounts",
     "rights": "/local/rights",
     "domain": "/local/domain",
+    "external": "/local/external",
     "owner": "/local/owner",
     "upgrade": "/local/upgrade",
     "memory": "/local/memory"

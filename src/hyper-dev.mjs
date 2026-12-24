@@ -33,6 +33,7 @@ export const DEV_SERVICES = {
   accounts: 'prod owns account changes and sign-in processes',
   rights: 'prod owns rights requests and decisions',
   external: 'prod owns external codes and sessions',
+  externalHost: 'prod owns the external host name and its listener',
   domain: 'prod owns domain configuration',
   owner: 'read the working tree without notices or writes',
   memory: 'prod owns memory changes',

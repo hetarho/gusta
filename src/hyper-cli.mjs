@@ -27,6 +27,7 @@ const HELP_EN = `gusta hyper — one always-on server for all your projects, use
   gusta hyper rights                      List rights requests and record how they ended
   gusta hyper containers                  Prepare containers for project work
   gusta hyper domain                      Connect your own domain for previews
+  gusta hyper external                    Connect a host name to reach this server from outside
   gusta hyper screens                     Check and list your own screens
   gusta hyper owner                       Keep, drop or undo a change to your screens
   gusta hyper upgrade                     Try a new GUSTA version beside this one
@@ -52,6 +53,7 @@ const HELP_KO = `gusta hyper — 모든 프로젝트를 맡아 늘 켜 두고 �
   gusta hyper rights                      권한 요청 조회·처리 결과 기록
   gusta hyper containers                  프로젝트용 컨테이너 준비
   gusta hyper domain                      미리보기에 내 도메인 연결
+  gusta hyper external                    밖에서 이 서버에 접속할 호스트 이름 연결
   gusta hyper screens                     내가 더한 화면 검사·조회
   gusta hyper owner                       화면 변경을 채택·버리기·되돌리기
   gusta hyper upgrade                     새 GUSTA 버전을 나란히 띄워 확인
