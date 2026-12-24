@@ -448,10 +448,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-hyui-997f0843",
-      "head": "455e5d9c08f9a526e929b025ea75dc1029c00c51",
+      "head": "65fb7b34aa0336cf1aa6158c14ffdb9cb21724d7",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T08:11:44.274Z",
+      "at": "2026-12-24T08:13:32.655Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
