@@ -303,7 +303,6 @@ gusta-kind: sessions
 - 261224 decided T241: T241: 마감 관문이 반영될 때 목록에 있지만 아직 일하는 세션(--now)을 landed로 적을까? 선택: 기록을 그대로 둠. 대안: 모두 landed로 적기. 이유: landed로 적으면 일하는 세션으로 세지 않아, 다른 세션이 자기가 마지막이라고 잘못 판단한다. 끝난 세션은 모두 landed가 된다.
 - 261224 suggest ARCH-27 T242: ARCH-27은 session-push나 coord-push가 꺼지면 통합 브랜치를 이 기기 세션끼리만 쓰게 하지만, 통합 기록은 아직 원격 하나를 쓴다: 원격이 있고 coord-push: false면 endMerged·closeNow가 coordination-unknown으로 끝나고, session-push: false면 다른 기기의 마감이 이 기기의 마감을 막는다. T242~T247 어디에도 없으니 T242 전에 태스크로 추가할지 정한다.
 - 261224 parked T252: T252: review findings remain after 2 fix rounds (P2 T291 review evidence); decide how to proceed
-- 261224 suggest T292: 맡김 단위 세션에서 test/integration-gate·flow·acceptance를 그냥 돌리면 fixture가 GUSTA_VIBE_UNIT 등 세션 환경변수를 물려받아 integration-failed로 거짓 실패한다. 변수를 빼면 모두 통과한다. 테스트 helper가 이 변수를 지우고 시작하게 하자. 대안: 단위마다 env -u로 돌린다.
 
 ## unlanded
 | id | tag | branch | commit | at |
