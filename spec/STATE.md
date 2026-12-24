@@ -49,7 +49,6 @@ gusta-registered: true
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T258 | Name the conversation in notices and notifications | HYPER | T257 | doing@261224.hypsess |
 | T259 | Let an external session read and command the conversations in its scope | ARCH HYPER | T258 | todo |
 | T260 | Check the first start on the files of the earlier version and describe the conversations | HYPER | T259 T269 | todo |
 | T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | todo |
@@ -86,6 +85,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T258
+- gusta-implement-task T259
 - gusta-implement-task T315
 - gusta-implement-task T201 T205
