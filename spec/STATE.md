@@ -49,7 +49,7 @@ gusta-registered: true
 | T172 | Show option buttons in the web client | ARCH HYPER | T171 | todo |
 | T173 | Show in the web client that a message was passed on | ARCH HYPER | T172 | todo |
 | T174 | Show option buttons and passed messages in the editor's Chat | ARCH | T170 | todo |
-| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
+| T179 | Sign, encrypt and send a Web Push message | ARCH | - | doing@261224.pushntf |
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
