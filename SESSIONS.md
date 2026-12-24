@@ -250,6 +250,7 @@ gusta-kind: sessions
 | T184 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 283f9674d7fa | 2026-12-24T06:25Z |
 
 ## log
+- 261224 design site: page stays clickable while walls change, floating 1-4 in the start room, new way out without a tree
 - 261224 T184 done
 - 261224 T209 done
 - 261224 T208 done
@@ -269,4 +270,3 @@ gusta-kind: sessions
 - 261224 gusta-update-ssot HYPER start
 - 261224 gusta-update-ssot ARCH HYPER start
 - 261224 T183 done
-- 261224 T182 done
