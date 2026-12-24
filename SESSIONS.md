@@ -285,6 +285,7 @@ gusta-kind: sessions
 | T202 | gateflow | gusta-session-start-gateflow-94d4e3c7 | b4bf360fe11f | 2026-12-24T07:50Z |
 
 ## log
+- 261224 design site: room 2 shows five sketches and paints the chosen one into the finished work (6cd3fa90)
 - 261224 T202 done
 - 261224 T195 done
 - 261224 T188 done
@@ -304,4 +305,3 @@ gusta-kind: sessions
 - 261224 T213 done
 - 261224 T186 done
 - 261224 T212 done
-- 261224 T185 done
