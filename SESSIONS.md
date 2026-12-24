@@ -348,6 +348,7 @@ gusta-kind: sessions
 - 261224 suggest T246: T246 scope conflict: removing the old claim requires changes to test/integration-closing.test.mjs and test/integration-acceptance.test.mjs, both outside its touches; the latter also contains a reason that the task requires absent from all tests. Reconcile the task scope before removing the claim.
 - 261224 suggest T246: T246 scope repair also needs test/vibe-plan-fence.test.mjs: it calls the legacy claim in eight scenarios, including planning-publication races. FORMAT makes doing-task touches immutable; create a follow-up scope task before removing claim, and preserve the planning fence coverage.
 - 261224 suggest T246: Correction to the preceding T246 finding: test/vibe-plan-fence.test.mjs has seven textual claim calls across six test definitions, one parameterized over five phases; the earlier scenario count was incorrect.
+- 261224 decided T246: Split remaining legacy-claim removal: first preserve planning-fence coverage on the closing API, then remove the finish cohort path, then remove the unused claim and its remaining tests; downstream work waits for the last task (alternative: one large removal unit, which has exceeded two unit cuts).
 
 ## unlanded
 | id | tag | branch | commit | at |
