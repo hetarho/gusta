@@ -56,9 +56,6 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const waiting = conversation.waiting?.filter(({ id }) => !pressed.includes(`withdraw:${id}`));
   const stopping = pressed.includes('interrupt');
   const outbox = state.outbox[view.stream];
-  // A new conversation on its way shows only what was sent into it.
-  const fresh = state.fresh[view.stream] ?? 0;
-  const outgoing = outbox?.filter(({ origin, id }) => origin !== 'conversation' && id > fresh);
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(run);
   // An option answers only a free conversation: no turn works and no message waits to be delivered.
@@ -103,7 +100,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
-          held={held} outgoing={outgoing} choose={(text) => void store.choose(view, text)}
+          held={held} outgoing={outbox} choose={(text) => void store.choose(view, text)}
           rights={rights && { finished: finishedRequests(rights.requests), card: (request) =>
             <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}

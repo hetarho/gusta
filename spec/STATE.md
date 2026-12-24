@@ -43,7 +43,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | todo |
+| T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | doing@261224.hypsess |
 | T262 | Show the open conversations as tabs in the lobby and in rooms | HYPER | T261 | todo |
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |

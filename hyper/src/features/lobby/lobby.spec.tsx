@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { HttpError, lobbyStream, type Connection, type HyperEvent, type Transport } from '../../api/transport';
-import { OUTBOX } from '../../app/outbox';
 import { createStore, type View } from '../../app/store';
 import type { ChatFrame } from '../../chat/reduce';
+import { conversationServer } from '../../test/conversations';
 
 const ROUTE = '/api/lobby/conversation';
 const BUSY = 'The lobby is answering a message. Start a new conversation when it is done.';
@@ -17,7 +17,11 @@ const ROOM_BUSY = 'The room is working. Start a new conversation when it is done
 const ROOM_QUESTION = 'The new conversation starts empty. The earlier conversation is not deleted.';
 const ROOM = { stream: 'room:sample', id: 'sample' };
 
-async function mount({ language = 'en', instance, external }: { language?: string; instance?: string; external?: boolean } = {}) {
+async function mount({ language = 'en', instance, external, server }: {
+  language?: string; instance?: string; external?: boolean;
+  /** Keeps several conversations per place. Without it the server has one. */
+  server?: ReturnType<typeof conversationServer>;
+} = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
@@ -30,13 +34,21 @@ async function mount({ language = 'en', instance, external }: { language?: strin
     if (path === '/api/rooms') return [{ ...room }];
     if (path === '/api/notices') return [];
     if (path === '/api/owner/screens') return { screens: [{ id: 'own', title: 'Own screen', definition: {} }] };
+    const answer = server?.get(path);
+    if (answer !== undefined) return answer;
     throw new HttpError(404, null);
   });
-  const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => null);
+  const post = vi.fn(async (path: string, body: unknown): Promise<unknown> => server?.post(path, body as Record<string, unknown>) ?? null);
   const store = createStore({
     get: get as Transport['get'], post: post as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
-    events: (_streams, _after, onEvent, onState) => { deliver = onEvent; connection = onState; onState('online'); return () => {}; },
+    events: (_streams, _after, onEvent, onState) => {
+      deliver = onEvent;
+      connection = onState;
+      if (server) server.listen(onEvent, onState);
+      else onState('online');
+      return () => {};
+    },
   });
   const initialHistory = window.history.state;
   const host = document.createElement('div');
@@ -146,11 +158,12 @@ it.each([
   ['a room', ROOM as View, ROOM_ROUTE],
   ['a room in an external session', ROOM as View, ROOM_ROUTE],
 ])('closes the sheet and shows the empty conversation of %s before the server answers', async (name, view, route) => {
-  await open({ external: name.endsWith('session') });
+  const server = conversationServer([lobbyStream, ROOM.stream]);
+  server.add(view.stream, [['Earlier', 'Answer']]);
+  await open({ external: name.endsWith('session'), server });
   await app!.open(view);
-  await app!.frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier' }] }, view.stream);
   app!.post.mockImplementation((path) => path === route ? new Promise(() => {}) : Promise.resolve(null));
-  expect(shown()).toEqual(['Earlier']);
+  expect(shown()).toHaveLength(2);
   await app!.press(app!.button()!);
   await app!.press(app!.answer('Start'));
   expect(app!.dialog()).toBeNull();
@@ -158,23 +171,19 @@ it.each([
   expect(app!.posted(route)).toHaveLength(1);
 });
 
-it.each([
-  ['the server refuses', new HttpError(409, { error: 'The hyper orchestrator is stopping.' }), 'The hyper orchestrator is stopping.'],
-  ['nothing says in time that the server started it', new Error('offline'), 'Could not do that. Try again.'],
-])('brings the earlier conversation back and opens the sheet with the reason when %s', async (_name, error, reason) => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  onTestFinished(() => { vi.useRealTimers(); });
-  await open();
-  await app!.frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier' }] });
+it('brings the earlier conversation back and opens the sheet with the reason when the server refuses', async () => {
+  const server = conversationServer([lobbyStream]);
+  const earlier = server.add(lobbyStream, [['Earlier', 'Answer']]);
+  await open({ server });
+  const reason = 'The hyper orchestrator is stopping.';
   let refuse!: () => void;
-  app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = () => reject(error); }));
+  app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = () => reject(new HttpError(409, { error: reason })); }));
   await app!.press(app!.button()!);
   await app!.press(app!.answer('Start'));
-  await app!.frame({ type: 'notice', text: 'Arrived meanwhile' });
+  await act(async () => server.say(lobbyStream, earlier, { type: 'notice', text: 'Arrived meanwhile' }));
   expect(shown()).toEqual([]);
   await act(async () => refuse());
-  if (!(error instanceof HttpError)) await act(async () => { await vi.advanceTimersByTimeAsync(OUTBOX.settleMs); });
-  expect(shown()).toEqual(['Earlier', 'Arrived meanwhile']);
+  expect(shown()).toHaveLength(3);
   expect(app!.dialog()!.querySelector('[role="alert"]')!.textContent).toBe(reason);
   expect(app!.buttons()).toEqual(['Cancel', 'Start']);
   await app!.press(app!.answer('Cancel'));

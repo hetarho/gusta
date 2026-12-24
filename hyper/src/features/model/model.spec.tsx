@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { HttpError, lobbyStream } from '../../api/transport';
+import { conversationServer } from '../../test/conversations';
 import { mount, roomView } from '../../test/harness';
 
 const LOBBY = '/api/lobby/model';
@@ -16,13 +17,15 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function open({ instance, language = 'en', lobby = saved(), room = saved() }: {
+async function open({ instance, language = 'en', lobby = saved(), room = saved(), several }: {
   instance?: string; language?: string; lobby?: unknown; room?: unknown;
+  /** The conversation routes, of a server that has them. */
+  several?: Record<string, unknown>;
 } = {}) {
   const answers: Record<string, unknown> = {
     '/api/session': { paired: true, language, instance },
     '/api/version': { current: '1.2.3', latest: null },
-    [LOBBY]: lobby, [ROOM]: room,
+    [LOBBY]: lobby, [ROOM]: room, ...several,
   };
   app = await mount({ answers });
   return { app, answers };
@@ -146,10 +149,14 @@ it('follows a change of another device, a move to another tool and a new convers
 });
 
 it('leaves the last model with the old conversation before the server answers a new one', async () => {
-  const { app } = await open();
+  const server = conversationServer([lobbyStream, roomView.stream]);
+  const id = server.add(roomView.stream);
+  server.say(roomView.stream, id, { type: 'start', text: 'Go', speaker: 'claude' });
+  server.say(roomView.stream, id, { type: 'answer', text: 'Done.', model: 'model-large' });
+  const { app } = await open({ several: Object.fromEntries(['/api/lobby/conversations?open=1',
+    '/api/rooms/sample/conversations?open=1', `/api/rooms/sample/conversations/${id}`].map((path) => [path, server.get(path)])) });
   await app.open(roomView);
-  await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
-  await answer('model-large');
+  expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
   let refuse!: (error: unknown) => void;
   app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
   await press(app.host.querySelector<HTMLElement>('[aria-label="New conversation"]')!);
