@@ -412,6 +412,7 @@ gusta-kind: sessions
 | T257 | hypsess | gusta-session-start-hypsess-731b15a1 | 760967ca6e5c | 2026-12-24T15:38Z |
 
 ## log
+- 261224 sketch room-progress-and-tool-choice start
 - 261224 T257 done
 - 261224 T245 done
 - 261224 T316 done
@@ -431,4 +432,3 @@ gusta-kind: sessions
 - 261224 T307 done
 - 261224 T243 done
 - 261224 T305 done
-- 261224 T255 done
