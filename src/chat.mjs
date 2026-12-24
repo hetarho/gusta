@@ -36,6 +36,13 @@ const fail = message => { throw new SkillPackageError(message) }
 const clean = value => stripVTControlCharacters(value).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
 // What is shown and saved keeps its tabs: they indent code. Each screen draws them its own way.
 const spoken = value => stripVTControlCharacters(value).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
+// Drops the blank lines around a text. The indent of its first line stays: it can be code. One space is no indent.
+export const framed = text => text.replace(/^(?:[^\S\n]*\n)+/u, '').replace(/^[^\S\t](?=\S)/u, '').trimEnd()
+// A message as the owner typed it. A command has no indent.
+export const typedText = text => {
+  const line = text.trim()
+  return line.startsWith('/') ? line : framed(text)
+}
 const visible = (value, t) => {
   const text = spoken(value)
   return text.length <= 12000 ? text : text.slice(0, 12000) + t('\n… (truncated)', '\n… (이후 생략)')
@@ -124,14 +131,14 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
   // `onRead` is called when the session has read it. false: the caller keeps the message for the next turn.
   // Rejects, as a turn does, when the message holds a secret.
   async function pass(text, onRead) {
-    const turn = taking, message = text.trim()
+    const turn = taking, message = typedText(text)
     if (!turn || !message || message.startsWith('/')) return false
     const guard = await turn.ready
     if (!guard || turn !== taking) return false
     guard(message)
     guard(clean(message))
     return coordinator.pass?.(message, () => {
-      turn.read.push(spoken(message).trim())
+      turn.read.push(typedText(spoken(message)))
       onRead?.()
     }) ?? false
   }
@@ -140,7 +147,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
   // `running` goes with this one message and is not kept.
   async function turn(line, signal, expectedDecision, images = [], running) {
     exchange = undefined
-    const input = line.trim()
+    const input = typedText(line)
     if (!input) return ''
     if (images.length && input.startsWith('/')) fail(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
     if (input === '/help') return help(t, inlinePreview)
@@ -206,7 +213,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     // Every coordinator message is part of the one conversation; local commands and /share are not saved.
     if (conversation && (!input.startsWith('/') || yammy) && answer.trim()) {
       // The answer is saved whole. `shown` is what the client displays of it.
-      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: [spoken(input).trim(), ...working?.read ?? []].join('\n\n'), answer: spoken(intent.message).trim(), shown: answer.trim() }
+      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: [typedText(spoken(input)), ...working?.read ?? []].join('\n\n'), answer: framed(spoken(intent.message)), shown: framed(answer) }
       cachedTurn = exchange.id
     }
     return result

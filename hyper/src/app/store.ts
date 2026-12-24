@@ -795,7 +795,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { stream } = view;
     const draft = state.drafts[stream] ?? '';
     const images = state.attachments[stream] ?? [];
-    const text = draft.trim();
+    const trimmed = draft.trim();
+    // The first line of a message keeps its indent: it can be code.
+    const text = trimmed.startsWith('/') ? trimmed : draft.trimEnd();
     const conversation = state.conversations[stream];
     const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
     if ((!text && !images.length) || state.preparing[stream] || (view.id && !room) || isSendBlocked(conversation, room)) return false;

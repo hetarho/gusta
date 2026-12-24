@@ -3,7 +3,7 @@ import { appendFile, lstat, mkdir, readFile, readdir, realpath, rm, stat, trunca
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { yammyCommand } from './chat.mjs'
+import { framed, typedText, yammyCommand } from './chat.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
@@ -17,11 +17,11 @@ export const CONVERSATION_LIMITS = Object.freeze({
 const ENDED = ['failed', 'stopped', 'cut']
 // How long a turn waits for another writer of its conversation before it stays in memory.
 const WRITE_WAIT_MS = 20000
-// A provider without a coordinator today. Its saved turns stay readable; `snapshot()` and `context()` leave them out.
+// A provider without a coordinator today. Its saved turns stay readable; `context()` leaves them out.
 const RETIRED = 'openrouter'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 // A tab stays: it indents code.
-const clean = text => stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
+const clean = text => framed(stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ''))
 const bytes = value => Buffer.byteLength(JSON.stringify(value))
 const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
 const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
@@ -29,12 +29,13 @@ const validText = text => typeof text === 'string' && text && clean(text) === te
 const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
 const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
-  !turn.request.startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended))
+  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended))
 const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title))
 // A saved request never starts with `/`: only `/gusta-yammy` is a message, every other command is local. `command` restores it.
 const stored = turn => turn && yammyCommand.test(turn.request) ? { ...turn, request: turn.request.slice(1), command: true } : turn
 const shown = turn => turn.command === true ? '/' + turn.request : turn.request
-const answered = turns => turns.filter(turn => !turn.ended && turn.provider !== RETIRED)
+const replied = turns => turns.filter(turn => !turn.ended)
+const answered = turns => replied(turns).filter(turn => turn.provider !== RETIRED)
 
 // Scope storage to this account and this checkout, including when a different
 // project replaces a directory at the same path. Never serialize its path.
@@ -79,11 +80,11 @@ async function writeTurns(file, prior, turns) {
   await appendFile(file, turns.map(turn => JSON.stringify(turn) + '\n').join(''), { mode: 0o600 })
 }
 
-// The newest turns with an answer, within the limits and without what only the store needs.
+// The newest of these answered turns, within the limits and without what only the store needs.
 function recent(turns, limits) {
   const found = []
   let total = 2
-  for (const { id, provider, request, answer, command } of answered(turns).slice(-limits.turns).reverse()) {
+  for (const { id, provider, request, answer, command } of turns.slice(-limits.turns).reverse()) {
     const turn = { id, provider, request: clipped(request, limits.text), answer: clipped(answer, limits.text), ...(command ? { command } : {}) }
     total += bytes(turn) + (found.length ? 1 : 0)
     if (total > limits.bytes) break
@@ -94,12 +95,12 @@ function recent(turns, limits) {
 
 // The entry of a conversation in the index. `count` is every turn, `replies` what `snapshot()` counts.
 const summary = (id, turns, limits) => ({
-  id, title: turns[0].title ?? clipped(shown(turns[0]).replace(/\s+/gu, ' '), 80),
+  id, title: turns[0].title ?? clipped(shown(turns[0]).trim().replace(/\s+/gu, ' '), 80),
   at: new Date(turns.reduce((last, turn) => turn.at ? Math.max(last, Date.parse(turn.at)) : last, 0)).toISOString(),
-  provider: answered(turns).at(-1)?.provider ?? null, count: turns.length, replies: recent(turns, limits).length,
+  provider: (answered(turns).at(-1) ?? replied(turns).at(-1))?.provider ?? null, count: turns.length, replies: recent(replied(turns), limits).length,
 })
 const validEntry = entry => entry && typeof entry.id === 'string' && validTitle(entry.title) && validDate(entry.at) &&
-  (entry.provider === null || AGENT_TOOLS.includes(entry.provider)) && Number.isSafeInteger(entry.count) && Number.isSafeInteger(entry.replies)
+  (entry.provider === null || [...AGENT_TOOLS, RETIRED].includes(entry.provider)) && Number.isSafeInteger(entry.count) && Number.isSafeInteger(entry.replies)
 const cursor = entry => entry.at + '~' + entry.id
 const newestFirst = (a, b) => cursor(a) < cursor(b) ? 1 : -1
 
@@ -272,7 +273,7 @@ export async function openConversation(root, requested, { limits: chosen } = {})
   }
   // An expired or foreign id always opens a blank session, never another chat. A chat with no saved
   // turn is not in the store, but keeps its id while its run is remembered.
-  const id = (requested === undefined ? entries.find(entry => entry.replies) : entries.find(entry => entry.id === requested))?.id ??
+  const id = (requested === undefined ? entries.find(entry => entry.replies && entry.provider !== RETIRED) : entries.find(entry => entry.id === requested))?.id ??
     (typeof requested === 'string' && await runs(requested) ? requested : randomUUID())
   await refresh()
   // `change` gets the turns of this conversation and answers the turn to add, null to clear them or
@@ -307,7 +308,7 @@ export async function openConversation(root, requested, { limits: chosen } = {})
     // it from the rendered answer, which can also contain a local preview.
     const saved = stored(history)
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
-        clean(user) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
+        typedText(clean(user)) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
     const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}) }
     await update(turns => {
       const last = answered(turns).at(-1)?.id
@@ -321,7 +322,7 @@ export async function openConversation(root, requested, { limits: chosen } = {})
   // Keeps the owner's message of a turn without a whole answer. `at` is when the turn began: the same
   // turn reported twice is kept once. The caller passes only a message that was accepted for sending.
   async function appendEnded({ request, at = new Date().toISOString(), ended }) {
-    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? clean(request) : '', ended })
+    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended })
     if (!ENDED.includes(ended) || !validLine(turn)) return
     await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
@@ -331,7 +332,7 @@ export async function openConversation(root, requested, { limits: chosen } = {})
       conversation: id,
       conversations: listed().filter(entry => entry.replies).slice(0, limits.conversations)
         .map(({ id, title, at, provider, replies }) => ({ id, title, at, provider, count: replies })),
-      messages: recent(own, limits).flatMap(turn => [
+      messages: recent(replied(own), limits).flatMap(turn => [
         { who: 'user', text: shown(turn) }, { who: turn.provider, text: turn.answer },
       ]),
       ...(unavailable() ? { historyUnavailable: true } : {}),
@@ -370,7 +371,7 @@ export async function openConversation(root, requested, { limits: chosen } = {})
   async function context(workspace) {
     if (await projectKey(workspace) !== key) throw new SkillPackageError('The project changed. Reopen chat in this project.')
     await refresh()
-    return { last: answered(own).at(-1)?.id, history: recentHistory(recent(own, limits)) }
+    return { last: answered(own).at(-1)?.id, history: recentHistory(recent(answered(own), limits)) }
   }
   return { id, append, appendEnded, snapshot, list, read, context, runs, clear: () => update(() => null) }
 }

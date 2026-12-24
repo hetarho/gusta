@@ -756,6 +756,18 @@ test('editor shares a selected chat across providers and starts an independent n
   third.dispose()
 })
 
+test('the editor keeps the indent of the first line of a message, also of one that waited', async t => {
+  const { events, open, until, prompts, release } = await reportingChat(t)
+  const session = await open()
+  const turn = session.send('\tif (x)\nwork until released ')
+  await until(async () => (await prompts()).length === 1)
+  await session.send('\n\ty() ')
+  await release()
+  await turn
+  assert.deepEqual(saved(events), ['\tif (x)\nwork until released', '\ty()'])
+  session.dispose()
+})
+
 test('a pasted image reaches each coordinator for that turn only and never with a command', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup

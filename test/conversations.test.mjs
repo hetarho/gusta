@@ -116,19 +116,53 @@ test('a long answer and tab-indented code are saved whole through a real chat, w
   assert.ok((await calls()).at(-1).args.includes('--resume'))
 })
 
-test('a version 1 store is taken over whole: agy chats saved as google, and OpenRouter turns to read only', async t => {
+test('the indent of the first line is saved in a message and in an answer, and a command has none', async t => {
+  const { root } = await project(t)
+  for (const name of ['claude', 'codex', 'agy']) {
+    const { env, calls } = await fakeCoordinator(root, name)
+    const conversation = await openConversation(root, 'new')
+    const send = connect(root, conversation, name, env)
+    const request = '\tif (x)\n\t\ty()\ncode first'
+    await send('\n \n' + request + ' \n')
+    assert.ok((await calls()).at(-1).prompt.endsWith(request))
+    const store = await openConversation(root)
+    assert.equal(store.id, conversation.id)
+    const [turn] = (await store.read(store.id)).turns
+    assert.equal(turn.request, request)
+    if (name !== 'codex') assert.equal(turn.answer, '\tif (a) {\n\t\tb()\n\t}')
+    const { conversations, messages } = await store.snapshot()
+    assert.equal(conversations[0].title, 'if (x) y() code first')
+    assert.equal(messages[0].text, request)
+    // The saved turn is still the one the native session knows.
+    await send(' and then?')
+    assert.equal((await calls()).at(-1).prompt, 'User: and then?')
+    assert.match(await send('\t/usage'), /2/)
+    assert.equal((await store.read(store.id)).turns.length, 2)
+  }
+  const ended = await openConversation(root, 'new')
+  await ended.appendEnded({ request: '\tif (x)', ended: 'failed' })
+  await ended.appendEnded({ request: '\t/board', ended: 'failed' })
+  assert.deepEqual((await ended.read(ended.id)).turns.map(turn => turn.request), ['\tif (x)'])
+})
+
+test('a version 1 store is taken over whole: agy chats saved as google, and OpenRouter turns to read', async t => {
   const mixed = oldChat('mixed', [oldTurn('from agy', 'google'), oldTurn('from router', 'openrouter')])
   const router = oldChat('router', [oldTurn('router only', 'openrouter')], '2026-11-01T00:00:00.000Z')
   const { root } = await earlier(t, 1, [mixed, router])
   const store = await openConversation(root)
-  assert.deepEqual((await store.list()).conversations.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 2], ['router', null, 1]])
+  assert.deepEqual((await store.list()).conversations.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 2], ['router', 'openrouter', 1]])
   assert.deepEqual((await store.read(mixed.id)).turns.map(turn => [turn.provider, turn.answer]),
     [['agy', 'answer to from agy'], ['openrouter', 'answer to from router']])
   assert.deepEqual((await store.read(router.id)).turns.map(turn => [turn.provider, turn.request]), [['openrouter', 'router only']])
-  // The clients and the providers get what they got before.
+  // The clients show them. A new Chat goes on where a coordinator can, and no provider gets them.
+  assert.equal(store.id, mixed.id)
   const { conversations, messages } = await store.snapshot()
-  assert.deepEqual(conversations.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 1]])
-  assert.deepEqual(messages.map(message => message.who), ['user', 'agy'])
+  assert.deepEqual(conversations.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 2], ['router', 'openrouter', 1]])
+  assert.deepEqual(messages.map(message => message.who), ['user', 'agy', 'user', 'openrouter'])
+  const old = await openConversation(root, router.id)
+  assert.equal(old.id, router.id)
+  assert.deepEqual((await old.snapshot()).messages, [{ who: 'user', text: 'router only' }, { who: 'openrouter', text: 'answer to router only' }])
+  assert.deepEqual(await old.context(root), { last: undefined, history: [] })
   const { last, history } = await store.context(root)
   assert.deepEqual([last, history.length], [mixed.turns[0].id, 1])
   await say(store, 'goes on', 'yes', last)
@@ -170,6 +204,24 @@ test('turns an earlier version writes after the take-over are added, and a clear
     assert.deepEqual((await store.read(kept.id)).turns.map(turn => turn.request), ['one', 'new version', 'old version'])
     assert.deepEqual((await store.list()).conversations.map(item => item.title).sort(), ['added', 'kept'])
     assert.equal(await store.read(cleared.id), null)
+  }
+})
+
+test('a released version that read the store before a conversation is cleared here cannot bring it back', async t => {
+  const kept = oldChat('kept', [oldTurn('one')]), cleared = oldChat('cleared', [oldTurn('private words')])
+  const { root, legacy, save } = await earlier(t, 2, [kept, cleared])
+  const here = await openConversation(root, cleared.id)
+  // Releases up to 0.25.7 read, change and replace their one file under a lock on it.
+  await controlTransaction(legacy, async () => {
+    const { chats } = JSON.parse(await readFile(legacy, 'utf8'))
+    await here.clear()
+    assert.equal((await here.snapshot()).historyUnavailable, undefined)
+    chats[1].turns.push(oldTurn('late answer'))
+    await save(chats, 2000)
+  })
+  for (const store of [here, await openConversation(root), await openConversation(root, cleared.id)]) {
+    assert.equal(await store.read(cleared.id), null)
+    assert.deepEqual((await store.snapshot()).conversations.map(item => item.title), ['kept'])
   }
 })
 

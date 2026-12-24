@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { ACTIVITIES } from './chat-activity.mjs'
 import { hideChoices, showChoices } from './chat-frames.mjs'
-import { yammyCommand } from './chat.mjs'
+import { typedText, yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
@@ -290,7 +290,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   function take(message) {
     const refuse = text => send({ type: 'notice', text })
     if (message.images) return refuse(t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
-    const text = message.text.trim()
+    const text = typedText(message.text)
     if (!text) return
     // Joined with other messages, a command would no longer be one.
     if (text.startsWith('/')) return refuse(t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
@@ -382,7 +382,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       }
       line = message.approve ? '/approve' : '/cancel'
     } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim() && !images.length) return
-    const typed = line.trim()
+    const typed = typedText(line)
     // The transcript and the saved chat name each image as the CLIs do.
     line = [typed, images.map((image, index) => `[Image ${index + 1}]`).join(' ')].filter(Boolean).join('\n')
     if (message.type === 'send' && line === '/approve') {
