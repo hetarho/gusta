@@ -43,7 +43,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
 | T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | doing@261224.gateflow |
 | T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
 | T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
@@ -75,7 +74,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T265
 - gusta-implement-task T201 T205
 - gusta-implement-task T315
 - gusta-implement-task T321
