@@ -27,7 +27,7 @@ gusta-registered: true
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 20 | 20 | - | 0 |
 | HYPER | 14 | 14 | - | 1 |
-| SITE | 1 | 0 | all | 0 |
+| SITE | 1 | 1 | - | 0 |
 
 ## review
 | id | st |
@@ -55,7 +55,12 @@ gusta-registered: true
 | T157 | Web client: entering and leaving an external session | HYPER ARCH | T152 | todo |
 | T158 | Web client: what the screens show in an external session | HYPER ARCH | T157 | todo |
 | T159 | Web client: rights cards and the external mark | HYPER | T151 T158 | todo |
-| T160 | Docs: how to use external access and where it stops | HYPER ARCH | T154 T155 T156 T158 T159 | todo |
+| T160 | Docs: how to use external access and where it stops | HYPER ARCH SITE | T154 T155 T156 T158 T159 | todo |
+| T161 | Site: philosophy only until the start room | SITE | - | todo |
+| T162 | Site: the four places as tabs | SITE | T161 | todo |
+| T163 | Site: one light on each framed picture | SITE | T162 | todo |
+| T164 | Site: the hyper place's picture | SITE | T162 | todo |
+| T165 | README: the same four places in the start sections | SITE ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -71,4 +76,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T146
 - gusta-implement-task T149
-- gusta-create-task SITE
+- gusta-implement-task T161
