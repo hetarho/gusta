@@ -25,7 +25,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 26 | 26 | - | 0 |
+| ARCH | 27 | 27 | - | 0 |
 | HYPER | 20 | 20 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -57,7 +57,7 @@ gusta-registered: true
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
-| T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
+| T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 T237 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 | T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
@@ -76,6 +76,8 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
+| T236 | Check the ready sessions without waiting for the working ones | ARCH | T204 T220 | todo |
+| T237 | Let a failed final check hold nobody else | ARCH | T236 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
