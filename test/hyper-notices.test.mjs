@@ -75,8 +75,47 @@ test('only a rights request that starts waiting posts a notice', async () => {
   const request = { id: 'r', project: 'a', kind: 'system-package', reason: '\r\nNeeds ffmpeg\r\nfor the tests' }
   for (const state of ['waiting', 'allowed', 'done', 'failed', 'refused']) journal.append('room:a', 'rights', { ...request, state })
   assert.deepEqual((await service.list()).map(({ data }) => data), [
-    { project: { id: 'a', name: 'A' }, kind: 'rights', summary: 'system-package: Needs ffmpeg', links: { room: '/rooms/a' }, at: 'now' },
+    { project: { id: 'a', name: 'A' }, kind: 'rights', summary: 'system-package: Needs ffmpeg', links: { room: '/rooms/a' }, at: 'now', alert: 'rights' },
   ])
+  await service.dispose()
+})
+
+test('a notice carries an alert only when the owner is needed or work ended, once per turn', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: 'now', stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const project = { id: 'a', name: 'A' }
+  const service = create({ journal, services: { projects: { find: async () => project } } })
+  const frame = data => journal.append('room:a', 'frame', data)
+  const turn = (...frames) => { frame({ type: 'start' }); frames.forEach(frame) }
+  const failure = { type: 'fatal', text: 'x' }
+  const cases = [
+    [['question'], () => frame({ type: 'questions', questions: { count: 1, work: 'w' } })],
+    [['question'], () => turn({ type: 'answer', approval: {}, text: 'x' })],
+    [['question'], () => turn({ type: 'answer', choices: ['A', 'B'], text: 'x' })],
+    [['question'], () => turn({ type: 'answer', choices: ['A', 'B'], approval: {}, text: 'x' })],
+    [['ended'], () => frame({ type: 'run', state: 'ended', summary: { choice: 'c' } })],
+    [['failed'], () => turn({ type: 'answer', error: true, text: 'x' })],
+    [['failed'], () => turn(failure)],
+    // The engine ends after its turn did.
+    [['question', undefined], () => turn({ type: 'answer', choices: ['A', 'B'], text: 'x' }, failure)],
+    [[undefined], () => turn({ type: 'answer', text: 'Which one?' })],
+    [[undefined], () => turn({ type: 'answer', approval: {}, completed: {}, text: 'x' })],
+    [[undefined], () => turn({ type: 'answer', error: true, stopped: true, text: 'x' })],
+    [[undefined], () => journal.append('system', 'accounts', { switch: { tool: 't', from: 'one', to: 'two', project } })],
+    [[undefined], () => journal.append('system', 'accounts', { signIn: { tool: 't', account: 'two', project } })],
+    [[undefined], () => journal.append('system', 'previews', { failed: { project, name: 'p', reason: 'r' } })],
+    [[], () => journal.append('lobby', 'frame', { type: 'answer', choices: ['A', 'B'], text: 'x' })],
+    [[], () => journal.append('room:a', 'rights', { id: 'r', kind: 'other', reason: 'x', state: 'allowed' })],
+  ]
+  for (const [index, [expected, happen]] of cases.entries()) {
+    const after = events.length
+    happen()
+    assert.deepEqual((await service.list(after)).map(({ data }) => data.alert), expected, `case ${index}`)
+  }
   await service.dispose()
 })
 

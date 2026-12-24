@@ -1,0 +1,185 @@
+import { act } from 'react';
+import { afterEach, expect, it } from 'vitest';
+import { HttpError, lobbyStream } from '../../api/transport';
+import { mount, roomView } from '../../test/harness';
+
+const LOBBY = '/api/lobby/model';
+const ROOM = '/api/rooms/sample/model';
+const lobbyView = { stream: lobbyStream };
+const models = ['model-large', 'model-small'];
+const saved = (model: string | null = null, tool: string | null = 'claude') =>
+  ({ tool, model, models: tool ? models : [] });
+
+let app: Awaited<ReturnType<typeof mount>> | undefined;
+afterEach(async () => {
+  await app?.unmount();
+  app = undefined;
+});
+
+async function open({ instance, language = 'en', lobby = saved(), room = saved() }: {
+  instance?: string; language?: string; lobby?: unknown; room?: unknown;
+} = {}) {
+  const answers: Record<string, unknown> = {
+    '/api/session': { paired: true, language, instance },
+    '/api/version': { current: '1.2.3', latest: null },
+    [LOBBY]: lobby, [ROOM]: room,
+  };
+  app = await mount({ answers });
+  return { app, answers };
+}
+
+const line = () => app!.host.querySelector<HTMLButtonElement>('.conversation-heading p button');
+const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
+const options = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')];
+const marked = () => options().filter((entry) => entry.getAttribute('aria-pressed') === 'true')
+  .map((entry) => entry.textContent);
+const press = (target: HTMLElement) => act(async () => target.click());
+const openSheet = () => press(line()!);
+const pick = (name: string) => press(options().find((entry) => entry.textContent!.replace('✓', '') === name)!);
+const answer = (model?: string, stream = roomView.stream) =>
+  app!.frame({ type: 'answer', text: 'Done.', ...(model ? { model } : {}) }, stream);
+const changed = (stream = roomView.stream) => app!.emit({ stream, kind: 'model' as 'rooms', data: {} });
+const gets = (path: string) => app!.get.mock.calls.filter(([called]) => called === path).length;
+
+it('names the status or the version and then the model, in the lobby and in each view of a room', async () => {
+  const { app } = await open({ room: saved('model-small') });
+  await app.open(lobbyView);
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · Automatic');
+  await answer('model-large', lobbyStream);
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · Automatic (model-large)');
+
+  await app.open(roomView);
+  for (const tab of ['Chat', 'Previews', 'Report']) {
+    await app.click(tab);
+    expect(line()!.textContent, tab).toBe('Idle · model-small');
+  }
+  // The full text stays the name while the line is shortened to one row.
+  expect(line()!.getAttribute('aria-label')).toBe('Idle · model-small');
+  expect(line()!.querySelector('span')!.className).toContain('truncate');
+  expect(app.host.querySelectorAll('.conversation-heading p')).toHaveLength(1);
+
+  await app.open({ stream: 'accounts', screen: 'accounts' });
+  expect(line()).toBeNull();
+});
+
+it('offers automatic and the tool’s models and shows a pressed one before the server answers', async () => {
+  const { app } = await open();
+  await app.open(roomView);
+  await openSheet();
+  expect(options().map((entry) => entry.textContent)).toEqual(['✓Automatic', ...models]);
+
+  let done!: (value: unknown) => void;
+  app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
+  await pick('model-small');
+  expect(dialog()).toBeNull();
+  expect(line()!.textContent).toBe('Idle · model-small');
+  expect(document.activeElement).toBe(line());
+  expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: 'model-small' });
+  await act(async () => done(saved('model-small')));
+  expect(line()!.textContent).toBe('Idle · model-small');
+
+  // The present choice saves nothing again. Automatic is sent as null.
+  await openSheet();
+  expect(marked()).toEqual(['✓model-small']);
+  await pick('model-small');
+  expect(app.post).toHaveBeenCalledTimes(1);
+  await openSheet();
+  app.post.mockResolvedValueOnce(saved());
+  await pick('Automatic');
+  expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: null });
+  expect(line()!.textContent).toBe('Idle · Automatic');
+});
+
+it('takes a refused or lost choice back with the reason in view', async () => {
+  const { app, answers } = await open({ lobby: saved('model-large') });
+  await app.open(lobbyView);
+  await openSheet();
+  answers[LOBBY] = saved(null, 'codex');
+  app.post.mockRejectedValueOnce(new HttpError(409, { ...saved(null, 'codex'), error: 'Choose again.' }));
+  await pick('model-small');
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · Automatic');
+  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Choose again.');
+  await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
+  expect(dialog()).toBeNull();
+
+  answers[LOBBY] = saved('model-large');
+  await changed(lobbyStream);
+  await openSheet();
+  app.post.mockRejectedValueOnce(new TypeError('lost'));
+  await pick('model-small');
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · model-large');
+  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Could not save the model. Try again.');
+});
+
+it('says while a turn works that the change applies from the next turn', async () => {
+  const { app } = await open();
+  await app.open(roomView);
+  await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
+  await openSheet();
+  expect(dialog()!.textContent).toContain('The change applies from the next turn.');
+  app.post.mockResolvedValueOnce(saved('model-small'));
+  await pick('model-small');
+  expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: 'model-small' });
+});
+
+it('follows a change of another device, a move to another tool and a new conversation', async () => {
+  const { app, answers } = await open();
+  // An event of a room that was never opened asks nothing.
+  await changed();
+  expect(gets(ROOM)).toBe(0);
+  await app.open(roomView);
+  await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
+  await answer('model-large');
+  expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
+
+  answers[ROOM] = saved('model-small');
+  await changed();
+  expect(line()!.textContent).toBe('Idle · model-small');
+  // The last turn ran another tool: its model says nothing about this one.
+  answers[ROOM] = saved(null, 'codex');
+  await changed();
+  expect(line()!.textContent).toBe('Idle · Automatic');
+  answers[ROOM] = saved();
+  await changed();
+  await app.frame({ type: 'history', messages: [] });
+  expect(line()!.textContent).toBe('Idle · Automatic');
+});
+
+it('leaves the last model with the old conversation before the server answers a new one', async () => {
+  const { app } = await open();
+  await app.open(roomView);
+  await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
+  await answer('model-large');
+  let refuse!: (error: unknown) => void;
+  app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+  await press(app.host.querySelector<HTMLElement>('[aria-label="New conversation"]')!);
+  await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Start')!);
+  expect(line()!.textContent).toBe('Idle · Automatic');
+  // A refused one brings the conversation back, and its model with it.
+  await act(async () => refuse(new HttpError(409, null)));
+  expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
+});
+
+it('reads the choice again after a reconnection', async () => {
+  const { app, answers } = await open();
+  await app.open(roomView);
+  answers[ROOM] = saved('model-small');
+  await app.connect('lost');
+  await app.connect('online');
+  expect(line()!.textContent).toBe('Idle · model-small');
+});
+
+it.each([
+  ['without a connection', {}, 'Connection lost. Reconnecting…'],
+  ['on dev', { instance: 'dev' }, 'Dev: this is the change being checked'],
+  ['when no tool can run', { room: saved(null, null) }, 'No tool can run now.'],
+])('gives the reason and saves nothing %s', async (name, options, reason) => {
+  const { app } = await open(options);
+  await app.open(roomView);
+  if (name === 'without a connection') await app.connect('lost');
+  await openSheet();
+  expect(dialog()!.textContent).toContain(reason);
+  expect(dialog()!.querySelectorAll('button[aria-pressed]')).toHaveLength(0);
+  expect(app.post.mock.calls.filter(([path]) => path === ROOM)).toEqual([]);
+});
+

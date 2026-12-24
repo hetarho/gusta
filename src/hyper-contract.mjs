@@ -47,12 +47,14 @@ import { fileURLToPath } from 'node:url'
  * @property {() => number} clock milliseconds, like Date.now
  * @property {object} deps injected outside world
  * @property {'prod' | 'dev'} instance `prod` unless the server was started as dev
+ * @property {() => string[]} pairedDevices the ids of the devices paired now
  *
  * @typedef {object} HyperRequest
  * @property {{[name: string]: string}} params URL-decoded `:name` segments of the route path
  * @property {URLSearchParams} query
  * @property {any} body the parsed JSON body, undefined when the request has none
  * @property {string} [project] the project id of the token, on a `/project/` route only
+ * @property {string} [device] the paired device's id, on an `/api/` route of the control listener only
  *
  * @typedef {(request: HyperRequest) => any} HyperHandler
  *   Returns the JSON value of a 200 answer, or a promise of it. undefined answers 204 without a body.
@@ -92,6 +94,7 @@ export const SERVICES = {
   projects: './hyper-projects.mjs',
   rooms: './hyper-rooms.mjs',
   notices: './hyper-notices.mjs',
+  push: './hyper-push.mjs',
   lobby: './hyper-lobby.mjs',
   previews: './hyper-previews.mjs',
   accounts: './hyper-accounts-view.mjs',

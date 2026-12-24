@@ -19,7 +19,7 @@ const reason = (error) => String(error.stderr || error.message).trim().slice(-40
 export function portable(record) {
   const run = (entry) => take(entry, RUN)
   return {
-    ...take(record, ['schemaVersion', 'slug', 'base', 'origin', 'scaffold', 'createdAt', 'mode', 'context', 'shared', 'prep']),
+    ...take(record, ['schemaVersion', 'slug', 'base', 'origin', 'scaffold', 'createdAt', 'mode', 'context', 'shared', 'prep', 'route', 'difficulty']),
     ...(record.scaffoldTree ? { scaffoldTree: { branch: record.scaffoldTree.branch } } : {}),
     ...(record.scaffoldRun ? { scaffoldRun: run(record.scaffoldRun) } : {}),
     variants: Object.fromEntries(Object.entries(record.variants).map(([name, variant]) => [name, {

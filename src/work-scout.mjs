@@ -7,6 +7,8 @@ import { readSettings } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
+import { recordLimit, BLOCKING } from './provider-limits.mjs'
+import { above, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 
 // Resolve every slot before starting any billable work. Keep a single scout's
@@ -35,12 +37,14 @@ export async function workScout(options = {}, injected = {}) {
   let inspection
   const runtime = inspected.git ? runtimeRoot(inspected) : null
   const routing = { root: workspace, runtime, inspect: () => inspection ??= deps.inspect(options), catalog: deps.catalog, now: deps.now }
+  // What a route runs as, as a slot shows it.
+  const shownRoute = ({ tool, model, account, effort }) => ({ provider: tool, model: model ?? null, ...(account ? { account } : {}), ...(effort ? { effort } : {}) })
+  const flagsOf = provider => deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
   const plans = []
   for (const name of providers) {
-    const route = await sessionRoute({ ...options, provider: name, model: options.models?.[plans.length] ?? options.model }, 'scout', routing)
-    const provider = route.tool
-    const flags = await deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
-    plans.push({ slot: plans.length + 1, provider, model: route.model ?? null, ...(route.account ? { account: route.account } : {}), ...(route.effort ? { effort: route.effort } : {}), flags })
+    const model = options.models?.[plans.length] ?? options.model
+    const route = shownRoute(await sessionRoute({ ...options, provider: name, model }, 'scout', routing))
+    plans.push({ slot: plans.length + 1, ...route, pinned: name !== 'auto' || Boolean(model || options.effort), flags: await flagsOf(route.provider) })
   }
   const timeLeft = () => {
     if (options.signal?.aborted) throw new SkillPackageError('탐색이 중단됐습니다.')
@@ -48,10 +52,53 @@ export async function workScout(options = {}, injected = {}) {
     if (left <= 0) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
     return left
   }
-  const slots = plans.map(({ flags, ...slot }) => slot)
+  const slots = plans.map(({ flags, pinned, ...slot }) => slot)
   const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
   if (options.dryRun) return { ...group, dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
-  const run = ({ slot, provider, model, effort, account, flags }) => runScout({ provider, model, effort, account, flags, workspace, prompt: options.prompts?.[slot - 1] ?? prompt, settings, inspected, env: options.env, signal: options.signal, budget: timeLeft(), deps })
+  // Parallel scouts write one limits file, so their records go one after another.
+  let noted = Promise.resolve()
+  // True when a limit was recorded, so routing keeps off what it covers.
+  const note = (failure, account) => noted = noted.then(async () => {
+    if (!runtime || !BLOCKING.includes(failure?.kind)) return false
+    await recordLimit(runtime, { ...failure, account: failure.account ?? account }, { now: deps.now() })
+    return true
+  }).catch(error => { process.stderr.write(`Usage limit not recorded: ${error.message}\n`); return false })
+  // A scout that ends with nothing to show runs once more on another route, in what is left of its time.
+  // Without a route above the failed one it ends with the reason. A pinned route is not left.
+  // shown: the slot, which takes the route of the repeat.
+  async function run({ slot, pinned, flags, ...route }, shown = {}) {
+    const began = deps.now()
+    const once = ({ provider, model, effort, account }, flags, budget) => runScout({ provider, model, effort, account, flags, workspace, prompt: options.prompts?.[slot - 1] ?? prompt, settings, inspected, env: options.env, signal: options.signal, budget, deps })
+    const budget = timeLeft()
+    let first
+    try { return await once(route, flags, budget) } catch (error) { first = error }
+    // A recorded limit needs no avoid: the tool's next account may take the same model.
+    const limited = await note(first.failure, route.account)
+    const left = () => Math.min(timeoutMs - (deps.now() - began), deadline === null ? Infinity : deadline - deps.now())
+    if (pinned || options.signal?.aborted || left() <= 0) throw first
+    let other, otherFlags
+    try {
+      const avoid = limited ? [] : [{ tool: route.provider, model: route.model, effort: route.effort ?? null }]
+      const next = await sessionRoute({ ...options, provider: 'auto' }, 'scout', { ...routing, avoid })
+      if (avoid.length && !above(avoid)(next)) throw new SkillPackageError(`${runLabel(avoid[0])}보다 높은 수준이나 같은 수준 이상의 다른 도구가 없습니다.`)
+      other = shownRoute(next)
+      otherFlags = await flagsOf(other.provider)
+    } catch (error) {
+      first.details.push(`다시 돌릴 조합이 없습니다: ${error.message}`)
+      throw first
+    }
+    const budgetLeft = left()
+    if (options.signal?.aborted || budgetLeft <= 0) throw first
+    const earlier = { provider: route.provider, model: route.model, effort: route.effort ?? null, error: first.message }
+    delete shown.account
+    delete shown.effort
+    Object.assign(shown, other, { earlier })
+    try { return { ...await once(other, otherFlags, budgetLeft), earlier } } catch (error) {
+      await note(error.failure, other.account)
+      const label = ({ provider, model, effort }) => runLabel({ tool: provider, model, effort })
+      throw new SkillPackageError(`탐색이 두 번 실패했습니다 — ${label(route)}: ${first.message} / ${label(other)}: ${error.message}`, [...first.details, ...error.details])
+    }
+  }
   if (!multi) return run(plans[0])
   let next = 0
   async function take() {
@@ -62,7 +109,7 @@ export async function workScout(options = {}, injected = {}) {
         continue
       }
       try {
-        const { schemaVersion, ...answer } = await run(plans[index])
+        const { schemaVersion, ...answer } = await run(plans[index], slots[index])
         Object.assign(slots[index], answer)
       } catch (error) {
         Object.assign(slots[index], { ok: false, error: error.message, details: error.details ?? [] })
@@ -81,8 +128,13 @@ async function runScout({ provider, model, effort, account, flags, workspace, pr
   let result, failure
   let measurement
   // Provider progress stays out of the returned JSON; only a short failure tail is kept.
-  try { result = await deps.execute({ provider, model: model ?? undefined, effort: effort ?? null, job, env, signal, log: () => {}, flags }) } catch (error) {
+  try {
+    result = await deps.execute({ provider, model: model ?? undefined, effort: effort ?? null, job, env, signal, log: () => {}, flags })
+    if (!String(result.summary ?? '').trim()) throw new SkillPackageError('탐색 결과에 summary가 없습니다.')
+  } catch (error) {
     failure = new SkillPackageError(error.message, (error.details ?? []).map((detail) => String(detail).slice(-2000)))
+    // The adapter's classification (a usage limit, a sign-in failure), for the limits record.
+    failure.failure = error.failure
   } finally {
     if (measurementRun) {
       try { measurement = await finishUsageRun(measurementRun, 1) }

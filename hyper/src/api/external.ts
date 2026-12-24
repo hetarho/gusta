@@ -3,7 +3,7 @@
 import contract from '@contract';
 import type { Answer } from './accounts';
 
-/** The lengths the server takes, in minutes. */
+/** The idle times the server takes, in minutes: how long a session stays open after its last use. */
 export const externalLengths: number[] = contract.externalLengths;
 
 /** Every project, or the ids of the chosen ones. */
@@ -12,7 +12,7 @@ export type ExternalGrant = { projects: ExternalScope; lobby: boolean; minutes: 
 export type ExternalCode = { code: string; expiresAt: string };
 export type ExternalRequest = ExternalGrant & { id: string; confirm: string; device: string };
 export type ExternalSession = {
-  id: string; device: string; projects: ExternalScope; lobby: boolean; startedAt: string; endsAt: string;
+  id: string; device: string; projects: ExternalScope; lobby: boolean; startedAt: string; minutes: number;
 };
 export type External = {
   /** The connected external host name. External access is off without one. */

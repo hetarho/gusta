@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.25.5",
-  "installedAt": "2026-12-24T02:05:32.586Z",
+  "packageVersion": "0.25.7",
+  "installedAt": "2026-12-24T08:26:48.056Z",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.25.5",
-    "shared": "0.25.5"
+    "claude": "0.25.7",
+    "shared": "0.25.7"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
@@ -166,7 +166,7 @@
       "sha256": "30c506b2919e84a65d099b4903353d45216d81a2ba26c81a4bb34d9113bfbb56"
     },
     ".agents/gusta/gusta-manage-work/references/runner.md": {
-      "sha256": "0adb9870f116dd26de8c7a552a38559edb6cac7e7af76cb390ff8b54bfe7fa28"
+      "sha256": "52ba0c4cfb0538d93ea786373d435479560f5822106bb7b416ea9a3a9b877c53"
     },
     ".agents/gusta/gusta-manage-work/references/workflow.md": {
       "sha256": "e21b209ba1750c6e27916ac6f31c648fc398476886b5ca7b74d7d5b2191ae358"
@@ -451,7 +451,7 @@
       "sha256": "30c506b2919e84a65d099b4903353d45216d81a2ba26c81a4bb34d9113bfbb56"
     },
     ".claude/skills/gusta-manage-work/references/runner.md": {
-      "sha256": "0adb9870f116dd26de8c7a552a38559edb6cac7e7af76cb390ff8b54bfe7fa28"
+      "sha256": "52ba0c4cfb0538d93ea786373d435479560f5822106bb7b416ea9a3a9b877c53"
     },
     ".claude/skills/gusta-manage-work/references/workflow.md": {
       "sha256": "e21b209ba1750c6e27916ac6f31c648fc398476886b5ca7b74d7d5b2191ae358"

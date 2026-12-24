@@ -4,11 +4,13 @@ import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
+import { modelChoices } from './hyper-models.mjs'
 import { closeCutTurns, openFrames } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { installSkills } from './installer.mjs'
@@ -81,6 +83,12 @@ export function create(context) {
   // the server cannot tell which session still holds one.
   const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
   let digests = new Map(Object.entries(load(tokenFile)))
+  const ownerModels = modelChoices({
+    file: path.join(hyperStateDir(env), 'models.json'), clock, fs,
+    // Outside every project, as the launcher's `outside`: a tool that ran in one would read the project's settings.
+    catalog: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: hyperStateDir(env), env }, { limits: () => null }),
+    announce: (id, now) => { if (!disposed) journal.append(`room:${id}`, 'model', now) },
+  })
   const tokens = new Map() // project id → the token this server minted
 
   function closeCut() {
@@ -257,17 +265,34 @@ export function create(context) {
 
   const failed = (room, session, error) => onFrame(room, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
 
-  async function start(room, session) {
-    const { id, root } = room.project
-    // It would stop this room's first turn too.
-    await swept
+  // The tool the project's coordinator opens with, and what was read to know it. It throws when none can run.
+  async function toolOf(root) {
     const users = await access()
     const { settings, values } = await readSettings({ root })
     const { tools } = policyFromSettings(settings)
     // Without an explicit tool the engine opens read-only.
     const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : (users && tools.find(tool => projectTools.includes(tool))) ?? tools[0]
     if (users) refuseLobbyTool(provider)
+    return { provider, users, values }
+  }
+
+  // For `ownerModels`: the tool of the open engine, else the one the next opening takes. It opens no engine.
+  async function toolNow(id) {
+    const { root } = await projectOf(id)
+    return {
+      known: () => rooms.get(id)?.session?.provider,
+      // The room says what is wrong when it opens.
+      find: () => toolOf(root).then(({ provider }) => provider, () => null),
+    }
+  }
+
+  async function start(room, session) {
+    const { id, root } = room.project
+    // It would stop this room's first turn too.
+    await swept
+    const { provider, users, values } = await toolOf(root)
     session.provider = provider
+    if (room.session === session) ownerModels.ran(id, provider)
     if (!(await coordinatorSkill(root, provider)).skill) {
       const options = { targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] }
       await (users ? users.invoke('./installer.mjs', 'installSkills', options) : install(options))
@@ -284,8 +309,8 @@ export function create(context) {
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     session.engine = await openChat({
       targetRoot: root, env: roomEnv, provider, access: values['permission-mode'],
-      // The web client shows option buttons (ARCH-23) and passed messages (ARCH-13).
-      language, conversation: conversations.get(id), accepts: ['choices', 'passed'], emit: frame => onFrame(room, session, frame),
+      // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
+      language, conversation: conversations.get(id), accepts: ['choices', 'passed', 'model'], modelChoice: () => ownerModels.turn(id), emit: frame => onFrame(room, session, frame),
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
@@ -398,6 +423,9 @@ export function create(context) {
       settle(room)
       if (!external) context.services.rights?.clearExternal(id)
     },
+    // The model the owner chose for the room's coordinator (HYPER-38): { tool, model, models }.
+    model: async id => ownerModels.state(id, await toolNow(id)),
+    chooseModel: async (id, body) => ownerModels.choose(id, await toolNow(id), body),
     // The room's engine went on with another account of its tool.
     routed(id, account) {
       const session = rooms.get(id)?.session
@@ -440,12 +468,13 @@ export function create(context) {
       const given = digest(token)
       return [...digests].find(([, known]) => known.some(hex => timingSafeEqual(Buffer.from(hex, 'hex'), given)))?.[0]
     },
-    // The project is removed, so its tokens, grants and open requests end too.
+    // The project is removed, so its tokens, model choice, grants and open requests end too.
     async close(id) {
       const room = rooms.get(id)
       rooms.delete(id)
       if (room) drop(room)
       endTokens(id)
+      ownerModels.forget(id)
       await context.services.rights?.forget(id)
       // Ending a waiting request looks the still listed project up again.
       rooms.delete(id)
@@ -460,11 +489,13 @@ export function create(context) {
 }
 
 export function routes(context, service) {
-  const { rooms, roomFrame, newRoomConversation, report } = CONTRACT.routes
+  const { rooms, roomFrame, newRoomConversation, roomModel, chooseRoomModel, report } = CONTRACT.routes
   return [
     { ...rooms, handler: () => service.list() },
     { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
     { ...newRoomConversation, handler: ({ params }) => service.newConversation(params.id) },
+    { ...roomModel, handler: ({ params }) => service.model(params.id) },
+    { ...chooseRoomModel, handler: ({ params, body }) => service.chooseModel(params.id, body) },
     { ...report, handler: ({ params }) => service.report(params.id, params.name) },
   ]
 }

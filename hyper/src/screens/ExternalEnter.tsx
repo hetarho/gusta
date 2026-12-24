@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import contract from '@contract';
 import type { ExternalMode } from '../app/store';
-import { lengthLabel, t, type Language } from '../i18n/strings';
+import { fill, lengthLabel, t, type Language } from '../i18n/strings';
 
 const CODE_LENGTH: number = contract.externalCodeLength;
 
@@ -62,7 +62,7 @@ function Waiting({ lang, mode: { confirm, projects, lobby, minutes } }: { lang: 
       {minutes > 0 && (
         <>
           <p>{t(lang, 'externalScope')}: {projects === 'all' ? t(lang, 'externalEveryProject') : projects.map(({ name }) => name).join(', ')}</p>
-          <p>{t(lang, 'externalLength')}: {lengthLabel(lang, minutes)}</p>
+          <p>{fill(t(lang, 'externalIdleLine'), { time: lengthLabel(lang, minutes) })}</p>
           <p>{t(lang, lobby ? 'externalLobbyShown' : 'externalLobbyHidden')}</p>
         </>
       )}

@@ -66,7 +66,7 @@ const answers = {
     host: '바깥.한국', code: null,
     request: { id: 'r', confirm: '123456', device: '휴대폰', projects: 'all', lobby: true, minutes: 30 },
     sessions: [{ id: 's', device: '노트북', projects: ['sample'], lobby: false, minutes: 240,
-      startedAt: '2026-01-05T00:00:00.000Z', endsAt: '2026-01-05T04:00:00.000Z' }],
+      startedAt: '2026-01-05T00:00:00.000Z' }],
   },
 };
 const view = { ...roomView, name: room.name, title: room.name };
@@ -81,6 +81,10 @@ it('switches every visible string and keeps the choice on this device', async ()
   expect(document.documentElement.lang).toBe('ko');
   expect(app.host.querySelector('h1')!.textContent).toBe('설정');
   expect(english(app.host)).toEqual([]);
+  expect(app.host.textContent).toContain('사용하지 않으면 끝나는 시간');
+  expect(app.host.textContent).toContain('마지막 사용 후 30분이 지나면 끝납니다.');
+  expect(app.host.textContent).toContain('마지막 사용 후 4시간이 지나면 끝납니다.');
+  expect(app.host.textContent).toMatch(/시작: 1\. 5\./);
   await app.open(null);
   await app.click('계정');
   expect(app.host.querySelector('h1')!.textContent).toBe('계정');
@@ -117,13 +121,14 @@ it('has no English left on the external page', async () => {
   Object.assign(page, { state: 'waiting', confirm: '482913', minutes: 240, lobby: true, projects: 'all' });
   await act(async () => app!.store.start());
   expect(app.host.textContent).toContain('482913');
+  expect(app.host.textContent).toContain('마지막 사용 후 4시간이 지나면 끝납니다.');
   expect(english(app.host)).toEqual([]);
   // The request ends, and then a session that was open.
   Object.assign(page, { state: 'none' });
   await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs));
   expect(app.host.querySelector('[role="status"]')).not.toBeNull();
   expect(english(app.host)).toEqual([]);
-  Object.assign(page, { state: 'active', endsAt: '2026-01-05T00:30:00.000Z' });
+  Object.assign(page, { state: 'active' });
   await act(async () => app!.store.start());
   await app.connect('unpaired' as never);
   expect(app.host.querySelector('[role="status"]')).not.toBeNull();
@@ -131,12 +136,12 @@ it('has no English left on the external page', async () => {
 });
 
 it('has no English left in an external session', async () => {
-  const page = { plane: 'external', state: 'active', language: 'ko', lobby: false, minutes: 30,
-    endsAt: '2026-01-05T00:30:00.000Z' };
+  const page = { plane: 'external', state: 'active', language: 'ko', lobby: false, minutes: 30 };
   const waiting = { id: 'r1', project: 'sample', kind: 'system-package', reason: '필요', state: 'waiting',
     at: '2026-01-05T00:00:00.000Z' };
   app = await mount({ rooms: [room], answers: { '/api/session': page, '/api/rooms/sample/rights': { requests: [waiting] } } });
   expect(english(app.host)).toEqual([]);
+  expect(app.host.textContent).toContain('마지막 사용 후 30분이 지나면 끝납니다.');
   app.post.mockRejectedValueOnce(new TypeError('offline'));
   await app.click('로그아웃');
   expect(app.host.querySelector('[role="alert"]')).not.toBeNull();

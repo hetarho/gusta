@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.25.7
+
+Released: 2026-12-24.
+
+- Hyper can notify a paired device when a project needs you or work ends, also while the client is closed. Turn it on for each device in Settings; the client must be open over HTTPS. A notification is sent when a room asks a question or offers option buttons, a project asks for administrator rights, a run ends or a turn fails. It shows the project's name and which of these happened, never the question, the answer or other project text, and pressing it opens the room. It works in browsers that use Google's push service, such as Chrome on Android. The [setup guide](https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md) covers the steps and what that service sees.
+- You can choose the model that answers in the lobby and in each room. The line under the title names it, and pressing it lists the models of the current tool with Automatic, the tool's own setting. A change applies from the next turn in the same conversation, holds on every paired device and stays after a restart. An external session has no model control.
+- External access ends by use, not by a fixed length. A session stays open while you use it and ends 30 minutes, 1 hour, 4 hours or 8 hours after the last use, as chosen with its code. Before, it ended at its length or after 15 minutes without an action. A page left open does not count as use.
+- A session GUSTA starts gets a model and an effort that fit its work when no task `run:` names them. It used the tool's own setting before. Scouts run on a mid-size model at medium effort, comparisons on a mid-size model at high effort, and loop units on a larger model at high effort. This can change the usage and speed of unattended work. An explicit `--model`, the `agents-models` setting and a task's `run:` still come first. The Chat coordinator and the lobby keep the tool's own setting.
+- `gusta work scout --difficulty simple|normal|hard` sets how strong a scout is. A scout that fails or returns nothing runs once more on another tool or a stronger model within the same time limit.
+- Every session of one `vibe ab` comparison runs on the tool, model and effort of its first session, also on another device. When an account reaches its limit, the next account of the same tool goes on. When the combination cannot run, the command stops before it starts a session and gives the reason and the reset time.
+- GUSTA commits on a machine where Git has no author. It uses its own author for that command and the sessions it starts, says so once with the commands to set yours, and changes no Git configuration. The commits of a project update carry your configured author.
+- Two loops that run at once no longer give their repair tasks the same number, and a loop follows its task when a merge renumbers it.
+- These changes passed the full test suite together. None of them was looked at in a browser or on a phone, and no notification was sent through the real push service.
+
 ## 0.25.6
 
 - In Hyper and VS Code 0.3.21, you can answer a coordinator's question with a button or type your own answer.

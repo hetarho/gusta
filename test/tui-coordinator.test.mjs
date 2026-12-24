@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
@@ -10,6 +11,7 @@ import { addAccount } from '../src/accounts.mjs'
 import { createChat } from '../src/chat.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
 async function conversation(t, options = {}, extra = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
@@ -46,6 +48,7 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   const named = /name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known\./
   const [bypass] = await conversation(t)
   assert.match(bypass.prompt, /Delegate scouting .* via work scout\. Delegate implementation and independent review via the loop or work run .*Never launch subagents directly\./)
+  assert.match(bypass.prompt, /work scout --difficulty hard only when the question needs a design judgement across modules or an earlier scout's answer was not good enough\./)
   assert.match(bypass.prompt, named)
   assert.match(bypass.prompt, /One work scout at a time needs no go-ahead\. Before starting more scouts, implementation or review agents, .*wait for the user's go-ahead/)
   const [edits] = await conversation(t, { access: 'acceptEdits' })
@@ -109,11 +112,27 @@ test('a labeled agy account takes every chat turn under its own profile', async 
   assert.ok(turns[1].args.includes('--conversation'))
 })
 
+test('a turn in a project without a Git author runs with the GUSTA author, and with the configured one once it is set (ARCH-25)', async t => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(temporary, { recursive: true, force: true }))
+  const root = path.join(temporary, 'project')
+  await git(temporary, 'init', '-q', root)
+  const env = await withoutAuthor(root, path.join(temporary, 'home'), (await fakeCoordinator(root, 'claude')).env)
+  const sent = []
+  const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env,
+    spawn: (command, args, options) => { sent.push(Object.fromEntries(Object.entries(options.env).filter(([name]) => /^GIT_(AUTHOR|COMMITTER)_/.test(name)))); return spawn(command, args, options) } })
+  await coordinator.ask('one', undefined, new AbortController().signal)
+  await git(root, 'config', 'user.name', 'Owner')
+  await git(root, 'config', 'user.email', 'owner@example.invalid')
+  await coordinator.ask('two', undefined, new AbortController().signal)
+  assert.deepEqual(sent, [{ GIT_AUTHOR_NAME: 'GUSTA', GIT_AUTHOR_EMAIL: 'noreply@gusta.haeram.me', GIT_COMMITTER_NAME: 'GUSTA', GIT_COMMITTER_EMAIL: 'noreply@gusta.haeram.me' }, {}])
+})
+
 // A chat whose tool process the test plays. `written` holds the text of each line the process got.
 async function played(t, { provider = 'claude', env = {}, ...options } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const turns = [], progress = []
+  const turns = [], progress = [], store = { history: [] }
   let started = () => {}
   const spawn = (command, args) => {
     const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() })
@@ -134,9 +153,9 @@ async function played(t, { provider = 'claude', env = {}, ...options } = {}) {
   }
   const saved = { ...env, PATH: process.env.PATH }
   const coordinator = cliCoordinator({ root, provider, instructions: 'Role.', language: 'en', env: saved, spawn, progress: text => progress.push(text), ...options })
-  const chat = createChat({ root, provider, env: saved, coordinator, conversation: { context: async () => ({ history: [] }) } })
+  const chat = createChat({ root, provider, env: saved, coordinator, conversation: { context: async () => store } })
   const next = () => new Promise(resolve => { started = resolve })
-  return { chat, turns, progress, next, async start(text, signal = new AbortController().signal) {
+  return { chat, coordinator, store, turns, progress, next, async start(text, signal = new AbortController().signal) {
     const running = next(), answer = chat.turn(text, signal)
     answer.catch(() => {})
     const turn = await running
@@ -253,6 +272,15 @@ test('Codex, agy, a Yammy turn and commands take no message', async t => {
   assert.equal(chat.history, undefined)
 })
 
+test('a stop while the turn asks for the Git author starts no tool (ARCH-25)', async t => {
+  const controller = new AbortController()
+  const { chat, turns, next } = await played(t, { identity: async () => { controller.abort(); return {} } })
+  const started = next().then(() => 'started')
+  const outcome = await Promise.race([chat.turn('one', controller.signal).catch(error => error.name), started])
+  turns[0]?.end(0)
+  assert.equal(outcome, 'AbortError')
+})
+
 test('a stopped or failed turn takes no more messages and reports no reading', async t => {
   const { chat, start } = await played(t)
   const controller = new AbortController()
@@ -273,4 +301,132 @@ test('a stopped or failed turn takes no more messages and reports no reading', a
   failed.turn.end(0)
   await assert.rejects(failed.answer, /could not finish/)
   assert.equal(chat.history, undefined)
+})
+
+// A chat that plays every process: `reply(args)` gives the events of each start. A read of the own model is a start too.
+async function switching(t, provider, reply) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const starts = [], notices = [], models = []
+  const spawn = (command, args) => {
+    const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill() {} })
+    const start = { args, prompt: '' }
+    starts.push(start)
+    child.stdin.setEncoding('utf8').on('data', chunk => { start.prompt += chunk })
+    setImmediate(() => {
+      for (const event of reply(args)) child.stdout.write(JSON.stringify(event) + '\n')
+      child.stdout.end()
+      child.stderr.end()
+      child.emit('close', 0)
+    })
+    return child
+  }
+  const env = { PATH: process.env.PATH }
+  const coordinator = cliCoordinator({ root, provider, access: 'bypass', language: 'en', env, spawn, progress() {}, onModel: model => models.push(model), notify: text => notices.push(text) })
+  // The store knows the earlier turns, as in a saved conversation.
+  const history = []
+  let last
+  const chat = createChat({ root, provider, env, coordinator, conversation: { context: async () => ({ history, last }) } })
+  return { coordinator, starts, notices, models, async turn(text, choice) {
+    coordinator.use(choice)
+    const from = starts.length
+    models.length = 0
+    const answer = await chat.turn(text, new AbortController().signal)
+    history.push({ request: text, answer })
+    last = chat.history.id
+    return starts.slice(from)
+  } }
+}
+const OWN_READ = { claude: '/usage', codex: 'app-server' }
+const RESUME = { claude: ['--resume', 's1'], codex: ['resume', 's1'], agy: ['--conversation', 's1'] }
+const DONE = {
+  claude: [{ type: 'system', subtype: 'init', model: 'reported' }, { type: 'result', subtype: 'success', session_id: 's1', result: 'ok' }],
+  codex: [{ type: 'thread.started', thread_id: 's1' }, { type: 'item.completed', item: { type: 'error', message: 'model changed', severity: 'warning' } },
+    { type: 'item.completed', item: { type: 'agent_message', text: 'ok' } }, { type: 'turn.completed' }],
+  agy: [{ event: 'init', init: {} }, { event: 'result', result: { conversation_id: 's1', status: 'SUCCESS', response: 'ok' } }],
+}
+const OWN = {
+  claude: [{ type: 'system', subtype: 'init', model: 'own-model' }],
+  codex: [{ id: 1, result: {} }, { id: 2, result: { config: { model: 'own-model' } } }],
+}
+const modelOf = ({ args }) => args.includes('--model') ? args[args.indexOf('--model') + 1] : undefined
+const sessionOf = (provider, { args }) => args.includes(RESUME[provider][0]) ? args[args.indexOf(RESUME[provider][0]) + 1] : undefined
+
+for (const provider of ['claude', 'codex', 'agy']) {
+  test(`${provider}: a changed choice goes on in the same native session, and automatic returns to the tool's own setting`, async t => {
+    const chat = await switching(t, provider, args => args.includes(OWN_READ[provider]) ? OWN[provider] : DONE[provider])
+    const [first] = await chat.turn('one')
+    assert.deepEqual([modelOf(first), sessionOf(provider, first)], [undefined, undefined])
+    assert.deepEqual(chat.models, provider === 'claude' ? ['reported'] : [])
+    for (const model of ['model-a', 'model-b']) {
+      const [next, ...more] = await chat.turn('go on', model)
+      assert.deepEqual([modelOf(next), sessionOf(provider, next), more], [model, 's1', []])
+      assert.doesNotMatch(next.prompt, /Prior conversation|You coordinate GUSTA/)
+      assert.deepEqual(chat.models, [model])
+    }
+    const back = await chat.turn('automatic', null)
+    if (provider === 'agy') {
+      assert.deepEqual(back.map(modelOf), [undefined])
+      assert.deepEqual(chat.models, [])
+    } else {
+      assert.equal(back.length, 2)
+      assert.ok(back[0].args.includes(OWN_READ[provider]) && !sessionOf(provider, back[0]))
+      assert.equal(modelOf(back[1]), 'own-model')
+      assert.equal(chat.models[0], 'own-model')
+    }
+    assert.equal(sessionOf(provider, back.at(-1)), 's1')
+    assert.doesNotMatch(back.at(-1).prompt, /Prior conversation|You coordinate GUSTA/)
+    // It runs the own model now, so nothing is read or named again.
+    assert.deepEqual((await chat.turn('still automatic', null)).map(modelOf), [undefined])
+    assert.deepEqual(chat.notices, [])
+  })
+}
+
+test('a coordinator without a choice names no model and reads none', async t => {
+  for (const provider of ['claude', 'codex', 'agy']) {
+    const chat = await switching(t, provider, () => DONE[provider])
+    for (const text of ['one', 'two']) assert.deepEqual((await chat.turn(text)).map(modelOf), [undefined])
+  }
+})
+
+test('an own model that cannot be read leaves the session on its last model with one notice', async t => {
+  let readable = false
+  const chat = await switching(t, 'claude', args => args.includes('/usage') ? readable ? OWN.claude : [] : DONE.claude)
+  await chat.turn('one', 'model-a')
+  for (const text of ['two', 'three']) {
+    const [, turn] = await chat.turn(text, null)
+    assert.deepEqual([modelOf(turn), sessionOf('claude', turn)], [undefined, 's1'])
+  }
+  assert.equal(chat.notices.length, 1)
+  assert.match(chat.notices[0], /stays on model-a/)
+  readable = true
+  assert.equal(modelOf((await chat.turn('four', null))[1]), 'own-model')
+  assert.equal(chat.notices.length, 1)
+})
+
+test('a new native session after a choice starts on the own setting without reading it', async t => {
+  const chat = await switching(t, 'claude', () => DONE.claude)
+  await chat.turn('one', 'model-a')
+  chat.coordinator.clear()
+  const starts = await chat.turn('two', null)
+  assert.deepEqual(starts.map(start => [modelOf(start), sessionOf('claude', start)]), [[undefined, undefined]])
+  assert.match(starts[0].prompt, /Prior conversation/)
+})
+
+test('a change during a turn waits for the next one, and a Yammy turn uses the choice', async t => {
+  const { chat, coordinator, store, start } = await played(t, { model: 'model-a' })
+  const { turn, answer } = await start('one')
+  coordinator.use('model-b')
+  assert.equal(await chat.pass('more'), true)
+  await turn.read(turn.written[0], 'User: more')
+  await turn.result('done')
+  turn.end(0)
+  await answer
+  assert.equal(modelOf(turn), 'model-a')
+  store.last = chat.history.id
+  const yammy = await start('/gusta-yammy')
+  assert.deepEqual([modelOf(yammy.turn), sessionOf('claude', yammy.turn)], ['model-b', 's1'])
+  await yammy.turn.result('done')
+  yammy.turn.end(0)
+  await yammy.answer
 })

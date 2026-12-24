@@ -8,7 +8,7 @@ import { SkillPackageError } from './errors.mjs'
 import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
-import { routeAgent, runLabel } from './agent-route.mjs'
+import { routeAgent, runLabel, startOf } from './agent-route.mjs'
 import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { git } from './workspace.mjs'
@@ -105,26 +105,32 @@ async function delegatedModels(entries, root) {
 }
 
 // The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout): a tool the
-// person names (--provider) within the SETTINGS agents policy, else routeAgent's default in it: the
-// first tool at its own setting, past an incompatible CLI, one at a usage limit or over the policy's
-// switch percentage (limits.json under runtime), so every variant of one comparison gets the same.
+// person names (--provider) within the SETTINGS agents policy, else the first tool in it, past an
+// incompatible CLI, one at a usage limit or over the policy's switch percentage (limits.json under
+// runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent).
+// avoid: routes that ended this work with nothing to show.
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
-export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now } = {}) {
+export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now, avoid = [] } = {}) {
+  startOf(role, options.difficulty)
   const { settings } = await readSettings({ root })
   const policy = policyFromSettings(settings), models = await delegatedModels(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
-  if (fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed])) {
-    const tool = await availableProvider(options, inspect)
-    if (!policy.tools.includes(tool)) throw new SkillPackageError(`${tool}: SETTINGS agents 정책에서 제외된 도구입니다 (허용: ${policy.tools.join(',')}).`)
-    return { tool, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' }
-  }
   const inspection = await inspect(options)
+  // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort.
+  const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed])
+    ? { tool: fixed, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' } : null
+  if (asNamed) {
+    const tool = await availableProvider(options, async () => inspection)
+    if (!policy.tools.includes(tool)) throw new SkillPackageError(`${tool}: SETTINGS agents 정책에서 제외된 도구입니다 (허용: ${policy.tools.join(',')}).`)
+    if (options.model && options.effort) return asNamed
+  }
   const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
   const limits = runtime ? await readLimits(runtime) : null
   const held = limits ? activeLimits(limits, now()) : []
   const usage = routingUsage(limits, policy.tools, now())
   const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }))
-  const routed = routeAgent({ role, policy, usage, catalog: await read(), models, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held)] })
+  const routed = routeAgent({ role, difficulty: options.difficulty, avoid, policy, usage, catalog: await read(), models, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked: [...incompatible, ...limitBlocks(held).filter((block) => !asNamed || block.family)] })
+  if (!routed.chosen && asNamed) return asNamed
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
   return { ...routed.chosen, source: routed.source, ...(routed.warning ? { warning: routed.warning } : {}) }

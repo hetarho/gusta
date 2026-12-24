@@ -19,7 +19,7 @@ let app: Awaited<ReturnType<typeof open>>;
 
 // The harness answers no DELETE, so this spec mounts the client itself.
 const externalSession = {
-  plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 30, endsAt: '2026-01-05T00:30:00.000Z',
+  plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 30,
 };
 
 async function open({ failing = false, session = { paired: true, language: 'en' } as object } = {}) {

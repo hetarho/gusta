@@ -15,6 +15,7 @@ import { Lobby, LobbyRecord } from './screens/Lobby';
 import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
+import { ModelLine } from './features/model/ModelChoice';
 import { NewConversation } from './features/lobby/NewConversation';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { YammyStart } from './features/yammy/YammyStart';
@@ -36,11 +37,41 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const screen = view?.screenId ? state.ownerScreens.find(({ id }) => id === view.screenId) : undefined;
   // A button of an owner's screen waits like the lobby's own send button.
   const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
+  // The room a pressed notification asked for, until the rooms are there to open it.
+  const askedRoom = useRef<string | null>(null);
 
   useEffect(() => {
     void store.start();
     return () => store.stop();
   }, [store]);
+
+  // The worker opens a new client at `?room=<id>`: read it once and take it out of the address.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get('room');
+    if (id === null) return;
+    url.searchParams.delete('room');
+    window.history.replaceState(window.history.state, '', url);
+    askedRoom.current = id;
+  }, []);
+
+  // A room that is no longer there opens home.
+  function openAskedRoom() {
+    const { phase, rooms } = store.getState();
+    const id = askedRoom.current;
+    if (phase !== 'home' || id === null) return;
+    askedRoom.current = null;
+    const found = rooms.find((entry) => entry.id === id);
+    if (found) openView({ stream: roomStream(found.id), id: found.id, title: found.name });
+    else store.navigate(null);
+  }
+
+  useEffect(openAskedRoom, [state.phase]);
+
+  useEffect(() => store.push?.onOpenRoom((id) => {
+    askedRoom.current = id;
+    openAskedRoom();
+  }), [store]);
 
   useEffect(() => {
     const onPop = () => {
@@ -51,7 +82,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   }, [store]);
 
   function openView(next: View) {
-    if (view?.stream === next.stream) return;
+    if (store.getState().view?.stream === next.stream) return;
     window.history.pushState({ hyperView: next }, '');
     store.navigate(next);
   }
@@ -95,6 +126,22 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const { version, upgrade } = state;
   const offered = offeredVersion(version, upgrade, state.dev);
 
+  // The line under the title of the lobby and of a room names the orchestrator's model (HYPER-38).
+  function titleLine(stream: string) {
+    const status = room ? roomStatusLabel(lang, room)
+      : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
+    // An external session sees no model (HYPER-32).
+    if (external) return status ? <p>{status}</p> : null;
+    const conversation = shownConversation(state, stream);
+    return (
+      <ModelLine lang={lang} status={status} choice={state.modelChoices[stream]} conversation={conversation}
+        working={room ? isWorking(conversation, room) : Boolean(conversation?.active)}
+        connection={state.connection} dev={state.dev} load={() => store.loadModel(stream)}
+        choose={(tool, model) => store.chooseModel(stream, tool, model)}
+        dismiss={() => store.dismissModelError(stream)} />
+    );
+  }
+
   return (
     <main className="shell">
       {state.phase === 'loading' && <p className="banner" role="status">{t(lang, 'connecting')}</p>}
@@ -131,13 +178,11 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                 >
                   <header className="conversation-heading">
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
-                    {/* In a room the title takes the free width, so the Yammy button stays beside the new-conversation one. */}
-                    <div className={room ? 'min-w-0 flex-1' : undefined}>
+                    {/* The title takes the free width: a long line shortens, and the header's buttons stay in place. */}
+                    <div className={room || view.stream === lobbyStream
+                      ? 'relative flex min-h-(--size-target) min-w-0 flex-1 flex-col justify-center' : undefined}>
                       <h1>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
-                      {room && <p>{roomStatusLabel(lang, room)}</p>}
-                      {view.stream === lobbyStream && version && (
-                        <p>{fill(t(lang, 'versionRunning'), { version: version.running })}</p>
-                      )}
+                      {(room || view.stream === lobbyStream) && titleLine(view.stream)}
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
@@ -172,6 +217,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           onClick={() => openView({ stream: 'memory', screen: 'memory' })}>{t(lang, 'memory')}</button>
                       </div>
                       <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
+                        notifications={external ? undefined : { push: store.push, dev: state.dev }}
                         online={state.connection === 'online'} pairCode={store.pairCode}
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
                           actions: store.domainActions }}

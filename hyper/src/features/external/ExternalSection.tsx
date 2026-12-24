@@ -49,6 +49,10 @@ function scopeName(lang: Language, scope: ExternalScope, rooms: Room[]) {
 
 const lobbyName = (lang: Language, readable: boolean) => t(lang, readable ? 'externalLobbyShown' : 'externalLobbyHidden');
 
+// A rule, not a clock time: each use moves the end, and the list is not read again for it.
+const idleLine = (lang: Language, minutes: number) =>
+  fill(t(lang, 'externalIdleLine'), { time: lengthLabel(lang, minutes) });
+
 const clockTime = (lang: Language, at: string) =>
   clockLabel(lang, new Date(at), { month: 'numeric', day: 'numeric' });
 
@@ -120,7 +124,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
               <p className="font-mono text-heading tracking-widest">{request.confirm}</p>
               <p>{t(lang, 'externalCompare')}</p>
               <p>{request.device}</p>
-              <p>{lengthLabel(lang, request.minutes)}</p>
+              <p>{idleLine(lang, request.minutes)}</p>
               <p>{scopeName(lang, request.projects, rooms)}</p>
               <p>{lobbyName(lang, request.lobby)}</p>
               <div className="chat-actions">
@@ -189,8 +193,8 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
                 <p>{session.device}</p>
                 <p>{scopeName(lang, session.projects, rooms)}</p>
                 <p>{lobbyName(lang, session.lobby)}</p>
-                <p>{fill(t(lang, 'externalSpan'),
-                  { start: clockTime(lang, session.startedAt), end: clockTime(lang, session.endsAt) })}</p>
+                <p>{fill(t(lang, 'externalStarted'), { start: clockTime(lang, session.startedAt) })}</p>
+                <p>{idleLine(lang, session.minutes)}</p>
                 <div className="chat-actions">
                   <PendingButton lang={lang} pending={busy === session.id} type="button" disabled={off} onClick={() => void run(session.id, () => actions.end(session.id))}>
                     {t(lang, 'externalEnd')}

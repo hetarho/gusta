@@ -25,6 +25,8 @@ import {
 import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
 } from '../features/attach/image';
+import { createModelChoices, type ModelChoice } from '../features/model/choice';
+import { createPushControl, readPushState, type PushPort } from '../features/push/push';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import {
   EXTERNAL_YAMMY, readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
@@ -87,6 +89,8 @@ export type State = {
   sheet: Sheet | null;
   /** By stream. Only the shown room's is on the screen; a refused run's waits for its room. */
   yammy: Record<string, YammySheet>;
+  /** The orchestrator's model by stream, of the lobby and the rooms this page opened. */
+  modelChoices: Record<string, ModelChoice>;
   previews: Record<string, Preview[]>;
   previewErrors: Record<string, boolean>;
   accounts: Account[] | null;
@@ -121,7 +125,7 @@ export type State = {
 export type Version = { running: string; latest: string | null };
 
 /** The requests of the external page's own rules: the waiting poll, and the touch of an owner who acts. */
-export const EXTERNAL_PAGE = { pollMs: 2000, touchMs: 60_000 };
+export const EXTERNAL_PAGE = { pollMs: 2000, touchMs: 10_000 };
 // What counts as the owner's action, when the browser made the event.
 const ACTIONS = ['pointerdown', 'keydown'];
 
@@ -133,8 +137,6 @@ export type ExternalMode = {
   lobby: boolean;
   /** The chosen length. 0 until the session answer tells it. */
   minutes: number;
-  /** '' unless active. */
-  endsAt: string;
   /** Why the code screen is shown again. */
   notice: 'ended' | 'unapproved' | null;
   /** Why the last code was not taken. `status` is 0 when the server did not answer. */
@@ -142,12 +144,12 @@ export type ExternalMode = {
   entering: boolean;
 };
 const externalMode = (patch: Partial<ExternalMode> = {}): ExternalMode => ({
-  state: 'none', confirm: '', projects: [], lobby: false, minutes: 0, endsAt: '',
+  state: 'none', confirm: '', projects: [], lobby: false, minutes: 0,
   notice: null, error: null, entering: false, ...patch,
 });
-const readMode = ({ state, confirm, projects, lobby, minutes, endsAt }: Session) => externalMode({
+const readMode = ({ state, confirm, projects, lobby, minutes }: Session) => externalMode({
   state: state === 'waiting' || state === 'active' ? state : 'none',
-  confirm: confirm ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0, endsAt: endsAt ?? '',
+  confirm: confirm ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0,
 });
 
 const upgradeStates = ['idle', 'running', 'waiting', 'moving', 'done', 'failed'] as const;
@@ -279,10 +281,12 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
 }
 
 export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>,
-  { prepare = prepareImage, clock = Date.now, page = globalThis.document }: {
+  { prepare = prepareImage, clock = Date.now, page = globalThis.document, push }: {
     prepare?: ImagePreparer; clock?: () => number;
+    /** Absent in a browser that cannot show pushed notifications. */
+    push?: PushPort;
     /** Where the owner's pointer and key events arrive. */
-    page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+    page?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
   } = {}) {
   // The language the owner chose on this device wins over the CLI's display language.
   let chosen = readLanguage();
@@ -291,7 +295,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
+    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
     ownerScreens: [], additions: null, additionsError: false,
@@ -333,6 +337,32 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let lastRequest = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let touchedAt = -Infinity;
+  let touchTimer: ReturnType<typeof setTimeout> | undefined;
+  const pushControl = push && createPushControl(push, {
+    load: () => ask(() => transport.get(routes.push.path), readPushState),
+    save: (body) => ask(() => transport.post(routes.subscribePush.path, body)),
+    remove: () => ask(() => transport.del(routes.unsubscribePush.path)),
+  }, () => state.lang);
+
+  const models = createModelChoices(transport, {
+    get: () => state.modelChoices,
+    set: (modelChoices) => set({ modelChoices }),
+    held: () => {
+      const current = generation;
+      return () => current === generation;
+    },
+    unpair: () => unpair(),
+  });
+
+  // An external session has no model control and asks for none of its routes (HYPER-32).
+  function loadModel(stream: string) {
+    if (state.phase === 'home' && !state.external) void models.load(stream);
+  }
+
+  function chooseModel(stream: string, tool: string, model: string | null) {
+    if (state.phase !== 'home' || state.external || state.dev || state.connection !== 'online') return;
+    void models.choose(stream, tool, model);
+  }
 
   // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
   function keep(key: string, value: string) {
@@ -388,18 +418,36 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // What a page does by itself in one session: the waiting poll and the watch for the owner's actions.
   function release() {
     clearTimeout(pollTimer);
+    clearTimeout(touchTimer);
+    touchTimer = undefined;
     watch(false);
   }
 
   function watch(on: boolean) {
     for (const type of ACTIONS) page?.[on ? 'addEventListener' : 'removeEventListener'](type, onAction, true);
+    page?.[on ? 'addEventListener' : 'removeEventListener']('visibilitychange', onVisibility);
   }
 
-  // A script's event, a timer and a stream event are no action of the owner (HYPER-31).
+  function sendTouch() {
+    clearTimeout(touchTimer);
+    touchTimer = undefined;
+    const sentAt = touchedAt = clock();
+    const current = generation;
+    void ask(() => transport.post(externalRoutes.touch.path, {})).then((answer) => {
+      if (!answer.ok && answer.status === 0 && current === generation && touchedAt === sentAt) touchedAt = -Infinity;
+    });
+  }
+
+  function onVisibility() {
+    if (page?.visibilityState === 'hidden' && touchTimer !== undefined) sendTouch();
+  }
+
+  // Only trusted actions schedule a report; elapsed time alone does not.
   function onAction({ isTrusted }: Event) {
-    if (!isTrusted || clock() - touchedAt < EXTERNAL_PAGE.touchMs) return;
-    touchedAt = clock();
-    void ask(() => transport.post(externalRoutes.touch.path, {}));
+    if (!isTrusted) return;
+    const remaining = EXTERNAL_PAGE.touchMs - (clock() - touchedAt);
+    if (remaining <= 0) sendTouch();
+    else if (touchTimer === undefined) touchTimer = setTimeout(sendTouch, remaining);
   }
 
   // In an external session there is nothing to pair: a refusal says the session ended.
@@ -423,9 +471,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     noticeMarks = null;
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
+    models.clear();
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [],
-      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, previews: {}, previewErrors: {},
+      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
@@ -443,6 +492,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
     if (event.kind === 'owner') void loadOwner();
+    // Nor this one.
+    if ((event.kind as string) === 'model') models.changed(event.stream);
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
     if (event.kind === 'frame' && event.data) {
@@ -622,6 +673,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void loadVersion();
           void loadUpgrade();
           if (state.view?.id) void loadRights(state.view.id);
+          if (state.view && !state.view.screen) loadModel(state.view.stream);
         }
       }
     });
@@ -1149,6 +1201,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     chosen = lang;
     keep(LANGUAGE_KEY, lang);
     set({ lang });
+    if (!state.external && !state.dev) void pushControl?.resend();
     // Only streams that have an engine: telling another room would open one.
     for (const stream of new Set([...told.keys(), ...[...opened].filter((stream) => state.conversations[stream])])) void tell(stream);
   }
@@ -1615,7 +1668,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     start, pair, enterExternal, logout, send, choose, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
-    startUpgrade, closeUpgrade, dismissConversationError,
+    startUpgrade, closeUpgrade, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
+    push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     newLobbyConversation: () => newConversation({ stream: lobbyStream }),
     newRoomConversation: (id: string) => newConversation({ stream: roomStream(id), id }),
@@ -1643,6 +1697,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         markRead(view.stream);
         opened.add(view.stream);
         if (view.id) void loadRights(view.id);
+        loadModel(view.stream);
       }
       set({ view, sendError: false });
       updateUnread();

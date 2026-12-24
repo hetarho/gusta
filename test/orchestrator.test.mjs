@@ -4,7 +4,7 @@ import path from 'node:path'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { fixture, execute } from './helpers/vibe-fixture.mjs'
+import { fixture, execute, withoutAuthor } from './helpers/vibe-fixture.mjs'
 import { addAccount } from '../src/accounts.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
 import { terminalSession } from '../src/orchestrator.mjs'
@@ -158,4 +158,28 @@ test('a terminal session given a labeled agy account launches under its own prof
   }
   for (const account of ['team', undefined]) await terminalSession({ targetRoot: root, account }, { env: {}, launch })
   assert.deepEqual(launched, [['agy', `--gemini_dir=${dir}`, '--prompt-interactive', '/gusta'], ['agy', '--prompt-interactive', '/gusta']])
+})
+
+test('a terminal session opened for a project without a Git author gets the GUSTA author, said once (ARCH-25)', async t => {
+  // The command started elsewhere (gusta new, or gusta outside a repository), so nothing was filled in before.
+  const { root, run, env } = await setup(t)
+  await run(['install', '--agent', 'claude'])
+  await vibeSettings({ root, set: ['orchestrator=claude'] })
+  const launched = [], notices = []
+  const launch = (command, args, options) => {
+    launched.push(options.env)
+    const child = new EventEmitter()
+    setImmediate(() => child.emit('exit', 0))
+    return child
+  }
+  const open = from => terminalSession({ targetRoot: root }, { env: from, launch, notify: filled => notices.push(filled) })
+  await open(env)
+  assert.equal(Object.keys(launched[0]).some(name => /^GIT_(AUTHOR|COMMITTER)_/.test(name)), false)
+
+  const anonymous = await withoutAuthor(root, path.join(root, '..', 'home'), env)
+  await open(anonymous)
+  await open(anonymous)
+  const identity = { GIT_AUTHOR_NAME: 'GUSTA', GIT_AUTHOR_EMAIL: 'noreply@gusta.haeram.me', GIT_COMMITTER_NAME: 'GUSTA', GIT_COMMITTER_EMAIL: 'noreply@gusta.haeram.me' }
+  for (const sent of launched.slice(1)) assert.deepEqual(Object.fromEntries(Object.keys(identity).map(name => [name, sent[name]])), identity)
+  assert.deepEqual(notices, [identity])
 })

@@ -77,7 +77,7 @@ it('shows the number, the scope and the length while a trusted device decides', 
   await enter();
   expect(app.post).toHaveBeenCalledWith('/api/external/enter', { code: '12345678' });
   const text = app.host.textContent!;
-  for (const part of ['482913', 'Scope: Sample project', 'Length: 30 minutes', 'The lobby’s conversation is not readable.',
+  for (const part of ['482913', 'Scope: Sample project', 'Ends 30 minutes after the last use.', 'The lobby’s conversation is not readable.',
     'Approve on a trusted device only if it shows the same number.']) expect(text).toContain(part);
   expect(app.host.querySelector('input, button')).toBeNull();
 
@@ -98,7 +98,7 @@ it('shows the number, the scope and the length while a trusted device decides', 
 it('goes to home when the request is approved', async () => {
   vi.useFakeTimers();
   const { app, answers } = await openPage(waiting);
-  answers['/api/session'] = { ...waiting, state: 'active', endsAt: '2026-01-05T00:30:00.000Z' };
+  answers['/api/session'] = { ...waiting, state: 'active' };
   await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs));
   expect(app.host.querySelector('#rooms-heading')).not.toBeNull();
 });

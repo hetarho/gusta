@@ -355,7 +355,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     const match = matches.find(({ route }) => route.method === method)
     if (!match) throw refuse(405, 'The route does not take this method.')
     const { route, params } = match
-    const request = { params, query, body: method === 'GET' ? undefined : await readBody(req), ...(channel && { project }) }
+    const request = { params, query, body: method === 'GET' ? undefined : await readBody(req), ...(channel && { project }), ...(device && { device }) }
     const own = { headers, setHeader: (name, value) => res.setHeader(name, value) }
     const result = await runHandler(() => route.own ? route.handler(request, own) : route.handler(request), `${method} ${route.pattern}`, log)
     if (result === undefined) send(res, 204)
@@ -381,6 +381,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
 
   try {
     pairing = await pairingModule.create(context)
+    context.pairedDevices = () => pairing.list().map(({ id }) => id)
     pairing.onRevoke(id => { for (const { device, stop } of streams) if (device === id) stop() })
     const pairingRoutes = pairingModule.routes(context, pairing)
     addRoutes(routes, instance === 'dev' ? pairingRoutes.filter(route => route.path === CONTRACT.routes.session.path) : pairingRoutes, true)

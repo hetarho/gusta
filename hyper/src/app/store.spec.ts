@@ -721,7 +721,7 @@ const external = {
   },
   active: {
     plane: 'external', state: 'active', minutes: 30, lobby: true, projects: 'all',
-    endsAt: '2026-01-05T00:30:00.000Z', language: 'en',
+    language: 'en',
   },
 };
 
@@ -747,6 +747,7 @@ function externalPlane(session: unknown) {
   });
   const listeners = new Map<string, (event: Event) => void>();
   const page = {
+    visibilityState: 'visible' as DocumentVisibilityState,
     addEventListener: (type: string, listener: unknown) => { listeners.set(type, listener as (event: Event) => void); },
     removeEventListener: (type: string) => { listeners.delete(type); },
   };
@@ -756,7 +757,7 @@ function externalPlane(session: unknown) {
   }, undefined, { clock: () => server.now, page });
   const act = (event: unknown = { isTrusted: true }) => listeners.get('pointerdown')?.(event as Event);
   const touches = () => calls.filter((call) => call === 'POST /api/external/touch').length;
-  return { server, calls, get, post, events, stream, listeners, store, act, touches };
+  return { server, calls, get, post, events, stream, listeners, page, store, act, touches };
 }
 
 it('shows only the code screen before an external session and reads nothing else', async () => {
@@ -838,7 +839,7 @@ it('opens home in external mode with the grant and the event stream', async () =
   plane.stream.state('online');
   await settled();
   expect(plane.store.getState()).toMatchObject({
-    phase: 'home', external: { projects: 'all', lobby: true, endsAt: '2026-01-05T00:30:00.000Z' },
+    phase: 'home', external: { projects: 'all', lobby: true, minutes: 30 },
     rooms: [{ id: 'sample' }],
   });
   expect(plane.events).toHaveBeenCalledOnce();
@@ -893,7 +894,7 @@ it('reports the owner’s own pointer and keys, at most once in a while', async 
   try {
     const plane = externalPlane(external.active);
     await plane.store.start();
-    expect([...plane.listeners.keys()]).toEqual(['pointerdown', 'keydown']);
+    expect([...plane.listeners.keys()]).toEqual(['pointerdown', 'keydown', 'visibilitychange']);
     // A script's event is not trusted.
     plane.act(new Event('pointerdown'));
     expect(plane.touches()).toBe(0);
@@ -917,6 +918,65 @@ it('reports the owner’s own pointer and keys, at most once in a while', async 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('flushes only pending trusted actions, and drops them when the session stops', async () => {
+  vi.useFakeTimers();
+  try {
+    const plane = externalPlane(external.active);
+    await plane.store.start();
+    const visibility = (value: DocumentVisibilityState) => {
+      plane.page.visibilityState = value;
+      plane.listeners.get('visibilitychange')?.(new Event('visibilitychange'));
+    };
+    visibility('hidden'); visibility('visible');
+    expect(plane.touches()).toBe(0);
+    plane.act(); plane.act(); plane.act();
+    expect(plane.touches()).toBe(1);
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.touchMs - 1);
+    expect(plane.touches()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(plane.touches()).toBe(2);
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.touchMs);
+    expect(plane.touches()).toBe(2);
+    plane.act();
+    visibility('hidden'); visibility('visible');
+    expect(plane.touches()).toBe(3);
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.touchMs);
+    expect(plane.touches()).toBe(3);
+    plane.act();
+    plane.store.stop();
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.touchMs);
+    expect(plane.touches()).toBe(3);
+  } finally { vi.useRealTimers(); }
+});
+
+it('retries only on the next action after a touch did not arrive and ends on 401', async () => {
+  const plane = externalPlane(external.active);
+  await plane.store.start();
+  plane.post.mockRejectedValueOnce(new TypeError('offline'));
+  plane.act();
+  await settled();
+  plane.post.mockRejectedValueOnce(new HttpError(401, null));
+  plane.act();
+  await settled();
+  expect(plane.post.mock.calls.filter(([path]) => path === '/api/external/touch')).toHaveLength(2);
+  expect(plane.store.getState()).toMatchObject({ phase: 'external', external: { notice: 'ended' } });
+});
+
+it('drops a pending action on logout and session end', async () => {
+  vi.useFakeTimers();
+  try {
+    for (const end of ['logout', 'session'] as const) {
+      const plane = externalPlane(external.active);
+      await plane.store.start();
+      plane.act(); plane.act();
+      if (end === 'logout') await plane.store.logout();
+      else plane.stream.state('unpaired' as never);
+      await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.touchMs);
+      expect(plane.touches()).toBe(1);
+    }
+  } finally { vi.useRealTimers(); }
 });
 
 it('neither watches the page nor changes pairing on the control listener', async () => {

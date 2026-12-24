@@ -20,7 +20,7 @@ export const DEV_ROUTES = {
   session: 'own', ownerScreens: 'own', additions: 'own',
   events: 'prod', rooms: 'prod', report: 'prod', notices: 'prod', projects: 'prod',
   previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod',
-  domain: 'prod', version: 'prod', memory: 'prod',
+  domain: 'prod', version: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
 }
 
 // Per SERVICES entry: reads go to prod except the owner's working-tree data.
@@ -28,6 +28,7 @@ export const DEV_SERVICES = {
   projects: 'prod owns project state and mutations',
   rooms: 'prod owns the room engines and history',
   notices: 'prod owns the notice writer',
+  push: 'prod owns subscriptions and sends notifications',
   lobby: 'prod owns the lobby engine',
   previews: 'prod owns preview processes and listener',
   accounts: 'prod owns account changes and sign-in processes',

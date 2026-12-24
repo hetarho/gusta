@@ -29,7 +29,7 @@ async function project(t) {
   const added = await toolkitAdd({ path: KIT, targetRoot: root, answersValue: ANSWERS, secret: [`SAMPLE_KIT_API_KEY=${SECRET}`] }, injected(temporary))
   return { ...value, remote, added, kit: Object.fromEntries(added.tasks.map((task) => [task.key, task.id])) }
 }
-const base = { preflight: async () => ({ ok: true, checks: [] }), ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
+const base = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
 const events = async (result) => (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
 const taskFile = async (root, id) => path.join(root, 'spec/tasks', (await readdir(path.join(root, 'spec/tasks'))).find((name) => name.startsWith(`${id}.`)))
 

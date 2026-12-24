@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
+import { readLimits } from '../src/provider-limits.mjs'
+import { runWorkCLI } from '../src/work-cli.mjs'
 import path from 'node:path'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { sessionRoute } from '../src/work-providers.mjs'
 import { workScout } from '../src/work-scout.mjs'
 import { fixture, git } from './helpers/work-fixture.mjs'
+
+const TOOL = { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['low', 'high'], context: null })) }
+const catalog = async () => buildCatalog({ claude: TOOL, codex: { ...TOOL, models: [] } }, ['claude', 'codex'])
 
 async function setup(t) {
   const { root, temporary } = await fixture(t)
@@ -14,7 +19,7 @@ async function setup(t) {
   const options = { targetRoot: root, promptFile, providers: 'codex,claude,codex', parallel: 2 }
   let probes = 0, calls = 0, active = 0, peak = 0
   const deps = {
-    flags: async () => [],
+    flags: async () => [], catalog,
     inspect: async () => {
       probes++
       return { providers: ['codex', 'claude'].map(provider => ({ provider, compatible: true })) }
@@ -57,17 +62,154 @@ test('SETTINGS agents-models reaches scouts and variants, a pinned tool included
   const { options, deps } = await setup(t)
   const root = options.targetRoot
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:sonnet\n')
-  const claude = { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['low', 'high'], context: null })) }
-  const catalog = async () => buildCatalog({ claude, codex: { ...claude, models: [] } }, ['claude', 'codex'])
   const route = async (input, role) => {
-    const { tool, model } = await sessionRoute(input, role, { root, inspect: deps.inspect, catalog })
-    return [tool, model]
+    const { tool, model, effort } = await sessionRoute(input, role, { root, inspect: deps.inspect, catalog })
+    return [tool, model, effort]
   }
-  for (const role of ['scout', 'variant']) {
-    assert.deepEqual(await route({}, role), ['claude', 'sonnet'])
-    assert.deepEqual(await route({ provider: 'claude' }, role), ['claude', 'sonnet'])
-    assert.deepEqual(await route({ provider: 'claude', model: 'opus' }, role), ['claude', 'opus'])
+  // The effort of the difficulty, fitted to the model (these take low and high).
+  for (const [role, effort] of [['scout', 'low'], ['variant', 'high']]) {
+    assert.deepEqual(await route({}, role), ['claude', 'sonnet', effort])
+    assert.deepEqual(await route({ difficulty: 'hard' }, role), ['claude', 'sonnet', 'high'])
+    assert.deepEqual(await route({ provider: 'claude' }, role), ['claude', 'sonnet', effort])
+    assert.deepEqual(await route({ provider: 'claude', model: 'opus' }, role), ['claude', 'opus', effort])
+    assert.deepEqual(await route({ provider: 'claude', model: 'opus', effort: 'max' }, role), ['claude', 'opus', 'max'])
   }
   await git(root, 'checkout', '-q', '-b', 'yammy/run01/1')
-  assert.deepEqual(await route({}, 'scout'), ['claude', null])
+  assert.deepEqual(await route({}, 'variant'), ['claude', 'sonnet', 'high'])
+  assert.deepEqual(await route({ difficulty: 'hard' }, 'scout'), ['claude', 'opus', 'high'])
+})
+
+test('a one-off session takes the difficulty and the routes to avoid, and refuses an unknown difficulty', async t => {
+  const { options, deps } = await setup(t)
+  const both = async () => buildCatalog({ claude: TOOL, codex: { ...TOOL, models: ['terra', 'sol'].map(model => ({ ...TOOL.models[0], model })) } }, ['claude', 'codex'])
+  const route = (input, extra) => sessionRoute(input, 'scout', { root: options.targetRoot, inspect: deps.inspect, catalog: both, ...extra })
+  const first = await route({ difficulty: 'hard' })
+  assert.deepEqual([first.tool, first.model, first.effort], ['claude', 'opus', 'high'])
+  const next = await route({ difficulty: 'hard' }, { avoid: [first] })
+  assert.deepEqual([next.tool, next.model, next.effort, next.source], ['codex', 'sol', 'high', 'escalated'])
+  const pinned = { provider: 'claude', model: 'opus', effort: 'high' }
+  assert.equal((await route(pinned)).source, 'explicit')
+  // A tool the person names runs also when the catalog calls it signed out.
+  const signedOut = async () => buildCatalog({ claude: { ...TOOL, loggedIn: false } }, ['claude'])
+  assert.deepEqual(await route({ provider: 'claude' }, { catalog: signedOut }), { tool: 'claude', model: null, effort: null, source: 'explicit' })
+  await assert.rejects(route({ ...pinned, difficulty: 'huge' }), /simple, normal, hard/)
+})
+
+const two = async () => buildCatalog({ claude: TOOL, codex: { ...TOOL, models: ['terra', 'sol'].map(model => ({ ...TOOL.models[0], model })) } }, ['claude', 'codex'])
+const routeOf = ({ provider, model, effort }) => [provider, model, effort]
+// execute answers from the list in call order: an Error is thrown, a string is the summary.
+async function repeats(t, answers) {
+  const { options, deps } = await setup(t)
+  const calls = []
+  const execute = async ({ provider, model, effort, job }) => {
+    calls.push({ route: [provider, model, effort], timeoutMs: job.timeoutMs })
+    const answer = answers[calls.length - 1]
+    if (typeof answer === 'function') return answer()
+    if (answer instanceof Error) throw answer
+    return { summary: answer, proposals: [] }
+  }
+  const { providers, ...single } = options
+  return { options: single, deps: { ...deps, catalog: two, execute }, calls }
+}
+
+test('--difficulty routes one scout and every --providers slot, and another value is refused with the three names', async t => {
+  const { options, deps } = await repeats(t, [])
+  const slots = async extra => (await workScout({ ...options, ...extra, dryRun: true }, deps)).slots.map(routeOf)
+  assert.deepEqual(await slots({}), [['claude', 'sonnet', 'low']])
+  assert.deepEqual(await slots({ difficulty: 'normal' }), [['claude', 'sonnet', 'low']])
+  assert.deepEqual(await slots({ difficulty: 'hard' }), [['claude', 'opus', 'high']])
+  assert.deepEqual(await slots({ difficulty: 'hard', providers: 'codex,claude,auto' }), [['codex', 'sol', 'high'], ['claude', 'opus', 'high'], ['claude', 'opus', 'high']])
+  await assert.rejects(slots({ difficulty: 'huge' }), /simple, normal, hard/)
+  await assert.rejects(runWorkCLI(['scout', '--prompt-file', options.promptFile, '--target', options.targetRoot, '--difficulty', 'huge', '--dry-run']), /simple, normal, hard/)
+})
+
+test('a scout that fails or returns an empty summary runs once more on a stronger route within its time', async t => {
+  for (const nothing of [new Error('boom'), '  ']) {
+    let now = 0
+    const { options, deps, calls } = await repeats(t, [() => { now = 400; if (nothing instanceof Error) throw nothing; return { summary: nothing, proposals: [] } }, 'found'])
+    const result = await workScout({ ...options, timeoutMs: 1000 }, { ...deps, now: () => now })
+    assert.deepEqual(calls, [{ route: ['claude', 'sonnet', 'low'], timeoutMs: 1000 }, { route: ['codex', 'terra', 'low'], timeoutMs: 600 }])
+    assert.deepEqual([...routeOf(result), result.summary], ['codex', 'terra', 'low', 'found'])
+    const { error, ...earlier } = result.earlier
+    assert.deepEqual(earlier, { provider: 'claude', model: 'sonnet', effort: 'low' })
+    assert.match(error, nothing instanceof Error ? /boom/ : /summary/)
+  }
+})
+
+test('a second failure is reported with both routes, for one scout and in its slot', async t => {
+  const one = await repeats(t, [new Error('first reason'), new Error('second reason')])
+  await assert.rejects(workScout(one.options, one.deps), /claude\/sonnet@low: first reason \/ codex\/terra@low: second reason/)
+  assert.equal(one.calls.length, 2)
+  const many = await repeats(t, [new Error('first reason'), new Error('second reason')])
+  const result = await workScout({ ...many.options, providers: 'auto' }, many.deps)
+  const [slot] = result.slots
+  assert.equal(result.ok, false)
+  assert.deepEqual([...routeOf(slot), slot.earlier.provider, slot.earlier.error], ['codex', 'terra', 'low', 'claude', 'first reason'])
+  assert.match(slot.error, /first reason.*second reason/)
+})
+
+test('a scout with no route above the failed one ends with the reason and never runs it or a lower one again', async t => {
+  const high = ({ models, ...tool }) => ({ ...tool, models: models.filter(({ model }) => model === 'opus') })
+  const low = { ...TOOL, models: [{ ...TOOL.models[0], model: 'terra' }] }
+  const cases = [
+    // Its only tool at the top.
+    [{ difficulty: 'hard' }, buildCatalog({ claude: TOOL }, ['claude']), 'claude/opus@high'],
+    // Another tool, but a weaker one.
+    [{ difficulty: 'hard' }, buildCatalog({ claude: high(TOOL), codex: low }, ['claude', 'codex']), 'claude/opus@high'],
+    // Its only tool at its own setting.
+    [{}, buildCatalog({ claude: { ...TOOL, models: [] } }, ['claude']), 'claude'],
+  ]
+  for (const [extra, tools, failed] of cases) {
+    const reason = details => details.some(line => line.includes(`다시 돌릴 조합이 없습니다: ${failed}보다`))
+    const one = await repeats(t, [new Error('boom'), 'never'])
+    await assert.rejects(workScout({ ...one.options, ...extra }, { ...one.deps, catalog: async () => tools }), error => error.message === 'boom' && reason(error.details))
+    const many = await repeats(t, [new Error('boom'), 'never'])
+    const { slots: [slot] } = await workScout({ ...many.options, ...extra, providers: 'auto' }, { ...many.deps, catalog: async () => tools })
+    assert.deepEqual([slot.ok, slot.error, reason(slot.details), slot.earlier], [false, 'boom', true, undefined])
+    assert.deepEqual([one.calls.length, many.calls.length], [1, 1])
+  }
+  // The same tool still moves up when it can.
+  const up = await repeats(t, [new Error('boom'), 'found'])
+  await workScout(up.options, { ...up.deps, catalog: async () => buildCatalog({ claude: TOOL }, ['claude']) })
+  assert.deepEqual(up.calls.map(call => call.route), [['claude', 'sonnet', 'low'], ['claude', 'sonnet', 'high']])
+})
+
+test('a stopped scout, one out of time and one with a pinned tool or model are not repeated', async t => {
+  const stopped = new AbortController()
+  let now = 0
+  const cases = [
+    [{ signal: stopped.signal }, () => { stopped.abort(); throw new Error('stopped') }],
+    [{ timeoutMs: 1000 }, () => { now = 1000; throw new Error('timeout') }],
+    [{ provider: 'claude' }, () => { throw new Error('pinned tool') }],
+    [{ model: 'opus' }, () => { throw new Error('pinned model') }],
+    [{ providers: 'claude' }, () => { throw new Error('pinned slot') }],
+  ]
+  for (const [extra, fail] of cases) {
+    const { options, deps, calls } = await repeats(t, [fail, 'never'])
+    const run = workScout({ ...options, ...extra }, { ...deps, now: () => now })
+    if (extra.providers) assert.equal((await run).slots[0].earlier, undefined)
+    else await assert.rejects(run, /stopped|timeout|pinned/)
+    assert.equal(calls.length, 1)
+  }
+})
+
+test('a usage limit the first run hit is recorded and the second route keeps off it', async t => {
+  const limited = Object.assign(new Error('limit reached'), { failure: { kind: 'usage-limit', scope: 'tool', tool: 'claude', message: 'limit reached' } })
+  const { options, deps, calls } = await repeats(t, [limited, 'found'])
+  const root = options.targetRoot
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n')
+  // With claude alone nothing else may run: the recorded limit refuses the repeat.
+  await assert.rejects(workScout(options, deps), error => /limit reached/.test(error.message) && /다시 돌릴 조합이 없습니다/.test(error.details.join('\n')))
+  assert.equal(calls.length, 1)
+  assert.deepEqual((await readLimits(path.join(root, '.git/gusta/v1'))).entries.map(entry => [entry.tool, entry.reason]), [['claude', 'usage-limit']])
+})
+
+test('after a usage limit the next account of the tool takes the same model', async t => {
+  const limited = Object.assign(new Error('limit reached'), { failure: { kind: 'usage-limit', scope: 'tool', tool: 'claude', message: 'limit reached' } })
+  const { options, deps, calls } = await repeats(t, [limited, 'found'])
+  const signed = { ...TOOL, accounts: ['default', 'second'].map(label => ({ label, loggedIn: true })) }
+  const result = await workScout(options, { ...deps, catalog: async () => buildCatalog({ claude: signed }, ['claude']) })
+  assert.deepEqual(calls.map(call => call.route), [['claude', 'sonnet', 'low'], ['claude', 'sonnet', 'low']])
+  assert.equal(result.earlier.error, 'limit reached')
+  assert.deepEqual((await readLimits(path.join(options.targetRoot, '.git/gusta/v1'))).entries.map(entry => entry.account), ['default'])
 })

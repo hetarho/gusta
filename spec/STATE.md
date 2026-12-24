@@ -41,25 +41,12 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
-| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
-| T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
-| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
-| T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
-| T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
-| T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
-| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
-| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
 | T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
 | T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
-| T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
-| T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
-| T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
 | T227 | Fix review findings of T191 | ARCH | - | todo |
 | T228 | Fix review findings of T193 | ARCH | - | todo |
 | T229 | Fix phase 1 gate failure | ARCH | - | todo |
@@ -86,5 +73,4 @@ gusta-registered: true
 - gusta-implement-task T229
 - gusta-implement-task T228
 - gusta-implement-task T227
-- gusta-implement-task T184 T201 T207
-- gusta-implement-task T179 T182
+- gusta-implement-task T201 T205
