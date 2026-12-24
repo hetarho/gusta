@@ -12,8 +12,7 @@ export const EXTERNAL = {
   entriesPerMinute: 10, // for the whole server: an address behind the proxy is only a header's word
   approvalMs: 2 * 60_000,
   confirmLength: 6,
-  idleMs: 15 * 60_000,
-  lengths: CONTRACT.externalLengths, // minutes
+  lengths: CONTRACT.externalLengths, // idle time in minutes
 }
 export const EXTERNAL_COOKIE = '__Host-gusta-hyper-external'
 
@@ -38,7 +37,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
     const name = settings['hyper-external-host'] ?? '-'
     return name === '-' ? null : name
   }
-  const endOf = session => Math.min(session.endsAt, session.usedAt + EXTERNAL.idleMs)
+  const endOf = session => session.usedAt + session.minutes * 60_000
 
   // The change already stands in memory, so an event that cannot be stored must not undo it.
   function changed() {
@@ -91,7 +90,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
       requireHost()
       if (projects !== 'all' && !(Array.isArray(projects) && projects.length)) throw refuse(400, 'Choose every project or at least one project.')
       if (typeof lobby !== 'boolean') throw refuse(400, 'Choose whether the lobby is readable.')
-      if (!EXTERNAL.lengths.includes(minutes)) throw refuse(400, `The length is one of ${EXTERNAL.lengths.join(', ')} minutes.`)
+      if (!EXTERNAL.lengths.includes(minutes)) throw refuse(400, `The idle time is one of ${EXTERNAL.lengths.join(', ')} minutes.`)
       const chosen = projects === 'all' ? 'all' : [...new Set(projects)]
       if (chosen !== 'all') {
         const known = new Set((await services.projects.list()).map(({ id }) => id))
@@ -157,7 +156,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
         waiting()
         const now = clock()
         const { tokenDigest, device, projects, lobby, minutes } = asked
-        sessions.set(id, { id, tokenDigest, device, projects, allowed: new Set(allowed), lobby, minutes, startedAt: now, usedAt: now, endsAt: now + minutes * 60_000 })
+        sessions.set(id, { id, tokenDigest, device, projects, allowed: new Set(allowed), lobby, minutes, startedAt: now, usedAt: now })
       }
       request = null
       changed()
@@ -171,14 +170,14 @@ export function create({ settings, journal, services, clock, deps = {} }) {
       if (!found) return { state: 'none' }
       const { device, minutes, projects, lobby } = found
       const shown = { device, minutes, scope: copyScope(projects), lobby }
-      return waiting ? { state: 'waiting', confirm: waiting.confirm, ...shown } : { state: 'active', ...shown, endsAt: iso(session.endsAt) }
+      return waiting ? { state: 'waiting', confirm: waiting.confirm, ...shown } : { state: 'active', ...shown, endsAt: iso(endOf(session)) }
     },
 
     // Never extends the session: only `touch` does.
     authenticate(token) {
       expire()
       const { session } = byToken(token)
-      return session ? { id: session.id, projects: new Set(session.allowed), lobby: session.lobby, endsAt: iso(session.endsAt) } : null
+      return session ? { id: session.id, projects: new Set(session.allowed), lobby: session.lobby } : null
     },
 
     // The owner acted in the session.
@@ -225,8 +224,10 @@ export function create({ settings, journal, services, clock, deps = {} }) {
           id: request.id, confirm: request.confirm, device: request.device, projects: copyScope(request.projects),
           lobby: request.lobby, minutes: request.minutes, expiresAt: iso(request.expiresAt),
         },
-        sessions: [...sessions.values()].map(({ id, device, projects, lobby, startedAt, endsAt }) =>
-          ({ id, device, projects: copyScope(projects), lobby, startedAt: iso(startedAt), endsAt: iso(endsAt) })),
+        sessions: [...sessions.values()].map(session => {
+          const { id, device, projects, lobby, minutes, startedAt } = session
+          return { id, device, projects: copyScope(projects), lobby, minutes, startedAt: iso(startedAt), endsAt: iso(endOf(session)) }
+        }),
       }
     },
 
