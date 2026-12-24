@@ -35,6 +35,7 @@ gusta-kind: report
 - task T257: completed · claude[default]/opus@high (a35ad1b3cabd)
 - task T258: completed · claude[default]/sonnet@high (968cdd9aecf2)
 - task T259: completed · claude[default]/opus@medium (f0423449269f)
+- task T260: completed · claude[default]/sonnet@high (8f461ba3f0db)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -280,6 +281,8 @@ gusta-kind: report
 - 261224 decided T246: Split remaining legacy-claim removal: first preserve planning-fence coverage on the closing API, then remove the finish cohort path, then remove the unused claim and its remaining tests; downstream work waits for the last task (alternative: one large removal unit, which has exceeded two unit cuts).
 - 261224 decided ARCH-30: T247 needs vibe status to record a merged pull request, but src/vibe.mjs was not in its touches. Chosen: add that file to the touches and call the new settlement there, in the full status with fetch alone (alternative: hide a write inside the read-only mergedWork of integration-closing.mjs). A pull request step that fails keeps the verified gate, and the result of an opened one stays waiting-pr so that the run tells the owner to merge.
 - 261224 decided T259: 외부 페이지는 닫힌 로비 탭과 새 대화를 어떻게 아나? → 닫힌 탭은 아무 이벤트도 보내지 않고 목록이나 404로 알게 하며, 새 대화 요청은 204 대신 그 대화의 기록을 답한다. 저장된 턴의 도구 이름은 뺀다 (대안: 닫힘 이벤트 전송, 204 유지, 도구 이름 표시). 이유: 닫힌 로비 대화는 아무것도 보이지 않는다는 HYPER-32와, 여러 대화 중 어느 것이 새로 생겼는지 알아야 하는 T265
+- 261224 decided T317: T317: the closing API has no land-base-moved reply for a claim that lost to a planning publication. Chosen: the test asserts one refused write and the retry on the moved base inside the same call (alternative: add the reply to the closing, a product change outside this test task).
+- 261224 decided T260: T260 완료기준 3의 "이전 버전 파일의 바이트 유지"에 rights.json도 드는가 → 예외로 적었다. 첫 시작이 표시에 속한 대화(commanded)를 더하고 이전 키와 값은 그대로다(T257). 이전 버전은 그 파일을 계속 읽는다 (alt: 별도 파일로 옮겨 rights.json을 쓰지 않기)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -349,6 +352,7 @@ gusta-kind: report
 - review T258 (unit 4): approved by claude[default]/sonnet@high, 2 findings
 - phase gate 1 b63a9bd3: pass (-)
 - review T259 (unit 5): approved by claude[default]/sonnet@max, 1 findings
+- review T260 (unit 6): approved by claude[default]/sonnet@high, 4 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
