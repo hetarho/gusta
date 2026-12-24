@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r25 | Development and verification rules for the GUSTA kit.
+> r26 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -234,10 +234,13 @@ gusta-first: [1, 3, 5]
 - ARCH-28 [o] A task that is done stays done through every merge GUSTA makes.
   - When one side archived a task and the other still has it open, the result keeps the archived file alone and drops the open file and its STATE row. ← planning published after the work was done carries the open task again
   - The same task means the same ID and the same file name. The same ID under another name is two tasks with one number, and the merge is refused as a number collision.
-  - The archived file is kept as it is. What the open copy says differently is not taken over.
-  - It covers taking land or planning into a session branch, publishing planning, building a candidate, landing it and the merges of a work group.
+  - The archived file is kept as it is. What the open copy says differently is not taken over. Where both sides hold the archived file, only the open copy and its row go, and differing archives merge or conflict like any other file.
+  - It covers taking land or planning into a session branch, building a candidate, landing it and the merges of a work group.
+  - Land shows a task as done only from the landing of its code. Publishing planning leaves a task open on land that is done on the publishing branch alone. ← land must not call a feature done that it does not hold
+  - A task that the common ancestor already holds archived and one side opened again stays open. ← that side took the work back out
 
 ## chg
+- r26 261224 ARCH-28✎ Publishing planning archives a task on land → land shows it done only once its code landed. A task one side opened again after the common ancestor archived it: unstated → stays open. Two differing archives: unstated → merged or reported as a conflict.
 - r25 261224 ARCH-22✎ When the external page reports the owner's actions unstated → at once, then at most every 10 seconds, the last one always.
 - r24 261224 ARCH-26+ ARCH-27+ ARCH-28+ Planning commits refused while a final check holds land → published at any time, and the verified candidate lands merged with them after the spec checks alone. Every live session waited for → only those that began before the submitted work was ready. A merge could bring a done task back as open → the archived task stays.
 - r23 261224 ARCH-15✎ A delegated session without `run:` at the tool's own model and effort → at a model and an effort by the difficulty of its work, without a model call. One route per comparison command → one for the whole comparison. A scout that ended with nothing: reported → repeated once on a stronger route.
