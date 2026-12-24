@@ -28,6 +28,7 @@ gusta-kind: report
 - task T307: completed · claude[default]/opus@high (6b119540a5f7)
 - task T309: completed · claude[default]/opus@high (9ea70dc63daf)
 - task T310: completed · claude[default]/opus@high (a3cf997eccd5)
+- task T306: completed · claude[default]/opus@high (a979de447e66)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -263,6 +264,7 @@ gusta-kind: report
 - 261224 decided T243: T243 ARCH-30: when a failed closing gives up. Chosen: the gate is also freed at once when the run has no unit left, was stopped by the owner, or its repair is parked (alternative: hold the gate until its deadline), and the closing reserve now counts the full check twice, for the check after one repair (alternative: once, which leaves a repair no room).
 - 261224 decided T308: T243 리뷰가 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 소스와 테스트 diff 전체를 직접 검토하고 바뀐 테스트 파일 5개(140개 통과)를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T243은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 - 261224 decided T310: T309 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 바뀐 테스트가 잘못된 재개를 실제로 잡는지 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T307과 T309는 다른 도구의 리뷰를 받지 못했다. T307 → T309 → T310으로 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided T306: T305 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T305의 근거(T255 소스 diff, 테스트 파일 4개, 실패 2개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T255와 T305는 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -290,6 +292,7 @@ gusta-kind: report
 - 261224 parked T295: T295: review findings remain after 2 fix rounds (P2 T303 review evidence); decide how to proceed
 - 261224 parked T254: T254: review findings remain after 2 fix rounds (P2 T304 — 검토 환경); decide how to proceed
 - 261224 parked T307: T307: review findings remain after 2 fix rounds (P2 T310 review evidence); decide how to proceed
+- 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
 
 ## checks
 - review T250 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 5 findings → T271
@@ -318,6 +321,7 @@ gusta-kind: report
 - review T307 (unit 15): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T309
 - review T309 (unit 16): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T310
 - review T310 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T306 (unit 18): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 
 ## next
 - continue remaining work
