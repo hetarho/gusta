@@ -10,7 +10,6 @@ import { SkillPackageError } from './errors.mjs'
 import { validateAgentAcceptance, summarizeAgentAcceptance, mergeAgentAcceptance, ownerKind } from './agent-acceptance.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { STALE_MINUTES } from './coord-doc.mjs'
-import { overlaps } from './work-policy.mjs'
 import { fetchTracking, publishSessionBranch, runRemote } from './session-publish.mjs'
 import { commitTree, SignError } from './commit-tree.mjs'
 
@@ -27,8 +26,6 @@ const LAND_RETRIES = 3
 const validRef = (name) => typeof name === 'string' && /^[A-Za-z0-9][\w./-]*$/.test(name) && !/\.\.|\/\/|\.lock$|[./]$/.test(name)
 const validHead = (head) => /^[0-9a-f]{40,64}$/.test(head ?? '')
 export const wait = (reason, extra = {}) => ({ ok: false, waiting: true, reason, ...extra })
-// What a waiting session (or its owner) does about the sessions it waits for.
-const WAIT_NEXT = `Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for ${STALE_MINUTES} minutes, and sessions that began after the submitted work was ready, are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting for live sessions whose work does not overlap this session's changes: vibe integration finish --tag <tag> --solo verifies and lands this session alone.`
 const participantKey = ({ owner, tag, branch }) => createHash('sha256').update(`${owner}\n${tag}\n${branch}`).digest('hex').slice(0, 24)
 // The machine a participant registers from (device; host is its display label, which --host may set).
 export const hostName = () => os.hostname().replace(/\.local$/, '').replace(/[|\s]/g, '-')
@@ -90,7 +87,7 @@ export const releaseGone = (state, at, isAlive) => expire(state, at) ?? (executo
 export const stillWorks = (entry, at) => ['working', 'ready'].includes(entry.status) && Date.parse(at) - Date.parse(entry.at) < STALE_MINUTES * 60000
 // A gate that runs in this process. closing ({ branch, tip }): its candidate is that tip of the
 // integration branch with land taken in, and the cohort names the sessions it holds. Without it the
-// candidate is made of the cohort's heads.
+// candidate is made of the cohort's heads: only a record an older version wrote has such a gate.
 export const newGate = ({ cohort, ...gate }) => ({ ...gate, executor: { host: os.hostname(), pid: process.pid }, phase: 'preparing',
   signal: gate.at, cohort: cohort.map(({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication }) => ({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication })), candidate: null, checks: [], agentChecks: [], rounds: [] })
 // The pull request of the closings (land-via: pr) while it is open: { branch, pr, base, since, heads, gate }.
@@ -108,10 +105,6 @@ function landMembers(state, gate, landed, at) {
 }
 // The current gate is made of this participant's head, so the head cannot change under it.
 const frozen = (state, id) => Boolean(state.gate && !state.gate.closing && state.gate.cohort.some((entry) => entry.id === id))
-// Shared records every task session edits: they merge by section (STATE) or are one file per run
-// (reports), so two sessions changing them do not make their work overlap.
-const SHARED_RECORDS = ['spec/STATE.md', 'spec/reports/']
-const sharedRecord = (file) => SHARED_RECORDS.some((entry) => entry.endsWith('/') ? file.startsWith(entry) : file === entry)
 // Work land already holds, recorded without the gate: landed outside it, unverified.
 const landOutside = (entry, base, reason, at) => Object.assign(entry, { status: 'landed', landed: base, reconciled: { at, from: entry.status, reason, verified: false }, at })
 const FROZEN_NEXT = 'It is frozen in the current gate until that gate lands, is repaired, or is released: vibe integration abandon --token <token> for a failed gate (finish does it after the deadline); vibe integration finish --token <token> for a verified one (it lands it, records it landed when land already holds it, or releases it when land moved past it).'
@@ -149,8 +142,6 @@ function parse(text) {
   if (['waiting-agent', 'verified'].includes(value.gate?.phase)) value.gate.phase = checkedPhase(value.gate)
   return value
 }
-
-export const onlyParticipant = (gate, participant) => gate.cohort.length === 1 && gate.cohort[0].id === participant.id && gate.cohort[0].head === participant.head
 
 // push: false with a remote, without pull requests: a landing advances this clone's land alone.
 const landsLocally = ({ remote, branches }) => Boolean(remote) && !branches.push && branches.via !== 'pr'
@@ -349,11 +340,7 @@ export async function openIntegration(context, injected = {}) {
       // The session that runs the closing has ended: its signal does not make it work again.
       const closes = state.gate?.closing && state.gate.ownerId === id && previous?.status === 'paused' && previous.reason === 'merged' && previous.head === head
       const status = closes ? 'paused' : previous?.status === 'ready' && previous.head === head ? 'ready' : 'working'
-      // since: when this session began, or came back after landing or stopping. readyAt (set in ready)
-      // lasts until it comes back or adds work of its own. at moves with every signal, so it is neither.
-      const began = !previous || status !== 'paused' && (terminal.has(previous.status) || previous.status === 'paused')
-      const times = { since: began ? at.now : previous.since, readyAt: began || previous.readyAt && previous.head !== head && await newWork(previous.head, head, land) ? undefined : previous.readyAt }
-      state.participants[id] = { ...previous, ...times, id, owner, tag, kind: kind ?? previous?.kind ?? 'implementation', publication: previous?.publication === 'pr' || kind === 'self-improve-remote' || context.branches.via === 'pr' ? 'pr' : 'merge', host: host ?? previous?.host ?? hostName(), device: hostName(), branch: sessionBranch, head, land,
+      state.participants[id] = { ...previous, id, owner, tag, kind: kind ?? previous?.kind ?? 'implementation', publication: previous?.publication === 'pr' || kind === 'self-improve-remote' || context.branches.via === 'pr' ? 'pr' : 'merge', host: host ?? previous?.host ?? hostName(), device: hostName(), branch: sessionBranch, head, land,
         status, at: at.now, agentChecks: agentChecks === undefined ? previous?.agentChecks ?? [] : mergeAgentAcceptance(previous?.agentChecks ?? [], agentChecks),
         verificationCommands: [...new Set([...(previous?.verificationCommands ?? []), ...(verificationCommands ?? [])])] }
       return { id }
@@ -377,7 +364,7 @@ export async function openIntegration(context, injected = {}) {
     const result = await transaction((state, at) => {
       const entry = state.participants[id]
       if (!entry || entry.head !== recorded.state.participants[id].head) return wait('session-head-moved')
-      entry.status = 'ready'; entry.at = at.now; entry.readyAt ??= at.now
+      entry.status = 'ready'; entry.at = at.now
       return { id }
     })
     return { ...result, sessionBranch }
@@ -428,151 +415,6 @@ export async function openIntegration(context, injected = {}) {
       else Object.assign(entry, { status: 'withdrawn', reason, withdrawn: { at: at.now, from: entry.status }, at: at.now })
       return { id, tag: entry.tag, branch: entry.branch, head: entry.head, status: entry.status, contained, rejoin: `vibe integration ready --tag ${entry.tag} (from ${entry.branch})`, ...(expired ? { expired: expired.token } : {}) }
     })
-  }
-  // The files head changed since it forked from other (a commit both already have is no change).
-  const changedSince = async (head, other) => {
-    const fork = (await git(root, ['merge-base', head, other], [1]))?.trim()
-    return fork ? (await git(root, ['diff', '--name-only', fork, head])).split('\n').filter(Boolean) : []
-  }
-  // solo: { touches(taskId) → declared paths or null }. The candidate is land plus this session only:
-  // every other live session is left out (deferred, reason solo) unless what it changed or declares
-  // for the task it is doing overlaps this session's changes — then the claim waits (solo-overlap).
-  async function claim({ tag, active = [], deadline = null, solo = null } = {}) {
-    const seen = await read()
-    if (!seen.ok) return seen
-    const pending = Object.values(seen.state.participants).filter((entry) => !terminal.has(entry.status))
-    // Fetch each explicitly ready head before taking a lease. A head that cannot be fetched (a device
-    // that readied without publishing, then went away) is deferred below, not waited for.
-    const unavailable = new Set()
-    for (const entry of pending.filter((entry) => entry.status === 'ready')) {
-      if (!await sha(entry.head) && shared) {
-        try { await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${entry.branch}`]) } catch {}
-      }
-      if (!await sha(entry.head)) unavailable.add(entry.id)
-    }
-    const land = context.branches.land ?? context.branches.landTarget
-    if (!land) return wait('land-unset')
-    let held
-    try { held = await landBase(land) } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
-    const { base, upstream } = held, inLand = async (head) => Boolean(await holder(head, held))
-    if (!base || !await sha(base)) return wait('land-base-unavailable', { land })
-    // Another session's ready work that land already holds (it reached land outside the gate) needs
-    // no gate: it is recorded landed, unverified, and never joins the cohort, so its commands do not
-    // run here. This and an expired gate's release persist even when the claim below still waits.
-    const self = participantKey({ owner: await ownerId(), tag, branch: context.branch }), contained = []
-    for (const entry of pending) {
-      const tip = entry.id !== self && entry.status === 'ready' && entry.land === land && !unavailable.has(entry.id) ? await holder(entry.head, held) : null
-      if (tip) contained.push({ id: entry.id, head: entry.head, tip })
-    }
-    let tidy = {}
-    if (contained.length || gateExpired(seen.state.gate) || executorGone(seen.state.gate, injected.alive) || gateQuiet(seen.state.gate, Date.parse(now()))) {
-      const tidied = await transaction((state, at) => {
-        const expired = releaseGone(state, at.now, injected.alive) ?? (gateQuiet(state.gate, Date.parse(at.now)) ? releaseQuiet(state, at.now) : null), reconciled = []
-        for (const { id, head, tip } of contained) {
-          const entry = state.participants[id]
-          if (entry?.status !== 'ready' || entry.head !== head || state.gate?.cohort.some((member) => member.id === id)) continue
-          landOutside(entry, tip, 'head-in-land', at.now)
-          reconciled.push({ id, tag: entry.tag, host: entry.host, head, landed: tip })
-        }
-        return { ...(expired ? { expired: { token: expired.token, from: expired.from, reason: expired.reason } } : {}), ...(reconciled.length ? { reconciled } : {}) }
-      })
-      if (!tidied.ok) return tidied
-      tidy = tidied.value ?? {}
-    }
-    const claimed = await transaction(async (state, at) => {
-      expire(state, at.now)
-      if (state.gate) return wait('integration-owned', { gate: state.gate, automaticRecheck: false })
-      if (state.planning?.phase === 'publishing') return wait('planning-in-progress', { planning: state.planning })
-      // Only live sessions are waited for. A session that ended with work (paused), one with no
-      // signal (participant record or session row) for STALE_MINUTES, or a ready one whose head
-      // cannot be fetched is deferred: left out of this cohort with its status, branch and claims
-      // untouched, to join a later integration once it syncs. Never withdrawn, landed or taken over.
-      const now = Date.parse(at.now), recent = (time) => Boolean(time) && now - Date.parse(time) < STALE_MINUTES * 60000
-      const rowFor = (entry) => active.find((row) => row.session === entry.id && row.tag === entry.tag && row.branch === entry.branch)
-      const deferred = [], cohort = []
-      for (const entry of Object.values(state.participants).filter((item) => !terminal.has(item.status) && item.land === land)) {
-        const reason = entry.status === 'ready' && unavailable.has(entry.id) ? 'head-unavailable' : entry.status === 'paused' ? entry.reason === 'external-wait' ? 'external-wait' : 'session-ended'
-          : entry.status === 'working' && !recent(entry.at) && !recent(rowFor(entry)?.at) ? 'no-signal' : null
-        if (reason) deferred.push({ id: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, status: entry.status, at: rowFor(entry)?.at && recent(rowFor(entry).at) ? rowFor(entry).at : entry.at, reason })
-        else cohort.push(entry)
-      }
-      // Nor is a session that began after the submitted work was ready: the line is the earliest ready
-      // time of this candidate's sessions (solo: this session's own). An unknown start counts as earlier.
-      const lines = cohort.filter((entry) => entry.status === 'ready' && (!solo || entry.id === self)).map((entry) => Date.parse(entry.readyAt)).filter(Number.isFinite)
-      const line = lines.length ? Math.min(...lines) : Infinity
-      const later = (entry) => entry.id !== self && Date.parse(entry.since) > line
-      const leaveOut = (entry) => {
-        const index = cohort.indexOf(entry)
-        if (index >= 0) cohort.splice(index, 1)
-        deferred.push({ id: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, status: entry.status, at: entry.at, reason: 'began-later' })
-      }
-      // A later session that is ready joins a shared candidate; a solo one never takes it.
-      for (const entry of cohort.filter((item) => later(item) && (solo || item.status !== 'ready'))) leaveOut(entry)
-      const unregistered = [], unregisteredRows = []
-      for (const row of active) {
-        // A row that went quiet is a session away, not one to wait for; a deferred participant's row goes with it.
-        if (!recent(row.at)) { if (!deferred.some((entry) => entry.id === row.session)) deferred.push({ tag: row.tag, host: row.host, branch: row.branch, ...(row.session ? { id: row.session } : {}), at: row.at, reason: 'no-signal' }); continue }
-        if (deferred.some((entry) => entry.id && entry.id === row.session)) continue
-        const same = (entry) => entry.id === row.session && entry.tag === row.tag && entry.branch === row.branch && entry.host === row.host
-        const matches = cohort.filter(same)
-        const commit = typeof row.commit === 'string' && row.commit !== '-' ? await sha(row.commit) : null
-        const doing = row.doing && row.doing !== '-'
-        if (matches.length === 1 && !doing && commit && await ancestor(commit, matches[0].head)) continue
-        // A live session whose participant already landed or withdrew, idle and with nothing newer
-        // than that record, has nothing to integrate now; its next beat registers new work.
-        const settled = Object.values(state.participants).find((entry) => terminal.has(entry.status) && same(entry))
-        if (!matches.length && settled && !doing && commit && await ancestor(commit, settled.head)) continue
-        // Still working: judged by its participant record, or by the row (start to the minute) without one.
-        const record = state.participants[row.session]
-        if (record ? later(record) : row.session !== self && Date.parse(row.since) > line) {
-          if (record && cohort.includes(record)) leaveOut(record)
-          else deferred.push({ tag: row.tag, host: row.host, branch: row.branch, ...(row.session ? { id: row.session } : {}), at: row.at, reason: 'began-later' })
-          continue
-        }
-        unregistered.push({ tag: row.tag, branch: row.branch, ...(row.session ? { participant: row.session } : {}),
-          cause: doing ? `doing ${row.doing}` : !commit ? 'commit unavailable here' : matches.length === 1 || settled ? 'commits not submitted ready' : 'no matching participant' })
-        unregisteredRows.push({ row, commit, cause: unregistered.at(-1).cause })
-      }
-      if (solo) {
-        const me = cohort.find((entry) => entry.id === self)
-        if (me?.status !== 'ready') return wait('solo-not-ready', { nextAction: 'Submit this session first: vibe integration ready --tag <tag>.' })
-        // Shared records (STATE, reports) never make two sessions overlap: they merge by section.
-        const mine = (await changedSince(me.head, base)).filter((file) => !sharedRecord(file))
-        // Everyone else: the other participants (with what their row is doing) and live rows with no participant.
-        const doingOf = (entry) => rowFor(entry)?.doing ?? unregisteredRows.find(({ row }) => row.session === entry.id)?.row.doing
-        const left = [...cohort.filter((entry) => entry.id !== self).map((entry) => ({ entry: { id: entry.id, tag: entry.tag, branch: entry.branch, host: entry.host, status: entry.status }, head: entry.head, doing: doingOf(entry) })),
-          ...unregisteredRows.filter(({ row }) => row.session !== self && !cohort.some((entry) => entry.id === row.session))
-            .map(({ row, commit, cause }) => ({ entry: { ...(row.session ? { id: row.session } : {}), tag: row.tag, branch: row.branch, host: row.host, status: cause }, head: commit, doing: row.doing }))]
-        const blocking = [], known = []
-        for (const { entry, head, doing } of left) {
-          const task = doing && doing !== '-' ? doing : null, declared = task ? await solo.touches?.(task) ?? null : null
-          // Pairwise: what each side changed since their common commit; a head not here has only its declaration.
-          const here = validHead(head) && Boolean(await sha(head))
-          const touches = [...new Set([...(here ? await changedSince(head, me.head) : []), ...(declared ?? [])])].filter((file) => !sharedRecord(file))
-          const shared = (here ? (await changedSince(me.head, head)).filter((file) => !sharedRecord(file)) : mine).filter((file) => overlaps([file], touches))
-          const view = { ...entry, ...(task ? { doing: task, declared } : {}), touches: touches.slice(0, 20) }
-          if (shared.length) blocking.push({ ...view, overlap: shared.slice(0, 10) })
-          else known.push(view)
-        }
-        if (blocking.length) return wait('solo-overlap', { changed: mine.slice(0, 20), blocking, ...(deferred.length ? { deferred } : {}),
-          nextAction: 'This session changes files the listed live sessions change or declare: it waits for them (vibe integration finish --tag <tag> later, without --solo).' })
-        deferred.push(...known.map(({ touches, declared, ...entry }) => ({ ...entry, reason: 'solo' })))
-        cohort.splice(0, cohort.length, me)
-      }
-      const away = deferred.length ? { deferred } : {}
-      if (unregistered.length && !solo) return wait('unregistered-sessions', { participants: unregistered, ...away, nextAction: WAIT_NEXT })
-      const working = cohort.filter((entry) => entry.status !== 'ready')
-      if (working.length) return wait('sessions-working', { participants: await Promise.all(working.map(async ({ id, tag, branch, host, status, head, reason, at }) => ({ id, tag, branch, host, status, ...(reason ? { reason } : {}), at,
-        ...(rowFor({ id, tag, branch })?.doing && rowFor({ id, tag, branch }).doing !== '-' ? { doing: rowFor({ id, tag, branch }).doing } : {}),
-        landed: await sha(head) ? await inLand(head) : null }))), ...away, nextAction: WAIT_NEXT })
-      if (!cohort.length) return wait('no-ready-sessions', away)
-      if (cohort.some((entry) => !pending.some((known) => known.id === entry.id && known.head === entry.head))) return wait('participants-changed')
-      const again = await landBase(land)
-      if (again.base !== base || again.upstream !== upstream) return wait('land-base-moved', { automaticRecheck: false })
-      state.gate = newGate({ token: uuid(), owner: tag, ownerId: self, via: context.branches.via === 'pr' || cohort.some((entry) => entry.publication === 'pr') ? 'pr' : 'merge', land, base, ...(upstream ? { upstream } : {}), cohort, ...away, ...(tidy.reconciled ? { reconciled: tidy.reconciled } : {}), at: at.now, deadline })
-      return { gate: state.gate }
-    })
-    return { ...claimed, ...tidy }
   }
   const mutateGate = (token, change) => transaction((state, at) => {
     const gate = own(state, token)
@@ -879,7 +721,7 @@ export async function openIntegration(context, injected = {}) {
   }
   // Publish a held landing with any planning that reached the remote in the meantime. The record
   // keeps the original local landing so a failed local fast-forward can be retried after publication.
-  async function publishHeld(localTip, solo = null) {
+  async function publishHeld(localTip) {
     if (!shared || !context.branches.push || context.branches.via === 'pr' || !localTip) return { ok: true, value: { none: true } }
     const synchronize = async (held, published, result) => {
       if (!published || published === localTip) return result
@@ -924,7 +766,6 @@ export async function openIntegration(context, injected = {}) {
         const recorded = await mark(localTip)
         return recorded.ok ? synchronize(held, recorded.value.published, recorded) : recorded
       }
-      if (solo && !onlyParticipant(held, solo)) return wait('solo-other-landing', { candidate: localTip, land: held.land })
       const diverged = (error) => wait('held-land-diverged', { candidate: localTip, remote: base, land: held.land, automaticRecheck: false, ...(error ? { error } : {}),
         nextAction: `The landing held with --no-push (${localTip}) cannot be published on remote ${held.land}. Merge that land into a session branch that contains it, resolve any named spec errors, and submit it with vibe integration ready; do not force-push.` })
       if (!base || !await sha(base)) return diverged()
@@ -1088,7 +929,7 @@ export async function openIntegration(context, injected = {}) {
     })
   }
   const participantId = async (tag, sessionBranch = context.branch) => participantKey({ owner: await ownerId(), tag, branch: sessionBranch })
-  return { branch, ref, scope: shared ? 'remote' : 'clone', ownerId, participantId, landBase, read, transaction, register, ready, close, end, withdraw, claim, candidate, checked, repair, signal, abandon, accept, propose, approve, noteRunner, observing, adopt, complete, publishHeld, handToPull, inspectPull, endPull, settleMergedPR, settleContained, publishPlanning, remoteLand }
+  return { branch, ref, scope: shared ? 'remote' : 'clone', ownerId, participantId, landBase, read, transaction, register, ready, close, end, withdraw, candidate, checked, repair, signal, abandon, accept, propose, approve, noteRunner, observing, adopt, complete, publishHeld, handToPull, inspectPull, endPull, settleMergedPR, settleContained, publishPlanning, remoteLand }
 }
 
 // What a person must do about the shared gate, first in every status: a gate waiting on acceptance

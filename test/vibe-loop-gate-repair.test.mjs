@@ -19,7 +19,7 @@ test('only the owner queues repairable failures, even though the failed gate is 
   const failed = (receipt) => failedGateChecks(receipt, 'owner')
   assert.deepEqual(failed(receipt), [entry])
   assert.deepEqual(failedGateChecks(receipt, 'peer'), [])
-  for (const reason of ['waiting-agent', 'integration-owned', 'sessions-working']) assert.deepEqual(failed({ ...receipt, reason }), [])
+  for (const reason of ['waiting-agent', 'integration-owned', 'others-work']) assert.deepEqual(failed({ ...receipt, reason }), [])
   for (const fact of [{ cancelled: true }, { environment: true }, { stale: true }, { timedOut: true }, { failure: 'timeout' }, { status: 'not-run' }, { error: 'candidate preflight' }]) {
     assert.deepEqual(failed({ ...receipt, gate: { ...gate, checks: [{ ...entry, ...fact }] } }), [])
   }

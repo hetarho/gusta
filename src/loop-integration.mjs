@@ -25,7 +25,7 @@ const UNREACHABLE = new Set(['coordination-unknown', 'unavailable', 'not-created
 // cause push-disabled: the settings keep the record from this device, and no retry changes that.
 export const unreachable = (result) => Boolean(result && !result.ok && UNREACHABLE.has(result.reason) && result.cause !== 'push-disabled')
 // A lost race, or a gate that was just released: the next finish settles it, with no wait before it.
-const RACES = new Set(['land-moved', 'land-base-moved', 'coordination-conflict', 'integration-phase-changed', 'session-head-moved', 'head-not-merged', 'outpaced', 'planning-in-progress'])
+const RACES = new Set(['land-moved', 'coordination-conflict', 'integration-phase-changed', 'session-head-moved', 'head-not-merged', 'outpaced', 'planning-in-progress'])
 const RACE_RETRIES = 5
 export const UNREACHABLE_RETRY_MS = 30000
 export const UNREACHABLE_LIMIT_MS = 600000
