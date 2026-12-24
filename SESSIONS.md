@@ -339,6 +339,7 @@ gusta-kind: sessions
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
 - 261224 suggest ARCH-31: A Chat coordinator on Codex with read-only or edit access still starts in Codex's sandbox and is likely to fail the same way on a host without unprivileged user namespaces (not measured). Consider telling the owner so in Chat, or planning the same change for it
 - 261224 suggest T313: docs/workflow.md permission-mode paragraph names only the current host checks for Codex readers; when T313 lands, add the commit/branch restore and the scout difference there
+- 261224 suggest ARCH-5: move task check `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` to the final gate (ARCH batch): it averaged 74s over 2 runs
 
 ## unlanded
 | id | tag | branch | commit | at |
