@@ -1,3 +1,4 @@
+import { PendingButton } from '../../ui/PendingButton';
 // External access on a trusted device: connect the host name, issue a code, answer the request it opens, end sessions
 // (HYPER-30, HYPER-31).
 import { useEffect, useRef, useState } from 'react';
@@ -60,7 +61,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
   const [minutes, setMinutes] = useState(externalLengths[0]);
   // The code's digits live here only: leaving the screen or the code's end drops them.
   const [made, setMade] = useState<ExternalCode | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const listed = useRef('');
   const { load } = actions;
@@ -76,24 +77,24 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
   }, [made, current]);
 
   const chosen = rooms.map((room) => room.id).filter((id) => ticked.includes(id));
-  const off = !online || busy;
+  const off = !online || busy !== null;
 
-  async function run<T>(request: () => Promise<Answer<T>>) {
-    setBusy(true);
+  async function run<T>(key: string, request: () => Promise<Answer<T>>) {
+    setBusy(key);
     setError(null);
     const answer = await request();
-    setBusy(false);
+    setBusy(null);
     if (!answer.ok) setError(answer.refusal || t(lang, 'actionFailed'));
     return answer;
   }
 
   async function issue() {
-    const answer = await run(() => actions.issue({ projects: every ? 'all' : chosen, lobby, minutes }));
+    const answer = await run('issue', () => actions.issue({ projects: every ? 'all' : chosen, lobby, minutes }));
     if (answer.ok) setMade(answer.data);
   }
 
   async function cancel() {
-    if ((await run(actions.cancel)).ok) setMade(null);
+    if ((await run('cancel', actions.cancel)).ok) setMade(null);
   }
 
   const request = external?.request;
@@ -123,13 +124,13 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
               <p>{scopeName(lang, request.projects, rooms)}</p>
               <p>{lobbyName(lang, request.lobby)}</p>
               <div className="chat-actions">
-                <button type="button" disabled={off} onClick={() => void run(() => actions.answer(request.id, false))}>
+                <PendingButton lang={lang} pending={busy === 'refuse'} type="button" disabled={off} onClick={() => void run('refuse', () => actions.answer(request.id, false))}>
                   {t(lang, 'refuse')}
-                </button>
-                <button type="button" className="primary" disabled={off}
-                  onClick={() => void run(() => actions.answer(request.id, true))}>
+                </PendingButton>
+                <PendingButton lang={lang} pending={busy === 'approve'} type="button" className="primary" disabled={off}
+                  onClick={() => void run('approve', () => actions.answer(request.id, true))}>
                   {t(lang, 'approve')}
-                </button>
+                </PendingButton>
               </div>
             </div>
           )}
@@ -139,7 +140,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
               <Countdown key={made.expiresAt} expiresAt={made.expiresAt} text={t(lang, 'externalCodeExpires')}
                 over={() => setMade(null)} />
               <div className="chat-actions">
-                <button type="button" disabled={off} onClick={() => void cancel()}>{t(lang, 'externalCancelCode')}</button>
+                <PendingButton lang={lang} pending={busy === 'cancel'} type="button" disabled={off} onClick={() => void cancel()}>{t(lang, 'externalCancelCode')}</PendingButton>
               </div>
             </div>
           )}
@@ -176,31 +177,31 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
             </div>
           </fieldset>
           <div className="chat-actions">
-            <button type="button" className="primary" disabled={off || !(every || chosen.length)} onClick={() => void issue()}>
+            <PendingButton lang={lang} pending={busy === 'issue'} type="button" className="primary" disabled={off || !(every || chosen.length)} onClick={() => void issue()}>
               {t(lang, 'externalIssue')}
-            </button>
+            </PendingButton>
           </div>
           <p><strong>{t(lang, 'externalSessions')}</strong></p>
           {!external.sessions.length && <p>{t(lang, 'externalNoSessions')}</p>}
           <ul aria-label={t(lang, 'externalSessions')}>
             {external.sessions.map((session) => (
-              <li key={session.id} className="preview-row">
+              <li key={session.id} className="preview-row" style={{ opacity: busy === session.id || busy === 'all' ? 0.5 : undefined }}>
                 <p>{session.device}</p>
                 <p>{scopeName(lang, session.projects, rooms)}</p>
                 <p>{lobbyName(lang, session.lobby)}</p>
                 <p>{fill(t(lang, 'externalSpan'),
                   { start: clockTime(lang, session.startedAt), end: clockTime(lang, session.endsAt) })}</p>
                 <div className="chat-actions">
-                  <button type="button" disabled={off} onClick={() => void run(() => actions.end(session.id))}>
+                  <PendingButton lang={lang} pending={busy === session.id} type="button" disabled={off} onClick={() => void run(session.id, () => actions.end(session.id))}>
                     {t(lang, 'externalEnd')}
-                  </button>
+                  </PendingButton>
                 </div>
               </li>
             ))}
           </ul>
           {external.sessions.length > 0 && (
             <div className="chat-actions">
-              <button type="button" disabled={off} onClick={() => void run(actions.endAll)}>{t(lang, 'externalEndAll')}</button>
+              <PendingButton lang={lang} pending={busy === 'all'} type="button" disabled={off} onClick={() => void run('all', actions.endAll)}>{t(lang, 'externalEndAll')}</PendingButton>
             </div>
           )}
         </>

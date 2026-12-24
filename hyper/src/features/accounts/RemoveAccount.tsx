@@ -1,3 +1,4 @@
+import { PendingButton } from '../../ui/PendingButton';
 import { useState } from 'react';
 import { toolName, type Account, type AccountActions } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
@@ -26,9 +27,9 @@ export function RemoveAccount({ lang, account, online, remove, close }: {
       {error !== null && <p className="error" role="alert">{error}</p>}
       <div className="chat-actions">
         <button type="button" onClick={close}>{t(lang, 'cancel')}</button>
-        <button type="button" className="primary" disabled={!online || busy} onClick={() => void confirm()}>
+        <PendingButton lang={lang} pending={busy} type="button" className="primary" disabled={!online || busy} onClick={() => void confirm()}>
           {t(lang, 'remove')}
-        </button>
+        </PendingButton>
       </div>
     </Sheet>
   );

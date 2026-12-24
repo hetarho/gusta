@@ -1,3 +1,4 @@
+import { PendingButton } from '../../ui/PendingButton';
 // A newer GUSTA version, the button that starts the upgrade, and its progress and result (HYPER-21).
 import { ProgressBar } from '../../app/ProgressBar';
 import { upgrading, type AdditionReport, type UpgradeState, type Version } from '../../app/store';
@@ -70,9 +71,9 @@ export function UpgradeNotice({ lang, upgrade, version, dev, online, starting, c
       )}
       <div className="chat-actions">
         {offered && !dev && (
-          <button type="button" className="primary" disabled={!online || starting} onClick={start}>
+          <PendingButton lang={lang} pending={starting} type="button" className="primary" disabled={!online || starting} onClick={start}>
             {t(lang, 'upgradeNow')}
-          </button>
+          </PendingButton>
         )}
         {address && <a href={address} target="_blank" rel="noopener noreferrer">{t(lang, 'upgradeDevLink')}</a>}
         {/* What runs or waits for an answer stays. */}

@@ -1,3 +1,4 @@
+import { PendingButton } from './ui/PendingButton';
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
@@ -140,10 +141,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
-                      <button type="button" className="w-auto px-2 text-small" onClick={() => void store.startUpgrade()}
+                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 text-small" onClick={() => void store.startUpgrade()}
                         disabled={state.upgradeStarting || state.connection !== 'online'}>
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
-                      </button>
+                      </PendingButton>
                     )}
                     {view.stream === lobbyStream && !external && (
                       <NewConversation lang={lang} question={t(lang, 'newConversationQuestion')}

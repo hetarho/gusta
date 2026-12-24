@@ -1,3 +1,4 @@
+import { PendingButton } from '../../ui/PendingButton';
 import { useState } from 'react';
 import { toolName, type AccountActions } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
@@ -38,7 +39,7 @@ export function AddAccount({ lang, tools, online, add }: {
       </label>
       {error !== null && <p className="error" role="alert">{error}</p>}
       <div className="chat-actions">
-        <button className="primary" disabled={!online || busy || !label.trim()}>{t(lang, 'add')}</button>
+        <PendingButton lang={lang} pending={busy} className="primary" disabled={!online || busy || !label.trim()}>{t(lang, 'add')}</PendingButton>
       </div>
     </form>
   );

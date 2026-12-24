@@ -1,3 +1,4 @@
+import { PendingButton } from '../../ui/PendingButton';
 import { useState } from 'react';
 import type { Answer } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
@@ -29,7 +30,7 @@ export function ConfirmSheet({ lang, title, question, action, online, refusal, c
       {error !== null && <p className="error" role="alert">{error}</p>}
       <div className="chat-actions">
         <button type="button" onClick={close}>{t(lang, 'cancel')}</button>
-        <button type="button" className="primary" disabled={!online || busy} onClick={() => void run()}>{action}</button>
+        <PendingButton lang={lang} pending={busy} type="button" className="primary" disabled={!online || busy} onClick={() => void run()}>{action}</PendingButton>
       </div>
     </Sheet>
   );

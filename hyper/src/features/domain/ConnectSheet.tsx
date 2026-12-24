@@ -1,3 +1,4 @@
+import { PendingButton } from '../../ui/PendingButton';
 import { useState } from 'react';
 import type { Answer } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
@@ -44,7 +45,7 @@ export function ConnectSheet({ lang, title, field, label, hint, online, connect,
         {error !== null && <p className="error" role="alert">{error}</p>}
         <div className="chat-actions">
           <button type="button" onClick={close}>{t(lang, 'cancel')}</button>
-          <button className="primary" disabled={!online || busy || !name.trim() || !token.trim()}>{t(lang, 'connect')}</button>
+          <PendingButton lang={lang} pending={busy} className="primary" disabled={!online || busy || !name.trim() || !token.trim()}>{t(lang, 'connect')}</PendingButton>
         </div>
       </form>
     </Sheet>
