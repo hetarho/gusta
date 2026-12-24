@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-roomfix
-> mode:autopilot | host:srv2304254 | from:2026-12-24T11:54:51.754Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-24T11:54:51.754Z | to:2026-12-24T12:16:00.621Z | push:-
 
 ## done
 - task T277: completed · claude[default]/opus@medium (f17b33cc52c3)
@@ -252,6 +252,10 @@ gusta-kind: report
 - review T281 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T282
 - review T282 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - phase gate 1 eb4e11e9: pass (-)
+- time: 12m — implementation 8m/6 (model 7m, task checks 0m), gate 0m, CI 0m, host 4m, phase gates 5m/1 (beside units); slowest T278 2m; input 3.8M tokens, cache read 88%
+- task checks: 7 runs, 0m
 
 ## next
-- loop stopped: host-lost
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-roomfix-fb9da3eb at 641c22f19fc326be4e17314dcc8459850a993faa
