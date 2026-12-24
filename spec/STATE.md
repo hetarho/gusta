@@ -53,7 +53,6 @@ gusta-registered: true
 | T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
 | T318 | Remove the cohort path from finish | ARCH | T317 | todo |
 | T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
-| T323 | Run a room conversation on the tool the owner chose | ARCH HYPER | T321 T255 | doing@261224.hypsess |
 | T324 | Choose the orchestrator's tool in the web client's sheet | HYPER | T321 T264 | todo |
 | T325 | Read a room's progress on the server | ARCH HYPER | T321 T255 | todo |
 | T326 | List a room's reports as short rows | ARCH HYPER | T325 | todo |
