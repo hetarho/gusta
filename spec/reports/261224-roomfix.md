@@ -251,6 +251,7 @@ gusta-kind: report
 - review T278 (unit 4): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T281
 - review T281 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T282
 - review T282 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- phase gate 1 eb4e11e9: pass (-)
 
 ## next
 - loop stopped: host-lost
