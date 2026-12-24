@@ -203,6 +203,7 @@ gusta-kind: sessions
 - 261224 decided T157: T157: 로그아웃 요청이 서버에 닿지 않으면? → 코드 화면으로 넘기지 않고 세션 화면에 남긴다(store.logout()이 false, 버튼과 실패 표시는 T158) (대안: 화면만 비우고 로그아웃한 것처럼 보이기). 이유: 남의 기기에서 세션 쿠키가 살아 있는데 나간 것으로 보이면 안 된다
 - 261224 decided HYPER-28: T158: 외부 세션의 Yammy 시트는 서버가 setup 프레임을 거절해 프로젝트 설정을 읽지 않는다 → 다섯 범위를 모두 보이고 가장 좁은 performance·1시간을 선택해 둔다 (대안: 서버가 외부에 yammy 설정만 답하게 넓힌다). 이유: HYPER-32는 외부에 설정을 주지 않는다
 - 261224 suggest T160: README.ko.md의 hyper 절은 아직 두 평면만 적고 외부 접속을 언급하지 않는다. T160 touches 밖이라 고치지 않았다. README.md의 Three planes 불릿과 같은 문장으로 맞추기를 추천
+- 261224 decided ARCH-23: 선택지를 조정자가 어떻게 넘기나 → 답 끝의 표시된 텍스트 블록(모든 도구·읽기 전용·로비에서 동작) (alt: 턴 진행 폴더의 파일 | 도구의 질문 기능)
 
 ## log
 - 261224 gusta-update-ssot ARCH HYPER start
