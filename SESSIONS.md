@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:46Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
-| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T08:33Z | T204 | gusta-session-start-gateflow-94d4e3c7 | 90ed5518f71d | 95a6c42d9212d1db20bcfe39 |
+| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T08:39Z | - | gusta-session-start-gateflow-94d4e3c7 | 3ab151d213b9 | 95a6c42d9212d1db20bcfe39 |
 | hyuiend | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:34Z | 2026-12-24T08:37Z | T231 | gusta-session-start-hyuiend-5c876fd1 | ca406e47dad7 | e650b44789152541f774be2f |
 
 ## inbox
@@ -308,8 +308,10 @@ gusta-kind: sessions
 | T233 | hyuifix | gusta-session-start-hyuifix-5c64b583 | 48f7c86f640f | 2026-12-24T08:28Z |
 | T219 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 5966c3bd6e18 | 2026-12-24T08:31Z |
 | T232 | hyuiend | gusta-session-start-hyuiend-5c876fd1 | 7840b4092847 | 2026-12-24T08:37Z |
+| T204 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 3ab151d213b9 | 2026-12-24T08:39Z |
 
 ## log
+- 261224 T204 done
 - 261224 T232 done
 - 261224 T219 done
 - 261224 T233 done
@@ -329,4 +331,3 @@ gusta-kind: sessions
 - 261224 sketch token-cost start
 - 261224 T216 done
 - 261224 SITE r4..r5 no-op (implemented by 6cd3fa90)
-- 261224 design site: room 2 shows five sketches and paints the chosen one into the finished work (6cd3fa90)
