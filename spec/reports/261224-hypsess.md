@@ -46,6 +46,7 @@ gusta-kind: report
 - task T265: completed · claude[default]/sonnet@high (2b30d8fb8e37)
 - task T321: completed · claude[default]/opus@medium (7597b41aec6c)
 - task T322: completed · claude[default]/opus@medium (a664c6dc7c37)
+- task T323: completed · claude[default]/opus@medium (c4d8c52157ed)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -303,6 +304,7 @@ gusta-kind: report
 - 261224 decided HYPER-38 T321: 고른 도구가 아직 돌지 않은 대화의 상태(tool)에 무엇을 적나 → 선택: 고른 도구. 바로 그 도구의 모델 목록과 모델 선택이 나오고, 엔진이 앞 도구로 돌고 있어도 선택을 덮지 않는다. 도구와 그 도구의 모델은 한 요청으로 함께 고를 수 있다. 대안: 턴이 끝날 때까지 돌고 있는 도구를 적는다(다음 턴 전에는 새 도구의 모델을 못 고른다)
 - 261224 decided T333: T333: does the task STATE next names go before a task free of overlap? Chosen: no, next only ranks tasks inside the overlap order, as ARCH-27 says (free first, else the usual order); a repair of the running loop and a resumed task keep precedence. Why: closing a task and planning write the same line, so the two cannot be told apart, and T248 acceptance 2 read literally undoes acceptance 1. Alternative: mark planned next lines and let only those win.
 - 261224 decided T206: T206: acceptance search and tests needed two files outside touches (gusta-start/SKILL.md, test/skill-rules.test.mjs). Chosen: add them to touches and edit them (alternative: leave stale phaseGates text and a failing test).
+- 261224 decided T323: 턴이 끝날 때 아직 기다리는 메시지는 그사이 고른 도구로 가나 → 선택: 새 도구의 턴으로 보낸다. 새 도구를 쓸 수 없으면 메시지를 이유와 함께 대화에 남긴다. 실행 중인 run이나 열린 제안이 있으면 앞 도구에 둔다. 대안: 기다리던 메시지까지 앞 도구로 처리(다음 턴부터 적용한다는 HYPER-38과 어긋남)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -386,6 +388,8 @@ gusta-kind: report
 - review T265 (unit 14): approved by claude[default]/sonnet@high, 2 findings
 - review T321 (unit 15): approved by claude[default]/sonnet@max, 1 findings
 - review T322 (unit 16): approved by claude[default]/sonnet@max, 4 findings
+- phase gate 5 74ee6b1f: pass (-)
+- review T323 (unit 17): approved by claude[default]/sonnet@max, 4 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
