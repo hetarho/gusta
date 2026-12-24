@@ -27,7 +27,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 29 | 29 | - | 0 |
-| HYPER | 21 | 21 | - | 0 |
+| HYPER | 22 | 22 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -42,13 +42,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
-| T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
-| T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
-| T204 | Publish planning while a final check runs | ARCH | T203 | todo |
-| T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 | T259 | Let an external session read and command the conversations in its scope | ARCH HYPER | T258 | todo |
 | T260 | Check the first start on the files of the earlier version and describe the conversations | HYPER | T259 T269 | todo |
 | T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | todo |
@@ -56,22 +50,24 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T236 | Open sessions from an integration branch | ARCH | T204 T220 | todo |
-| T237 | Keep other commands off the integration branch | ARCH | T236 | todo |
-| T239 | Merge each finished task into the integration branch | ARCH | T236 | todo |
-| T240 | Remove the full checks between tasks | ARCH | T239 | todo |
-| T241 | Decide in the shared record which session is last | ARCH | T237 T239 | todo |
-| T242 | End a session after its last merge and let the last one close | ARCH | T241 | todo |
-| T243 | Repair in the closing until the check passes | ARCH | T242 | todo |
-| T244 | Take over a closing and show work that nobody closes | ARCH | T242 | todo |
-| T245 | Let a missing observation hold the landing and no session | ARCH | T244 | todo |
-| T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | todo |
+| T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | doing@261224.gateflow |
 | T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
 | T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
-| T249 | Let a work group join as one session | ARCH | T242 | todo |
-| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
-| T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
+| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
+| T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
 | T315 | Fix review findings of T256 | ARCH | - | todo |
+| T314 | Fix review findings of T249 | ARCH | - | todo |
+| T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
+| T318 | Remove the cohort path from finish | ARCH | T317 | todo |
+| T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
+| T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
+| T322 | Run a lobby conversation on the tool the owner chose | ARCH HYPER | T321 | todo |
+| T323 | Run a room conversation on the tool the owner chose | ARCH HYPER | T321 T255 | todo |
+| T324 | Choose the orchestrator's tool in the web client's sheet | HYPER | T321 T264 | todo |
+| T325 | Read a room's progress on the server | ARCH HYPER | T321 T255 | todo |
+| T326 | List a room's reports as short rows | ARCH HYPER | T325 | todo |
+| T327 | Let an external session read the progress of a room in its scope | ARCH HYPER | T326 T259 | todo |
+| T328 | Show Progress in a room instead of Report | HYPER | T326 T327 T324 T265 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -87,4 +83,7 @@ gusta-registered: true
 ## next
 - gusta-implement-task T259
 - gusta-implement-task T315
-- gusta-implement-task T201 T205
+- gusta-implement-task T321
+- gusta-implement-task T246 T247
+- gusta-implement-task T314
+- gusta-implement-task T248
