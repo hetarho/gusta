@@ -1,22 +1,25 @@
 import { formatText, type ChipActions } from './format';
+import { transcriptText, type Outgoing } from '../app/outbox';
 import type { Conversation, Message } from './reduce';
 import { t, type Language } from '../i18n/strings';
 
-export function Messages({ conversation, actions, lang, online, withdraw, choose, held }: {
+export function Messages({ conversation, actions, lang, online, withdraw, choose, held, outgoing = [] }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
   /** Sends an option as the owner's message. None where the conversation is only read: no option is a button. */
   choose?: (option: string) => void;
   /** No option can be pressed now. */
   held?: boolean;
+  outgoing?: Outgoing[];
 }) {
   const { messages } = conversation;
+  const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text }) => ({ who: 'user', text }));
   return (
     <div className="message-list">
       {messages.map(({ who, text, choices, passed }, index) => (
         <article className={who === 'user' ? 'message owner-message' : 'message'}
           aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
           {formatText(text, actions)}
-          {choices && <Choices lang={lang} options={choices} later={messages.slice(index + 1)}
+          {choices && <Choices lang={lang} options={choices} later={[...messages.slice(index + 1), ...afterTranscript]}
             choose={choose} held={held} />}
           {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
         </article>
@@ -32,6 +35,20 @@ export function Messages({ conversation, actions, lang, online, withdraw, choose
           </div>
         </article>
       ))}
+      {outgoing.map((entry) => {
+        const { id, text, photos, state } = entry;
+        return (
+          <article className="message owner-message" aria-label={t(lang, 'you')} key={`outgoing-${id}`}>
+            {formatText(state === 'taken' ? transcriptText(entry) : text, actions)}
+            {state !== 'taken' && photos.length > 0 && <ul className="attachments">
+              {photos.map(({ mediaType, data }, index) => (
+                <li key={index}><img src={`data:${mediaType};base64,${data}`} alt={`${t(lang, 'image')} ${index + 1}`} /></li>
+              ))}
+            </ul>}
+            {state !== 'taken' && <div className="waiting-mark">{t(lang, 'sendingMessage')}</div>}
+          </article>
+        );
+      })}
     </div>
   );
 }

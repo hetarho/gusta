@@ -386,7 +386,7 @@ it('sends a screen’s request as one lobby message and keeps it when that fails
 
   post.mockRejectedValueOnce(new HttpError(500, null));
   expect(await store.sendRequest('Check again')).toBe(false);
-  expect(store.getState()).toMatchObject({ sendError: true, drafts: { lobby: 'Check again' } });
+  expect(store.getState()).toMatchObject({ messageErrors: { lobby: true }, drafts: { lobby: 'Check again' } });
 });
 
 it('sends no request while the lobby is answering or the connection is lost', async () => {
@@ -832,4 +832,172 @@ it('keeps notice reads in memory when storage throws', async () => {
   store.readNotice(store.getState().unreadNotices[0]);
   expect(store.getState().unreadNotices).toEqual([]);
   store.stop();
+});
+
+async function outboxStore() {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  let id = 0;
+  const rooms = ['first', 'second'].map((id) => ({ id, name: id, state: 'idle', status: '' }));
+  const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
+  const photo = { mediaType: 'image/png', data: 'AAAA' };
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : { rooms }) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, onEvent, onState) => {
+      emit = onEvent;
+      connection = onState;
+      onState('online');
+      return () => {};
+    },
+  }, undefined, { prepare: async () => ({ image: photo }) });
+  await store.start();
+  const first = { id: 'first', stream: 'room:first' };
+  const second = { id: 'second', stream: 'room:second' };
+  const frame = (data: ChatFrame, stream = first.stream) => emit({ id: ++id, stream, kind: 'frame', data });
+  const send = (text: string, view = first) => {
+    store.editDraft(view.stream, text);
+    return store.send(view);
+  };
+  const holdPost = () => {
+    let resolve!: (value: unknown) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise((done, failed) => { resolve = done; reject = failed; });
+    post.mockImplementationOnce(() => promise);
+    return { resolve, reject };
+  };
+  return { store, first, second, photo, post, send, frame, connection, holdPost };
+}
+
+it('serializes messages per conversation while other conversations and Stop can post', async () => {
+  const { store, first, second, send, frame, holdPost, post } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  const request = holdPost();
+  const one = send('One');
+  const two = send('Two');
+  expect(store.getState().drafts[first.stream]).toBe('');
+  expect(store.getState().outbox[first.stream].map(({ state }) => state)).toEqual(['posting', 'queued']);
+  expect(await send('Independent', second)).toBe(true);
+  frame({ type: 'start', text: 'One' });
+  expect(store.getState().outbox[first.stream].map(({ text }) => text)).toEqual(['Two']);
+  expect(await store.postFrame(first, { type: 'interrupt' })).toBe(true);
+  expect(post.mock.calls.map(([, body]) => body)).toEqual([
+    { type: 'send', text: 'One' }, { type: 'send', text: 'Independent' }, { type: 'interrupt' },
+  ]);
+  request.resolve({});
+  expect(await one).toBe(true);
+  expect(await two).toBe(true);
+  expect(post.mock.calls.at(-1)).toEqual(['/api/rooms/first/frame', { type: 'send', text: 'Two' }]);
+  frame({ type: 'passed', id: 'two', text: 'Two' });
+  expect(store.getState().outbox[first.stream]).toBeUndefined();
+  expect(store.getState().conversations[first.stream].messages.map(({ text }) => text)).toEqual(['One', 'Two']);
+});
+
+it('returns a refused message and the unsent tail with photos ahead of newer edits', async () => {
+  const { store, first, photo, send, holdPost, post } = await outboxStore();
+  await store.addImages(first.stream, [new Blob(['first'])]);
+  post.mockResolvedValueOnce({});
+  const request = holdPost();
+  const one = send('First');
+  await store.addImages(first.stream, [new Blob(['second'])]);
+  const two = send('Second');
+  store.editDraft(first.stream, 'New text');
+  request.reject(new HttpError(409, { status: 'Room closed' }));
+  expect(await one).toBe(false);
+  expect(await two).toBe(false);
+  expect(store.getState()).toMatchObject({
+    drafts: { [first.stream]: 'First\nSecond\nNew text' },
+    attachments: { [first.stream]: [photo, photo] },
+    messageErrors: { [first.stream]: 'Room closed' },
+    outbox: {},
+  });
+  expect(post.mock.calls.map(([, body]) => body)).toEqual([
+    { type: 'attach', index: 0, ...photo }, { type: 'send', text: 'First', images: 1 },
+  ]);
+});
+
+it('checks a queued command against the turn that just started', async () => {
+  const { store, first, send, frame, holdPost, post } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  const request = holdPost();
+  const one = send('Start a turn');
+  const command = send('/status');
+  const last = send('Later');
+  frame({ type: 'start', text: 'Start a turn' });
+  request.resolve({});
+  expect(await one).toBe(true);
+  expect(await command).toBe(false);
+  expect(await last).toBe(false);
+  expect(post).toHaveBeenCalledOnce();
+  expect(store.getState().drafts[first.stream]).toBe('/status\nLater');
+  expect(store.getState().messageErrors[first.stream]).toMatch(/command/i);
+});
+
+it('keeps an unanswered request while offline and settles it from a replayed frame', async () => {
+  const { store, first, send, frame, connection, holdPost, post } = await outboxStore();
+  const request = holdPost();
+  const pending = send('Before disconnect');
+  connection('lost');
+  request.reject(new TypeError('Connection lost'));
+  await Promise.resolve();
+  expect(store.getState().outbox[first.stream]?.[0].state).toBe('unsure');
+  connection('online');
+  frame({ type: 'start', text: 'Before disconnect' });
+  expect(await pending).toBe(true);
+  expect(store.getState().outbox[first.stream]).toBeUndefined();
+  expect(store.getState().drafts[first.stream]).toBe('');
+  expect(post).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])('times out an unanswered request after reconnecting and respects later edits: %s', async (edited) => {
+  vi.useFakeTimers();
+  try {
+    const { store, first, send, frame, connection, holdPost, post, photo } = await outboxStore();
+    await store.addImages(first.stream, [new Blob(['photo'])]);
+    post.mockResolvedValueOnce({});
+    const request = holdPost();
+    const pending = send('Before disconnect');
+    await Promise.resolve();
+    connection('lost');
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(store.getState().outbox[first.stream]?.[0].state).toBe('unsure');
+    connection('online');
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(store.getState().drafts[first.stream]).toBe('');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toBe(false);
+    expect(store.getState().drafts[first.stream]).toBe('Before disconnect');
+    expect(store.getState().attachments[first.stream]).toEqual([photo]);
+    if (edited) store.editDraft(first.stream, 'New edit');
+    frame({ type: 'start', text: 'Before disconnect\n[Image 1]' });
+    expect(store.getState().drafts[first.stream]).toBe(edited ? 'New edit' : '');
+    expect(store.getState().attachments[first.stream]).toEqual(edited ? [photo] : []);
+    request.resolve({});
+    expect(post).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('keeps an oversized draft without posting it', async () => {
+  const { store, first, send, post } = await outboxStore();
+  const text = 'x'.repeat(24_001);
+  expect(await send(text)).toBe(false);
+  expect(store.getState().drafts[first.stream]).toBe(text);
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('drops pending deliveries on unpair and ignores their later HTTP results', async () => {
+  const { store, send, holdPost, connection, post } = await outboxStore();
+  const request = holdPost();
+  const pending = send('Pending');
+  const queued = send('Queued');
+  connection('unpaired');
+  expect(await pending).toBe(false);
+  expect(await queued).toBe(false);
+  request.resolve({});
+  await Promise.resolve();
+  expect(store.getState()).toMatchObject({ phase: 'pair', outbox: {}, drafts: {} });
+  expect(post).toHaveBeenCalledOnce();
 });

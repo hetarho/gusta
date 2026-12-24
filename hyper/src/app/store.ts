@@ -30,6 +30,7 @@ import {
   EXTERNAL_YAMMY, readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
+import { OUTBOX, frameText, matches, reconcile, returnDraft, type Outgoing } from './outbox';
 import { NOTICE_READ_KEY, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
 export type View = {
@@ -62,6 +63,8 @@ export type State = {
   pairing: boolean;
   sending: boolean;
   sendError: boolean | string;
+  messageErrors: Record<string, boolean | string>;
+  outbox: Record<string, Outgoing[]>;
   conversations: Record<string, Conversation>;
   notices: Notice[];
   unreadNotices: Notice[];
@@ -243,7 +246,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let cliLanguage: Language = 'en';
   let state: State = {
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
-    latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
+    latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     conversations: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -267,6 +270,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const told = new Map<string, Language | undefined>();
   // Streams whose engine may still hold the images of an unfinished send.
   const staged = new Set<string>();
+  let nextMessage = 0;
+  type Delivery = { resolve: (posted: boolean) => void; view: View };
+  const deliveries = new Map<number, Delivery>();
+  const posting = new Map<string, number>();
+  const settlement = new Map<string, ReturnType<typeof setTimeout>>();
+  type Draft = ReturnType<typeof returnDraft>;
+  const returned = new Map<string, { entry: Outgoing; restored: Draft; remaining: Draft }>();
   const imageQueues = new Map<string, Promise<void>>();
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
@@ -365,12 +375,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     release();
     disconnect();
     cursor = 0;
+    resetOutbox();
     results.clear();
     noticeMarks = null;
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
-      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [], unreadNotices: [],
+      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, conversations: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -394,7 +405,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'frame' && event.data) {
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
-      set({ conversations: { ...state.conversations, [stream]: conversation } });
+      receiveMessage(stream, data, conversation);
       // A new engine speaks the CLI's language again.
       if (data.type === 'ready') told.delete(stream);
       if (state.sheet?.stream === stream) onSheetFrame(data, conversation);
@@ -538,12 +549,27 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current !== generation) return;
       if (connection === 'unpaired') unpair();
       else {
-        if (connection === 'lost') statusRequests.clear();
+        if (connection === 'lost') {
+          statusRequests.clear();
+          for (const [stream, id] of posting) {
+            cancelSettlement(stream);
+            if (state.outbox[stream]?.some((entry) => entry.id === id && entry.state === 'posting')) {
+              changeMessage(stream, id, 'unsure');
+            }
+          }
+        }
         const reconnected = connection === 'online' && state.connection === 'lost';
         set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
         if (reconnected) {
           // The server can have restarted, with new engines.
           for (const stream of told.keys()) told.set(stream, undefined);
+          for (const stream of Object.keys(state.outbox)) {
+            const id = posting.get(stream);
+            if (id === undefined) void postNextMessage(stream);
+            else if (state.outbox[stream].some((entry) => entry.id === id && entry.state === 'unsure')) {
+              settleAfterReconnect(stream, id);
+            }
+          }
           void refreshRooms(true);
           void loadOwner();
           // The server can have restarted as another version, and an upgrade can have ended meanwhile.
@@ -717,77 +743,231 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (await deliver(stream, { type: 'language', language: lang }) && current === generation) told.set(stream, lang);
   }
 
-  const postFrame = (view: View, frame: InputFrame) => postFrames(view, [frame]);
+  const canPost = () => state.phase === 'home' && !state.dev && state.connection === 'online';
 
-  async function postFrames(view: View, frames: InputFrame[]) {
-    if (state.phase !== 'home' || state.dev || state.connection !== 'online' || state.sending) return false;
+  async function postFrame(view: View, frame: InputFrame) {
+    if (!canPost() || state.sending) return false;
     const current = generation;
-    const { stream } = view;
-    const sends = frames.some(({ type }) => type === 'send');
     set({ sending: true, sendError: false });
     try {
-      if (sends && (told.has(stream) ? told.get(stream) !== state.lang : state.lang !== cliLanguage)) await tell(stream);
-      if (current !== generation) return false;
-      const queue = sends && staged.has(stream) ? [DROP_STAGED, ...frames] : frames;
-      if (queue.some(({ type }) => type === 'attach')) staged.add(stream);
-      for (const frame of queue) {
-        await transport.post(framePath(stream), frame);
-        if (current !== generation) return false;
-      }
-      if (sends) staged.delete(stream);
-      return true;
+      await transport.post(framePath(view.stream), frame);
+      return current === generation;
     } catch (error) {
       if (current !== generation) return false;
       if (error instanceof HttpError && error.status === 401) unpair();
-      else if (error instanceof HttpError && error.status === 409) {
-        const conflict = error.data as { state?: Room['state']; status?: string } | null;
-        const currentRoom = state.rooms.find(({ id }) => id === view.id);
-        if (currentRoom && conflict?.state) {
-          set({ rooms: state.rooms.map((room) => room === currentRoom
-            ? { ...room, state: conflict.state!, status: conflict.status ?? '' } : room) });
-        }
-        set({ sendError: conflict?.status || true });
-      } else set({ sendError: true });
+      else set({ sendError: error instanceof HttpError ? postRefusal(view, error) : true });
       return false;
     } finally {
       if (current === generation) set({ sending: false });
     }
   }
 
+  function postRefusal(view: View, error: HttpError) {
+    const conflict = error.status === 409 ? error.data as { state?: Room['state']; status?: string } | null : null;
+    const currentRoom = state.rooms.find(({ id }) => id === view.id);
+    if (currentRoom && conflict?.state) {
+      set({ rooms: state.rooms.map((room) => room === currentRoom
+        ? { ...room, state: conflict.state!, status: conflict.status ?? '' } : room) });
+    }
+    return conflict?.status || refusalText(error) || true;
+  }
+
+  function messageRefusal(view: View, entry: Pick<Outgoing, 'text' | 'photos' | 'origin'>) {
+    const conversation = state.conversations[view.stream];
+    const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
+    if (!canPost() || (view.id && !room) || isSendBlocked(conversation, room)) return true;
+    if (entry.origin === 'yammy' && isWorking(conversation, room)) return t(state.lang, 'yammyBusy');
+    if (entry.photos.length > imageLimit(view.stream).count) return t(state.lang, 'sendImageCount');
+    if (entry.text.length > MESSAGE_LENGTH) return t(state.lang, 'messageTooLong');
+    const refusal = refusedToWait(conversation, room, entry.text, entry.photos.length);
+    return refusal ? t(state.lang, refusal) : false;
+  }
+
+  function box(stream: string, entries: Outgoing[]) {
+    const outbox = { ...state.outbox };
+    if (entries.length) outbox[stream] = entries;
+    else delete outbox[stream];
+    return outbox;
+  }
+
+  function changeMessage(stream: string, id: number, next: Outgoing['state']) {
+    set({ outbox: box(stream, state.outbox[stream].map((entry) => entry.id === id ? { ...entry, state: next } : entry)) });
+  }
+
+  function cancelSettlement(stream: string) {
+    clearTimeout(settlement.get(stream));
+    settlement.delete(stream);
+  }
+
+  function resetOutbox() {
+    for (const stream of settlement.keys()) cancelSettlement(stream);
+    for (const job of deliveries.values()) job.resolve(false);
+    deliveries.clear();
+    posting.clear();
+    returned.clear();
+  }
+
+  function acceptMessage(stream: string, id: number) {
+    cancelSettlement(stream);
+    posting.delete(stream);
+    deliveries.get(id)?.resolve(true);
+    deliveries.delete(id);
+    void postNextMessage(stream);
+  }
+
+  const draftOf = (stream: string): Draft => ({
+    text: state.drafts[stream] ?? '', photos: state.attachments[stream] ?? [],
+  });
+
+  function draftPatch(stream: string, { text, photos }: Draft) {
+    return { drafts: { ...state.drafts, [stream]: text }, attachments: { ...state.attachments, [stream]: photos } };
+  }
+
+  function failMessages(stream: string, first: Outgoing, reason: string | boolean, late = false) {
+    const entries = state.outbox[stream] ?? [];
+    const failed = entries.filter(({ id }) => id >= first.id);
+    const { text, photos } = draftOf(stream);
+    const restored = returnDraft(failed, text, photos);
+    if (late) returned.set(stream, { entry: first, restored, remaining: returnDraft(failed.slice(1), text, photos) });
+    for (const { id } of failed) {
+      deliveries.get(id)?.resolve(false);
+      deliveries.delete(id);
+    }
+    cancelSettlement(stream);
+    posting.delete(stream);
+    set({ outbox: box(stream, entries.filter(({ id }) => id < first.id)),
+      messageErrors: { ...state.messageErrors, [stream]: reason }, ...draftPatch(stream, restored) });
+  }
+
+  function receiveMessage(stream: string, frame: ChatFrame, conversation: Conversation) {
+    const entries = state.outbox[stream] ?? [];
+    const previous = returned.get(stream);
+    const settled = reconcile(entries, frame);
+    const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: conversation } };
+    const late = previous && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame));
+    if (late) {
+      returned.delete(stream);
+      const { text, photos } = draftOf(stream);
+      if (text === previous.restored.text && photos === previous.restored.photos) {
+        Object.assign(patch, draftPatch(stream, previous.remaining));
+      }
+    } else if (settled) {
+      patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
+    }
+    set(patch);
+    if (!late && settled?.state === 'unsure') {
+      staged.delete(stream);
+      acceptMessage(stream, settled.id);
+    }
+  }
+
+  function settleAfterReconnect(stream: string, id: number) {
+    cancelSettlement(stream);
+    if (state.connection !== 'online') return;
+    const deadline = clock() + OUTBOX.settleMs;
+    const expire = () => {
+      const remaining = deadline - clock();
+      if (remaining > 0) {
+        settlement.set(stream, setTimeout(expire, remaining));
+        return;
+      }
+      const entry = state.outbox[stream]?.find((message) => message.id === id);
+      if (entry?.state === 'unsure') failMessages(stream, entry, t(state.lang, 'sendUnconfirmed'), true);
+    };
+    settlement.set(stream, setTimeout(expire, OUTBOX.settleMs));
+  }
+
+  async function postNextMessage(stream: string) {
+    if (posting.has(stream) || !canPost()) return;
+    const entry = state.outbox[stream]?.find(({ state }) => state === 'queued');
+    if (!entry) return;
+    const { id, text, photos } = entry;
+    const { view } = deliveries.get(id)!;
+    const current = generation;
+    const active = () => generation === current && posting.get(stream) === id;
+    posting.set(stream, id);
+    try {
+      if (told.has(stream) ? told.get(stream) !== state.lang : state.lang !== cliLanguage) await tell(stream);
+      if (!active()) return;
+      const refusal = messageRefusal(view, entry);
+      if (refusal) return failMessages(stream, entry, refusal);
+      if (staged.has(stream)) await transport.post(framePath(stream), DROP_STAGED);
+      if (!active()) return;
+      if (photos.length) staged.add(stream);
+      for (const [index, { mediaType, data }] of photos.entries()) {
+        await transport.post(framePath(stream), { type: 'attach', index, mediaType, data });
+        if (!active()) return;
+      }
+      const changed = messageRefusal(view, entry);
+      if (changed) return failMessages(stream, entry, changed);
+      changeMessage(stream, id, 'posting');
+      await transport.post(framePath(stream), { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
+      if (!active()) return;
+      staged.delete(stream);
+      if (state.outbox[stream]?.some((message) => message.id === id)) changeMessage(stream, id, 'taken');
+      acceptMessage(stream, id);
+    } catch (error) {
+      if (!active()) return;
+      if (error instanceof HttpError && error.status === 401) return unpair();
+      // A matching event may have arrived while the HTTP response was in flight.
+      if (!state.outbox[stream]?.some((message) => message.id === id)) {
+        staged.delete(stream);
+        return acceptMessage(stream, id);
+      }
+      if (error instanceof HttpError) return failMessages(stream, entry, postRefusal(view, error));
+      // The Yammy confirmation still owns its error and retry until its optimistic sheet is implemented.
+      if (entry.origin === 'yammy') return failMessages(stream, entry, true);
+      changeMessage(stream, id, 'unsure');
+      settleAfterReconnect(stream, id);
+    }
+  }
+
+  function enqueue(view: View, message: Omit<Outgoing, 'id' | 'state'>) {
+    const { stream } = view;
+    const reason = messageRefusal(view, message);
+    if (reason) {
+      if (canPost()) set({ messageErrors: { ...state.messageErrors, [stream]: reason } });
+      return Promise.resolve(false);
+    }
+    const entry: Outgoing = { ...message, id: ++nextMessage, state: 'queued' };
+    const result = new Promise<boolean>((resolve) => deliveries.set(entry.id, { view, resolve }));
+    set({ outbox: box(stream, [...state.outbox[stream] ?? [], entry]),
+      messageErrors: { ...state.messageErrors, [stream]: false }, sendError: false,
+      ...(message.origin === 'draft' ? {
+        ...draftPatch(stream, { text: '', photos: [] }),
+        imageIssues: { ...state.imageIssues, [stream]: undefined },
+      } : {}),
+    });
+    void postNextMessage(stream);
+    return result;
+  }
+
   /** Resolves to whether the message was posted. */
   async function send(view: View) {
     const { stream } = view;
-    const draft = state.drafts[stream] ?? '';
-    const images = state.attachments[stream] ?? [];
+    const { text: draft, photos } = draftOf(stream);
     const text = draft.trim();
-    const conversation = state.conversations[stream];
-    const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
-    if ((!text && !images.length) || state.preparing[stream] || (view.id && !room) || isSendBlocked(conversation, room)) return false;
-    if (images.length && text.startsWith('/')) {
+    if ((!text && !photos.length) || state.preparing[stream] || !canPost()) return false;
+    if (photos.length && text.startsWith('/')) {
       setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
       return false;
     }
-    const refusal = refusedToWait(conversation, room, text, images.length);
-    if (refusal) {
-      set({ sendError: t(state.lang, refusal) });
-      return false;
-    }
-    const frames: InputFrame[] = images.map(({ mediaType, data }, index) => ({ type: 'attach', index, mediaType, data }));
-    frames.push({ type: 'send', text, ...(images.length ? { images: images.length } : {}) });
-    if (!await postFrames(view, frames)) return false;
-    if (state.drafts[stream] === draft) editDraft(stream, '');
-    if (images.length) {
-      set({ attachments: { ...state.attachments, [stream]: (state.attachments[stream] ?? []).filter((image) => !images.includes(image)) } });
-      setImageIssue(stream);
-    }
-    return true;
+    return enqueue(view, { text, draft, photos, origin: 'draft' });
   }
 
-  // The request of a button on an owner's screen: the same message as if the owner typed it in the lobby.
+  async function choose(view: View, text: string) {
+    const conversation = state.conversations[view.stream];
+    if (!conversation?.messages.at(-1)?.choices?.includes(text) || conversation.waiting?.length
+      || state.outbox[view.stream]?.length || isWorking(conversation, state.rooms.find(({ id }) => id === view.id))) return false;
+    return enqueue(view, { text, photos: [], origin: 'option' });
+  }
+
+  // The request of a button on an owner's screen travels in the lobby.
   async function sendRequest(text: string) {
     if (state.dev || isSendBlocked(state.conversations[lobbyStream])) return false;
-    if (!refusedToWait(state.conversations[lobbyStream], undefined, text)
-      && await postFrames({ stream: lobbyStream }, [{ type: 'send', text }])) return true;
+    const view = { stream: lobbyStream };
+    const entry = { text, photos: [], origin: 'screen' as const };
+    if (!messageRefusal(view, entry)) return enqueue(view, entry);
     if (state.phase === 'home') restoreDraft(lobbyStream, text);
     return false;
   }
@@ -878,9 +1058,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function runAgain(stream: string, message: string) {
     dismissSuggestion(stream);
     const view = { stream, ...(stream === lobbyStream ? {} : { id: stream.slice(roomPrefix.length) }) };
-    const room = state.rooms.find(({ id }) => id === view.id);
-    if (!refusedToWait(state.conversations[stream], room, message) && await postFrames(view, [{ type: 'send', text: message }])) return;
-    restoreDraft(stream, message);
+    const entry = { text: message, photos: [], origin: 'screen' as const };
+    if (!messageRefusal(view, entry)) {
+      if (await enqueue(view, entry)) return;
+    } else restoreDraft(stream, message);
     if (state.sheet?.stream === stream) set({ sheet: { ...state.sheet, error: 'requestReturned' } });
   }
 
@@ -947,15 +1128,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { stream, info } = yammy;
     const id = stream.slice(roomPrefix.length);
     const room = state.rooms.find((entry) => entry.id === id);
-    if (!room || isWorking(state.conversations[stream], room)) return;
+    if (!room || !canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'yammy')
+      || isWorking(state.conversations[stream], room)) return;
     set({ yammy: { stream, info } });
-    const sent = await postFrames({ stream, id }, [{ type: 'send', text: yammyMessage(choices) }]);
+    const sent = await enqueue({ stream, id }, { text: yammyMessage(choices), photos: [], origin: 'yammy' });
     // The sheet was closed, or opened again, while the message was on its way.
     if (state.yammy?.info !== info) return;
     if (sent) return set({ yammy: null });
-    const reason = state.sendError;
+    const reason = state.messageErrors[stream];
     // The sheet covers the input box, so the reason shows in the sheet only.
-    set({ sendError: false, yammy: { stream, info, error: typeof reason === 'string' ? { text: reason } : 'sendError' } });
+    set({ messageErrors: { ...state.messageErrors, [stream]: false }, yammy: { stream, info, error: typeof reason === 'string' ? { text: reason } : 'sendError' } });
   }
 
   function closeYammy() {
@@ -1300,7 +1482,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
+    start, pair, enterExternal, logout, send, choose, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade,
@@ -1309,7 +1491,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     newLobbyConversation: () => ask(() => transport.post(routes.newLobbyConversation.path, {})),
     newRoomConversation: (id: string) =>
       ask(() => transport.post(routes.newRoomConversation.path.replace(':id', encodeURIComponent(id)), {})),
-    stop() { generation++; release(); disconnect(); },
+    stop() { generation++; release(); disconnect(); resetOutbox(); set({ outbox: {} }); },
     readNotice(notice: Notice) {
       if (!noticeMarks) return;
       noticeMarks = markNoticeRead(noticeMarks, notice, state.notices);

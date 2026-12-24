@@ -41,7 +41,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     observer.observe(list);
     return () => observer.disconnect();
   }, []);
-  const blocked = state.connection !== 'online' || state.sending;
+  const offline = state.connection !== 'online';
+  const blocked = offline || state.sending;
+  const outbox = state.outbox[view.stream];
+  const outgoing = outbox?.filter(({ origin }) => origin !== 'yammy');
+  const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(conversation.run);
   // An option answers only a free conversation: no turn works and no message waits to be delivered.
   const held = blocked || Boolean(view.id && !room) || conversation.active || room?.state === 'working'
@@ -61,8 +65,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const rights = view.id ? state.rights[view.id] : undefined;
   const voice = useVoice(secure ? speech : undefined, {
     lang,
-    // Nothing spoken joins a message being posted or goes behind a run.
-    open: !state.sending && !boxTaken,
+    // Keep dictation separate from a message that is still being posted in this conversation.
+    open: !outbox?.some(({ state }) => state !== 'taken') && !boxTaken,
     // The settings sheet lies over the whole conversation, and a taken input box takes the indicator away.
     covered: Boolean(sheet) || boxTaken,
     draft: () => store.getState().drafts[view.stream] ?? '',
@@ -84,7 +88,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       }}>
         <Messages lang={lang} conversation={conversation} actions={{ copy, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
-          held={held} choose={(text) => void store.postFrame(view, { type: 'send', text })} />
+          held={held} outgoing={outgoing} choose={(text) => void store.choose(view, text)} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
         {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} />}
@@ -112,15 +116,15 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       </>)}
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
       <motion.div layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
-        {boxTaken && state.sendError && <p className="error" role="alert">
-          {typeof state.sendError === 'string' ? state.sendError : t(lang, 'sendError')}
+        {boxTaken && sendError && <p className="error" role="alert">
+          {typeof sendError === 'string' ? sendError : t(lang, 'sendError')}
         </p>}
         {viewOnly(locked && <RunBand lang={lang} run={conversation.run} disabled={blocked}
           stop={() => void store.postFrame(view, { type: 'stopRun' })}
           dismiss={() => void store.postFrame(view, { type: 'dismissRun' })} />)}
         {!locked && yammy}
-        {viewOnly(!boxTaken && <Composer lang={lang} draft={draft} error={state.sendError} edit={fill}
-          disabled={blocked || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
+        {viewOnly(!boxTaken && <Composer lang={lang} draft={draft} error={sendError} edit={fill}
+          disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => void store.send(view)}
           stop={() => void store.postFrame(view, { type: 'interrupt' })}
           stopDisabled={blocked || !conversation.active}

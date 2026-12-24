@@ -800,7 +800,7 @@ it('disables the options during a turn, offline and during a send, and leaves th
     expect(pressable().at(-1)).toBe(false);
     expect(usable()).toBe(true);
     await act(async () => answer({}));
-    expect(pressable().at(-1)).toBe(true);
+    expect(pressable().at(-1)).toBe(false);
     // The turn of this page: the question is the last message no more, and the one before stays off.
     await app.frame({ type: 'start', text: 'On its way' });
     expect([pressable().includes(true), usable()]).toEqual([false, true]);
@@ -855,4 +855,62 @@ it('reads the options aloud after the text of the question', () => {
   const { reply, messages } = reduceConversation(emptyConversation, question);
   expect(spokenParts(reply!.text, 'en')).toEqual(['Which one?', ...options]);
   expect(messages).toEqual([{ who: 'assistant', text: 'Which one?', choices: options }]);
+});
+
+it.each([
+  ['en', 'Send', 'Sending', 'Waiting'],
+  ['ko', '보내기', '보내는 중', '대기 중'],
+])('shows a sent draft and photo and reconciles them with the server in %s', async (language, send, sending, waiting) => {
+  const app = await mount({ language, prepare: async () => ({ image: { mediaType: 'image/png', data: 'AAAA' } }) });
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    let resolveSend!: (value: unknown) => void;
+    app.post.mockResolvedValueOnce({}).mockImplementationOnce(() => new Promise((resolve) => { resolveSend = resolve; }));
+    await app.type('#draft', 'First message');
+    await act(async () => app.store.addImages(roomView.stream, [new Blob(['image'])]));
+    await app.click(send);
+    const transcript = app.host.querySelector('.message-list')!;
+    expect(transcript.querySelector('.owner-message')?.textContent).toBe(`First message${sending}`);
+    expect(transcript.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(app.host.querySelector('textarea')?.value).toBe('');
+    expect(app.host.querySelector('.composer .attachments')).toBeNull();
+    await app.type('#draft', 'Next message');
+    await app.click(send);
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    expect(app.frames()).toHaveLength(2);
+
+    await app.frame({ type: 'start', text: 'First message\n[Image 1]' });
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    expect(transcript.querySelector('.owner-message')?.textContent).not.toContain(sending);
+    await act(async () => resolveSend({}));
+    expect(app.frames().at(-1)).toEqual({ type: 'send', text: 'Next message' });
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    await app.frame({ type: 'waiting', id: 'next', text: 'Next message' });
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    expect(transcript.querySelector('.waiting-message')?.textContent).toContain(`Next message${waiting}`);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('marks an option immediately and makes the same options available after a refusal', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame(question);
+    await app.type('#draft', 'Unsent draft');
+    let reject!: (error: unknown) => void;
+    app.post.mockImplementationOnce(() => new Promise((_resolve, refuse) => { reject = refuse; }));
+    await app.click('Start over');
+    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over(chosen)']]);
+    await app.click('Keep the draft');
+    expect(app.post).toHaveBeenCalledOnce();
+    await act(async () => reject(new HttpError(409, { status: 'Try another answer' })));
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+    expect(app.host.querySelector('textarea')?.value).toBe('Unsent draft');
+    expect(app.host.querySelector('[role="alert"]')?.textContent).toBe('Try another answer');
+  } finally {
+    await app.unmount();
+  }
 });
